@@ -277,6 +277,9 @@ When Docker or Compose is unavailable, the manager uses a running MongoDB instan
 
 | Command | Effect |
 | --- | --- |
+| `start --watch` or `restart -w` | Stream output from startup. Press Ctrl+C to detach and leave the server running. |
+| `console`, `c` or `watch` | Show recent background output and follow new messages across restarts. The console is read-only. |
+| `logs` | Print the last 60 lines within the most recent 64 KiB. Add `-w` to follow live. |
 | `restart [--db=auto\|docker\|local]` | Restart the game using the current database mode unless overridden. |
 | `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
 | `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |

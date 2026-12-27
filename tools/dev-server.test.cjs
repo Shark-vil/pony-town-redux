@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { once } = require('node:events');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -37,6 +38,19 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		assert.match(await command('db'), /ready \(local\)/);
 		await assert.rejects(command('db', '--db=docker'), /Start Docker with Compose/);
 		assert.match(await command('start', '--db=local'), /Server is ready/);
+		const viewer = spawn(process.execPath, [script, 'console'], { env, timeout: 5000 });
+		try {
+			await once(viewer.stdout, 'data');
+			await fs.appendFile(path.join(root, '.pony-dev/server.log'), 'live message\n');
+			let output = '';
+			for await (const chunk of viewer.stdout) {
+				output += chunk;
+				if (output.includes('live message')) break;
+			}
+			assert.match(output, /live message/);
+		} finally {
+			viewer.kill('SIGINT');
+		}
 		assert.match(await command('status'), /Running at http:\/\/localhost:8092/);
 		await assert.rejects(command('start'), /already active/);
 		assert.match(await command('restart'), /Server is ready/);

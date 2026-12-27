@@ -218,6 +218,7 @@ async function launch(mode, sprites, tests, dev) {
 			throw new Error('A development watcher stopped.');
 		}
 
+		if (!process.connected) status = `Running at ${origin.href}`;
 		process.once('disconnect', () => {
 			status = `Running at ${origin.href}`;
 		});
@@ -228,11 +229,44 @@ async function launch(mode, sprites, tests, dev) {
 	}, mode);
 }
 
-async function start(mode) {
+function showLog(follow, offset) {
+	if (!fs.existsSync(log)) throw new Error('No background log yet. Run start --watch.');
+	if (follow) console.log('Watching server output. Press Ctrl+C to detach.');
+	function read() {
+		const fd = fs.openSync(log, 'r');
+		try {
+			const size = fs.fstatSync(fd).size;
+			const initial = offset === undefined;
+			if (initial) offset = Math.max(0, size - 65536);
+			if (size < offset) offset = 0;
+			while (offset < size) {
+				const buffer = Buffer.alloc(Math.min(65536, size - offset));
+				const count = fs.readSync(fd, buffer, 0, buffer.length, offset);
+				if (!count) break;
+				offset += count;
+				const chunk = buffer.subarray(0, count);
+				process.stdout.write(initial ? chunk.toString().split('\n').slice(-61).join('\n') : chunk);
+			}
+		} finally {
+			fs.closeSync(fd);
+		}
+	}
+	read();
+	if (follow) {
+		const timer = setInterval(read, 250);
+		return () => {
+			clearInterval(timer);
+			read();
+		};
+	}
+}
+
+async function start(mode, watch) {
 	if (await request('status')) throw new Error('A server manager is already active. Use status or stop.');
 	ensureState();
-	console.log(`Starting the host server. Output is in ${log}.`);
+	console.log('Starting the host server.' + (watch ? '' : ' Run console for live output.'));
 	const fd = fs.openSync(log, 'a', 0o600);
+	const finish = watch && showLog(true, fs.fstatSync(fd).size);
 	const child = spawn(process.execPath, [__filename, 'start', `--db=${mode}`], {
 		detached: true, windowsHide: true, stdio: ['ignore', fd, fd, 'ipc'],
 	});
@@ -245,6 +279,9 @@ async function start(mode) {
 			child.unref();
 			resolve(host);
 		});
+	}).catch(error => {
+		if (finish) finish();
+		throw error;
 	});
 	console.log(`Server is ready at ${host}`);
 }
@@ -267,18 +304,25 @@ async function stop() {
 async function main() {
 	const { positionals: [command = 'help', ...extra], values } = parseArgs({
 		allowPositionals: true,
-		options: { db: { type: 'string' }, sprites: { type: 'boolean' }, tests: { type: 'boolean' } },
+		options: {
+			db: { type: 'string' }, sprites: { type: 'boolean' }, tests: { type: 'boolean' },
+			watch: { type: 'boolean', short: 'w' }, help: { type: 'boolean', short: 'h' },
+		},
 	});
 	const mode = values.db ?? 'auto';
 	if (extra.length || !['auto', 'docker', 'local'].includes(mode) ||
+		(values.watch && !['start', 'restart', 'logs'].includes(command)) ||
 		(values.db && !['start', 'restart', 'dev', 'db'].includes(command)) ||
 		(values.sprites && !['build', 'dev'].includes(command)) || (values.tests && command !== 'dev')) {
 		throw new Error('Invalid arguments. Run help for usage.');
 	}
-	switch (command) {
+	switch (values.help ? 'help' : command) {
 		case 'help':
 			console.log(`Usage: ${windows ? 'server.cmd' : './server.sh'} <command> [options]
-  start | stop | restart | status | logs
+  start | restart [-w]     Add --watch to stream output from startup
+  stop | status            Stop the server or check its state
+  console | c | watch      Follow output live. Ctrl+C detaches
+  logs [-w]                Recent output, optionally followed live
   build [--sprites]        Build on the host
   dev [--sprites] [--tests]  Run development watchers in this terminal
   test                     Run the compiled test suite on the host
@@ -287,7 +331,7 @@ async function main() {
 			break;
 		case 'start':
 			if (process.send) await launch(mode, false, false, false);
-			else await start(mode);
+			else await start(mode, values.watch);
 			break;
 		case 'stop':
 			await stop();
@@ -295,15 +339,17 @@ async function main() {
 		case 'restart': {
 			const restartMode = values.db ?? (await request('mode') || 'auto');
 			await stop();
-			await start(restartMode);
+			await start(restartMode, values.watch);
 			break;
 		}
 		case 'status':
 			console.log(await request('status') || 'Server is stopped.');
 			break;
+		case 'console':
+		case 'c':
+		case 'watch':
 		case 'logs':
-			if (!fs.existsSync(log)) throw new Error('No background server log yet.');
-			process.stdout.write(fs.readFileSync(log, 'utf8').split('\n').slice(-61).join('\n'));
+			showLog(command !== 'logs' || values.watch);
 			break;
 		case 'dev':
 			await launch(mode, values.sprites, values.tests, true);

@@ -426,6 +426,6 @@ reloadSettings().then(() => {
 		]);
 
 		logger.info(`Listening on port ${port} (${options.join(', ')})`);
-		if (process.env.PONY_DEV_BIND && process.send) process.send(config.host);
+		if (process.env.PONY_DEV_BIND && process.connected && process.send) process.send(config.host);
 	});
 });
