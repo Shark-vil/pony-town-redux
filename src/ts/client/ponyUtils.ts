@@ -165,8 +165,8 @@ export const mergedFaceAccessories = mergeSpriteSets(sprites.faceAccessories, sp
 export const mergedChestAccessories = mergeSpriteSets(sprites.chestAccessoriesBehind[1], sprites.chestAccessories[1])!;
 export const mergedBackAccessories = mergeSpriteSets(
 	backAccessories[1], [undefined, undefined, undefined, undefined, undefined, ...sprites.backLegSleeves[1]!])!;
-export const mergedExtraAccessories = mergeSpriteSets(sprites.extraAccessoriesBehind, sprites.extraAccessories)!
-	.slice(0, DEVELOPMENT ? 100 : 2);
+export const toyAccessories = mergeSpriteSets(sprites.extraAccessoriesBehind, sprites.extraAccessories)!;
+export const mergedExtraAccessories = toyAccessories.slice(0, DEVELOPMENT ? 100 : 2);
 
 if (DEVELOPMENT) {
 	assertSizes('HEAD_ACCESSORY_OFFSETS', HEAD_ACCESSORY_OFFSETS, mergedManes);

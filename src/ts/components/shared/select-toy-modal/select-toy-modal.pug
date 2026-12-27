@@ -16,6 +16,7 @@
 			button.btn.btn-sm(type="button" *ngFor="let toy of results" [disabled]="!isCollected(toy.id)"
 				[class.btn-primary]="selectedToy === toy.id" [class.btn-default]="selectedToy !== toy.id"
 				[attr.aria-pressed]="selectedToy === toy.id" (click)="selectedToy = toy.id")
+				sprite-box([sprite]="toy.icon" [palette]="toy.palette" [size]="42")
 				| {{toy.label}} {{'#' + toy.id}}
 .modal-footer
 	button.btn.btn-outline-secondary(type="button" (click)="close.emit()") Close

@@ -1,6 +1,7 @@
 import { Component, Output, EventEmitter } from '@angular/core';
 import { Model } from '../../services/model';
-import { Action } from '../../../common/interfaces';
+import { Action, ColorExtra, Palette } from '../../../common/interfaces';
+import { toyAccessories } from '../../../client/ponyUtils';
 import { toPalette } from '../../../common/ponyInfo';
 import { getToySprite } from '../../../client/ponyDraw';
 import { PonyTownGame } from '../../../client/game';
@@ -15,7 +16,7 @@ const labels = ['', '', 'Hat', 'Snowpony', 'Snowpony', 'Bell', 'Gift', 'Mistleto
 })
 export class SelectToyModal {
 	@Output() close = new EventEmitter<void>();
-	readonly toys: { id: number; label: string }[] = [];
+	readonly toys: { id: number; label: string; icon?: ColorExtra; palette: Palette }[] = [];
 	results = this.toys;
 	readonly previewPony = this.model.pony.ponyInfo && toPalette(this.model.pony.ponyInfo, this.game.paletteManager);
 	selectedToy = this.game.player && this.game.player.toy || 0;
@@ -23,7 +24,9 @@ export class SelectToyModal {
 	constructor(private model: Model, private game: PonyTownGame) {
 		for (let id = 1; id <= 32; id++) {
 			const sprite = getToySprite(id);
-			if (sprite) this.toys.push({ id, label: labels[sprite.type] || 'Toy' });
+			if (!sprite) continue;
+			const set = toyAccessories[sprite.type];
+			this.toys.push({ id, label: labels[sprite.type] || 'Toy', icon: set && set[sprite.pattern], palette: sprite.palette });
 		}
 	}
 	filter(value: string) {
