@@ -46,6 +46,14 @@ These rules apply throughout the repository. This custom server derives from Pon
 - Record suspected defects in `plans/audits/` with reproduction steps and evidence. Open a fix task once the defect reproduces in this fork. Distinguish outdated test expectations from player-visible failures.
 - Update affected setup or usage instructions. Gulp reads [CHANGELOG.md](CHANGELOG.md) for players and [DEVCHANGELOG.md](DEVCHANGELOG.md) for developers. Follow the existing release format when adding entries.
 
+## Tools and Skills Usage
+
+- **BrowserMCP.** Use it to inspect the running game and reproduce browser-side bugs. Visually verify player-facing changes through the normal game UI, including UI/UX, rendering, animations, player interactions and other browser-side behavior. Check console errors and runtime state when available. A successful build or static analysis alone cannot establish correct browser-side behavior.
+- **Ponytail skills.** Select and use the applicable skill for codebase exploration, implementation, debugging, refactoring, architecture analysis, code reviews or technical audits.
+- **Universal Modder.** Use it selectively for game mechanics, legacy game code, asset integration, rendering or engine-level modifications when its capabilities fit. Ordinary web and backend work does not require it.
+- Select tools and skills based on the task. Read the corresponding `SKILL.md` before using a skill, and combine applicable skills with BrowserMCP when implementation requires runtime or visual verification.
+- Claim runtime verification only when you performed it. Report unavailable tools and any verification limitations.
+
 ## Verification
 
 - Reproduce bugs where practical. Add focused regression coverage for changed behavior. Keep assertions meaningful and justify fixture changes.
@@ -56,5 +64,5 @@ These rules apply throughout the repository. This custom server derives from Pon
   node node_modules/mocha/bin/mocha -r ts-node/register src/ts/tests/server/serverActions.spec.ts --exit
   ```
 
-- Check player-facing changes through the normal game UI. For shared state, verify what a second client sees. For documentation-only changes, check paths, links and formatting.
+- For shared state, verify what a second client sees. For documentation-only changes, check paths, links and formatting.
 - Review the final diff and run `git diff --check`. Report what changed, which checks ran, any failures and what still needs runtime verification.
