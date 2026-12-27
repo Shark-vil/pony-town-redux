@@ -73,9 +73,9 @@ ng-template(#testModal)
 			a.dropdown-item((click)="toggleDisableUI()").mb-1
 				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
 				| {{ disableUIButtonText }}
-			a.dropdown-item((click)="openGameCharacter()").mb-1
+			a.dropdown-item((click)="openGameCharacter()" aria-keyshortcuts="J").mb-1
 				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Edit Character
+				| Edit Character{{isMobile ? '' : ' (J)'}}
 			a.dropdown-item((click)="openSettings()").mb-1
 				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
 				| Settings

@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { isGameShortcut } from '../../../client/htmlUtils';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
 import { Subscription, interval } from 'rxjs';
@@ -301,6 +302,13 @@ export class SettingsBox implements OnInit, OnDestroy {
 	openTestModal() {
 		this.openModal(this.testModal);
 		this.dropdown.close();
+	}
+	@HostListener('document:keydown', ['$event'])
+	editorShortcut(event: KeyboardEvent) {
+		if (event.code === 'KeyJ' && !event.repeat && this.gameService.playing && !this.game.editingActions && isGameShortcut(event)) {
+			event.preventDefault();
+			this.openGameCharacter();
+		}
 	}
 	openGameCharacter() {
 		this.game.onOpenGameCharacter.next();
