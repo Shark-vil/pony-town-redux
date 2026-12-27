@@ -1,0 +1,60 @@
+# Pony Town Redux contributor guide
+
+These rules apply throughout the repository. This custom server derives from Pony Town v0.55.2 and has its own release history. Use the current branch as the source of truth for behavior.
+
+## Before editing
+
+- For documentation and changes to documented behavior, follow [SPEC_DOCS.md](SPEC_DOCS.md).
+- For interface work, follow [SPEC_UI.md](SPEC_UI.md). Compare with the nearest existing control before implementation and review them side by side afterward.
+- For world layout, art, animation, lighting and game interactions, follow [SPEC_GAME_DESIGN.md](SPEC_GAME_DESIGN.md). Use both design specifications for features that span the world and its interface. A major visual departure requires an explicit user request.
+- The repository is awaiting refactoring. Apply these standards to the change and its affected callers. Keep broader restructuring for a dedicated task.
+- Check `git status --short` and preserve unrelated work. Keep the diff focused on the request. Commit, push or deploy only when the user authorizes that action.
+- Start with the relevant section of [README.md](README.md) and the matching [plan](plans/README.md), if any. Trace the entry point, callers, shared types, persistence and tests affected by the change.
+- Search for equivalent behavior under other names. Check whether a control actually reaches its handler and whether a feature requires `BETA`, `DEVELOPMENT`, a server flag or a privileged role.
+- Prefer the smallest complete, readable change. Reuse existing components and helpers, follow [.editorconfig](.editorconfig) and explain surprising constraints close to the code. Avoid speculative abstractions, new dependencies for trivial work and unrelated formatting.
+
+## Code ownership
+
+| Path | Responsibility |
+| --- | --- |
+| `src/ts/components/` | Angular UI, Pug templates, SCSS and services |
+| `src/ts/client/`, `src/ts/graphics/` | Game input, client state, animation and rendering |
+| `src/ts/common/` | Shared types, game rules, entity definitions and codecs |
+| `src/ts/server/` | Authoritative actions, permissions, world state, APIs and MongoDB access |
+| `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
+| `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
+
+## Gameplay and compatibility
+
+- Validate client requests on the server. Check identity, permissions, current map, target, range and limits where applicable. Recheck state before completing delayed actions such as trades or invitations.
+- When a network message changes, update the sender, receiver, shared definitions, encoders, decoders and affected mocks together. Preserve numeric IDs, enum values and bit layouts used on the wire or in saves.
+- For character, collection or map format changes, test an older record and a new save/load round trip. Provide a migration or compatible reader when the layout changes. Preserve the original record if decoding fails.
+- Check keyboard, mouse and touch paths affected by UI changes. Respect focus in chat, text fields and modals. Release subscriptions, listeners and timers when their owner closes or disconnects.
+- Keep work per frame and server tick bounded. Reuse region queries and existing update paths. Verify performance claims with comparable measurements.
+
+## Builds, assets and data
+
+- Follow the [setup instructions](README.md#prerequisites) for Node.js 24, MongoDB and Git LFS. Use `npm ci` for a fresh install. See [package.json](package.json) and [gulpfile.js](gulpfile.js) for build commands.
+- Edit sprite sources in `assets-source/`. Use `npm run build-sprites` for the initial build or changed sprites. Use `npm run build` for a regular build. Follow [LICENSE_ART.txt](LICENSE_ART.txt) and [LICENSE_MUSIC.txt](LICENSE_MUSIC.txt) when adding assets.
+- Change sources or generators for `build/`, `build-copy/`, `src/scripts/` and generated TypeScript. Preserve the tracked exception `src/ts/generated/gamepad-template.ts`.
+- Keep credentials, local `config.json`, logs and player data private. Put shareable defaults in `config-template.json`. Use disposable accounts and isolated test data for persistence checks.
+
+## Plans and documentation
+
+- Write plans in English. Keep priority, status and links in [plans/README.md](plans/README.md). Mark work complete after verifying the card's acceptance checks.
+- Treat `pony.town.changelog`, when available, as an upstream release reference. Add only confirmed missing behavior to `plans/tasks/`. Cite the relevant release and local code. For partial implementations, describe the remaining gap.
+- Record suspected defects in `plans/audits/` with reproduction steps and evidence. Open a fix task once the defect reproduces in this fork. Distinguish outdated test expectations from player-visible failures.
+- Update affected setup or usage instructions. Gulp reads [CHANGELOG.md](CHANGELOG.md) for players and [DEVCHANGELOG.md](DEVCHANGELOG.md) for developers. Follow the existing release format when adding entries.
+
+## Verification
+
+- Reproduce bugs where practical. Add focused regression coverage for changed behavior. Keep assertions meaningful and justify fixture changes.
+- After generating required sources, run `node node_modules/typescript/bin/tsc --noEmit` for type checking. Use `npm test` for the compiled suite. To run one suite directly in PowerShell, replace the example path as needed.
+
+  ```powershell
+  $env:TS_NODE_FILES = 'true'
+  node node_modules/mocha/bin/mocha -r ts-node/register src/ts/tests/server/serverActions.spec.ts --exit
+  ```
+
+- Check player-facing changes through the normal game UI. For shared state, verify what a second client sees. For documentation-only changes, check paths, links and formatting.
+- Review the final diff and run `git diff --check`. Report what changed, which checks ran, any failures and what still needs runtime verification.
