@@ -1,51 +1,51 @@
 card_id,tab,filters,display_name,registration,family,variant,color,brush_group,orientation,season,tool,footprint_px,anchor_px,collider_bounds_px,collider_parts,tall_collider,interaction,evidence,confidence,live_check
-O01,Objects,All|Indoor,Cushion (red),cushion-1,Cushion,red,red,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O02,Objects,All|Indoor,Cushion (blue),cushion-2,Cushion,blue,blue,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O03,Objects,All|Indoor,Cushion (green),cushion-3,Cushion,green,green,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O04,Objects,All|Storage,Barrel,barrel,Barrel,default,fixed,none,fixed,no selector,Hammer,26x34,13 27,-12 -8 24 13,11,true,flag only,placeableEntities,source + in-memory,unknown
-O05,Objects,All|Storage,Box,box,Box,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,flag only,placeableEntities,source + in-memory,unknown
-O06,Objects,All|Outdoor|Storage|Lights,Box of lanterns,box-lanterns,Box of lanterns,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,GiveLantern,placeableEntities,source + in-memory,unknown
-O07,Objects,All|Storage,Box of fruits,box-fruits,Box of fruits,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,GiveFruits,placeableEntities,source + in-memory,unknown
-O08,Objects,All|Indoor,Cookie table,cookie-table-2,Cookie table,default,fixed,none,fixed,no selector,Hammer,27x32,13 28,-13 -12 26 14,1,true,GiveCookie2,placeableEntities,source + in-memory,unknown
-O09,Objects,All|Indoor,Small table,table-1,Small table,default,fixed,none,fixed,no selector,Hammer,29x36,14 34,-18 -22 37 23,1,true,none registered,placeableEntities,source + in-memory,unknown
-O10,Objects,All|Indoor,Large table,table-2,Large table,default,fixed,none,fixed,no selector,Hammer,50x59,24 29,-27 -21 56 49,1,true,none registered,placeableEntities,source + in-memory,unknown
-O11,Objects,All|Indoor,Long table,table-3,Long table,default,fixed,none,fixed,no selector,Hammer,47x23,24 21,-23 -14 45 14,1,true,none registered,placeableEntities,source + in-memory,unknown
-O12,Objects,All|Outdoor|Lights,Lantern,lantern-on,Lantern,default,fixed,none,fixed,no selector,Hammer,9x15,4 13,-5 -5 10 10,5,false,none registered,placeableEntities,source + in-memory,unknown
-O13,Objects,All|Outdoor,Pumpkin,pumpkin,Pumpkin,default,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,unknown
-O14,Objects,All|Outdoor|Lights,Jack-o'-lantern (lit),jacko-on,Jack-o'-lantern,lit,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,unknown
-O15,Objects,All|Outdoor|Lights,Jack-o'-lantern (unlit),jacko-off,Jack-o'-lantern,unlit,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,unknown
-O16,Objects,All|Storage,Large crate,crate-1a,Large crate,default,fixed,none,fixed,no selector,Hammer,33x47,16 45,-15 -20 30 20,1,true,none registered,placeableEntities,source + in-memory,unknown
-O17,Objects,All|Storage,Small crate,crate-3a,Small crate,default,fixed,none,fixed,no selector,Hammer,33x25,15 23,-14 -14 29 14,1,true,none registered,placeableEntities,source + in-memory,unknown
-O18,Objects,All|Storage,Lockbox,crate-2a,Lockbox,default,fixed,none,fixed,no selector,Hammer,32x25,15 23,-14 -14 29 14,1,true,none registered,placeableEntities,source + in-memory,unknown
-O19,Objects,All|Outdoor,Large plant,large-leafed-bush-1,Large plant,default,fixed,none,fixed,automatic winter palette,Hammer,34x35,17 23,-14 -6 28 12,5,false,none registered,placeableEntities,source + in-memory,unknown
-O20,Objects,All|Outdoor,Small plant,large-leafed-bush-3,Small plant,default,fixed,none,fixed,automatic winter palette,Hammer,24x26,12 17,-8 -4 16 8,5,false,none registered,placeableEntities,source + in-memory,unknown
-O21,Objects,All|Indoor,Picture (1),picture-1,Picture,1,fixed,none,fixed,no selector,Hammer,29x32,15 54,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O22,Objects,All|Indoor,Picture (2),picture-2,Picture,2,fixed,none,fixed,no selector,Hammer,29x32,15 54,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O23,Objects,All|Indoor,Window,window-1,Window,default,fixed,none,fixed,no selector,Hammer,44x34,21 53,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-O24,Objects,All|Indoor|Storage,Bookshelf,bookshelf,Bookshelf,default,fixed,none,fixed,no selector,Hammer,58x83,28 81,-32 -14 66 15,1,true,none registered,placeableEntities,source + in-memory,unknown
-O25,Objects,All|Outdoor,Rock,rock,Rock,default,fixed,none,fixed,no selector,Hammer,31x25,15 20,-16 -12 32 12,7,false,none registered,placeableEntities,source + in-memory,unknown
-O26,Objects,All|Linden|Indoor,Armchair (rose),linden-chair-rose,Armchair,rose,rose,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O27,Objects,All|Linden|Indoor,Armchair (lagoon),linden-chair-lagoon,Armchair,lagoon,lagoon,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O28,Objects,All|Linden|Indoor,Armchair (plum),linden-chair-plum,Armchair,plum,plum,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O29,Objects,All|Linden|Indoor,Sofa (rose),linden-sofa-rose,Sofa,rose,rose,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O30,Objects,All|Linden|Indoor,Sofa (lagoon),linden-sofa-lagoon,Sofa,lagoon,lagoon,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O31,Objects,All|Linden|Indoor,Sofa (plum),linden-sofa-plum,Sofa,plum,plum,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O32,Objects,All|Linden|Indoor,Bed (rose),linden-bed-rose,Bed,rose,rose,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,unknown
-O33,Objects,All|Linden|Indoor,Bed (lagoon),linden-bed-lagoon,Bed,lagoon,lagoon,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,unknown
-O34,Objects,All|Linden|Indoor,Bed (plum),linden-bed-plum,Bed,plum,plum,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,unknown
-O35,Objects,All|Linden|Indoor,Nightstand,linden-nightstand,Nightstand,default,fixed,none,fixed,no selector,Hammer,27x35,13 32,-11 -12 23 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O36,Objects,All|Linden|Indoor|Storage,Dresser,linden-dresser,Dresser,default,fixed,none,fixed,no selector,Hammer,49x35,24 32,-22 -12 45 12,1,true,none registered,placeableEntities,source + in-memory,unknown
-O37,Objects,All|Linden|Indoor,Writing desk,linden-desk,Writing desk,default,fixed,none,fixed,no selector,Hammer,55x35,27 32,-25 -14 51 14,1,true,none registered,placeableEntities,source + in-memory,unknown
-O38,Objects,All|Linden|Indoor|Storage,Book cabinet,linden-hutch,Book cabinet,default,fixed,none,fixed,no selector,Hammer,41x54,20 51,-18 -10 37 10,1,true,none registered,placeableEntities,source + in-memory,unknown
-O39,Objects,All|Linden|Outdoor,Garden bench,linden-bench,Garden bench,default,fixed,none,fixed,no selector,Hammer,53x28,26 25,-24 -9 49 9,1,true,none registered,placeableEntities,source + in-memory,unknown
-O40,Objects,All|Linden|Outdoor,Rose planter,linden-planter,Rose planter,default,fixed,none,fixed,no selector,Hammer,29x35,14 32,-12 -7 25 7,1,true,none registered,placeableEntities,source + in-memory,unknown
-O41,Objects,All|Linden|Indoor,Tea tray,linden-tea,Tea tray,default,fixed,none,fixed,no selector,Hammer,29x17,14 14,none,0,n/a,none registered,placeableEntities,source + in-memory,unknown
-F01,Floors,n/a,Dirt,TileType.Dirt,Dirt,default,#f5d99b|#edd29e|#d9c2a1|#f5d99b,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-F02,Floors,n/a,Wood,TileType.Wood,Wood,default,#d7ac7e,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-F03,Floors,n/a,Grass,TileType.Grass,Grass,default,#7cc991|#ddcf71|#e1ebf8|#7cc991,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-F04,Floors,n/a,Water,TileType.Water,Water,default,#6dbdec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,swim where submerged,houseTiles,source + in-memory,unknown
-F05,Floors,n/a,Ice,TileType.Ice,Ice,default,#c1dcec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-F06,Floors,n/a,Stone,TileType.Stone,Stone,default,#9da6ab,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-F07,Floors,n/a,Brick,TileType.Stone2,Brick,default,#a0a691,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,unknown
-W01,Walls,n/a,Wood,wall-h-short,Wood,short,fixed,none,horizontal,no selector,Saw,24x22,12 18,-16 -6 32 6,1,true,toggle edge,WallController,source + in-memory,unknown
-W01,Walls,n/a,Wood,wall-v-short,Wood,short,fixed,none,vertical,no selector,Saw,8x34,4 21,-10 -15 20 30,1,true,toggle edge,WallController,source + in-memory,unknown
+O01,Objects,All|Indoor,Cushion (red),cushion-1,Cushion,red,red,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O02,Objects,All|Indoor,Cushion (blue),cushion-2,Cushion,blue,blue,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O03,Objects,All|Indoor,Cushion (green),cushion-3,Cushion,green,green,cushion,fixed,no selector,Hammer,32x20,16 0,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O04,Objects,All|Storage,Barrel,barrel,Barrel,default,fixed,none,fixed,no selector,Hammer,26x34,13 27,-12 -8 24 13,11,true,flag only,placeableEntities,source + in-memory,card + placement + reload
+O05,Objects,All|Storage,Box,box,Box,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,flag only,placeableEntities,source + in-memory,card + placement + reload
+O06,Objects,All|Outdoor|Storage|Lights,Box of lanterns,box-lanterns,Box of lanterns,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,GiveLantern,placeableEntities,source + in-memory,card + placement + reload
+O07,Objects,All|Storage,Box of fruits,box-fruits,Box of fruits,default,fixed,none,fixed,no selector,Hammer,33x35,16 32,-17 -22 35 22,1,true,GiveFruits,placeableEntities,source + in-memory,card + placement + reload
+O08,Objects,All|Indoor,Cookie table,cookie-table-2,Cookie table,default,fixed,none,fixed,no selector,Hammer,27x32,13 28,-13 -12 26 14,1,true,GiveCookie2,placeableEntities,source + in-memory,card + placement + reload
+O09,Objects,All|Indoor,Small table,table-1,Small table,default,fixed,none,fixed,no selector,Hammer,29x36,14 34,-18 -22 37 23,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O10,Objects,All|Indoor,Large table,table-2,Large table,default,fixed,none,fixed,no selector,Hammer,50x59,24 29,-27 -21 56 49,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O11,Objects,All|Indoor,Long table,table-3,Long table,default,fixed,none,fixed,no selector,Hammer,47x23,24 21,-23 -14 45 14,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O12,Objects,All|Outdoor|Lights,Lantern,lantern-on,Lantern,default,fixed,none,fixed,no selector,Hammer,9x15,4 13,-5 -5 10 10,5,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O13,Objects,All|Outdoor,Pumpkin,pumpkin,Pumpkin,default,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O14,Objects,All|Outdoor|Lights,Jack-o'-lantern (lit),jacko-on,Jack-o'-lantern,lit,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O15,Objects,All|Outdoor|Lights,Jack-o'-lantern (unlit),jacko-off,Jack-o'-lantern,unlit,fixed,none,fixed,no selector,Hammer,22x20,11 13,-11 -6 22 12,11,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O16,Objects,All|Storage,Large crate,crate-1a,Large crate,default,fixed,none,fixed,no selector,Hammer,33x47,16 45,-15 -20 30 20,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O17,Objects,All|Storage,Small crate,crate-3a,Small crate,default,fixed,none,fixed,no selector,Hammer,33x25,15 23,-14 -14 29 14,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O18,Objects,All|Storage,Lockbox,crate-2a,Lockbox,default,fixed,none,fixed,no selector,Hammer,32x25,15 23,-14 -14 29 14,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O19,Objects,All|Outdoor,Large plant,large-leafed-bush-1,Large plant,default,fixed,none,fixed,automatic winter palette,Hammer,34x35,17 23,-14 -6 28 12,5,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O20,Objects,All|Outdoor,Small plant,large-leafed-bush-3,Small plant,default,fixed,none,fixed,automatic winter palette,Hammer,24x26,12 17,-8 -4 16 8,5,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O21,Objects,All|Indoor,Picture (1),picture-1,Picture,1,fixed,none,fixed,no selector,Hammer,29x32,15 54,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O22,Objects,All|Indoor,Picture (2),picture-2,Picture,2,fixed,none,fixed,no selector,Hammer,29x32,15 54,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O23,Objects,All|Indoor,Window,window-1,Window,default,fixed,none,fixed,no selector,Hammer,44x34,21 53,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+O24,Objects,All|Indoor|Storage,Bookshelf,bookshelf,Bookshelf,default,fixed,none,fixed,no selector,Hammer,58x83,28 81,-32 -14 66 15,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O25,Objects,All|Outdoor,Rock,rock,Rock,default,fixed,none,fixed,no selector,Hammer,31x25,15 20,-16 -12 32 12,7,false,none registered,placeableEntities,source + in-memory,card + placement + reload
+O26,Objects,All|Linden|Indoor,Armchair (rose),linden-chair-rose,Armchair,rose,rose,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O27,Objects,All|Linden|Indoor,Armchair (lagoon),linden-chair-lagoon,Armchair,lagoon,lagoon,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O28,Objects,All|Linden|Indoor,Armchair (plum),linden-chair-plum,Armchair,plum,plum,chair,fixed,no selector,Hammer,35x38,17 35,-15 -12 31 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O29,Objects,All|Linden|Indoor,Sofa (rose),linden-sofa-rose,Sofa,rose,rose,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O30,Objects,All|Linden|Indoor,Sofa (lagoon),linden-sofa-lagoon,Sofa,lagoon,lagoon,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O31,Objects,All|Linden|Indoor,Sofa (plum),linden-sofa-plum,Sofa,plum,plum,sofa,fixed,no selector,Hammer,61x38,30 35,-28 -12 57 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O32,Objects,All|Linden|Indoor,Bed (rose),linden-bed-rose,Bed,rose,rose,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O33,Objects,All|Linden|Indoor,Bed (lagoon),linden-bed-lagoon,Bed,lagoon,lagoon,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O34,Objects,All|Linden|Indoor,Bed (plum),linden-bed-plum,Bed,plum,plum,bed,fixed,no selector,Hammer,39x56,19 53,-17 -34 35 34,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O35,Objects,All|Linden|Indoor,Nightstand,linden-nightstand,Nightstand,default,fixed,none,fixed,no selector,Hammer,27x35,13 32,-11 -12 23 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O36,Objects,All|Linden|Indoor|Storage,Dresser,linden-dresser,Dresser,default,fixed,none,fixed,no selector,Hammer,49x35,24 32,-22 -12 45 12,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O37,Objects,All|Linden|Indoor,Writing desk,linden-desk,Writing desk,default,fixed,none,fixed,no selector,Hammer,55x35,27 32,-25 -14 51 14,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O38,Objects,All|Linden|Indoor|Storage,Book cabinet,linden-hutch,Book cabinet,default,fixed,none,fixed,no selector,Hammer,41x54,20 51,-18 -10 37 10,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O39,Objects,All|Linden|Outdoor,Garden bench,linden-bench,Garden bench,default,fixed,none,fixed,no selector,Hammer,53x28,26 25,-24 -9 49 9,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O40,Objects,All|Linden|Outdoor,Rose planter,linden-planter,Rose planter,default,fixed,none,fixed,no selector,Hammer,29x35,14 32,-12 -7 25 7,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
+O41,Objects,All|Linden|Indoor,Tea tray,linden-tea,Tea tray,default,fixed,none,fixed,no selector,Hammer,29x17,14 14,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
+F01,Floors,n/a,Dirt,TileType.Dirt,Dirt,default,#f5d99b|#edd29e|#d9c2a1|#f5d99b,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+F02,Floors,n/a,Wood,TileType.Wood,Wood,default,#d7ac7e,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+F03,Floors,n/a,Grass,TileType.Grass,Grass,default,#7cc991|#ddcf71|#e1ebf8|#7cc991,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+F04,Floors,n/a,Water,TileType.Water,Water,default,#6dbdec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,swim where submerged,houseTiles,source + in-memory,card
+F05,Floors,n/a,Ice,TileType.Ice,Ice,default,#c1dcec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+F06,Floors,n/a,Stone,TileType.Stone,Stone,default,#9da6ab,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+F07,Floors,n/a,Brick,TileType.Stone2,Brick,default,#a0a691,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
+W01,Walls,n/a,Wood,wall-h-short,Wood,short,fixed,none,horizontal,no selector,Saw,24x22,12 18,-16 -6 32 6,1,true,toggle edge,WallController,source + in-memory,shared card
+W01,Walls,n/a,Wood,wall-v-short,Wood,short,fixed,none,vertical,no selector,Saw,8x34,4 21,-10 -15 20 30,1,true,toggle edge,WallController,source + in-memory,shared card

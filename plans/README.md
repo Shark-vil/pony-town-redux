@@ -10,7 +10,7 @@ The following local tooling and comparison work is tracked separately from the u
 - [x] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view) · [Server actions](../src/ts/server/localDebug.ts) · [Tests](../src/ts/tests/server/localDebug.spec.ts)
 - [x] **P1** [D03 · Expose the same actions in the game and JavaScript console](local-debug-and-island.md#d03-controls-and-console) · [Settings panel](../src/ts/components/shared/settings-box/settings-box.pug) · [Console](../src/ts/client/ownerTools.ts)
 - [x] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff) · [Guide](local-tools-guide.md) · [Verification and timeout observation](audits/D04-local-verification.md)
-- [ ] **P1** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit) · **In progress** · [Independent review](audits/island-independent-review.md)
+- [ ] **P1** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit) · **In progress** · [Interaction matrix](audits/A10-island-interactions.md) · [Independent review](audits/island-independent-review.md)
 - [ ] **P1** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map) · **In progress** · [Local inventory](audits/A11-local-items.csv)
 
 ## Using the index
