@@ -40,12 +40,12 @@ O38,Objects,All|Linden|Indoor|Storage,Book cabinet,linden-hutch,Book cabinet,def
 O39,Objects,All|Linden|Outdoor,Garden bench,linden-bench,Garden bench,default,fixed,none,fixed,no selector,Hammer,53x28,26 25,-24 -9 49 9,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
 O40,Objects,All|Linden|Outdoor,Rose planter,linden-planter,Rose planter,default,fixed,none,fixed,no selector,Hammer,29x35,14 32,-12 -7 25 7,1,true,none registered,placeableEntities,source + in-memory,card + placement + reload
 O41,Objects,All|Linden|Indoor,Tea tray,linden-tea,Tea tray,default,fixed,none,fixed,no selector,Hammer,29x17,14 14,none,0,n/a,none registered,placeableEntities,source + in-memory,card + placement + reload
-F01,Floors,n/a,Dirt,TileType.Dirt,Dirt,default,#f5d99b|#edd29e|#d9c2a1|#f5d99b,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-F02,Floors,n/a,Wood,TileType.Wood,Wood,default,#d7ac7e,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-F03,Floors,n/a,Grass,TileType.Grass,Grass,default,#7cc991|#ddcf71|#e1ebf8|#7cc991,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-F04,Floors,n/a,Water,TileType.Water,Water,default,#6dbdec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,swim where submerged,houseTiles,source + in-memory,card
-F05,Floors,n/a,Ice,TileType.Ice,Ice,default,#c1dcec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-F06,Floors,n/a,Stone,TileType.Stone,Stone,default,#9da6ab,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-F07,Floors,n/a,Brick,TileType.Stone2,Brick,default,#a0a691,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card
-W01,Walls,n/a,Wood,wall-h-short,Wood,short,fixed,none,horizontal,no selector,Saw,24x22,12 18,-16 -6 32 6,1,true,toggle edge,WallController,source + in-memory,shared card
-W01,Walls,n/a,Wood,wall-v-short,Wood,short,fixed,none,vertical,no selector,Saw,8x34,4 21,-10 -15 20 30,1,true,toggle edge,WallController,source + in-memory,shared card
+F01,Floors,n/a,Dirt,TileType.Dirt,Dirt,default,#f5d99b|#edd29e|#d9c2a1|#f5d99b,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+F02,Floors,n/a,Wood,TileType.Wood,Wood,default,#d7ac7e,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+F03,Floors,n/a,Grass,TileType.Grass,Grass,default,#7cc991|#ddcf71|#e1ebf8|#7cc991,none,n/a,automatic swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+F04,Floors,n/a,Water,TileType.Water,Water,default,#6dbdec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,swim where submerged,houseTiles,source + in-memory,card + placement + reload
+F05,Floors,n/a,Ice,TileType.Ice,Ice,default,#c1dcec,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+F06,Floors,n/a,Stone,TileType.Stone,Stone,default,#9da6ab,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+F07,Floors,n/a,Brick,TileType.Stone2,Brick,default,#a0a691,none,n/a,fixed swatch,Shovel,32x24,0 0,terrain,n/a,n/a,unknown,houseTiles,source + in-memory,card + placement + reload
+W01,Walls,n/a,Wood,wall-h-short,Wood,short,fixed,none,horizontal,no selector,Saw,24x22,12 18,-16 -6 32 6,1,true,toggle edge,WallController,source + in-memory,card + placement + reload
+W01,Walls,n/a,Wood,wall-v-short,Wood,short,fixed,none,vertical,no selector,Saw,8x34,4 21,-10 -15 20 30,1,true,toggle edge,WallController,source + in-memory,card + placement + reload
