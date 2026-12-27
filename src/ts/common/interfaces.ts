@@ -559,6 +559,8 @@ export interface Entity extends EntityPart {
 	state: EntityState;
 	playerState: EntityPlayerState;
 	order: number;
+	sortOffsetY?: number;
+	placementBounds?: Rect;
 	x: number;
 	y: number;
 	z: number;

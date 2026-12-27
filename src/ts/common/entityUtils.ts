@@ -61,7 +61,7 @@ export function updateEntityVelocity(map: WorldMap, entity: Entity, vx: number, 
 }
 
 export function compareEntities(a: Entity, b: Entity) {
-	return (toScreenY(a.y) - toScreenY(b.y))
+	return (toScreenY(a.y) + (a.sortOffsetY || 0) - toScreenY(b.y) - (b.sortOffsetY || 0))
 		|| (a.order - b.order)
 		|| (b.id - a.id)
 		|| (toScreenX(a.x) - toScreenX(b.x))

@@ -237,6 +237,27 @@ export const window1 = registerMix(n('window-1'),
 export const picture1 = doodad(n('picture-1'), sprites.picture_1, 15, 54, 0);
 export const picture2 = doodad(n('picture-2'), sprites.picture_1, 15, 54, 1);
 
+function seating(kind: string, base: Entity, options: EntityOptions, world: EntityWorldState, width: number, depth: number) {
+	const direction = options && options.buildDirection || 0;
+	const left = -Math.floor(width / 2);
+	const side = direction === 1 || direction === 3;
+	base.placementBounds = rect(left, -depth, width, depth);
+	if (direction !== 2 && !(kind === 'corner-sofa' && direction === 3)) base.sortOffsetY = -depth;
+	if (kind === 'cushion' || kind.includes('pillow')) return;
+
+	const back = kind === 'bed' ? 5 : side ? 8 : 4;
+	if (kind === 'corner-sofa') {
+		const rear = direction === 2 || direction === 3;
+		const mirror = direction === 1 || direction === 2;
+		mixColliders(collider(left, rear ? -back : -depth, width, back, true, true),
+			collider(mirror ? left + width - 8 : left, -depth, 8, depth, true, true))(base, options, world);
+	} else if (side) {
+		mixColliderRect(direction === 3 ? left + width - back : left, -depth, back, depth, true, true)(base, options, world);
+	} else {
+		mixColliderRect(left, direction === 2 ? -back : -depth, width, back, true, true)(base, options, world);
+	}
+}
+
 // Use the existing sprites for the front view. Side and rear views keep the feet on the same anchor.
 function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: number, palette: number): MixinEntity {
 	const original = mixDraw(sprite, dx, dy, palette);
@@ -246,6 +267,11 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 	return (base, options, world) => {
 		const color = options && options.buildColor || 0;
 		const direction = options && options.buildDirection || 0;
+		const side = direction === 1 || direction === 3;
+		const bed = kind === 'bed';
+		const width = bed ? (side ? 54 : 35) : side ? 23 : kind === 'chair' ? 31 : 57;
+		const depth = bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
+		if (!cushion) seating(kind, base, options, world, width, depth);
 		if (!color && !direction) return original(base, options, world);
 		base.options = { buildColor: color, buildDirection: direction };
 		const selected = fabrics[color - 1];
@@ -282,12 +308,7 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 			};
 			return;
 		}
-		const side = direction !== 2;
-		const bed = kind === 'bed';
-		const width = bed ? (side ? 54 : 35) : side ? 23 : kind === 'chair' ? 31 : 57;
-		const depth = bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
 		const left = -Math.floor(width / 2);
-		mixColliderRect(left, -depth, width, depth)(base, options, world);
 		base.bounds = rect(left, -depth - 29, width, depth + 30);
 		if (SERVER && !TESTS) return;
 		base.draw = function (batch) {
@@ -2529,7 +2550,10 @@ function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy: number
 		const w = side ? sideWidth : width;
 		const h = side ? sideDepth : depth;
 		const left = -(w >> 1);
-		mixColliderRect(left, -h, w, h)(base, input, world);
+		if (kind === 'bench') {
+			base.placementBounds = rect(left, -h, w, h);
+			base.sortOffsetY = -h;
+		} else mixColliderRect(left, -h, w, h)(base, input, world);
 		if (!direction) return front(base, input, world);
 		base.options = { buildDirection: direction };
 		base.bounds = rect(left, -h - height - 11, w, h + height + 12);
@@ -2545,23 +2569,23 @@ function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy: number
 }
 
 export const lindenFurniture: PlaceableEntity[] = [
-	{ type: registerMix(n('linden-chair-rose'), mixColliderRect(-15, -12, 31, 12), fabricDraw('chair', sprites.linden_chair_rose, 17, 37, 0)).type,
+	{ type: registerMix(n('linden-chair-rose'), fabricDraw('chair', sprites.linden_chair_rose, 17, 37, 0)).type,
 		name: 'Armchair (rose)', variant: 'chair' },
-	{ type: registerMix(n('linden-chair-lagoon'), mixColliderRect(-15, -12, 31, 12), fabricDraw('chair', sprites.linden_chair_lagoon, 17, 37, 0)).type,
+	{ type: registerMix(n('linden-chair-lagoon'), fabricDraw('chair', sprites.linden_chair_lagoon, 17, 37, 0)).type,
 		name: 'Armchair (lagoon)', variant: 'chair' },
-	{ type: registerMix(n('linden-chair-plum'), mixColliderRect(-15, -12, 31, 12), fabricDraw('chair', sprites.linden_chair_plum, 17, 37, 0)).type,
+	{ type: registerMix(n('linden-chair-plum'), fabricDraw('chair', sprites.linden_chair_plum, 17, 37, 0)).type,
 		name: 'Armchair (plum)', variant: 'chair' },
-	{ type: registerMix(n('linden-sofa-rose'), mixColliderRect(-28, -12, 57, 12), fabricDraw('sofa', sprites.linden_sofa_rose, 30, 37, 0)).type,
+	{ type: registerMix(n('linden-sofa-rose'), fabricDraw('sofa', sprites.linden_sofa_rose, 30, 37, 0)).type,
 		name: 'Sofa (rose)', variant: 'sofa' },
-	{ type: registerMix(n('linden-sofa-lagoon'), mixColliderRect(-28, -12, 57, 12), fabricDraw('sofa', sprites.linden_sofa_lagoon, 30, 37, 0)).type,
+	{ type: registerMix(n('linden-sofa-lagoon'), fabricDraw('sofa', sprites.linden_sofa_lagoon, 30, 37, 0)).type,
 		name: 'Sofa (lagoon)', variant: 'sofa' },
-	{ type: registerMix(n('linden-sofa-plum'), mixColliderRect(-28, -12, 57, 12), fabricDraw('sofa', sprites.linden_sofa_plum, 30, 37, 0)).type,
+	{ type: registerMix(n('linden-sofa-plum'), fabricDraw('sofa', sprites.linden_sofa_plum, 30, 37, 0)).type,
 		name: 'Sofa (plum)', variant: 'sofa' },
-	{ type: registerMix(n('linden-bed-rose'), mixColliderRect(-17, -34, 35, 34), fabricDraw('bed', sprites.linden_bed_rose, 19, 53, 0)).type,
+	{ type: registerMix(n('linden-bed-rose'), fabricDraw('bed', sprites.linden_bed_rose, 19, 53, 0)).type,
 		name: 'Bed (rose)', variant: 'bed' },
-	{ type: registerMix(n('linden-bed-lagoon'), mixColliderRect(-17, -34, 35, 34), fabricDraw('bed', sprites.linden_bed_lagoon, 19, 53, 0)).type,
+	{ type: registerMix(n('linden-bed-lagoon'), fabricDraw('bed', sprites.linden_bed_lagoon, 19, 53, 0)).type,
 		name: 'Bed (lagoon)', variant: 'bed' },
-	{ type: registerMix(n('linden-bed-plum'), mixColliderRect(-17, -34, 35, 34), fabricDraw('bed', sprites.linden_bed_plum, 19, 53, 0)).type,
+	{ type: registerMix(n('linden-bed-plum'), fabricDraw('bed', sprites.linden_bed_plum, 19, 53, 0)).type,
 		name: 'Bed (plum)', variant: 'bed' },
 	{ type: registerMix(n('linden-nightstand'), cabinet('nightstand', sprites.linden_nightstand, 13, 33, 23, 12, 21, 19, 17)).type,
 		name: 'Nightstand', variant: 'nightstand' },
@@ -2656,8 +2680,8 @@ placeableEntities.push(
 	...[flowerPatch1, flowerPatch2, flowerPatch3, flowerPatch4, flowerPatch5, flowerPatch6, flowerPatch7]
 		.map((f, i) => ({ type: f.type, name: 'Flower patch (' + (i + 1) + ')' })),
 	...[clover1, clover2, clover3, clover4].map((f, i) => ({ type: f.type, name: 'Clover (' + (i + 1) + ')' })),
-	{ type: registerMix(n('cushioned-seat'), mixColliderRect(-14, -10, 28, 10),
-		fabricDraw('cushion', sprites.cushion_1, 16, 23, 0), base => {
+	{ type: registerMix(n('cushioned-seat'), fabricDraw('cushion', sprites.cushion_1, 16, 23, 0), (base, options, world) => {
+			seating('cushion', base, options, world, 28, 10);
 			base.bounds = rect(-16, -23, 32, 24);
 			const draw = base.draw;
 			if (draw) base.draw = function (batch, options) {
@@ -2727,7 +2751,7 @@ function softFurniture(name: string, kind: string, width: number, depth: number,
 		const w = side ? sideWidth : width, d = side ? sideDepth : depth;
 		const left = -(w >> 1);
 		const mirror = corner ? direction === 1 || direction === 2 : kind.includes('blanket') ? direction === 1 : direction === 3 && !pillow;
-		if (!pillow) mixColliderRect(left, -d, w, d)(base, options, world);
+		seating(kind, base, options, world, w, d);
 		const height = d + (pillow ? 5 : side && !corner ? 29 : 24);
 		base.bounds = rect(left, -height, w, height + 1);
 		const tint = color ? fabrics[color - 1].color : pillow ? 0xd99864ff : 0xd46779ff;
