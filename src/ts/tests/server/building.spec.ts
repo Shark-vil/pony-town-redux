@@ -139,6 +139,29 @@ describe('Player building', () => {
 		expect(map.state.building!.walls).equal(500);
 	});
 
+	it('starts a house from the owner or leader save once even if a guest arrives first', () => {
+		const source = createHouseMap(world, true);
+		world.setTile(source, 6, 6, TileType.Stone);
+		client.account.savedMap = JSON.stringify(saveMap(source,
+			{ saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true }));
+		const house = () => findOrCreateMapForClient(world, 'house', client);
+		expect(getTile(house(), 6, 6)).equal(TileType.Stone);
+		world.setTile(house(), 6, 6, TileType.Grass);
+		expect(getTile(house(), 6, 6)).equal(TileType.Grass);
+		world.maps.splice(world.maps.indexOf(house()), 1);
+		expect(getTile(house(), 6, 6)).equal(TileType.Stone);
+		const guest = mockClient();
+		guest.account.savedMap = 'broken';
+		expect(getTile(findOrCreateMapForClient(world, 'house', guest), 6, 6)).equal(TileType.Wood);
+		expect(guest.account.savedMap).equal('broken');
+		client.party = guest.party = { id: 'house-party', leader: client } as any;
+		const shared = findOrCreateMapForClient(world, 'house', guest);
+		expect(getTile(shared, 6, 6)).equal(TileType.Stone);
+		world.setTile(shared, 6, 6, TileType.Dirt);
+		expect(house()).equal(shared);
+		expect(getTile(house(), 6, 6)).equal(TileType.Dirt);
+	});
+
 	it('round trips editable house objects, floor and walls through the original save format', () => {
 		const house = createHouseMap(world, true);
 		const save = () => saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });

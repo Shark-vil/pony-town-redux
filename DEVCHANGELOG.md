@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Restored the default house save during instance creation. Invalid data leaves the starting furniture and stored record intact.
 - Extended the object picker and action bar with fence rotation and season controls. The server checks replacements in place and stores fixed seasons in entity options.
 - Added a mapSlot socket method and separate versioned houseSlots and islandSlots on accounts. Existing command saves keep their original fields.
 - Sent map-wide building usage through map state. The server sends each change once per subscribed client.

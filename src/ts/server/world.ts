@@ -12,7 +12,7 @@ import {
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';
-import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding } from './serverMap';
+import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding, parseSavedMap, loadMap } from './serverMap';
 import { hasRole, isMod } from '../common/accountUtils';
 import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
@@ -1028,7 +1028,7 @@ export function goToMap(world: World, client: IClient, id: string, spawn?: strin
 	}
 }
 
-function findOrCreateMapInstance(world: World, id: string, instance: string) {
+function findOrCreateMapInstance(world: World, id: string, instance: string, owner: IClient) {
 	let map = world.maps.find(m => m.id === id && m.instance === instance);
 
 	if (!map) {
@@ -1041,6 +1041,9 @@ function findOrCreateMapInstance(world: World, id: string, instance: string) {
 		switch (id) {
 			case 'house':
 				map = createHouseMap(world, true);
+				const saved = owner.account.savedMap;
+				const data = saved && parseSavedMap(map, saved);
+				if (data) loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 				break;
 			case 'island':
 				map = createIslandMap(world, true);
@@ -1066,9 +1069,9 @@ export function findOrCreateMapForClient(world: World, id: string, client: IClie
 		return map;
 	} else {
 		if (client.party) {
-			return findOrCreateMapInstance(world, id, client.party.id);
+			return findOrCreateMapInstance(world, id, client.party.id, client.party.leader);
 		} else {
-			return findOrCreateMapInstance(world, id, client.accountId);
+			return findOrCreateMapInstance(world, id, client.accountId, client);
 		}
 	}
 }
