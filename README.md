@@ -251,6 +251,39 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 
 ## Running
 
+### Manage a local test server
+
+Install Node.js 24, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+
+```powershell
+.\server.cmd start
+.\server.cmd status
+.\server.cmd logs
+.\server.cmd stop
+```
+
+```bash
+./server.sh start
+./server.sh status
+./server.sh logs
+./server.sh stop
+```
+
+`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
+
+By default, the manager uses Docker when both the daemon and Compose are available. It creates `.pony-dev/config.json` on first use and starts or reuses a dedicated MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for this configuration. MongoDB keeps its data in a named volume and stays running when the game stops. Keep the generated config with that volume because it contains the database credentials. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start. Compose reuses the container's original port on subsequent starts.
+
+When Docker or Compose is unavailable, the manager uses a running MongoDB instance from the root `config.json`. Follow [Setting up Database](#setting-up-database) and [Configuration](#configuration), then use `start --db=local` to select this path even when Docker is available. Use a database dedicated to testing. `PONY_DEV_CONFIG` selects another config file in either mode. The config must use a loopback HTTP origin whose port matches `port`, with proxying disabled. A custom Docker-mode config needs an authenticated `db` URI with host `mongo:27017`.
+
+| Command | Effect |
+| --- | --- |
+| `restart [--db=auto\|docker\|local]` | Restart the game using the current database mode unless overridden. |
+| `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
+| `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |
+| `test` | Run the compiled test suite on the host. Run `build` first on a fresh checkout. |
+| `db [--db=auto\|docker\|local]` | Ensure the selected MongoDB is reachable. |
+| `help` | List commands and options. |
+
 ### Your first build
 
 The Server has modified the Pony Town archive such that compiled game assets are no longer included. To compile the game assets for the first time, you must use the following command, which will generate the necessary spritesheets and corresponding data **and** run a full production build of the site:
@@ -275,7 +308,7 @@ npm run build
 npm start
 ```
 
-**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run a [development build](#running-in-development) with the `--sprites` flag.
+**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
 
 ### Beta environment (with dev tools and in-development features)
 
@@ -314,20 +347,7 @@ You do not need to shut down the server to build.
 
 ### Running in development (compiles faster and has extra tools)
 
-Run the first build before starting the development watchers.
-
-```bash
-npm run ts-watch    # terminal 1
-npm run wds         # terminal 2
-npm run dev         # terminal 3
-npx gulp test       # terminal 4 (optional)
-```
-
-```bash
-npm run dev-sprites  # run with generation of sprite sheets (use src/ts/tools/trigger.txt to trigger sprite generation without restarting gulp)
-npm run dev -- --tests    # run with tests
-npm run dev -- --coverage # run with tests and code coverage
-```
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091.
 
 ### Adding/removing roles
 

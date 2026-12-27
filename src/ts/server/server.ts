@@ -415,7 +415,7 @@ reloadSettings().then(() => {
 		pollCertificateExpirationDate();
 	}
 
-	httpServer.listen(port, () => {
+	httpServer.listen({ port, host: process.env.PONY_DEV_BIND }, () => {
 		const options = compact([
 			app.get('env'),
 			args.login && 'login',
@@ -426,5 +426,6 @@ reloadSettings().then(() => {
 		]);
 
 		logger.info(`Listening on port ${port} (${options.join(', ')})`);
+		if (process.env.PONY_DEV_BIND && process.send) process.send(config.host);
 	});
 });

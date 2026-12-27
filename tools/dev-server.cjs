@@ -1,0 +1,331 @@
+const { spawn, spawnSync } = require('node:child_process');
+const { createHash, randomBytes } = require('node:crypto');
+const fs = require('node:fs');
+const net = require('node:net');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { parseArgs } = require('node:util');
+const createConfig = require('../docker/init-config.cjs');
+
+const root = path.join(__dirname, '..');
+process.chdir(root);
+
+const windows = process.platform === 'win32';
+const state = '.pony-dev';
+const log = path.join(state, 'server.log');
+const project = 'pony-dev-' + createHash('sha256').update(root).digest('hex').slice(0, 12);
+const endpoint = windows ? `\\\\.\\pipe\\${project}` : `\0${project}`;
+const controlKey = path.join(state, 'control-key');
+const children = new Set();
+
+function run(program, args, options = {}) {
+	return new Promise((resolve, reject) => {
+		const child = spawn(program, args, { stdio: 'inherit', detached: !windows, ...options });
+		children.add(child);
+		child.once('error', reject);
+		child.once('close', (code, signal) => {
+			children.delete(child);
+			if (code === 0) resolve();
+			else reject(new Error(`${program} ${args[0]} exited with ${signal || code}.`));
+		});
+	});
+}
+
+function npm(...args) {
+	return windows
+		? run(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'npm', ...args])
+		: run('npm', args);
+}
+
+function available(program, ...args) {
+	return spawnSync(program, args, { stdio: 'ignore', timeout: 5000 }).status === 0;
+}
+
+async function configureDatabase(mode) {
+	const docker = mode !== 'local' && available('docker', 'info') && available('docker', 'compose', 'version');
+	if (mode === 'docker' && !docker) {
+		throw new Error('Start Docker with Compose, or use --db=local with a running MongoDB instance.');
+	}
+
+	const file = path.resolve(process.env.PONY_DEV_CONFIG || (docker ? path.join(state, 'config.json') : 'config.json'));
+	if (!fs.existsSync(file) && docker && !process.env.PONY_DEV_CONFIG) {
+		const host = 'localhost:8092';
+		createConfig(file, {
+			host: `http://${host}/`,
+			port: 8092,
+			local: host,
+			servers: require('../config-template.json').servers.map(server => ({ ...server, port: 8092, local: host })),
+		});
+		console.log(`Created ${file}.`);
+	}
+	if (!fs.existsSync(file)) {
+		throw new Error('Set up MongoDB and config.json as described in the README, or use --db=docker.');
+	}
+
+	const config = require(file);
+	process.env.PONY_DEV_CONFIG = file;
+	delete process.env.PONY_DEV_DB;
+
+	if (docker) {
+		const uri = URL.parse(config.db);
+		if (!uri || uri.protocol !== 'mongodb:' || uri.hostname !== 'mongo' || (uri.port && uri.port !== '27017') ||
+			!uri.username || !uri.password || uri.pathname.length < 2) {
+			throw new Error('Docker mode needs a MongoDB URI with credentials, a database name and host mongo:27017.');
+		}
+		const port = process.env.PONY_DEV_MONGO_PORT || '27018';
+		if (!/^\d+$/.test(port) || +port < 1 || +port > 65535) throw new Error('Invalid PONY_DEV_MONGO_PORT.');
+		await run('docker', ['compose', '-p', project, '-f', 'compose.yaml', '-f', 'docker/compose.dev.yaml',
+			'up', '-d', '--no-recreate', '--wait', '--wait-timeout', '120', 'mongo'], {
+			env: { ...process.env, PONY_CONFIG: file, PONY_DEV_MONGO_PORT: String(+port) },
+		});
+		uri.hostname = '127.0.0.1';
+		uri.port = port;
+		process.env.PONY_DEV_DB = uri.href;
+	} else if (/^mongodb:\/\/(?:[^/]*@)?mongo(?=[:/?]|$)/i.test(config.db)) {
+		throw new Error('Local mode needs a host-accessible MongoDB URI. Set db in config.json or use --db=docker.');
+	}
+
+	const { MongoClient } = require('mongoose').mongo;
+	try {
+		const client = await MongoClient.connect(process.env.PONY_DEV_DB || config.db, {
+			useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 5000,
+		});
+		try {
+			await client.db().command({ ping: 1 });
+		} finally {
+			await client.close();
+		}
+	} catch {
+		throw new Error(`Cannot connect to ${docker ? 'Docker' : 'local'} MongoDB. Check the address and credentials in the config.`);
+	}
+	console.log(`MongoDB is ready (${docker ? 'Docker' : 'local'}).`);
+	return config;
+}
+
+function ensureState() {
+	fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+	try {
+		fs.writeFileSync(controlKey, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
+	} catch (error) {
+		if (error.code !== 'EEXIST') throw error;
+	}
+}
+
+function request(command) {
+	if (!fs.existsSync(controlKey)) return Promise.resolve('');
+	const key = fs.readFileSync(controlKey, 'utf8');
+	return new Promise((resolve, reject) => {
+		let reply = '';
+		const socket = net.createConnection(endpoint, () => socket.write(`${key} ${command}\n`));
+		socket.setTimeout(3000, () => socket.destroy(new Error('Server manager did not respond.')));
+		socket.on('data', data => reply += data);
+		socket.on('end', () => resolve(reply));
+		socket.on('error', error => {
+			if (['ENOENT', 'ECONNREFUSED'].includes(error.code) || (error.code === 'ECONNRESET' && command === 'status')) resolve('');
+			else reject(error);
+		});
+	});
+}
+
+async function manage(status, work, mode = '') {
+	ensureState();
+	const key = fs.readFileSync(controlKey, 'utf8');
+	const server = net.createServer(socket => {
+		let input = '';
+		socket.on('error', () => socket.destroy());
+		socket.setTimeout(1000, () => socket.destroy());
+		socket.on('data', data => {
+			input += data;
+			if (input.length > 80) return socket.destroy();
+			if (!input.endsWith('\n')) return;
+			if (input === `${key} status\n`) socket.end(status());
+			else if (input === `${key} mode\n`) socket.end(mode);
+			else if (input === `${key} stop\n`) {
+				server.close(() => stop(0));
+				socket.end('Stopping');
+			} else socket.end();
+		});
+	});
+	await new Promise((resolve, reject) => server.once('error', reject).listen(endpoint, resolve))
+		.catch(error => {
+			if (error.code === 'EADDRINUSE') throw new Error('A server manager is already active. Use status or stop.');
+			throw error;
+		});
+
+	let stopping = false;
+	function stop(code) {
+		if (stopping) return;
+		stopping = true;
+		for (const child of children) {
+			if (!child.pid) continue;
+			if (windows) {
+				spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
+			} else {
+				try { process.kill(-child.pid, 'SIGTERM'); } catch (error) {
+					if (error.code !== 'ESRCH') throw error;
+				}
+			}
+		}
+		process.exit(code);
+	}
+	process.once('SIGINT', () => stop(0));
+	process.once('SIGTERM', () => stop(0));
+	try {
+		await work();
+	} finally {
+		server.close();
+		if (children.size) stop(1);
+	}
+}
+
+async function build(sprites) {
+	if (sprites || !fs.existsSync('src/ts/generated/pony.bin') || !fs.existsSync('assets/images/pony.png')) {
+		fs.mkdirSync('tools/output/images', { recursive: true });
+		await npm('exec', '--no', '--', 'gulp', 'sprites', '--fast');
+	}
+	await npm('run', 'build', '--', '--fast');
+}
+
+function hasBuild() {
+	return fs.existsSync('src/scripts/server/server.js') && fs.existsSync('build/sw.min.js');
+}
+
+async function launch(mode, sprites, tests, dev) {
+	let status = 'Starting';
+	await manage(() => status, async () => {
+		const config = await configureDatabase(mode);
+		const origin = new URL(config.host);
+		if (origin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(origin.hostname) ||
+			config.proxy || Number(origin.port || 80) !== config.port) {
+			throw new Error('Set host to a loopback HTTP URL matching port, and disable proxy in the test configuration.');
+		}
+		process.env.PONY_DEV_BIND = '127.0.0.1';
+		delete process.env.PONY_DOCKER_LOOPBACK;
+		if (dev && config.port === 8091) throw new Error('Use a different game port. Webpack uses port 8091.');
+		if (!hasBuild() && (!dev || !fs.existsSync('src/scripts/server/server.js'))) await build(false);
+
+		if (dev) {
+			if (sprites) fs.mkdirSync('tools/output/images', { recursive: true });
+			status = `Development watchers at ${origin.href}`;
+			await Promise.race([
+				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
+					'--outDir', 'src/scripts', '--watch']),
+				run(process.execPath, ['node_modules/webpack-dev-server/bin/webpack-dev-server.js', '--config',
+					'webpack.dev.js', '--host', '127.0.0.1', '--port', '8091', '--debug', '--local']),
+				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--port', String(config.port),
+					...(sprites ? ['--sprites', '--fast'] : []), ...(tests ? ['--tests'] : [])]),
+			]);
+			throw new Error('A development watcher stopped.');
+		}
+
+		process.once('disconnect', () => {
+			status = `Running at ${origin.href}`;
+		});
+		process.argv = [process.execPath, path.join(root, 'pony-town.js'), '--login', '--admin', '--game',
+			'--local', '--nocleanup', '--port', String(config.port)];
+		require('../pony-town.js');
+		await new Promise(() => {});
+	}, mode);
+}
+
+async function start(mode) {
+	if (await request('status')) throw new Error('A server manager is already active. Use status or stop.');
+	ensureState();
+	console.log(`Starting the host server. Output is in ${log}.`);
+	const fd = fs.openSync(log, 'a', 0o600);
+	const child = spawn(process.execPath, [__filename, 'start', `--db=${mode}`], {
+		detached: true, windowsHide: true, stdio: ['ignore', fd, fd, 'ipc'],
+	});
+	fs.closeSync(fd);
+	const host = await new Promise((resolve, reject) => {
+		child.once('error', reject);
+		child.once('exit', () => reject(new Error(`Server startup ended. Run logs for details (${log}).`)));
+		child.once('message', host => {
+			child.disconnect();
+			child.unref();
+			resolve(host);
+		});
+	});
+	console.log(`Server is ready at ${host}`);
+}
+
+async function stop() {
+	if (!await request('stop')) {
+		console.log('Server is stopped.');
+		return;
+	}
+	for (let attempt = 0; attempt < 50; attempt++) {
+		if (!await request('status')) {
+			console.log('Server stopped.');
+			return;
+		}
+		await delay(100);
+	}
+	throw new Error('Server is still stopping. Check status.');
+}
+
+async function main() {
+	const { positionals: [command = 'help', ...extra], values } = parseArgs({
+		allowPositionals: true,
+		options: { db: { type: 'string' }, sprites: { type: 'boolean' }, tests: { type: 'boolean' } },
+	});
+	const mode = values.db ?? 'auto';
+	if (extra.length || !['auto', 'docker', 'local'].includes(mode) ||
+		(values.db && !['start', 'restart', 'dev', 'db'].includes(command)) ||
+		(values.sprites && !['build', 'dev'].includes(command)) || (values.tests && command !== 'dev')) {
+		throw new Error('Invalid arguments. Run help for usage.');
+	}
+	switch (command) {
+		case 'help':
+			console.log(`Usage: ${windows ? 'server.cmd' : './server.sh'} <command> [options]
+  start | stop | restart | status | logs
+  build [--sprites]        Build on the host
+  dev [--sprites] [--tests]  Run development watchers in this terminal
+  test                     Run the compiled test suite on the host
+  db                       Ensure the selected database is ready
+  --db=auto|docker|local   Database mode for start, restart, dev and db`);
+			break;
+		case 'start':
+			if (process.send) await launch(mode, false, false, false);
+			else await start(mode);
+			break;
+		case 'stop':
+			await stop();
+			break;
+		case 'restart': {
+			const restartMode = values.db ?? (await request('mode') || 'auto');
+			await stop();
+			await start(restartMode);
+			break;
+		}
+		case 'status':
+			console.log(await request('status') || 'Server is stopped.');
+			break;
+		case 'logs':
+			if (!fs.existsSync(log)) throw new Error('No background server log yet.');
+			process.stdout.write(fs.readFileSync(log, 'utf8').split('\n').slice(-61).join('\n'));
+			break;
+		case 'dev':
+			await launch(mode, values.sprites, values.tests, true);
+			break;
+		case 'db':
+			fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+			await configureDatabase(mode);
+			break;
+		case 'build':
+		case 'test':
+			process.env.PONY_DEV_CONFIG ||= [path.join(state, 'config.json'), 'config.json', 'config-template.json']
+				.find(file => fs.existsSync(file));
+			await manage(() => command === 'build' ? 'Building' : 'Testing',
+				() => command === 'build' ? build(values.sprites) : npm('test'));
+			break;
+		default:
+			throw new Error(`Unknown command "${command}". Run help for usage.`);
+	}
+}
+
+main().catch(error => {
+	console.error(error.message);
+	process.exitCode = 1;
+	if (process.connected) process.disconnect();
+});

@@ -6,7 +6,7 @@ const WrapperPlugin = require('wrapper-webpack-plugin');
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
 const { AngularCompilerPlugin } = require('@ngtools/webpack');
 const common = require('./webpack.common.js');
-const config = require('./config.json');
+const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 
 const analytics = config.analytics ? `
 	(function(i, s, o, g, r, a, m) {i['GoogleAnalyticsObject']=r; i[r]=i[r]||function() {

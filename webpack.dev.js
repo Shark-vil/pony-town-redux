@@ -6,6 +6,7 @@ const compilerOptions = {
 	...require('./tsconfig.json').compilerOptions,
 	target: 'es5',
 	module: 'es2015',
+	downlevelIteration: true,
 };
 
 module.exports = merge(common, {

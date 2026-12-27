@@ -29,6 +29,7 @@
 - Restricted building flags and editable furniture to private instances. Public test maps reject building history and terrain changes.
 
 ### Tools
+- Manage a host test server and its development watchers through `server.cmd` on Windows or `server.sh` on Linux. The manager supports Docker-backed or externally managed MongoDB and runs tests on demand.
 - Fully redesigned the Tools homepage
 - Added a new icon preview tab in tools/ui (some icons may be missing)
 

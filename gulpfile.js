@@ -20,7 +20,7 @@ const remapIstanbul = require('remap-istanbul/lib/gulpRemapIstanbul');
 const spawn = require('child_process').spawn;
 const { pipeline } = require('stream/promises');
 const argv = require('yargs').argv;
-const config = require('./config.json');
+const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 const stamp = Math.floor(Math.random() * 0xffffffff);
 const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 const HASH = _.range(0, 10).map(() => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -259,6 +259,7 @@ const serverDev = cb => {
 		const serverPath = path.join('src', 'scripts', 'server', 'server.js');
 		const options = { env: { NODE_OPTIONS: '--inspect' } };
 		const commonArgs = [serverPath, '--inspect', '--color', '--beta', '--admin'];
+		if (argv.port) commonArgs.push('--port', String(argv.port));
 		const server = argv.adm ?
 			liveServer([...commonArgs, '--adm'], options) :
 			liveServer([...commonArgs, '--login', '--game', '--tools'], options);

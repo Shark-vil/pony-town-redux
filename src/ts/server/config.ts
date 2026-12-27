@@ -1,4 +1,5 @@
 import { argv } from 'yargs';
+import { resolve } from 'path';
 import { ServerConfig } from '../common/adminInterfaces';
 
 export interface AppConfig {
@@ -63,7 +64,8 @@ export interface AppArgs {
 
 export const args = argv as AppArgs;
 export const { version: packageVersion, description }: AppPackage = require('../../../package.json');
-export const config: AppConfig = require('../../../config.json');
+export const config: AppConfig = require(resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json'));
+if (process.env.PONY_DEV_DB) config.db = process.env.PONY_DEV_DB;
 export const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(config.host).hostname) && !config.proxy;
 
 // Use displayVersion for UI display, fallback to package version

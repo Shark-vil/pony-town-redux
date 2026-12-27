@@ -16,5 +16,6 @@ node_modules/
 /assets/images/pony2a.png
 
 /config.json
+/.pony-dev/
 
 PonyTownRedux_Experimental_Graphics_Brief/
