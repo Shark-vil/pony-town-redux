@@ -16,6 +16,7 @@ import {
 } from './mixins';
 import { times, repeat, flatten, hasFlag } from './utils';
 import { fabrics } from './buildMaterials';
+import { drawCabinet, drawUpholstery } from './furnitureViews';
 import { lerpColors, withAlphaFloat } from './color';
 import { rect } from './rect';
 import { toScreenX, toScreenYWithZ } from './positionUtils';
@@ -271,7 +272,7 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 		const depth = cushion ? 32 : bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
 		const left = -Math.floor(width / 2);
 		if (!cushion) mixColliderRect(left, -depth, width, depth)(base, options, world);
-		base.bounds = rect(left, cushion ? 0 : -depth - 23, width, cushion ? 32 : depth + 24);
+		base.bounds = rect(left, cushion ? 0 : -depth - 32, width, cushion ? 32 : depth + 33);
 		if (SERVER && !TESTS) return;
 		const shade = lerpColors(tint, 0x281831ff, .45);
 		const light = lerpColors(tint, 0xffe6caff, .35);
@@ -288,26 +289,11 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 				batch.drawRect(shade, x + 9, y + 13, 2, 3);
 				return;
 			}
-			const top = y - depth - 12;
-			for (const leg of [x + 2, x + width - 7]) {
-				batch.drawRect(outline, leg, y - 9, 5, 10);
-				batch.drawRect(0xb66d44ff, leg + 1, y - 7, 2, 7);
-			}
-			batch.drawRect(outline, x, top, width, depth + 6);
-			batch.drawRect(0x985133ff, x + 1, top + 2, width - 2, depth + 3);
-			batch.drawRect(shade, x + 2, top + 1, width - 4, depth + 2);
-			batch.drawRect(tint, x + 2, top + 1, width - 4, depth);
-			batch.drawRect(light, x + 3, top + 1, width - 6, 2);
-			if (bed) {
-				const px = direction === 1 ? x + 4 : direction === 3 ? x + width - 14 : x + 4;
-				batch.drawRect(0xffefd4ff, px, side ? top + 4 : y - 25, side ? 10 : width - 8, side ? depth - 8 : 9);
-			}
-			const bx = direction === 3 ? x + width - 6 : x;
-			const by = side ? top - 10 : y - 27;
-			batch.drawRect(outline, bx, by, side ? 6 : width, side ? depth + 13 : 20);
-			batch.drawRect(0xb66a43ff, bx + 1, by + 1, side ? 4 : width - 2, side ? depth + 11 : 18);
-			batch.drawRect(0xf8c475ff, bx + 1, by + 1, side ? 4 : width - 2, 2);
-			if (!side) batch.drawRect(shade, x + 4, by + 4, width - 8, 11);
+			batch.save();
+			batch.translate(direction === 3 ? x + width : x, y);
+			if (direction === 3) batch.scale(-1, 1);
+			drawUpholstery(batch, width, depth, kind, direction, tint);
+			batch.restore();
 		};
 	};
 }
@@ -2531,23 +2517,27 @@ export const placeableEntities: PlaceableEntity[] = [
 ];
 
 // Append new registrations after the original entities to preserve network IDs.
-function dresser(base: Entity, input: EntityOptions, world: EntityWorldState) {
-	const direction = input && input.buildDirection || 0;
-	const w = direction === 1 ? 21 : 45;
-	const depth = direction === 1 ? 31 : 12;
-	const left = -(w >> 1);
-	mixColliderRect(left, -depth, w, depth)(base, input, world);
-	if (!direction) return mixDraw(sprites.linden_dresser, 24, 33)(base, input, world);
-	base.options = { buildDirection: direction };
-	base.bounds = rect(left, -depth - 21, w, depth + 22);
-	if (!SERVER || TESTS) base.draw = function (batch) {
-		const x = toScreenX(this.x) + left;
-		const y = toScreenYWithZ(this.y, this.z) - depth - 21;
-		batch.drawRect(0x492735ff, x, y, w, depth + 21);
-		batch.drawRect(0xe3a86eff, x + 1, y + 1, w - 2, depth);
-		for (let i = 4; i < depth; i += 5) batch.drawRect(0xb77556ff, x + 1, y + i, w - 2, 1);
-		batch.drawRect(0xa65b48ff, x + 2, y + depth + 2, w - 4, 17);
-		for (let i = 4; i < w - 4; i += 6) batch.drawRect(0x824541ff, x + i, y + depth + 2, 1, 17);
+function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy: number,
+	width: number, depth: number, height: number, sideWidth: number, sideDepth: number): MixinEntity {
+	const front = mixDraw(sprite, dx, dy);
+	return (base, input, world) => {
+		const direction = input && input.buildDirection || 0;
+		const side = direction === 1 || direction === 3;
+		const w = side ? sideWidth : width;
+		const h = side ? sideDepth : depth;
+		const left = -(w >> 1);
+		mixColliderRect(left, -h, w, h)(base, input, world);
+		if (!direction) return front(base, input, world);
+		base.options = { buildDirection: direction };
+		base.bounds = rect(left, -h - height - 11, w, h + height + 12);
+		if (!SERVER || TESTS) base.draw = function (batch) {
+			const x = toScreenX(this.x) + left, y = toScreenYWithZ(this.y, this.z);
+			batch.save();
+			batch.translate(direction === 3 ? x + w : x, y);
+			if (direction === 3) batch.scale(-1, 1);
+			drawCabinet(batch, w, h, height, kind, side);
+			batch.restore();
+		};
 	};
 }
 
@@ -2570,15 +2560,15 @@ export const lindenFurniture: PlaceableEntity[] = [
 		name: 'Bed (lagoon)', variant: 'bed' },
 	{ type: registerMix(n('linden-bed-plum'), mixColliderRect(-17, -34, 35, 34), fabricDraw('bed', sprites.linden_bed_plum, 19, 53, 0)).type,
 		name: 'Bed (plum)', variant: 'bed' },
-	{ type: doodad(n('linden-nightstand'), sprites.linden_nightstand, 13, 33, 0, mixColliderRect(-11, -12, 23, 12)).type,
-		name: 'Nightstand' },
-	{ type: registerMix(n('linden-dresser'), dresser).type, name: 'Dresser', variant: 'dresser' },
-	{ type: doodad(n('linden-desk'), sprites.linden_desk, 27, 34, 0, mixColliderRect(-25, -14, 51, 14)).type,
-		name: 'Writing desk' },
-	{ type: doodad(n('linden-hutch'), sprites.linden_hutch, 20, 51, 0, mixColliderRect(-18, -10, 37, 10)).type,
-		name: 'Book cabinet' },
-	{ type: doodad(n('linden-bench'), sprites.linden_bench, 26, 25, 0, mixColliderRect(-24, -9, 49, 9)).type,
-		name: 'Garden bench' },
+	{ type: registerMix(n('linden-nightstand'), cabinet('nightstand', sprites.linden_nightstand, 13, 33, 23, 12, 21, 19, 17)).type,
+		name: 'Nightstand', variant: 'nightstand' },
+	{ type: registerMix(n('linden-dresser'), cabinet('dresser', sprites.linden_dresser, 24, 33, 45, 12, 21, 21, 31)).type, name: 'Dresser', variant: 'dresser' },
+	{ type: registerMix(n('linden-desk'), cabinet('desk', sprites.linden_desk, 27, 34, 51, 14, 17, 23, 38)).type,
+		name: 'Writing desk', variant: 'desk' },
+	{ type: registerMix(n('linden-hutch'), cabinet('hutch', sprites.linden_hutch, 20, 51, 37, 10, 40, 20, 28)).type,
+		name: 'Book cabinet', variant: 'hutch' },
+	{ type: registerMix(n('linden-bench'), cabinet('bench', sprites.linden_bench, 26, 25, 49, 9, 12, 18, 36)).type,
+		name: 'Garden bench', variant: 'bench' },
 	{ type: doodad(n('linden-planter'), sprites.linden_planter, 14, 32, 0, mixColliderRect(-12, -7, 25, 7)).type,
 		name: 'Rose planter' },
 	{ type: doodad(n('linden-tea'), sprites.linden_tea, 14, 15).type,

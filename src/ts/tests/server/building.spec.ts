@@ -359,12 +359,18 @@ describe('Player building', () => {
 		place('Cushioned seat', { buildDirection: 1 });
 		place('Barrel', { buildSeason: Season.Autumn });
 		place('Dresser', { buildDirection: 3 });
+		place('Book cabinet', { buildDirection: 3 });
+		place('Writing desk', { buildDirection: 4 });
 		expect(objects()).empty;
 		const samples: [string, object][] = [
 			['Lockbox', { buildDirection: 3, buildSeason: Season.Winter }],
 			['Large plant', { buildSeason: Season.Autumn }],
 			['Small crate (2)', { buildDirection: 1, buildSeason: Season.Winter }],
 			['Dresser', { buildDirection: 1 }],
+			['Writing desk', { buildDirection: 3 }],
+			['Nightstand', { buildDirection: 2 }],
+			['Book cabinet', { buildDirection: 1 }],
+			['Garden bench', { buildDirection: 2 }],
 			['Cushioned seat', { buildColor: 16 }],
 			['Hammer', { buildDirection: 1 }],
 			['Barrel', { buildSeason: Season.Winter }],

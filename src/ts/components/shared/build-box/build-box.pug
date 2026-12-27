@@ -136,7 +136,10 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 				span {{item.name}}
 		.choices(*ngIf="!option || option === 'rotation'")
 			button(type="button" *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
-				(click)="card.direction = i; choose(card)") {{direction}}
+				(click)="card.direction = i; choose(card)")
+				canvas.pixelart([furniturePreview]="card.items[card.choice].type" [direction]="i" [fabric]="card.fabric"
+					[mapSeason]="game.season" [previewSeason]="card.season" aria-hidden="true")
+				span {{direction}}
 		.palette(*ngIf="card.colors.length && (card.wall !== undefined || !option || option === 'color')")
 			button(type="button" *ngFor="let swatch of card.colors; let i = index" [title]="swatch.name" [attr.aria-label]="swatch.name"
 				[style.background-color]="colorCSS(swatch.color)" [attr.aria-pressed]="card.items.length ? card.fabric === i + 1 : card.choice === i" (click)="chooseColor(card, i)")

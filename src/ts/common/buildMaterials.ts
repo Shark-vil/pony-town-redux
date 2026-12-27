@@ -35,7 +35,8 @@ export function directions(item?: { variant?: string; mirror?: boolean; seasonal
 	if (item && item.mirror) return 2;
 	const variant = item && item.variant;
 	if (item && variant === 'small-crate' && item.seasonal) return 2;
-	if (variant === 'dresser') return 3;
+	if (variant === 'dresser' || variant === 'nightstand' || variant === 'hutch') return 3;
+	if (variant === 'desk' || variant === 'bench') return 4;
 	return variant === 'cushion' ? 2 : variant === 'lockbox' || (variant !== 'seat' && hasFabric(variant)) ? 4 : 0;
 }
 

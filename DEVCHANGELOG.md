@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Shared direction limits between the furniture picker and placement checks. Rotated furniture uses the same footprint on both clients and the server.
 - Validate each edge of a saw stroke before applying it. Kept the old single-edge action and added a separate rate limit for strokes. Sent protected tiles to builders for previews.
 - Kept personal and party maps separate when a pending invite creates a party. Rechecked group membership on arrival and moved blocked arrivals to a nearby free tile or the spawn area.
 - Added season overrides to storage items and a Fall palette for large plants. Added rotations for tools, dressers and storage boxes. Appended the cushioned seat after the existing entity registrations.
