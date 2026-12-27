@@ -267,6 +267,8 @@ export class PonyTownGame implements Game {
 	private highlightEntity?: Entity;
 	placeEntity = 0;
 	placeTile = 0;
+	buildMode: 'place' | 'move' | 'clone' | 'paint' = 'place';
+	moveId?: number;
 	constructor(
 		public audio: Audio,
 		private storage: StorageService,
@@ -1022,19 +1024,16 @@ export class PonyTownGame implements Game {
 				}
 
 				if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
-					if (player.hold === removeEntitiesTool.type) {
+					if (player.hold === removeEntitiesTool.type ||
+						(player.hold === placeEntitiesTool.type && this.buildMode !== 'place' && !this.moveId)) {
 						this.highlightEntity = pickEntities(this.map, hover, true, false, true)[0];
 					} else if (player.hold === placeEntitiesTool.type) {
 						if (!isOutsideMap(hover.x, hover.y, this.map)) {
 							const { type } = placeableEntities[this.placeEntity];
-							let { x, y } = hover;
-
-							if (this.map.editableArea) {
-								x = clamp(x, this.map.editableArea.x, this.map.editableArea.x + this.map.editableArea.w);
-								y = clamp(y, this.map.editableArea.y, this.map.editableArea.y + this.map.editableArea.h);
-							}
-
-							this.highlightEntity = createAnEntity(type, 0, x, y, {}, this.paletteManager, this);
+							const { x, y } = hover;
+							const area = this.map.editableArea;
+							if (!area || (x >= area.x && y >= area.y && x < area.x + area.w && y < area.y + area.h))
+								this.highlightEntity = createAnEntity(type, 0, x, y, {}, this.paletteManager, this);
 						}
 					}
 				}
@@ -1045,7 +1044,8 @@ export class PonyTownGame implements Game {
 					const holdingRemoveTool = player.hold === removeEntitiesTool.type;
 					const holdingPlaceTool = player.hold === placeEntitiesTool.type;
 					const editableMap = hasFlag(this.map.flags, MapFlags.EditableEntities);
-					const holdingTool = holdingRemoveTool || holdingPlaceTool;
+					const holdingTool = holdingRemoveTool || holdingPlaceTool ||
+						player.hold === changeTileTool.type || player.hold === toggleWallsTool.type;
 
 					if (BETA && this.editor.selectingEntities) {
 						editorSelectEntities(this, hover, shift);
@@ -1092,8 +1092,7 @@ export class PonyTownGame implements Game {
 						const id = this.highlightEntity.id;
 						this.send(server => server.actionParam(Action.RemoveEntity, id));
 					} else if (holdingPlaceTool && this.highlightEntity && editableMap) {
-						const { x, y, type } = this.highlightEntity;
-						this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type }));
+						this.buildObject(this.highlightEntity);
 					} else if (this.selected) {
 						this.select(undefined);
 					} else if (hasFlag(this.map.flags, MapFlags.EdibleGrass)) {
@@ -1129,6 +1128,7 @@ export class PonyTownGame implements Game {
 				if (this.player && input.wheelY) {
 					if (input.isPressed(Key.SHIFT)) {
 						if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
+							this.resetBuildMode();
 							const action = input.wheelY < 0 ? Action.SwitchTool : Action.SwitchToolRev;
 							this.send(server => server.action(action));
 						}
@@ -1279,6 +1279,7 @@ export class PonyTownGame implements Game {
 		this.send(server => server.loaded());
 	}
 	setupMap() {
+		this.resetBuildMode();
 		this.bg = colorToFloatArray(getTileColor(this.map.defaultTile, this.season));
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.playOrSwitchToRandomTrack();
@@ -1839,11 +1840,41 @@ export class PonyTownGame implements Game {
 	get canBuild() {
 		return this.loaded && !!this.player && hasFlag(this.map.flags, MapFlags.EditableEntities);
 	}
+	resetBuildMode() {
+		this.moveId = undefined;
+		this.buildMode = 'place';
+	}
+	private buildObject({ x, y, type, id }: Entity) {
+		const mode = this.buildMode;
+		if (mode === 'place' || this.moveId) {
+			const moveId = this.moveId;
+			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId }));
+			this.moveId = undefined;
+			return;
+		}
+
+		const index = placeableEntities.findIndex(item => item.type === type);
+		if (index === -1) return;
+		if (mode === 'paint') {
+			const { variant } = placeableEntities[index];
+			if (!variant) return;
+			const colors = placeableEntities.filter(item => item.variant === variant);
+			const next = colors[(colors.indexOf(placeableEntities[index]) + 1) % colors.length];
+			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type: next.type, moveId: id }));
+		} else {
+			this.selectPlaceEntity(index);
+			if (mode === 'move') {
+				this.buildMode = 'move';
+				this.moveId = id;
+			}
+		}
+	}
 	changePlaceEntity(reverse: boolean) {
 		const count = placeableEntities.length;
 		this.selectPlaceEntity((this.placeEntity + (reverse ? count - 1 : 1)) % count);
 	}
 	selectPlaceEntity(index: number) {
+		this.resetBuildMode();
 		this.placeEntity = index;
 		const { name } = placeableEntities[index];
 		const total = getSaysTime(name);

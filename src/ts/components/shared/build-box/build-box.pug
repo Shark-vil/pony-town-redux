@@ -1,15 +1,64 @@
-.dropdown(#catalog="ag-dropdown" dropdown autoClose="outsideClick" [focusOnOpen]="false" [focusOnClose]="false"
-	(isOpenChange)="filter('')")
-	div.catalog-backdrop(*ngIf="catalog.isOpen" (click)="catalog.close()")
-	button.game-button.dropdown-toggle.no-arrow(type="button" dropdownToggle title="Build (Tab)" aria-label="Build" aria-keyshortcuts="Tab"
-		(mousedown)="$event.preventDefault()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
-		fa-icon([icon]="buildIcon" [fixedWidth]="true")
-	.dropdown-menu.catalog(*dropdownMenu (keydown)="$event.stopPropagation()" (keydown.escape)="catalog.close()")
-		input.form-control(type="search" placeholder="Search furniture (Enter)" aria-label="Search furniture" autocomplete="off"
-			(input)="filter($event.target.value)")
-		.items.mt-1
-			button.item(type="button" *ngFor="let item of items" (click)="select(item.type)"
-				[attr.aria-pressed]="item.type === selectedType")
-				canvas.pixelart([furniturePreview]="item.type" aria-hidden="true")
-				span {{item.name}}
-		p.text-muted.text-center.m-2(*ngIf="!items.length" role="status") No matching furniture
+button.game-button(type="button" title="Build (Tab)" aria-keyshortcuts="Tab" [attr.aria-expanded]="open"
+	(mousedown)="$event.preventDefault()" (click)="toggle()")
+	fa-icon([icon]="icons.faHammer" [fixedWidth]="true")
+	span.tool(*ngIf="tool && !open") {{tool}}
+section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (keydown.escape)="toggle()")
+	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()")
+		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
+			[attr.aria-pressed]="tab === entry.name" (click)="show(entry.name)")
+			fa-icon([icon]="entry.icon")
+	.main
+		.tools
+			button(type="button" title="Undo (Z)" (click)="history(false)")
+				fa-icon([icon]="icons.faUndo")
+			button(type="button" title="Redo (Y)" (click)="history(true)")
+				fa-icon([icon]="icons.faRedo")
+			button(type="button" title="Move (V)" [attr.aria-pressed]="tool === 'move'" (click)="object('move')")
+				fa-icon([icon]="icons.faExchangeAlt")
+			button(type="button" title="Remove (G)" [attr.aria-pressed]="tool === 'remove'" (click)="remove()")
+				fa-icon([icon]="icons.faTrash")
+			button(type="button" title="Clone" [attr.aria-pressed]="tool === 'clone'" (click)="object('clone')")
+				fa-icon([icon]="icons.faClone")
+			button(type="button" title="Change color" [attr.aria-pressed]="tool === 'paint'" (click)="object('paint')")
+				fa-icon([icon]="icons.faPaintBrush")
+			button(type="button" title="Compact mode" [attr.aria-pressed]="compact" (click)="compact = !compact")
+				fa-icon([icon]="icons.faCompressArrowsAlt")
+			input(*ngIf="tab === 'Objects'" #search type="search" placeholder="Search furniture (Enter)" aria-label="Search furniture"
+				autocomplete="off" [value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
+				(keydown.escape)="search.blur()" (keydown.enter)="search.blur()")
+			button.close-panel(type="button" title="Close (Esc)" (click)="toggle()")
+				fa-icon([icon]="icons.faTimes")
+		ng-container(*ngIf="tab === 'Objects'")
+			.categories
+				button(type="button" *ngFor="let name of categories" [attr.aria-pressed]="name === category" (click)="filter(query, name)") {{name}}
+			.items
+				button.item(type="button" *ngFor="let item of items" [title]="item.name" (click)="select(item.type)"
+					[attr.aria-label]="item.name" [attr.aria-pressed]="item.type === selectedType")
+					canvas.pixelart([furniturePreview]="item.type" aria-hidden="true")
+					span {{item.name}}
+				p(*ngIf="!items.length" role="status") No matching furniture
+			.hint(role="status" [ngSwitch]="tool")
+				span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
+				span(*ngSwitchCase="'clone'") Select an object to copy
+				span(*ngSwitchCase="'paint'") Click a cushion, armchair, sofa or bed to cycle colors
+				span(*ngSwitchCase="'remove'") Click an object to remove it
+				span(*ngSwitchDefault) {{items.length}} objects - Hammer (F)
+		ng-container(*ngIf="tab === 'Floors'")
+			.items
+				button.item(type="button" *ngFor="let floor of floors; let i = index" [title]="floor.name"
+					[attr.aria-pressed]="game.placeTile === i" (click)="game.placeTile = i; show('Floors')")
+					.swatch([style.background-color]="floor.color")
+					span {{floor.name}}
+			.hint Shovel (Q) - Click a tile to change its floor
+		ng-container(*ngIf="tab === 'Walls'")
+			.items
+				button.item(type="button" title="Wooden wall" (click)="show('Walls')" [attr.aria-pressed]="tool === 'wall'")
+					.wood
+					span Wood
+			.hint Saw (T) - Click a tile edge to build or remove a wall
+		.settings(*ngIf="tab === 'Settings'")
+			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')") Save map
+			button(type="button" (click)="command('loadmap', 'Replace the current layout with your save?')") Load map
+			button(type="button" (click)="command('lockmap')") Lock editing
+			button(type="button" (click)="command('unlockmap')") Unlock editing
+			p Houses and islands have separate saves. Only the leader can load or lock a party map.
