@@ -21,6 +21,9 @@ export function mapView(width: number, height: number, map: { width: number; hei
 }
 
 export function edgeMarker(x: number, y: number, width: number, height: number) {
+	if (x >= 0 && x <= width && y >= 0 && y <= height) {
+		return { x: clamp(x, 7, width - 7), y: clamp(y, 16, height - 1), angle: 0, edge: false };
+	}
 	const dx = x - width / 2;
 	const dy = y - height / 2;
 	const ratio = Math.max(1, Math.abs(dx) / (width / 2 - 10), Math.abs(dy) / (height / 2 - 10));

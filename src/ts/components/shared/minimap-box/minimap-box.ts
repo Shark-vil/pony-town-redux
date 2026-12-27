@@ -4,7 +4,7 @@ import { Minimap, PonyTownGame } from '../../../client/game';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import { faMapLocationDot, faPlus, faMinus, faUsers, faUsersSlash, faCompressArrowsAlt, faTimes, faCog } from '../../../client/icons';
 import { edgeMarker, landmarks, mapView } from '../../../client/minimap';
-import { isBoundsVisible } from '../../../common/camera';
+import { isEntityVisible } from '../../../common/camera';
 import { isHidden } from '../../../common/entityUtils';
 import { PONY_TYPE } from '../../../common/constants';
 import { StorageService } from '../../services/storageService';
@@ -13,6 +13,7 @@ const defaults = { opacity: 100, size: 6, self: '#ffcf48', other: '#ffffff', nea
 
 @Component({
 	selector: 'minimap-box',
+	host: { '[style.z-index]': 'expanded ? 5 : null' },
 	templateUrl: 'minimap-box.pug',
 	styleUrls: ['minimap-box.scss'],
 })
@@ -108,7 +109,7 @@ export class MinimapBox implements AfterViewInit, OnDestroy {
 			};
 			if (this.prefs.nearby) {
 				for (const e of this.game.map.entitiesDrawable) {
-					if (e.type === PONY_TYPE && e !== player && !isHidden(e) && isBoundsVisible(this.game.camera, e.bounds, e.x, e.y)) {
+					if (e.type === PONY_TYPE && e !== player && !isHidden(e) && isEntityVisible(this.game.camera, e)) {
 						dot(e.x, e.y, this.prefs.size * .7, this.prefs.other);
 					}
 				}

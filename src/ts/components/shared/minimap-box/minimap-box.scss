@@ -3,7 +3,7 @@
 	right: 6px;
 	top: 46px;
 	z-index: 4;
-	width: min(230px, 55vw, calc(100vh - 125px));
+	width: min(230px, 55vw, calc(100vh - 145px));
 	background: rgba(0, 0, 0, .35);
 	border: 2px solid rgba(0, 0, 0, .55);
 	border-radius: 4px;
@@ -42,7 +42,7 @@
 
 .tools {
 	top: 100%;
-	width: 216px;
+	width: min(216px, 95vw);
 
 	button { font-size: 18px; }
 	button:disabled { opacity: .45; }
