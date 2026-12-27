@@ -95,6 +95,11 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [ ] **P2** [A04 · Check friend search against local data](audits/A04-friend-search.md)
 - [ ] **P2** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
 - [ ] **P2** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md)
+- [x] **P1** [A08 · Reproduce the flickering harbor boat](audits/A08-harbor-boat.md) · Reproduced
+
+## Confirmed defects
+
+- [x] **P1** [F01 · Keep the harbor boat visible throughout its animation](tasks/F01-boat-animation.md) · [`02690fe`](https://github.com/Shark-vil/pony-town-redux/commit/02690fe4594fc8e3340da8b37078ba878e1e91c4)
 
 ## Browser comparisons
 
