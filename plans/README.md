@@ -28,6 +28,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Building
 
+- [x] **P1** [Drag wall sections, reveal the player behind tall walls and preview floor tiles](audits/island-builder-verification.md#wall-floor-and-furniture-checks) · [Placement and reload checks](../src/ts/tests/server/building.spec.ts)
 - [x] **P1** [Rotate freestanding fence beams and set seasons for fences and plants](audits/A11-island-gaps.md#first-catalog-update) · [Building tests](../src/ts/tests/server/building.spec.ts) · [Shortcuts](../src/ts/tests/client/buttonActions.spec.ts)
 - [x] **P1** [Show object and wall use across the whole map](audits/A10-island-interactions.md#follow-up-on-map-usage) · [Panel](../src/ts/components/shared/build-box/build-box.pug)
 - [x] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md) · [`73b3d59`](https://github.com/Shark-vil/pony-town-redux/commit/73b3d59e707cad4a380f7011b4b4a2ed2caefc50)

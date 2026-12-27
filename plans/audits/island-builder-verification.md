@@ -4,20 +4,40 @@
 
 ## Coverage on 2026-12-27
 
-The PT column counts controls seen on the populated upstream island. The Redux column counts cards rendered on the local Test server at `3ac445b`. A matching count says nothing about the appearance of a tile, the item's collision bounds or how it behaves after placement. The earlier [local CSV](A11-local-items.csv) describes the pre-update catalog.
+The PT column counts controls seen on the populated upstream island. The Redux column counts cards rendered on the local Test server after the catalog update at `7bfcf0b`. A matching count says nothing about the appearance of a tile, the item's collision bounds or how it behaves after placement. The earlier [local CSV](A11-local-items.csv) describes the pre-update catalog.
 
 | Control | PT | Redux |
 | --- | ---: | ---: |
 | Object filters including All Objects | 11 | 11 |
-| Object cards | 1,276 | 70 |
-| Object cards with color choices | 465 | 7 |
-| Object cards with rotation | 388 | 17 |
-| Object cards with season choices | 225 | 15 |
+| Object cards | 1,276 | 175 |
+| Object cards with color choices | 465 | 17 |
+| Object cards with rotation | 388 | 31 |
+| Object cards with season choices | 225 | 20 |
 | Floor cards | 12 | 12 |
 | Wall and fence cards | 23 | 23 |
 | Base save slots per map type | 3 | 3 |
 
-Redux groups multiple registrations under one name. Open Indoor → Cushion to choose from 162 fabric swatches and two directions. Searching for Cushion also finds Cushioned seat. Use Food & Storage → Lockbox to choose a direction and season. Small crate (2) has its own horizontal and vertical orientations. A tall Hearts wall has 189 colors. The [materials](../../src/ts/common/buildMaterials.ts) and [patterns](../../src/ts/common/buildPatterns.ts) use locally defined colors and graphics.
+Redux groups multiple registrations under one name. Open Indoor → Cushion to choose from 162 fabric swatches and two directions. Searching for Cushion includes Cushioned seat and the five pillow cards. Use Food & Storage → Lockbox to choose a direction and season. Small crate (2) has its own horizontal and vertical orientations. A tall Hearts wall has 189 colors. The [materials](../../src/ts/common/buildMaterials.ts) and [patterns](../../src/ts/common/buildPatterns.ts) use locally defined colors and graphics.
+
+## Wall, floor and furniture checks
+
+The [inventory](A11-island-items.csv) counts menu cards separately from swatches and angles. The local menu grew from 70 to 175 cards. In All Objects, the browser check read each canvas after rendering and found visible pixels in all 175. It opened each of the 31 rotation menus and found 93 nonempty previews, distinct within each menu. These checks can detect missing views but cannot establish an art match.
+
+| PT reference | Local check | Remaining difference |
+| --- | --- | --- |
+| PT-O0027, PT-O0075, PT-O0343 | Writing desk and Garden bench have four directions. Dresser has front, vertical and back views. | The desk and bench have different names and local artwork. |
+| PT-O0048–0052 | Small and large pillows have four and six poses. Pillow seat and each blanket have two. | Palette values and outlines need comparison. |
+| PT-O0066–0070 | Small and large sofas have versions with and without armrests. Corner sofa has four corner positions. | The older Sofa remains available for saved layouts. |
+| PT-O0149, PT-O0466 | Toolbox and Apple use local display sprites. | These decorations do not equip tools or grant food. |
+| PT-O0095, PT-O0322, PT-O0392 | Stove, Calendar and Firewood are absent. | These are examples of missing families. The full inventory remains open. |
+
+In the house, drag a tall Stone brick wall across five edges. Check the translucent preview and release. The edge count rose from 90 to 95. Drag back with Ctrl to restore 90. With touch emulation the same stroke added five edges and one Undo removed them. Walk behind a tall section. The wall fades around the local player and remains opaque at the far end. Check the white outline over a floor tile and drag across several cells. A protected selection turns red. Releasing over the catalog cancels the drag. Rapidly switch between Walls and Floors and paint again. The floor should change without adding edges.
+
+In the final browser run at `203e6a6`, searching for Cushion returned seven cards. The vertical preview retained the original fabric details. The five-edge add, remove, undo and redo sequence showed 90 → 95 → 90 → 95 → 90. Releasing over the catalog left the count at 90. A single click immediately afterward changed it to 91.
+
+To check replication, start two disposable characters at the mainland pier, form a party and board the boat together. Joining separate private islands does not share edits. The guest dragged a three-edge stone brick wall, painted a strip of carpet and placed a right-facing writing desk. Both browsers showed the same wall, carpet and desk orientation. Both reported 1/600 objects and 3/500 walls. Three undo actions restored both counters to zero. A second pair reproduced the result.
+
+The [building suite](../../src/ts/tests/server/building.spec.ts) places every registered type at a clear island coordinate and compares the complete set of types after a save and reload. The largest sand pile extends across the entrance protection when anchored at (34, 22). The round trip uses (34, 30) to clear that boundary. Keep the separate entrance tests for rejected placements.
 
 ## Browser checks
 
@@ -41,10 +61,12 @@ Repeat with both guests on editable ground. Each places a cushion on their own p
 
 ## Test results
 
-The production Compose build and TypeScript check passed. The focused building, slot, world, local debug and shortcut suites passed 60 tests. The compiled suite passed 2,648 tests, skipped 23 and failed 153. Comparing the suite and test titles with the baseline found the same 153 failures. One earlier run during a concurrent build also timed out on the minimap projection test. It passed on the repeat run.
+The production Compose build and TypeScript check passed. The focused building, slot, world, local debug and shortcut suites passed 65 tests. The compiled suite passed 2,653 tests, skipped 23 and failed 153. Comparing the suite and test titles with the baseline found the same 153 failures. One earlier run during a concurrent build also timed out on the minimap projection test. It passed on the repeat run.
 
 ## Independent review
 
 The independent reviewer found that a malformed entity name could interrupt a load after furniture removal. The [reader](../../src/ts/server/serverMap.ts) now validates names, materials, wall counts and furniture options before applying the layout. The reviewer also identified stale party routing, a pending invitation taking over a personal layout, input behind Saved Maps, displaced entity IDs and incomplete direction and season controls. [Map tests](../../src/ts/tests/server/building.spec.ts), [travel tests](../../src/ts/tests/server/world.spec.ts) and [slot tests](../../src/ts/tests/server/mapSlots.spec.ts) cover the corresponding data and permission boundaries.
+
+The follow-up review flagged missed clicks after releasing the mouse over a panel, a shared action limit for painting, outdated tool selection, incorrect previews at the house boundary and missing pillow search results. The client now captures the release before panels process it. The server checks the new tool and area requests separately. The reviewer checked the final release handler, touch instructions and Cushion search in `203e6a6` by reading the code.
 
 The review cleared the changes for testing. Full parity remains unverified. Many PT families have no local counterpart. Category membership and ordering, artwork, color values, dimensions, individual interactions and the precise behavior of PT editing tools still need comparison. Use the recorded item IDs to check one family at a time. A menu label alone cannot establish an equivalent item.
