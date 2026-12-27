@@ -94,6 +94,10 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [ ] **P2** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
 - [ ] **P2** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md)
 
+## Browser comparisons
+
+- [x] [A07 · Compare Pony Town 0.131.1-alpha with the local client](audits/A07-browser-comparison.md) · Home, character management, editor, Help and local gameplay. Live upstream gameplay remains unverified.
+
 ## Already present in this fork
 
 - [Double-click gaze](../src/ts/client/game.ts#L1062) already changes the iris direction.
