@@ -1,4 +1,4 @@
-import { GAMEPAD_MAPPINGS, GamepadAxes, GamepadButtons, GamepadMapping } from '../../generated/gamepad-mappings';
+import { GAMEPAD_MAPPINGS, GamepadAxes, GamepadButtons, GamepadMapping } from '../../generated/gamepad-template';
 import { Key, InputController } from './input';
 import { InputManager } from './inputManager';
 import { isFocused } from '../clientUtils';

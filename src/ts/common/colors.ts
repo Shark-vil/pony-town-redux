@@ -1,7 +1,6 @@
 import { MessageType, Season, TileType } from './interfaces';
-import { colorFromHSVA, colorToHexRGB, parseColorFast, colorToHSVA, withAlphaFloat } from './color';
+import { colorFromHSVA, colorToHexRGB, parseColorFast, colorToHSVA, withAlphaFloat, getR, getG, getB, getAlpha, colorFromRGBA } from './color';
 import { invalidEnum, invalidEnumReturn } from './utils';
-import { darkenForOutline } from './ponyInfo';
 
 // basic
 
@@ -105,6 +104,15 @@ export function getMessageColor(type: MessageType): number {
 
 export function fillToOutline(color: string | undefined): string | undefined {
 	return color ? colorToHexRGB(fillToOutlineColor(parseColorFast(color))) : undefined;
+}
+
+export function darkenForOutline(color: number) {
+	const mult = (159 / 255);
+	const r = (mult * getR(color)) | 0;
+	const g = (mult * getG(color)) | 0;
+	const b = (mult * getB(color)) | 0;
+	const a = getAlpha(color);
+	return colorFromRGBA(r, g, b, a);
 }
 
 export function fillToOutlineWithDarken(color: string | undefined): string | undefined {

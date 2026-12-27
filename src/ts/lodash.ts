@@ -64,6 +64,7 @@ export const isBoolean: (value?: any) => value is boolean = require('lodash/isBo
 export const isFunction: (value?: any) => value is (...args: any[]) => any = require('lodash/isFunction');
 export const clamp: (number: number, lower: number, upper: number) => number = require('lodash/clamp');
 export const merge: <TObject, TSource>(object: TObject, source: TSource) => TObject & TSource = require('lodash/merge');
+export const mergeWith: typeof import('lodash/mergeWith') = require('lodash/mergeWith');
 export const mapValues: <T extends object, TResult>(obj: T | null | undefined, callback: ObjectIterator<T, TResult>) =>
 	{ [P in keyof T]: TResult } = require('lodash/mapValues');
 export const zip: <T>(...arrays: (List<T> | null | undefined)[]) => (T | undefined)[][] = require('lodash/zip');

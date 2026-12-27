@@ -17,8 +17,7 @@ To discuss licensing, contact `ponytownhelp@gmail.com`.
 
 ## Prerequisites
 
-* [Node.js](https://nodejs.org/download/release/v9.11.2/) (version 9)
-* gulp `npm install -g gulp`
+* [Node.js](https://nodejs.org/) (version 24)
 * MongoDB: [download link](https://www.mongodb.com/download-center/community) and [installation instructions](https://docs.mongodb.com/manual/administration/install-community/) (version 5.0.24)
 * [ImageMagick](https://imagemagick.org/script/download.php#windows) (optional, required for generating preview gifs in animation tool)
 * [Git LFS](https://git-lfs.github.com/)
@@ -32,7 +31,7 @@ To discuss licensing, contact `ponytownhelp@gmail.com`.
 Once you have the project cloned, open your terminal of choice (Command Prompt, bash, etc), navigate to the directory you cloned the project in, and run:
 
 ```bash
-npm install
+npm ci
 ```
 
 ## Setting up Database
@@ -225,52 +224,8 @@ npm start
 **If you want to build sprites __only__** (useful if you want to develop the project before deployment), you can use:
 
 ```bash
-gulp sprites
+npx gulp sprites
 ```
-
-### Troubleshooting: "Cannot find module '../generated/sprites'"
-
-If `tsc` or `npm run build-sprites` fails with an error like `Cannot find module '../generated/sprites'`, the generated sprites file is missing and TypeScript fails before the sprite generator runs. Common fixes:
-
-- Make sure you pulled assets via Git LFS:
-
-```bash
-git lfs pull
-```
-
-- Ensure `assetsPath` in `config.json` points to the folder that contains the `assets-source` used for sprite generation.
-
-- Try running the generator directly (this will create `src/ts/generated/sprites.ts` and sprite images in `tools/output/images`):
-
-```bash
-node src/scripts/tools/create-sprites.js
-```
-
-- Quick workaround if you can't run the generator (e.g., missing assets): create a minimal stub file to allow TypeScript to compile. Create `src/ts/generated/sprites.ts` with the following contents (temporary):
-
-```ts
-/* tslint:disable */
-export const spriteSheets: any[] = [];
-export const normalSpriteSheet: any = { data: undefined, texture: undefined, sprites: [], isSingleChannel: false, palette: false };
-export const paletteSpriteSheet: any = { data: undefined, texture: undefined, sprites: [], isSingleChannel: false, palette: true };
-export const defaultPalette = 0;
-export function createSprites(_: any) { return [{ x:0,y:0,w:0,h:0,ox:0,oy:0,type:0 }]; }
-```
-
-After that re-run:
-
-```bash
-npm run build-sprites
-```
-
-Once you have the real assets and sprite generation working, remove the stub (or replace it by running the generator) and, if needed, run:
-
-```bash
-git update-index --assume-unchanged src/ts/generated/sprites.ts
-```
-
-so local generated changes won't be shown as modified by Git.
-
 
 ### Production environment
 
@@ -320,17 +275,19 @@ You do not need to shut down the server to build.
 
 ### Running in development (compiles faster and has extra tools)
 
+Run the first build before starting the development watchers.
+
 ```bash
 npm run ts-watch    # terminal 1
 npm run wds         # terminal 2
-gulp dev            # terminal 3
-gulp test           # terminal 4 (optional)
+npm run dev         # terminal 3
+npx gulp test       # terminal 4 (optional)
 ```
 
 ```bash
-gulp dev --sprites  # run with generation of sprite sheets (use src/ts/tools/trigger.txt to trigger sprite generation without restarting gulp)
-gulp dev --test     # run with tests
-gulp dev --coverage # run with tests and code coverage
+npm run dev-sprites  # run with generation of sprite sheets (use src/ts/tools/trigger.txt to trigger sprite generation without restarting gulp)
+npm run dev -- --tests    # run with tests
+npm run dev -- --coverage # run with tests and code coverage
 ```
 
 ### Adding/removing roles
@@ -372,22 +329,10 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 - `src/ts/server/start.ts:35` - adding custom map to the world
 - `src/ts/server/map/customMap.ts` - commented introduction to customizing maps
 
-## Repo quirks and notes
-
-### `sprites.ts`
-
-Due to an issue with the build system, an old copy of `src/ts/generated/sprites.ts` is shipped with this repository. In order to prevent Git from seeing changes to this file from local builds and warning you about them when changing branches or pulling new changes, you can use the following command:
-
-```bash
-git update-index --assume-unchanged src/ts/generated/sprites.ts
-```
-
-Read more about it [here](https://stackoverflow.com/questions/1139762/ignore-files-that-have-already-been-committed-to-a-git-repository).
-
-### Adding assets
+## Adding assets
 
 1. Edit sprites (`assets-source` folder)
-2. Compile sprites (`gulp dev --sprites`)
+2. Compile sprites (`npm run dev-sprites`)
 3. Add relevant code
 4. (In some cases) compile sprites again
 

@@ -24,7 +24,7 @@ ng-template(#gameCharacterModal)
 	swap-box#swap-box
 	build-box#build-box
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
-	chat-log#chat-log(*ngIf="playing && !editingActions && !settingsModalOpened" (toggleType)="chatBox.setChatType($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
+	chat-log#chat-log(*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
 	action-bar#action-bar(*ngIf="showActionBar" [blurred]="chatBox.isOpen" [editable]="editingActions")
 	friends-box#friends-box((sendMessage)="messageToFriend(chatBox, $event)" (openProfile)="openProfile($event)")
 	chat-box#chat-box(#chatBox [disabled]="editingActions")

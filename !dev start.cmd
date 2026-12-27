@@ -1,1 +1,1 @@
-gulp dev
+npm run dev

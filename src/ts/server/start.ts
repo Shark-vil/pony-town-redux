@@ -7,7 +7,7 @@ import { SERVER_FPS } from '../common/constants';
 import { ServerConfig } from '../common/adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
 import { initializeTileHeightmaps } from '../client/tileUtils';
-import { normalSpriteSheet } from '../generated/sprites';
+import { normalSpriteSheet, normalSpriteWidth, normalSpriteHeight } from '../generated/sprites';
 import { pathTo } from './paths';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';
@@ -20,10 +20,13 @@ import { signQuestion } from '../common/entities';
 
 export function start(world: World, server: ServerConfig) {
 	const data = readFileSync(pathTo('src', 'ts', 'generated', 'pony.bin'));
+	if (data.length !== normalSpriteWidth * normalSpriteHeight * 4) {
+		throw new Error('Invalid pony.bin size. Run npm run build-sprites to regenerate the sprite sheet.');
+	}
 
 	normalSpriteSheet.data = {
-		width: 512,
-		height: 512,
+		width: normalSpriteWidth,
+		height: normalSpriteHeight,
 		data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
 	};
 

@@ -941,6 +941,8 @@ function createFontCode(name: string, fontSprites: FontSprite[], sprites: string
 
 interface SpriteTSConfig {
 	spriteFileName: string;
+	spriteWidth: number;
+	spriteHeight: number;
 	paletteFileName: string;
 	paletteAlphaFileName: string;
 	sprites: (Sprite | null)[];
@@ -981,7 +983,12 @@ function createSpritesTS(dest: string, config: SpriteTSConfig) {
 	ts = ts.replace('/*PALETTES*/', palettesCode);
 	ts = ts.replace('/*NAMED_PALETTES*/', toPairs(config.namedPalettes)
 		.map(([key, value]) => `export const ${key} = palettes[${value}];`).join('\n'));
-	ts = ts.replace('/*NAMED_SPRITES*/', `export const emptySprite = sprites[0];\nexport const emptySprite2 = sprites2[0];`);
+	ts = ts.replace('/*NAMED_SPRITES*/', [
+		'export const emptySprite = sprites[0];',
+		'export const emptySprite2 = sprites2[0];',
+		`export const normalSpriteWidth = ${config.spriteWidth};`,
+		`export const normalSpriteHeight = ${config.spriteHeight};`,
+	].join('\n'));
 
 	ts += `
 export const head0 = [
@@ -1371,6 +1378,8 @@ export function createSprites(log: boolean) {
 
 	const spritesConfig: SpriteTSConfig = {
 		spriteFileName: saveSpriteSheet(path.join(destPath, 'pony.png'), ponySheet.image),
+		spriteWidth: ponySheet.image.width,
+		spriteHeight: ponySheet.image.height,
 		paletteFileName: saveSpriteSheet(path.join(destPath, 'pony2.png'), ponySheet2.image),
 		paletteAlphaFileName: saveSpriteSheet(path.join(destPath, 'pony2a.png'), ponySheet2.alpha),
 		sprites: ponySheet.sprites,

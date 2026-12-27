@@ -9,6 +9,7 @@
 			"lodash": ["src/ts/lodash.ts"]
     }
 	},
+	"include": ["src/ts/bootstrap*.ts", "src/typings/**/*.d.ts"],
 	"exclude": [
 		"build",
 		"tools",

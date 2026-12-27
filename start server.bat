@@ -1,7 +1,7 @@
 @echo off
-cd /d "D:\-0644\Other Desktop\23\pony-town-next-gen"
+cd /d "%~dp0"
 
 start cmd /k "npm run wds"
 start cmd /k "npm run ts-watch"
-start cmd /k "gulp test"
-start cmd /k "gulp dev"
+start cmd /k "npx gulp test"
+start cmd /k "npm run dev"

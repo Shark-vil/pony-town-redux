@@ -6,7 +6,7 @@ const gulp = require('gulp');
 const _ = require('lodash');
 const gulpif = require('gulp-if');
 const rev = require('gulp-rev');
-const sass = require('gulp-sass');
+const sass = require('gulp-sass')(require('sass'));
 const shell = require('gulp-shell');
 const cssnano = require('gulp-cssnano');
 const imagemin = require('gulp-imagemin');
@@ -18,6 +18,7 @@ const del = require('del');
 const mocha = require('gulp-spawn-mocha');
 const remapIstanbul = require('remap-istanbul/lib/gulpRemapIstanbul');
 const spawn = require('child_process').spawn;
+const { pipeline } = require('stream/promises');
 const argv = require('yargs').argv;
 const config = require('./config.json');
 const stamp = Math.floor(Math.random() * 0xffffffff);
@@ -34,7 +35,13 @@ function swallowError(e) {
 const runAsync = (command, args) => new Promise((resolve, reject) => {
 	const proc = spawn(command, args)
 		.on('error', reject)
-		.on('exit', resolve);
+		.on('close', (code, signal) => {
+			if (code === 0) {
+				resolve();
+			} else {
+				reject(new Error(`${command} ${args.join(' ')} failed (${signal || code})`));
+			}
+		});
 
 	proc.stdout.pipe(process.stdout);
 	proc.stderr.pipe(process.stderr);
@@ -48,7 +55,12 @@ const lintCode = code => (code.trim() + '\n')
 	.replace(/"/g, "'");
 
 const npmScript = (name, args = []) => {
-	const func = () => runAsync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', name, ...args]);
+	const func = () => {
+		const npmArgs = ['run', name, ...args];
+		return process.platform === 'win32'
+			? runAsync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'npm', ...npmArgs])
+			: runAsync('npm', npmArgs);
+	};
 	func.displayName = `npm run ${name}`;
 	return func;
 };
@@ -89,11 +101,13 @@ const manifest = cb => {
 	fs.writeFile('src/ts/generated/changelog.ts', JSON.stringify(json, null, 2), 'utf8', cb);
 };
 
-const sprites = () => Promise.resolve() // del(['tools/output/images/*'])
-	.then(() => runAsync('node', ['src/scripts/tools/create-sprites.js']))
-	.then(() => gulp.src('tools/output/images/*')
-		.pipe(gulpif(!argv.fast, imagemin()))
-		.pipe(gulp.dest('assets/images')));
+const sprites = async () => {
+	await runAsync(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts']);
+	await pipeline(
+		gulp.src('tools/output/images/*'),
+		gulpif(!argv.fast, imagemin()),
+		gulp.dest('assets/images'));
+};
 
 const changelog = cb => {
 	const parseFile = (path) => {
@@ -121,19 +135,17 @@ const changelog = cb => {
 };
 
 const icons = cb => {
-	const root1 = path.join('node_modules', '@fortawesome', 'free-solid-svg-icons');
-	const root2 = path.join('node_modules', '@fortawesome', 'free-brands-svg-icons');
-
-	const getIconCode = src => JSON.stringify(require(`./${src}`).definition);
+	const solid = require('@fortawesome/free-solid-svg-icons');
+	const brands = require('@fortawesome/free-brands-svg-icons');
+	const aliases = { faHandWave: solid.faHand, faMegaphone: solid.faBullhorn, faNote: solid.faNoteSticky };
 	const iconsTs = readFile('src/ts/client/icons.ts');
-	const matched = _.uniq(iconsTs.match(/\bfa[A-Z]\S*\b/g));
-
-	const icons = matched.map(m => ({
-		name: m,
-		code: fs.existsSync(path.join(root1, `${m}.js`)) ? getIconCode(path.join(root1, `${m}.js`)) : getIconCode(path.join(root2, `${m}.js`)),
-	})).sort((a, b) => a.name.localeCompare(b.name));
-
-	const code = `/* tslint:disable */\n\n${icons.map(({ name, code }) => `export const ${name} = ${code};`).join('\n')}`;
+	const names = _.uniq(iconsTs.match(/\bfa[A-Z]\w*\b/g)).sort();
+	const icons = names.map(name => {
+		const icon = solid[name] || brands[name] || aliases[name];
+		if (!icon) throw new Error(`Missing Font Awesome icon: ${name}`);
+		return `export const ${name} = ${JSON.stringify(icon)};`;
+	});
+	const code = `/* tslint:disable */\n\n${icons.join('\n')}`;
 	fs.writeFile('src/ts/generated/fa-icons.ts', lintCode(code), 'utf8', cb);
 };
 
@@ -178,14 +190,16 @@ const assetsCopy = () => gulp.src('assets/**/*')
 	.pipe(gulp.dest('build'));
 
 function buildSass(name, src, dest) {
-	const result = () => gulp.src([src], { base: 'src' })
-		.pipe(sass({
-			includePaths: ['src/styles/'],
-		}).on('error', sass.logError))
-		.pipe(autoprefixer('last 2 versions'))
-		.pipe(gulpif(!development, cssnano({ discardComments: { removeAll: true } })))
-		.pipe(gulpif(!development, rev()))
-		.pipe(gulp.dest(dest));
+	const result = () => {
+		const compile = sass({ includePaths: ['src/styles/'] });
+		if (development) compile.on('error', sass.logError);
+		return gulp.src([src], { base: 'src' })
+			.pipe(compile)
+			.pipe(autoprefixer('last 2 versions'))
+			.pipe(gulpif(!development, cssnano({ discardComments: { removeAll: true } })))
+			.pipe(gulpif(!development, rev()))
+			.pipe(gulp.dest(dest));
+	};
 	result.displayName = `sass (${name})`;
 	return result;
 }
@@ -333,16 +347,8 @@ const setProd = cb => {
 	cb();
 };
 
-const warnAboutTscBeingDumb = cb => {
-	console.log("You're probably about to see some warnings from tsc about not being able to find certain files.");
-	console.log("Don't worry about these. It's a known issue regarding circular build dependencies. The build should continue despite these errors.");
-	cb();
-};
-
 const empty = cb => cb();
-const tsTools = gulp.series(warnAboutTscBeingDumb, npmScript('ts-tools'));
 const spritesTask = argv.sprites ? sprites : empty;
-const buildSprites = gulp.series(tsTools, sprites);
 
 const build = gulp.series(clean, setProd, common, ts, webpackProd, sw, size);
 const admin = gulp.series(clearnAdmin, setProd, sassAdmin, ts, webpackAdmin);
@@ -353,7 +359,7 @@ module.exports = {
 	admin,
 	build,
 	dev,
-	sprites: buildSprites,
+	sprites,
 	default: dev,
 	test: watchTests,
 };
