@@ -409,6 +409,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 			const actions = this.account.actions;
 			Object.assign(this.account, { ...account, actions });
 			Object.assign(this.browser, browser);
+			this.settingsService.applyInterfaceTheme();
 			this.prepareSoundEffects();
 		}
 	}

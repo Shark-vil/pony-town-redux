@@ -32,18 +32,18 @@
 
 .section-subtitle {
 	margin-bottom: 0.5rem;
-	color: #fff;
+	color: var(--ui-text, #fff);
 }
 
 .section-divider {
 	margin: 1rem 0 0.75rem;
-	border-top-color: rgba(255, 255, 255, 0.12);
+	border-top-color: var(--ui-divider, rgba(255, 255, 255, .12));
 }
 
 .changelog-container {
 	flex: 0 0 auto;
 	min-height: 280px;
-	background-color: #1e1e1e;
+	background-color: var(--ui-field, #1e1e1e);
 	padding: 15px;
 	border-radius: 5px;
 	overflow: visible;
@@ -62,7 +62,7 @@
 .changelog-list h4 {
 	margin-top: 0.6rem;
 	margin-bottom: 0.3rem;
-	color: #fff;
+	color: var(--ui-text, #fff);
 }
 
 .changelog-list ul {
@@ -71,12 +71,12 @@
 
 .changelog-list li {
 	margin-bottom: 0.3rem;
-	color: #9c9c9c;
+	color: var(--ui-muted, #9c9c9c);
 }
 
 .changelog-list pre {
-	background: #1e1e1e;
-	color: #e6e6e6;
+	background: var(--ui-surface, #1e1e1e);
+	color: var(--ui-text, #e6e6e6);
 	padding: 0.5rem;
 	border-radius: 3px;
 	overflow: auto;
@@ -84,7 +84,7 @@
 }
 
 .changelog-list code {
-	background: darken($body-bg, 5%);
+	background: var(--ui-control, #{darken($body-bg, 5%)});
 	padding: 0 4px;
 	border-radius: 3px;
 	font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;

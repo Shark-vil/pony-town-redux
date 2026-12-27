@@ -734,7 +734,10 @@ export const enum GraphicsQuality {
 	High
 }
 
+export type InterfaceTheme = 'auto' | 'light' | 'dark';
+
 export interface BrowserSettings {
+	interfaceTheme?: InterfaceTheme;
 	lowGraphicsMode?: boolean;
 	graphicsQuality?: GraphicsQuality;
 	enhancedLighting?: boolean;

@@ -1,0 +1,7 @@
+.btn-group(role="group" aria-label="Interface theme")
+	button.btn.btn-sm.btn-default(
+		*ngFor="let option of options" type="button" [attr.aria-label]="option.label"
+		[class.active]="settings.interfaceTheme === option.value" [attr.aria-pressed]="settings.interfaceTheme === option.value"
+		[tooltip]="option.help" triggers="hover focus" placement="bottom" container="body"
+		(click)="settings.setInterfaceTheme(option.value)")
+		fa-icon([icon]="option.icon" [fixedWidth]="true" aria-hidden="true")

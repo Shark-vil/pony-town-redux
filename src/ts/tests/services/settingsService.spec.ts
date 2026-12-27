@@ -9,19 +9,57 @@ describe('SettingsService', () => {
 	let model = stubClass(Model);
 	let storage = stubClass(StorageService);
 	let service: SettingsService;
+	const root = { setAttribute: stub(), removeAttribute: stub() };
+	const document = { documentElement: root } as any;
 
 	beforeEach(() => {
 		resetStubMethods(model, 'saveSettings');
-		service = new SettingsService(storage as any, model as any);
+		resetStubMethods(storage, 'getJSON', 'setJSON');
+		storage.getJSON.returns({});
+		root.setAttribute.resetHistory();
+		root.removeAttribute.resetHistory();
+		service = new SettingsService(storage as any, model as any, document);
 	});
 
 	it('loads browser settings from storage', () => {
 		const settings = { foo: 'bar' };
 		storage.getJSON.returns(settings);
 
-		service = new SettingsService(storage as any, model as any);
+		service = new SettingsService(storage as any, model as any, document);
 
 		expect(service.browser).equal(settings);
+	});
+
+	it('defaults to Auto for existing browser settings without a theme', () => {
+		expect(service.interfaceTheme).equal('auto');
+		assert.calledWithExactly(root.removeAttribute, 'data-interface-theme');
+	});
+
+	it('applies a theme, preserves other browser settings, and restores the saved theme on reload', () => {
+		service.browser.volume = 35;
+		service.setInterfaceTheme('dark');
+		assert.calledWithExactly(root.setAttribute, 'data-interface-theme', 'dark');
+		assert.calledWithExactly(storage.setJSON, 'browser-settings', { volume: 35, interfaceTheme: 'dark' });
+
+		storage.getJSON.returns({ volume: 35, interfaceTheme: 'light' });
+		service = new SettingsService(storage as any, model as any, document);
+		expect(service.interfaceTheme).equal('light');
+		assert.calledWithExactly(root.setAttribute, 'data-interface-theme', 'light');
+
+		service.setInterfaceTheme('auto');
+		expect(service.interfaceTheme).equal('auto');
+		assert.calledWithExactly(root.removeAttribute, 'data-interface-theme');
+	});
+
+	it('previews reset and restores the theme when browser settings are restored', () => {
+		service.browser = { interfaceTheme: 'dark' };
+		const backup = service.browser;
+		service.browser = {};
+		expect(service.interfaceTheme).equal('auto');
+		service.browser = backup;
+		expect(service.interfaceTheme).equal('dark');
+		assert.calledWithExactly(root.setAttribute.lastCall, 'data-interface-theme', 'dark');
+		assert.notCalled(storage.setJSON);
 	});
 
 	it('returns account settings', () => {

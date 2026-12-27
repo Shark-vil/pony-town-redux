@@ -4,13 +4,14 @@ import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
 import { Subscription, interval } from 'rxjs';
 import { Action } from '../../../common/interfaces';
+import { MIN_SCALE, MAX_SCALE } from '../../../common/constants';
 import { GameService } from '../../services/gameService';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
 import { isMobile } from '../../../client/data';
 import { Dropdown } from '../directives/dropdown';
 import {
-	emptyIcon, faCog, faSearch, faSignOutAlt, faVolumeOff, faVolumeUp, faVolumeDown, faPlus, faMinus,
+	faCog, faSignOutAlt, faVolumeOff, faVolumeUp, faVolumeDown, faPlus, faMinus,
 	faStepForward, faPause, faPlay, faChevronUp, faChevronDown
 } from '../../../client/icons';
 import { SettingsService } from '../../services/settingsService';
@@ -23,12 +24,10 @@ import { Audio } from '../../services/audio';
 })
 export class SettingsBox implements OnInit, OnDestroy {
 	readonly cogIcon = faCog;
-	readonly searchIcon = faSearch;
 	readonly signOutIcon = faSignOutAlt;
 	readonly volumeOffIcon = faVolumeOff;
 	readonly volumeDownIcon = faVolumeDown;
 	readonly volumeUpIcon = faVolumeUp;
-	readonly emptyIcon = emptyIcon;
 	readonly plusIcon = faPlus;
 	readonly minusIcon = faMinus;
 	readonly backwardIcon = faStepForward;
@@ -40,7 +39,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 	
 	modalRef?: BsModalRef;
 	time?: string;
-	scaleOptions = { min: 1, max: 4 };
+	readonly scaleOptions = { min: MIN_SCALE, max: MAX_SCALE };
 	musicExpanded = false;
 	visualizerBars = [0, 0, 0, 0, 0];
 	private updateSubscription?: Subscription;
@@ -112,6 +111,9 @@ export class SettingsBox implements OnInit, OnDestroy {
 	}
 	get volumeIcon() {
 		return this.volume === 0 ? this.volumeOffIcon : (this.volume < 50 ? this.volumeDownIcon : this.volumeUpIcon);
+	}
+	get volumeLabel() {
+		return this.volume === 0 ? 'Unmute music' : 'Mute music';
 	}
 	get isMod() {
 		return this.model.isMod;

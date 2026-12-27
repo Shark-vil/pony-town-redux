@@ -44,16 +44,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 	> .form-control {
 		position: relative;
 		z-index: 1;
-		background: white;
-		color: #222;
-		border-color: #eee !important;
 		border-radius: 3px !important;
-		box-shadow: none !important;
-		// width: 100%;
-
-		&:active, &:focus {
-			border-color: #ddd !important;
-		}
 	}
 
 	// always display search block here
@@ -69,9 +60,9 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 
 .supporter-badge {
 	font-size: 0.8em;
-	color: #333;
-	background: #f8f8f8;
-	border-color: #ddd;
+	color: var(--ui-text, #333);
+	background: var(--ui-control, #f8f8f8);
+	border-color: var(--ui-divider, #ddd);
 	border-left: 0;
 	padding: 2px 6px;
 	display: inline-flex;
@@ -84,7 +75,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 
 .supporter-info-text {
 	font-size: 0.78em;
-	color: #555;
+	color: var(--ui-muted, #555);
 	margin-top: 2px;
 	margin-bottom: 4px;
 	line-height: 1.1;
@@ -95,7 +86,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 }
 
 .character-select-list {
-	background: #fff;
+	background: var(--ui-surface, #fff);
 	padding: 0;
 	margin: 0;
   list-style: none;
@@ -108,7 +99,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 
 	> li {
 		min-height: $character-list-item-height;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--ui-divider, #eee);
 		margin: 0;
 		padding: 0;
 		display: flex;
@@ -122,7 +113,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 		&.active,
 		&.selected,
 		&.selected-line {
-			background: $character-list-selected-bg;
+			background: var(--ui-selected, #{$character-list-selected-bg});
 		}
 
 		> a.item-list-divider {
@@ -150,7 +141,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 				margin-right: 6px !important;
 			}
 			font-weight: normal;
-			color: $dropdown-link-color;
+			color: var(--ui-text, #{$dropdown-link-color});
 			cursor: pointer;
 			text-decoration: none;
 			overflow: hidden;
@@ -158,15 +149,15 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 
 			&:hover,
 			&:focus {
-				color: $dropdown-link-hover-color;
-				background-color: $dropdown-link-hover-bg;
+				color: var(--ui-text, #{$dropdown-link-hover-color});
+				background-color: var(--ui-hover, #{$dropdown-link-hover-bg});
 			}
 		}
 
 		&.active > a.item-list-divider:before,
 		&.selected > a.item-list-divider:before,
 		&.selected-line > a.item-list-divider:before {
-			background: $character-list-selected-border;
+			background: var(--ui-focus, #{$character-list-selected-border});
 		}
 
 		&:hover > a.item-list-divider:before {
@@ -175,7 +166,7 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 	}
 
 	.character-list-searchable > & {
-		border-top: solid 1px #eee;
+		border-top: solid 1px var(--ui-divider, #eee);
 		margin-top: 9px;
 	}
 }
@@ -297,19 +288,19 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 	line-height: 1;
 	padding: 2px;
 	border-radius: 50%;
-	background: #f6f7f8;
+	background: var(--ui-control, #f6f7f8);
 	color: inherit;
 	cursor: default;
 
 	&:hover {
-		background: #eef2f5;
+		background: var(--ui-hover, #eef2f5);
 	}
 }
 
 .character-desc-tag {
 	display: inline-block;
-	background: #e8e8e8;
-	color: #333;
+	background: var(--ui-control, #e8e8e8);
+	color: var(--ui-text, #333);
 	padding: 1px 4px;
 	border-radius: 3px;
 	font-size: 0.85em;
@@ -321,9 +312,5 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 .d-flex .fa-star {
 	font-size: 1em;
 	line-height: 1.5;
-}
-
-.site-icon-wrapper:hover {
-	background: #eef2f5;
 }
 

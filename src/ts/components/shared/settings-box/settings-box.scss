@@ -1,4 +1,3 @@
-@import '../../../../styles/partials/variables';
 @import '../../../../styles/partials/mixins';
 
 .settings-box {
@@ -13,18 +12,59 @@
 
 .settings-box-menu {
 	@include nipple(9px);
-	min-width: 280px;
+	width: min(300px, calc(100vw - 16px));
+	min-width: 0;
+}
 
-	&.with-tools {
-		max-height: calc(100vh - 55px);
-		overflow-y: auto;
-		min-width: min(300px, 94vw);
+.settings-menu-scroll {
+	max-height: calc(100vh - 60px);
+	overflow: auto;
+}
+
+.settings-server,
+.settings-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 3px 12px;
+}
+
+.settings-server {
+	padding-block: 6px;
+	color: var(--ui-muted);
+}
+
+.settings-section {
+	border-top: 1px solid var(--ui-divider);
+	padding: 4px 0;
+
+	.dropdown-header {
+		padding: 3px 12px;
+		font-weight: 600;
+	}
+
+	.dropdown-item {
+		padding: 5px 12px;
+		white-space: normal;
+	}
+
+	.btn {
+		min-height: 32px;
+	}
+
+	slider-bar, .track-name {
+		flex: 1;
+		min-width: 0;
 	}
 }
 
+.settings-links {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .owner-panel {
-	width: 320px;
-	max-width: 94vw;
 	white-space: normal;
 }
 
@@ -46,104 +86,51 @@
 }
 
 .music-compact {
+	font-size: .85rem;
+}
+
+.track-visualizer {
 	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 0;
-	margin-top: 5px;
-	font-size: 0.85rem;
+	align-items: flex-end;
+	gap: 2px;
+	height: 18px;
+}
 
-	.track-status {
-		display: flex;
-		align-items: flex-end;
-		height: 20px;
+.visualizer-bar {
+	width: 3px;
+	min-height: 2px;
+	border-radius: 1px;
+	background: var(--ui-muted);
+}
 
-		.track-visualizer {
-			display: flex;
-			gap: 2px;
-			align-items: flex-end;
-			height: 100%;
-
-			.visualizer-bar {
-				width: 3px;
-				background: #6c757d;
-				border-radius: 1px;
-				min-height: 2px;
-				transition: height 0.1s ease-out;
-			}
-		}
-	}
-
-	.track-name {
-		flex: 1;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		color: #fff;
-		font-weight: 500;
-	}
-
-	.expand-icon {
-		cursor: pointer;
-		padding: 5px;
-		
-		&:hover {
-			color: #adb5bd;
-		}
-	}
+.track-name {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .music-player {
-	padding: 10px 0;
-	border-top: 1px solid #495057;
+	padding: 4px 12px;
+	text-align: center;
+}
 
-	.progress-container {
-		margin-bottom: 10px;
+.progress-bar-wrapper {
+	height: 4px;
+	border-radius: 2px;
+	overflow: hidden;
+	background: var(--ui-hover);
+}
 
-		.progress-bar-wrapper {
-			position: relative;
-			height: 4px;
-			background: #495057;
-			border-radius: 2px;
-			overflow: hidden;
-			margin-bottom: 5px;
+.progress-bar-fill {
+	height: 100%;
+	background: var(--ui-muted);
+	transition: width .1s linear;
+}
 
-			.progress-bar-bg {
-				position: absolute;
-				width: 100%;
-				height: 100%;
-			}
-
-			.progress-bar-fill {
-				position: absolute;
-				height: 100%;
-				background: #6c757d;
-				transition: width 0.1s linear;
-			}
-		}
-
-		.progress-times {
-			display: flex;
-			justify-content: space-between;
-			font-size: 0.75rem;
-			color: #adb5bd;
-
-			span {
-				font-family: monospace;
-			}
-		}
-	}
-
-	.player-controls {
-		display: flex;
-		justify-content: center;
-		gap: 5px;
-
-		button {
-			&:disabled {
-				opacity: 0.5;
-				cursor: not-allowed;
-			}
-		}
-	}
+.progress-times {
+	display: flex;
+	justify-content: space-between;
+	margin: 4px 0;
+	font: .75rem monospace;
+	color: var(--ui-muted);
 }

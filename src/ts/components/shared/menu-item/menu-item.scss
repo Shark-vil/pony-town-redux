@@ -7,14 +7,14 @@
 
 	&.active {
 		text-decoration: none;
-		border-top-color: $navbar-dark-active-color;
-		border-right-color: $navbar-dark-active-color;
+		border-top-color: var(--ui-text, #{$navbar-dark-active-color});
+		border-right-color: var(--ui-text, #{$navbar-dark-active-color});
 	}
 
 	&:hover, &:active, &:link {
 		text-decoration: none;
-		border-top-color: $navbar-dark-active-color;
-		border-right-color: $navbar-dark-active-color;
+		border-top-color: var(--ui-text, #{$navbar-dark-active-color});
+		border-right-color: var(--ui-text, #{$navbar-dark-active-color});
 	}
 
 	> a {

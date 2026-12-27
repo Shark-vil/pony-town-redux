@@ -53,7 +53,7 @@
 
 				|  By continuing, you acknowledge and accept these conditions.
 
-		button.btn.btn-sm.btn-light(type="button" (click)="toggleFullWarning()" [attr.aria-expanded]="showFullWarning" aria-controls="warningText")
+		button.btn.btn-sm.btn-default(type="button" (click)="toggleFullWarning()" [attr.aria-expanded]="showFullWarning" aria-controls="warningText")
 			| {{ showFullWarning ? 'Show Less...' : 'Show More...' }}
 
 	form#password-login.mb-3(*ngIf="passwordAuth" ngNoForm method="post" [attr.action]="registering ? '/auth/password/register' : '/auth/password/login'")

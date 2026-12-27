@@ -26,6 +26,7 @@ export class SliderBar {
 	@Input() largeStep = 10;
 	@Input() disabled = false;
 	@Input() value = 0;
+	@Output() started = new EventEmitter<void>();
 	@Output() valueChange = new EventEmitter<number>();
 	@Output() changed = new EventEmitter<number>();
 	@ViewChild('bar', { static: true }) bar!: ElementRef;
@@ -41,6 +42,7 @@ export class SliderBar {
 
 		if (type === 'start') {
 			this.currentWidth = this.bar.nativeElement.getBoundingClientRect().width;
+			this.started.emit();
 		}
 
 		let val = this.min + clamp(x / this.currentWidth, 0, 1) * (this.max - this.min);

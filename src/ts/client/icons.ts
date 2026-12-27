@@ -21,6 +21,8 @@ export {
 	faGlobe,
 	faGamepad,
 	faDesktop,
+	faSun,
+	faMoon,
 	faQuestionCircle,
 	faInfo,
 	faSync,

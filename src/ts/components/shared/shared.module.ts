@@ -38,6 +38,7 @@ import { PartyBox } from './party-box/party-box';
 import { PartyList } from './party-list/party-list';
 import { SiteInfo } from './site-info/site-info';
 import { SettingsBox } from './settings-box/settings-box';
+import { ThemeSwitch } from './theme-switch/theme-switch';
 import { SettingsModal } from './settings-modal/settings-modal';
 import { InvitesModal } from './invites-modal/invites-modal';
 import { DeleteModal } from './delete-modal/delete-modal';
@@ -130,6 +131,7 @@ const declarations = [
 	PartyList,
 	SiteInfo,
 	SettingsBox,
+	ThemeSwitch,
 	SettingsModal,
 	FillOutline,
 	FriendsBox,

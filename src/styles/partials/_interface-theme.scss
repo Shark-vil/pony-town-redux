@@ -1,0 +1,167 @@
+@mixin light-interface {
+	color-scheme: light;
+	--ui-background: #f2f0ed;
+	--ui-surface: #fff;
+	--ui-field: #fcfcfc;
+	--ui-control: #f0eeeb;
+	--ui-hover: #e8e5e1;
+	--ui-selected: #d9e3ed;
+	--ui-divider: #d4cfca;
+	--ui-border: #827d77;
+	--ui-text: #262423;
+	--ui-muted: #5c5752;
+	--ui-link: #884719;
+	--ui-focus: #1867aa;
+	--ui-success: #2b7239;
+	--ui-danger: #a72127;
+	--ui-page-shadow: rgba(0, 0, 0, .08);
+	--ui-grid: #ded9d3;
+}
+
+:root {
+	color-scheme: dark;
+	--ui-background: #{$body-bg};
+	--ui-surface: #{$dark-bg};
+	--ui-field: #1b1b1b;
+	--ui-control: #303030;
+	--ui-hover: #3b3b3b;
+	--ui-selected: #384f65;
+	--ui-divider: #{$border-color};
+	--ui-border: #858585;
+	--ui-text: #{$body-color};
+	--ui-muted: #b9b5b0;
+	--ui-link: #f0a473;
+	--ui-focus: #{$focus-color};
+	--ui-success: #83d78d;
+	--ui-danger: #ff9595;
+	--ui-page-shadow: rgba(0, 0, 0, .35);
+	--ui-grid: #3d3d3d;
+}
+
+:root[data-interface-theme='light'] {
+	@include light-interface;
+}
+
+@media (prefers-color-scheme: light) {
+	:root:not([data-interface-theme]) {
+		@include light-interface;
+	}
+}
+
+html body, html {
+	background-color: var(--ui-background);
+	color: var(--ui-text);
+}
+
+body {
+	box-shadow: inset 0 0 40px var(--ui-page-shadow);
+}
+
+a, a:hover, .nav-link, .btn-link, .btn-link:hover { color: var(--ui-link); }
+.text-muted { color: var(--ui-muted) !important; }
+.text-smuted { color: var(--ui-text); }
+.text-success { color: var(--ui-success) !important; }
+.text-danger { color: var(--ui-danger) !important; }
+hr, .dropdown-divider { border-color: var(--ui-divider); }
+
+.navbar-nav {
+	.navbar-link, .dropdown {
+		> a, > button, &:hover > .no-highlight { color: var(--ui-muted); }
+		&:hover, &.active {
+			> a, > button { color: var(--ui-text); }
+		}
+		> button:focus-visible { outline: 2px solid var(--ui-focus); }
+	}
+}
+
+.nav-link:hover { background: var(--ui-hover); }
+.nav-tabs { border-color: var(--ui-divider); }
+.nav-tabs .nav-link.active, .nav-tabs .nav-item.show .nav-link {
+	color: var(--ui-text);
+	background: var(--ui-surface);
+	border-color: var(--ui-divider);
+}
+
+.modal-body .nav-pills .nav-link {
+	color: var(--ui-muted);
+	&:hover { background: var(--ui-hover); }
+	&.active { color: var(--ui-text); background: var(--ui-selected); }
+}
+
+.dropdown-menu, .popover, .popover-body, .modal-content, .list-group-item {
+	background: var(--ui-surface);
+	color: var(--ui-text);
+	border-color: var(--ui-divider);
+}
+
+.popover-header, .list-group-item-action:hover, .list-group-item-action:focus {
+	background: var(--ui-hover);
+	color: var(--ui-text);
+	border-color: var(--ui-divider);
+}
+
+@each $side in top, right, bottom, left {
+	.bs-popover-#{$side}, .bs-popover-auto[x-placement^='#{$side}'] {
+		> .arrow::before { border-#{$side}-color: var(--ui-divider); }
+		> .arrow::after { border-#{$side}-color: var(--ui-surface); }
+	}
+}
+
+.bs-popover-bottom .popover-header::before, .bs-popover-auto[x-placement^='bottom'] .popover-header::before { border-bottom-color: var(--ui-hover); }
+
+.modal-header, .modal-footer { border-color: var(--ui-divider); }
+.modal-header .close, .modal-header .close:hover { color: var(--ui-text); opacity: 1; text-shadow: none; }
+.dropdown-header { color: var(--ui-muted); }
+.dropdown-item {
+	color: var(--ui-text);
+	&:hover, &:focus { color: var(--ui-text); background: var(--ui-hover); }
+	&.active, &.ag-selected, &:active { color: var(--ui-text); background: var(--ui-selected); }
+	&.disabled, &:disabled { color: var(--ui-muted); opacity: .65; }
+}
+
+.ag-dropdown-menu .dropdown-item {
+	&:hover::before, &:focus::before { background: var(--ui-muted); }
+	&.active::before, &.ag-selected::before, &:active::before { background: var(--ui-focus); }
+	&.disabled::before, &:disabled::before { background: transparent; }
+}
+
+.form-control, .custom-select {
+	&, &:focus { background-color: var(--ui-field); color: var(--ui-text); border-color: var(--ui-border); }
+	&:focus { border-color: var(--ui-focus); }
+	&:disabled, &[readonly] { background-color: var(--ui-control); color: var(--ui-muted); }
+	&::placeholder { color: var(--ui-muted); opacity: 1; }
+}
+
+.input-group-text, .custom-control-label::before {
+	color: var(--ui-text);
+	background-color: var(--ui-control);
+	border-color: var(--ui-border);
+}
+
+.custom-control-input:disabled ~ .custom-control-label { color: var(--ui-muted); }
+.custom-control-input:disabled ~ .custom-control-label::before { background-color: var(--ui-surface); }
+
+.btn.btn-default, .btn.btn-outline-secondary {
+	color: var(--ui-text);
+	border-color: var(--ui-border);
+	&:hover, &:focus { color: var(--ui-text); background: var(--ui-hover); }
+	&:not(:disabled):not(.disabled):active, &:not(:disabled):not(.disabled).active, .show > &.dropdown-toggle {
+		color: var(--ui-text);
+		background: var(--ui-selected);
+		border-color: var(--ui-border);
+	}
+}
+
+.btn.btn-default { background: var(--ui-control); }
+.btn.btn-outline-secondary { color: var(--ui-muted); }
+
+.btn-group, .input-group-append, .input-group-prepend {
+	> .btn.btn-default { border-color: var(--ui-border); }
+}
+
+.btn:focus-visible, .dropdown-item:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+code { color: var(--ui-link); background: var(--ui-control); }

@@ -1,14 +1,45 @@
-import { Injectable } from '@angular/core';
-import { AccountSettings, BrowserSettings } from '../../common/interfaces';
+import { Inject, Injectable } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { AccountSettings, BrowserSettings, InterfaceTheme } from '../../common/interfaces';
 import { StorageService } from './storageService';
 import { Model } from './model';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
-	browser: BrowserSettings;
+	private browserSettings: BrowserSettings;
 	private save: (settings: AccountSettings) => boolean = () => false;
-	constructor(private storage: StorageService, private model: Model) {
-		this.browser = this.storage.getJSON('browser-settings', {});
+	constructor(
+		private storage: StorageService,
+		private model: Model,
+		@Inject(DOCUMENT) private document: Pick<Document, 'documentElement'>,
+	) {
+		this.browserSettings = this.storage.getJSON('browser-settings', {});
+		this.applyInterfaceTheme();
+	}
+	get browser() {
+		return this.browserSettings;
+	}
+	set browser(value: BrowserSettings) {
+		this.browserSettings = value;
+		this.applyInterfaceTheme();
+	}
+	get interfaceTheme(): InterfaceTheme {
+		const theme = this.browser.interfaceTheme;
+		return theme === 'light' || theme === 'dark' ? theme : 'auto';
+	}
+	setInterfaceTheme(theme: InterfaceTheme) {
+		this.browser.interfaceTheme = theme;
+		this.applyInterfaceTheme();
+		this.saveBrowserSettings();
+	}
+	applyInterfaceTheme() {
+		const root = this.document.documentElement;
+		const theme = this.interfaceTheme;
+		if (theme === 'auto') {
+			root.removeAttribute('data-interface-theme');
+		} else {
+			root.setAttribute('data-interface-theme', theme);
+		}
 	}
 	get account(): AccountSettings {
 		return this.model.account ? this.model.account.settings : {};
@@ -37,7 +68,7 @@ export class SettingsService {
 		}
 	}
 	saveBrowserSettings(settings?: BrowserSettings) {
-		this.browser = settings || this.browser;
+		if (settings) this.browser = settings;
 		this.storage.setJSON('browser-settings', this.browser);
 	}
 }

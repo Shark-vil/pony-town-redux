@@ -18,6 +18,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Choose Auto, Light or Dark from the icons in the main menu or under Display in the in-game gear menu. Auto follows your system appearance, and the choice is saved in this browser.
 - Turn on Sound effects in Settings → Game to hear soft feedback for building, button presses and hovering over building controls.
 - Switch to a shorter building catalog with one row of icon previews. The full catalog opens by default.
 - Press R to turn the selected object before placing it. The catalog and placement preview show the new orientation.
