@@ -35,7 +35,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 - [x] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
 - [x] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md) · [Color changes](../src/ts/server/serverActions.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md) · [`7f206e4`](https://github.com/Shark-vil/pony-town-redux/commit/7f206e484b47e512625b7436df747651ba52bf67)
-- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · Check two simultaneous parties and [public map protection](tasks/F02-public-house.md)
+- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · [Two parties in memory](audits/D04-local-verification.md#shared-editing) · Check four browsers and [public map protection](tasks/F02-public-house.md)
 
 ### Maps and navigation
 

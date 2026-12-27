@@ -12,7 +12,7 @@ import { createCommands } from '../../server/commands';
 import { Account } from '../../server/db';
 import { ServerActions } from '../../server/serverActions';
 import { IClient } from '../../server/serverInterfaces';
-import { World } from '../../server/world';
+import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
 
 describe('Player building', () => {
@@ -100,6 +100,31 @@ describe('Player building', () => {
 		} finally {
 			update.restore();
 		}
+	});
+
+	it('isolates edits and history at the same coordinates in two simultaneous parties', () => {
+		function join(leader: IClient) {
+			const guest = mockClient();
+			leader.party = guest.party = { id: leader.accountId, leader, clients: [leader, guest] } as any;
+			leader.map = findOrCreateMapForClient(world, 'island', leader);
+			guest.map = findOrCreateMapForClient(world, 'island', guest);
+			expect(guest.map).equal(leader.map);
+			guest.pony.options!.hold = shovel.type;
+			return actionsFor(guest);
+		}
+		const other = mockClient();
+		const first = join(client);
+		const second = join(other);
+		expect(client.map).not.equal(other.map);
+		const initial = getTile(client.map, 33, 22);
+		expect(initial).not.equal(TileType.Wood);
+		first.changeTile(33, 22, TileType.Wood);
+		second.changeTile(33, 22, TileType.Water);
+		expect(getTile(client.map, 33, 22)).equal(TileType.Wood);
+		expect(getTile(other.map, 33, 22)).equal(TileType.Water);
+		first.action(Action.UndoBuild);
+		expect(getTile(client.map, 33, 22)).equal(initial);
+		expect(getTile(other.map, 33, 22)).equal(TileType.Water);
 	});
 
 	it('paints an island building area atomically and undoes it as one edit', () => {
