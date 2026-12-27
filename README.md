@@ -6,7 +6,7 @@
 ![Pug](https://img.shields.io/badge/Pug-FFF?style=for-the-badge&logo=pug&logoColor=A86454)
 ![SASS](https://img.shields.io/badge/SASS-hotpink.svg?style=for-the-badge&logo=SASS&logoColor=white)
 
-A [Pony Town](https://pony.town) custom server
+Pony Town Redux is an independent [Pony Town](https://pony.town) custom server project based on [Pony Town Next Gen](https://github.com/kurobaaka/pony-town-next-gen).
 
 ## Licensing
 
