@@ -107,7 +107,7 @@ export class MinimapBox implements AfterViewInit, OnDestroy {
 				ctx.stroke();
 			};
 			if (this.prefs.nearby) {
-				for (const e of this.game.map.entitiesWithNames) {
+				for (const e of this.game.map.entitiesDrawable) {
 					if (e.type === PONY_TYPE && e !== player && !isHidden(e) && isBoundsVisible(this.game.camera, e.bounds, e.x, e.y)) {
 						dot(e.x, e.y, this.prefs.size * .7, this.prefs.other);
 					}
