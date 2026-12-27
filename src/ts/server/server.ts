@@ -312,6 +312,12 @@ if (args.login) {
 
 	const script = `${config.host}${index.getRevScript('bootstrap.js')}`;
 	const scriptES = `${config.host}${index.getRevScript('bootstrap-es.js')}`;
+	const canonical = new URL(config.host);
+	const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+	const loopbackAliases = canonical.protocol === 'http:' && loopbackHosts.includes(canonical.hostname)
+		? loopbackHosts.filter(host => host !== canonical.hostname)
+			.map(host => canonical.port ? `${host}:${canonical.port}` : host)
+		: [];
 	const analytics = config.analytics ? 'https://www.google-analytics.com' : '';
 	// const workbox = 'https://storage.googleapis.com/workbox-cdn';
 	// const rollbarScripts =
@@ -320,7 +326,7 @@ if (args.login) {
 		+ `frame-src 'self';`
 		+ `frame-ancestors 'self';`
 		+ `worker-src ${config.host}sw.js;`
-		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${analytics};`
+		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics};`
 		// + `report-uri /api2/csp`
 		;
 
@@ -347,6 +353,12 @@ if (args.login) {
 	app.get('/api2/*', notFound);
 
 	app.get('/*', (req, res) => {
+		if (loopbackAliases.includes(req.get('Host') || '')) {
+			const path = req.originalUrl.startsWith('/') ? req.originalUrl : '/';
+			res.redirect(`${canonical.origin}${path}`);
+			return;
+		}
+
 		if (settings.isPageOffline) {
 			res.send(offlinePage);
 		} else {
