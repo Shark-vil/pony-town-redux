@@ -12,7 +12,9 @@
 - Searching for Cushion now includes pillows and blankets. A vertical cushion keeps its original stitching and fabric.
 - Preview furniture from each angle before placing it. Turn writing desks, garden benches, book cabinets and nightstands. Updated side and back views of beds, chairs, sofas and dressers.
 - Drag with a finger to build a wall or paint the floor. Put the tool away to walk, or choose Paint area to use two taps.
-- Tall walls fade when you walk behind them. Floor tools work over interactive scenery and show the tile before placement.
+- Tall walls fade where they cover your pony. Floor tools work over interactive scenery and show the tile before placement.
+- Chat opens at a compact height by default. You can still drag its edge to resize it.
+- Wall options show whether Auto uses Short or Tall for the current map. Catalog previews follow that height.
 - Protected the public test house and island from player building edits.
 - Fixed multiple issues from Path 4
 - Fixed a critical issue with changelog display

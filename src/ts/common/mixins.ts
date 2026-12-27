@@ -12,7 +12,8 @@ import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
 import { rect, addRects, addRect } from './rect';
 import { SECOND, LIGHT_VOLUME_SCALE } from './constants';
 import { mockPaletteManager } from './ponyInfo';
-import { drawWall } from './buildPatterns';
+import { drawWall, tallPatternWallBounds } from './buildPatterns';
+import { isTallWall } from './buildMaterials';
 import { releasePalette } from '../graphics/paletteManager';
 
 interface Renderable {
@@ -791,13 +792,15 @@ export function mixDrawWall(
 	full: PaletteRenderable, half: PaletteRenderable, dx: number, dy: number, dy2: number, part: number, interior = false
 ): MixinEntity {
 	const fullBounds = getRenderableBounds(full, dx, dy);
+	const faceBounds = getBounds(full.color, -dx, -dy);
+	const patternBounds = tallPatternWallBounds(part);
 
 	return (base, input) => {
 		base.bounds = fullBounds;
 		base.wallPart = part;
-		base.coverBounds = rect(-86, -87, 172, 92);
 		const style = input && input.wall;
 		if (style) base.options = { wall: style };
+		base.coverBounds = style && style.material !== 2 ? patternBounds : faceBounds;
 
 		if (SERVER && !TESTS)
 			return;
@@ -811,14 +814,14 @@ export function mixDrawWall(
 
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
 			const tall = fullWalls && (!style || style.material >= 2) &&
-				(style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
+				isTallWall(style ? style.height : 0, !interior || !!options.tallWalls);
 			// Horizontal wall anchors are three pixels below the floor edge.
 			if (part === 16) this.wallFaceHeight = (tall ? dy : dy2) - 3;
 			const alpha = batch.globalAlpha;
 			const fade = tall ? this.coverLifting || 0 : 0;
 			const center = this.wallFadeX;
 			const opacity = (x: number) => {
-				const t = center === undefined ? 1 : Math.max(0, Math.min(1, (68 - Math.abs(x - center)) / 44));
+				const t = center === undefined ? 1 : Math.max(0, Math.min(1, (28 - Math.abs(x - center)) / 18));
 				return alpha * (1 - .78 * fade * t * t * (3 - 2 * t));
 			};
 			if (style && style.material !== 2) {

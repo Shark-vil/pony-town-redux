@@ -30,7 +30,7 @@ import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } fro
 import { formatHourMinutes, createLightData } from '../common/timeUtils';
 import { Lighting } from './lighting';
 import { EnvironmentClock } from './environmentClock';
-import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea } from '../common/buildMaterials';
+import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
 import { TILE_MAP_MAP } from './tileUtils';
 import { toggleWalls } from '../common/mixins';
@@ -1722,7 +1722,7 @@ export class PonyTownGame implements Game {
 				paletteBatch.translate(-this.camera.x, -this.camera.actualY);
 				paletteBatch.globalAlpha = .55;
 				if (sawHeld) {
-					const tall = this.wall.height === 2 || (!this.wall.height && !!(this.map.state.environment && this.map.state.environment.tall));
+					const tall = isTallWall(this.wall.height, !!drawOptions.tallWalls);
 					for (let i = 0; i < section.length; i++) {
 						const sx = left + (horizontal ? i * tileWidth : 0);
 						const sy = top + (horizontal ? 0 : i * tileHeight);

@@ -138,6 +138,10 @@ export const wallMaterials = [
 
 export const plainWood: WallStyle = { material: 2, color: 0, height: 0, season: 0 };
 
+export function isTallWall(height: number, tallByDefault: boolean) {
+	return height === 2 || (height === 0 && tallByDefault);
+}
+
 export function validWall(style: WallStyle) {
 	if (!style || !Number.isInteger(style.material)) return false;
 	const entry = wallMaterials[style.material];

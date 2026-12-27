@@ -10,7 +10,7 @@ import {
 	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
 	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
 } from '../../../common/interfaces';
-import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch } from '../../../common/buildMaterials';
+import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch, isTallWall } from '../../../common/buildMaterials';
 import { drawFloor, drawWall } from '../../../common/buildPatterns';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
@@ -70,7 +70,7 @@ export class FurniturePreview implements OnChanges {
 	@Input() previewColor = 0;
 	@Input() fabric = 0;
 	@Input() direction = 0;
-	@Input() height = 0;
+	@Input() tallWall = false;
 	@Input() previewSeason?: Season;
 	@Input() mapSeason!: Season;
 	constructor(private element: ElementRef<HTMLCanvasElement>, private game: PonyTownGame) {}
@@ -94,7 +94,7 @@ export class FurniturePreview implements OnChanges {
 		if (this.wallPreview !== undefined && this.wallPreview !== 2) {
 			const style = { ...plainWood, material: this.wallPreview, color: this.previewColor, season: this.previewSeason || 0 };
 			canvas.width = 48;
-			const tall = this.height !== 1;
+			const tall = this.tallWall;
 			canvas.height = style.material < 2 ? 30 : tall ? 81 : 22;
 			drawBatch(canvas, paletteSpriteSheet, undefined, batch => {
 				const y = canvas.height - 2;
@@ -104,7 +104,7 @@ export class FurniturePreview implements OnChanges {
 			});
 			return;
 		}
-		const type = this.wallPreview === 2 ? (this.height === 1 ? woodenWalls.wallHShort.type : woodenWalls.wallH.type) : this.furniturePreview;
+		const type = this.wallPreview === 2 ? (this.tallWall ? woodenWalls.wallH.type : woodenWalls.wallHShort.type) : this.furniturePreview;
 		if (!type) return;
 		const entity = createAnEntity(type, 0, 0, 0, {
 			buildSeason: this.previewSeason, buildColor: this.fabric, buildDirection: this.direction,
@@ -136,6 +136,7 @@ export class BuildBox implements OnDestroy {
 	readonly plantSeasons = [undefined, Season.Summer, Season.Autumn, Season.Winter];
 	readonly objectSeasons = [undefined, Season.Summer, Season.Winter];
 	readonly heights = ['Auto', 'Short', 'Tall'];
+	readonly isTallWall = isTallWall;
 	readonly colorCSS = colorToCSS;
 	readonly maxArea = MAX_FLOOR_AREA;
 	readonly tabs = [

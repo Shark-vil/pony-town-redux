@@ -61,7 +61,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 					button.item(type="button" [title]="card.name" [attr.aria-label]="card.name"
 						[attr.aria-pressed]="selected(card)" (click)="choose(card)")
 						canvas.pixelart([class.floor]="card.floor !== undefined" [furniturePreview]="card.items[card.choice]?.type" [floorPreview]="card.floor" [wallPreview]="card.wall"
-							[height]="card.height" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.surfaceSeason" aria-hidden="true")
+							[tallWall]="card.wall !== undefined && isTallWall(card.height, environment.tall)" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.surfaceSeason" aria-hidden="true")
 						span {{card.name}}
 					.variants(*ngIf="!compact")
 						ng-container(*ngFor="let opt of options")
@@ -112,7 +112,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 					option(*ngFor="let name of times; let i = index" [selected]="i === environment.time") {{i === 0 ? 'Auto time' : name}}
 			button(type="button" [disabled]="!managesMap" [attr.aria-pressed]="environment.tall" (click)="setEnvironment('tall', !environment.tall)")
 				fa-icon([icon]="environment.tall ? icons.faCheck : icons.faMinus")
-				| Tall walls
+				| Tall walls in Auto
 			button(type="button" (click)="manage('list')" [disabled]="slotBusy")
 				fa-icon([icon]="icons.faCog")
 				| Manage maps
@@ -127,9 +127,10 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 		header
 			b(*ngIf="card.wall === undefined") {{card.name}}
 			.choices.heights(*ngIf="has(card, 'height')")
-				button(type="button" *ngFor="let height of heights; let i = index" [title]="height" [attr.aria-label]="height"
+				button(type="button" *ngFor="let height of heights; let i = index" [title]="i === 0 ? 'Follow the map wall height setting' : height"
 					[attr.aria-pressed]="i === card.height" (click)="card.height = i; applyWall(card)")
 					span.wall-icon([class.short]="i === 1" [class.auto]="i === 0" aria-hidden="true")
+					| {{i === 0 ? height + ' (' + (environment.tall ? 'Tall' : 'Short') + ')' : height}}
 			.choices(*ngIf="card.wall !== undefined && has(card, 'season')")
 				button(type="button" *ngFor="let season of objectSeasons" [attr.aria-pressed]="season === card.season"
 					(click)="card.season = season; applyWall(card)") {{seasonName(season)}}

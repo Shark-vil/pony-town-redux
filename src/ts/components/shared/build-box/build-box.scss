@@ -173,6 +173,8 @@
 		header > button { background: transparent; }
 		.choices { gap: 0; margin: 0; }
 		.choices button { border-radius: 0; min-width: 38px; padding: 5px; }
+		.heights button { flex: 0 0 auto; white-space: nowrap; }
+		.heights .wall-icon { margin-right: 4px; }
 		.choices button[aria-pressed="true"] { background: #e9e7e4; color: #382531; box-shadow: none; }
 		.palette { margin: 10px 0 0; gap: 5px; }
 		.palette button { min-height: 28px; border-radius: 6px; }

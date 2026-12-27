@@ -9,7 +9,7 @@ import {
 	getRegionTileIndex, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider
 } from './region';
 import { weatherRain, splash } from './entities';
-import { releaseEntity, isMoving, isHidden, isDrawable, isPonyFlying, getChatBubbles } from './entityUtils';
+import { releaseEntity, isMoving, isHidden, isDrawable, isPonyFlying, getChatBubbles, compareEntities } from './entityUtils';
 import { updatePonyEntity, invalidatePalettesForPony, ensurePonyInfoDecoded, isPony, isPonyOnTheGround } from './pony';
 import { getTileHeight, updateTileIndices, isInWater } from '../client/tileUtils';
 import { toScreenX, toScreenY, toScreenYWithZ, rectToScreen, toWorldZ } from './positionUtils';
@@ -527,12 +527,24 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 export function updateEntitiesCoverLifted(map: WorldMap, player: Entity, hideObjects: boolean, delta: number) {
 	const playerX = toScreenX(player.x);
 	const playerY = toScreenYWithZ(player.y, player.z);
+	// The pony's render bounds include transparent padding around its body.
+	const ponyBounds = player.interactBounds;
 
 	for (const e of map.entitiesDrawable) {
 		if (e.coverBounds !== undefined) {
-			e.coverLifted = hideObjects || containsPoint(toScreenX(e.x), toScreenY(e.y), e.coverBounds, playerX, playerY);
+			const x = toScreenX(e.x);
+			const bounds = e.coverBounds;
+			if (e.wallPart === undefined) {
+				e.coverLifted = hideObjects || containsPoint(x, toScreenY(e.y), bounds, playerX, playerY);
+			} else {
+				const left = x + bounds.x - playerX;
+				const top = toScreenYWithZ(e.y, e.z) + bounds.y - playerY;
+				e.coverLifted = hideObjects || (!!ponyBounds &&
+					left < ponyBounds.x + ponyBounds.w && left + bounds.w > ponyBounds.x &&
+					top < ponyBounds.y + ponyBounds.h && top + bounds.h > ponyBounds.y && compareEntities(e, player) > 0);
+				if (e.coverLifted) e.wallFadeX = hideObjects ? undefined : playerX;
+			}
 
-			if (e.wallPart !== undefined) e.wallFadeX = hideObjects ? undefined : playerX;
 			const lifting = e.coverLifting || 0;
 
 			if (e.coverLifted && lifting < 1) {

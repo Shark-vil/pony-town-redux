@@ -1,6 +1,7 @@
 import { PaletteSpriteBatch, Season, TileType, WallStyle } from './interfaces';
 import { FloorFinish, wallMaterials } from './buildMaterials';
 import { lerpColors } from './color';
+import { rect } from './rect';
 
 type Batch = Pick<PaletteSpriteBatch, 'drawRect'>;
 
@@ -61,6 +62,14 @@ const motifs = [
 	['00011000', '01111110', '11011011', '11111111', '10111101', '01100110'],
 ];
 
+const tallWallHeight = 76;
+
+export function tallPatternWallBounds(part: number) {
+	const width = part === 16 ? 32 : 8;
+	const depth = part === 17 ? 12 : 0;
+	return rect(-width / 2, -tallWallHeight - depth - 5, width, tallWallHeight + depth * 2 + 6);
+}
+
 export function drawWall(batch: Batch, style: WallStyle, part: number, x: number, y: number, tall: boolean, season: Season) {
 	const m = style.material;
 	const horizontal = part === 16;
@@ -96,7 +105,7 @@ export function drawWall(batch: Batch, style: WallStyle, part: number, x: number
 	}
 	// Continuous runs meet flush. Drawing an end post at every joint hides the masonry.
 	if (part < 16 && (!(part & 5) || !(part & 10))) return;
-	const height = tall ? 76 : 13;
+	const height = tall ? tallWallHeight : 13;
 	const top = y - height - (vertical ? 12 : 0);
 	const bottom = y + (vertical ? 12 : 0);
 	const trim = m >= 14 && m <= 16;
