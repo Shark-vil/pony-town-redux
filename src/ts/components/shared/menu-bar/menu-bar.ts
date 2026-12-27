@@ -1,6 +1,6 @@
 import { Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { AccountData, OAuthProvider } from '../../../common/interfaces';
-import { signUpProviders, signInProviders } from '../../../client/data';
+import { signUpProviders, signInProviders, passwordAuth } from '../../../client/data';
 import { getProviderIcon } from '../sign-in-box/sign-in-box';
 import { faStar, faSpinner, faUser, faExclamationCircle, faCog, faCircle } from '../../../client/icons';
 import { Model } from '../../services/model';
@@ -16,6 +16,7 @@ import { REQUEST_DATE_OF_BIRTH } from '../../../common/constants';
 export class MenuBar {
 	readonly signUpProviders = signUpProviders;
 	readonly signInProviders = signInProviders;
+	readonly passwordAuth = passwordAuth;
 	readonly starIcon = faStar;
 	readonly spinnerIcon = faSpinner;
 	readonly userIcon = faUser;

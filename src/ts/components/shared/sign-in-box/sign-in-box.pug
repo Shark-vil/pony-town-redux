@@ -1,5 +1,5 @@
 .sign-in-box.mx-auto
-	p.lead.text-center
+	p.lead.text-center(*ngIf="signUpProviders.length || signInProviders.length")
 		| Sign in with your social site account
 
 	div(*ngIf="showLoginWarning")
@@ -55,6 +55,17 @@
 
 		button.btn.btn-sm.btn-light(type="button" (click)="toggleFullWarning()" [attr.aria-expanded]="showFullWarning" aria-controls="warningText")
 			| {{ showFullWarning ? 'Show Less...' : 'Show More...' }}
+
+	form#password-login.mb-3(*ngIf="passwordAuth" ngNoForm method="post" [attr.action]="registering ? '/auth/password/register' : '/auth/password/login'")
+		label.form-group.d-block
+			| Nickname
+			input.form-control(name="nickname" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" required)
+		label.form-group.d-block
+			| Password
+			input.form-control(type="password" name="password" [attr.autocomplete]="registering ? 'new-password' : 'current-password'" minlength="15" maxlength="128" required)
+		small.form-text.text-muted.mb-2(*ngIf="registering") Use 3–24 Latin or Russian letters, digits or underscores for your nickname and 15–128 characters for your password.
+		button.btn.btn-primary.mr-2(type="submit") {{registering ? 'Create account' : 'Sign in'}}
+		button.btn.btn-link(type="button" (click)="registering = !registering") {{registering ? 'Back to sign in' : 'Create an account'}}
 
 	div(*ngIf="signUpProviders.length")
 		.sign-in-heading.mt-2.text-center

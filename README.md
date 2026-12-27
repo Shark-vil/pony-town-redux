@@ -53,6 +53,12 @@ npm ci
   to create database user.
 - Type `quit()` to exit mongo
 
+## Nickname and password
+
+Set `"passwordAuth": true` in `config.json` to show the nickname and password form. You can use `"oauth": {}` for a server that only uses password accounts. Use HTTPS for a public server. If a reverse proxy terminates HTTPS, set `proxy` to trust that proxy so the app recognizes HTTPS. HTTP is accepted on loopback for local testing.
+
+Login nicknames are unique within password accounts, ignore letter case, and use 3–24 Latin or Russian letters, digits, or underscores. Passwords must be 15–128 characters. Registration creates an account with a permanent MongoDB ID. Changing the display name in account settings leaves the login nickname and characters tied to that ID.
+
 ## Setting up OAuth keys
 
 Get OAuth keys for authentication platform of your choice (github, google, twitter, facebook, vkontakte)

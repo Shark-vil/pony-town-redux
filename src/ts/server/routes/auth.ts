@@ -20,6 +20,8 @@ import { mergeAccounts } from '../api/merge';
 import { findOrCreateAuth } from '../authUtils';
 import { getOriginFromHTTP, getOrigin, addOrigin } from '../originUtils';
 import { Profile } from '../../common/interfaces';
+import { config } from '../config';
+import { findPasswordAccount, normalizeLoginName, registerPasswordAccount } from '../passwordAuth';
 
 interface MergeRequest {
 	accountId: string;
@@ -122,7 +124,7 @@ async function checkBanField(
 	}
 }
 
-async function loginUser(server: ServerConfig, req: Request, res: Response, account: IAccount) {
+async function loginUser(server: ServerConfig, req: Request, res: Response, account: IAccount, passwordLogin = false) {
 	const origin = await Origin.findOne({ ip: getIP(req) }).exec();
 
 	await addOrigin(account, getOrigin(req));
@@ -138,6 +140,16 @@ async function loginUser(server: ServerConfig, req: Request, res: Response, acco
 		throw new UserError('Account locked', undefined, getAccountAlertMessage(account));
 	}
 
+	if (passwordLogin) {
+		const session = req.session;
+		if (!session) {
+			throw new Error('Missing authentication session');
+		}
+		await new Promise<void>((resolve, reject) => session.regenerate(e => e ? reject(e) : resolve()));
+		req.session!.cookie.sameSite = 'lax';
+		req.session!.cookie.secure = req.secure;
+		await Account.updateOne({ _id: account._id }, { lastVisit: new Date() }).exec();
+	}
 	await logIn(req, account);
 	await accountChanged(account._id.toString());
 
@@ -289,8 +301,42 @@ export function authRoutes(
 		return { success: true };
 	}));
 
-	if (mockLogin) {
-		use(new LocalStrategy((login, _pass, done) => Account.findById(login, done)));
+	if (config.passwordAuth) {
+		const { origin, hostname, protocol } = new URL(host);
+		const loopback = ['localhost', '127.0.0.1', '[::1]'];
+		const paths = ['/password/login', '/password/register'];
+		app.post(paths, (req, res, next) => {
+			const localHTTP = loopback.includes(hostname) && ['127.0.0.1', '::ffff:127.0.0.1', '::1'].includes(req.ip);
+			if (req.get('Origin') !== origin || (protocol === 'https:' ? !req.secure : !localHTTP)) {
+				return res.sendStatus(403);
+			}
+			if (req.user) {
+				return res.redirect(303, '/');
+			}
+			return next();
+		}, limit(8, 900));
+
+		const passwordHandler = (register: boolean): RequestHandler => async (req, res) => {
+			try {
+				const { nickname, password } = req.body || { nickname: undefined, password: undefined };
+				if (typeof nickname !== 'string' || typeof password !== 'string') {
+					throw new UserError('Enter your nickname and password.');
+				}
+				const options = createOptions(req, false, server, settings, checkers);
+				const account = register
+					? await registerPasswordAccount(nickname, password, options)
+					: await findPasswordAccount(nickname, password);
+				await loginUser(server, req, res, account, true);
+			} catch (e) {
+				handleErrorAndRedirect(server, '/', 'Password authentication failed', e, req, res);
+			}
+		};
+		app.post('/password/login', limit(12, 900, req => normalizeLoginName(req.body && req.body.nickname) || ''), passwordHandler(false));
+		app.post('/password/register', passwordHandler(true));
+	}
+
+	if (mockLogin && !config.passwordAuth) {
+		use(new LocalStrategy((login, _pass, done) => Account.findOne({ _id: login, loginName: { $exists: false } }, done)));
 		app.get('/local', authenticate('local', { successRedirect: '/', failureRedirect: '/failed-login' }));
 	}
 

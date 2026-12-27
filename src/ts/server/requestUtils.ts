@@ -98,7 +98,7 @@ export const admin = (server: ServerConfig): RequestHandler => (req, res, next) 
 
 const store = new ExpressBrute.MemoryStore();
 
-export function limit(freeRetries: number, lifetime: number) {
+export function limit(freeRetries: number, lifetime: number, key?: (req: Request) => string): RequestHandler {
 	const options: any = {
 		freeRetries,
 		lifetime,
@@ -108,7 +108,11 @@ export function limit(freeRetries: number, lifetime: number) {
 		}
 	};
 
-	return (new (ExpressBrute as any)(store, options)).prevent;
+	const brute = new (ExpressBrute as any)(store, options);
+	return key ? brute.getMiddleware({
+		ignoreIP: true,
+		key: (req: Request, _res: Response, done: (value: string) => void) => done(key(req)),
+	}) : brute.prevent;
 }
 
 function reportError(e: Error, server: ServerConfig, req: Request) {

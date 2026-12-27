@@ -79,7 +79,7 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 	const template = compileFile(pathTo('views', 'index.pug'));
 	const inlineStyle = fs.readFileSync(getRevPath('style-inline.css'), 'utf8');
 	const loadingImage = fs.readFileSync(getRevPath('logo-gray.png'));
-	const oauthProviders = providers.map(toOAuthProvider);
+	const oauthProviders = providers.filter(p => !config.passwordAuth || p.auth).map(toOAuthProvider);
 
 	function encodeSocketOptions(options: ClientOptions | undefined): string {
 		if (options) {
@@ -113,6 +113,7 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 			noindex: noindex || config.noindex,
 			production,
 			local: local ? 'true' : undefined,
+			passwordAuth: config.passwordAuth ? 'true' : undefined,
 			socketOptions: encodeSocketOptions(socketOptions),
 			inlineStyle,
 			style,

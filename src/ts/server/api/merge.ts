@@ -12,6 +12,7 @@ import {
 	AccountBase, MergeData, MergeAccountData, AccountState, AccountFlags, MergeHideData
 } from '../../common/adminInterfaces';
 import { kickFromAllServers } from './admin';
+import { UserError } from '../userError';
 
 function mergeBan(a: number | undefined, b: number | undefined): number {
 	return (a === -1 || b === -1) ? -1 : Math.max(a || 0, b || 0);
@@ -92,6 +93,10 @@ async function merge(
 		findHidesForMerge(id),
 		findHidesForMerge(withId),
 	]);
+
+	if (merge.loginName) {
+		throw new UserError('An account with a password login must keep its account ID when merging');
+	}
 
 	const data: MergeData = {
 		account: dumpData(account, accountFriends, accountHides),

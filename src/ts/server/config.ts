@@ -35,6 +35,7 @@ export interface AppConfig {
 	holiday?: string;
 	displayVersion?: string;
 	oauth: { [key: string]: any };
+	passwordAuth?: boolean;
 	servers: ServerConfig[];
 	facebookAppId?: string;
 }

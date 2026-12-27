@@ -61,7 +61,7 @@ const availableProviders = providers.filter(a => !a.connectOnly).map(a => a.name
 export const connectOnlySocialError =
 	`Cannot create new account using this social site, new accounts can only be created using: ${availableProviders}`;
 
-function createNewAccount(profile: Profile, options: CreateAccountOptions) {
+export function checkAccountCreation(options: CreateAccountOptions) {
 	if (!options.canCreateAccounts) {
 		throw new UserError(
 			'Creating accounts is temporarily disabled, try again later');
@@ -70,12 +70,16 @@ function createNewAccount(profile: Profile, options: CreateAccountOptions) {
 	} else if (options.creationLocked) {
 		throw new UserError(
 			'Could not create account, try again later', { log: `account creation blocked by ACL (${options.ip})` });
-	} else if (profile.suspended) {
+	}
+}
+
+function createNewAccount(profile: Profile, options: CreateAccountOptions) {
+	checkAccountCreation(options);
+	if (profile.suspended) {
 		throw new UserError(
 			'Cannot create new account using suspended social site account', { log: 'account creation blocked by suspended' });
-	} else {
-		return new Account();
 	}
+	return new Account();
 }
 
 async function hasDuplicatesAtOrigin(account: IAccount, ip: string) {
@@ -102,7 +106,7 @@ async function hasDuplicatesAtOrigin(account: IAccount, ip: string) {
 
 const newAccountCheckQueue = taskQueue();
 
-async function checkNewAccount(account: IAccount, options: CreateAccountOptions) {
+export async function checkNewAccount(account: IAccount, options: CreateAccountOptions) {
 	newAccountCheckQueue.push(async () => {
 		try {
 			if (options.reportPotentialDuplicates) {

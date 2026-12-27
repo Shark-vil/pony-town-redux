@@ -48,6 +48,7 @@ nav.navbar.navbar-expand.justify-content-end(role="navigation")
 				button.btn.btn-default.dropdown-toggle(dropdownToggle [disabled]="!!loadingError")
 					| Sign in
 				.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+				a.dropdown-item(*ngIf="passwordAuth" routerLink="/" fragment="password-login" (click)="dropdown.close()") Nickname and password
 					.dropdown-header(*ngIf="signUpProviders.length")
 						| Sign in or sign up
 					button.dropdown-item(

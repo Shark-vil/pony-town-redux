@@ -30,6 +30,8 @@ export interface ICharacter extends CharacterBase<Types.ObjectId>, Doc {
 }
 
 export interface IAccount extends AccountBase<Types.ObjectId>, Doc {
+	loginName?: string;
+	passwordHash?: string;
 	auths?: IAuth[];
 	characters?: ICharacter[];
 }
@@ -93,6 +95,8 @@ originSchema.index({ updatedAt: 1 });
 
 const accountSchema = new Schema({
 	name: String,
+	loginName: { type: String, unique: true, sparse: true },
+	passwordHash: { type: String, select: false },
 	birthdate: Date,
 	birthyear: Number,
 	// code: Number,

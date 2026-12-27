@@ -23,6 +23,7 @@ export let isMobile = false;
 export const sw = attr('data-sw') === 'true';
 export const host = attr('data-host')!;
 export const local = attr('data-local') === 'true';
+export const passwordAuth = attr('data-password-auth') === 'true';
 export const token = attr('data-token');
 export const rawVersion = attr('data-version') || '';
 export const version = normalizeVersion(rawVersion);
