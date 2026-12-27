@@ -61,26 +61,27 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 					.variants(*ngIf="!compact")
 						ng-container(*ngFor="let opt of options")
 							button(type="button" *ngIf="has(card, opt.key)" [title]="opt.title" [attr.aria-label]="card.name + ' ' + opt.title"
-								[attr.aria-expanded]="popup === card && option === opt.key" (click)="expand(card, opt.key)")
-								fa-icon([icon]="opt.icon")
+								[attr.aria-expanded]="popup === card && option === opt.key" (click)="expand(card, opt.key, $event.currentTarget)")
+								span.wall-icon(*ngIf="opt.key === 'height'" [class.short]="card.height === 1" [class.auto]="!card.height" aria-hidden="true")
+								fa-icon(*ngIf="opt.key !== 'height'" [icon]="opt.icon")
 					button.dense-options(type="button" *ngIf="compact && (card.wall !== undefined || card.colors.length || card.items.length > 1 || card.items[0]?.seasonal || has(card, 'rotation'))"
-						title="Options" [attr.aria-label]="card.name + ' Options'" (click)="expand(card, '')")
+						title="Options" [attr.aria-label]="card.name + ' Options'" (click)="expand(card, '', $event.currentTarget)")
 						fa-icon([icon]="icons.faCog")
 				p(*ngIf="!items.length" role="status") No matching items
 		.hint(role="status" [ngSwitch]="tool" *ngIf="tab !== 'Settings'")
 			span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
 			span(*ngSwitchCase="'clone'") Select an object to copy
 			span(*ngSwitchCase="'paint'") Click fabric furniture, a crate or a lockbox to cycle colors
-			span(*ngSwitchCase="'rotate'") Select a table or fence beam to rotate
-			span(*ngSwitchCase="'season'") {{game.hoveredBuildSeason === undefined ? '' : seasonName(game.hoveredBuildSeason) + ' · '}}Select a plant or fence to change its season
+			span(*ngSwitchCase="'rotate'") Click an object with a rotation option to turn it
+			span(*ngSwitchCase="'season'") {{game.hoveredBuildSeason === undefined ? '' : seasonName(game.hoveredBuildSeason) + ' · '}}Click a seasonal object to change its season
 			span(*ngSwitchCase="'remove'") Select an object to remove
 			span(*ngSwitchCase="'remove-wall'") Select a wall or fence edge to remove
-			span(*ngSwitchCase="'wall'") Select an edge to place or replace a wall
+			span(*ngSwitchCase="'wall'") Click or drag a wall · Ctrl removes · Shift samples · Wheel changes material · Space changes color
 			ng-container(*ngSwitchCase="'floor'")
 				button(type="button" title="Paint area" [attr.aria-pressed]="game.floorArea"
 					(click)="game.floorArea = !game.floorArea; game.floorStart = undefined") Paint area
 				span.ml-2(*ngIf="game.floorArea") Drag or tap two corners (max {{maxArea}} tiles). Esc cancels.
-				span.ml-2(*ngIf="!game.floorArea") Click a tile to change its floor
+				span.ml-2(*ngIf="!game.floorArea") Click or drag to paint · Shift samples · Wheel changes material · Space changes color
 			span(*ngSwitchDefault) {{root ? 'Choose a category' : items.length + ' choices'}}
 		.settings(*ngIf="tab === 'Settings'")
 			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')")
@@ -115,9 +116,17 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 			p(*ngIf="!managesMap") Only the party leader can change map settings or load a layout.
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('lockmap')") Lock editing
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('unlockmap')") Unlock editing
-	.picker(*ngIf="popup as card" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
+	.picker(*ngIf="popup as card" [class.wall-options]="card.wall !== undefined" [class.small-palette]="card.wall !== undefined && card.colors.length <= 14"
+		[style.left.px]="pickerX" [style.bottom.px]="pickerBottom" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
 		header
-			b {{card.name}}
+			b(*ngIf="card.wall === undefined") {{card.name}}
+			.choices.heights(*ngIf="has(card, 'height')")
+				button(type="button" *ngFor="let height of heights; let i = index" [title]="height" [attr.aria-label]="height"
+					[attr.aria-pressed]="i === card.height" (click)="card.height = i; applyWall(card)")
+					span.wall-icon([class.short]="i === 1" [class.auto]="i === 0" aria-hidden="true")
+			.choices(*ngIf="card.wall !== undefined && has(card, 'season')")
+				button(type="button" *ngFor="let season of objectSeasons" [attr.aria-pressed]="season === card.season"
+					(click)="card.season = season; applyWall(card)") {{seasonName(season)}}
 			button(type="button" title="Close options" (click)="popup = undefined")
 				fa-icon([icon]="icons.faTimes")
 		.choices(*ngIf="!option || option === 'color' || option === 'rotation'")
@@ -128,15 +137,12 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 		.choices(*ngIf="!option || option === 'rotation'")
 			button(type="button" *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
 				(click)="card.direction = i; choose(card)") {{direction}}
-		.palette(*ngIf="card.colors.length && (!option || option === 'color')")
+		.palette(*ngIf="card.colors.length && (card.wall !== undefined || !option || option === 'color')")
 			button(type="button" *ngFor="let swatch of card.colors; let i = index" [title]="swatch.name" [attr.aria-label]="swatch.name"
 				[style.background-color]="colorCSS(swatch.color)" [attr.aria-pressed]="card.items.length ? card.fabric === i + 1 : card.choice === i" (click)="chooseColor(card, i)")
-		.choices(*ngIf="has(card, 'season') && (!option || option === 'season')")
+		.choices(*ngIf="card.wall === undefined && has(card, 'season') && (!option || option === 'season')")
 			button(type="button" *ngFor="let season of card.items[0]?.autumn ? plantSeasons : objectSeasons" [attr.aria-pressed]="season === card.season"
 				(click)="card.season = season; choose(card)") {{seasonName(season)}}
-		.choices(*ngIf="has(card, 'height') && (!option || option === 'height')")
-			button(type="button" *ngFor="let height of heights; let i = index" [attr.aria-pressed]="i === card.height"
-				(click)="card.height = i; choose(card)") {{height}}
 	.saved(*ngIf="slotMap === game.map" role="dialog" aria-label="Saved Maps")
 		header
 			b Saved Maps

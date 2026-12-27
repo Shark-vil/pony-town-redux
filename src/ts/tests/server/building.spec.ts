@@ -178,6 +178,32 @@ describe('Player building', () => {
 		expect(getTile(map, 34, 22)).equal(last);
 	});
 
+	it('applies a whole wall stroke as one edit or rejects it before any change', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = saw.type;
+		const walls = map.controllers.find(c => c instanceof WallController) as WallController;
+		const style = { ...plainWood, height: 2, material: 4 };
+		const line = { x: 33, y: 22, type: TileType.WallH as TileType.WallH, length: 5, style };
+		for (const length of [-1, 0, 1.5, 7, Infinity]) serverActions.buildWall({ ...line, length });
+		serverActions.buildWall({ ...line, x: 21 });
+		expect(walls.count).equal(0);
+		serverActions.buildWall({ ...line, length: 1, style: plainWood });
+		serverActions.buildWall(line);
+		expect(walls.count).equal(5);
+		for (let i = 0; i < 5; i++) expect(walls.styleAt(33 + i, 22, TileType.WallH)).deep.equal(style);
+		serverActions.action(Action.UndoBuild);
+		expect(walls.count).equal(1);
+		expect(walls.styleAt(33, 22, TileType.WallH)).deep.equal(plainWood);
+		serverActions.action(Action.RedoBuild);
+		serverActions.buildWall({ ...line, style: null });
+		expect(walls.count).equal(0);
+		serverActions.action(Action.UndoBuild);
+		expect(walls.count).equal(5);
+		serverActions.buildWall({ ...line, type: TileType.WallV });
+		expect(walls.count).equal(10);
+	});
+
 	it('builds, restyles and removes joined walls without toggling empty edges', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;

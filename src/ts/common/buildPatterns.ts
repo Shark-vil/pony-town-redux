@@ -68,7 +68,7 @@ export function drawWall(batch: Batch, style: WallStyle, part: number, x: number
 	const w = horizontal ? 32 : 8;
 	const left = x - w / 2;
 	const colors = wallMaterials[m].colors;
-	const base = colors.length ? colors[style.color].color : m === 17 ? 0x453e71ff : m === 18 ? 0x29404cff : 0x201a30ff;
+	const base = colors.length ? colors[style.color].color : m === 2 ? 0xc78b62ff : m === 17 ? 0x453e71ff : m === 18 ? 0x29404cff : 0x201a30ff;
 	const dark = lerpColors(base, 0x180f20ff, .48);
 	const light = lerpColors(base, 0xffedceff, .34);
 	const rim = 0x382435ff;
@@ -94,23 +94,40 @@ export function drawWall(batch: Batch, style: WallStyle, part: number, x: number
 		}
 		return;
 	}
-	const height = tall ? 74 : 13;
+	// Continuous runs meet flush. Drawing an end post at every joint hides the masonry.
+	if (part < 16 && (!(part & 5) || !(part & 10))) return;
+	const height = tall ? 76 : 13;
 	const top = y - height - (vertical ? 12 : 0);
 	const bottom = y + (vertical ? 12 : 0);
 	const trim = m >= 14 && m <= 16;
-	batch.drawRect(rim, left, top - 5, w, bottom - top + 6);
+	batch.drawRect(rim, left, top - 5, w, 1);
+	batch.drawRect(rim, left, bottom, w, 1);
 	batch.drawRect(horizontal ? base : dark, left, top, w, bottom - top - 2);
 	batch.drawRect(trim ? 0x83513aff : dark, left, bottom - (trim ? 6 : 3), w, trim ? 6 : 3);
 	batch.drawRect(trim ? 0xd99e66ff : light, left, bottom - (trim ? 6 : 3), w, 1);
 	if (!vertical && horizontal) {
-		if (m <= 5) {
+		if (m === 2) {
+			for (let dx = 0; dx < 32; dx += 8) {
+				batch.drawRect(dark, left + dx, top, 1, height - 3);
+				batch.drawRect(light, left + dx + 1, top, 1, height - 3);
+			}
+		} else if (m <= 5) {
 			const step = m === 3 ? 10 : 6;
+			const pitch = m === 4 ? 14 : 16;
 			for (let row = 0; row * step < height - 3; row++) {
 				const dy = top + row * step;
 				batch.drawRect(dark, left, dy, w, 1);
-				batch.drawRect(light, left, dy + 1, w, 1);
-				for (let dx = row % 2 * 8; dx < w; dx += 16)
-					batch.drawRect(dark, left + dx, dy, 1, Math.min(step, bottom - dy - 2));
+				const phase = (left + (row % 2) * (pitch / 2)) % pitch;
+				for (let dx = -phase; dx < w; dx += pitch) {
+					const start = Math.max(0, dx);
+					const end = Math.min(w, dx + pitch);
+					const hash = Math.abs((left + dx) * 13 + row * 37);
+					const size = Math.min(step, bottom - dy - 2);
+					if (hash % 3 && size > 1)
+						batch.drawRect(lerpColors(base, hash % 2 ? light : dark, .22), left + start, dy + 1, end - start, size - 1);
+					if (dx >= 0) batch.drawRect(dark, left + dx, dy, 1, size);
+					if (end - start > 4) batch.drawRect(light, left + start + 2, dy + 1, 2, 1);
+				}
 			}
 		} else if (m === 8) {
 			for (let i = 1; i < 32; i += 8) batch.drawRect(dark, left + i, top, 3, height - 3);
@@ -128,6 +145,7 @@ export function drawWall(batch: Batch, style: WallStyle, part: number, x: number
 			}
 		}
 	}
-	batch.drawRect(trim ? 0xba7c51ff : light, left, top - 4, w, vertical ? 26 : 4);
+	batch.drawRect(trim ? 0xba7c51ff : dark, left, top - 4, w, vertical ? 26 : 4);
+	batch.drawRect(light, left, top - 4, w, 1);
 	batch.drawRect(dark, left, top - 1 + (vertical ? 24 : 0), w, 1);
 }

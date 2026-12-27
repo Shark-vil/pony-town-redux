@@ -160,6 +160,8 @@ export class BuildBox implements OnDestroy {
 	items: Card[] = [];
 	popup?: Card;
 	option = '';
+	pickerX?: number;
+	pickerBottom?: number;
 	slotMap?: WorldMap;
 	slotNames: string[] = [];
 	readonly slotLevels = Array.from({ length: mapSlotCounts[4] }, (_, index) => mapSlotCounts.findIndex(n => index < n));
@@ -171,10 +173,7 @@ export class BuildBox implements OnDestroy {
 	constructor(public game: PonyTownGame) {
 		game.builder = this;
 		this.syncSelection();
-		const wall = this.walls[game.wall.material];
-		wall.choice = game.wall.color;
-		wall.height = game.wall.height;
-		wall.season = game.wall.season || undefined;
+
 	}
 	get managesMap() { return this.game.map.useOwnMap || !this.game.party || isPartyLeader(this.game); }
 	switchMap() {
@@ -228,9 +227,24 @@ export class BuildBox implements OnDestroy {
 		if (key === 'rotation') return !!(first && (first.rotatedType || directions(first)));
 		return card.colors.length > 0 || !!(first && first.variant && card.items.length > 1);
 	}
-	expand(card: Card, key: string) {
+	expand(card: Card, key: string, source: HTMLElement) {
 		this.popup = this.popup === card && this.option === key ? undefined : card;
 		this.option = key;
+		this.pickerX = this.pickerBottom = undefined;
+		if (card.wall !== undefined && window.innerWidth > 820 && window.innerHeight > 520) {
+			const rect = source.closest('.card-wrap')!.getBoundingClientRect();
+			const half = card.colors.length > 14 ? 255 : 154;
+			this.pickerX = Math.max(half + 8, Math.min(window.innerWidth - half - 8, rect.right - 16));
+			this.pickerBottom = window.innerHeight - rect.top;
+		}
+	}
+	@HostListener('document:pointerdown', ['$event'])
+	dismissPicker(event: PointerEvent) {
+		if (this.popup && !(event.target as HTMLElement).closest('.picker,.variants,.dense-options')) this.popup = undefined;
+	}
+	applyWall(card: Card) {
+		this.choose(card);
+		this.popup = card;
 	}
 	selected(card: Card) {
 		if (card.wall !== undefined) return this.tool === 'wall' && card.wall === this.game.wall.material;
@@ -243,7 +257,21 @@ export class BuildBox implements OnDestroy {
 		if (count === 3) return ['Front', 'Vertical', 'Back'];
 		return count === 4 ? ['Front', 'Right', 'Back', 'Left'] : count === 2 ? ['Horizontal', 'Vertical'] : [];
 	}
+	cycleWall(reverse: boolean) {
+		const i = (this.game.wall.material + this.walls.length + (reverse ? -1 : 1)) % this.walls.length;
+		this.choose(this.walls[i]);
+	}
+	private cycleColor() {
+		const card = this.tool === 'wall' ? this.walls[this.game.wall.material] :
+			this.floors.find(c => c.floor === houseTiles[this.game.placeTile].type);
+		if (card && card.colors.length) this.chooseColor(card, (card.choice + 1) % card.colors.length);
+	}
 	syncSelection() {
+		const style = this.game.wall;
+		const wall = this.walls[style.material];
+		wall.choice = style.color;
+		wall.height = style.height;
+		wall.season = style.season || undefined;
 		const item = placeableEntities[this.game.placeEntity];
 		const selected = this.objects.find(c => c.items.includes(item));
 		if (selected) {
@@ -258,7 +286,8 @@ export class BuildBox implements OnDestroy {
 	chooseColor(card: Card, index: number) {
 		if (card.items.length) card.fabric = index + 1;
 		else card.choice = index;
-		this.choose(card);
+		if (card.wall !== undefined && this.popup === card) this.applyWall(card);
+		else this.choose(card);
 	}
 	choose(card: Card) {
 		this.popup = undefined;
@@ -318,7 +347,7 @@ export class BuildBox implements OnDestroy {
 	history(redo: boolean) {
 		this.popup = undefined;
 		this.game.moveId = undefined;
-		this.game.floorStart = undefined;
+		this.cancelStroke();
 		this.game.send(server => server.action(redo ? Action.RedoBuild : Action.UndoBuild));
 	}
 	command(name: string, warning?: string) {
@@ -368,12 +397,13 @@ export class BuildBox implements OnDestroy {
 		if (this.tool) this.game.send(server => server.action(Action.PutAwayTool));
 	}
 	@HostListener('window:blur')
-	cancelFloor() {
+	cancelStroke() {
+		this.game.wallStart = undefined;
 		this.game.floorStart = undefined;
 	}
 	@HostListener('document:mouseup', ['$event'])
 	mouseup(event: MouseEvent) {
-		if (event.target !== document.getElementById('canvas')) this.cancelFloor();
+		if (event.target !== document.getElementById('canvas')) this.cancelStroke();
 	}
 	@HostListener('mousedown', ['$event'])
 	keepFocus(event: MouseEvent) {
@@ -400,6 +430,10 @@ export class BuildBox implements OnDestroy {
 			this.search.nativeElement.focus();
 		} else {
 			switch (event.code) {
+				case 'Space':
+					if (this.tool !== 'floor' && this.tool !== 'wall') return;
+					if (!event.repeat) this.cycleColor();
+					break;
 				case 'KeyF': this.object(); break;
 				case 'KeyG': this.remove(); break;
 				case 'KeyQ': this.show('Floors'); break;

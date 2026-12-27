@@ -481,6 +481,7 @@ export interface EntityPart {
 	coverBounds?: Rect;
 	coverLifted?: boolean;
 	coverLifting?: number;
+	wallPart?: number;
 
 	// pickable
 	pickableX?: number;
@@ -1028,6 +1029,7 @@ export function isValidModTile(tile: TileType): boolean {
 }
 
 export interface MapInfo {
+	lockedTiles?: number[];
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
@@ -1038,6 +1040,7 @@ export interface MapInfo {
 }
 
 export interface WorldMap extends IMap<Region | undefined> {
+	lockedTiles?: Set<number>;
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
@@ -1315,6 +1318,7 @@ export interface IServerActions {
 	editorAction(action: EditorAction): void;
 	localDebug(request: DebugRequest): Promise<DebugResult>;
 	mapSlot(request: MapSlotRequest): Promise<MapSlotResult>;
+	buildWall(stroke: WallStroke): void;
 }
 
 // Pony
@@ -1974,6 +1978,14 @@ export interface EntityDescriptor {
 	type: number;
 	typeName: string;
 	create: CreateEntity;
+}
+
+export interface WallStroke {
+	x: number;
+	y: number;
+	type: TileType.WallH | TileType.WallV;
+	length?: number;
+	style: WallStyle | null;
 }
 
 export interface WallStyle {

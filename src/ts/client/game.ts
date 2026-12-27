@@ -8,7 +8,7 @@ import {
 	EntityState, Pony, Notification, TileType, Action, IServerActions, Season, WorldState, Holiday,
 	TileSets, ChatMessage, PartyInfo, Entity, DrawOptions, Engine, defaultDrawOptions, PonyStateFlags,
 	DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType, AccountSettings, Matrix4,
-	FakeEntity, SelectFlags, WorldMap, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, GraphicsQuality,
+	FakeEntity, SelectFlags, WorldMap, Point, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, GraphicsQuality,
 	Iris, Eye, Muzzle, ExpressionExtra, Expression
 } from '../common/interfaces';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
@@ -28,7 +28,9 @@ import {
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, mapTime, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
-import { directions, fabrics, floorId, plainWood } from '../common/buildMaterials';
+import { directions, fabrics, floorId, plainWood, floorMaterials, floorFinishes } from '../common/buildMaterials';
+import { drawFloor, drawWall } from '../common/buildPatterns';
+import { TILE_MAP_MAP } from './tileUtils';
 import { toggleWalls } from '../common/mixins';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel } from '../common/entities';
 import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
@@ -41,7 +43,7 @@ import { version, isMobile } from './data';
 import { Game } from './gameLoop';
 import { Audio } from '../components/services/audio';
 import { getPixelRatio } from './canvasUtils';
-import { colorToFloatArray, parseColor, colorToExistingFloatArray, makeTransparent } from '../common/color';
+import { colorToFloatArray, parseColor, colorToExistingFloatArray } from '../common/color';
 import { nom } from './ponyAnimations';
 import { InputManager } from './input/inputManager';
 import { roundPositionX, roundPositionY, toScreenX, toScreenY, toWorldX, toWorldY } from '../common/positionUtils';
@@ -59,7 +61,7 @@ import { restorePlayerPosition, savePlayerPosition } from './sec';
 import { drawEntityLights, drawEntityLightSprites, drawMap, drawDebugRegions } from './draw';
 import { updateTileSets, initializeTileHeightmaps } from './tileUtils';
 import {
-	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, editorMoveEntities,
+	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, wallSection, editorMoveEntities,
 	editorSelectEntities, editorDragEntities
 } from './playerActions';
 import { fontSmallPal, fontSmall, font, fontMono } from './fonts';
@@ -72,7 +74,7 @@ import { createFrameBuffer, bindFrameBuffer, unbindFrameBuffer, disposeFrameBuff
 import { WebGL, initWebGL, disposeWebGL, initWebGLResources } from './webgl';
 import { bindTexture } from '../graphics/webgl/texture2d';
 import {
-	normalSpriteSheet, paletteSpriteSheet, defaultPalette, wall_h_placeholder, wall_v_placeholder
+	normalSpriteSheet, paletteSpriteSheet, defaultPalette
 } from '../generated/sprites';
 import { createMat4, ortho } from '../common/mat4';
 import { Model } from '../components/services/model';
@@ -269,7 +271,8 @@ export class PonyTownGame implements Game {
 	private lastLookBaseRight?: Eye;
 	private lastIsKeyboardOpen = false;
 	private element?: HTMLElement;
-	private showWallPlaceholder = false;
+	wallStart?: Point;
+	private eraseStroke = false;
 	private highlightEntity?: Entity;
 	placeEntity = 0;
 	placeTile = 0;
@@ -968,7 +971,6 @@ export class PonyTownGame implements Game {
 				input.disableArrows = true;
 			}
 
-			this.showWallPlaceholder = player.hold === toggleWallsTool.type && hasFlag(this.map.flags, MapFlags.EditableWalls);
 
 			if (this.highlightEntity) {
 				if (this.highlightEntity.id === 0) {
@@ -1037,6 +1039,10 @@ export class PonyTownGame implements Game {
 			}
 
 			this.hover = hover;
+			if (this.wallStart) {
+				if (player.hold !== saw.type || !this.canBuild) this.wallStart = undefined;
+				else if (!input.isPressed(Key.MOUSE_BUTTON1)) this.finishWall();
+			}
 			if (this.floorStart) {
 				if (player.hold !== changeTileTool.type) {
 					this.floorStart = undefined;
@@ -1078,6 +1084,20 @@ export class PonyTownGame implements Game {
 
 					if (BETA && this.editor.selectingEntities) {
 						editorSelectEntities(this, hover, shift);
+					} else if (player.hold === shovel.type && hasFlag(this.map.flags, MapFlags.EditableTiles)) {
+						if (shift) this.sampleFloor(hover);
+						else if (this.floorStart) this.finishFloor();
+						else if (this.floorArea || !input.usingTouch) {
+							this.floorStart = { x: Math.floor(hover.x), y: Math.floor(hover.y) };
+							if (!input.usingTouch && !input.isPressed(Key.MOUSE_BUTTON1)) this.finishFloor();
+						} else server.changeTile(Math.floor(hover.x), Math.floor(hover.y), this.floorType);
+					} else if (player.hold === saw.type && hasFlag(this.map.flags, MapFlags.EditableWalls)) {
+						if (shift) this.sampleWall(hover);
+						else {
+							this.eraseStroke = this.removeWalls || input.isPressed(Key.CTRL);
+							this.wallStart = hover;
+							if (input.usingTouch || !input.isPressed(Key.MOUSE_BUTTON1)) this.finishWall();
+						}
 					} else if (pickedEntity && (!holdingTool || !editableMap || hasFlag(pickedEntity.flags, EntityFlags.IgnoreTool))) {
 						if (pickedEntity.type === PONY_TYPE) {
 							this.select(pickedEntity as Pony);
@@ -1111,18 +1131,6 @@ export class PonyTownGame implements Game {
 							const type = this.editor.tile === getTile(this.map, hover.x, hover.y) ? TileType.Dirt : this.editor.tile;
 							server.changeTile(x, y, type);
 						}
-					} else if (player.hold === changeTileTool.type && hasFlag(this.map.flags, MapFlags.EditableTiles)) {
-						const x = hover.x | 0;
-						const y = hover.y | 0;
-						if (!this.floorArea) {
-							server.changeTile(x, y, this.floorType);
-						} else if (this.floorStart) {
-							this.finishFloor();
-						} else {
-							this.floorStart = { x, y };
-						}
-					} else if (player.hold === toggleWallsTool.type && hasFlag(this.map.flags, MapFlags.EditableWalls)) {
-						toggleWall(this, hover);
 					} else if (holdingRemoveTool && this.highlightEntity && editableMap) {
 						const id = this.highlightEntity.id;
 						this.send(server => server.actionParam(Action.RemoveEntity, id));
@@ -1172,6 +1180,8 @@ export class PonyTownGame implements Game {
 							this.changePlaceEntity(input.wheelY < 0);
 						} else if (this.player.hold === changeTileTool.type) {
 							this.changePlaceTile(input.wheelY < 0);
+						} else if (this.player.hold === saw.type && this.builder) {
+							this.builder.cycleWall(input.wheelY < 0);
 						}
 					}
 				}
@@ -1614,30 +1624,60 @@ export class PonyTownGame implements Game {
 			}
 		}
 
-		if (this.showWallPlaceholder) {
-			const x = this.hover.x | 0;
-			const y = this.hover.y | 0;
-			const dx = this.hover.x - x;
-			const dy = this.hover.y - y;
-			const palette = this.webgl.palettes.defaultPalette;
-			const color = makeTransparent(WHITE, 0.6);
-			const screenX = toScreenX(x) - this.camera.x;
-			const screenY = toScreenY(y) - this.camera.actualY;
-
-			if (x >= 0 && y >= 0 && x < this.map.width && y < this.map.height) {
-				if (dx > dy) {
-					if ((dx + dy) < 1) {
-						paletteBatch.drawSprite(wall_h_placeholder.color, color, palette, screenX, screenY - 15);
-					} else {
-						paletteBatch.drawSprite(wall_v_placeholder.color, color, palette, screenX + tileWidth - 4, screenY - 12);
-					}
-				} else {
-					if ((dx + dy) < 1) {
-						paletteBatch.drawSprite(wall_v_placeholder.color, color, palette, screenX - 4, screenY - 12);
-					} else {
-						paletteBatch.drawSprite(wall_h_placeholder.color, color, palette, screenX, screenY + tileHeight - 15);
+		if (this.canBuild && this.player && this.tileSets && !isOutsideMap(this.hover.x, this.hover.y, this.map)) {
+			const sawHeld = this.player.hold === saw.type;
+			if (sawHeld || this.player.hold === shovel.type) {
+				const start = this.wallStart || this.hover;
+				const section = wallSection(start, this.hover);
+				const horizontal = section.type === TileType.WallH;
+				const { x, y, w, h } = sawHeld ?
+					{ ...section, w: horizontal ? section.length : 1, h: horizontal ? 1 : section.length } :
+					this.floorSelection(this.floorStart || { x: Math.floor(this.hover.x), y: Math.floor(this.hover.y) });
+				const left = toScreenX(x) - this.camera.x;
+				const top = toScreenY(y) - this.camera.actualY;
+				const width = w * tileWidth, height = h * tileHeight;
+				const area = this.map.editableArea;
+				let valid = !!area && x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w &&
+					y + h <= area.y + area.h && w * h <= MAX_FLOOR_AREA && x + w <= this.map.width && y + h <= this.map.height;
+				if (valid && this.map.lockedTiles) {
+					for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+						if (this.map.lockedTiles.has(i + j * this.map.width)) valid = false;
 					}
 				}
+				const remove = sawHeld && (this.wallStart ? this.eraseStroke : this.removeWalls || this.input.isPressed(Key.CTRL));
+				const outline = !valid || remove ? 0xff5454ff : WHITE;
+				paletteBatch.globalAlpha = .55;
+				if (sawHeld) {
+					const tall = this.wall.height === 2 || (!this.wall.height && !!(this.map.state.environment && this.map.state.environment.tall));
+					for (let i = 0; i < section.length; i++) {
+						const sx = left + (horizontal ? i * tileWidth : 0);
+						const sy = top + (horizontal ? 0 : i * tileHeight);
+						if (remove || !valid) paletteBatch.drawRect(outline, sx - 3, sy - 3, horizontal ? 32 : 6, horizontal ? 6 : 24);
+						else {
+							drawWall(paletteBatch, this.wall, horizontal ? 16 : 17, sx + (horizontal ? 16 : 0),
+								sy + (horizontal ? 3 : 12), tall, this.season);
+							if (this.wall.material < 2) drawWall(paletteBatch, this.wall, 4, sx, sy + 3, tall, this.season);
+						}
+					}
+					if (valid && !remove && this.wall.material < 2)
+						drawWall(paletteBatch, this.wall, 1, left + (horizontal ? width : 0), top + (horizontal ? 0 : height) + 3, tall, this.season);
+				} else {
+					const type = this.floorType;
+					const finish = floorFinishes[type];
+					if (!valid || w * h > 1) paletteBatch.drawRect(outline, left, top, width, height);
+					else if (finish) drawFloor(paletteBatch, finish, left, top, 15, this.season);
+					else {
+						const set = this.tileSets[type === TileType.Water ? 2 : type === TileType.Ice ? 8 :
+							type === TileType.Wood ? 3 : type === TileType.Stone || type === TileType.Stone2 ? type : 1];
+						paletteBatch.drawSprite(set.sprites[type === TileType.Dirt ? TILE_MAP_MAP[47] : 0], WHITE, set.palette, left, top);
+					}
+					paletteBatch.globalAlpha = 1;
+					paletteBatch.drawRect(outline, left - 1, top - 1, width + 2, 1);
+					paletteBatch.drawRect(outline, left - 1, top + height, width + 2, 1);
+					paletteBatch.drawRect(outline, left - 1, top, 1, height);
+					paletteBatch.drawRect(outline, left + width, top, 1, height);
+				}
+				paletteBatch.globalAlpha = 1;
 			}
 		}
 
@@ -1647,17 +1687,6 @@ export class PonyTownGame implements Game {
 		gl.useProgram(spriteShaderWithColor.program);
 		gl.uniformMatrix4fv(spriteShaderWithColor.uniforms.transform, false, this.fboMatrix);
 		gl.uniform4fv(spriteShaderWithColor.uniforms.lighting, white);
-
-		if (this.floorStart) {
-			const { x, y, w, h } = this.floorSelection(this.floorStart);
-			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
-				normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
-			bindTexture(gl, 0, normalSpriteSheet.texture);
-			spriteBatch.begin();
-			spriteBatch.drawRect(w * h > MAX_FLOOR_AREA ? 0xff555588 : 0xffffff66,
-				toScreenX(x) - this.camera.x, toScreenY(y) - this.camera.actualY, w * tileWidth, h * tileHeight);
-			spriteBatch.end();
-		}
 
 		if (((BETA && this.debug.showRegions) || (this.ownerTools && this.ownerTools.regions)) && this.player) {
 			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
@@ -1911,6 +1940,33 @@ export class PonyTownGame implements Game {
 	get canBuild() {
 		return this.loaded && !!this.player && hasFlag(this.map.flags, MapFlags.EditableEntities);
 	}
+	private finishWall() {
+		const section = wallSection(this.wallStart!, this.hover);
+		this.wallStart = undefined;
+		const style = this.eraseStroke ? null : this.wall;
+		this.send(server => server.buildWall({ ...section, style }));
+	}
+	private sampleWall(hover: Point) {
+		const { x, y, type } = wallSection(hover, hover);
+		const vertical = type === TileType.WallV;
+		const edge = this.map.entitiesDrawable.find(e => e.wallPart === (vertical ? 17 : 16) &&
+			Math.floor(e.x) === x && Math.floor(e.y) === y);
+		if (!edge) return;
+		this.wall = { ...((edge.options && edge.options.wall) || plainWood) };
+		this.removeWalls = false;
+		if (this.builder) this.builder.syncSelection();
+	}
+	private sampleFloor(hover: Point) {
+		const tile = getTile(this.map, Math.floor(hover.x), Math.floor(hover.y));
+		const finish = floorFinishes[tile];
+		const type = finish ? finish.type : tile;
+		const index = houseTiles.findIndex(t => t.type === type);
+		if (index < 0) return;
+		const material = floorMaterials.find(t => t.type === type)!;
+		this.placeTile = index;
+		this.floorColor = Math.max(0, material.colors.findIndex((_, i) => floorId(type, i) === tile));
+		if (this.builder) this.builder.syncSelection();
+	}
 	private floorSelection(start: { x: number; y: number; }) {
 		const x = this.hover.x < 0 ? start.x : Math.floor(this.hover.x);
 		const y = this.hover.y < 0 ? start.y : Math.floor(this.hover.y);
@@ -1922,10 +1978,12 @@ export class PonyTownGame implements Game {
 	private finishFloor() {
 		const area = this.floorSelection(this.floorStart!);
 		this.floorStart = undefined;
-		this.send(server => server.actionParam(Action.PaintFloor, area));
+		if (area.w === 1 && area.h === 1) this.send(server => server.changeTile(area.x, area.y, area.type));
+		else this.send(server => server.actionParam(Action.PaintFloor, area));
 	}
 	resetBuildMode() {
 		this.floorArea = false;
+		this.wallStart = undefined;
 		this.floorStart = undefined;
 		this.removeWalls = false;
 		this.moveId = undefined;

@@ -792,6 +792,8 @@ export function mixDrawWall(
 
 	return (base, input) => {
 		base.bounds = fullBounds;
+		base.wallPart = part;
+		base.coverBounds = rect(-45, -87, 90, 92);
 		const style = input && input.wall;
 		if (style) base.options = { wall: style };
 
@@ -807,15 +809,18 @@ export function mixDrawWall(
 
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
 			const tall = fullWalls && (style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
+			const alpha = batch.globalAlpha;
+			if (tall && (!style || style.material >= 2)) batch.globalAlpha *= 1 - .74 * (this.coverLifting || 0);
 			if (style && style.material !== 2) {
 				drawWall(batch, style, part, toScreenX(this.x), toScreenYWithZ(this.y, this.z), tall, options.season);
-				return;
+			} else {
+				const sprite = tall ? full : half;
+				const palette = tall ? fullPalette : halfPalette;
+				const x = toScreenX(this.x) - dx;
+				const y = toScreenYWithZ(this.y, this.z) - (tall ? dy : dy2);
+				sprite.color && batch.drawSprite(sprite.color, WHITE, palette, x, y);
 			}
-			const sprite = tall ? full : half;
-			const palette = tall ? fullPalette : halfPalette;
-			const x = toScreenX(this.x) - dx;
-			const y = toScreenYWithZ(this.y, this.z) - (tall ? dy : dy2);
-			sprite.color && batch.drawSprite(sprite.color, WHITE, palette, x, y);
+			batch.globalAlpha = alpha;
 		};
 	};
 }

@@ -63,6 +63,7 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 	updateMinMaxRegion(map);
 
 	if (info.useOwnMap) map.useOwnMap = true;
+	if (info.lockedTiles) map.lockedTiles = new Set(info.lockedTiles);
 	return map;
 }
 

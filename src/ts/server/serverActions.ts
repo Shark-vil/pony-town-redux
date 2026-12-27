@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -360,28 +360,9 @@ export class ServerActions implements IServerActions, SocketServer {
 				}
 				break;
 			}
-			case Action.BuildWall: {
-				if (!param || !Number.isInteger(param.x) || !Number.isInteger(param.y) ||
-					(param.type !== TileType.WallH && param.type !== TileType.WallV) ||
-					(param.style !== null && !validWall(param.style))) return;
-				const { x, y, type } = param;
-				const { map } = this;
-				const area = map.editableArea;
-				if (!area || x < area.x || y < Math.floor(area.y) || x >= area.x + area.w || y >= area.y + area.h ||
-					isTileLocked(map, x, y) || !hasFlag(map.flags, MapFlags.EditableWalls) ||
-					this.isHouseLocked() || this.pony.options!.hold !== entities.saw.type) return;
-				const walls = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
-				if (!walls) return;
-				const before = walls.styleAt(x, y, type);
-				if (!before && !param.style) return;
-				if (!before && walls.count >= BUILD_WALL_LIMIT) return saySystem(this.client, 'Wall limit reached');
-				const after = param.style ? { material: param.style.material, height: param.style.height,
-					season: param.style.season, color: param.style.color } : undefined;
-				walls.setWall(x, y, type, after);
-				if (!sameWall(before, walls.styleAt(x, y, type)))
-					this.recordBuild(forward => walls.setWall(x, y, type, forward ? after : before));
+			case Action.BuildWall:
+				this.buildWall(param);
 				break;
-			}
 			case Action.UseOwnMap: {
 				const { client, map } = this;
 				if (!client.party || client.loading || client.isSwitchingMap || !map.state.building ||
@@ -788,7 +769,7 @@ export class ServerActions implements IServerActions, SocketServer {
 		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
 			(this.map.editingLocked && isMapGuest(this.client));
 	}
-	@Method({ rateLimit: debugRate || '3/s', serverRateLimit: debugRate || '7/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
+	@Method({ rateLimit: debugRate || '12/s', serverRateLimit: debugRate || '16/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile(x: number, y: number, type: TileType) {
 		validateNumber(x, 'x');
 		validateNumber(y, 'y');
@@ -934,6 +915,41 @@ export class ServerActions implements IServerActions, SocketServer {
 	@Method({ promise: true, rateLimit: '3/s', serverRateLimit: '5/s', binary: [Bin.Obj] })
 	mapSlot(request: MapSlotRequest): Promise<MapSlotResult> {
 		return manageMapSlot(this.world, this.client, request);
+	}
+	@Method({ rateLimit: '10/s', serverRateLimit: '12/s', binary: [Bin.Obj] })
+	buildWall(stroke: WallStroke) {
+		const { map } = this;
+		const area = map.editableArea;
+		if (!stroke || !area || !hasFlag(map.flags, MapFlags.EditableWalls) ||
+			this.isHouseLocked() || this.pony.options!.hold !== entities.saw.type) return;
+		const { type, style, length = 1 } = stroke;
+		if (type !== TileType.WallH && type !== TileType.WallV ||
+			!Number.isInteger(stroke.x) || !Number.isInteger(stroke.y) ||
+			!Number.isInteger(length) || length < 1 || length > (type === TileType.WallH ? map.width : map.height) ||
+			(style !== null && !validWall(style))) return;
+		const walls = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
+		if (!walls) return;
+
+		const after = style ? { material: style.material, height: style.height, season: style.season, color: style.color } : undefined;
+		const edits: { x: number; y: number; before?: WallStyle; }[] = [];
+		let added = 0;
+		for (let i = 0; i < length; i++) {
+			const x = stroke.x + (type === TileType.WallH ? i : 0);
+			const y = stroke.y + (type === TileType.WallV ? i : 0);
+			if (x < area.x || y < Math.floor(area.y) || x >= area.x + area.w || y >= area.y + area.h ||
+				x >= map.width || y >= map.height || isTileLocked(map, x, y) || !walls.canEdit(x, y, type)) return;
+			const before = walls.styleAt(x, y, type);
+			if (sameWall(before, after)) continue;
+			if (!before) added++;
+			edits.push({ x, y, before });
+		}
+		if (!edits.length) return;
+		if (walls.count + added > BUILD_WALL_LIMIT) return saySystem(this.client, 'Wall limit reached');
+		const apply = (forward: boolean) => {
+			for (const edit of edits) walls.setWall(edit.x, edit.y, type, forward ? after : edit.before);
+		};
+		apply(true);
+		this.recordBuild(apply);
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);

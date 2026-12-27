@@ -188,22 +188,28 @@ export function interact(game: PonyTownGame, shift: boolean) {
 	}
 }
 
-export function toggleWall(game: PonyTownGame, hover: Point) {
-	const x = hover.x | 0;
-	const y = hover.y | 0;
-	const dx = hover.x - x;
-	const dy = hover.y - y;
+export function wallSection(start: Point, end: Point) {
+	const dx = Math.abs(end.x - start.x);
+	const dy = Math.abs(end.y - start.y);
+	const vertical = Math.max(dx, dy) > .5 ? dy > dx :
+		Math.abs(start.x - Math.round(start.x)) < Math.abs(start.y - Math.round(start.y));
+	const from = Math.floor(vertical ? start.y : start.x);
+	const to = Math.floor(vertical ? end.y : end.x);
+	return {
+		x: vertical ? Math.round(start.x) : Math.min(from, to),
+		y: vertical ? Math.min(from, to) : Math.round(start.y),
+		type: (vertical ? TileType.WallV : TileType.WallH) as TileType.WallH | TileType.WallV,
+		length: Math.abs(to - from) + 1,
+	};
+}
 
-	const rightOrBottom = dx + dy >= 1;
-	const vertical = (dx > dy) === rightOrBottom;
-	const type = vertical ? TileType.WallV : TileType.WallH;
-	const edgeX = x + (vertical && rightOrBottom ? 1 : 0);
-	const edgeY = y + (!vertical && rightOrBottom ? 1 : 0);
+export function toggleWall(game: PonyTownGame, hover: Point) {
+	const { x, y, type } = wallSection(hover, hover);
 	if (game.canBuild) {
 		const style = game.removeWalls ? null : game.wall;
-		game.send(server => server.actionParam(Action.BuildWall, { x: edgeX, y: edgeY, type, style }));
+		game.send(server => server.buildWall({ x, y, type, style }));
 	} else {
-		game.send(server => server.changeTile(edgeX, edgeY, type));
+		game.send(server => server.changeTile(x, y, type));
 	}
 }
 

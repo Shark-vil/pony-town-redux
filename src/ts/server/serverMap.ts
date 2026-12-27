@@ -124,7 +124,7 @@ export function ownsMapInstance(map: ServerMap, client: IClient) {
 }
 
 export function getMapInfo(map: ServerMap): MapInfo {
-	return {
+	const info: MapInfo = {
 		type: map.type,
 		flags: map.flags,
 		regionsX: map.regionsX,
@@ -132,6 +132,8 @@ export function getMapInfo(map: ServerMap): MapInfo {
 		defaultTile: map.defaultTile,
 		editableArea: map.editableArea,
 	};
+	if (map.lockedTiles.size && map.editableArea) info.lockedTiles = Array.from(map.lockedTiles);
+	return info;
 }
 
 export function getSizeOfMap(map: ServerMap) {

@@ -3,11 +3,13 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Fixes
+- Tall walls fade when you walk behind them. Floor tools work over interactive scenery and show the tile before placement.
 - Protected the public test house and island from player building edits.
 - Fixed multiple issues from Path 4
 - Fixed a critical issue with changelog display
 
 ### Features
+- Drag a wall section and undo it with one key. Hold Ctrl to remove walls, Shift to sample a material and Space to change its color. Wall height and color share a picker.
 - Rotate a dresser, lockbox or tool, choose Fall for large plants and customize a cushioned seat.
 - Turn on Use own map in building settings to visit your house or island while staying in a party. Turn it off to return to the group.
 - Search the building catalog, switch to compact mode and open an item's options to choose its color, direction or season. Choose from 12 floors and 23 wall and fence styles.

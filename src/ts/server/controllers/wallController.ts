@@ -84,7 +84,7 @@ export class WallController implements Controller {
 			if (x < 0 || y < 0 || x >= width || y >= height)
 				return;
 
-			if (this.lockedTiles.has(`${x},${y}:${type}`))
+			if (!this.canEdit(x, y, type))
 				return;
 
 			const walls = type === TileType.WallH ? hWalls : vWalls;
@@ -96,13 +96,6 @@ export class WallController implements Controller {
 
 			if (type === TileType.WallV && y === (height - 1))
 				return;
-
-			if (this.lockOuterWalls) {
-				if (type === TileType.WallH && (y <= top || y === (height - 1)))
-					return;
-				if (type === TileType.WallV && (x === 0 || x === (width - 1) || y < top))
-					return;
-			}
 
 			if (sameWall(styleOf(entity), style)) return;
 			if (entity) world.removeEntity(entity, map);
@@ -132,6 +125,11 @@ export class WallController implements Controller {
 	}
 	styleAt: (x: number, y: number, type: TileType) => WallStyle | undefined;
 	setWall: (x: number, y: number, type: TileType, style?: WallStyle) => void;
+	canEdit(x: number, y: number, type: TileType) {
+		if (this.lockedTiles.has(`${x},${y}:${type}`)) return false;
+		return !this.lockOuterWalls || (type === TileType.WallH ? y > this.top && y < this.hWalls.length / this.width - 1 :
+			x > 0 && x < this.width - 1 && y >= this.top);
+	}
 	hasWall(x: number, y: number, type: TileType) {
 		return !!this.styleAt(x, y, type);
 	}
