@@ -8,6 +8,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Set a season, time of day and wall height for a private map. Clear placed objects and interior walls or reset the starting layout.
 - New houses open the owner's saved layout. In a party, the leader's save opens even when a guest enters first.
 - Added wooden and stone fences, three lanterns and three crate and lockbox variants. Rotate fence beams and choose a season for plants and fences.
 - Added Manage maps to building settings. Save, load, rename, clone and delete three house layouts and three island layouts.

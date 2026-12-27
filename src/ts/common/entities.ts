@@ -699,8 +699,9 @@ function createWalls(baseName: string, spriteFull: ColorExtra[], spritesHalf: Co
 			...other);
 	}
 
-	function wallShort(name: string, index: number, ox: number, _oy: number, oy2: number, ...other: MixinEntity[]) {
-		return doodad(name, spritesHalf[index], ox, oy2, 0,
+	function wallShort(name: string, index: number, ox: number, oy: number, oy2: number, ...other: MixinEntity[]) {
+		return registerMix(name,
+			mixDrawWall(spriteFull[index], spritesHalf[index], ox, oy, oy2, true),
 			mixMinimap(0x503d45ff, rect(0, 0, 1, 1)),
 			mixFlags(EntityFlags.StaticY),
 			mixServerFlags(ServerFlags.DoNotSave),

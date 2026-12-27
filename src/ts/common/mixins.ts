@@ -785,13 +785,13 @@ export function toggleWalls() {
 }
 
 export function mixDrawWall(
-	full: PaletteRenderable, half: PaletteRenderable, dx: number, dy: number, dy2: number
+	full: PaletteRenderable, half: PaletteRenderable, dx: number, dy: number, dy2: number, interior = false
 ): MixinEntity {
 	const fullBounds = getRenderableBounds(full, dx, dy);
-	// const halfBounds = getRenderableBounds(half, dx, dy2);
+
 
 	return base => {
-		base.bounds = fullBounds; // fullWalls ? fullBounds : halfBounds
+		base.bounds = fullBounds;
 
 		if (SERVER && !TESTS)
 			return;
@@ -803,11 +803,12 @@ export function mixDrawWall(
 		fullPalette && base.palettes.push(fullPalette);
 		halfPalette && base.palettes.push(halfPalette);
 
-		base.draw = function (batch: PaletteSpriteBatch) {
-			const sprite = fullWalls ? full : half;
-			const palette = fullWalls ? fullPalette : halfPalette;
+		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
+			const tall = fullWalls && (!interior || options.tallWalls);
+			const sprite = tall ? full : half;
+			const palette = tall ? fullPalette : halfPalette;
 			const x = toScreenX(this.x) - dx;
-			const y = toScreenYWithZ(this.y, this.z) - (fullWalls ? dy : dy2);
+			const y = toScreenYWithZ(this.y, this.z) - (tall ? dy : dy2);
 			sprite.color && batch.drawSprite(sprite.color, WHITE, palette, x, y);
 		};
 	};

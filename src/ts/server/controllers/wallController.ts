@@ -21,11 +21,12 @@ export class WallController implements Controller {
 	count = 0;
 	isTall = (_x: number, _y: number) => false;
 	lockOuterWalls = false;
+	private width: number;
 	private lockedTiles = new Set<string>();
 	private hWalls: (Entity | undefined)[];
 	private vWalls: (Entity | undefined)[];
 	constructor(world: World, map: ServerMap, walls: Walls) {
-		const width = map.width + 1;
+		const width = this.width = map.width + 1;
 		const height = map.height + 1;
 
 		const getAt = createGetAt(width, height);
@@ -120,6 +121,14 @@ export class WallController implements Controller {
 	toggleWall?: (x: number, y: number, type: TileType) => void;
 	lockWall(x: number, y: number, type: TileType.WallH | TileType.WallV) {
 		this.lockedTiles.add(`${x},${y}:${type}`);
+	}
+	removeWalls() {
+		for (let i = 0; i < this.vWalls.length; i++) {
+			const x = i % this.width;
+			const y = Math.floor(i / this.width);
+			if (this.vWalls[i]) this.toggleWall!(x, y, TileType.WallV);
+			if (this.hWalls[i]) this.toggleWall!(x, y, TileType.WallH);
+		}
 	}
 	serialize() {
 		const data = new Uint8Array(Math.ceil(this.vWalls.length / 8) + Math.ceil(this.hWalls.length / 8));

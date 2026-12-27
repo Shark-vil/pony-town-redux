@@ -942,7 +942,20 @@ export interface WorldState {
 	frozenHour?: number;
 }
 
+export const mapSeasons = [0, Season.Spring, Season.Summer, Season.Autumn, Season.Winter];
+export const mapTimes = ['Auto', 'Day', 'Night', 'Sunrise', 'Sunset', 'Pause time'];
+
+export interface MapEnvironment {
+	season: number;
+	time: number;
+	pausedAt: number;
+	tall: boolean;
+}
+
+export const autoEnvironment: MapEnvironment = { season: 0, time: 0, pausedAt: 0, tall: false };
+
 export interface MapState {
+	environment?: MapEnvironment;
 	weather: Weather;
 	building?: { objects: number; objectLimit: number; walls: number; wallLimit: number; };
 }
@@ -1164,6 +1177,7 @@ export const enum Action {
 	RedoBuild,
 	PaintFloor,
 	PutAwayTool,
+	MapEnvironment,
 }
 
 export const enum InfoFlags {
@@ -1878,6 +1892,7 @@ export enum Engine {
 }
 
 export interface DrawOptions {
+	tallWalls?: boolean;
 	gameTime: number;
 	lightColor: number;
 	shadowColor: number;

@@ -47,7 +47,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 - [x] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md) · [`7c17b1f`](https://github.com/Shark-vil/pony-town-redux/commit/7c17b1f0ab7731a06c3fa3d338ea75e075e2b50b)
 - [x] **P2** [M07 · Add world zoom buttons to the HUD](tasks/M07-world-zoom.md) · [`13acd9a`](https://github.com/Shark-vil/pony-town-redux/commit/13acd9a7acdec0887a2b547d1f7934c8f23a856a)
 - [ ] **P2** [M03 · Visit a personal map while in a party](tasks/M03-personal-map.md)
-- [ ] **P2** [M04 · Set the season of a private house or island](tasks/M04-map-seasons.md)
+- [ ] **P2** [M04 · Set the season of a private house or island](tasks/M04-map-seasons.md) · **In progress** · [Settings and tests](../src/ts/tests/server/building.spec.ts)
 
 ### Chat
 

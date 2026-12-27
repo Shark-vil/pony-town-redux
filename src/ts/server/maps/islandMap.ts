@@ -7,7 +7,7 @@ import { World, goToMap } from '../world';
 import {
 	addSpawnPointIndicators, generateTileIndicesAndColliders, removePonies, worldForTemplates, createBunny
 } from '../mapUtils';
-import { lockTiles, createServerMap, copyMapTiles, deserializeMap, refreshBuilding } from '../serverMap';
+import { lockTiles, createServerMap, copyMapTiles, deserializeMap, refreshBuilding, MapData, saveMap } from '../serverMap';
 import { TileType, MapType, Season, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import { createAddLight, createSignWithText, createWoodenFenceMaker, createBoxOfLanterns } from '../controllerUtils';
@@ -20,6 +20,7 @@ import { point } from '../../common/utils';
 
 const islandMapData = JSON.parse(fs.readFileSync(pathTo('src', 'maps', 'island.json'), 'utf8'));
 
+export let defaultIslandSave: MapData | undefined;
 let islandMapTemplate: ServerMap | undefined;
 
 export function createIslandMap(world: World, instanced: boolean, template = false): ServerMap {
@@ -375,6 +376,8 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 		generateTileIndicesAndColliders(map);
 	}
 
+	if (instanced && !defaultIslandSave)
+		defaultIslandSave = saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });
 	refreshBuilding(map);
 	return map;
 }

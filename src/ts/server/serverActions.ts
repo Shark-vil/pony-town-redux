@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult, Season
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -32,13 +32,14 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, fitsFence, isTileLocked, ownsMapInstance, refreshBuilding } from './serverMap';
+import { findEntities, fitsFence, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
+import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { manageMapSlot } from './mapSlots';
 
@@ -356,6 +357,21 @@ export class ServerActions implements IServerActions, SocketServer {
 						pushUpdateEntityToClient(c, { entity: this.pony, flags: UpdateFlags.Options, options: { modal: param } });
 					}
 				}
+				break;
+			}
+			case Action.MapEnvironment: {
+				const { map, client } = this;
+				if (!param || !map.state.building || this.isHouseLocked() || client.loading ||
+					(client.party && client.party.leader !== client)) return;
+				const env = { ...(map.state.environment || autoEnvironment) };
+				const { key, value } = param;
+				if (key === 'season' && mapSeasons.includes(value)) env.season = value;
+				else if (key === 'time' && Number.isInteger(value) && value >= 0 && value < mapTimes.length) {
+					env.pausedAt = value === 5 ? (getHour(this.world.time) + 24) % 24 : 0;
+					env.time = value;
+				} else if (key === 'tall' && typeof value === 'boolean') env.tall = value;
+				else return;
+				updateMapState(map, { environment: env });
 				break;
 			}
 			case Action.PaintFloor:

@@ -79,6 +79,8 @@ export class ClientActions implements SocketClient {
 	mapUpdate(state: MapState) {
 		const prevState = this.game.map.state;
 		this.game.map.state = state;
+		if ((prevState.environment && prevState.environment.season) !== (state.environment && state.environment.season))
+			this.game.applyMapSeason();
 		updateMapState(this.game.map, prevState, this.game.map.state);
 	}
 	@Method({ binary: [] })

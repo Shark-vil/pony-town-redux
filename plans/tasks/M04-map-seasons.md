@@ -4,7 +4,9 @@
 
 ## Current behavior
 
-The existing beta admin `/season` command changes the world season. Players have no per-instance season control.
+The owner or party leader sets the season and time in Build → Settings. Auto follows the server. Spring, Summer, Fall and Winter apply only to this map. Time choices include Day, Night, Sunrise, Sunset and Pause time. The last captures the server clock when selected. Lighting and the clock use the selected hour while movement and animations keep advancing. The administrator's global `/season` command is unchanged.
+
+The [client](../../src/ts/client/clientActions.ts) applies environment changes on map entry and shared updates. [Saves](../../src/ts/server/serverMap.ts) include settings for both default and named layouts. Old records use the server defaults. The [tests](../../src/ts/tests/server/building.spec.ts) cover a second client, invalid values, an independent island and restoration.
 
 [commands.ts#L1084](../../src/ts/server/commands.ts#L1084) · [world.ts#L226](../../src/ts/server/world.ts#L226) · [serverMap.ts#L31](../../src/ts/server/serverMap.ts#L31)
 

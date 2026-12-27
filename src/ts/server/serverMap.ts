@@ -1,7 +1,7 @@
 import { writeFileAsync, readFileAsync, writeFileSync } from 'fs';
 import { fromByteArray, toByteArray } from 'base64-js';
 import {
-	TileType, MapInfo, MapState, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
+	TileType, MapInfo, MapState, MapEnvironment, mapSeasons, mapTimes, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
 } from '../common/interfaces';
 import { getRegionGlobal, getTile, getRegion } from '../common/worldMap';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
@@ -34,6 +34,7 @@ export interface MapData {
 	tiles?: string;
 	entities?: EntityData[];
 	walls?: string;
+	environment?: MapEnvironment;
 }
 
 export interface MapLoadOptions {
@@ -251,6 +252,8 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 		}
 	}
 
+	if (map.state.environment) data.environment = { ...map.state.environment };
+
 	if (saveOptions.saveWalls) {
 		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
 
@@ -308,6 +311,10 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 export function parseSavedMap(map: ServerMap, saved: string): MapData | undefined {
 	try {
 		const data: MapData = JSON.parse(saved);
+		const env = data.environment;
+		if (env !== undefined && (!env || !mapSeasons.includes(env.season) ||
+			!Number.isInteger(env.time) || env.time < 0 || env.time >= mapTimes.length ||
+			typeof env.tall !== 'boolean' || !Number.isFinite(env.pausedAt) || env.pausedAt < 0 || env.pausedAt >= 24)) return;
 		if (data.width !== map.width || data.height !== map.height ||
 			!Array.isArray(data.entities) || data.entities.length > map.editableEntityLimit ||
 			!data.tiles || deserializeTiles(data.tiles).length !== map.width * map.height ||
@@ -373,6 +380,8 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 			controller.deserialize(data.width, data.height, data.walls);
 		}
 	}
+	if (loadOptions.loadEntitiesAsEditable && (map.state.environment || data.environment))
+		updateMapState(map, { environment: data.environment });
 	refreshBuilding(map);
 }
 
@@ -562,7 +571,7 @@ export function createMinimap(world: World, map: ServerMap) {
 	for (let y = 0; y < map.height; y++) {
 		for (let x = 0; x < map.width; x++) {
 			const tile = getTile(map, x, y);
-			buffer[x + y * width] = getTileColor(tile, world.season);
+			buffer[x + y * width] = getTileColor(tile, map.state.environment && map.state.environment.season || world.season);
 		}
 	}
 

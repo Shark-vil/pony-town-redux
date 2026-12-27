@@ -73,9 +73,16 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 					span Wood
 			.hint Saw (T) - Click a tile edge to build or remove a wall
 		.settings(*ngIf="tab === 'Settings' && slotMap !== game.map")
-			button(type="button" (click)="manage('list')" [disabled]="slotBusy") Manage maps
 			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')") Save map
 			button(type="button" (click)="command('loadmap', 'Replace the current layout with your save?')") Load map
+			button(type="button" (click)="command('resetmap', 'Restore the starting layout, floors and lighting? This clears undo history.')") Reset map
+			button(type="button" (click)="command('clearmap', 'Remove all placed objects and interior walls? Floors and saves will stay. This clears undo history.')") Clear map
+			select(aria-label="Map season" [value]="seasonIndex" (change)="setEnvironment('season', $event.target.selectedIndex)")
+				option(*ngFor="let name of seasons; let i = index" [value]="i") {{name}} season
+			select(aria-label="Map time" [value]="environment.time" (change)="setEnvironment('time', $event.target.selectedIndex)")
+				option(*ngFor="let name of times; let i = index" [value]="i") {{i === 0 ? 'Auto time' : name}}
+			button(type="button" [attr.aria-pressed]="environment.tall" (click)="setEnvironment('tall', !environment.tall)") Tall walls
+			button(type="button" (click)="manage('list')" [disabled]="slotBusy") Manage maps
 			button(type="button" (click)="command('lockmap')") Lock editing
 			button(type="button" (click)="command('unlockmap')") Unlock editing
 			p Houses and islands have separate saves. Only the leader can load or lock a party map.

@@ -4,7 +4,7 @@ import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture, fencePieces } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
-import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap, Season } from '../../../common/interfaces';
+import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap, Season, autoEnvironment, mapSeasons, mapTimes } from '../../../common/interfaces';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
@@ -41,6 +41,14 @@ export class FurniturePreview implements OnChanges {
 export class BuildBox implements OnDestroy {
 	@ViewChild('search', { static: false }) search?: ElementRef<HTMLInputElement>;
 	readonly icons = icons;
+	readonly seasons = ['Auto', 'Spring', 'Summer', 'Fall', 'Winter'];
+	readonly times = mapTimes;
+	get environment() { return this.game.map.state.environment || autoEnvironment; }
+	get seasonIndex() { return mapSeasons.indexOf(this.environment.season); }
+	setEnvironment(key: 'time' | 'season' | 'tall', index: number | boolean) {
+		const value = key === 'season' ? mapSeasons[Number(index)] : index;
+		this.game.send(server => server.actionParam(Action.MapEnvironment, { key, value }));
+	}
 	readonly maxArea = MAX_FLOOR_AREA;
 	readonly tabs = [
 		{ name: 'Objects', icon: icons.faHammer },

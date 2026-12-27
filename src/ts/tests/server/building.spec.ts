@@ -139,6 +139,69 @@ describe('Player building', () => {
 		expect(map.state.building!.walls).equal(500);
 	});
 
+	it('shares the private environment, rejects guests and restores it from a save', () => {
+		const map = client.map = createIslandMap(world, true);
+		const guest = mockClient({ map });
+		client.party = guest.party = { id: 'party', leader: client } as any;
+		map.instance = client.party!.id;
+		guest.mapUpdate = spy();
+		map.regions[0].clients.push(guest);
+		const season = { key: 'season', value: Season.Winter };
+		actionsFor(guest).actionParam(Action.MapEnvironment, season);
+		serverActions.actionParam(Action.MapEnvironment, { key: 'time', value: 6 });
+		serverActions.actionParam(Action.MapEnvironment, { key: 'season', value: 3 });
+		expect(map.state.environment).undefined;
+		serverActions.actionParam(Action.MapEnvironment, season);
+		serverActions.actionParam(Action.MapEnvironment, { key: 'time', value: 5 });
+		serverActions.actionParam(Action.MapEnvironment, { key: 'tall', value: true });
+		assert.calledThrice(guest.mapUpdate as any);
+		expect(map.state.environment).include({ season: Season.Winter, time: 5, tall: true });
+		expect(map.state.environment!.pausedAt).within(0, 24);
+		expect(createIslandMap(world, true).state.environment).undefined;
+		const saved = saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });
+		const load = (data: typeof saved) => loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+		load({ ...saved, environment: undefined });
+		expect(map.state.environment).undefined;
+		load(parseSavedMap(map, JSON.stringify(saved))!);
+		expect(map.state.environment).deep.equal(saved.environment);
+		expect(parseSavedMap(map, JSON.stringify({ ...saved, environment: { ...saved.environment, time: 9 } }))).undefined;
+	});
+
+	it('clears only editable content and resets either private map without overwriting saves', async () => {
+		const commands = createCommands(world);
+		const run = (name: string) => {
+			client.lastMapLoadOrSave = 0;
+			return commands.find(c => c.names.includes(name))!.handler({ world } as any, client, '', ChatType.Say, undefined, {});
+		};
+		client.account.savedMap = 'original';
+		for (const map of [createHouseMap(world, true), createIslandMap(world, true)]) {
+			client.map = map;
+			map.instance = client.accountId;
+			const initial = map.state.building!;
+			const x = map.id === 'house' ? 6 : 34;
+			const y = map.id === 'house' ? 6 : 22;
+			const tile = getTile(map, x, y);
+			client.pony.options!.hold = hammer.type;
+			serverActions.actionParam(Action.PlaceEntity, { type: placeableEntities[0].type, x, y });
+			client.pony.options!.hold = saw.type;
+			serverActions.changeTile(x, y, TileType.WallV);
+			world.setTile(map, x, y, TileType.Stone2);
+			serverActions.actionParam(Action.MapEnvironment, { key: 'time', value: 2 });
+			expect(map.state.building!.walls).equal(initial.walls + 1);
+			await run('clearmap');
+			expect(objects()).empty;
+			expect(map.state.building!.walls).equal(map.id === 'house' ? 56 : 0);
+			expect(getTile(map, x, y)).equal(TileType.Stone2);
+			expect(map.state.environment!.time).equal(2);
+			expect(map.buildHistory).undefined;
+			await run('resetmap');
+			expect(map.state.building).deep.equal(initial);
+			expect(map.state.environment).undefined;
+			expect(getTile(map, x, y)).equal(tile);
+			expect(client.account.savedMap).equal('original');
+		}
+	});
+
 	it('starts a house from the owner or leader save once even if a guest arrives first', () => {
 		const source = createHouseMap(world, true);
 		world.setTile(source, 6, 6, TileType.Stone);

@@ -36,6 +36,7 @@ import { getRegionGlobal } from '../common/worldMap';
 import { swapCharacter } from './characterUtils';
 import { writeFileAsync } from 'fs';
 import { Account } from './db';
+import { defaultIslandSave } from './maps/islandMap';
 import { defaultHouseSave, removeToolbox, restoreToolbox } from './maps/houseMap';
 
 export interface CommandContext {
@@ -494,19 +495,24 @@ export function createCommands(world: World): Command[] {
 			saySystem(client, 'Loaded');
 			client.reporter.systemLog('Loaded ' + client.map.id);
 		}, false, 'House'),
-		command(['resethouse'], '/resethouse - resets house setup to original state', '', ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, true, true))
-				return;
-
+		command(['resethouse', 'resetmap'], '/resetmap - restore the starting house or island', '', ({ }, client) => {
+			if (!isValidMapForEditing(client.map, client, true, true, true)) return;
+			const original = client.map.id === 'house' ? defaultHouseSave : defaultIslandSave;
+			if (!original) return saySystem(client, 'Missing map template');
 			client.lastMapLoadOrSave = Date.now();
-
-			if (defaultHouseSave) {
-				loadMap(world, client.map, defaultHouseSave,
-					{ loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
-			}
-
+			loadMap(world, client.map, original, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 			saySystem(client, 'Reset');
-			client.reporter.systemLog(`Reset house`);
+			client.reporter.systemLog('Reset ' + client.map.id);
+		}, false, 'House'),
+		command(['clearmap'], '/clearmap - clear furniture and interior walls', '', ({ }, client) => {
+			if (!isValidMapForEditing(client.map, client, true, true, true)) return;
+			const map = client.map;
+			client.lastMapLoadOrSave = Date.now();
+			world.removeWalls(map);
+			loadMap(world, map, { width: map.width, height: map.height, environment: map.state.environment },
+				{ loadEntitiesAsEditable: true });
+			saySystem(client, 'Cleared');
+			client.reporter.systemLog('Cleared ' + map.id);
 		}, false, 'House'),
 		command(['lockhouse', 'lockmap'], '/lockhouse - prevents other people from changing the house', '', ({ }, client) => {
 			if (!isValidMapForEditing(client.map, client, false, true, true))

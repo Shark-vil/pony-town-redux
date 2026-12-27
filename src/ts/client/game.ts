@@ -27,7 +27,7 @@ import {
 } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
-import { formatHourMinutes, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
+import { formatHourMinutes, HOUR_LENGTH, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
 import { toggleWalls } from '../common/mixins';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel } from '../common/entities';
 import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
@@ -1289,10 +1289,9 @@ export class PonyTownGame implements Game {
 	}
 	setWorldState(state: WorldState, initial: boolean) {
 		this.worldState = state;
-		this.season = state.season;
 		this.holiday = state.holiday;
 		this.worldFlags = state.flags;
-		this.lightData = createLightData(this.season);
+		this.applyMapSeason();
 		initFeatureFlags(state.featureFlags);
 		if (initial && state.featureFlags.localDebug && hasRole(this.model.account, 'owner')) {
 			this.ownerTools = new OwnerTools(this, this.zone);
@@ -1307,8 +1306,6 @@ export class PonyTownGame implements Game {
 			this.targetBaseTime = baseTime;
 		}
 
-		this.updateTileSets();
-
 		if (this.model.friends) {
 			for (const friend of this.model.friends) {
 				friend.actualName = filterEntityName(this, friend.name, friend.nameBad) || '';
@@ -1320,12 +1317,25 @@ export class PonyTownGame implements Game {
 		centerCameraOn(this.camera, player);
 		this.send(server => server.loaded());
 	}
+	get mapTime() {
+		const env = this.map.state.environment;
+		if (!env || !env.time) return this.time;
+		const hour = env.time === 1 ? 12 : env.time === 2 ? 0 : env.time === 3 ? 4.75 : env.time === 4 ? 20.25 : env.pausedAt;
+		return hour * HOUR_LENGTH;
+	}
+	applyMapSeason() {
+		const env = this.map.state.environment;
+		this.season = env && env.season || (this.worldState ? this.worldState.season : Season.Summer);
+		this.lightData = createLightData(this.season);
+		this.bg = colorToFloatArray(getTileColor(this.map.defaultTile, this.season));
+		this.minimap = undefined;
+		this.updateTileSets();
+	}
 	setupMap() {
 		this.resetBuildMode();
-		this.bg = colorToFloatArray(getTileColor(this.map.defaultTile, this.season));
+		this.applyMapSeason();
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.playOrSwitchToRandomTrack();
-		this.updateTileSets();
 	}
 	private updateTileSets() {
 		this.tileSets = updateTileSets(this.paletteManager, this.tileSets, this.season, this.map.type);
@@ -1373,8 +1383,8 @@ export class PonyTownGame implements Game {
 			lightColor = CAVE_LIGHT;
 			shadowColor = CAVE_SHADOW;
 		} else {
-			lightColor = getLightColor(this.lightData, this.time);
-			shadowColor = getShadowColor(this.lightData, this.time);
+			lightColor = getLightColor(this.lightData, this.mapTime);
+			shadowColor = getShadowColor(this.lightData, this.mapTime);
 		}
 
 		if (BETA && this.editor.customLight) {
@@ -1397,6 +1407,7 @@ export class PonyTownGame implements Game {
 		drawOptions.shadowColor = shadowColor;
 		drawOptions.drawHidden = this.mod;
 		drawOptions.season = this.season;
+		drawOptions.tallWalls = !!(this.map.state.environment && this.map.state.environment.tall);
 
 		if (DEVELOPMENT) {
 			drawOptions.debug = this.debug;
@@ -2049,7 +2060,7 @@ export class PonyTownGame implements Game {
 			}
 
 			this.lastStats = performance.now();
-			this.onClock.next(formatHourMinutes(this.time));
+			this.onClock.next(formatHourMinutes(this.mapTime));
 		}
 
 		TIMING && timeReset();
