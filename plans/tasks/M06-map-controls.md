@@ -14,3 +14,14 @@
 - Zoom and fit without changing world scale. Follow movement, clamp edge indicators and keep controls reachable on short screens.
 - Hide nearby markers without hiding the local player or locations. Exclude hidden characters. Never request additional player positions.
 - Check a map transition and compare the overlay with the normal HUD. Record any multiplayer and device checks still outstanding.
+
+## Verification
+
+Browser MCP on Chrome, Test server, 2026-12-27. Tested the final client from `efef5ab` at 1389 × 620 CSS pixels and checked the same control layout in a 375 × 320 frame.
+
+- N toggled the compact view. M returned to both starting states. Escape, Expand and Restore worked. Typing J, M and N stayed in chat. Zoom changed the map scale and Fit showed all six pins, including Harbor. The expanded overlay covered chat and the action bar.
+- The nearby-player toggle changed its action hint. Changing opacity to 59%, leaving and reloading restored 59%. Reset returned the default settings. Settings live under the map gear and are stored in this browser.
+- [Projection and canvas tests](../../src/ts/tests/client/minimap.spec.ts) cover movement, edge clamping, visible, hidden and off-camera characters. The [transition test](../../src/ts/tests/client/clientActions.spec.ts#L142) checks invalidation. The [server test](../../src/ts/tests/server/world.spec.ts#L75) confirms terrain excludes players.
+- One rapid Leave → Play attempt after roughly 550 ms showed the HUD without a map and then returned to Home. Two subsequent joins worked, including a repeat with a three-second pause. Check connection readiness if this recurs.
+
+The 375 × 320 check measured a copy of the rendered control layout. Physical touch and a second live account remain untested. Nearby markers cover visible characters in the current camera only. Showing distant players would require a separate privacy and server design.

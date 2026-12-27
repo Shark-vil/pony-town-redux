@@ -1,5 +1,7 @@
 # A07 · Browser comparison with Pony Town
 
+This report describes the baseline. Follow-up changes cover [map controls](../tasks/M06-map-controls.md), [editor access](../tasks/E01-editor-key.md) and [toy search](../tasks/T01-toy-search.md). See those cards for verification and limits.
+
 On 2026-12-27, Browser MCP inspected two signed-in Chrome tabs. The reference was [Pony Town](https://pony.town/) 0.131.1-alpha (1389 × 666 CSS pixels). The local client was Your Town at `http://localhost:8090/` (1085 × 553, `bootstrap-3edca6df71.js`). Source references use `dev` at `c5ae5c5`. The running bundle did not identify its Git commit. Compare available actions, since the viewports and accounts differed.
 
 The differences below reproduced in the indicated views. Upstream behavior is a comparison target. Product decisions, permissions and deployment settings can legitimately differ. No characters were saved or deleted.

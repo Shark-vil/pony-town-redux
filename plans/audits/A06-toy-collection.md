@@ -6,7 +6,9 @@
 
 The server assigns one bit per toy. The picker also uses numeric bit shifts. That limits distinct bits to 32, but it does not establish corruption in the current catalog.
 
-[playerUtils.ts#L621](../../src/ts/server/playerUtils.ts#L621) · [playerUtils.ts#L670](../../src/ts/server/playerUtils.ts#L670) · [select-toy-modal.ts#L143](../../src/ts/components/shared/select-toy-modal/select-toy-modal.ts#L143) · [serverActions.ts#L395](../../src/ts/server/serverActions.ts#L395)
+[Server catalog](../../src/ts/server/playerUtils.ts#L621) · [Unlock bit](../../src/ts/server/playerUtils.ts#L670) · [Picker](../../src/ts/components/shared/select-toy-modal/select-toy-modal.ts#L35) · [Server selection](../../src/ts/server/serverActions.ts#L398)
+
+[T01](../tasks/T01-toy-search.md) covers a 32nd-bit selection in an isolated fixture. Full collection persistence and capacity beyond 32 remain open.
 
 ## How to verify
 
