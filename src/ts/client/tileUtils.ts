@@ -3,6 +3,8 @@ import {
 	Sprite, MapType
 } from '../common/interfaces';
 import * as sprites from '../generated/sprites';
+import { drawFloor } from '../common/buildPatterns';
+import { floorFinishes } from '../common/buildMaterials';
 import { getRegionTile, getRegionElevation } from '../common/region';
 import { getRegionGlobal } from '../common/worldMap';
 import { tileWidth, tileHeight, tileElevation, WATER_FPS, REGION_SIZE, WATER_HEIGHT } from '../common/constants';
@@ -188,6 +190,12 @@ export function drawTiles(
 						`region: (${region.x}, ${region.y}, ${region.tilesDirty}, ${region.lastTileUpdate}) ` +
 						`now: ${performance.now()}`);
 					region.tilesDirty = true;
+					continue;
+				}
+
+				const finish = floorFinishes[region.tiles[x | (y << 3)]];
+				if (finish) {
+					drawFloor(batch, finish, (x + regionX) * tileWidth, (y + regionY) * tileHeight, tileIndex & 15, options.season);
 					continue;
 				}
 
@@ -378,6 +386,11 @@ function tileTypeNumber(type: TileType) {
 		case TileType.ElevatedDirt:
 			return TileTypeNumber.Grass;
 		case TileType.None:
+		case TileType.Sand:
+		case TileType.TiledWood:
+		case TileType.Tile:
+		case TileType.BorderedBrick:
+		case TileType.Carpet:
 		case TileType.WallH:
 		case TileType.WallV:
 			return TileTypeNumber.None;
@@ -439,6 +452,12 @@ function getTileNormal(
 function getTileIndex(region: Region, index: number, x: number, y: number, map: IMap<Region | undefined>): number {
 	const tiles = region.tiles;
 	const type = tiles[x | (y << 3)] as TileType;
+	if (floorFinishes[type]) {
+		const baseX = region.x * REGION_SIZE;
+		const baseY = region.y * REGION_SIZE;
+		const edge = (dx: number, dy: number) => getTileNormal(tiles, baseX, baseY, x + dx, y + dy, map, type) !== type;
+		return (edge(0, -1) ? 1 : 0) | (edge(1, 0) ? 2 : 0) | (edge(0, 1) ? 4 : 0) | (edge(-1, 0) ? 8 : 0);
+	}
 	const tileType = tileTypeNumber(type);
 	let baseTileIndex = 0;
 

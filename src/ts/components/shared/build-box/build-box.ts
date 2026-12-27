@@ -79,7 +79,7 @@ export class BuildBox implements OnDestroy {
 		if (held === hammer.type) return this.game.buildMode;
 		if (held === broom.type) return 'remove';
 		if (held === shovel.type) return 'floor';
-		if (held === saw.type) return 'wall';
+		if (held === saw.type) return this.game.removeWalls ? 'remove-wall' : 'wall';
 		return '';
 	}
 	get selectedType() {
@@ -130,6 +130,10 @@ export class BuildBox implements OnDestroy {
 		this.tab = 'Objects';
 		this.equip(Action.SwitchToPlaceTool, hammer.type);
 		this.game.buildMode = mode;
+	}
+	removeWall() {
+		this.equip(Action.SwitchToSaw, saw.type);
+		this.game.removeWalls = true;
 	}
 	remove() {
 		this.tab = 'Objects';

@@ -11,6 +11,7 @@ import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
 import { rect, addRects, addRect } from './rect';
 import { SECOND, LIGHT_VOLUME_SCALE } from './constants';
 import { mockPaletteManager } from './ponyInfo';
+import { drawWall } from './buildPatterns';
 import { releasePalette } from '../graphics/paletteManager';
 
 interface Renderable {
@@ -785,13 +786,14 @@ export function toggleWalls() {
 }
 
 export function mixDrawWall(
-	full: PaletteRenderable, half: PaletteRenderable, dx: number, dy: number, dy2: number, interior = false
+	full: PaletteRenderable, half: PaletteRenderable, dx: number, dy: number, dy2: number, part: number, interior = false
 ): MixinEntity {
 	const fullBounds = getRenderableBounds(full, dx, dy);
 
-
-	return base => {
+	return (base, input) => {
 		base.bounds = fullBounds;
+		const style = input && input.wall;
+		if (style) base.options = { wall: style };
 
 		if (SERVER && !TESTS)
 			return;
@@ -804,7 +806,11 @@ export function mixDrawWall(
 		halfPalette && base.palettes.push(halfPalette);
 
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
-			const tall = fullWalls && (!interior || options.tallWalls);
+			const tall = fullWalls && (style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
+			if (style && style.material !== 2) {
+				drawWall(batch, style, part, toScreenX(this.x), toScreenYWithZ(this.y, this.z), tall, options.season);
+				return;
+			}
 			const sprite = tall ? full : half;
 			const palette = tall ? fullPalette : halfPalette;
 			const x = toScreenX(this.x) - dx;

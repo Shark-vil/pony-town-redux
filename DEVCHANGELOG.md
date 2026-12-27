@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Kept the original wall masks and stored non-default finishes by edge. Retained tile IDs 0 through 12 and reserved 100 and 101 for the saw. Added local pixel patterns and color ramps for building materials.
 - Shared per-map lighting, season and automatic wall height through map state. Preserved old map records and kept private reset templates separate from public maps.
 - Restored the default house save during instance creation. Invalid data leaves the starting furniture and stored record intact.
 - Extended the object picker and action bar with fence rotation and season controls. The server checks replacements in place and stores fixed seasons in entity options.

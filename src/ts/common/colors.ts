@@ -1,6 +1,7 @@
+import { floorFinishes } from './buildMaterials';
 import { MessageType, Season, TileType } from './interfaces';
 import { colorFromHSVA, colorToHexRGB, parseColorFast, colorToHSVA, withAlphaFloat, getR, getG, getB, getAlpha, colorFromRGBA } from './color';
-import { invalidEnum, invalidEnumReturn } from './utils';
+import { invalidEnumReturn } from './utils';
 
 // basic
 
@@ -180,7 +181,6 @@ export function getTileColor(tile: TileType, season: Season) {
 		case TileType.WallV:
 			return BLACK;
 		default:
-			invalidEnum(tile);
-			return BLACK;
+			return floorFinishes[tile] ? floorFinishes[tile]!.color : BLACK;
 	}
 }

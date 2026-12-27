@@ -983,6 +983,11 @@ export const enum TileType {
 	Stone = 10,
 	Stone2 = 11,
 	ElevatedDirt = 12,
+	Sand = 13,
+	TiledWood = 14,
+	Tile = 17,
+	BorderedBrick = 25,
+	Carpet = 42,
 
 	// special
 	WallH = 100,
@@ -1003,6 +1008,11 @@ export const houseTiles = [
 	{ type: TileType.Ice, name: 'Ice' },
 	{ type: TileType.Stone, name: 'Stone' },
 	{ type: TileType.Stone2, name: 'Brick' },
+	{ type: TileType.Sand, name: 'Sand' },
+	{ type: TileType.TiledWood, name: 'Tiled wood' },
+	{ type: TileType.Tile, name: 'Tile' },
+	{ type: TileType.BorderedBrick, name: 'Brick dark border' },
+	{ type: TileType.Carpet, name: 'Carpet' },
 ];
 
 export function canWalk(tile: TileType): boolean {
@@ -1178,6 +1188,7 @@ export const enum Action {
 	PaintFloor,
 	PutAwayTool,
 	MapEnvironment,
+	BuildWall,
 }
 
 export const enum InfoFlags {
@@ -1960,7 +1971,14 @@ export interface EntityDescriptor {
 	create: CreateEntity;
 }
 
-export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & { buildSeason?: Season; };
+export interface WallStyle {
+	material: number;
+	color: number;
+	height: number;
+	season: number;
+}
+
+export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & { buildSeason?: Season; wall?: WallStyle; };
 export type EntityOrPonyOptions = Partial<PonyOptions> & EntityOptions;
 
 export interface EntityWorldState {

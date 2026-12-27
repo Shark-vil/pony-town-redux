@@ -4,6 +4,8 @@ import { stub, assert, spy } from 'sinon';
 import { flatMap } from 'lodash';
 import { Action, ChatType, TileType, MapFlags, EntityState, Season } from '../../common/interfaces';
 import { encodeRegionSimple } from '../../common/encoders/updateEncoder';
+import { floorId, floorMaterials, plainWood, wallMaterials } from '../../common/buildMaterials';
+import { WallController } from '../../server/controllers/wallController';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getTile } from '../../common/worldMap';
 import { hammer, broom, shovel, saw, placeableEntities, stoneWallBeamH1, stoneWallBeamV1 } from '../../common/entities';
@@ -137,6 +139,75 @@ describe('Player building', () => {
 		expect(map.state.building!.walls).equal(499);
 		toggle(34);
 		expect(map.state.building!.walls).equal(500);
+	});
+
+	it('keeps each floor variant distinct through painting, history and the byte codec', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		const ids = new Set<number>();
+		expect(floorMaterials).length(12);
+		for (const floor of floorMaterials) {
+			for (let i = 0; i < Math.max(1, floor.colors.length); i++) {
+				const id = floorId(floor.type, i);
+				expect(id).within(1, 255);
+				expect([TileType.WallH, TileType.WallV]).not.include(id);
+				expect(ids.has(id)).false;
+				ids.add(id);
+				serverActions.changeTile(34, 22, id);
+				expect(getTile(map, 34, 22)).equal(id);
+			}
+		}
+		const last = getTile(map, 34, 22);
+		serverActions.changeTile(34, 22, 255);
+		expect(getTile(map, 34, 22)).equal(last);
+		const saved = saveMap(map, { saveTiles: true });
+		serverActions.action(Action.UndoBuild);
+		expect(getTile(map, 34, 22)).not.equal(last);
+		loadMap(world, map, saved, { loadOnlyTiles: true });
+		expect(getTile(map, 34, 22)).equal(last);
+	});
+
+	it('builds, restyles and removes joined walls without toggling empty edges', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		const controller = map.controllers.find(c => c instanceof WallController) as WallController;
+		const wall = (style: any, x = 34, type = TileType.WallH) =>
+			serverActions.actionParam(Action.BuildWall, { x, y: 22, type, style });
+		wall(plainWood);
+		client.pony.options!.hold = saw.type;
+		wall(null);
+		wall(plainWood, 27);
+		wall({ ...plainWood, material: 23 });
+		wall({ ...plainWood, material: 1, height: 2 });
+		wall({ ...plainWood, color: 1 });
+		expect(controller.count).equal(0);
+		const rope = { material: 1, season: Season.Winter, height: 0, color: 2 };
+		wall(rope, 34, TileType.WallV);
+		expect(wallMaterials).length(23);
+		for (let material = 0; material < wallMaterials.length; material++) {
+			const color = Math.max(0, wallMaterials[material].colors.length - 1);
+			const style = { material, color, height: material < 2 ? 0 : 2, season: 0 };
+			wall(style);
+			wall(style);
+			expect(controller.styleAt(34, 22, TileType.WallH)).deep.equal(style);
+			expect(map.state.building!.walls).equal(2);
+		}
+		const save = () => saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });
+		const saved = save();
+		const corrupt = { ...saved, wallStyles: { 0: rope } };
+		expect(parseSavedMap(map, JSON.stringify(corrupt))).undefined;
+		wall(null, 34, TileType.WallV);
+		wall(null, 34, TileType.WallV);
+		expect(controller.count).equal(1);
+		serverActions.action(Action.UndoBuild);
+		expect(controller.styleAt(34, 22, TileType.WallV)).deep.equal(rope);
+		serverActions.action(Action.RedoBuild);
+		expect(controller.count).equal(1);
+		loadMap(world, map, parseSavedMap(map, JSON.stringify(saved))!, { loadWalls: true });
+		expect(save()).deep.equal(saved);
+		loadMap(world, map, { ...saved, wallStyles: undefined }, { loadWalls: true });
+		expect(controller.styleAt(34, 22, TileType.WallV)).deep.equal(plainWood);
 	});
 
 	it('shares the private environment, rejects guests and restores it from a save', () => {

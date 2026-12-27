@@ -132,7 +132,8 @@ const buildingToolActions = [
 	actionButtonAction('switch-entity', 'Switch item to place'),
 	actionButtonAction('switch-entity-rev', 'Switch item to place (reverse)'),
 	actionButtonAction('switch-tile', 'Switch tile to place'),
-	actionButtonAction('rotate-fence', 'Rotate fence'),
+	actionButtonAction('rotate-fence', 'Rotate objects'),
+	actionButtonAction('remove-walls', 'Remove walls'),
 	actionButtonAction('object-season', 'Change object season'),
 ];
 
@@ -330,6 +331,9 @@ export function useAction(game: PonyTownGame, action: ButtonAction | undefined) 
 						case 'switch-entity-rev':
 							game.send(server => server.action(Action.SwitchToPlaceTool));
 							game.changePlaceEntity(true);
+							break;
+						case 'remove-walls':
+							if (game.canBuild && game.builder) game.builder.removeWall();
 							break;
 						case 'rotate-fence':
 						case 'object-season':
@@ -599,6 +603,11 @@ export function drawAction(canvas: HTMLCanvasElement, action: ButtonAction | und
 								const palette = mockPaletteManager.addArray(sprites.hammer.palettes![0]);
 								batch.drawSprite(sprites.hammer.color, WHITE, palette, 2, 3);
 								batch.drawSprite(sprites.arrow_left, BLACK, defaultPalette, 1, 1);
+								break;
+							}
+							case 'remove-walls': {
+								const palette = mockPaletteManager.addArray(sprites.saw.palettes![0]);
+								batch.drawSprite(sprites.saw.color, WHITE, palette, 0, 2);
 								break;
 							}
 							case 'rotate-fence': {

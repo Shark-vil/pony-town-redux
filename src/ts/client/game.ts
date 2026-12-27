@@ -28,6 +28,7 @@ import {
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, HOUR_LENGTH, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
+import { floorId, plainWood } from '../common/buildMaterials';
 import { toggleWalls } from '../common/mixins';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel } from '../common/entities';
 import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
@@ -272,6 +273,10 @@ export class PonyTownGame implements Game {
 	private highlightEntity?: Entity;
 	placeEntity = 0;
 	placeTile = 0;
+	floorColor = 0;
+	wall = { ...plainWood };
+	removeWalls = false;
+	get floorType() { return floorId(houseTiles[this.placeTile].type, this.floorColor); }
 	buildMode: 'place' | 'move' | 'clone' | 'paint' | 'rotate' | 'season' = 'place';
 	placeSeason?: Season;
 	moveId?: number;
@@ -1105,7 +1110,7 @@ export class PonyTownGame implements Game {
 						const x = hover.x | 0;
 						const y = hover.y | 0;
 						if (!this.floorArea) {
-							server.changeTile(x, y, houseTiles[this.placeTile].type);
+							server.changeTile(x, y, this.floorType);
 						} else if (this.floorStart) {
 							this.finishFloor();
 						} else {
@@ -1909,7 +1914,7 @@ export class PonyTownGame implements Game {
 		const y = this.hover.y < 0 ? start.y : Math.floor(this.hover.y);
 		return {
 			x: Math.min(start.x, x), y: Math.min(start.y, y),
-			w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, type: houseTiles[this.placeTile].type,
+			w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, type: this.floorType,
 		};
 	}
 	private finishFloor() {
@@ -1920,6 +1925,7 @@ export class PonyTownGame implements Game {
 	resetBuildMode() {
 		this.floorArea = false;
 		this.floorStart = undefined;
+		this.removeWalls = false;
 		this.moveId = undefined;
 		this.buildMode = 'place';
 		this.placeSeason = undefined;
@@ -1980,6 +1986,7 @@ export class PonyTownGame implements Game {
 		addChatBubble(this.map, this.player!, { message: name, type: MessageType.System, total, timer: total, created: Date.now() });
 	}
 	changePlaceTile(reverse: boolean) {
+		this.floorColor = 0;
 		if (reverse) {
 			this.placeTile = this.placeTile === 0 ? (houseTiles.length - 1) : (this.placeTile - 1);
 		} else {

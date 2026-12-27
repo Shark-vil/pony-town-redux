@@ -194,18 +194,16 @@ export function toggleWall(game: PonyTownGame, hover: Point) {
 	const dx = hover.x - x;
 	const dy = hover.y - y;
 
-	if (dx > dy) {
-		if ((dx + dy) < 1) {
-			game.send(server => server.changeTile(x, y, TileType.WallH));
-		} else {
-			game.send(server => server.changeTile(x + 1, y, TileType.WallV));
-		}
+	const rightOrBottom = dx + dy >= 1;
+	const vertical = (dx > dy) === rightOrBottom;
+	const type = vertical ? TileType.WallV : TileType.WallH;
+	const edgeX = x + (vertical && rightOrBottom ? 1 : 0);
+	const edgeY = y + (!vertical && rightOrBottom ? 1 : 0);
+	if (game.canBuild) {
+		const style = game.removeWalls ? null : game.wall;
+		game.send(server => server.actionParam(Action.BuildWall, { x: edgeX, y: edgeY, type, style }));
 	} else {
-		if ((dx + dy) < 1) {
-			game.send(server => server.changeTile(x, y, TileType.WallV));
-		} else {
-			game.send(server => server.changeTile(x, y + 1, TileType.WallH));
-		}
+		game.send(server => server.changeTile(edgeX, edgeY, type));
 	}
 }
 

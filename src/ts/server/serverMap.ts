@@ -18,7 +18,8 @@ import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { setEntityName } from './entityUtils';
-import { WallController } from './controllers/wallController';
+import { validWall } from '../common/buildMaterials';
+import { WallController, WallStyles } from './controllers/wallController';
 
 export interface EntityData {
 	type: string;
@@ -34,6 +35,7 @@ export interface MapData {
 	tiles?: string;
 	entities?: EntityData[];
 	walls?: string;
+	wallStyles?: WallStyles;
 	environment?: MapEnvironment;
 }
 
@@ -259,6 +261,7 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 
 		if (controller) {
 			data.walls = controller.serialize();
+			data.wallStyles = controller.serializeStyles();
 		}
 	}
 
@@ -321,6 +324,18 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
 			return;
 
+		const size = (map.width + 1) * (map.height + 1);
+		const walls = toByteArray(data.walls);
+		if (data.wallStyles !== undefined) {
+			if (!data.wallStyles || typeof data.wallStyles !== 'object' || Array.isArray(data.wallStyles)) return;
+			for (const key of Object.keys(data.wallStyles)) {
+				const id = Number(key);
+				if (!Number.isInteger(id) || id < 0 || id >= 2 * size || String(id) !== key || !validWall(data.wallStyles[id])) return;
+				const index = id % size;
+				const offset = id >= size ? Math.ceil(size / 8) : 0;
+				if (!(walls[offset + (index >> 3)] & (1 << (index & 7)))) return;
+			}
+		}
 		for (const { x, y, type } of data.entities) {
 			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
 				!getEntityType(type)) return;
@@ -377,7 +392,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
 
 		if (controller) {
-			controller.deserialize(data.width, data.height, data.walls);
+			controller.deserialize(data.width, data.height, data.walls, data.wallStyles);
 		}
 	}
 	if (loadOptions.loadEntitiesAsEditable && (map.state.environment || data.environment))
