@@ -252,7 +252,7 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 		const tint = selected ? selected.color : cushion ? [0xc73c3bff, 0x3b7bc7ff, 0x92c73bff][palette] :
 			sprite === sprites.linden_chair_lagoon || sprite === sprites.linden_sofa_lagoon || sprite === sprites.linden_bed_lagoon ?
 				0x499c9aff : sprite === source ? 0xd46779ff : 0x805691ff;
-		if (!direction) {
+		if (!direction || cushion) {
 			const ramp = source.palettes![0].map((pixel, i) => {
 				if (!i) return pixel;
 				if (cushion) return lerpColors(0x211525ff, tint, i / 5);
@@ -264,31 +264,34 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 					default: return pixel;
 				}
 			});
-			return mixDraw({ ...source, palettes: [ramp] }, dx, dy)(base, options, world);
+			const front = color ? mixDraw({ ...source, palettes: [ramp] }, dx, dy) : original;
+			front(base, options, world);
+			if (!direction) return;
+			const { x, y, w, h } = base.bounds!;
+			const draw = base.draw;
+			const left = -(h >> 1);
+			base.bounds = rect(left, 0, h, w);
+			if (draw) base.draw = function (batch, options) {
+				const px = toScreenX(this.x), py = toScreenYWithZ(this.y, this.z);
+				batch.save();
+				batch.translate(px + left + h, py);
+				batch.rotate(Math.PI / 2);
+				batch.translate(-px - x, -py - y);
+				draw.call(this, batch, options);
+				batch.restore();
+			};
+			return;
 		}
 		const side = direction !== 2;
 		const bed = kind === 'bed';
-		const width = cushion ? 20 : bed ? (side ? 54 : 35) : side ? 23 : kind === 'chair' ? 31 : 57;
-		const depth = cushion ? 32 : bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
+		const width = bed ? (side ? 54 : 35) : side ? 23 : kind === 'chair' ? 31 : 57;
+		const depth = bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
 		const left = -Math.floor(width / 2);
-		if (!cushion) mixColliderRect(left, -depth, width, depth)(base, options, world);
-		base.bounds = rect(left, cushion ? 0 : -depth - 32, width, cushion ? 32 : depth + 33);
+		mixColliderRect(left, -depth, width, depth)(base, options, world);
+		base.bounds = rect(left, -depth - 29, width, depth + 30);
 		if (SERVER && !TESTS) return;
-		const shade = lerpColors(tint, 0x281831ff, .45);
-		const light = lerpColors(tint, 0xffe6caff, .35);
 		base.draw = function (batch) {
 			const x = toScreenX(this.x) + left, y = toScreenYWithZ(this.y, this.z);
-			const outline = 0x392231ff;
-			if (cushion) {
-				batch.drawRect(outline, x + 2, y, 16, 32);
-				batch.drawRect(outline, x, y + 2, 20, 28);
-				batch.drawRect(shade, x + 1, y + 2, 18, 28);
-				batch.drawRect(tint, x + 2, y + 1, 16, 26);
-				batch.drawRect(light, x + 3, y + 2, 14, 1);
-				batch.drawRect(light, x + 2, y + 4, 1, 20);
-				batch.drawRect(shade, x + 9, y + 13, 2, 3);
-				return;
-			}
 			batch.save();
 			batch.translate(direction === 3 ? x + width : x, y);
 			if (direction === 3) batch.scale(-1, 1);

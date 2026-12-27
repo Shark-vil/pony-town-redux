@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Fixes
+- Searching for Cushion now includes pillows and blankets. A vertical cushion keeps its original stitching and fabric.
 - Preview furniture from each angle before placing it. Turn writing desks, garden benches, book cabinets and nightstands. Updated side and back views of beds, chairs, sofas and dressers.
 - Drag with a finger to build a wall or paint the floor. Put the tool away to walk, or choose Paint area to use two taps.
 - Tall walls fade when you walk behind them. Floor tools work over interactive scenery and show the tile before placement.

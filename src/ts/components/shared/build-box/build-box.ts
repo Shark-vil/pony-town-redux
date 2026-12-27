@@ -38,8 +38,7 @@ function objectCards() {
 		if (group) {
 			group.name = group.name.replace(/ \([^)]+\)$/, '');
 			group.items.push(item);
-		}
-		else cards.push({
+		} else cards.push({
 			name: item.name,
 			items: [item], colors: hasFabric(item.variant) ? fabrics : [], choice: 0, height: 0,
 		});
@@ -176,7 +175,7 @@ export class BuildBox implements OnDestroy {
 	constructor(public game: PonyTownGame) {
 		game.builder = this;
 		this.syncSelection();
-
+		window.addEventListener('mouseup', this.mouseup, true);
 	}
 	get managesMap() { return this.game.map.useOwnMap || !this.game.party || isPartyLeader(this.game); }
 	switchMap() {
@@ -213,7 +212,8 @@ export class BuildBox implements OnDestroy {
 		const group = this.categories.find(c => c.name === category);
 		const cards = this.tab === 'Floors' ? this.floors : this.tab === 'Walls' ? this.walls : this.objects;
 		this.items = cards.filter(c => (!group || group.test.test(c.name)) &&
-			(c.name.toLowerCase().includes(query) || c.items.some(i => i.name.toLowerCase().includes(query))));
+			(c.name.toLowerCase().includes(query) || c.items.some(i => i.name.toLowerCase().includes(query)) ||
+				(query === 'cushion' && /pillow/i.test(c.name))));
 		if (this.strip) this.strip.nativeElement.scrollLeft = 0;
 	}
 	scroll(event: WheelEvent) {
@@ -408,9 +408,8 @@ export class BuildBox implements OnDestroy {
 		this.game.wallStart = undefined;
 		this.game.floorStart = undefined;
 	}
-	@HostListener('document:mouseup', ['$event'])
-	mouseup(event: MouseEvent) {
-		if (event.target !== document.getElementById('canvas')) this.cancelStroke();
+	private mouseup = (event: MouseEvent) => {
+		if (event.button === 0 && event.target !== document.getElementById('canvas')) this.cancelStroke();
 	}
 	@HostListener('mousedown', ['$event'])
 	keepFocus(event: MouseEvent) {
@@ -455,6 +454,7 @@ export class BuildBox implements OnDestroy {
 		event.stopPropagation();
 	}
 	ngOnDestroy() {
+		window.removeEventListener('mouseup', this.mouseup, true);
 		this.game.builder = undefined;
 		this.game.resetBuildMode();
 	}
