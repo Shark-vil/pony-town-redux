@@ -2,26 +2,84 @@
 	position: fixed;
 	right: 6px;
 	top: 46px;
-	width: min(260px, 44vw, calc(100vh - 110px));
-	// Leave room beside or above the default 500 x 310 chat log and its tabs.
-	max-width: max(120px, calc(100vw - 520px), calc(100vh - 445px));
-	border: 3px solid rgba(0, 0, 0, .55);
+	z-index: 4;
+	width: min(230px, 55vw, calc(100vh - 125px));
+	background: rgba(0, 0, 0, .35);
+	border: 2px solid rgba(0, 0, 0, .55);
 	border-radius: 4px;
-	pointer-events: none;
 
 	canvas {
 		display: block;
 		width: 100%;
+		aspect-ratio: 1;
+		height: auto;
+	}
+
+	&.full {
+		inset: 0;
+		width: auto;
+		background: rgba(0, 0, 0, .75);
+
+		canvas {
+			width: 100%;
+			height: calc(100% - 80px);
+		}
+
+		.tools { top: auto; bottom: 4px; }
 	}
 }
 
-.marker {
+.tools, .legend {
 	position: absolute;
-	width: 12px;
-	height: 12px;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	border: 2px solid #211c18;
-	background: #ffcf48;
-	box-shadow: 0 0 0 1px white;
+	right: 0;
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	color: white;
+	background: rgba(25, 21, 19, .92);
+	border-radius: 4px;
+}
+
+.tools {
+	top: 100%;
+	width: 216px;
+
+	button { font-size: 18px; }
+	button:disabled { opacity: .45; }
+}
+
+button:focus-visible { outline: 2px solid white; }
+
+.legend {
+	left: 0;
+	bottom: 42px;
+	font-size: 13px;
+	gap: 0 12px;
+
+	i {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		margin-right: 4px;
+	}
+}
+
+.options {
+	position: fixed;
+	top: 48px;
+	right: 8px;
+	width: min(275px, 94vw);
+	max-height: calc(100vh - 100px);
+	overflow: auto;
+	padding: 12px;
+	border-radius: 4px;
+	background: #292421;
+	color: white;
+
+	label {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
 }

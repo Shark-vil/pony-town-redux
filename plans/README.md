@@ -28,6 +28,8 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Maps and navigation
 
+- [ ] **P1** [M06 · Expand the minimap and add landmark navigation](tasks/M06-map-controls.md)
+
 - [ ] **P1** [M01 · Load a saved house when its instance is created](tasks/M01-house-autoload.md)
 - [ ] **P1** [M02 · Manage multiple named map saves](tasks/M02-map-slots.md)
 - [x] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md) · [`7c17b1f`](https://github.com/Shark-vil/pony-town-redux/commit/7c17b1f0ab7731a06c3fa3d338ea75e075e2b50b)
