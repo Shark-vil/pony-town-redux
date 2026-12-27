@@ -6,7 +6,7 @@ import {
 	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
-import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE } from '../common/constants';
+import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
 import { toInt, formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
 import { banMessage } from '../common/adminUtils';
 import * as entities from '../common/entities';
@@ -32,7 +32,7 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, isTileLocked, ownsMapInstance } from './serverMap';
+import { findEntities, isTileLocked, ownsMapInstance, refreshBuilding } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -268,6 +268,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				} else if (action === Action.RedoBuild && history.cursor < history.edits.length) {
 					history.edits[history.cursor++](true);
 				}
+				refreshBuilding(this.map);
 				break;
 			}
 			case Action.KeepAlive:
@@ -407,18 +408,7 @@ export class ServerActions implements IServerActions, SocketServer {
 						return;
 				}
 
-				let totalEditableEntities = 0;
-
-				// TODO: optimize
-				for (const region of this.map.regions) {
-					for (const entity of region.entities) {
-						if (hasFlag(entity.state, EntityState.Editable)) {
-							totalEditableEntities++;
-						}
-					}
-				}
-
-				if (!source && totalEditableEntities >= this.map.editableEntityLimit) {
+				if (!source && (!map.state.building || map.state.building.objects >= map.editableEntityLimit)) {
 					return saySystem(this.client, `Object limit reached`);
 				}
 
@@ -653,6 +643,8 @@ export class ServerActions implements IServerActions, SocketServer {
 	}
 	@Method({ binary: [] })
 	loaded() {
+		// Edits can land between the initial snapshot and the first region subscription.
+		if (this.client.loading && this.map.state.building) this.client.mapUpdate(this.map.state);
 		this.client.loading = false;
 		if (this.debug) this.debug.ready();
 	}
@@ -725,6 +717,7 @@ export class ServerActions implements IServerActions, SocketServer {
 		history.edits.push(edit);
 		if (history.edits.length > 50) history.edits.shift();
 		history.cursor = history.edits.length;
+		refreshBuilding(this.map);
 	}
 	private isHouseLocked() {
 		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
@@ -754,7 +747,7 @@ export class ServerActions implements IServerActions, SocketServer {
 			const walls = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
 			if (!walls) return;
 			const before = walls.hasWall(x, y, type);
-			if (!before && walls.count >= 500) return saySystem(this.client, 'Wall limit reached');
+			if (!before && walls.count >= BUILD_WALL_LIMIT) return saySystem(this.client, 'Wall limit reached');
 			world.toggleWall(map, x, y, type);
 			if (walls.hasWall(x, y, type) !== before)
 				this.recordBuild(() => world.toggleWall(map, x, y, type));

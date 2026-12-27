@@ -7,7 +7,7 @@ import { World, goToMap } from '../world';
 import {
 	addSpawnPointIndicators, generateTileIndicesAndColliders, removePonies, worldForTemplates, createBunny
 } from '../mapUtils';
-import { lockTiles, createServerMap, copyMapTiles, deserializeMap } from '../serverMap';
+import { lockTiles, createServerMap, copyMapTiles, deserializeMap, refreshBuilding } from '../serverMap';
 import { TileType, MapType, Season, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import { createAddLight, createSignWithText, createWoodenFenceMaker, createBoxOfLanterns } from '../controllerUtils';
@@ -375,6 +375,7 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 		generateTileIndicesAndColliders(map);
 	}
 
+	refreshBuilding(map);
 	return map;
 }
 

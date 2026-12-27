@@ -8,6 +8,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Added live object and wall counts to the building panel on private houses and islands.
 - Added the ability to change chat type by holding the chat tag or clicking it (LMB)
 - Added typing indicator
 - Added support for up to three chat bubbles

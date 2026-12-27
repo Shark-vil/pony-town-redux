@@ -543,7 +543,7 @@ export function createCommands(world: World): Command[] {
 
 			client.lastMapLoadOrSave = Date.now();
 
-			restoreToolbox(world, client.map);
+			if (!restoreToolbox(world, client.map)) return saySystem(client, 'Object limit reached');
 
 			saySystem(client, 'Toolbox restored');
 			client.reporter.systemLog(`Toolbox restored`);

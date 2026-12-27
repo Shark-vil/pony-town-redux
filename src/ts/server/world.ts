@@ -1,7 +1,7 @@
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact } from 'lodash';
 import {
-	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, counterNow,
+	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, counterNow, EntityState,
 } from '../common/interfaces';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
 import { HOUR_LENGTH, DAY_LENGTH } from '../common/timeUtils';
@@ -12,7 +12,7 @@ import {
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';
-import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance } from './serverMap';
+import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding } from './serverMap';
 import { hasRole, isMod } from '../common/accountUtils';
 import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
@@ -288,6 +288,10 @@ export class World {
 
 		if (map) {
 			this.removeEntity(entity, map);
+			if (entity.state & EntityState.Editable) {
+				map.buildHistory = undefined;
+				refreshBuilding(map);
+			}
 		} else {
 			DEVELOPMENT && logger.error(`Missing map for entity`);
 		}

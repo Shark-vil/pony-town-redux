@@ -13,7 +13,7 @@ import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion
 import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serverInterfaces';
 import { getTileColor } from '../common/colors';
 import { World } from './world';
-import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
+import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight, BUILD_WALL_LIMIT } from '../common/constants';
 import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
@@ -352,6 +352,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 			controller.deserialize(data.width, data.height, data.walls);
 		}
 	}
+	refreshBuilding(map);
 }
 
 export async function loadMapFromFile(world: World, map: ServerMap, fileName: string, options: MapLoadOptions) {
@@ -493,11 +494,31 @@ export function findEntitiesInBounds(map: ServerMap, bounds: Rect) {
 	return result;
 }
 
+export function refreshBuilding(map: ServerMap) {
+	if (!hasFlag(map.flags, MapFlags.EditableEntities)) return;
+	let objects = 0;
+	for (const region of map.regions) {
+		for (const entity of region.entities) {
+			if (hasFlag(entity.state, EntityState.Editable)) objects++;
+		}
+	}
+	const controller = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
+	const walls = controller ? controller.count : 0;
+	const current = map.state.building;
+	const objectLimit = map.editableEntityLimit;
+	if (!current || current.objects !== objects || current.walls !== walls || current.objectLimit !== objectLimit) {
+		updateMapState(map, { building: { objects, objectLimit, walls, wallLimit: BUILD_WALL_LIMIT } });
+	}
+}
+
 export function updateMapState(map: ServerMap, update: Partial<MapState>) {
 	Object.assign(map.state, update);
 
+	const sent = new Set<IClient>();
 	for (const region of map.regions) {
 		for (const client of region.clients) {
+			if (sent.has(client)) continue;
+			sent.add(client);
 			client.mapUpdate(map.state);
 		}
 	}

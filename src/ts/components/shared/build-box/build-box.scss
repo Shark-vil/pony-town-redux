@@ -76,6 +76,14 @@
 	.close-panel { margin-left: auto; }
 	.settings { flex-wrap: wrap; padding: 8px 0; }
 	.hint, p { margin: 5px 3px 0; color: #f1dccb; }
+	.usage {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		margin: 4px 3px 0;
+		font-variant-numeric: tabular-nums;
+		.full { color: #ffb68c; font-weight: bold; }
+	}
 
 	.items {
 		display: grid;

@@ -944,6 +944,7 @@ export interface WorldState {
 
 export interface MapState {
 	weather: Weather;
+	building?: { objects: number; objectLimit: number; walls: number; wallLimit: number; };
 }
 
 export const defaultMapState: MapState = {

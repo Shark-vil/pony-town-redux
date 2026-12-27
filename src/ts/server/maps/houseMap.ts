@@ -4,7 +4,7 @@ import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
 import { World, goToMap } from '../world';
 import { addSpawnPointIndicators } from '../mapUtils';
 import { TileType, MapType, MapFlags, EntityState } from '../../common/interfaces';
-import { createServerMap, setTile, MapData, saveMap } from '../serverMap';
+import { createServerMap, setTile, MapData, saveMap, refreshBuilding } from '../serverMap';
 import { WallController } from '../controllers';
 import { resetRegionUpdates } from '../serverRegion';
 import { getTile } from '../../common/worldMap';
@@ -151,6 +151,7 @@ export function createHouseMap(world: World, instanced: boolean, _template = fal
 		});
 	}
 
+	refreshBuilding(map);
 	return map;
 }
 
@@ -179,6 +180,8 @@ export function removeToolbox(world: World, map: ServerMap) {
 
 	if (toolbox) {
 		world.removeEntity(toolbox, map);
+		map.buildHistory = undefined;
+		refreshBuilding(map);
 	}
 }
 
@@ -186,8 +189,12 @@ export function restoreToolbox(world: World, map: ServerMap) {
 	const toolbox = findEntityByType(map, entities.toolboxFull.type);
 
 	if (!toolbox) {
+		if (map.state.building && map.state.building.objects >= map.editableEntityLimit) return false;
 		const entity = entities.toolboxFull(toolboxX, toolboxY);
 		entity.state |= EntityState.Editable;
 		world.addEntity(entity, map);
+		map.buildHistory = undefined;
+		refreshBuilding(map);
 	}
+	return true;
 }

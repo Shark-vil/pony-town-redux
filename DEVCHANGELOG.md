@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Sent map-wide building usage through map state. The server sends each change once per subscribed client.
 - Restricted building flags and editable furniture to private instances. Public test maps reject building history and terrain changes.
 
 ### Tools

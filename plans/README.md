@@ -28,6 +28,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Building
 
+- [x] **P1** [Show object and wall use across the whole map](audits/A10-island-interactions.md#follow-up-on-map-usage) · [Panel](../src/ts/components/shared/build-box/build-box.pug)
 - [x] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md) · [`73b3d59`](https://github.com/Shark-vil/pony-town-redux/commit/73b3d59e707cad4a380f7011b4b4a2ed2caefc50)
 - [x] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md) · [History](../src/ts/server/serverActions.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)

@@ -90,6 +90,7 @@ export const COMMAND_ACTION_TIME_DELAY = 1000;
 export const ENTITY_TYPE_LIMIT = 0xffff;
 
 export const HOUSE_ENTITY_LIMIT = 150;
+export const BUILD_WALL_LIMIT = 500;
 
 export const CAMERA_WIDTH_MIN = 64;
 export const CAMERA_WIDTH_MAX = 0xbff; // 3071

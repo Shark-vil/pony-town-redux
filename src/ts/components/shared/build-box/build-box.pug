@@ -44,7 +44,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 				span(*ngSwitchCase="'clone'") Select an object to copy
 				span(*ngSwitchCase="'paint'") Click a cushion, armchair, sofa or bed to cycle colors
 				span(*ngSwitchCase="'remove'") Click an object to remove it
-				span(*ngSwitchDefault) {{items.length}} objects - Hammer (F)
+				span(*ngSwitchDefault) {{items.length}} choices - Hammer (F)
 		ng-container(*ngIf="tab === 'Floors'")
 			.items
 				button.item(type="button" *ngFor="let floor of floors; let i = index" [title]="floor.name"
@@ -68,3 +68,6 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 			button(type="button" (click)="command('lockmap')") Lock editing
 			button(type="button" (click)="command('unlockmap')") Unlock editing
 			p Houses and islands have separate saves. Only the leader can load or lock a party map.
+		.usage(*ngIf="game.map.state.building as usage" role="status")
+			span([class.full]="usage.objects >= usage.objectLimit") Objects {{usage.objects}} / {{usage.objectLimit}}
+			span([class.full]="usage.walls >= usage.wallLimit") Walls {{usage.walls}} / {{usage.wallLimit}}

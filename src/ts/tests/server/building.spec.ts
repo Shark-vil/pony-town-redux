@@ -85,6 +85,58 @@ describe('Player building', () => {
 		}
 	});
 
+	it('shares whole-map usage once per client and refreshes it after history and load', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		const first = spy();
+		const second = spy();
+		const guest = mockClient({ map, mapUpdate: second });
+		client.mapUpdate = first;
+		map.regions[0].clients.push(client, guest);
+		map.regions[1].clients.push(client);
+		const empty = saveMap(map, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });
+		expect(map.state.building).deep.equal({ objects: 0, objectLimit: 600, walls: 0, wallLimit: 500 });
+		const item = { type: placeableEntities[0].type, x: 33, y: 22 };
+		client.pony.options!.hold = hammer.type;
+		serverActions.actionParam(Action.PlaceEntity, item);
+		assert.calledOnce(first);
+		assert.calledOnce(second);
+		expect(map.state.building!.objects).equal(1);
+		serverActions.actionParam(Action.PlaceEntity, { ...item, moveId: objects()[0].id, x: 34 });
+		assert.calledOnce(second);
+		client.pony.options!.hold = saw.type;
+		serverActions.changeTile(33, 22, TileType.WallH);
+		expect(map.state.building!.walls).equal(1);
+		serverActions.action(Action.UndoBuild);
+		expect(map.state.building!.walls).equal(0);
+		serverActions.action(Action.RedoBuild);
+		expect(map.state.building!.walls).equal(1);
+		loadMap(world, map, empty, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+		expect(map.state.building).include({ walls: 0, objects: 0 });
+		expect(first.callCount).equal(5);
+		expect(second.callCount).equal(5);
+	});
+
+	it('allows removal but rejects a new segment at the island wall limit', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = saw.type;
+		for (let i = 0; i < 499; i++) {
+			const x = 10 + (i % 14);
+			const y = 10 + Math.floor(i / 28);
+			world.toggleWall(map, x, y, i % 28 < 14 ? TileType.WallV : TileType.WallH);
+		}
+		const toggle = (x: number) => serverActions.changeTile(x, 22, TileType.WallH);
+		toggle(33);
+		expect(map.state.building!.walls).equal(500);
+		toggle(34);
+		expect(map.buildHistory!.edits).length(1);
+		toggle(33);
+		expect(map.state.building!.walls).equal(499);
+		toggle(34);
+		expect(map.state.building!.walls).equal(500);
+	});
+
 	it('round trips editable house objects, floor and walls through the original save format', () => {
 		const house = createHouseMap(world, true);
 		const save = () => saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });
@@ -98,6 +150,7 @@ describe('Player building', () => {
 		world.toggleWall(house, 6, 6, TileType.WallH);
 		loadMap(world, house, original, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 		expect(JSON.parse(JSON.stringify(save()))).deep.equal(original);
+		expect(house.state.building!.objects).equal(original.entities.length);
 	});
 
 	it('keeps island building separate across parties, public maps and house saves', async () => {
