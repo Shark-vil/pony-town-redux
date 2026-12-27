@@ -117,9 +117,11 @@ const changelog = cb => {
 
 		const text = readFile(path);
 		const tree = markdownTree(text);
-		return tree.children.map(c => ({
+		const releases = tree.children.flatMap(c => /^(Dev )?Changelog$/i.test(c.text) ? c.children : [c]);
+		const tokens = section => section.tokens.concat(section.children.flatMap(tokens));
+		return releases.map(c => ({
 			version: (c.text || '').trim(),
-			changes: c.tokens
+			changes: tokens(c)
 				.map(t => t.text)
 				.filter(x => x)
 				.map(x => x.replace(/^\[test\]/, '<span class="badge badge-secondary">test</span>')),
@@ -313,7 +315,7 @@ const common = gulp.series(manifest, hash, rollbar, changelog, icons, shaders, a
 const covRemap = gulp.series(coverage, remap);
 
 const watch = cb => {
-	gulp.watch(['CHANGELOG.md'], changelog);
+	gulp.watch(['CHANGELOG.md', 'DEVCHANGELOG.md'], changelog);
 	gulp.watch(['src/ts/client/icons.ts'], icons);
 	gulp.watch(['src/styles/**/*.scss'], sassTasks);
 	gulp.watch(['src/ts/graphics/shaders/*.glsl'], shaders);

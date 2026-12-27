@@ -1,5 +1,5 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
-import { ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '../../../common/changelogUtils';
+import { Component, Input, OnChanges } from '@angular/core';
+import { ChangelogRawEntry, ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '../../../common/changelogUtils';
 
 @Component({
 	selector: 'changelog-view',
@@ -7,24 +7,16 @@ import { ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '.
 	styleUrls: ['changelog-view.scss'],
 })
 export class ChangelogView implements OnChanges {
-	@Input() rawEntries: { version: string; changes: string[]; }[] = [];
-	@Input() changelogResponse: any;
+	@Input() rawEntries: ChangelogRawEntry[] = [];
 
 	seasonGroups: ChangelogSeasonGroup[] = [];
 	showAll = false;
 	revealedPrevious = 0;
 
-	ngOnChanges(changes: SimpleChanges) {
-		if (changes.rawEntries) {
-			this.seasonGroups = buildSeasonGroups(this.rawEntries);
-			this.showAll = false;
-			this.revealedPrevious = 0;
-		}
-		if (changes.changelogResponse && this.changelogResponse) {
-			this.seasonGroups = this.changelogResponse.seasons || [];
-			this.showAll = false;
-			this.revealedPrevious = 0;
-		}
+	ngOnChanges() {
+		this.seasonGroups = buildSeasonGroups(this.rawEntries);
+		this.showAll = false;
+		this.revealedPrevious = 0;
 	}
 
 	get hiddenEntries() {
@@ -69,9 +61,5 @@ export class ChangelogView implements OnChanges {
 		}
 
 		return patch.hiddenIndex < this.revealedPrevious;
-	}
-
-	getSeasonImageUrl(season: number) {
-		return `/assets/images/seasonal update previews/season${season}.png`;
 	}
 }

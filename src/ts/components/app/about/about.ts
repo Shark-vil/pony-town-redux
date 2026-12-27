@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { emojis } from '../../../client/emoji';
 import { getUrl } from '../../../client/rev';
 import { CREDITS, CONTRIBUTORS, Credit } from '../../../client/credits';
-import { isPrivilegedAccount } from '../../../common/changelogUtils';
+import { ChangelogResponse } from '../../../common/changelogUtils';
 import { SUPPORTER_REWARDS_LIST } from '../../../common/constants';
 import { discordLink, contactEmail, contactDiscord, version, shortVersion } from '../../../client/data';
 import { Model } from '../../services/model';
@@ -34,11 +34,7 @@ export class About implements OnInit {
 	readonly version = version;
 	readonly shortVersion = shortVersion;
 
-	changelogResponse: any = null;
-
-	get isPrivileged() {
-		return isPrivilegedAccount(this.model.account);
-	}
+	changelogResponse?: ChangelogResponse;
 
 	ngOnInit() {
 		// Fetch changelog from server

@@ -74,19 +74,13 @@ h1(focusTitle) About
 
 	.col-lg-5
 
-		h2 Changelog
-		-// About section with update PNG
-		.update-about
-			.image-box(style="background: url('/assets/images/update_previews/season1.png') 0% 0% / cover;")
-			.about-text
-				p Welcome to a new update!
-
+		h2#changelog Changelog
 		changelog-view(*ngIf="changelogResponse" [rawEntries]="changelogResponse.public")
 
-		hr
-
-		h2 Dev Changelog
-		changelog-view(*ngIf="changelogResponse" [rawEntries]="changelogResponse.dev")
+		ng-container(*ngIf="changelogResponse?.dev.length")
+			hr
+			h2 Dev Changelog
+			changelog-view([rawEntries]="changelogResponse.dev")
 
 .text-center.text-muted
 	.tinyface

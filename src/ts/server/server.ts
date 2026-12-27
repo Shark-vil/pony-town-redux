@@ -340,6 +340,7 @@ if (args.login) {
 	app.use('/api', ...sessionMiddlewares(), api(
 		server, settings, { version, host: config.host, debug: DEVELOPMENT, local: !!args.local }, removedDocument));
 	app.use('/api1', ...sessionMiddlewares(), api1(server, settings));
+	app.use('/api2/changelog', ...sessionMiddlewares());
 	app.use('/api2', api2(settings, liveSettings, stats));
 
 	const loginApi = createInternalLoginApi(settings, liveSettings, stats, reloadSettings, removedDocument);

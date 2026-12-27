@@ -1,4 +1,3 @@
-import { CHANGELOG_PUBLIC, CHANGELOG_DEV } from '../generated/changelog';
 import { AccountRoles, isAdmin, isDev, isMod } from './accountUtils';
 
 export interface ChangelogRawEntry {
@@ -25,7 +24,8 @@ export interface ChangelogResponse {
 	dev: ChangelogRawEntry[];
 }
 
-const VERSION_REGEX = /^\s*Season\s+(\d+)\s*[—-]\s*Patch\s+(\d+)(?:\s*\|\s*(.+))?/i;
+// Both historical Season 1 release logs spell Patch 5 as "Path 5".
+const VERSION_REGEX = /^\s*Season\s+(\d+)\s*[—-]\s*Patc?h\s+(\d+)(?:\s*\|\s*(.+))?/i;
 
 export function parseChangelogVersion(version: string): {
 	season: number;
@@ -56,15 +56,7 @@ export function parseChangelogVersion(version: string): {
 }
 
 export function isPrivilegedAccount(account?: AccountRoles | undefined): boolean {
-	return !!account && (isAdmin(account as any) || isMod(account as any) || isDev(account as any));
-}
-
-export function getServerChangelog(account?: AccountRoles | undefined): ChangelogResponse {
-	const allowDev = isPrivilegedAccount(account);
-	return {
-		public: CHANGELOG_PUBLIC,
-		dev: allowDev ? CHANGELOG_DEV : [],
-	};
+	return !!account && (isAdmin(account) || isMod(account) || isDev(account));
 }
 
 export function mergeChangelog(r: ChangelogResponse): ChangelogRawEntry[] {

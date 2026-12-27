@@ -19,36 +19,6 @@
 	padding-right: 4px;
 }
 
-.update-about {
-	flex-shrink: 0;
-	margin-bottom: 0.5rem;
-	text-align: center;
-}
-
-.image-box {
-	display: block;
-	width: 100%;
-	height: auto;
-	max-height: 42vh;
-	min-height: 0;
-	border-radius: 8px;
-	margin-bottom: 0.75rem;
-	padding: 0.35rem;
-	background: rgba(255, 255, 255, 0.03);
-	border: 1px solid rgba(255, 255, 255, 0.06);
-	object-fit: contain;
-	object-position: top center;
-}
-
-.about-text {
-	color: #9c9c9c;
-	font-size: 0.95rem;
-	p {
-		margin: 0;
-		margin-bottom: 0.5rem;
-	}
-}
-
 .changelog-section {
 	& + .changelog-section {
 		margin-top: 1rem;

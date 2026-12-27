@@ -8,8 +8,7 @@ import { version } from '../config';
 import { isServerOffline } from '../serverUtils';
 import { StatsTracker } from '../stats';
 import { MIN_ADULT_AGE } from '../../common/constants';
-import { CHANGELOG_PUBLIC, CHANGELOG_DEV } from '../../generated/changelog';
-import { isAdmin, isDev, isMod } from '../../common/accountUtils';
+import { getServerChangelog } from '../api/changelog';
 
 function isServerSafe(server: InternalGameServerState) {
 	return server.state.alert !== '18+';
@@ -75,13 +74,7 @@ export default function (settings: Settings, live: ServerLiveSettings, statsTrac
 	});
 
 	app.get('/changelog', offline(settings), (req, res) => {
-		const user = req.user as any;
-		const isPrivileged = !!user && (isAdmin(user) || isMod(user) || isDev(user));
-
-		res.json({
-			public: CHANGELOG_PUBLIC,
-			dev: isPrivileged ? CHANGELOG_DEV : [],
-		});
+		res.set('Cache-Control', 'private, no-store').json(getServerChangelog(req.user));
 	});
 
 	return app;
