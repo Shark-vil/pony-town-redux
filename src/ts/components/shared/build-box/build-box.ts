@@ -4,7 +4,7 @@ import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
-import { Action, ChatType, defaultDrawOptions, houseTiles } from '../../../common/interfaces';
+import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA } from '../../../common/interfaces';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
@@ -39,6 +39,7 @@ export class FurniturePreview {
 export class BuildBox implements OnDestroy {
 	@ViewChild('search', { static: false }) search?: ElementRef<HTMLInputElement>;
 	readonly icons = icons;
+	readonly maxArea = MAX_FLOOR_AREA;
 	readonly tabs = [
 		{ name: 'Objects', icon: icons.faHammer },
 		{ name: 'Floors', icon: icons.faDrawPolygon },
@@ -84,7 +85,6 @@ export class BuildBox implements OnDestroy {
 	}
 	toggle() {
 		this.open = !this.open;
-		this.game.resetBuildMode();
 		if (!this.open) this.filter('', 'All');
 	}
 	show(tab: string) {
@@ -120,6 +120,18 @@ export class BuildBox implements OnDestroy {
 		if (this.game.canBuild && (!warning || window.confirm(warning)))
 			this.game.send(server => server.say(0, '/' + name, ChatType.Say));
 	}
+	putAway() {
+		this.game.resetBuildMode();
+		if (this.tool) this.game.send(server => server.action(Action.PutAwayTool));
+	}
+	@HostListener('window:blur')
+	cancelFloor() {
+		this.game.floorStart = undefined;
+	}
+	@HostListener('document:mouseup', ['$event'])
+	mouseup(event: MouseEvent) {
+		if (event.target !== document.getElementById('canvas')) this.cancelFloor();
+	}
 	@HostListener('mousedown', ['$event'])
 	keepFocus(event: MouseEvent) {
 		if ((event.target as HTMLElement).closest('button')) {
@@ -133,8 +145,9 @@ export class BuildBox implements OnDestroy {
 
 		if (event.key === 'Tab') {
 			if (!event.repeat) this.toggle();
-		} else if (this.open && event.key === 'Escape') {
-			this.toggle();
+		} else if ((this.open || this.tool) && event.key === 'Escape') {
+			if (this.open) this.toggle();
+			this.putAway();
 		} else if (this.open && this.search && event.key === 'Enter') {
 			this.search.nativeElement.focus();
 		} else {

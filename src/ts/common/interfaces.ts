@@ -979,6 +979,7 @@ export const tileTypeNames = [
 	'stone', 'stone-2', 'elevated-dirt',
 ];
 
+export const MAX_FLOOR_AREA = 144;
 export const houseTiles = [
 	{ type: TileType.Dirt, name: 'Dirt' },
 	{ type: TileType.Wood, name: 'Wood' },
@@ -1159,6 +1160,8 @@ export const enum Action {
 	SwitchToSaw,
 	UndoBuild,
 	RedoBuild,
+	PaintFloor,
+	PutAwayTool,
 }
 
 export const enum InfoFlags {

@@ -5,7 +5,7 @@ import {
 	EntityState, Pony, Notification, TileType, Action, IServerActions, Season, WorldState, Holiday,
 	TileSets, ChatMessage, PartyInfo, Entity, DrawOptions, Engine, defaultDrawOptions, PonyStateFlags,
 	DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType, AccountSettings, Matrix4,
-	FakeEntity, SelectFlags, WorldMap, MapType, MapFlags, EntityFlags, houseTiles, isValidTile, GraphicsQuality,
+	FakeEntity, SelectFlags, WorldMap, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, GraphicsQuality,
 	Iris, Eye, Muzzle, ExpressionExtra, Expression
 } from '../common/interfaces';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
@@ -269,6 +269,8 @@ export class PonyTownGame implements Game {
 	placeTile = 0;
 	buildMode: 'place' | 'move' | 'clone' | 'paint' = 'place';
 	moveId?: number;
+	floorArea = false;
+	floorStart?: { x: number; y: number; };
 	constructor(
 		public audio: Audio,
 		private storage: StorageService,
@@ -1017,6 +1019,13 @@ export class PonyTownGame implements Game {
 			}
 
 			this.hover = hover;
+			if (this.floorStart) {
+				if (player.hold !== changeTileTool.type) {
+					this.floorStart = undefined;
+				} else if (!input.usingTouch && !input.isPressed(Key.MOUSE_BUTTON1)) {
+					this.finishFloor();
+				}
+			}
 
 			if (this.fullyLoaded) {
 				if (BETA && this.editor.draggingEntities) {
@@ -1085,7 +1094,13 @@ export class PonyTownGame implements Game {
 					} else if (player.hold === changeTileTool.type && hasFlag(this.map.flags, MapFlags.EditableTiles)) {
 						const x = hover.x | 0;
 						const y = hover.y | 0;
-						server.changeTile(x, y, houseTiles[this.placeTile].type);
+						if (!this.floorArea) {
+							server.changeTile(x, y, houseTiles[this.placeTile].type);
+						} else if (this.floorStart) {
+							this.finishFloor();
+						} else {
+							this.floorStart = { x, y };
+						}
 					} else if (player.hold === toggleWallsTool.type && hasFlag(this.map.flags, MapFlags.EditableWalls)) {
 						toggleWall(this, hover);
 					} else if (holdingRemoveTool && this.highlightEntity && editableMap) {
@@ -1588,6 +1603,17 @@ export class PonyTownGame implements Game {
 		gl.uniformMatrix4fv(spriteShaderWithColor.uniforms.transform, false, this.fboMatrix);
 		gl.uniform4fv(spriteShaderWithColor.uniforms.lighting, white);
 
+		if (this.floorStart) {
+			const { x, y, w, h } = this.floorSelection(this.floorStart);
+			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
+				normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
+			bindTexture(gl, 0, normalSpriteSheet.texture);
+			spriteBatch.begin();
+			spriteBatch.drawRect(w * h > MAX_FLOOR_AREA ? 0xff555588 : 0xffffff66,
+				toScreenX(x) - this.camera.x, toScreenY(y) - this.camera.actualY, w * tileWidth, h * tileHeight);
+			spriteBatch.end();
+		}
+
 		if (BETA && this.debug.showRegions && this.player) {
 			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
 				normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
@@ -1840,7 +1866,22 @@ export class PonyTownGame implements Game {
 	get canBuild() {
 		return this.loaded && !!this.player && hasFlag(this.map.flags, MapFlags.EditableEntities);
 	}
+	private floorSelection(start: { x: number; y: number; }) {
+		const x = this.hover.x < 0 ? start.x : Math.floor(this.hover.x);
+		const y = this.hover.y < 0 ? start.y : Math.floor(this.hover.y);
+		return {
+			x: Math.min(start.x, x), y: Math.min(start.y, y),
+			w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, type: houseTiles[this.placeTile].type,
+		};
+	}
+	private finishFloor() {
+		const area = this.floorSelection(this.floorStart!);
+		this.floorStart = undefined;
+		this.send(server => server.actionParam(Action.PaintFloor, area));
+	}
 	resetBuildMode() {
+		this.floorArea = false;
+		this.floorStart = undefined;
 		this.moveId = undefined;
 		this.buildMode = 'place';
 	}

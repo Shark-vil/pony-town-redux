@@ -71,10 +71,13 @@ h1(focusTitle) Help
 					or #[kbd-key.gamepad.gamepad-stick(title="Gamepad right stick") R#[.t]#[.l]#[.r]#[.b]]
 					or #[code /turn] command
 				li.
-					#[b build furniture] - in a house, open the hammer menu or press #[kbd-key(title="Tab key") Tab].
+					#[b build furniture] - in a house or on a private island, open the hammer menu or press #[kbd-key(title="Tab key") Tab].
 					Press #[kbd-key(title="Enter key") enter] to search. Choose an item to equip the hammer,
 					then click or tap the floor to place it.
-					Press #[kbd-key(title="Escape key") esc] to close the menu without selecting.
+					Use F for the hammer, G to remove, V to move, Q for floors and T for walls.
+					Click Clone to sample an object or Change color to cycle supported fabrics.
+					For Paint area, drag a rectangle or tap two corners. Press Z to undo or Y to redo.
+					Press #[kbd-key(title="Escape key") esc] to cancel and put the tool away.
 				li.
 					#[b edit character] - press #[kbd-key(title="J key") J] or choose Edit Character in Settings.
 				li.
@@ -170,10 +173,11 @@ h1(focusTitle) Help
 					<code>/sneeze</code> <code>/achoo</code>
 					<code>/excite</code> <code>/tada</code>
 				li
-					strong House saving
+					strong House and island saving
 					ul
-						li <code>/savehouse</code> - saves current house setup (single save state for entire account)
-						li <code>/loadhouse</code> - loads saved house setup (need to be alone in the house or a party leader)
+						li <code>/savemap</code> or <code>/savehouse</code> - overwrite your account's save for this map. The house and island have separate saves.
+						li <code>/loadmap</code> or <code>/loadhouse</code> - replace the current layout with your save. Only the leader can load in a party. Wait five seconds between saves and loads.
+						li <code>/lockmap</code> and <code>/unlockmap</code> - allow only the leader or all party members to build on this map.
 						li <code>/resethouse</code> - resets house setup to original state (need to be alone in the house or a party leader)
 						li <code>/lockhouse</code> - prevents other people from changing the house (need to be alone in the house or a party leader)
 						li <code>/unlockhouse</code> - enables editing by other people (need to be alone in the house or a party leader)

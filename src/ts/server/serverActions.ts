@@ -2,7 +2,7 @@ import { Socket, Method, SocketServer, Bin, getMethods } from 'ag-sockets';
 import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
-	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles,
+	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
 	typingIndicatorMessage, MessageType
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
@@ -18,7 +18,7 @@ import { World, findClientByAccountId, findAllOnlineFriends } from './world';
 import { HidingService } from './services/hiding';
 import {
 	createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
-	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem
+	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem, unholdItem
 } from './playerUtils';
 import { allEntities } from './api/account';
 import { CounterService } from './services/counter';
@@ -245,6 +245,11 @@ export class ServerActions implements IServerActions, SocketServer {
 		this.updateLastAction();
 
 		switch (action) {
+			case Action.PutAwayTool:
+				if (!this.client.isSwitchingMap && hasFlag(this.map.flags, MapFlags.EditableEntities) &&
+					[entities.hammer, entities.shovel, entities.saw, entities.broom].some(t => t.type === this.pony.options!.hold))
+					unholdItem(this.pony);
+				break;
 			case Action.SwitchToBroom:
 			case Action.SwitchToSaw:
 				if (!this.client.isSwitchingMap && hasFlag(this.map.flags, MapFlags.EditableEntities))
@@ -348,6 +353,9 @@ export class ServerActions implements IServerActions, SocketServer {
 				}
 				break;
 			}
+			case Action.PaintFloor:
+				if (param) this.paintFloor(param.x, param.y, param.w, param.h, param.type);
+				break;
 			case Action.RemoveEntity: {
 				validateNumber(param, 'param');
 				this.updateLastAction();
@@ -669,6 +677,31 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		this.moveFunc(this.client, Date.now(), a, b, c, d, e, this.getSettings());
 	}
+	private paintFloor(x: number, y: number, w: number, h: number, type: TileType) {
+		const { map, world } = this;
+		const area = map.editableArea;
+		if (!hasFlag(map.flags, MapFlags.EditableTiles) || this.pony.options!.hold !== entities.shovel.type ||
+			this.isHouseLocked() || map.tilesLocked || !houseTiles.some(t => t.type === type) ||
+			![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
+			x < 0 || y < 0 || x + w > map.width || y + h > map.height ||
+			(area && (x < area.x || y < Math.floor(area.y) || x + w > area.x + area.w || y + h > area.y + area.h)))
+			return saySystem(this.client, 'Cannot paint this area');
+
+		const changes: { x: number; y: number; before: TileType; }[] = [];
+		for (let j = y; j < y + h; j++) {
+			for (let i = x; i < x + w; i++) {
+				if (isTileLocked(map, i, j)) return saySystem(this.client, 'Cannot paint this area');
+				const before = getTile(map, i, j);
+				if (before !== type) changes.push({ x: i, y: j, before });
+			}
+		}
+		if (!changes.length) return;
+		const paint = (forward: boolean) => {
+			for (const tile of changes) world.setTile(map, tile.x, tile.y, forward ? type : tile.before);
+		};
+		paint(true);
+		this.recordBuild(paint);
+	}
 	private editableEntity(id: number) {
 		if (!Number.isInteger(id) || !hasFlag(this.map.flags, MapFlags.EditableEntities)) return;
 		const entity = this.world.getEntityById(id);
@@ -722,16 +755,7 @@ export class ServerActions implements IServerActions, SocketServer {
 		} else if (BETA && this.client.isMod && wallTile) {
 			this.world.toggleWall(this.map, x, y, type);
 		} else if (hasFlag(this.map.flags, MapFlags.EditableTiles) && this.pony.options!.hold === entities.shovel.type) {
-			if (!houseTiles.some(t => t.type === type))
-				return;
-
-			if (this.isHouseLocked())
-				return saySystem(this.client, `House is locked`);
-
-			const before = getTile(map, x, y);
-			world.setTile(map, x, y, type);
-			if (getTile(map, x, y) !== before)
-				this.recordBuild(forward => world.setTile(map, x, y, forward ? type : before));
+			this.paintFloor(x, y, 1, 1, type);
 		} else if (map.id === 'island') {
 			return;
 		} else if (BETA && this.client.isMod && isValidModTile(type)) {

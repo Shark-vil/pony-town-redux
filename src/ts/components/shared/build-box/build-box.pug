@@ -2,7 +2,7 @@ button.game-button(type="button" title="Build (Tab)" aria-keyshortcuts="Tab" [at
 	(mousedown)="$event.preventDefault()" (click)="toggle()")
 	fa-icon([icon]="icons.faHammer" [fixedWidth]="true")
 	span.tool(*ngIf="tool && !open") {{tool}}
-section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (keydown.escape)="toggle()")
+section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (keydown.escape)="toggle(); putAway()")
 	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()")
 		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
 			[attr.aria-pressed]="tab === entry.name" (click)="show(entry.name)")
@@ -26,7 +26,9 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 			input(*ngIf="tab === 'Objects'" #search type="search" placeholder="Search furniture (Enter)" aria-label="Search furniture"
 				autocomplete="off" [value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
 				(keydown.escape)="search.blur()" (keydown.enter)="search.blur()")
-			button.close-panel(type="button" title="Close (Esc)" (click)="toggle()")
+			button(type="button" title="Put away tool" (click)="putAway()")
+				fa-icon([icon]="icons.faBan")
+			button.close-panel(type="button" title="Close (Tab)" (click)="toggle()")
 				fa-icon([icon]="icons.faTimes")
 		ng-container(*ngIf="tab === 'Objects'")
 			.categories
@@ -49,7 +51,11 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 					[attr.aria-pressed]="game.placeTile === i" (click)="game.placeTile = i; show('Floors')")
 					.swatch([style.background-color]="floor.color")
 					span {{floor.name}}
-			.hint Shovel (Q) - Click a tile to change its floor
+			.hint
+				button(type="button" title="Paint area" [attr.aria-pressed]="game.floorArea"
+					(click)="game.floorArea = !game.floorArea; game.floorStart = undefined") Paint area
+				span.ml-2(*ngIf="game.floorArea") Drag or tap two corners (max {{maxArea}} tiles). Esc cancels.
+				span.ml-2(*ngIf="!game.floorArea") Shovel (Q) - Click a tile to change its floor
 		ng-container(*ngIf="tab === 'Walls'")
 			.items
 				button.item(type="button" title="Wooden wall" (click)="show('Walls')" [attr.aria-pressed]="tool === 'wall'")

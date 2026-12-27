@@ -21,14 +21,19 @@ describe('Player building', () => {
 	let serverActions: ServerActions;
 	const objects = () => flatMap(client.map.regions, r => r.entities).filter(e => e.state & EntityState.Editable);
 
+	function actionsFor(builder: IClient) {
+		const unused = {} as any;
+		return new ServerActions(builder, world, unused, unused, unused, () => ({}), unused, unused,
+			unused, unused, unused, unused, unused, unused, unused);
+	}
+
 	beforeEach(() => {
 		client = mockClient();
 		const unused = {} as any;
 		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		world.maps.push(createServerMap('', 0, 1, 1));
-		serverActions = new ServerActions(client, world, unused, unused, unused, () => ({}), unused, unused,
-			unused, unused, unused, unused, unused, unused, unused);
+		serverActions = actionsFor(client);
 	});
 
 	it('round trips editable house objects, floor and walls through the original save format', () => {
@@ -95,6 +100,54 @@ describe('Player building', () => {
 		} finally {
 			update.restore();
 		}
+	});
+
+	it('paints an island building area atomically and undoes it as one edit', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		const paint = (x: number, w: number) => serverActions.actionParam(Action.PaintFloor,
+			{ x, y: 21, w, h: 2, type: TileType.Wood });
+		const set = spy(world, 'setTile');
+		paint(33, 2);
+		client.pony.options!.hold = shovel.type;
+		paint(23, 3); // Includes a locked tile at the house.
+		paint(38, 2);
+		paint(33, 0.5);
+		assert.notCalled(set);
+		const before = getTile(map, 34, 22);
+		paint(33, 2);
+		expect(getTile(map, 34, 22)).equal(TileType.Wood);
+		serverActions.action(Action.UndoBuild);
+		expect(getTile(map, 34, 22)).equal(before);
+		serverActions.action(Action.RedoBuild);
+		expect(getTile(map, 33, 21)).equal(TileType.Wood);
+	});
+
+	it('rejects stale island building moves, locked edits and undo across builders', () => {
+		const map = client.map = createIslandMap(world, true);
+		const partner = mockClient({ map });
+		map.instance = 'shared';
+		client.party = partner.party = { id: map.instance, leader: client } as any;
+		const guest = actionsFor(partner);
+		client.pony.options!.hold = partner.pony.options!.hold = hammer.type;
+		map.editableEntityLimit = 1;
+		const item = { type: placeableEntities[0].type, x: 33, y: 22 };
+		serverActions.actionParam(Action.PlaceEntity, item);
+		const moveId = objects()[0].id;
+		guest.actionParam(Action.PlaceEntity, { ...item, moveId, x: 27 });
+		expect(objects()[0]).include(item);
+		map.editingLocked = true;
+		guest.actionParam(Action.PlaceEntity, { ...item, moveId, x: 34 });
+		expect(objects()[0]).include(item);
+		map.editingLocked = false;
+		guest.actionParam(Action.PlaceEntity, { ...item, moveId, x: 34 });
+		serverActions.action(Action.UndoBuild);
+		serverActions.actionParam(Action.PlaceEntity, { ...item, moveId, x: 35 });
+		expect(objects()).length(1);
+		expect(objects()[0].x).equal(34);
+		map.editingLocked = true;
+		guest.action(Action.UndoBuild);
+		expect(objects()[0].x).equal(34);
 	});
 
 	it('tracks building history for moves, colors, removals, walls and floors', () => {
