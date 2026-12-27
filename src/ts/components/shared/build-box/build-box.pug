@@ -5,7 +5,8 @@ button.game-button(type="button" title="Build (Tab)" aria-label="Toggle building
 button.game-button.maps(type="button" title="Manage maps" aria-label="Manage maps" (click)="openMaps()")
 	fa-icon([icon]="icons.faFolderOpen" [fixedWidth]="true")
 .saved-backdrop(*ngIf="open && slotMap === game.map" aria-hidden="true")
-section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [class.managing]="slotMap === game.map")
+section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && tab !== 'Settings' && slotMap !== game.map" [class.managing]="slotMap === game.map"
+	(keydown.enter)="$event.target.tagName !== 'BUTTON' || $event.stopPropagation()" (keydown.space)="$event.target.tagName !== 'BUTTON' || $event.stopPropagation()")
 	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()" *ngIf="slotMap !== game.map")
 		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
 			[attr.aria-pressed]="tab === entry.name" (click)="show(entry.name)")
@@ -36,8 +37,9 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 				fa-icon([icon]="icons.faSync")
 			button(type="button" title="Remove walls" [attr.aria-pressed]="tool === 'remove-wall'" (click)="removeWall()")
 				fa-icon([icon]="icons.faEraser")
-			button(type="button" title="Toggle compact mode" [attr.aria-pressed]="compact" (click)="compact = !compact; popup = undefined")
-				fa-icon([icon]="icons.faCompressArrowsAlt")
+			button(*ngIf="tab !== 'Settings'" type="button" aria-label="Compact catalog" [attr.aria-pressed]="compact"
+				[title]="compact ? 'Restore full catalog' : 'Compact catalog'" (click)="compact = !compact; popup = undefined")
+				fa-icon([icon]="compact ? icons.faChevronUp : icons.faChevronDown")
 			input(#search type="search" placeholder="Search" aria-label="Search building items" autocomplete="off"
 				[value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
 				(keydown.escape)="filter(''); search.blur()" (keydown.enter)="search.blur()")
@@ -67,7 +69,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 								span.wall-icon(*ngIf="opt.key === 'height'" [class.short]="card.height === 1" [class.auto]="!card.height" aria-hidden="true")
 								fa-icon(*ngIf="opt.key !== 'height'" [icon]="opt.icon")
 					button.dense-options(type="button" *ngIf="compact && (card.wall !== undefined || card.colors.length || card.items.length > 1 || card.items[0]?.seasonal || has(card, 'rotation'))"
-						title="Options" [attr.aria-label]="card.name + ' Options'" (click)="expand(card, '', $event.currentTarget)")
+						title="Options" [attr.aria-label]="card.name + ' Options'" [attr.aria-expanded]="popup === card" (click)="expand(card, '', $event.currentTarget)")
 						fa-icon([icon]="icons.faCog")
 				p(*ngIf="!items.length" role="status") No matching items
 		.hint(role="status" [ngSwitch]="tool" *ngIf="tab !== 'Settings'")
@@ -120,7 +122,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('lockmap')") Lock editing
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('unlockmap')") Unlock editing
 	.picker(*ngIf="popup as card" [class.wall-options]="card.wall !== undefined" [class.small-palette]="card.wall !== undefined && card.colors.length <= 14"
-		[style.left.px]="pickerX" [style.bottom.px]="pickerBottom" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
+		[style.left.px]="pickerX" [style.bottom.px]="pickerBottom" [style.max-height.px]="pickerMaxHeight" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
 		header
 			b(*ngIf="card.wall === undefined") {{card.name}}
 			.choices.heights(*ngIf="has(card, 'height')")

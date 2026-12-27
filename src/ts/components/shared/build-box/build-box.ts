@@ -164,6 +164,7 @@ export class BuildBox implements OnDestroy {
 	option = '';
 	pickerX?: number;
 	pickerBottom?: number;
+	pickerMaxHeight?: number;
 	slotMap?: WorldMap;
 	slotNames: string[] = [];
 	readonly slotLevels = Array.from({ length: mapSlotCounts[4] }, (_, index) => mapSlotCounts.findIndex(n => index < n));
@@ -233,13 +234,18 @@ export class BuildBox implements OnDestroy {
 	expand(card: Card, key: string, source: HTMLElement) {
 		this.popup = this.popup === card && this.option === key ? undefined : card;
 		this.option = key;
-		this.pickerX = this.pickerBottom = undefined;
-		if (card.wall !== undefined && window.innerWidth > 820 && window.innerHeight > 520) {
+		this.resetPickerPosition();
+		if ((this.compact || card.wall !== undefined) && window.innerWidth > 820 && window.innerHeight > 520) {
 			const rect = source.closest('.card-wrap')!.getBoundingClientRect();
-			const half = card.colors.length > 14 ? 255 : 154;
+			const half = card.wall !== undefined && card.colors.length <= 14 ? 154 : 255;
 			this.pickerX = Math.max(half + 8, Math.min(window.innerWidth - half - 8, rect.right - 16));
 			this.pickerBottom = window.innerHeight - rect.top;
+			if (this.compact) this.pickerMaxHeight = rect.top - 8;
 		}
+	}
+	@HostListener('window:resize')
+	resetPickerPosition() {
+		this.pickerX = this.pickerBottom = this.pickerMaxHeight = undefined;
 	}
 	@HostListener('document:pointerdown', ['$event'])
 	dismissPicker(event: PointerEvent) {
