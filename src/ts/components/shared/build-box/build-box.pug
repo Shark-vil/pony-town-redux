@@ -52,7 +52,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 				fa-icon([icon]="icons.faTimes")
 		.strip(#strip *ngIf="tab !== 'Settings'" (wheel)="scroll($event)" [class.categories]="root")
 			ng-container(*ngIf="root")
-				button.item(type="button" *ngFor="let group of categories" [title]="group.name" (click)="filter('', group.name)")
+				button.item(type="button" *ngFor="let group of categories" [title]="group.name" [attr.aria-label]="group.name" (click)="filter('', group.name)")
 					canvas.pixelart([furniturePreview]="group.type" [mapSeason]="game.season" aria-hidden="true")
 					span {{group.name}}
 			ng-container(*ngIf="!root")
