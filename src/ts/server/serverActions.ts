@@ -18,7 +18,7 @@ import { World, findClientByAccountId, findAllOnlineFriends } from './world';
 import { HidingService } from './services/hiding';
 import {
 	createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
-	updateEntityPlayerState, holdToy
+	updateEntityPlayerState, holdToy, getCollectedToysList
 } from './playerUtils';
 import { allEntities } from './api/account';
 import { CounterService } from './services/counter';
@@ -398,8 +398,7 @@ export class ServerActions implements IServerActions, SocketServer {
 			case Action.DropToy: {
 				validateNumber(param, 'param');
 				this.updateLastAction();
-				const toy = param | 0;
-				holdToy(this.pony, toy);
+				if (getCollectedToysList(this.client).includes(param)) holdToy(this.pony, param);
 				break;
 			}
 			default:

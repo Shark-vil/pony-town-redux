@@ -318,6 +318,15 @@ describe('ServerActions', () => {
 	});
 
 	describe('actionParam()', () => {
+		it('equips only the requested unlocked toy, including the high bit', () => {
+			client.account.state = { toys: 1 << 31 };
+			client.pony.options = {};
+			for (const id of [0, 1, 32.5, 64]) serverActions.actionParam(Action.DropToy, id);
+			expect(client.pony.options.toy).undefined;
+			serverActions.actionParam(Action.DropToy, 32);
+			expect(client.pony.options.toy).equal(32);
+		});
+
 		it('places the selected furniture only with a hammer in the editable area', () => {
 			const add = stub(world, 'addEntity');
 			const item = { x: 2, y: 3, type: placeableEntities[3].type };
