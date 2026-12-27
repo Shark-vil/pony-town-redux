@@ -7,7 +7,9 @@ import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
-import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags } from '../../common/interfaces';
+import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, TileType } from '../../common/interfaces';
+import { PONY_TYPE } from '../../common/constants';
+import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../common/adminInterfaces';
 import { createServerMap } from '../../server/serverMap';
@@ -67,6 +69,27 @@ describe('World', () => {
 			world.joinClientToWorld(client);
 
 			assert.calledWith(mapState, { type: 0, editableArea: undefined, flags: 0, defaultTile: 0, regionsX: 1, regionsY: 1 }, state);
+		});
+
+		it('sends terrain and landmarks only for the main map and excludes ponies', () => {
+			const minimap = stub(client, 'mapTest');
+			const rect = { x: 0, y: 0, w: 1, h: 1 };
+			map.regions[0].entities.push(
+				serverEntity(41, 2, 1, 2, { minimap: { rect, color: 0x123456ff, order: 1 } }),
+				serverEntity(42, 3, 1, PONY_TYPE, { minimap: { rect, color: 0xffffffff, order: 1 } }));
+			world.joinClientToWorld(client);
+			assert.calledOnce(minimap);
+			const pixels = new Uint32Array(minimap.firstCall.args[2].buffer);
+			expect(pixels[map.width + 2]).equal(0x123456ff);
+			expect(pixels[map.width + 3]).equal(getTileColor(TileType.None, world.season));
+
+			world.actualSwitchToMap(client, createServerMap('house', MapType.House, 1, 1), 3, 3);
+			assert.calledOnce(minimap);
+			world.setTile(map, 2, 2, TileType.Water);
+			world.actualSwitchToMap(client, map, 2, 3);
+			assert.calledTwice(minimap);
+			const updated = new Uint32Array(minimap.secondCall.args[2].buffer);
+			expect(updated[map.width * 2 + 2]).equal(getTileColor(TileType.Water, world.season));
 		});
 
 		it('adds client to clients list', () => {

@@ -115,10 +115,14 @@ $chat-pad: 5px;
 	height: 0;
 }
 
+#minimap,
 #build-box {
 	position: fixed;
 	top: 5px;
 	right: 127px;
+}
+
+#build-box {
 	z-index: 3;
 }
 

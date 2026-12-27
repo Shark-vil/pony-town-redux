@@ -116,6 +116,7 @@ export {
 	faDatabase,
 	faHorseHead,
 	faMapMarkerAlt,
+	faMapLocationDot,
 	faChartPie,
 	faCalendar,
 	faSlash,

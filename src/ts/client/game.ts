@@ -23,7 +23,7 @@ import {
 	pickEntities, updateEntitiesTriggers, getElevation, setElevation, createWorldMap
 } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
-import { WHITE, BLACK, SHADOW_COLOR, getTileColor, RED, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
+import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
 import { toggleWalls } from '../common/mixins';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel } from '../common/entities';
@@ -75,7 +75,8 @@ import { Model } from '../components/services/model';
 import { filterEntityName } from './handlers';
 import { isOutsideMap } from '../common/collision';
 
-interface Minimap {
+export interface Minimap {
+	visible: boolean;
 	width: number;
 	height: number;
 	data: Uint32Array;
@@ -146,7 +147,6 @@ export class PonyTownGame implements Game {
 	season = Season.Summer;
 	holiday = Holiday.None;
 	worldFlags = WorldStateFlags.None;
-	showMinimap = false;
 	minimap: Minimap | undefined = undefined;
 	editor = {
 		type: 'stoneWall',
@@ -386,9 +386,9 @@ export class PonyTownGame implements Game {
 			}));
 		});
 	}
-	debugToggleMinimap() {
-		if (BETA) {
-			this.showMinimap = !this.showMinimap;
+	toggleMinimap() {
+		if (this.minimap && !this.settings.account.disableUI) {
+			this.minimap.visible = !this.minimap.visible;
 		}
 	}
 	debugRunHeadTurnTest(useShiftMode: boolean) {
@@ -847,6 +847,7 @@ export class PonyTownGame implements Game {
 		this.headTurnedOverride = undefined;
 		this.stateOverride = undefined;
 		this.notifications = [];
+		this.minimap = undefined;
 		this.map = createWorldMap();
 		this.camera = createCamera();
 
@@ -1585,35 +1586,6 @@ export class PonyTownGame implements Game {
 		gl.useProgram(spriteShaderWithColor.program);
 		gl.uniformMatrix4fv(spriteShaderWithColor.uniforms.transform, false, this.fboMatrix);
 		gl.uniform4fv(spriteShaderWithColor.uniforms.lighting, white);
-
-		if (BETA && this.showMinimap && this.minimap) {
-			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
-				normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
-			bindTexture(gl, 0, normalSpriteSheet.texture);
-			spriteBatch.begin();
-			spriteBatch.save();
-
-			const { width, height, data } = this.minimap;
-			const scale = 4 / this.scale;
-
-			spriteBatch.translate(100, 100);
-			spriteBatch.scale(scale, scale);
-
-			spriteBatch.drawRect(BLACK, -1, -1, width + 2, height + 2);
-
-			for (let y = 0; y < height; y++) {
-				for (let x = 0; x < width; x++) {
-					spriteBatch.drawRect(data[x + y * width], x, y, 1, 1);
-				}
-			}
-
-			if (this.player) {
-				spriteBatch.drawRect(RED, Math.floor(this.player.x), Math.floor(this.player.y), 1, 1);
-			}
-
-			spriteBatch.restore();
-			spriteBatch.end();
-		}
 
 		if (BETA && this.debug.showRegions && this.player) {
 			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,

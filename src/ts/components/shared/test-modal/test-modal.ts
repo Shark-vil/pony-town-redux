@@ -20,7 +20,7 @@ export class TestModal implements OnInit, OnDestroy {
 
 	constructor(
 		private settingsService: SettingsService,
-		private game: PonyTownGame,
+		public game: PonyTownGame,
 	) {
 	}
 
@@ -89,10 +89,6 @@ export class TestModal implements OnInit, OnDestroy {
 
 	editorMoveDown() {
 		this.game.debugEditorMoveSelected(0, 1 / tileHeight);
-	}
-
-	toggleMinimap() {
-		this.game.debugToggleMinimap();
 	}
 
 	toggleLookClickZones() {

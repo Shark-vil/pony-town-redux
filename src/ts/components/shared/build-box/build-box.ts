@@ -1,5 +1,6 @@
 import { Component, Directive, ElementRef, HostListener, Input, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
+import { isGameShortcut } from '../../../client/htmlUtils';
 import { faHammer } from '../../../client/icons';
 import { createAnEntity, hammer, placeableEntities } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
@@ -59,9 +60,7 @@ export class BuildBox implements OnDestroy {
 	}
 	@HostListener('document:keydown', ['$event'])
 	keydown(event: KeyboardEvent) {
-		if (!this.game.canBuild || this.game.editingActions || document.body.classList.contains('modal-open') ||
-			event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-			(event.target !== document.body && event.target !== document.getElementById('canvas'))) return;
+		if (!this.game.canBuild || this.game.editingActions || !isGameShortcut(event)) return;
 
 		if (event.key === 'Tab') {
 			if (!event.repeat) this.catalog.toggle();

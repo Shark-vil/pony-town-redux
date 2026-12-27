@@ -119,6 +119,9 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	get canBuild() {
 		return this.game.canBuild;
 	}
+	get minimap() {
+		return this.game.minimap;
+	}
 	get showActionBar() {
 		return this.playing;
 	}

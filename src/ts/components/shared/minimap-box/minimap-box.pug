@@ -1,0 +1,7 @@
+button.game-button(type="button" title="Minimap (M)" aria-label="Minimap" aria-keyshortcuts="M"
+	[attr.aria-pressed]="map.visible" (click)="game.toggleMinimap()" (mousedown)="$event.preventDefault()"
+	(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+	fa-icon([icon]="mapIcon" [fixedWidth]="true")
+.map([hidden]="!map.visible" role="img" aria-label="Main map with your position")
+	canvas.pixelart(#terrain)
+	.marker(#marker)

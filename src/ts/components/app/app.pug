@@ -23,6 +23,7 @@ ng-template(#gameCharacterModal)
 	settings-box#settings-box
 	swap-box#swap-box
 	build-box#build-box(*ngIf="playing && canBuild && !account?.settings?.disableUI")
+	minimap-box#minimap(*ngIf="playing && minimap && !account?.settings?.disableUI" [map]="minimap")
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
 	chat-log#chat-log(*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
 	action-bar#action-bar(*ngIf="showActionBar" [blurred]="chatBox.isOpen" [editable]="editingActions")

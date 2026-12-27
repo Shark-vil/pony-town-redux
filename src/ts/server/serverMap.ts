@@ -13,7 +13,7 @@ import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion
 import { ServerEntity, ServerRegion, ServerMap, MapUsage } from './serverInterfaces';
 import { getTileColor } from '../common/colors';
 import { World } from './world';
-import { REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
+import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
 import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
@@ -499,31 +499,20 @@ export function createMinimap(world: World, map: ServerMap) {
 		}
 	}
 
-	// map.entities = info.entities
-	// 	.map(({ type, id, x, y }) => createAnEntity(type, id, x, y, {}, mockPaletteManager));
-
-	// for (let i = 1; i <= 2; i++) {
-	// 	for (const e of map.entities) {
-	// 		if (e.minimap && e.minimap.order === i) {
-	// 			const { color, rect } = e.minimap;
-	// 			mapContext.fillStyle = colorToCSS(color);
-	// 			mapContext.fillRect(Math.round(e.x + rect.x), Math.round(e.y + rect.y), rect.w, rect.h);
-	// 		}
-	// 	}
-	// }
-
-	// canvas.width = mapCanvas.width * scale;
-	// canvas.height = mapCanvas.height * scale;
-	// const context = canvas.getContext('2d')!;
-	// context.save();
-
-	// if (scale >= 1) {
-	// 	disableImageSmoothing(context);
-	// }
-
-	// context.scale(scale, scale);
-	// context.drawImage(mapCanvas, 0, 0);
-	// context.restore();
+	const landmarks = findEntities(map, e => e.type !== PONY_TYPE && !!e.minimap);
+	for (const order of [1, 2]) {
+		for (const entity of landmarks) {
+			const { color, rect, order: layer } = entity.minimap!;
+			if (layer !== order) continue;
+			const left = Math.round(entity.x + rect.x);
+			const top = Math.round(entity.y + rect.y);
+			for (let y = Math.max(0, top); y < Math.min(height, top + rect.h); y++) {
+				for (let x = Math.max(0, left); x < Math.min(width, left + rect.w); x++) {
+					buffer[y * width + x] = color;
+				}
+			}
+		}
+	}
 
 	return new Uint8Array(buffer.buffer);
 }

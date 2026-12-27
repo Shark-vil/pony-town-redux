@@ -96,6 +96,7 @@ export class World {
 	start = 0;
 	// mapPools = new Map<string, Pool<ServerMap>>();
 	private maxId = 0 >>> 0;
+	private mainMinimap?: Uint8Array;
 	private offlineClients: IClient[] = [];
 	private baseTime = 0;
 	private timeFrozen = false;
@@ -195,6 +196,7 @@ export class World {
 
 		if (x >= 0 && y >= 0 && x < map.width && y < map.height && !isTileLocked(map, x, y) && type !== getTile(map, x, y)) {
 			setTile(map, x, y, type);
+			if (map === this.getMainMap()) this.mainMinimap = undefined;
 		}
 	}
 	toggleWall(map: ServerMap, x: number, y: number, type: TileType) {
@@ -228,6 +230,10 @@ export class World {
 		this.holiday = holiday;
 		this.updateWorldState();
 		updateMainMapSeason(this, this.getMainMap(), season, holiday);
+		this.mainMinimap = undefined;
+		for (const client of this.clients) {
+			if (client.map === this.getMainMap() && !client.isSwitchingMap) this.sendMinimap(client);
+		}
 	}
 	private updateWorldState() {
 		const state = this.getState();
@@ -288,6 +294,15 @@ export class World {
 	getMainMap() {
 		return this.maps[0];
 	}
+	private sendMinimap(client: IClient) {
+		const map = this.getMainMap();
+		if (!this.mainMinimap) this.mainMinimap = createMinimap(this, map);
+		client.mapTest(map.width, map.height, this.mainMinimap);
+	}
+	private sendMapState(client: IClient, map: ServerMap) {
+		client.mapState(getMapInfo(map), map.state);
+		if (map === this.getMainMap()) this.sendMinimap(client);
+	}
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number) {
 		if (client.map === map) {
 			DEVELOPMENT && logger.error(`Switching to the same map`);
@@ -319,7 +334,7 @@ export class World {
 
 		resetClientUpdates(client);
 
-		client.mapState(getMapInfo(map), map.state);
+		this.sendMapState(client, map);
 		client.map = map;
 		client.pony.x = x;
 		client.pony.y = y;
@@ -740,13 +755,7 @@ timingStart('updateCamera + updateSubscriptions');
 		centerCameraOn(client.camera, client.pony);
 
 		client.worldState(this.getState(), true);
-		client.mapState(getMapInfo(client.map), client.map.state);
-
-		if (BETA) {
-			timingStart('minimap');
-			client.mapTest(client.map.width, client.map.height, createMinimap(this, client.map));
-			timingEnd();
-		}
+		this.sendMapState(client, map);
 
 		updateCamera(client.camera, client.pony, map);
 

@@ -139,6 +139,25 @@ describe('ClientActions', () => {
 		});
 	});
 
+	it('accepts only complete minimaps of the current size and clears them on transition', () => {
+		const { width, height } = game.map;
+		const data = new Uint8Array(width * height * 4);
+		clientActions.mapTest(width / 2, height * 2, data);
+		clientActions.mapTest(width, height, data.subarray(1));
+		expect(game.minimap).undefined;
+
+		clientActions.mapTest(width, height, data);
+		expect(game.minimap!.visible).false;
+		game.minimap!.visible = true;
+		clientActions.mapTest(width, height, data);
+		expect(game.minimap!.visible).true;
+		clientActions.mapSwitching();
+		expect(game.minimap).undefined;
+		clientActions.mapTest(width, height, data);
+		clientActions.disconnected();
+		expect(game.minimap).undefined;
+	});
+
 	describe('myEntity()', () => {
 		it('sets player fields', () => {
 			clientActions.myEntity(123, 'name', 'info', 'charid', 456);

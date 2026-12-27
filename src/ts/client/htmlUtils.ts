@@ -3,6 +3,12 @@ import { Dict } from '../common/interfaces';
 import { font } from './fonts';
 import { getCharacterSprite } from '../graphics/spriteFont';
 
+export function isGameShortcut(event: KeyboardEvent) {
+	return !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+		!document.body.classList.contains('modal-open') &&
+		(event.target === document.body || event.target === document.getElementById('canvas'));
+}
+
 export function createHtmlNodes(value: string | undefined, scale: number): Node[] {
 	return value ? splitEmojis(value).map(x => {
 		const sprite = hasEmojis(x) && font && getCharacterSprite(x, font);

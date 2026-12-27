@@ -68,6 +68,7 @@ export class ClientActions implements SocketClient {
 	}
 	@Method({ binary: [Bin.Obj, Bin.Obj] })
 	mapState(info: MapInfo, state: MapState) {
+		this.game.minimap = undefined;
 		this.game.map = createWorldMap(info, state);
 		this.game.player = undefined;
 		this.game.setupMap();
@@ -81,6 +82,7 @@ export class ClientActions implements SocketClient {
 	}
 	@Method({ binary: [] })
 	mapSwitching() {
+		this.apply(() => this.game.minimap = undefined);
 		this.game.loaded = false;
 		this.game.placeInQueue = 0;
 
@@ -91,9 +93,12 @@ export class ClientActions implements SocketClient {
 	}
 	@Method({ binary: [Bin.I32, Bin.I32, Bin.U8Array] })
 	mapTest(width: number, height: number, buffer: Uint8Array) {
+		const { map, minimap } = this.game;
+		if (width !== map.width || height !== map.height || buffer.length !== width * height * 4) return;
+
 		const data = new Uint32Array(width * height);
 		(new Uint8Array(data.buffer)).set(buffer);
-		this.game.minimap = { width, height, data };
+		this.apply(() => this.game.minimap = { width, height, data, visible: !!minimap && minimap.visible });
 	}
 	@Method({ binary: [BinEntityId, Bin.Str, Bin.Str, Bin.Str, Bin.U16] })
 	myEntity(id: number, name: string, info: string, characterId: string, crc: number) {

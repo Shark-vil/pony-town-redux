@@ -53,6 +53,7 @@ import { KbdKey } from './kbd-key/kbd-key';
 import { PlayBox } from './play-box/play-box';
 import { ChatBox } from './chat-box/chat-box';
 import { BuildBox, FurniturePreview } from './build-box/build-box';
+import { MinimapBox } from './minimap-box/minimap-box';
 import { ChatLog } from './chat-log/chat-log';
 import { SwapBox } from './swap-box/swap-box';
 import { SiteLinks } from './site-links/site-links';
@@ -148,6 +149,7 @@ const declarations = [
 	ChatBox,
 	BuildBox,
 	FurniturePreview,
+	MinimapBox,
 	ChatLog,
 	SiteLinks,
 	NotificationItem,
