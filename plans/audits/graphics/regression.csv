@@ -1,0 +1,22 @@
+group,baseline,final
+"Minimap projection",1,0
+"ponyUtils",43,43
+"worldMap",2,2
+"changelogUtils",1,1
+"compressPony",33,33
+"sprites",3,3
+"graphicsUtils",2,2
+"api account",4,4
+"api pony",6,6
+"characterUtils",3,3
+"commands",30,30
+"mainMap seasonal leaderboard",1,1
+"move",2,2
+"other",1,1
+"playerUtils",13,13
+"ServerActions",2,2
+"HidingService",2,2
+"SupporterInvitesService",2,2
+"World",1,1
+"GameService",1,1
+"SettingsService",1,1

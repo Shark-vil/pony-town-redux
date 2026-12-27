@@ -2,6 +2,13 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Graphics
+- Share the server clock and seasonal surfaces between graphics modes. Keep island ice visual and restore temporary main map edits to the current season.
+- Reuse the light buffer and sprite batches for optional directional lighting. Cache wall visibility separately from moving lights and shadows.
+- Double the radius and culling bounds of carried lights. Keep the light on the carrier’s side of partitions and use full-sized lamp fields in caves.
+- Project sunlight and moonlight through supported windows. Align lantern light with each wick and clip its glow to the visible wall face and room.
+- Include grouped release notes in the build and show the public entries in the Changelog dialog. Keep developer entries behind the server role check.
+
 ### Building
 - Play original synthesized effects for confirmed object placements, rotations and undo on the editing client. Store the sound effects toggle in browser settings separately from music volume.
 - Appended the sofa and pillow families after the existing registrations. The direction picker and map reader use the same limits, including six poses for large pillows.
