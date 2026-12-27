@@ -2,7 +2,9 @@ import * as fs from 'fs';
 import { sample, random } from 'lodash';
 import { pathTo } from '../paths';
 import { World, goToMap } from '../world';
-import { createServerMap, deserializeMap, snapshotTiles, setTile, lockTile, lockTiles } from '../serverMap';
+import { setRegionTile } from '../serverRegion';
+import { getRegionGlobal } from '../../common/worldMap';
+import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } from '../serverMap';
 import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
@@ -31,6 +33,20 @@ import { isNightTime, isDayTime } from '../../common/timeUtils';
 
 const mainMapData = JSON.parse(fs.readFileSync(pathTo('src', 'maps', 'main.json'), 'utf8'));
 const mainMapTiles = deserializeTiles(mainMapData.tiles);
+const seasonalTiles: { index: number; cold: TileType; warm: TileType }[] = [];
+mainMapTiles.forEach((tile, index) => {
+	switch (tile) {
+		case TileType.Water:
+		case TileType.WalkableWater:
+		case TileType.Boat:
+			seasonalTiles.push({ index, cold: tile === TileType.Water ? TileType.Ice : TileType.WalkableIce, warm: tile });
+			break;
+		case TileType.Ice:
+		case TileType.SnowOnIce:
+		case TileType.WalkableIce:
+			seasonalTiles.push({ index, cold: tile, warm: tile === TileType.WalkableIce ? TileType.WalkableWater : TileType.Water });
+	}
+});
 
 function createCookieTable(x: number, y: number) {
 	return entities.cookieTable(x, y + 0.5) as ServerEntity;
@@ -1543,31 +1559,15 @@ export function updateMainMapSeason(world: World, map: ServerMap, season: Season
 	removeSeasonalObjects(world, map);
 	addSeasonalObjects(world, map, season, holiday);
 
-	const isWinter = season === Season.Winter;
-
-	for (let y = 0, i = 0; y < map.height; y++) {
-		for (let x = 0; x < map.width; x++ , i++) {
-			const tile = mainMapTiles[i];
-
-			if (isWinter) {
-				if (x > 18 && (tile === TileType.Water || tile === TileType.WalkableWater || tile === TileType.Boat)) {
-					setTile(map, x, y, tile === TileType.Water ? TileType.Ice : TileType.WalkableIce);
-				} else {
-					setTile(map, x, y, tile);
-				}
-			} else {
-				if (tile === TileType.Ice || tile === TileType.SnowOnIce) {
-					setTile(map, x, y, TileType.Water);
-				} else if (tile === TileType.WalkableIce) {
-					setTile(map, x, y, TileType.WalkableWater);
-				} else {
-					setTile(map, x, y, tile);
-				}
-			}
-		}
+	for (const { index, cold, warm } of seasonalTiles) {
+		const x = index % map.width, y = Math.floor(index / map.width);
+		const region = getRegionGlobal(map, x, y);
+		const i = (x & 7) | ((y & 7) << 3);
+		// Keep temporary edits alive. Their existing timer will restore the new season.
+		const tile = season !== Season.Winter ? warm : x > 18 ? cold : mainMapTiles[index];
+		if (region.tilesSnapshot) region.tilesSnapshot[i] = tile;
+		if (!region.tilesTimeouts || !region.tilesTimeouts[i]) setRegionTile(map, region, x & 7, y & 7, tile, true);
 	}
-
-	snapshotTiles(map);
 
 	for (const controller of map.controllers) {
 		controller.initialize(world.now / 1000);
@@ -1603,9 +1603,7 @@ export function createMainMap(world: World): ServerMap {
 
 	deserializeMap(map, mainMapData);
 
-	if (!DEVELOPMENT) {
-		snapshotTiles(map);
-	}
+	snapshotTiles(map);
 
 	if (DEVELOPMENT) {
 		addSpawnPointIndicators(world, map);

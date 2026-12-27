@@ -17,7 +17,7 @@ import {
 import { times, repeat, flatten, hasFlag } from './utils';
 import { fabrics } from './buildMaterials';
 import { drawCabinet, drawUpholstery } from './furnitureViews';
-import { lerpColors, withAlphaFloat } from './color';
+import { getR, getG, getB, lerpColors, withAlphaFloat } from './color';
 import { rect } from './rect';
 import { toScreenX, toScreenYWithZ } from './positionUtils';
 import { mockPaletteManager } from './ponyInfo';
@@ -218,9 +218,21 @@ export const triggerBoat = registerMix(n('trigger-boat'),
 export const trigger3x1 = registerMix(n('trigger-3x1'),
 	mixTrigger(-48, 0, 96, 24, true));
 
+function caster(height: number): MixinEntity {
+	return base => base.casterHeight = height;
+}
+
 // house
 
-export const house = doodad(n('house'), sprites.house, 79, 186, 0,
+// Only the five thatch entries change. Keep the doors, trim and masonry intact.
+const thatch = [0x946a26ff, 0x9e7431ff, 0xbd934dff, 0xddb75fff, 0xf2d26aff];
+const snow = [0x778aaaff, 0x91a7c6ff, 0xb3c9dfff, 0xdcebf6ff, 0xf6fdffff];
+const snowHouse = { ...sprites.house, palettes: sprites.house.palettes &&
+	sprites.house.palettes.map(p => p.map(c => snow[thatch.indexOf(c)] || c)) };
+
+export const house = registerMix(n('house'),
+	mixDrawSeasonal({ summer: { sprite: sprites.house, dx: 79, dy: 186, palette: 0 }, winter: { sprite: snowHouse } }),
+	caster(128),
 	mixColliders(
 		collider(-70, -92, 137, 90, true),
 		collider(-70, -2, 32, 2, true),
@@ -231,6 +243,7 @@ export const house = doodad(n('house'), sprites.house, 79, 186, 0,
 	mixInteract(-35, -49, 32, 49, 3));
 
 export const window1 = registerMix(n('window-1'),
+	base => base.aperture = true,
 	mixDrawWindow(sprites.window_1, 21, 53, 0, 3, 0, 3, 1),
 	mixOrder(1));
 
@@ -271,6 +284,8 @@ function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, dy: num
 		const bed = kind === 'bed';
 		const width = bed ? (side ? 54 : 35) : side ? 23 : kind === 'chair' ? 31 : 57;
 		const depth = bed ? (side ? 26 : 34) : side ? (kind === 'chair' ? 23 : 42) : 12;
+		base.casterHeight = cushion ? 5 : 20;
+		base.cushion = cushion;
 		if (!cushion) seating(kind, base, options, world, width, depth);
 		if (!color && !direction) return original(base, options, world);
 		base.options = { buildColor: color, buildDirection: direction };
@@ -659,7 +674,7 @@ const signCollider = mixColliderRect(-6, -1, 16, 2);
 const signInteractive = mixFlags(EntityFlags.Interactive);
 const signInteractRange: MixinEntity = base => base.interactRange = 5;
 const signPickable = mixPickable(32, 62);
-const signParts = [signCollider, signInteractive, signInteractRange, signPickable];
+const signParts = [signCollider, signInteractive, signInteractRange, signPickable, caster(24)];
 
 export const sign = registerMix(n('sign'),
 	mixDrawSeasonal({
@@ -726,10 +741,11 @@ const boxCollider = mixColliderRect(-17, -22, 35, 22);
 const boxInteractive = mixInteract(-16, -32, 32, 36, 4);
 const boxInteractiveClose = mixInteract(-16, -32, 32, 36, 3);
 const boxPickable = mixPickable(32, 72);
-const boxParts = [boxCollider, boxInteractive, boxPickable];
+const boxParts = [boxCollider, boxInteractive, boxPickable, caster(32)];
 
 function snowCap(width: number, height: number): MixinEntity {
 	return (base, input) => {
+		base.casterHeight = height;
 		const fixed = input && input.buildSeason;
 		if (fixed) base.options = { ...base.options, buildSeason: fixed };
 		const draw = base.draw;
@@ -767,6 +783,7 @@ export const boxGifts = doodad(n('box-gifts'), sprites.box_gifts, 16, 32, 0,
 	boxPickable);
 
 const toolboxParts = [
+	caster(22),
 	mixColliderRect(-15, -10, 30, 10),
 	mixInteractAt(5),
 	mixPickable(31, 60),
@@ -785,16 +802,19 @@ export const barrel = doodad(n('barrel'), sprites.barrel, 13, 27, 0, snowCap(18,
 	mixFlags(EntityFlags.Interactive),
 	base => base.interactRange = 3);
 
-export const bench1 = doodad(n('bench-1'), sprites.bench_1, 37, 20, 0, mixColliderRect(-37, -3, 75, 8));
+export const bench1 = doodad(n('bench-1'), sprites.bench_1, 37, 20, 0, caster(20), mixColliderRect(-37, -3, 75, 8));
 export const benchSeat = doodad(n('bench-seat'), sprites.bench_seat, 37, 0);
-export const benchBack = doodad(n('bench-back'), sprites.bench_back, 37, 22, 0, mixColliderRect(-37, -3, 75, 8));
+export const benchBack = doodad(n('bench-back'), sprites.bench_back, 37, 22, 0, caster(22), mixColliderRect(-37, -3, 75, 8));
 export const benchSeatH = doodad(n('bench-seat-h'), sprites.bench_seath, 11, 0);
-export const benchBackH = doodad(n('bench-back-h'), sprites.bench_backh, 9, 84, 0, mixColliderRect(-15, -64, 30, 65));
-export const benchBackH2 = doodad(n('bench-back-h2'), sprites.bench_backh2, 6, 84, 0, mixColliderRect(-15, -64, 30, 65));
+export const benchBackH = doodad(n('bench-back-h'), sprites.bench_backh, 9, 84, 0, caster(84), mixColliderRect(-15, -64, 30, 65));
+export const benchBackH2 = doodad(n('bench-back-h2'), sprites.bench_backh2, 6, 84, 0, caster(84), mixColliderRect(-15, -64, 30, 65));
 
-export const table1 = doodad(n('table-1'), sprites.table_1, 14, 34, 0, mixColliderRect(-18, -22, 37, 23));
-export const table2 = doodad(n('table-2'), sprites.table_2, 24, 29, 0, mixColliderRect(-27, -21, 56, 49));
-export const table3 = doodad(n('table-3'), sprites.table_3, 24, 21, 0, mixColliderRect(-23, -14, 45, 14));
+export const table1 = doodad(n('table-1'), sprites.table_1, 14, 34, 0, caster(34),
+	mixColliderRect(-18, -22, 37, 23));
+export const table2 = doodad(n('table-2'), sprites.table_2, 24, 29, 0, caster(29),
+	mixColliderRect(-27, -21, 56, 49));
+export const table3 = doodad(n('table-3'), sprites.table_3, 24, 21, 0, caster(21),
+	mixColliderRect(-23, -14, 45, 14));
 
 export const wallMap = doodad(n('wall-map'), sprites.wall_map, 20, 51, 0, mixFlags(EntityFlags.StaticY));
 
@@ -1071,6 +1091,7 @@ function woodenFencePole(name: string, sprite: PaletteRenderable, spriteWinter: 
 			summer: { sprite: sprite, dx: 4, dy: 25, palette: 0 },
 			winter: { sprite: spriteWinter, dx: 4, dy: 26, palette: 0 },
 		}),
+		caster(18),
 		mixColliderRect(-4, -3, 8, 6, woodenFenceTall),
 		woodenFenceMinimap,
 		mixOrder(1));
@@ -1082,6 +1103,7 @@ function woodenFenceBeamH(name: string, sprite: PaletteRenderable, spriteWinter:
 			summer: { sprite: sprite, dx: 12, dy: 21, palette: 0 },
 			winter: { sprite: spriteWinter, dx: 12, dy: 23, palette: 0 },
 		}),
+		caster(18),
 		mixColliderRect(-12, -3, 24, 6, woodenFenceTall),
 		woodenFenceMinimap);
 }
@@ -1092,6 +1114,7 @@ function woodenFenceBeamV(name: string, sprite: PaletteRenderable, spriteWinter:
 			summer: { sprite: sprite, dx: 2, dy: 18, palette: 0 },
 			winter: { sprite: spriteWinter, dx: 2, dy: 18, palette: 0 },
 		}),
+		caster(18),
 		mixColliderRect(-4, 0, 8, 24, woodenFenceTall),
 		woodenFenceMinimap,
 		mixOrder(2));
@@ -1272,14 +1295,14 @@ export const giftPileTree = doodad(n('giftpile-tree'), sprites.giftpile_tree, 42
 export const giftPilePine = doodad(n('giftpile-pine'), sprites.giftpile_pine, 56, 24, 0,
 	mixColliderRounded(-51, -19, 102, 40, 7));
 
-export const giftPile1 = doodad(n('giftpile-1'), sprites.giftpile_1, 28, 26, 0, mixColliderRect(-28, -12, 57, 33));
-export const giftPile2 = doodad(n('giftpile-2'), sprites.giftpile_2, 30, 27, 0, mixColliderRect(-28, -12, 57, 31));
-export const giftPile3 = doodad(n('giftpile-3'), sprites.giftpile_3, 29, 23, 0, mixColliderRect(-28, -12, 57, 31));
-export const giftPile4 = doodad(n('giftpile-4'), sprites.giftpile_4, 26, 16, 0, mixColliderRect(-25, -12, 51, 24));
-export const giftPile5 = doodad(n('giftpile-5'), sprites.giftpile_5, 20, 20, 0, mixColliderRect(-19, -7, 42, 19));
-export const giftPile6 = doodad(n('giftpile-6'), sprites.giftpile_6, 19, 23, 0, mixColliderRect(-19, -12, 38, 28));
+export const giftPile1 = doodad(n('giftpile-1'), sprites.giftpile_1, 28, 26, 0, caster(26), mixColliderRect(-28, -12, 57, 33));
+export const giftPile2 = doodad(n('giftpile-2'), sprites.giftpile_2, 30, 27, 0, caster(27), mixColliderRect(-28, -12, 57, 31));
+export const giftPile3 = doodad(n('giftpile-3'), sprites.giftpile_3, 29, 23, 0, caster(23), mixColliderRect(-28, -12, 57, 31));
+export const giftPile4 = doodad(n('giftpile-4'), sprites.giftpile_4, 26, 16, 0, caster(16), mixColliderRect(-25, -12, 51, 24));
+export const giftPile5 = doodad(n('giftpile-5'), sprites.giftpile_5, 20, 20, 0, caster(20), mixColliderRect(-19, -7, 42, 19));
+export const giftPile6 = doodad(n('giftpile-6'), sprites.giftpile_6, 19, 23, 0, caster(23), mixColliderRect(-19, -12, 38, 28));
 
-export const giftPileInteractive = doodad(n('giftpile-5-interactive'), sprites.giftpile_5, 20, 20, 0,
+export const giftPileInteractive = doodad(n('giftpile-5-interactive'), sprites.giftpile_5, 20, 20, 0, caster(20),
 	mixColliderRect(-19, -7, 42, 19),
 	mixFlags(EntityFlags.Interactive),
 	base => base.interactRange = 5);
@@ -1337,7 +1360,7 @@ const pumpkinOffOnSprites: AnimatedRenderable = {frames: [sprites.pumpkin_off.co
 const pumpkinLightSprite: AnimatedRenderable1 = {frames: [undefined, sprites.pumpkin_light]};
 const pumpkinCollider = mixColliderRounded(-11, -6, 22, 12, 5, false);
 const pumpkinPickable = mixPickable(26, 50);
-const pumpkinParts = [pumpkinCollider, pumpkinPickable];
+const pumpkinParts = [pumpkinCollider, pumpkinPickable, caster(15)];
 const pumpkinDX = 11;
 const pumpkinDY = 15;
 const pumpkinAnimOff = [0];
@@ -1403,11 +1426,11 @@ const torchLightSpriteOn: AnimatedRenderable1 = {
 };
 
 export const torchOff = doodad(n('torch-off'), torchUnlitSprite, torchDX, torchDY, 0,
-	torchCollider);
+	caster(torchDY), torchCollider);
 
 export const torchOn = registerMix(n('torch-on'),
 	mixAnimation(torchSpriteOn, 8, torchDX, torchDY, { lightSprite: torchLightSpriteOn }),
-	torchCollider,
+	caster(torchDY), torchCollider,
 	mixLight(0x926923ff, 0, 0, 440, 332)); // 0x924d23ff 0x917b32ff
 
 export const torch = registerMix(n('torch'),
@@ -1415,7 +1438,7 @@ export const torch = registerMix(n('torch'),
 		lightSprite: sprites.torch2_light,
 		animations: [torchAnimOff, torchAnimOn],
 	}),
-	torchCollider,
+	caster(torchDY), torchCollider,
 	mixLight(0x926923ff, 0, 0, 440, 332),
 	mixFlags(EntityFlags.OnOff));
 
@@ -2258,6 +2281,7 @@ export const trees2 = times(3, i => registerMix(n(`tree2-${i}`),
 	})));
 
 export const trees3 = times(3, i => registerMix(n(`tree3-${i}`),
+	base => { base.canopyOffset = 0; base.casterHeight = tree3Options.dy; },
 	mixDrawSeasonal({
 		summer: { ...tree3Options, palette: 0 },
 		autumn: { ...tree3Options, palette: treeAutumnPals[i] },
@@ -2433,7 +2457,11 @@ function createTree(
 	name: string, offsetX: number, offsetY: number, crownOffset: number,
 	{ cover, stumpCollider, trunkCollider, crownCollider, variants }: TreeParams,
 ): [CreateTreeMethod, CreateEntityMethod[], (CreateEntityMethod | undefined)[], CreateEntityMethod[]] {
-	const trunkCover: MixinEntity = base => base.coverBounds = cover;
+	const trunkCover: MixinEntity = base => {
+		base.coverBounds = cover;
+		base.trunk = true;
+		base.casterHeight = offsetY;
+	};
 	const crownCover = mixCover(cover.x, cover.y - crownOffset, cover.w, cover.h);
 	const crownFlags = mixServerFlags(ServerFlags.TreeCrown);
 	const crownMinimap = mixMinimap(0x386c4fff, rect(-1, -1, 3, 3), 2);
@@ -2444,7 +2472,7 @@ function createTree(
 			autumn: { sprite: v.stump, dx: offsetX, dy: offsetY, palette: v.paletteAutumn || v.palette || 0 },
 			winter: { sprite: v.stumpWinter || v.stump, dx: offsetX, dy: offsetY, palette: v.paletteWinter || v.palette || 0 },
 		}),
-		stumpCollider,
+		caster(offsetY), stumpCollider,
 		mixOrder(1)));
 
 	const stumpsTall = variants.map((v, i) => v.stump && registerMix(n(`${name}-stump-tall-${i}`),
@@ -2453,7 +2481,7 @@ function createTree(
 			autumn: { sprite: v.stump, dx: offsetX, dy: offsetY, palette: v.paletteAutumn || v.palette || 0 },
 			winter: { sprite: v.stumpWinter || v.stump, dx: offsetX, dy: offsetY, palette: v.paletteWinter || v.palette || 0 },
 		}),
-		trunkCollider,
+		base => { base.trunk = true; base.casterHeight = offsetY; }, trunkCollider,
 		mixOrder(1)));
 
 	const trunks = variants.map((v, i) => v.trunk && registerMix(n(`${name}-trunk-${i}`),
@@ -2465,12 +2493,19 @@ function createTree(
 		trunkCover,
 		mixOrder(2)));
 
+	function summerCrown(crown: PaletteRenderable) {
+		return { ...crown, palettes: crown.palettes && crown.palettes.map(p => p.map(c =>
+			getG(c) > getR(c) && getG(c) > getB(c) ? lerpColors(c, 0x216b34ff, .21) : c)) };
+	}
+
 	const crowns = variants.map((v, i) => v.crown && registerMix(n(`${name}-crown-${i}`),
 		mixDrawSeasonal({
-			summer: { sprite: v.crown, dx: offsetX, dy: offsetY + crownOffset, palette: v.palette || 0 },
+			spring: { sprite: v.crown },
+			summer: { sprite: summerCrown(v.crown), dx: offsetX, dy: offsetY + crownOffset, palette: v.palette || 0 },
 			autumn: { sprite: v.crown, dx: offsetX, dy: offsetY + crownOffset, palette: v.paletteAutumn || v.palette || 0 },
 			winter: { sprite: v.crown, dx: offsetX, dy: offsetY + crownOffset, palette: v.paletteWinter || v.palette || 0 },
 		}),
+		base => { base.canopyOffset = crownOffset; base.casterHeight = offsetY; },
 		crownCollider, crownCover, crownFlags, crownMinimap));
 
 	const trees = variants.map((v, i) => ({
@@ -2545,6 +2580,7 @@ function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy: number
 	width: number, depth: number, height: number, sideWidth: number, sideDepth: number): MixinEntity {
 	const front = mixDraw(sprite, dx, dy);
 	return (base, input, world) => {
+		base.casterHeight = height;
 		const direction = input && input.buildDirection || 0;
 		const side = direction === 1 || direction === 3;
 		const w = side ? sideWidth : width;
@@ -2622,10 +2658,11 @@ placeableEntities.push(...lindenFurniture, ...fencePieces,
 );
 
 // Use a separate decoration for tools. A placed hammer must never equip a builder.
-const post = registerMix(n('garden-lantern-post'),
+export const gardenLanternPost = registerMix(n('garden-lantern-post'),
 	mixAnimation(sprites.lantern, 12, 4, 42, { lightSprite: lanternLightSprite }),
 	mixLight(0x916a32ff, 0, 0, 384, 288), mixColliderRect(-4, -3, 8, 6, false),
 	base => {
+		base.casterHeight = 42;
 		base.bounds = rect(-6, -44, 12, 46);
 		const draw = base.draw;
 		if (draw) base.draw = function (batch, options) {
@@ -2640,6 +2677,7 @@ const post = registerMix(n('garden-lantern-post'),
 
 function verticalTable(name: string, horizontal: CreateEntityMethod, width: number, depth: number) {
 	const table = registerMix(n(name), mixColliderRect(-width / 2, -depth, width, depth), base => {
+		base.casterHeight = depth + 13;
 		base.bounds = rect(-width / 2 - 1, -depth - 13, width + 2, depth + 14);
 		if (!SERVER || TESTS) base.draw = function (batch) {
 			const x = toScreenX(this.x) - width / 2, y = toScreenYWithZ(this.y, this.z);
@@ -2666,7 +2704,7 @@ verticalTable('large-table-v', table2, 42, 54);
 verticalTable('long-table-v', table3, 18, 48);
 
 placeableEntities.push(
-	{ type: post.type, name: 'Lantern post' },
+	{ type: gardenLanternPost.type, name: 'Lantern post' },
 	{ type: torchOn.type, name: 'Torch (lit)' }, { type: torchOff.type, name: 'Torch (unlit)' },
 	{ type: boxBaskets.type, name: 'Box of baskets' }, { type: boxGifts.type, name: 'Box of gifts' },
 	{ type: doodad(n('display-hammer'), sprites.hammer, 8, 10, 0, mirrorTool).type, name: 'Hammer', mirror: true },

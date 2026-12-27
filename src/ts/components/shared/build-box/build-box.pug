@@ -54,14 +54,14 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 		.strip(#strip *ngIf="tab !== 'Settings'" (wheel)="scroll($event)" [class.categories]="root")
 			ng-container(*ngIf="root")
 				button.item(type="button" *ngFor="let group of categories" [title]="group.name" [attr.aria-label]="group.name" (click)="filter('', group.name)")
-					canvas.pixelart([furniturePreview]="group.type" [mapSeason]="game.season" aria-hidden="true")
+					canvas.pixelart([furniturePreview]="group.type" [mapSeason]="game.surfaceSeason" aria-hidden="true")
 					span {{group.name}}
 			ng-container(*ngIf="!root")
 				.card-wrap(*ngFor="let card of items")
 					button.item(type="button" [title]="card.name" [attr.aria-label]="card.name"
 						[attr.aria-pressed]="selected(card)" (click)="choose(card)")
 						canvas.pixelart([class.floor]="card.floor !== undefined" [furniturePreview]="card.items[card.choice]?.type" [floorPreview]="card.floor" [wallPreview]="card.wall"
-							[height]="card.height" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.season" aria-hidden="true")
+							[height]="card.height" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.surfaceSeason" aria-hidden="true")
 						span {{card.name}}
 					.variants(*ngIf="!compact")
 						ng-container(*ngFor="let opt of options")
@@ -138,13 +138,13 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 		.choices(*ngIf="!option || option === 'color' || option === 'rotation'")
 			button(type="button" data-no-click-sound *ngFor="let item of card.items.length > 1 && (!option || option === 'color' && card.items[0].variant || option === 'rotation' && card.items[0].rotatedType) ? card.items : []; let i = index"
 				[attr.aria-pressed]="card.choice === i" (click)="chooseVariant(card, i)")
-				canvas.pixelart([furniturePreview]="item.type" [mapSeason]="game.season" [previewSeason]="card.season")
+				canvas.pixelart([furniturePreview]="item.type" [mapSeason]="game.surfaceSeason" [previewSeason]="card.season")
 				span {{item.name}}
 		.choices(*ngIf="!option || option === 'rotation'")
 			button(type="button" data-no-click-sound *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
 				(click)="chooseDirection(card, i)")
 				canvas.pixelart([furniturePreview]="card.items[card.choice].type" [direction]="i" [fabric]="card.fabric"
-					[mapSeason]="game.season" [previewSeason]="card.season" aria-hidden="true")
+					[mapSeason]="game.surfaceSeason" [previewSeason]="card.season" aria-hidden="true")
 				span {{direction}}
 		.palette(*ngIf="card.colors.length && (card.wall !== undefined || !option || option === 'color')")
 			button(type="button" *ngFor="let swatch of card.colors; let i = index" [title]="swatch.name" [attr.aria-label]="swatch.name"

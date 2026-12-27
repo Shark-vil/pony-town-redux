@@ -115,6 +115,7 @@ export interface SpriteBatchCommons extends SpriteBatchBase {
 }
 
 export interface SpriteBatch extends SpriteBatchCommons {
+	lightFilter?: (batch: SpriteBatch, color: number, x: number, y: number, w: number, h: number) => void;
 	drawImage(
 		color: number,
 		sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number
@@ -122,7 +123,17 @@ export interface SpriteBatch extends SpriteBatchCommons {
 	drawSprite(sprite: Sprite | undefined, color: number, x: number, y: number): void;
 }
 
+// Material IDs are local to the Enhanced palette shader.
+export const enum Surface {
+	Crown = 1, Trunk, Roof, Wood, Fabric, Pony, Contact, Water, Ice, Floor, Wall, Ground,
+}
+
 export interface PaletteSpriteBatch extends SpriteBatchCommons {
+	readonly index?: number;
+	shadeSurface?(start: number, surface: Surface): void;
+	shadowPass?(enabled: boolean): void;
+	shadowStart?(): number;
+	projectShadow?(start: number, x: number, y: number, dx: number, dy: number, width: number, opacity: number): void;
 	drawImage(
 		type: number, color: number, palette: Palette | undefined,
 		sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number
@@ -483,6 +494,14 @@ export interface EntityPart {
 	coverLifting?: number;
 	wallFadeX?: number;
 	wallPart?: number;
+	wallFaceHeight?: number;
+	aperture?: boolean;
+	prepareSeason?: (season: Season) => void;
+	casterHeight?: number;
+	cushion?: boolean;
+	canopyOffset?: number;
+	trunk?: boolean;
+	lightOpacity?: number;
 
 	// pickable
 	pickableX?: number;
@@ -649,6 +668,7 @@ export interface Region {
 	y: number; // region number in Y axis
 	tiles: Uint8Array;
 	tileIndices: Int16Array;
+	frozenTileIndices?: Int16Array;
 	tilesDirty: boolean;
 	lastTileUpdate?: number;
 	randoms: Uint8Array;
@@ -717,6 +737,7 @@ export const enum GraphicsQuality {
 export interface BrowserSettings {
 	lowGraphicsMode?: boolean;
 	graphicsQuality?: GraphicsQuality;
+	enhancedLighting?: boolean;
 	chatlogClosed?: boolean;
 	chatlogTab?: string;
 	chatlogWidth?: number;
@@ -1051,6 +1072,7 @@ export interface WorldMap extends IMap<Region | undefined> {
 	tileTime: number;
 	entities: Entity[];
 	entitiesDrawable: Entity[];
+	geometryRevision?: number;
 	entitiesWithNames: Entity[];
 	entitiesWithChat: Entity[];
 	entitiesMoving: Entity[];
@@ -2016,6 +2038,7 @@ export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntit
 export type EntityOrPonyOptions = Partial<PonyOptions> & EntityOptions;
 
 export interface EntityWorldState {
+	surfaceSeason?: Season;
 	season: Season;
 }
 

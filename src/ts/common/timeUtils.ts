@@ -92,10 +92,11 @@ export function createLightData(season: Season): LightData {
 		{ time: DAY_START - SUN_HALF + SUN_GAP, light: sunrise1, shadow: shadowSunrise },
 		{ time: DAY_START - SUN_HALF + SUN_GAP * 2, light: sunrise2, shadow: shadowSunrise },
 		{ time: DAY_START - SUN_HALF + SUN_GAP * 3, light: sunrise3, shadow: shadowSunrise },
-		{ time: DAY_START + SUN_HALF, light: lightDay, shadow: shadowDay },
+		{ time: DAY_START + SUN_HALF, light: 0xffeedaff, shadow: shadowDay },
+		{ time: 12, light: lightDay, shadow: shadowDay },
 
 		// transition to night
-		{ time: DAY_END - SUN_HALF, light: lightDay, shadow: shadowDay },
+		{ time: DAY_END - SUN_HALF, light: 0xffe6caff, shadow: shadowDay },
 		{ time: DAY_END - SUN_HALF + SUN_GAP, light: sunset1, shadow: shadowSunset },
 		{ time: DAY_END - SUN_HALF + SUN_GAP * 2, light: sunset2, shadow: shadowSunset },
 		{ time: DAY_END - SUN_HALF + SUN_GAP * 3, light: sunset3, shadow: shadowSunset },
@@ -130,7 +131,8 @@ function getColorForTime(time: number, stops: number[], colors: number[], defaul
 			const to = stops[i];
 			const fromLight = colors[i - 1];
 			const toLight = colors[i];
-			return lerpColors(fromLight, toLight, (hourOfDay - from) / (to - from));
+			const t = (hourOfDay - from) / (to - from);
+			return lerpColors(fromLight, toLight, t * t * (3 - 2 * t));
 		}
 	}
 

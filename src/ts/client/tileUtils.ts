@@ -1,8 +1,9 @@
 import {
 	PaletteManager, Season, TileSets, Region, TileType, Camera, PaletteSpriteBatch, DrawOptions, WorldMap, IMap,
-	Sprite, MapType
+	Sprite, MapType, Surface
 } from '../common/interfaces';
 import * as sprites from '../generated/sprites';
+import { Lighting } from './lighting';
 import { drawFloor } from '../common/buildPatterns';
 import { floorFinishes } from '../common/buildMaterials';
 import { getRegionTile, getRegionElevation } from '../common/region';
@@ -10,6 +11,7 @@ import { getRegionGlobal } from '../common/worldMap';
 import { tileWidth, tileHeight, tileElevation, WATER_FPS, REGION_SIZE, WATER_HEIGHT } from '../common/constants';
 import { clamp, toInt, at, invalidEnumReturn, loopingFrame } from '../common/utils';
 import { isAreaVisible } from '../common/camera';
+import { lerpColors } from '../common/color';
 import { WHITE } from '../common/colors';
 import { releasePalette } from '../graphics/paletteManager';
 import { drawPixelText } from '../graphics/graphicsUtils';
@@ -104,10 +106,15 @@ export function createTileSets(paletteManager: PaletteManager, season: Season, m
 	const isCave = mapType === MapType.Cave;
 
 	const grassTiles = isCave ? sprites.caveTiles : (isWinter ? sprites.snowTiles : sprites.grassTiles);
-	const grassPalette = grassTiles.palettes[isCave ? 0 : (isAutumn ? 1 : 0)];
+	const summer = season === Season.Summer && !isCave && mapType !== MapType.House;
+	const base = grassTiles.palettes[isCave ? 0 : (isAutumn ? 1 : 0)];
+	const grassPalette = summer ? base.map((c, i) => i < 6 && i !== 2 ? lerpColors(c, 0x216b34ff, .21) : c) : base;
 	const icePaletteIndex = isWinter ? 2 : (isAutumn ? 1 : 0);
 	const waterPaletteIndex = isCave ? 3 : (isWinter ? 2 : (isAutumn ? 1 : 0));
-	const waterPalette = sprites.waterTiles1.palettes[waterPaletteIndex];
+	const water = sprites.waterTiles1.palettes[waterPaletteIndex];
+	const waterPalette = summer ? water.map((c, i) => [1, 2, 3, 5, 8].includes(i) ? lerpColors(c, 0x35b4c6ff, .25) : c) : water;
+	const icePalette = sprites.iceTiles.palettes[icePaletteIndex];
+	const frozen = mapType === MapType.Island && isWinter;
 
 	// indexes equal to TileTypeNumber values
 	return [
@@ -119,9 +126,9 @@ export function createTileSets(paletteManager: PaletteManager, season: Season, m
 			sprites: grassTiles.sprites,
 			palette: paletteManager.addArray(grassPalette),
 		},
-		{ // 2
-			sprites: sprites.waterTiles1.sprites,
-			palette: paletteManager.addArray(waterPalette),
+		{ // 2 is also used by the Water catalog and placement previews.
+			sprites: frozen ? sprites.iceTiles.sprites : sprites.waterTiles1.sprites,
+			palette: paletteManager.addArray(frozen ? icePalette : waterPalette),
 		},
 		{ // 3
 			sprites: sprites.woodTiles.sprites,
@@ -147,7 +154,7 @@ export function createTileSets(paletteManager: PaletteManager, season: Season, m
 		// ice
 		{ // 8
 			sprites: sprites.iceTiles.sprites,
-			palette: paletteManager.addArray(sprites.iceTiles.palettes[icePaletteIndex]),
+			palette: paletteManager.addArray(icePalette),
 		},
 		// snow on ice
 		{ // 9
@@ -167,15 +174,31 @@ export function createTileSets(paletteManager: PaletteManager, season: Season, m
 	];
 }
 
+// Keep the water height and boat animation indices intact for gameplay.
+export function visualTileIndices(region: Region, map: WorldMap, season: Season) {
+	if (map.type !== MapType.Island || season !== Season.Winter) return region.tileIndices;
+	if (region.frozenTileIndices) return region.frozenTileIndices;
+
+	const indices = region.tileIndices.slice();
+	for (let i = 0; i < indices.length; i++) {
+		const type = indices[i] >>> 8;
+		if (type === TileTypeNumber.Water || type === TileTypeNumber.Boat || type === TileTypeNumber.Ice) {
+			indices[i] = getTileIndex(region, i, i & 7, i >> 3, map, true);
+		}
+	}
+	region.frozenTileIndices = indices;
+	return indices;
+}
+
 export function drawTiles(
-	batch: PaletteSpriteBatch, region: Region, camera: Camera, map: WorldMap, tileSets: TileSets, options: DrawOptions
+	batch: PaletteSpriteBatch, region: Region, camera: Camera, map: WorldMap, tileSets: TileSets, options: DrawOptions, lighting?: Lighting
 ) {
-	const { tileIndices } = region;
 	const { tileTime } = map;
 	const regionX = region.x * REGION_SIZE;
 	const regionY = region.y * REGION_SIZE;
 
 	if (isAreaVisible(camera, regionX * tileWidth, regionY * tileHeight, REGION_SIZE * tileWidth, REGION_SIZE * tileHeight)) {
+		const tileIndices = visualTileIndices(region, map, options.season);
 		const minX = clamp(Math.floor(camera.x / tileWidth - regionX), 0, REGION_SIZE);
 		const minY = clamp(Math.floor(camera.actualY / tileHeight - regionY), 0, REGION_SIZE);
 		const maxX = clamp(Math.ceil((camera.x + camera.w) / tileWidth - regionX), 0, REGION_SIZE);
@@ -193,9 +216,11 @@ export function drawTiles(
 					continue;
 				}
 
+				const start = lighting ? batch.index || 0 : 0;
 				const finish = floorFinishes[region.tiles[x | (y << 3)]];
 				if (finish) {
 					drawFloor(batch, finish, (x + regionX) * tileWidth, (y + regionY) * tileHeight, tileIndex & 15, options.season);
+					if (lighting && batch.shadeSurface) batch.shadeSurface(start, Surface.Floor);
 					continue;
 				}
 
@@ -221,6 +246,14 @@ export function drawTiles(
 				}
 
 				batch.drawSprite(tileSet.sprites[tileSpriteIndex], WHITE, tileSet.palette, rx, ry);
+				if (lighting && batch.shadeSurface) {
+					if (isWater && map.type !== MapType.Cave) batch.shadeSurface(start, Surface.Water);
+					else if (tileTypeNumber === TileTypeNumber.Ice) batch.shadeSurface(start, Surface.Ice);
+					else if (tileTypeNumber === TileTypeNumber.Grass && map.type !== MapType.Cave)
+						batch.shadeSurface(start, Surface.Ground);
+					else if (tileTypeNumber === TileTypeNumber.Wood || tileTypeNumber === TileTypeNumber.Stone ||
+						tileTypeNumber === TileTypeNumber.Stone2) batch.shadeSurface(start, Surface.Floor);
+				}
 			}
 		}
 	}
@@ -351,6 +384,7 @@ export function drawTilesNew(
 }
 
 export function updateTileIndices(region: Region, map: IMap<Region | undefined>) {
+	region.frozenTileIndices = undefined;
 	for (let y = 0, i = 0; y < REGION_SIZE; y++) {
 		for (let x = 0; x < REGION_SIZE; x++ , i++) {
 			if (region.tileIndices[i] === -1) {
@@ -449,7 +483,7 @@ function getTileNormal(
 	}
 }
 
-function getTileIndex(region: Region, index: number, x: number, y: number, map: IMap<Region | undefined>): number {
+function getTileIndex(region: Region, index: number, x: number, y: number, map: IMap<Region | undefined>, frozen = false): number {
 	const tiles = region.tiles;
 	const type = tiles[x | (y << 3)] as TileType;
 	if (floorFinishes[type]) {
@@ -458,7 +492,7 @@ function getTileIndex(region: Region, index: number, x: number, y: number, map: 
 		const edge = (dx: number, dy: number) => getTileNormal(tiles, baseX, baseY, x + dx, y + dy, map, type) !== type;
 		return (edge(0, -1) ? 1 : 0) | (edge(1, 0) ? 2 : 0) | (edge(0, 1) ? 4 : 0) | (edge(-1, 0) ? 8 : 0);
 	}
-	const tileType = tileTypeNumber(type);
+	const tileType = frozen ? TileTypeNumber.Ice : tileTypeNumber(type);
 	let baseTileIndex = 0;
 
 	if (type === TileType.Dirt || type === TileType.ElevatedDirt) {
@@ -488,16 +522,17 @@ function getTileIndex(region: Region, index: number, x: number, y: number, map: 
 			bottomRight = getTileNormal(tiles, baseX, baseY, x + 1, y + 1, map, type);
 		}
 
-		const normalized = normalizeTileBase(type);
+		const normalized = frozen ? TileType.Ice : normalizeTileBase(type);
+		const matches = (neighbor: TileType) => neighbor === normalized || (frozen && neighbor === TileType.Water);
 		const index = 0
-			| ((topLeft === normalized) ? 1 : 0)
-			| ((top === normalized) ? 2 : 0)
-			| ((topRight === normalized) ? 4 : 0)
-			| ((left === normalized) ? 8 : 0)
-			| ((right === normalized) ? 16 : 0)
-			| ((bottomLeft === normalized) ? 32 : 0)
-			| ((bottom === normalized) ? 64 : 0)
-			| ((bottomRight === normalized) ? 128 : 0);
+			| (matches(topLeft) ? 1 : 0)
+			| (matches(top) ? 2 : 0)
+			| (matches(topRight) ? 4 : 0)
+			| (matches(left) ? 8 : 0)
+			| (matches(right) ? 16 : 0)
+			| (matches(bottomLeft) ? 32 : 0)
+			| (matches(bottom) ? 64 : 0)
+			| (matches(bottomRight) ? 128 : 0);
 
 		baseTileIndex = TILE_MAP[index];
 	}

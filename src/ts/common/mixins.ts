@@ -6,6 +6,7 @@ import {
 	Season,
 } from './interfaces';
 import { at, att, hasFlag, invalidEnum, loopingFrame } from './utils';
+import { multiplyColor } from './color';
 import { WHITE, BLACK, RED } from './colors';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
 import { rect, addRects, addRect } from './rect';
@@ -370,7 +371,8 @@ export function mixAnimation(
 				}
 
 				batch.translate(-dx, -dy);
-				batch.drawSprite(frameSprite, this.lightSpriteColor!, 0, 0);
+				const color = this.lightOpacity === undefined ? this.lightSpriteColor! : multiplyColor(this.lightSpriteColor!, this.lightOpacity);
+				batch.drawSprite(frameSprite, color, 0, 0);
 				batch.restore();
 			};
 		}
@@ -483,13 +485,12 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 		if (fixed === Season.Summer || fixed === Season.Winter || (setup.autumn && fixed === Season.Autumn)) base.options = { buildSeason: fixed };
 
 		if (!SERVER || TESTS) {
-			let season = Season.Summer;
+			const manager = paletteManager;
 			let { sprite, dx, dy, palette: paletteIndex } = setup.summer;
 			let defaultPalette: Palette | undefined = undefined;
 			let palette: Palette | undefined = undefined;
 
-			const setupSeason = (newSeason: Season) => {
-				season = newSeason;
+			const setupSeason = (season: Season) => {
 				let set: MixDraw;
 
 				switch (season) {
@@ -521,14 +522,17 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 					}
 				}
 
-				defaultPalette = sprite.shadow && createPalette(sprites.defaultPalette);
-				palette = createPalette(att(sprite.palettes, paletteIndex));
+				defaultPalette = sprite.shadow && manager && manager.addArray(sprites.defaultPalette);
+				const colors = att(sprite.palettes, paletteIndex);
+				palette = colors && manager && manager.addArray(colors);
 				base.palettes = [];
 				defaultPalette && base.palettes.push(defaultPalette);
 				palette && base.palettes.push(palette);
 			};
 
-			setupSeason(base.options && base.options.buildSeason || worldState.season);
+			const override = base.options && base.options.buildSeason;
+			if (!override) base.prepareSeason = setupSeason;
+			setupSeason(override || worldState.surfaceSeason || worldState.season);
 
 			base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
 				const x = toScreenX(this.x + (this.ox || 0)) - dx;
@@ -546,10 +550,6 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 				}
 
 				batch.globalAlpha = 1;
-
-				if (!(base.options && base.options.buildSeason) && season !== options.season) {
-					setupSeason(options.season);
-				}
 			};
 		}
 	};
@@ -683,17 +683,18 @@ export function mixLight(color: number, dx: number, dy: number, w: number, h: nu
 			base.lightScale = 1;
 			base.lightTarget = 1;
 			base.lightScaleAdjust = 1;
-			const adjustedScale = base.lightScale * base.lightScaleAdjust * LIGHT_VOLUME_SCALE;
-			base.lightBounds = rect(-(dx + w / 2), -(dy + h / 2), w * adjustedScale, h * adjustedScale);
+			const adjustedScale = base.lightScale * LIGHT_VOLUME_SCALE;
+			base.lightBounds = rect(-(dx + w * adjustedScale / 2), -(dy + h * adjustedScale / 2), w * adjustedScale, h * adjustedScale);
 			base.drawLight = function (batch: SpriteBatch) {
-				if (!this.lightOn)
+				if (!this.lightOn && !this.lightOpacity)
 					return;
 
 				const x = toScreenX(this.x);
 				const y = toScreenYWithZ(this.y, this.z);
-				const width = w * adjustedScale;
-				const height = h * adjustedScale;
-				const color = this.lightColor!;
+				const scale = adjustedScale * this.lightScaleAdjust!;
+				const width = w * scale;
+				const height = h * scale;
+				const color = this.lightOpacity === undefined ? this.lightColor! : multiplyColor(this.lightColor!, this.lightOpacity);
 
 				batch.drawImage(color, -1, -1, 2, 2, x - (dx + width / 2), y - (dy + height / 2), width, height);
 			};
@@ -710,13 +711,14 @@ export function mixLightSprite(sprite: Sprite, color: number, dx: number, dy: nu
 			base.lightSpriteColor = color;
 			base.lightSpriteBounds = getBounds(sprite, -dx, -dy);
 			base.drawLightSprite = function (batch: SpriteBatch) {
-				if (!this.lightSpriteOn)
+				if (!this.lightSpriteOn && !this.lightOpacity)
 					return;
 
 				const x = toScreenX(this.x) - this.lightSpriteX!;
 				const y = toScreenYWithZ(this.y, this.z) - this.lightSpriteY!;
 
-				batch.drawSprite(sprite, this.lightSpriteColor || BLACK, x, y);
+				const color = this.lightSpriteColor || BLACK;
+				batch.drawSprite(sprite, this.lightOpacity === undefined ? color : multiplyColor(color, this.lightOpacity), x, y);
 			};
 		}
 	};
@@ -808,9 +810,12 @@ export function mixDrawWall(
 		halfPalette && base.palettes.push(halfPalette);
 
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
-			const tall = fullWalls && (style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
+			const tall = fullWalls && (!style || style.material >= 2) &&
+				(style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
+			// Horizontal wall anchors are three pixels below the floor edge.
+			if (part === 16) this.wallFaceHeight = (tall ? dy : dy2) - 3;
 			const alpha = batch.globalAlpha;
-			const fade = tall && (!style || style.material >= 2) ? this.coverLifting || 0 : 0;
+			const fade = tall ? this.coverLifting || 0 : 0;
 			const center = this.wallFadeX;
 			const opacity = (x: number) => {
 				const t = center === undefined ? 1 : Math.max(0, Math.min(1, (68 - Math.abs(x - center)) / 44));

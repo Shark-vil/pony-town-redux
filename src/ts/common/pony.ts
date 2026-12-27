@@ -43,8 +43,7 @@ import * as sprites from '../generated/sprites';
 import { withAlpha } from './color';
 
 const flyY = 15;
-const lightExtentX = 100;
-const lightExtentY = 70;
+const heldRadiusScale = 2;
 const emptyBounds = rect(0, 0, 0, 0);
 const bounds = rect(-PONY_WIDTH / 2, -PONY_HEIGHT, PONY_WIDTH, PONY_HEIGHT + 5);
 const boundsFly = rect(bounds.x, bounds.y - flyY, bounds.w, bounds.h + flyY);
@@ -113,7 +112,7 @@ export function createPony(
 		bounds: bounds,
 		interactBounds: interactBounds,
 		chatBounds: interactBounds,
-		lightBounds: emptyBounds,
+		lightBounds: lightBoundsFly,
 		lightSpriteBounds: emptyBounds,
 		paletteManager,
 		lastBoopSplash: 0,
@@ -267,7 +266,7 @@ export function setHeadAnimation(pony: Pony, headAnimation: HeadAnimation | unde
 }
 
 export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOptions: DrawOptions) {
-	if (pony.discardBatch && pony.batch !== undefined) {
+	if (pony.batch !== undefined && (pony.discardBatch || pony.drawingOptions.shadowColor !== drawOptions.shadowColor)) {
 		batch.releaseBatch(pony.batch);
 		pony.batch = undefined;
 		pony.discardBatch = false;
@@ -579,7 +578,6 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 
 	pony.bounds = flyingOrFlyingUpOrDown ? boundsFly : bounds;
 	pony.interactBounds = flying ? interactBoundsFly : interactBounds;
-	pony.lightBounds = flyingOrFlyingUpOrDown ? lightBoundsFly : lightBounds;
 	pony.lightSpriteBounds = flyingOrFlyingUpOrDown ? lightBoundsFly : lightBounds;
 }
 
@@ -598,6 +596,15 @@ export function updatePonyHold(pony: Pony, game: PonyTownGame) {
 	} else if (ponyState.holding !== undefined) {
 		releaseEntity(ponyState.holding);
 		ponyState.holding = undefined;
+	}
+
+	// Cull the translated beam even when the carrier is just outside the camera.
+	const held = ponyState.holding;
+	if (held && held.lightBounds) {
+		held.lightScaleAdjust = heldRadiusScale;
+		pony.lightBounds = makeLightBounds(boundsFly, held.lightBounds.w * heldRadiusScale / 2, held.lightBounds.h * heldRadiusScale / 2);
+	} else {
+		pony.lightBounds = lightBoundsFly;
 	}
 
 	const hasLight = hasDrawLight(pony);
@@ -695,7 +702,7 @@ function releasePalettePonyInfo(pony: Pony) {
 	}
 }
 
-function makeLightBounds({ x, y, w, h }: Rect) {
+function makeLightBounds({ x, y, w, h }: Rect, lightExtentX = 100, lightExtentY = 70) {
 	return rect(x - lightExtentX, y - lightExtentY, w + lightExtentX * 2, h + lightExtentY * 2);
 }
 

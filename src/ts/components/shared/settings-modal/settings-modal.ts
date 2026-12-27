@@ -1,4 +1,5 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { Component, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
 import { AccountSettings, BrowserSettings, GraphicsQuality } from '../../../common/interfaces';
 import { SettingsService } from '../../services/settingsService';
@@ -67,6 +68,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		{ value: 45, label: '45', requiredTier: 3 },
 	];
 	@Output() close = new EventEmitter();
+	@ViewChildren(Dropdown) private dropdowns!: QueryList<Dropdown>;
 	account: AccountSettings = {};
 	browser: BrowserSettings = {};
 	accountBackup: AccountSettings = {};
@@ -107,6 +109,9 @@ export class SettingsModal implements OnInit, OnDestroy {
 	get chatlogRangeText() {
 		const range = this.account.chatlogRange;
 		return isChatlogRangeUnlimited(range) ? 'entire screen' : `${range} tiles`;
+	}
+	get lightingUnavailable() {
+		return this.game.disableLighting || !!(this.game.webgl && this.game.webgl.failedEnhanced);
 	}
 	get graphicsQualityText() {
 		if (!this.game.webgl || (this.browser.graphicsQuality === undefined)) {
@@ -284,6 +289,13 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.browser = this.settingsService.browser = {};
 		this.setupDefaults();
 		this.applyBackgroundModeClass();
+	}
+	dismiss(event: KeyboardEvent & { isComposing?: boolean }) {
+		if (event.defaultPrevented || event.repeat || event.isComposing) return;
+		event.preventDefault();
+		const menu = this.dropdowns.find(d => d.isOpen);
+		if (menu) menu.close();
+		else this.cancel();
 	}
 	cancel() {
 		this.done = true;

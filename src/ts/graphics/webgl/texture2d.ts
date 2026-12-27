@@ -57,6 +57,7 @@ export function createEmptyTexture(
 		gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
 	}
 	if (hasWebGLErrors(gl)) {
+		gl.deleteTexture(handle);
 		console.warn('createEmptyTexture failed due to a WebGL error');
 		return undefined;
 	}

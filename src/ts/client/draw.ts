@@ -1,6 +1,7 @@
 import {
 	Entity, DrawOptions, Camera, PaletteSpriteBatch, SpriteBatch, TileSets, Engine, Pony, WorldMap, EntityState
 } from '../common/interfaces';
+import { Lighting } from './lighting';
 import { isBoundsVisible } from '../common/camera';
 import { drawBounds, drawPixelText, drawBoundsOutline, drawOutlineRect, drawWorldBounds } from '../graphics/graphicsUtils';
 import { ORANGE, BLUE, PURPLE, BLACK, RED, WHITE, CYAN, HOTPINK, GRAY } from '../common/colors';
@@ -15,7 +16,7 @@ import { timeStart, timeEnd } from './timing';
 
 const SELECTED_ENTITY_BOUNDS = withAlphaFloat(ORANGE, 0.5);
 
-function drawEntities(batch: PaletteSpriteBatch, entities: Entity[], camera: Camera, options: DrawOptions) {
+function drawEntities(batch: PaletteSpriteBatch, entities: Entity[], camera: Camera, options: DrawOptions, lighting?: Lighting) {
 	const drawHidden = options.drawHidden;
 	let entitiesDrawn = 0;
 	let depthStep = 1.0 / entities.length;
@@ -25,6 +26,11 @@ function drawEntities(batch: PaletteSpriteBatch, entities: Entity[], camera: Cam
 			const depth = depthStep * entitiesDrawn;
 			entity.depth = depth;
 			batch.depth = depth;
+			const start = lighting ? batch.index || 0 : 0;
+			const shadow = options.shadowColor;
+			if (lighting && lighting.projected.has(entity)) {
+				options.shadowColor = lighting.shadowColor(entity, shadow);
+			}
 
 			if (entity.type === PONY_TYPE) {
 				batch.depth = -batch.depth;
@@ -34,6 +40,8 @@ function drawEntities(batch: PaletteSpriteBatch, entities: Entity[], camera: Cam
 				entity.draw(batch, options);
 				entitiesDrawn++;
 			}
+			if (lighting) lighting.shade(batch, start, entity);
+			options.shadowColor = shadow;
 		} else {
 			if (entity.type === PONY_TYPE) {
 				const pony = entity as Pony;
@@ -49,16 +57,18 @@ function drawEntities(batch: PaletteSpriteBatch, entities: Entity[], camera: Cam
 	return entitiesDrawn;
 }
 
-export function drawEntityLights(batch: SpriteBatch, entities: Entity[], camera: Camera, options: DrawOptions) {
+export function drawEntityLights(batch: SpriteBatch, entities: Entity[], camera: Camera, options: DrawOptions, lighting?: Lighting) {
+	if (lighting) batch.lightFilter = lighting.filter;
 	const drawHidden = options.drawHidden;
 	let drawn = 0;
 
-	for (const entity of entities) {
+	for (const entity of lighting ? lighting.visibleLights(entities, camera, drawHidden) : entities) {
 		if (DEVELOPMENT && (entity.type !== PONY_TYPE && !entity.drawLight)) {
 			console.error('Cannot draw entity light', entity);
 		}
 
-		if (isBoundsVisible(camera, entity.lightBounds, entity.x, entity.y) && (!isHidden(entity) || drawHidden)) {
+		if (lighting || isBoundsVisible(camera, entity.lightBounds, entity.x, entity.y) && (!isHidden(entity) || drawHidden)) {
+			if (lighting) lighting.source = entity;
 			if (entity.type === PONY_TYPE) {
 				drawPonyEntityLight(batch, entity as Pony, options);
 			} else {
@@ -68,6 +78,10 @@ export function drawEntityLights(batch: SpriteBatch, entities: Entity[], camera:
 		}
 	}
 
+	if (lighting) {
+		batch.lightFilter = undefined;
+		lighting.source = undefined;
+	}
 	return drawn;
 }
 
@@ -115,7 +129,7 @@ export function hasLightSprite(entity: Entity) {
 
 export function drawMap(
 	batch: PaletteSpriteBatch, map: WorldMap, camera: Camera, player: Pony,
-	options: DrawOptions, tileSets: TileSets, selectedEntities: Entity[],
+	options: DrawOptions, tileSets: TileSets, selectedEntities: Entity[], lighting?: Lighting,
 ) {
 	TIMING && timeStart('forEachRegion');
 	batch.depth = 1.0;
@@ -124,16 +138,17 @@ export function drawMap(
 	} else if (BETA && options.engine === Engine.LayeredTiles) {
 		forEachRegion(map, region => drawTilesNew(batch, region, camera, map, tileSets, options));
 	} else {
-		forEachRegion(map, region => drawTiles(batch, region, camera, map, tileSets, options));
+		forEachRegion(map, region => drawTiles(batch, region, camera, map, tileSets, options, lighting));
 	}
 	TIMING && timeEnd();
 
+	if (lighting) lighting.shadows(batch, map, camera, options);
 	TIMING && timeStart('sortEntities');
 	sortEntities(map.entitiesDrawable);
 	TIMING && timeEnd();
 
 	TIMING && timeStart('drawEntities');
-	const entitiesDrawn = drawEntities(batch, map.entitiesDrawable, camera, options);
+	const entitiesDrawn = drawEntities(batch, map.entitiesDrawable, camera, options, lighting);
 	batch.depth = 1.0;
 	TIMING && timeEnd();
 

@@ -143,6 +143,13 @@
 						| {{graphicsQualityText}}
 				.form-group
 					custom-checkbox(
+						[(checked)]="browser.enhancedLighting"
+						help="Adds directional shadows and window light. Uses more power. Leave off for Classic.")
+						| Enhanced lighting (experimental)
+					small.d-block.text-warning(*ngIf="browser.enhancedLighting && lightingUnavailable" role="status")
+						| Classic is active. Enhanced lighting needs Medium or High quality and working graphics buffers and shaders.
+				.form-group
+					custom-checkbox(
 						[(checked)]="browser.brightNight"
 						help="Increases brightness of the game at night and in dark areas")
 						| Brighter darkness

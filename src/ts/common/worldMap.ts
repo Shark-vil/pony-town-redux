@@ -143,6 +143,7 @@ export function removeRegions(map: WorldMap, coords: number[]) {
 		if (region) {
 			for (const entity of region.entities) {
 				entitiesToRemove.add(entity);
+				invalidateGeometry(map, entity);
 				releaseEntity(entity);
 				map.entitiesById.delete(entity.id);
 			}
@@ -165,6 +166,7 @@ export function setRegion(map: WorldMap, x: number, y: number, region: Region) {
 			DEVELOPMENT && !TESTS && console.error(`Region already set (${x}, ${y})`);
 
 			for (const e of oldRegion.entities.slice()) {
+				invalidateGeometry(map, e);
 				releaseAndRemoveEntityFromMap(map, e);
 			}
 		}
@@ -326,8 +328,13 @@ function doRelativeToRegion(
 	}
 }
 
+function invalidateGeometry(map: WorldMap, entity: Entity) {
+	if (entity.wallPart !== undefined || entity.aperture) map.geometryRevision = (map.geometryRevision || 0) + 1;
+}
+
 function addEntityToRegion(region: Region, entity: Entity, map: WorldMap) {
 	region.entities.push(entity);
+	invalidateGeometry(map, entity);
 
 	if (canCollideWith(entity)) {
 		region.colliders.push(entity);
@@ -337,6 +344,7 @@ function addEntityToRegion(region: Region, entity: Entity, map: WorldMap) {
 
 function removeEntityFromRegion(region: Region, entity: Entity, map: WorldMap) {
 	const removed = removeItemFast(region.entities, entity);
+	if (removed) invalidateGeometry(map, entity);
 
 	if (removed && canCollideWith(entity)) {
 		removeItemFast(region.colliders, entity);
@@ -613,6 +621,12 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if ((flags & EntityFlags.OnOff) !== 0) {
 			const on = (entity.state & EntityState.On) !== 0;
+
+			if (entity.lightOn !== undefined || entity.lightSpriteOn !== undefined) {
+				const target = on ? 1 : 0;
+				const opacity = entity.lightOpacity === undefined ? target : entity.lightOpacity;
+				entity.lightOpacity = opacity + Math.max(-delta * 2, Math.min(delta * 2, target - opacity));
+			}
 
 			if (entity.lightOn !== undefined) {
 				entity.lightOn = on;

@@ -16,9 +16,9 @@ import {
 	clamp, lengthOfXY, setFlag, hasFlag, boundsIntersect, point, toInt, lerpColor, distanceXY
 } from '../common/utils';
 import {
-	OFFLINE_PONY, MAX_SCALE, SUPPORTER_PONY, DISCORD_PONY, HOUR, MIN_SCALE, CAMERA_WIDTH_MIN, CAMERA_WIDTH_MAX,
+	OFFLINE_PONY, MAX_SCALE, SUPPORTER_PONY, DISCORD_PONY, MIN_SCALE, CAMERA_WIDTH_MIN, CAMERA_WIDTH_MAX,
 	CAMERA_HEIGHT_MIN, CAMERA_HEIGHT_MAX, SECOND, TILE_CHANGE_RANGE, MINUTE, PONY_TYPE,
-	REGION_SIZE, tileWidth, tileHeight
+	REGION_SIZE, tileWidth, tileHeight, WATER_FPS
 } from '../common/constants';
 import {
 	ensureAllVisiblePoniesAreDecoded, invalidatePalettes, updateMap, updateEntities,
@@ -27,7 +27,9 @@ import {
 } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
-import { formatHourMinutes, mapTime, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
+import { formatHourMinutes, createLightData } from '../common/timeUtils';
+import { Lighting } from './lighting';
+import { EnvironmentClock } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
 import { TILE_MAP_MAP } from './tileUtils';
@@ -71,7 +73,7 @@ import { ErrorReporter } from '../components/services/errorReporter';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { timeStart, timeEnd, timingCollate, timeReset } from './timing';
 import { createFrameBuffer, bindFrameBuffer, unbindFrameBuffer, disposeFrameBuffer } from '../graphics/webgl/frameBuffer';
-import { WebGL, initWebGL, disposeWebGL, initWebGLResources } from './webgl';
+import { WebGL, initWebGL, disposeWebGL, initWebGLResources, setEnhanced } from './webgl';
 import { bindTexture } from '../graphics/webgl/texture2d';
 import {
 	normalSpriteSheet, paletteSpriteSheet, defaultPalette
@@ -149,7 +151,6 @@ export class PonyTownGame implements Game {
 	editingActions = false;
 	placeInQueue = 0;
 	time = performance.now();
-	lightData = createLightData(Season.Summer);
 	worldState: WorldState | undefined = undefined;
 	season = Season.Summer;
 	holiday = Holiday.None;
@@ -240,7 +241,8 @@ export class PonyTownGame implements Game {
 	private initialized = false;
 	private changedScale = false;
 	private baseTime = 0;
-	private targetBaseTime = 0;
+	lighting?: Lighting;
+	readonly environmentClock = new EnvironmentClock();
 	private connectedTime = 0;
 	private lastPixelRatio = pixelRatio();
 	private resized = true;
@@ -881,6 +883,7 @@ export class PonyTownGame implements Game {
 		}
 	}
 	release() {
+		this.lighting = undefined;
 		if (this.ownerTools) this.ownerTools.close();
 		this.settings.saving(() => false);
 		this.loaded = false;
@@ -957,7 +960,8 @@ export class PonyTownGame implements Game {
 		if (!this.socket || !this.socket.isConnected || !this.element)
 			return;
 
-		this.updateGameTime(delta);
+		// Animation and tool deadlines keep advancing even when the map clock is stopped.
+		this.time = this.baseTime + performance.now();
 
 		if (this.lastPixelRatio !== pixelRatio()) {
 			this.lastPixelRatio = pixelRatio();
@@ -1296,20 +1300,6 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
-	private updateGameTime(delta: number) {
-		if (this.baseTime !== this.targetBaseTime) {
-			const timeDelta = Math.floor(delta * 0.2 * HOUR);
-			const baseTime = this.baseTime + timeDelta * (this.baseTime > this.targetBaseTime ? -1 : 1);
-
-			if (Math.abs(this.targetBaseTime - baseTime) < timeDelta) {
-				this.baseTime = this.targetBaseTime;
-			} else {
-				this.baseTime = baseTime;
-			}
-		}
-
-		this.time = this.baseTime + performance.now();
-	}
 	private updateSocketStats(delta: number) {
 		this.timeSize += delta;
 
@@ -1338,20 +1328,17 @@ export class PonyTownGame implements Game {
 		this.worldState = state;
 		this.holiday = state.holiday;
 		this.worldFlags = state.flags;
-		this.applyMapSeason();
+		const env = this.map.state.environment;
+		if (initial || this.season !== (env && env.season || state.season)) this.applyMapSeason();
 		initFeatureFlags(state.featureFlags);
 		if (initial && state.featureFlags.localDebug && hasRole(this.model.account, 'owner')) {
 			this.ownerTools = new OwnerTools(this, this.zone);
 			this.ownerTools.publish();
 		}
 
-		const baseTime = state.time - performance.now();
-
-		if (initial) {
-			this.baseTime = this.targetBaseTime = baseTime;
-		} else {
-			this.targetBaseTime = baseTime;
-		}
+		const now = performance.now();
+		if (initial) this.baseTime = state.time - now;
+		this.environmentClock.sync(now, env, state, initial);
 
 		if (this.model.friends) {
 			for (const friend of this.model.friends) {
@@ -1364,18 +1351,34 @@ export class PonyTownGame implements Game {
 		centerCameraOn(this.camera, player);
 		this.send(server => server.loaded());
 	}
+	graphicsStats() {
+		const l = this.lighting;
+		return {
+			time: this.mapTime, season: this.season, quality: this.settings.browser.graphicsQuality,
+			entities: this.entitiesDrawn, lights: this.lightEntitiesDrawn, sprites: this.lightSpriteEntitiesDrawn,
+			enhanced: l && { projected: l.projected.size, emitters: l.emitters, masks: l.masks,
+				spans: l.spans, rebuilds: l.rebuilds, hits: l.hits, direction: l.sky.x, strength: l.sky.strength },
+		};
+	}
 	get mapTime() {
-		return mapTime(this.time, this.map.state.environment);
+		return this.environmentClock.read(performance.now());
 	}
 	applyMapSeason() {
 		const env = this.map.state.environment;
 		this.season = env && env.season || (this.worldState ? this.worldState.season : Season.Summer);
-		this.lightData = createLightData(this.season);
-		this.bg = colorToFloatArray(getTileColor(this.map.defaultTile, this.season));
+		this.environmentClock.lightData = createLightData(this.season);
+		// Palette coordinates are assigned at commit, before any draw call.
+		const season = this.surfaceSeason;
+		for (const e of this.map.entitiesDrawable) if (e.prepareSeason) e.prepareSeason(season);
+		if (this.highlightEntity && this.highlightEntity.prepareSeason) this.highlightEntity.prepareSeason(season);
+		const frozen = this.map.type === MapType.Island && this.season === Season.Winter && this.map.defaultTile === TileType.Water;
+		this.bg = colorToFloatArray(getTileColor(frozen ? TileType.Ice : this.map.defaultTile, this.surfaceSeason));
 		this.minimap = undefined;
 		this.updateTileSets();
 	}
 	setupMap() {
+		this.lighting = undefined;
+		this.environmentClock.sync(performance.now(), this.map.state.environment, undefined, true);
 		this.requestedTool = undefined;
 		this.input.dragToBuild = false;
 		this.resetBuildMode();
@@ -1383,8 +1386,11 @@ export class PonyTownGame implements Game {
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.playOrSwitchToRandomTrack();
 	}
+	get surfaceSeason() {
+		return this.map.type === MapType.House || this.map.type === MapType.Cave ? Season.Spring : this.season;
+	}
 	private updateTileSets() {
-		this.tileSets = updateTileSets(this.paletteManager, this.tileSets, this.season, this.map.type);
+		this.tileSets = updateTileSets(this.paletteManager, this.tileSets, this.surfaceSeason, this.map.type);
 	}
 	draw() {
 		redrawActionButtons(this.actionsChanged);
@@ -1416,8 +1422,8 @@ export class PonyTownGame implements Game {
 		this.lastDraw = now;
 
 		// draw
-		const { gl, frameBuffer, frameBuffer2, spriteBatch, paletteBatch, palettes, failedFBO,
-			mergeShader, paletteShader, spriteShader, spriteShaderWithColor, lightShader } = this.webgl;
+		const { gl, frameBuffer, frameBuffer2, spriteBatch, paletteBatch, palettes,
+			paletteShader, spriteShader, spriteShaderWithColor } = this.webgl;
 
 		TIMING && timeStart('draw');
 
@@ -1429,8 +1435,8 @@ export class PonyTownGame implements Game {
 			lightColor = CAVE_LIGHT;
 			shadowColor = CAVE_SHADOW;
 		} else {
-			lightColor = getLightColor(this.lightData, this.mapTime);
-			shadowColor = getShadowColor(this.lightData, this.mapTime);
+			lightColor = this.environmentClock.light(now);
+			shadowColor = this.environmentClock.shadow(now);
 		}
 
 		if (BETA && this.editor.customLight) {
@@ -1452,7 +1458,7 @@ export class PonyTownGame implements Game {
 		drawOptions.lightColor = lightColor;
 		drawOptions.shadowColor = shadowColor;
 		drawOptions.drawHidden = this.mod;
-		drawOptions.season = this.season;
+		drawOptions.season = this.surfaceSeason;
 		drawOptions.tallWalls = !!(this.map.state.environment && this.map.state.environment.tall);
 
 		if (DEVELOPMENT) {
@@ -1484,7 +1490,17 @@ export class PonyTownGame implements Game {
 		// or the graphics is low and framebuffer size matches screen size
 
 		TIMING && timeStart('initializeFrameBuffers');
-		this.initializeFrameBuffers(this.webgl, width, height, this.settings.browser.graphicsQuality === GraphicsQuality.High);
+		if (!this.webgl.failedFBO) {
+			try {
+				this.initializeFrameBuffers(this.webgl, width, height, this.settings.browser.graphicsQuality === GraphicsQuality.High);
+			} catch {
+				unbindFrameBuffer(gl);
+				disposeFrameBuffer(gl, frameBuffer2);
+				disposeFrameBuffer(gl, frameBuffer);
+				this.webgl.failedFBO = true;
+			}
+		}
+		const failedFBO = this.webgl.failedFBO;
 		TIMING && timeEnd();
 
 		const useDepthBuffer =
@@ -1494,6 +1510,16 @@ export class PonyTownGame implements Game {
 			failedFBO || (useLighting === false);
 
 		drawOptions.useDepthBuffer = useDepthBuffer;
+		const enhanced = setEnhanced(this.webgl, useLighting && this.settings.browser.enhancedLighting === true && !!this.player, useDepthBuffer);
+		const lightShader = enhanced ? enhanced.light : this.webgl.lightShader;
+		const mergeShader = enhanced ? enhanced.merge : this.webgl.mergeShader;
+		if (enhanced) {
+			if (!this.lighting) this.lighting = new Lighting();
+			this.lighting.prepare(this.map, this.environmentClock.read(now), light, useDepthBuffer);
+			drawOptions.lightColor = this.lighting.paneColor;
+		} else {
+			this.lighting = undefined;
+		}
 
 		let matrixTop = camera.actualY;
 		let matrixBottom = camera.actualY + camera.h;
@@ -1509,12 +1535,14 @@ export class PonyTownGame implements Game {
 			lerpColor(mapDrawingColor, white, 0.1); // adjust lighting for missing lights
 		}
 
-		gl.clearColor(bg[0], bg[1], bg[2], bg[3]);
+		const exposure = enhanced ? .5 : 1;
+		gl.clearColor(bg[0] * exposure, bg[1] * exposure, bg[2] * exposure, bg[3]);
 		gl.enable(gl.BLEND);
 		gl.blendEquation(gl.FUNC_ADD);
 		gl.depthFunc(gl.ALWAYS);
 
 		if (drawSceneDirectlyOntoScreen) {
+			this.lightEntitiesDrawn = this.lightSpriteEntitiesDrawn = 0;
 			TIMING && timeStart('color -> screen');
 			gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
 			gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1543,7 +1571,7 @@ export class PonyTownGame implements Game {
 			gl.depthMask(false);
 			TIMING && timeEnd();
 
-			if (useLighting) {
+			if (useLighting && lightShader && mergeShader) {
 				TIMING && timeStart('light -> fbo');
 				bindFrameBuffer(gl, frameBuffer2!);
 				gl.viewport(0, 0, frameBuffer2!.width, frameBuffer2!.height); // clearing the whole surface is preferable for most GPUs
@@ -1556,7 +1584,8 @@ export class PonyTownGame implements Game {
 				gl.uniformMatrix4fv(lightShader.uniforms.transform, false, this.viewMatrix);
 				gl.uniform4fv(lightShader.uniforms.lighting, white);
 				spriteBatch.begin();
-				this.lightEntitiesDrawn = drawEntityLights(spriteBatch, this.map.entitiesLight, this.camera, drawOptions);
+				if (this.lighting) this.lighting.drawWindows(spriteBatch);
+				this.lightEntitiesDrawn = drawEntityLights(spriteBatch, this.map.entitiesLight, this.camera, drawOptions, this.lighting);
 				spriteBatch.end();
 
 				if (useDepthBuffer) {
@@ -1585,6 +1614,7 @@ export class PonyTownGame implements Game {
 				gl.useProgram(mergeShader.program);
 				gl.uniformMatrix4fv(mergeShader.uniforms.transform, false, this.fboMatrix);
 				gl.uniform2f(mergeShader.uniforms.textureSize, frameBuffer!.colorTexture.width, frameBuffer!.colorTexture.height);
+				if (enhanced) gl.uniform3f(mergeShader.uniforms.ambient, light[0] * 2, light[1] * 2, light[2] * 2);
 				bindTexture(gl, 0, frameBuffer!.colorTexture);
 				bindTexture(gl, 1, frameBuffer2!.colorTexture);
 				spriteBatch.begin();
@@ -1624,6 +1654,17 @@ export class PonyTownGame implements Game {
 		bindTexture(gl, 0, paletteSpriteSheet.texture);
 		bindTexture(gl, 1, this.paletteManager.texture);
 		paletteBatch.begin();
+
+		if (this.highlightEntity && this.highlightEntity.draw) {
+			const blocked = !this.highlightEntity.id && !fitsBuildingArea(this.map, this.highlightEntity);
+			ortho(this.viewMatrix, camera.x, camera.x + camera.w, camera.actualY + camera.h, camera.actualY, 0, 1000, false);
+			gl.uniformMatrix4fv(paletteShader.uniforms.transform, false, this.viewMatrix);
+			gl.uniform4fv(paletteShader.uniforms.lighting, blocked ? blockedBuildColor : highlightColor);
+			this.highlightEntity.draw(paletteBatch, this.drawOptions);
+			paletteBatch.flush();
+			gl.uniformMatrix4fv(paletteShader.uniforms.transform, false, this.fboMatrix);
+			gl.uniform4fv(paletteShader.uniforms.lighting, white);
+		}
 
 		if (!this.hideText) {
 			drawNames(
@@ -1688,17 +1729,17 @@ export class PonyTownGame implements Game {
 						if (remove || !valid) paletteBatch.drawRect(outline, sx - 3, sy - 3, horizontal ? 32 : 6, horizontal ? 6 : 24);
 						else {
 							drawWall(paletteBatch, this.wall, horizontal ? 16 : 17, sx + (horizontal ? 16 : 0),
-								sy + (horizontal ? 3 : 12), tall, this.season);
-							if (this.wall.material < 2) drawWall(paletteBatch, this.wall, 4, sx, sy + 3, tall, this.season);
+								sy + (horizontal ? 3 : 12), tall, drawOptions.season);
+							if (this.wall.material < 2) drawWall(paletteBatch, this.wall, 4, sx, sy + 3, tall, drawOptions.season);
 						}
 					}
 					if (valid && !remove && this.wall.material < 2)
-						drawWall(paletteBatch, this.wall, 1, left + (horizontal ? width : 0), top + (horizontal ? 0 : height) + 3, tall, this.season);
+						drawWall(paletteBatch, this.wall, 1, left + (horizontal ? width : 0), top + (horizontal ? 0 : height) + 3, tall, drawOptions.season);
 				} else {
 					const type = this.floorType;
 					const finish = floorFinishes[type];
 					if (!valid || w * h > 1) paletteBatch.drawRect(outline, left, top, width, height);
-					else if (finish) drawFloor(paletteBatch, finish, left, top, 15, this.season);
+					else if (finish) drawFloor(paletteBatch, finish, left, top, 15, drawOptions.season);
 					else {
 						const set = this.tileSets[type === TileType.Water ? 2 : type === TileType.Ice ? 8 :
 							type === TileType.Wood ? 3 : type === TileType.Stone || type === TileType.Stone2 ? type : 1];
@@ -1874,11 +1915,18 @@ export class PonyTownGame implements Game {
 	private drawMap(webgl: WebGL, map: WorldMap, viewMatrix: Matrix4, lighting: Float32Array, options: DrawOptions) {
 		const { gl, paletteBatch, paletteShader, paletteShaderWithDepth } = webgl;
 
-		const mapPaletteShader = options.useDepthBuffer ? paletteShaderWithDepth : paletteShader;
+		const mapPaletteShader = webgl.enhanced ? webgl.enhanced.palette : options.useDepthBuffer ? paletteShaderWithDepth : paletteShader;
 
 		TIMING && timeStart('drawMap');
 		if (this.tileSets && this.player) {
 			gl.useProgram(mapPaletteShader.program);
+			if (this.lighting) {
+				const sky = this.lighting.sky;
+				if (map.type === MapType.Cave) gl.uniform4f(mapPaletteShader.uniforms.sun, 0, 0, 0, 1);
+				else gl.uniform4f(mapPaletteShader.uniforms.sun, sky.x, sky.elevation, sky.night ? -sky.strength : sky.strength, sky.daylight);
+				gl.uniform4f(mapPaletteShader.uniforms.scene, map.width * tileWidth, map.height * tileHeight,
+					(map.tileTime / WATER_FPS) % (Math.PI * 20), options.season);
+			}
 			gl.uniformMatrix4fv(mapPaletteShader.uniforms.transform, false, viewMatrix);
 			gl.uniform4fv(mapPaletteShader.uniforms.lighting, lighting);
 			gl.uniform1f(mapPaletteShader.uniforms.pixelSize, this.paletteManager.pixelSize);
@@ -1887,16 +1935,8 @@ export class PonyTownGame implements Game {
 			bindTexture(gl, 1, this.paletteManager.texture);
 			paletteBatch.begin();
 			this.entitiesDrawn = drawMap(
-				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities);
+				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities, this.lighting);
 			paletteBatch.end();
-
-			if (this.highlightEntity && this.highlightEntity.draw) {
-				const blocked = !this.highlightEntity.id && !fitsBuildingArea(map, this.highlightEntity);
-				gl.uniform4fv(mapPaletteShader.uniforms.lighting, blocked ? blockedBuildColor : highlightColor);
-				paletteBatch.begin();
-				this.highlightEntity.draw(paletteBatch, this.drawOptions);
-				paletteBatch.end();
-			}
 		}
 		TIMING && timeEnd();
 	}
@@ -1955,12 +1995,14 @@ export class PonyTownGame implements Game {
 		}
 	}
 	private initializeFrameBuffers(
-		{ gl, frameBuffer, frameBuffer2 }: WebGL, width: number, height: number, useDepthBuffer: boolean
+		webgl: WebGL, width: number, height: number, useDepthBuffer: boolean
 	) {
+		const { gl, frameBuffer, frameBuffer2 } = webgl;
 		if (!frameBuffer || !frameBuffer2) {
 			return;
 		}
 
+		useDepthBuffer = useDepthBuffer && !webgl.failedDepthBuffer;
 		const hasDepth = frameBuffer.depthStencilRenderbuffer !== null;
 		const isSizeChanged = width !== frameBuffer.width || height !== frameBuffer.height;
 		const isDepthChanged = hasDepth !== useDepthBuffer;
@@ -1970,12 +2012,12 @@ export class PonyTownGame implements Game {
 			const isSizeTooBig = maxSize != null && (width > maxSize || height > maxSize);
 
 			if (isSizeTooBig) {
-				this.setScale(this.scale + 1); // should not happen, useDepthBuffer is also ignored if it does
-				DEVELOPMENT && console.warn('Cannot resize framebuffer');
+				throw new Error('Framebuffer exceeds hardware limit');
 			} else {
 				disposeFrameBuffer(gl, frameBuffer);
 				disposeFrameBuffer(gl, frameBuffer2);
 				createFrameBuffer(gl, frameBuffer, width, height, useDepthBuffer, null);
+				if (useDepthBuffer && !frameBuffer.depthStencilRenderbuffer) webgl.failedDepthBuffer = true;
 				createFrameBuffer(gl, frameBuffer2, width, height, false, frameBuffer.depthStencilRenderbuffer);
 			}
 		}

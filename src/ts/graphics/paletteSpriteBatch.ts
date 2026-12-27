@@ -1,4 +1,4 @@
-import { Sprite, Palette, PaletteSpriteBatch as IPaletteSpriteBatch, Matrix2D, Batch } from '../common/interfaces';
+import { Sprite, Palette, PaletteSpriteBatch as IPaletteSpriteBatch, Matrix2D, Batch, Surface } from '../common/interfaces';
 import { BaseSpriteBatch, getColorFloat } from './baseSpriteBatch';
 import { colorFromRGBA, colorToFloat } from '../common/color';
 import { createSprite } from '../client/spriteUtils';
@@ -145,6 +145,58 @@ export class PaletteSpriteBatch extends BaseSpriteBatch implements IPaletteSprit
 			{ name: 'color', size: 4, type: gl.UNSIGNED_BYTE, normalized: true },
 			{ name: 'color1', size: 4, type: gl.UNSIGNED_BYTE, normalized: true },
 		]);
+	}
+	private vertexBytes?: Uint8Array;
+
+	// Modify only submitted quads, after the pose cache has been filled. The
+	// four one-hot channel masks fit in two bits, leaving two bytes for local UV.
+	shadeSurface(start: number, surface: Surface) {
+		const v = this.vertices;
+		const bytes = this.vertexBytes || (this.vertexBytes = new Uint8Array(v.buffer));
+		for (let i = start > this.index ? 0 : start; i < this.index; i += 36) {
+			const mask = (i + 8) * 4;
+			const tag = surface * 4 + (bytes[mask] ? 0 : bytes[mask + 1] ? 1 : bytes[mask + 2] ? 2 : 3);
+			// Tile materials use world pixels and palette slots, so no local UV is needed.
+			if (surface === Surface.Water || surface === Surface.Ice || surface === Surface.Ground) {
+				for (let j = mask; j < mask + 144; j += 36) bytes[j] = tag;
+				continue;
+			}
+			const cx = (v[i] + v[i + 18]) / 2, cy = (v[i + 1] + v[i + 19]) / 2;
+			const w = Math.max(1, Math.abs(v[i + 9] - v[i]) + Math.abs(v[i + 27] - v[i]));
+			const h = Math.max(1, Math.abs(v[i + 10] - v[i + 1]) + Math.abs(v[i + 28] - v[i + 1]));
+			for (let j = i; j < i + 36; j += 9) {
+				const k = (j + 8) * 4;
+				bytes[k] = tag;
+				bytes[k + 1] = Math.round(255 * (.5 + (v[j] - cx) / w));
+				bytes[k + 2] = Math.round(255 * (.5 + (v[j + 1] - cy) / h));
+			}
+		}
+	}
+
+	shadowPass(enabled: boolean) {
+		// With the shared depth attachment, each ground pixel receives at
+		// most one cast shadow, even under a stack of pony clothing layers.
+		this.flush();
+		this.gl.depthFunc(enabled ? this.gl.LESS : this.gl.ALWAYS);
+	}
+
+	shadowStart() {
+		// Leave space for a complete animated pose before transforming its copy.
+		if (this.spritesCapacity - this.spritesCount < 256) this.flush();
+		return this.index;
+	}
+
+	projectShadow(start: number, x: number, y: number, dx: number, dy: number, width: number, opacity: number) {
+		const v = this.vertices;
+		const bytes = this.vertexBytes || (this.vertexBytes = new Uint8Array(v.buffer));
+		for (let i = start; i < this.index; i += 9) {
+			const rise = y - v[i + 1];
+			v[i] = x + (v[i] - x) * width + dx * rise;
+			v[i + 1] = y + dy * rise;
+			v[i + 2] = -2;
+			const alpha = i * 4 + 31;
+			bytes[alpha] = bytes[alpha] > 100 ? opacity * 255 : 0;
+		}
 	}
 	drawImage(
 		type: number, color: number, palette: Palette | undefined,

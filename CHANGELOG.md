@@ -2,7 +2,13 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Graphics
+- Choose Enhanced lighting (experimental) in Settings → Graphics for moving shadows, sunlight and soft moonlight through windows on Medium or High. Classic remains the default.
+- Light from a carried lantern or crystal reaches twice as far. Cave lanterns also light more of the tracks in Enhanced.
+- Daylight changes gradually in both modes. Island water looks frozen in winter and thaws again without changing where you can swim.
+
 ### Fixes
+- Escape closes an open Settings menu first, then cancels unsaved changes, including the lighting preview.
 - Searching for Cushion now includes pillows and blankets. A vertical cushion keeps its original stitching and fabric.
 - Preview furniture from each angle before placing it. Turn writing desks, garden benches, book cabinets and nightstands. Updated side and back views of beds, chairs, sofas and dressers.
 - Drag with a finger to build a wall or paint the floor. Put the tool away to walk, or choose Paint area to use two taps.

@@ -1,5 +1,6 @@
 ng-template(#settingsModal)
-	settings-modal((close)="modalRef.hide()" [focusTrap]="true" (keydown)="$event.stopPropagation()")
+	settings-modal(#dialog (close)="modalRef.hide()" [focusTrap]="true"
+		(keydown)="$event.stopPropagation()" (keydown.escape)="dialog.dismiss($event)")
 
 ng-template(#invitesModal)
 	invites-modal((close)="modalRef.hide()" [focusTrap]="true" (keydown)="$event.stopPropagation()")

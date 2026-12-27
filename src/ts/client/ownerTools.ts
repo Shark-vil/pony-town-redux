@@ -28,7 +28,7 @@ export class OwnerTools {
 		const state = () => this.run({ action: 'state' });
 		const mode = (mode: 'admin' | 'player') => this.run({ action: 'mode', mode });
 		window.ptDebug = this.player ? { state, mode } : {
-			state, mode,
+			state, mode, graphics: () => this.game.graphicsStats(),
 			help: async () => ({ destinations: this.destinations.slice(), tabs: this.tabs.slice(),
 				calls: ['state()', 'mode(name)', 'go(destination)', 'back()', 'tp(x,y)', 'speed(1|2|4)', 'build(tab)', 'overlay(name)'] }),
 			go: (destination: Destination) => this.run({ action: 'go', destination }),

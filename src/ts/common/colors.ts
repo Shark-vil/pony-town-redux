@@ -162,7 +162,7 @@ export function getTileColor(tile: TileType, season: Season) {
 			} else if (season === Season.Winter) {
 				return 0xe1ebf8ff;
 			} else {
-				return 0x7cc991ff;
+				return season === Season.Summer ? 0x69b67eff : 0x7cc991ff;
 			}
 		case TileType.Ice:
 		case TileType.WalkableIce:
