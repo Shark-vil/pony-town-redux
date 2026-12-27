@@ -2669,6 +2669,50 @@ placeableEntities.push(
 		}).type, name: 'Cushioned seat', variant: 'seat' },
 );
 
+function scenery(name: string, variants: CreateEntityMethod[]) {
+	return variants.map((v, i) => ({ type: v.type, name: name + ' (' + (i + 1) + ')' }));
+}
+
+// Display copies have no pickup, seasonal reward or tool interaction.
+function display(id: string, name: string, sprite: PaletteRenderable, palette = 0): PlaceableEntity {
+	const type = doodad(n('display-' + id), sprite, Math.floor(sprite.color!.w / 2), sprite.color!.h - 1, palette).type;
+	return { name, type };
+}
+
+placeableEntities.push(
+	{ type: doodad(n('display-toolbox'), sprites.toolbox_full, 16, 22, 0, mixColliderRect(-15, -10, 30, 10)).type, name: 'Toolbox' },
+	{ type: doodad(n('display-empty-toolbox'), sprites.toolbox_empty, 16, 22, 0, mixColliderRect(-15, -10, 30, 10)).type, name: 'Empty toolbox' },
+	display('apple', 'Apple', sprites.apple_1), display('green-apple', 'Green apple', sprites.apple_1, 1),
+	display('orange', 'Orange', sprites.orange_1), display('pear', 'Pear', sprites.pear),
+	display('banana', 'Banana', sprites.banana), display('mango', 'Mango', sprites.mango),
+	display('lemon', 'Lemon', sprites.lemon_1), display('lime', 'Lime', sprites.lemon_1, 1),
+	display('carrot', 'Carrot', sprites.carrot_hold, carrotPalette),
+	display('grapes', 'Grapes', sprites.grapes_1), display('green-grapes', 'Green grapes', sprites.grapes_1, 1),
+	display('cookie', 'Cookie', sprites.cookie), display('pony-cookie', 'Pony cookie', sprites.cookie_pony),
+	display('cane', 'Candy cane', sprites.candy_cane_1), display('candy', 'Candy', sprites.candy),
+	display('gift', 'Small gift', sprites.gift_1), display('box-gift', 'Box gift', sprites.gift_2),
+	display('striped-gift', 'Striped gift', sprites.gift_2, 1),
+	display('basket', 'Basket', sprites.egg_basket_1), display('egg-basket', 'Egg basket', sprites.egg_basket_2),
+	display('egg-basket-3', 'Egg basket (2)', sprites.egg_basket_3), display('egg-basket-4', 'Egg basket (3)', sprites.egg_basket_4),
+	...[tree1, tree2, tree3, pine1, pine2].map((v, i) => ({
+		type: v.type, name: ['Sapling', 'Small tree', 'Young tree', 'Pine sapling', 'Small pine'][i], seasonal: true, autumn: true,
+	})),
+	...scenery('Tree stump', [tree5Stump, treeStump1, treeStump2]),
+	...scenery('Leaves', [leaves1, leaves2, leaves3, leaves4, leaves5]),
+	...scenery('Carrot plant', [carrot2, carrot2b, carrot3, carrot4]),
+	...scenery('Cave rock', [rockB, rock2B, rock3B]),
+	...scenery('Water rock', [waterRock1, waterRock2, waterRock3, waterRock4, waterRock5, waterRock6,
+		waterRock7, waterRock8, waterRock9, waterRock10, waterRock11]),
+	...scenery('Crystal group', [crystals1, crystals2, crystals3, crystals4, crystals5,
+		crystals6, crystals7, crystals8, crystals9, crystals10]),
+	...scenery('Water crystal', [waterCrystal1, waterCrystal2, waterCrysta3]),
+	...scenery('Sand pile', [sandPileTinier, sandPileTiny, sandPileSmall, sandPileMedium, sandPileBig]),
+	...scenery('Snow pile', [snowPileTinier, snowPileTiny, snowPileSmall, snowPileMedium, snowPileBig]),
+	...scenery('Snowpony', snowponies),
+	...scenery('Gift pile', [giftPile1, giftPile2, giftPile3, giftPile4, giftPile5, giftPile6]),
+	{ type: holly.type, name: 'Holly' }, { type: mistletoe.type, name: 'Mistletoe' },
+);
+
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,
 	lemon, lime, carrotHeld, mango, grapesGreen[0], grapesPurple[0],

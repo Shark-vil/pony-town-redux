@@ -10,6 +10,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Added saplings, fruit, sweets, toolboxes, water rocks, crystals, gift piles and winter decorations to the building menu.
 - Drag a wall section and undo it with one key. Hold Ctrl to remove walls, Shift to sample a material and Space to change its color. Wall height and color share a picker.
 - Rotate a dresser, lockbox or tool, choose Fall for large plants and customize a cushioned seat.
 - Turn on Use own map in building settings to visit your house or island while staying in a party. Turn it off to return to the group.

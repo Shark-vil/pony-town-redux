@@ -346,6 +346,22 @@ describe('Player building', () => {
 		expect(client.map.instance).equal('party-two');
 	});
 
+	it('places and reloads every catalog entry without changing its type', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const types = placeableEntities.map(i => i.type);
+		expect(new Set(types).size).equal(types.length);
+		// The largest piles extend more than one tile on either side of the anchor.
+		for (const { type, name } of placeableEntities) {
+			serverActions.actionParam(Action.PlaceEntity, { type, x: 34, y: 30 });
+			expect(objects().some(e => e.type === type), name).true;
+		}
+		const data = saveMap(map, { saveTiles: true, saveWalls: true, saveOnlyEditableEntities: true, saveEntities: true });
+		loadMap(world, map, parseSavedMap(map, JSON.stringify(data))!, { loadEntities: true, loadEntitiesAsEditable: true });
+		expect(objects().map(e => e.type)).members(types);
+	});
+
 	it('preserves tool orientation, winter lockboxes, fall foliage and seats for another visitor', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;

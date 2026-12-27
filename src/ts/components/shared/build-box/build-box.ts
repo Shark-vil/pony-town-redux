@@ -50,14 +50,14 @@ const filters = [
 	{ name: 'All Objects', cover: 'Box of fruits', test: /./ },
 	{ name: 'Indoor', cover: 'Small table', test: /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i },
 	{ name: 'Wall Items', cover: 'Window', test: /window|picture|wall lantern/i },
-	{ name: 'Outdoor', cover: 'Wooden fence', test: /bench|fence|lantern post/i },
-	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|cookie|tea/i },
-	{ name: 'Nature', cover: 'Large plant', test: /rock|plant|clover|pumpkin/i },
-	{ name: 'Gardening', cover: 'Rose planter', test: /plant|flower/i },
-	{ name: 'Tools & Smithing', cover: 'Pickaxe', test: /hammer|saw|shovel|pickaxe|rake/i },
+	{ name: 'Outdoor', cover: 'Wooden fence', test: /bench|fence|lantern post|snowpony|pile/i },
+	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|cookie|tea|basket|apple|orange|pear|banana|mango|lemon|lime|carrot|grapes|candy/i },
+	{ name: 'Nature', cover: 'Large plant', test: /rock|plant|clover|pumpkin|sapling|tree|pine|leaves|crystal|sand pile|snow pile/i },
+	{ name: 'Gardening', cover: 'Rose planter', test: /plant|flower|sapling|tree|pine/i },
+	{ name: 'Tools & Smithing', cover: 'Pickaxe', test: /hammer|saw|shovel|pickaxe|rake|toolbox/i },
 	{ name: 'Lights', cover: 'Torch (lit)', test: /lantern|torch/i },
 	{ name: 'Lantern posts', cover: 'Lantern post', test: /lantern post/i },
-	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|gift/i },
+	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|gift|snowpony|snow pile|holly|mistletoe|basket|candy cane/i },
 ];
 
 @Directive({ selector: 'canvas[furniturePreview]' })
