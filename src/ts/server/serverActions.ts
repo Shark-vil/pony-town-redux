@@ -39,7 +39,7 @@ import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
-import { directions, validFabric, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
+import { validFinish, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
 import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { manageMapSlot } from './mapSlots';
@@ -453,7 +453,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				const previous = source && source.options && source.options.buildSeason;
 				const season = param.buildSeason === undefined ? previous : param.buildSeason;
 				if (season !== undefined && (!item.seasonal ||
-					(season !== 0 && season !== Season.Summer && season !== Season.Winter))) return;
+					(season !== 0 && season !== Season.Summer && season !== Season.Winter && !(item.autumn && season === Season.Autumn)))) return;
 				if (source && (season || undefined) !== previous &&
 					(source.x !== x || source.y !== y || source.type !== type)) return;
 				if (source && source.type !== type) {
@@ -469,8 +469,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				const old = source && source.options;
 				const color = param.buildColor === undefined ? old && old.buildColor || 0 : param.buildColor;
 				const direction = param.buildDirection === undefined ? old && old.buildDirection || 0 : param.buildDirection;
-				const count = directions(item.variant);
-				if (!validFabric(count, color, direction)) return;
+				if (!validFinish(item, color, direction)) return;
 				if (source && (color !== (old && old.buildColor || 0) || direction !== (old && old.buildDirection || 0)) &&
 					(source.x !== x || source.y !== y || source.type !== type)) return;
 				const options: EntityOrPonyOptions = {};

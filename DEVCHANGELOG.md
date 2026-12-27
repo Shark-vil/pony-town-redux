@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Kept personal and party maps separate when a pending invite creates a party. Rechecked group membership on arrival and moved blocked arrivals to a nearby free tile or the spawn area.
+- Added season overrides to storage items and a Fall palette for large plants. Added rotations for tools, dressers and storage boxes. Appended the cushioned seat after the existing entity registrations.
 - Stored furniture colors and directions in entity options. Checked placement against the full collider and rejected invalid material, furniture and name data before replacing a layout.
 - Applied supporter slot limits on the server and preserved saved layouts outside the current allowance.
 - Kept the original wall masks and stored non-default finishes by edge. Retained tile IDs 0 through 12 and reserved 100 and 101 for the saw. Added local pixel patterns and color ramps for building materials.

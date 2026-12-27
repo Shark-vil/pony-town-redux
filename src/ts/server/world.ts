@@ -121,16 +121,9 @@ export class World {
 		// this.mapPools.set('house', createPool(10, () => createHouseMap(this, true), resetHouseMap));
 
 		partyService.partyChanged.subscribe(client => {
-			if (client.isConnected && !client.useOwnMap && client.map.usage === MapUsage.Party) {
-				if (
-					client.party && client.party.leader === client && client.map.instance === client.accountId &&
-					!this.maps.some(m => m.id === client.map.id && m.instance === client.party!.id)
-				) {
-					client.map.instance = client.party.id;
-				} else {
-					refreshMap(this, client);
-				}
-			}
+			// A pending invite creates a party. Keep the personal layout intact even if the invite is declined.
+			if (client.isConnected && !client.isSwitchingMap && client.map.usage === MapUsage.Party &&
+				!ownsMapInstance(client.map, client)) refreshMap(this, client);
 		});
 	}
 	get featureFlags() {
@@ -306,7 +299,9 @@ export class World {
 		client.mapTest(map.width, map.height, this.mainMinimap);
 	}
 	private sendMapState(client: IClient, map: ServerMap) {
-		client.mapState({ ...getMapInfo(map), useOwnMap: client.useOwnMap }, map.state);
+		const info = getMapInfo(map);
+		if (client.useOwnMap) info.useOwnMap = true;
+		client.mapState(info, map.state);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number, localDebug = false) {
@@ -344,8 +339,13 @@ export class World {
 		client.map = map;
 		client.pony.x = x;
 		client.pony.y = y;
-		client.safeX = x;
-		client.safeY = y;
+		if (map.usage === MapUsage.Party && isStaticCollision(client.pony, map) && !fixCollision(client.pony, map)) {
+			const spawn = randomPoint(map.spawnArea);
+			client.pony.x = spawn.x;
+			client.pony.y = spawn.y;
+		}
+		x = client.safeX = client.pony.x;
+		y = client.safeY = client.pony.y;
 		client.lastTime = 0;
 		client.lastMapSwitch = Date.now();
 		client.loading = true;

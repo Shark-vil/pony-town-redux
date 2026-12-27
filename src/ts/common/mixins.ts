@@ -480,7 +480,7 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 	return (base, input, worldState) => {
 		base.bounds = bounds;
 		const fixed = input && input.buildSeason;
-		if (fixed === Season.Summer || fixed === Season.Winter) base.options = { buildSeason: fixed };
+		if (fixed === Season.Summer || fixed === Season.Winter || (setup.autumn && fixed === Season.Autumn)) base.options = { buildSeason: fixed };
 
 		if (!SERVER || TESTS) {
 			let season = Season.Summer;

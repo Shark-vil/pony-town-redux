@@ -17,7 +17,7 @@ import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { setEntityName } from './entityUtils';
-import { directions, validFabric, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
+import { validFinish, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
 import { WallController, WallStyles } from './controllers/wallController';
 
 export interface EntityData {
@@ -360,9 +360,9 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 				if (!options || typeof options !== 'object' || Array.isArray(options)) return;
 				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
 				const item = placeableEntities.find(item => item.type === id);
-				if (!validFabric(directions(item && item.variant), buildColor, buildDirection)) return;
+				if (!validFinish(item, buildColor, buildDirection)) return;
 				if (buildSeason !== undefined && (!item || !item.seasonal ||
-					(buildSeason !== Season.Summer && buildSeason !== Season.Winter))) return;
+					(buildSeason !== Season.Summer && buildSeason !== Season.Winter && !(item.autumn && buildSeason === Season.Autumn)))) return;
 			}
 			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
 				!id) return;

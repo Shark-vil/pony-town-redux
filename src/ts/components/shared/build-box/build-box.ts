@@ -10,7 +10,7 @@ import {
 	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap,
 	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
 } from '../../../common/interfaces';
-import { fabrics, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch } from '../../../common/buildMaterials';
+import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch } from '../../../common/buildMaterials';
 import { drawFloor, drawWall } from '../../../common/buildPatterns';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
@@ -34,28 +34,30 @@ interface Card {
 function objectCards() {
 	const cards: Card[] = [];
 	for (const item of placeableEntities) {
-		const group = cards.find(c => item.rotatedType === c.items[0].type || (item.variant && item.variant === c.items[0].variant));
+		const group = cards.find(c => item.rotatedType === c.items[0].type || (item.variant && item.variant !== 'small-crate' && item.variant === c.items[0].variant));
 		if (group) group.items.push(item);
 		else cards.push({
-			name: item.variant || item.rotatedType ? item.name.replace(/ \([^)]+\)$/, '') : item.name,
-			items: [item], colors: directions(item.variant) ? fabrics : [], choice: 0, height: 0,
+			name: item.variant && item.variant !== 'small-crate' || item.rotatedType ? item.name.replace(/ \([^)]+\)$/, '') : item.name,
+			items: [item], colors: hasFabric(item.variant) ? fabrics : [], choice: 0, height: 0,
 		});
 	}
-	return cards;
+	const first = ['Small table', 'Large table', 'Long table', 'Bed', 'Cushion', 'Cushioned seat', 'Armchair', 'Sofa', 'Dresser'];
+	const rank = (card: Card) => first.includes(card.name) ? first.indexOf(card.name) : first.length;
+	return cards.sort((a, b) => rank(a) - rank(b));
 }
 
 const filters = [
 	{ name: 'All Objects', cover: 'Box of fruits', test: /./ },
 	{ name: 'Indoor', cover: 'Small table', test: /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i },
 	{ name: 'Wall Items', cover: 'Window', test: /window|picture|wall lantern/i },
-	{ name: 'Outdoor', cover: 'Wooden fence', test: /plant|rock|pumpkin|bench|lantern|fence|torch/i },
-	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|dresser|cabinet|bookshelf|cookie|tea/i },
-	{ name: 'Nature', cover: 'Large plant', test: /rock|plant|clover|flower|pumpkin/i },
-	{ name: 'Gardening', cover: 'Rose planter', test: /plant|flower|clover|rake|shovel/i },
+	{ name: 'Outdoor', cover: 'Wooden fence', test: /bench|fence|lantern post/i },
+	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|cookie|tea/i },
+	{ name: 'Nature', cover: 'Large plant', test: /rock|plant|clover|pumpkin/i },
+	{ name: 'Gardening', cover: 'Rose planter', test: /plant|flower/i },
 	{ name: 'Tools & Smithing', cover: 'Pickaxe', test: /hammer|saw|shovel|pickaxe|rake/i },
 	{ name: 'Lights', cover: 'Torch (lit)', test: /lantern|torch/i },
 	{ name: 'Lantern posts', cover: 'Lantern post', test: /lantern post/i },
-	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|pumpkin|gift/i },
+	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|gift/i },
 ];
 
 @Directive({ selector: 'canvas[furniturePreview]' })
@@ -129,6 +131,7 @@ export class BuildBox implements OnDestroy {
 	readonly icons = icons;
 	readonly seasons = ['Auto', 'Spring', 'Summer', 'Fall', 'Winter'];
 	readonly times = mapTimes;
+	readonly plantSeasons = [undefined, Season.Summer, Season.Autumn, Season.Winter];
 	readonly objectSeasons = [undefined, Season.Summer, Season.Winter];
 	readonly heights = ['Auto', 'Short', 'Tall'];
 	readonly colorCSS = colorToCSS;
@@ -197,7 +200,7 @@ export class BuildBox implements OnDestroy {
 	}
 	get root() { return this.tab === 'Objects' && !this.category && !this.query; }
 	seasonName(season?: Season) {
-		return season === Season.Summer ? 'Summer' : season === Season.Winter ? 'Winter' : 'Auto';
+		return season === Season.Summer ? 'Summer' : season === Season.Autumn ? 'Fall' : season === Season.Winter ? 'Winter' : 'Auto';
 	}
 	filter(value: string, category = '') {
 		this.popup = undefined;
@@ -222,8 +225,8 @@ export class BuildBox implements OnDestroy {
 		const first = card.items[0];
 		if (key === 'season') return card.wall !== undefined ? card.wall < 2 : !!(first && first.seasonal);
 		if (key === 'height') return card.wall !== undefined && card.wall >= 2;
-		if (key === 'rotation') return !!(first && (first.rotatedType || directions(first.variant)));
-		return card.colors.length > 0 || !!(first && first.variant);
+		if (key === 'rotation') return !!(first && (first.rotatedType || directions(first)));
+		return card.colors.length > 0 || !!(first && first.variant && card.items.length > 1);
 	}
 	expand(card: Card, key: string) {
 		this.popup = this.popup === card && this.option === key ? undefined : card;
@@ -235,7 +238,9 @@ export class BuildBox implements OnDestroy {
 		return card.items.some(i => i.type === this.selectedType);
 	}
 	orientation(card: Card) {
-		const count = card.items.length ? directions(card.items[0].variant) : 0;
+		if (card.items.length && card.items[0].mirror) return ['Left', 'Right'];
+		const count = directions(card.items[0]);
+		if (count === 3) return ['Front', 'Vertical', 'Back'];
 		return count === 4 ? ['Front', 'Right', 'Back', 'Left'] : count === 2 ? ['Horizontal', 'Vertical'] : [];
 	}
 	syncSelection() {

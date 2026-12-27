@@ -1937,8 +1937,9 @@ export class PonyTownGame implements Game {
 			return target.options && target.options.buildSeason || 0;
 		return undefined;
 	}
-	nextBuildSeason(season?: Season) {
-		return season === Season.Summer ? Season.Winter : season === Season.Winter ? undefined : Season.Summer;
+	nextBuildSeason(season?: Season, autumn?: boolean) {
+		if (autumn && season === Season.Summer) return Season.Autumn;
+		return season === Season.Summer || season === Season.Autumn ? Season.Winter : season === Season.Winter ? undefined : Season.Summer;
 	}
 	private buildObject({ x, y, type, id, options }: Entity) {
 		const mode = this.buildMode;
@@ -1955,7 +1956,7 @@ export class PonyTownGame implements Game {
 		const item = placeableEntities[index];
 		const season = options && options.buildSeason;
 		if (mode === 'rotate') {
-			const count = directions(item.variant);
+			const count = directions(item);
 			if (count) {
 				const buildDirection = ((options && options.buildDirection || 0) + 1) % count;
 				this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId: id, buildDirection }));
@@ -1963,12 +1964,12 @@ export class PonyTownGame implements Game {
 				{ x, y, type: item.rotatedType, moveId: id }));
 		} else if (mode === 'season') {
 			if (item.seasonal) this.send(server => server.actionParam(Action.PlaceEntity,
-				{ x, y, type, moveId: id, buildSeason: this.nextBuildSeason(season) || 0 }));
+				{ x, y, type, moveId: id, buildSeason: this.nextBuildSeason(season, item.autumn) || 0 }));
 		} else if (mode === 'paint') {
 			const { variant } = placeableEntities[index];
-			if (!variant) return;
-			if (options && options.buildColor) {
-				const buildColor = options.buildColor % fabrics.length + 1;
+			if (!variant || variant === 'dresser' || (variant === 'small-crate' && options && (options.buildDirection || season))) return;
+			if (variant === 'seat' || (options && options.buildColor)) {
+				const buildColor = (options && options.buildColor || 0) % fabrics.length + 1;
 				this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId: id, buildColor }));
 				return;
 			}

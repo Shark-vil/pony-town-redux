@@ -63,7 +63,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 							button(type="button" *ngIf="has(card, opt.key)" [title]="opt.title" [attr.aria-label]="card.name + ' ' + opt.title"
 								[attr.aria-expanded]="popup === card && option === opt.key" (click)="expand(card, opt.key)")
 								fa-icon([icon]="opt.icon")
-					button.dense-options(type="button" *ngIf="compact && (card.wall !== undefined || card.colors.length || card.items.length > 1 || card.items[0]?.seasonal)"
+					button.dense-options(type="button" *ngIf="compact && (card.wall !== undefined || card.colors.length || card.items.length > 1 || card.items[0]?.seasonal || has(card, 'rotation'))"
 						title="Options" [attr.aria-label]="card.name + ' Options'" (click)="expand(card, '')")
 						fa-icon([icon]="icons.faCog")
 				p(*ngIf="!items.length" role="status") No matching items
@@ -132,7 +132,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 			button(type="button" *ngFor="let swatch of card.colors; let i = index" [title]="swatch.name" [attr.aria-label]="swatch.name"
 				[style.background-color]="colorCSS(swatch.color)" [attr.aria-pressed]="card.items.length ? card.fabric === i + 1 : card.choice === i" (click)="chooseColor(card, i)")
 		.choices(*ngIf="has(card, 'season') && (!option || option === 'season')")
-			button(type="button" *ngFor="let season of objectSeasons" [attr.aria-pressed]="season === card.season"
+			button(type="button" *ngFor="let season of card.items[0]?.autumn ? plantSeasons : objectSeasons" [attr.aria-pressed]="season === card.season"
 				(click)="card.season = season; choose(card)") {{seasonName(season)}}
 		.choices(*ngIf="has(card, 'height') && (!option || option === 'height')")
 			button(type="button" *ngFor="let height of heights; let i = index" [attr.aria-pressed]="i === card.height"

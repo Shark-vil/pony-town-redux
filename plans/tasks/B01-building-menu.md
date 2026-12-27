@@ -4,7 +4,7 @@
 
 ## Current behavior
 
-On a private map, open [Build](../../src/ts/components/shared/build-box/build-box.pug) with the hammer button or Tab. [BuildBox](../../src/ts/components/shared/build-box/build-box.ts) filters the shared [object list](../../src/ts/common/entities.ts). The [first catalog update](../audits/A11-island-gaps.md#first-catalog-update) brings the total to 53 objects. The search field filters names and the counters show totals for the entire map.
+On a private map, open [Build](../../src/ts/components/shared/build-box/build-box.pug) with the hammer button or Tab. [BuildBox](../../src/ts/components/shared/build-box/build-box.ts) filters the shared [object list](../../src/ts/common/entities.ts). Choose a category or press Enter to search. The catalog groups related finishes under one card. Open the color, season or rotation buttons below a preview. Compact mode combines these choices in Options. The search field filters names and the counters show totals for the entire map.
 
 ## Acceptance checks
 

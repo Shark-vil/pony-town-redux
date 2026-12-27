@@ -2,7 +2,9 @@ import { stubClass, resetStubMethods } from '../lib';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
-import { World } from '../../server/world';
+import { World, findOrCreateMapForClient } from '../../server/world';
+import { getRegionGlobal } from '../../common/worldMap';
+import { isStaticCollision } from '../../common/collision';
 import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
@@ -165,6 +167,25 @@ describe('World', () => {
 	});
 
 	describe('update()', () => {
+		it('rechecks party membership and avoids occupied tiles when travel completes', () => {
+			client.party = { id: 'old-group', leader: mockClient() } as any;
+			const old = findOrCreateMapForClient(world, 'island', client);
+			world.switchToMap(client, old, 34, 22);
+			client.party = { id: 'new-group', leader: mockClient() } as any;
+			const destination = findOrCreateMapForClient(world, 'island', client);
+			client.pony.x = 34;
+			client.pony.y = 22;
+			const region = getRegionGlobal(destination, client.pony.x, client.pony.y);
+			region.collider.fill(3);
+			expect(isStaticCollision(client.pony, destination)).true;
+			world.update(16, 2000);
+			expect(client.map).equal(destination);
+			expect(client.isSwitchingMap).false;
+			expect(isStaticCollision(client.pony, destination)).false;
+			expect(client.safeX).equal(client.pony.x);
+			expect(client.safeY).equal(client.pony.y);
+		});
+
 		it('updates entities positions', () => {
 			const e = serverEntity(1, 1, 1, 0);
 			e.flags |= EntityFlags.Movable;

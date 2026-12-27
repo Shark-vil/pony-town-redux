@@ -1,6 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
-import { restore, stub } from 'sinon';
+import { createSandbox } from 'sinon';
 import { MapSlotRequest, TileType } from '../../common/interfaces';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
@@ -9,6 +9,7 @@ import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
 
 describe('Named map saves', () => {
+	const sandbox = createSandbox();
 	const client = mockClient({ isConnected: true });
 	const other = mockClient({ isConnected: true });
 	let world: World;
@@ -26,9 +27,9 @@ describe('Named map saves', () => {
 		client.lastMapLoadOrSave = 0;
 		client.map = findOrCreateMapForClient(world, 'island', client);
 		account = { savedMap: 'legacy house', savedIsland: 'legacy island' };
-		stub(db, 'findAccount').callsFake(async id =>
+		sandbox.stub(db, 'findAccount').callsFake(async id =>
 			JSON.parse(JSON.stringify(id === client.accountId ? account : {})));
-		stub(db.Account, 'updateOne').callsFake(((filter: any, update: any) => ({
+		sandbox.stub(db.Account, 'updateOne').callsFake(((filter: any, update: any) => ({
 			exec: async () => {
 				expect(filter._id).equal(client.accountId);
 				Object.assign(account, update.$set);
@@ -36,7 +37,7 @@ describe('Named map saves', () => {
 			},
 		})) as any);
 	});
-	afterEach(() => restore());
+	afterEach(() => sandbox.restore());
 
 	it('lets a guest restore a personal island while the shared island stays locked', async () => {
 		client.party = { id: 'group', leader: other } as any;

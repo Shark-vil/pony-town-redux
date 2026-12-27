@@ -2,7 +2,7 @@ import { compact } from 'lodash';
 import * as sprites from '../generated/sprites';
 import {
 	Entity, PaletteManager, Rect, ServerFlags, PaletteRenderable, ColorShadow, EntityDescriptor, EntityOptions,
-	CreateEntityMethod, CreateEntity, EntityFlags, MixinEntity, EntityWorldState, defaultWorldState, ColorExtra, InteractAction
+	CreateEntityMethod, CreateEntity, EntityFlags, MixinEntity, EntityWorldState, defaultWorldState, ColorExtra, InteractAction, Season
 } from './interfaces';
 import { tileWidth, tileHeight, ENTITY_TYPE_LIMIT, WATER_FPS, PONY_TYPE, WATER_HEIGHT } from './constants';
 import { CLOUD_SHADOW_COLOR, WHITE } from './colors';
@@ -512,10 +512,25 @@ export const shovel = doodad(n('shovel'), sprites.shovel, 16, 6, 0,
 	mixPickable(29, 42),
 	mixFlags(EntityFlags.Usable));
 
-export const rake = doodad(n('rake'), sprites.rake, 16, 6, 0,
+const mirrorTool: MixinEntity = (base, input) => {
+	if (!input || input.buildDirection !== 1) return;
+	base.options = { buildDirection: 1 };
+	const draw = base.draw;
+	const bounds = base.bounds!;
+	base.bounds = { ...bounds, x: -bounds.x - bounds.w };
+	if (draw) base.draw = function (batch, options) {
+		batch.save();
+		batch.translate(2 * toScreenX(this.x), 0);
+		batch.scale(-1, 1);
+		draw.call(this, batch, options);
+		batch.restore();
+	};
+};
+
+export const rake = doodad(n('rake'), sprites.rake, 16, 6, 0, mirrorTool,
 	mixPickable(30, 42));
 
-export const pickaxe = doodad(n('pickaxe'), sprites.pickaxe, 10, 8, 0,
+export const pickaxe = doodad(n('pickaxe'), sprites.pickaxe, 10, 8, 0, mirrorTool,
 	mixPickable(28, 42));
 
 export const broom = doodad(n('broom'), sprites.broom, 16, 6, 0,
@@ -703,7 +718,26 @@ const boxInteractiveClose = mixInteract(-16, -32, 32, 36, 3);
 const boxPickable = mixPickable(32, 72);
 const boxParts = [boxCollider, boxInteractive, boxPickable];
 
-export const box = doodad(n('box'), sprites.box_empty, 16, 32, 0,
+function snowCap(width: number, height: number): MixinEntity {
+	return (base, input) => {
+		const fixed = input && input.buildSeason;
+		if (fixed) base.options = { ...base.options, buildSeason: fixed };
+		const draw = base.draw;
+		if (draw) base.draw = function (batch, options) {
+			draw.call(this, batch, options);
+			if ((fixed || options.season) !== Season.Winter) return;
+			const x = toScreenX(this.x) - (width >> 1);
+			const y = toScreenYWithZ(this.y, this.z) - height;
+			batch.drawRect(0xa4bcdfff, x, y + 2, width, 3);
+			batch.drawRect(0xe0f3ffff, x, y + 1, width - 1, 3);
+			batch.drawRect(0xfaffffff, x + 2, y, width - 5, 2);
+			batch.drawRect(0xd6eaffff, x + 3, y + 4, 3, 3);
+			batch.drawRect(0xe0f3ffff, x + width - 5, y + 4, 2, 2);
+		};
+	};
+}
+
+export const box = doodad(n('box'), sprites.box_empty, 16, 32, 0, snowCap(26, 32),
 	...boxParts);
 
 export const boxLanterns = doodad(n('box-lanterns'), sprites.box_lanterns, 16, 32, 0,
@@ -736,7 +770,7 @@ export const toolboxFull = doodad(n('toolbox-full'), sprites.toolbox_full, 16, 2
 	mixInteractAction(InteractAction.Toolbox),
 	mixFlags(EntityFlags.IgnoreTool));
 
-export const barrel = doodad(n('barrel'), sprites.barrel, 13, 27, 0,
+export const barrel = doodad(n('barrel'), sprites.barrel, 13, 27, 0, snowCap(18, 27),
 	mixColliderRounded(-12, -8, 24, 13, 5),
 	mixFlags(EntityFlags.Interactive),
 	base => base.interactRange = 3);
@@ -754,14 +788,46 @@ export const table3 = doodad(n('table-3'), sprites.table_3, 24, 21, 0, mixCollid
 
 export const wallMap = doodad(n('wall-map'), sprites.wall_map, 20, 51, 0, mixFlags(EntityFlags.StaticY));
 
-export const crate1A = doodad(n('crate-1a'), sprites.crate_1, 16, 45, 0, mixColliderRect(-15, -20, 30, 20));
-export const crate1B = doodad(n('crate-1b'), sprites.crate_1, 16, 45, 1, mixColliderRect(-15, -20, 30, 20));
+export const crate1A = doodad(n('crate-1a'), sprites.crate_1, 16, 45, 0, snowCap(24, 45), mixColliderRect(-15, -20, 30, 20));
+export const crate1B = doodad(n('crate-1b'), sprites.crate_1, 16, 45, 1, snowCap(24, 45), mixColliderRect(-15, -20, 30, 20));
 export const crate1AHigh = doodad(n('crate-1a-high'), sprites.crate_1, 16, 45 + 25, 0, mixColliderRect(-15, -20 - 25, 30, 20));
 export const crate1BHigh = doodad(n('crate-1b-high'), sprites.crate_1, 16, 45 + 25, 1, mixColliderRect(-15, -20 - 25, 30, 20));
-export const crate2A = doodad(n('crate-2a'), sprites.crate_2, 15, 23, 0, mixColliderRect(-14, -14, 29, 14));
-export const crate2B = doodad(n('crate-2b'), sprites.crate_2, 15, 23, 1, mixColliderRect(-14, -14, 29, 14));
+function storageBox(palette: number, crate = false): MixinEntity {
+	const front = mixDraw(crate ? sprites.crate_3 : sprites.crate_2, 15, 23, palette);
+	return (base, input, world) => {
+		const direction = input && input.buildDirection || 0;
+		const side = direction === 1 || direction === 3;
+		const w = side ? 19 : 29, h = side ? 22 : 14;
+		const left = -(w >> 1);
+		mixColliderRect(left, -h, w, h)(base, input, world);
+		if (!direction) front(base, input, world);
+		else {
+			base.options = { buildDirection: direction };
+			base.bounds = rect(left, -h - 9, w, h + 10);
+			if (!SERVER || TESTS) base.draw = function (batch) {
+				const x = toScreenX(this.x) + left;
+				const y = toScreenYWithZ(this.y, this.z) - h - 9;
+				const dark = palette ? 0x423037ff : 0x5f372aff;
+				batch.drawRect(0x382132ff, x, y + 1, w, h + 8);
+				batch.drawRect(dark, x + 1, y + 2, w - 2, h + 6);
+				for (let i = 0; i < h; i += 4) {
+					batch.drawRect(palette ? 0x89625aff : 0xc98957ff, x + 1, y + i + 1, w - 2, 3);
+				}
+				for (const offset of [3, w - 6]) {
+					batch.drawRect(0x493238ff, x + offset, y + 1, 3, h + 7);
+					batch.drawRect(0xa08a7bff, x + offset, y + 1, 2, h - 1);
+				}
+				if (side && !crate) batch.drawRect(0xffc770ff, x + (direction === 1 ? w - 3 : 0), y + h, 3, 4);
+			};
+		}
+		snowCap(w - 4, h + 9)(base, input, world);
+	};
+}
+
+export const crate2A = registerMix(n('crate-2a'), storageBox(0));
+export const crate2B = registerMix(n('crate-2b'), storageBox(1));
 export const crate3A = doodad(n('crate-3a'), sprites.crate_3, 15, 23, 0, mixColliderRect(-14, -14, 29, 14));
-export const crate3B = doodad(n('crate-3b'), sprites.crate_3, 15, 23, 1, mixColliderRect(-14, -14, 29, 14));
+export const crate3B = registerMix(n('crate-3b'), storageBox(1, true));
 
 // walls
 
@@ -869,11 +935,11 @@ export const rock = doodad(n('rock'), sprites.rock_1, 15, 20, 0,
 	mixColliderRounded(-16, -12, 32, 12, 3, false),
 	rockMinimap);
 
-export const rock2 = doodad(n('rock-2'), sprites.rock_2, 11, 11, 0,
+export const rock2 = doodad(n('rock-2'), sprites.rock_2, 11, 11, 0, snowCap(11, 11),
 	mixColliderRounded(-10, -4, 17, 5, 2, false),
 	rockMinimap);
 
-export const rock3 = doodad(n('rock-3'), sprites.rock_3, 10, 11, 0,
+export const rock3 = doodad(n('rock-3'), sprites.rock_3, 10, 11, 0, snowCap(11, 11),
 	mixColliderRounded(-10, -4, 18, 5, 2, false),
 	rockMinimap);
 
@@ -1651,9 +1717,16 @@ export const cloud = registerMix(n('cloud'),
 const largeLeafedBushLarge = mixColliderRounded(-14, -6, 28, 12, 2, false);
 const largeLeafedBushSmall = mixColliderRounded(-8, -4, 16, 8, 2, false);
 
+function fallLeaves(sprite: PaletteRenderable) {
+	const palettes = sprite.palettes;
+	if (!palettes || !palettes[0]) return sprite;
+	return { ...sprite, palettes: [palettes[0].map((color, i) => i ? lerpColors(color, 0xdb652bff, .55) : color)] };
+}
+
 export const largeLeafedBush1 = registerMix(n('large-leafed-bush-1'),
 	mixDrawSeasonal({
 		summer: { sprite: sprites.large_leafed_bush_1, dx: 17, dy: 23, palette: 0 },
+		autumn: { sprite: fallLeaves(sprites.large_leafed_bush_1) },
 		winter: { palette: 1 },
 	}),
 	largeLeafedBushLarge);
@@ -1661,6 +1734,7 @@ export const largeLeafedBush1 = registerMix(n('large-leafed-bush-1'),
 export const largeLeafedBush2 = registerMix(n('large-leafed-bush-2'),
 	mixDrawSeasonal({
 		summer: { sprite: sprites.large_leafed_bush_2, dx: 17, dy: 23, palette: 0 },
+		autumn: { sprite: fallLeaves(sprites.large_leafed_bush_2) },
 		winter: { palette: 1 },
 	}),
 	largeLeafedBushLarge);
@@ -2424,14 +2498,16 @@ export interface PlaceableEntity {
 	variant?: string;
 	rotatedType?: number;
 	seasonal?: boolean;
+	autumn?: boolean;
+	mirror?: boolean;
 }
 
 export const placeableEntities: PlaceableEntity[] = [
 	{ type: cushion1.type, name: 'Cushion (red)', variant: 'cushion' },
 	{ type: cushion2.type, name: 'Cushion (blue)', variant: 'cushion' },
 	{ type: cushion3.type, name: 'Cushion (green)', variant: 'cushion' },
-	{ type: barrel.type, name: 'Barrel' },
-	{ type: box.type, name: 'Box' },
+	{ type: barrel.type, name: 'Barrel', seasonal: true },
+	{ type: box.type, name: 'Box', seasonal: true },
 	{ type: boxLanterns.type, name: 'Box of lanterns' },
 	{ type: boxFruits.type, name: 'Box of fruits' },
 	{ type: cookieTable2.type, name: 'Cookie table' },
@@ -2442,10 +2518,10 @@ export const placeableEntities: PlaceableEntity[] = [
 	{ type: pumpkin.type, name: 'Pumpkin' },
 	{ type: jackoOn.type, name: `Jack-o'-lantern (lit)` },
 	{ type: jackoOff.type, name: `Jack-o'-lantern (unlit)` },
-	{ type: crate1A.type, name: 'Large crate', variant: 'large-crate' },
-	{ type: crate3A.type, name: 'Small crate', variant: 'small-crate' },
-	{ type: crate2A.type, name: 'Lockbox', variant: 'lockbox' },
-	{ type: largeLeafedBush1.type, name: 'Large plant', seasonal: true },
+	{ type: crate1A.type, name: 'Large crate', seasonal: true, variant: 'large-crate' },
+	{ type: crate3A.type, name: 'Small crate (1)', variant: 'small-crate' },
+	{ type: crate2A.type, name: 'Lockbox', seasonal: true, variant: 'lockbox' },
+	{ type: largeLeafedBush1.type, name: 'Large plant', seasonal: true, autumn: true },
 	{ type: largeLeafedBush3.type, name: 'Small plant', seasonal: true },
 	{ type: picture1.type, name: 'Picture (1)' },
 	{ type: picture2.type, name: 'Picture (2)' },
@@ -2455,6 +2531,26 @@ export const placeableEntities: PlaceableEntity[] = [
 ];
 
 // Append new registrations after the original entities to preserve network IDs.
+function dresser(base: Entity, input: EntityOptions, world: EntityWorldState) {
+	const direction = input && input.buildDirection || 0;
+	const w = direction === 1 ? 21 : 45;
+	const depth = direction === 1 ? 31 : 12;
+	const left = -(w >> 1);
+	mixColliderRect(left, -depth, w, depth)(base, input, world);
+	if (!direction) return mixDraw(sprites.linden_dresser, 24, 33)(base, input, world);
+	base.options = { buildDirection: direction };
+	base.bounds = rect(left, -depth - 21, w, depth + 22);
+	if (!SERVER || TESTS) base.draw = function (batch) {
+		const x = toScreenX(this.x) + left;
+		const y = toScreenYWithZ(this.y, this.z) - depth - 21;
+		batch.drawRect(0x492735ff, x, y, w, depth + 21);
+		batch.drawRect(0xe3a86eff, x + 1, y + 1, w - 2, depth);
+		for (let i = 4; i < depth; i += 5) batch.drawRect(0xb77556ff, x + 1, y + i, w - 2, 1);
+		batch.drawRect(0xa65b48ff, x + 2, y + depth + 2, w - 4, 17);
+		for (let i = 4; i < w - 4; i += 6) batch.drawRect(0x824541ff, x + i, y + depth + 2, 1, 17);
+	};
+}
+
 export const lindenFurniture: PlaceableEntity[] = [
 	{ type: registerMix(n('linden-chair-rose'), mixColliderRect(-15, -12, 31, 12), fabricDraw('chair', sprites.linden_chair_rose, 17, 37, 0)).type,
 		name: 'Armchair (rose)', variant: 'chair' },
@@ -2476,8 +2572,7 @@ export const lindenFurniture: PlaceableEntity[] = [
 		name: 'Bed (plum)', variant: 'bed' },
 	{ type: doodad(n('linden-nightstand'), sprites.linden_nightstand, 13, 33, 0, mixColliderRect(-11, -12, 23, 12)).type,
 		name: 'Nightstand' },
-	{ type: doodad(n('linden-dresser'), sprites.linden_dresser, 24, 33, 0, mixColliderRect(-22, -12, 45, 12)).type,
-		name: 'Dresser' },
+	{ type: registerMix(n('linden-dresser'), dresser).type, name: 'Dresser', variant: 'dresser' },
 	{ type: doodad(n('linden-desk'), sprites.linden_desk, 27, 34, 0, mixColliderRect(-25, -14, 51, 14)).type,
 		name: 'Writing desk' },
 	{ type: doodad(n('linden-hutch'), sprites.linden_hutch, 20, 51, 0, mixColliderRect(-18, -10, 37, 10)).type,
@@ -2504,9 +2599,9 @@ placeableEntities.push(...lindenFurniture, ...fencePieces,
 	{ type: lanternOnWall.type, name: 'Wall lantern' },
 	{ type: lanternOnTable.type, name: 'Table lantern' },
 	{ type: crystalLantern.type, name: 'Crystal lantern' },
-	{ type: crate1B.type, name: 'Large crate (2)', variant: 'large-crate' },
-	{ type: crate3B.type, name: 'Small crate (2)', variant: 'small-crate' },
-	{ type: crate2B.type, name: 'Lockbox (2)', variant: 'lockbox' },
+	{ type: crate1B.type, name: 'Large crate (2)', seasonal: true, variant: 'large-crate' },
+	{ type: crate3B.type, name: 'Small crate (2)', variant: 'small-crate', seasonal: true },
+	{ type: crate2B.type, name: 'Lockbox (2)', seasonal: true, variant: 'lockbox' },
 );
 
 // Use a separate decoration for tools. A placed hammer must never equip a builder.
@@ -2557,17 +2652,31 @@ placeableEntities.push(
 	{ type: post.type, name: 'Lantern post' },
 	{ type: torchOn.type, name: 'Torch (lit)' }, { type: torchOff.type, name: 'Torch (unlit)' },
 	{ type: boxBaskets.type, name: 'Box of baskets' }, { type: boxGifts.type, name: 'Box of gifts' },
-	{ type: doodad(n('display-hammer'), sprites.hammer, 8, 10).type, name: 'Hammer' },
-	{ type: doodad(n('display-saw'), sprites.saw, 10, 7).type, name: 'Saw' },
-	{ type: doodad(n('display-shovel'), sprites.shovel, 16, 6).type, name: 'Shovel' },
-	{ type: rake.type, name: 'Rake' }, { type: pickaxe.type, name: 'Pickaxe' },
-	{ type: rock2.type, name: 'Small rock (1)' }, { type: rock3.type, name: 'Small rock (2)' },
-	{ type: largeLeafedBush2.type, name: 'Large plant (2)', seasonal: true },
+	{ type: doodad(n('display-hammer'), sprites.hammer, 8, 10, 0, mirrorTool).type, name: 'Hammer', mirror: true },
+	{ type: doodad(n('display-saw'), sprites.saw, 10, 7, 0, mirrorTool).type, name: 'Saw', mirror: true },
+	{ type: doodad(n('display-shovel'), sprites.shovel, 16, 6, 0, mirrorTool).type, name: 'Shovel', mirror: true },
+	{ type: rake.type, name: 'Rake', mirror: true }, { type: pickaxe.type, name: 'Pickaxe', mirror: true },
+	{ type: rock2.type, name: 'Small rock (1)', seasonal: true }, { type: rock3.type, name: 'Small rock (2)', seasonal: true },
+	{ type: largeLeafedBush2.type, name: 'Large plant (2)', seasonal: true, autumn: true },
 	{ type: largeLeafedBush4.type, name: 'Small plant (2)', seasonal: true },
 	...[flower1, flower2, flower3].map((f, i) => ({ type: f.type, name: 'Flower (' + (i + 1) + ')' })),
 	...[flowerPatch1, flowerPatch2, flowerPatch3, flowerPatch4, flowerPatch5, flowerPatch6, flowerPatch7]
 		.map((f, i) => ({ type: f.type, name: 'Flower patch (' + (i + 1) + ')' })),
 	...[clover1, clover2, clover3, clover4].map((f, i) => ({ type: f.type, name: 'Clover (' + (i + 1) + ')' })),
+	{ type: registerMix(n('cushioned-seat'), mixColliderRect(-14, -10, 28, 10),
+		fabricDraw('cushion', sprites.cushion_1, 16, 23, 0), base => {
+			base.bounds = rect(-16, -23, 32, 24);
+			const draw = base.draw;
+			if (draw) base.draw = function (batch, options) {
+				const x = toScreenX(this.x), y = toScreenYWithZ(this.y, this.z);
+				for (const dx of [-13, 8]) {
+					batch.drawRect(0x58323bff, x + dx, y - 9, 5, 10);
+					batch.drawRect(0xa55b3aff, x + dx + 1, y - 7, 3, 6);
+				}
+				batch.drawRect(0x7d403aff, x - 15, y - 9, 30, 6);
+				draw.call(this, batch, options);
+			};
+		}).type, name: 'Cushioned seat', variant: 'seat' },
 );
 
 export const fruits = [

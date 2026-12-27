@@ -31,13 +31,21 @@ export const textiles = ramp(
 
 // Furniture excludes the darkest shade in each seven-step textile ramp.
 export const fabrics = textiles.filter((_, i) => i % 7 !== 6);
-export function directions(variant?: string) {
-	return variant === 'cushion' ? 2 : variant === 'chair' || variant === 'sofa' || variant === 'bed' ? 4 : 0;
+export function directions(item?: { variant?: string; mirror?: boolean; seasonal?: boolean; }) {
+	if (item && item.mirror) return 2;
+	const variant = item && item.variant;
+	if (item && variant === 'small-crate' && item.seasonal) return 2;
+	if (variant === 'dresser') return 3;
+	return variant === 'cushion' ? 2 : variant === 'lockbox' || (variant !== 'seat' && hasFabric(variant)) ? 4 : 0;
 }
 
-export function validFabric(count: number, color: number, direction: number) {
-	return Number.isInteger(color) && color >= 0 && color <= (count ? fabrics.length : 0) &&
-		Number.isInteger(direction) && direction >= 0 && direction < (count || 1);
+export function hasFabric(variant?: string) {
+	return variant === 'seat' || variant === 'cushion' || variant === 'chair' || variant === 'sofa' || variant === 'bed';
+}
+
+export function validFinish(item: { variant?: string; mirror?: boolean; } | undefined, color: number, direction: number) {
+	return Number.isInteger(color) && color >= 0 && color <= (item && hasFabric(item.variant) ? fabrics.length : 0) &&
+		Number.isInteger(direction) && direction >= 0 && direction < (directions(item) || 1);
 }
 
 const bricks = ramp('Red|Reddish brown|Yellow|Green|Bluish green|Cold gray|Warm gray|Beige|Grayish red',

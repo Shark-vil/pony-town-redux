@@ -123,10 +123,10 @@
 		.item { grid-template-rows: 1fr; padding: 3px; }
 		.item span { display: none; }
 		.categories {
-			grid-auto-columns: 150px;
-			grid-template-rows: repeat(4, 32px);
+			grid-auto-columns: min(150px, calc(50% - 2px));
+			grid-template-rows: repeat(6, 32px);
 			gap: 3px;
-			.item { grid-template-columns: 30px 1fr; font-size: 12px; }
+			.item { grid-template-columns: 26px 1fr; font-size: 12px; }
 			.item span { display: block; }
 		}
 		.dense-options { min-width: 24px; min-height: 24px; padding: 2px; top: 0; right: 0; }
@@ -181,6 +181,7 @@
 	}
 	@media (max-height: 380px) {
 		.strip { grid-template-rows: 96px; }
+		&.compact .categories { grid-template-rows: repeat(6, 30px); max-height: 120px; overflow-y: auto; }
 		.hint { font-size: 12px; }
 		&.compact .strip:not(.categories) { grid-template-rows: repeat(2, 52px); }
 	}

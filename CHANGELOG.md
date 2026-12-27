@@ -8,6 +8,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Rotate a dresser, lockbox or tool, choose Fall for large plants and customize a cushioned seat.
 - Turn on Use own map in building settings to visit your house or island while staying in a party. Turn it off to return to the group.
 - Search the building catalog, switch to compact mode and open an item's options to choose its color, direction or season. Choose from 12 floors and 23 wall and fence styles.
 - Build or replace a wall edge with the saw. Use Remove walls to erase edges without placing new ones.

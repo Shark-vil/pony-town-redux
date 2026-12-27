@@ -23,6 +23,7 @@ describe('Player building', () => {
 	let world: World;
 	let client: IClient;
 	let serverActions: ServerActions;
+	let partyChanged: (client: IClient) => void;
 	const objects = () => flatMap(client.map.regions, r => r.entities).filter(e => e.state & EntityState.Editable);
 
 	function actionsFor(builder: IClient) {
@@ -34,7 +35,7 @@ describe('Player building', () => {
 	beforeEach(() => {
 		client = mockClient();
 		const unused = {} as any;
-		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
+		world = new World({ flags: {} } as any, { partyChanged: { subscribe(fn: typeof partyChanged) { partyChanged = fn; } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		world.maps.push(createServerMap('', 0, 1, 1));
 		serverActions = actionsFor(client);
@@ -270,6 +271,21 @@ describe('Player building', () => {
 		}
 	});
 
+	it('keeps unsaved personal edits separate when a party invitation is declined', () => {
+		client.isConnected = true;
+		const personal = client.map = findOrCreateMapForClient(world, 'island', client);
+		world.setTile(personal, 34, 22, TileType.Wood);
+		stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; });
+		client.party = { id: 'pending', leader: client } as any;
+		partyChanged(client);
+		expect(client.map.instance).equal('pending');
+		expect(getTile(client.map, 34, 22)).not.equal(TileType.Wood);
+		client.party = undefined;
+		partyChanged(client);
+		expect(client.map).equal(personal);
+		expect(getTile(client.map, 34, 22)).equal(TileType.Wood);
+	});
+
 	it('travels between personal and party maps without granting guests shared control', () => {
 		const leader = mockClient();
 		client.party = leader.party = { id: 'party-one', leader } as any;
@@ -302,6 +318,41 @@ describe('Player building', () => {
 		expect(findOrCreateMapForClient(world, 'island', client)).equal(personal);
 		toggle(false);
 		expect(client.map.instance).equal('party-two');
+	});
+
+	it('preserves tool orientation, winter lockboxes, fall foliage and seats for another visitor', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const place = (name: string, options: object) => {
+			const item = placeableEntities.find(i => i.name === name)!;
+			serverActions.actionParam(Action.PlaceEntity, { type: item.type, x: 34, y: 22, ...options });
+		};
+		place('Hammer', { buildDirection: 2 });
+		place('Lockbox', { buildColor: 1 });
+		place('Cushioned seat', { buildDirection: 1 });
+		place('Barrel', { buildSeason: Season.Autumn });
+		place('Dresser', { buildDirection: 3 });
+		expect(objects()).empty;
+		const samples: [string, object][] = [
+			['Lockbox', { buildDirection: 3, buildSeason: Season.Winter }],
+			['Large plant', { buildSeason: Season.Autumn }],
+			['Small crate (2)', { buildDirection: 1, buildSeason: Season.Winter }],
+			['Dresser', { buildDirection: 1 }],
+			['Cushioned seat', { buildColor: 16 }],
+			['Hammer', { buildDirection: 1 }],
+			['Barrel', { buildSeason: Season.Winter }],
+		];
+		for (const [name, options] of samples) place(name, options);
+		const saved = saveMap(map, { saveTiles: true, saveWalls: true, saveOnlyEditableEntities: true, saveEntities: true });
+		loadMap(world, map, parseSavedMap(map, JSON.stringify(saved))!, { loadEntities: true, loadEntitiesAsEditable: true });
+		expect(objects()).length(samples.length);
+		const region = decodeUpdate(encodeRegionSimple(objects()[0].region!, mockClient({ map })));
+		for (const [name, options] of samples) {
+			const type = placeableEntities.find(i => i.name === name)!.type;
+			const entity = objects().find(e => e.type === type)!;
+			expect(region.updates.find(e => e.id === entity.id)!.options, name).include(options);
+		}
 	});
 
 	it('shares the private environment, rejects guests and restores it from a save', () => {
