@@ -2,6 +2,17 @@
 
 The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **32 features and 6 investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
+## Next work in order
+
+The following local tooling and comparison work is tracked separately from the upstream feature count. The [execution plan](local-debug-and-island.md) defines the order, tools and acceptance checks. Start after the maintainer's go-ahead.
+
+- [ ] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership)
+- [ ] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view)
+- [ ] **P1** [D03 · Expose the same actions in the game and JavaScript console](local-debug-and-island.md#d03-controls-and-console)
+- [ ] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff)
+- [ ] **P1** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit)
+- [ ] **P1** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map)
+
 ## Using the index
 
 - **P1** means start here. **P2** expands existing systems. **P3** covers later additions, often with new artwork or dependencies. Priorities are proposed.
