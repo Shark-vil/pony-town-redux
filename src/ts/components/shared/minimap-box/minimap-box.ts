@@ -13,7 +13,7 @@ const defaults = { opacity: 100, size: 6, self: '#ffcf48', other: '#ffffff', nea
 
 @Component({
 	selector: 'minimap-box',
-	host: { '[style.z-index]': 'expanded ? 5 : null' },
+	host: { '[style.z-index]': 'expanded ? 5 : options ? 2 : null' },
 	templateUrl: 'minimap-box.pug',
 	styleUrls: ['minimap-box.scss'],
 })

@@ -12,7 +12,7 @@ import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircl
 import { OAuthProvider, Entity, FakeEntity, Pony, Action } from '../../common/interfaces';
 import { registerServiceWorker, isBrowserOutdated, checkIframeKey, initLoader } from '../../client/clientUtils';
 import { ErrorReporter } from '../services/errorReporter';
-import { SECOND, PONY_TYPE } from '../../common/constants';
+import { SECOND, PONY_TYPE, MIN_SCALE, MAX_SCALE } from '../../common/constants';
 import { ChatBox } from '../shared/chat-box/chat-box';
 import { ChatLogMessage } from '../shared/chat-log/chat-log';
 import { isPony } from '../../common/pony';
@@ -58,6 +58,8 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	changelogModalRef?: BsModalRef;
 	gameCharacterModalRef?: BsModalRef;
 	readonly version = version;
+	readonly minScale = MIN_SCALE;
+	readonly maxScale = MAX_SCALE;
 	readonly date = new Date();
 	readonly emailIcon = faEnvelope;
 	readonly twitterIcon = faTwitter;
@@ -89,7 +91,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		private modalService: BsModalService,
 		private gameService: GameService,
 		private model: Model,
-		private game: PonyTownGame,
+		readonly game: PonyTownGame,
 		private router: Router,
 		private activatedRoute: ActivatedRoute,
 		private errorReporter: ErrorReporter,
