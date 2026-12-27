@@ -136,6 +136,7 @@ export function isPaletteSpriteBatch(batch: SpriteBatch | PaletteSpriteBatch): b
 }
 
 export interface ServerFeatureFlags {
+	localDebug?: boolean;
 	test?: boolean; // test server
 	editor?: boolean; // editor
 	// more flags here ...
@@ -1222,6 +1223,24 @@ export const enum SelectFlags {
 	FetchInfo = 2,
 }
 
+export type DebugRequest =
+	| { action: 'state' | 'back' }
+	| { action: 'mode'; mode: 'player' | 'admin' }
+	| { action: 'go'; destination: 'spawn' | 'harbor' | 'island' | 'house' }
+	| { action: 'tp'; x: number; y: number }
+	| { action: 'speed'; value: number };
+
+export interface DebugResult {
+	ok: boolean;
+	code: string;
+	message: string;
+	mode?: 'player' | 'admin';
+	map?: string;
+	x?: number;
+	y?: number;
+	speed?: number;
+}
+
 export interface IServerActions {
 	say(entityId: number, text: string, type: ChatType): void;
 	select(entityId: number, flags: SelectFlags): void;
@@ -1248,6 +1267,7 @@ export interface IServerActions {
 	changeTile(x: number, y: number, type: TileType): void;
 	leave(): void;
 	editorAction(action: EditorAction): void;
+	localDebug(request: DebugRequest): Promise<DebugResult>;
 }
 
 // Pony

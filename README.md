@@ -357,6 +357,8 @@ With Compose, run the command inside the server container using `docker compose 
 
 ### Additional tools
 
+For local testing only, set `servers[].flags.localDebug` to `true` on the intended server in `config.json` and restart it. The default is off. The server requires a loopback host, no proxy and an owner account. Keep the Compose loopback binding. Rebuild the client and server together for the appended `localDebug` socket method.
+
 Admin panel is accessible at `<base_url>/admin/` (requires admin or owner role to access)
 Tools are accessible at `<base_url>/tools/` (only available in dev mode or when started with --tools flag)
 

@@ -36,7 +36,8 @@
 			"holiday": "none",
 			"desc": "Testing server",
 			"flags": {
-				"test": true
+				"test": true,
+				"localDebug": false
 			}
 		}
 	]

@@ -15,9 +15,8 @@ import { filterBadWords } from '../common/swears';
 import { randomString } from '../common/stringUtils';
 import {
 	getCounter, holdToy, getCollectedToysCount, getCollectedToysList, holdItem, playerSleep, playerBlush, playerLove, playerCry,
-	setEntityExpression, execAction, teleportTo, openGift
+	setEntityExpression, execAction, teleportTo, openGift, setPlayerSpeed
 } from './playerUtils';
-import { updateEntityOptions } from './entityUtils';
 import { ServerLiveSettings, GameServerSettings } from '../common/adminInterfaces';
 import { isCommand, processCommand, clamp, flatten, includes, randomPoint, parseSeason, parseHoliday, toInt, formatPlaytime, formatISODate } from '../common/utils';
 import { formatHourMinutes } from '../common/timeUtils';
@@ -63,7 +62,7 @@ export interface Command {
 
 function hasRoleNull(client: IClient, role: string) {
 	if (!role) return true; // No role requirement
-	if (hasRole(client.account, role)) return true; // Has exact role
+	if (!client.playerView && hasRole(client.account, role)) return true;
 
 	// Role hierarchy: supporter levels
 	if (role.startsWith('sup')) {
@@ -72,6 +71,7 @@ function hasRoleNull(client: IClient, role: string) {
 	}
 
 	// Role hierarchy: mod < admin < owner
+	if (client.playerView) return false;
 	if (client.isMod && role === 'mod') return true;
 	if (hasRole(client.account, 'admin')) return role === 'admin' || role === 'mod';
 	if (hasRole(client.account, 'owner')) return role === 'owner' || role === 'admin' || role === 'mod';
@@ -620,9 +620,7 @@ export function createCommands(world: World): Command[] {
 			const arg = parts[0];
 
 			if (!arg || arg.toLowerCase() === 'reset') {
-				client.pony.speedMultiplier = 1;
-				client.speedMultiplier = 1;
-				updateEntityOptions(client.pony, { speedMultiplier: 1 });
+				setPlayerSpeed(client, 1);
 				saySystem(client, 'Speed reset to 1x');
 				return;
 			}
@@ -634,9 +632,7 @@ export function createCommands(world: World): Command[] {
 				return;
 			}
 
-			client.pony.speedMultiplier = value;
-			client.speedMultiplier = value;
-			updateEntityOptions(client.pony, { speedMultiplier: value });
+			setPlayerSpeed(client, value);
 			saySystem(client, `Speed set to ${value}x`);
 		}, false, 'Mod'),
 		command(['tp'], '/tp <location|x y|to <player>|here <player>|? - teleport around', 'mod', (_context, client, message) => {

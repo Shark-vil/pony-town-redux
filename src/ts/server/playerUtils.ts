@@ -919,6 +919,11 @@ export function switchTool(client: IClient, reverse: boolean) {
 	}
 }
 
+export function setPlayerSpeed(client: IClient, speedMultiplier: number) {
+	client.pony.speedMultiplier = client.speedMultiplier = speedMultiplier;
+	updateEntityOptions(client.pony, { speedMultiplier });
+}
+
 export function teleportTo(client: IClient, x: number, y: number) {
 	fixPosition(client.pony, client.map, x, y, true);
 	client.safeX = client.pony.x;

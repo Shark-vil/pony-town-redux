@@ -12,7 +12,8 @@ import {
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';
-import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap } from './serverMap';
+import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance } from './serverMap';
+import { hasRole, isMod } from '../common/accountUtils';
 import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
 import { PartyService } from './services/party';
@@ -48,6 +49,7 @@ import { updateMainMapSeason } from './maps/mainMap';
 import { updateWorldPerfStats } from './worldPerfStats';
 
 interface MapSwitch {
+	localDebug?: boolean;
 	map: ServerMap;
 	x: number;
 	y: number;
@@ -303,7 +305,7 @@ export class World {
 		client.mapState(getMapInfo(map), map.state);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
-	switchToMap(client: IClient, map: ServerMap, x: number, y: number) {
+	switchToMap(client: IClient, map: ServerMap, x: number, y: number, localDebug = false) {
 		if (client.map === map) {
 			DEVELOPMENT && logger.error(`Switching to the same map`);
 			return;
@@ -314,7 +316,7 @@ export class World {
 			return;
 		}
 
-		this.mapSwitchQueue.push({ client, map, x, y });
+		this.mapSwitchQueue.push({ client, map, x, y, localDebug });
 
 		client.isSwitchingMap = true;
 		client.pony.vx = 0;
@@ -453,7 +455,12 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingStart('actualSwitchToMap');
 		for (let i = 0; i < MAP_SWITCHES_PER_UPDATE && this.mapSwitchQueue.length; i++) {
-			const { client, map, x, y } = this.mapSwitchQueue.shift()!;
+			const { client, map, x, y, localDebug } = this.mapSwitchQueue.shift()!;
+			if (localDebug && (!client.isConnected || !this.featureFlags.localDebug || client.playerView ||
+				!hasRole(client.account, 'owner') || (map.instance && !ownsMapInstance(map, client)))) {
+				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
+				continue;
+			}
 			this.actualSwitchToMap(client, map, x, y);
 		}
 		timingEnd();
@@ -923,6 +930,11 @@ timingStart('updateCamera + updateSubscriptions');
 	private updateClientAccount(client: IClient, newAccount: IAccount) {
 		const oldAccount = client.account;
 		client.account = newAccount;
+		client.isMod = !client.playerView && isMod(newAccount);
+		if (hasRole(oldAccount, 'owner') && !hasRole(newAccount, 'owner')) {
+			this.kick(client, 'owner role removed', LeaveReason.None, true);
+			return;
+		}
 
 		if (oldAccount.ban !== newAccount.ban && isBanned(newAccount)) {
 			sendAcl(client);
@@ -1043,7 +1055,7 @@ function findOrCreateMapInstance(world: World, id: string, instance: string) {
 	return map;
 }
 
-function findOrCreateMapForClient(world: World, id: string, client: IClient) {
+export function findOrCreateMapForClient(world: World, id: string, client: IClient) {
 	const map = world.maps.find(m => !m.instance && m.id === id);
 
 	if (map) {

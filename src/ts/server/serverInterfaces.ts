@@ -159,6 +159,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 
 	isMobile: boolean;
 	isMod: boolean;
+	playerView?: boolean;
 	shadowed: boolean;
 	supporterLevel: number;
 	pony: ServerEntity;

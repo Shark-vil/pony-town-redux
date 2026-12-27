@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE } from '../common/constants';
@@ -39,6 +39,7 @@ import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
+import { LocalDebug } from './localDebug';
 
 interface AddedEntity {
 	name: string;
@@ -94,6 +95,7 @@ function typingMessageTypeToChatType(type: MessageType) {
 	keepOriginalRequest: true,
 })
 export class ServerActions implements IServerActions, SocketServer {
+	private debug?: LocalDebug;
 	constructor(
 		private readonly client: IClient,
 		private readonly world: World,
@@ -134,6 +136,7 @@ export class ServerActions implements IServerActions, SocketServer {
 		}
 	}
 	async disconnected() {
+		if (this.debug) this.debug.cancel();
 		const state = createCharacterState(this.pony, this.client.map);
 		const duration = Date.now() - this.client.connectedTime;
 		const leaveReason = this.client.leaveReason || 'disconnected';
@@ -651,10 +654,12 @@ export class ServerActions implements IServerActions, SocketServer {
 	@Method({ binary: [] })
 	loaded() {
 		this.client.loading = false;
+		if (this.debug) this.debug.ready();
 	}
 	@Method({ binary: [] })
 	fixedPosition() {
 		this.client.fixingPosition = false;
+		if (this.debug) this.debug.ready();
 	}
 	@Method({ binary: [Bin.U32, Bin.U32, Bin.U16, Bin.U16] })
 	updateCamera(x: number, y: number, width: number, height: number) {
@@ -859,6 +864,11 @@ export class ServerActions implements IServerActions, SocketServer {
 					throw new Error(`Invalid editor action (${action})`);
 			}
 		}
+	}
+	@Method({ promise: true, rateLimit: '10/s', serverRateLimit: '15/s', binary: [Bin.Obj] })
+	localDebug(request: DebugRequest): Promise<DebugResult> {
+		if (!this.debug) this.debug = new LocalDebug(this.client, this.world);
+		return this.debug.run(request);
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);
