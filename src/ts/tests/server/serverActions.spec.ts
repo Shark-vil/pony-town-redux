@@ -10,10 +10,10 @@ import {
 } from '../../common/interfaces';
 import { hammer, placeableEntities } from '../../common/entities';
 import { CharacterState, ServerConfig, GameServerSettings } from '../../common/adminInterfaces';
-import { IClient, AccountService } from '../../server/serverInterfaces';
+import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
 import { ServerActions } from '../../server/serverActions';
 import { World } from '../../server/world';
-import { setTile, createServerMap } from '../../server/serverMap';
+import { setTile, createServerMap, refreshBuilding } from '../../server/serverMap';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
 import { HidingService } from '../../server/services/hiding';
@@ -336,6 +336,9 @@ describe('ServerActions', () => {
 			client.pony.options!.hold = hammer.type;
 			place();
 			client.map.flags = MapFlags.EditableEntities;
+			client.map.usage = MapUsage.Party;
+			client.map.instance = client.accountId;
+			refreshBuilding(client.map);
 			client.pony.options!.hold = 0;
 			place();
 			client.pony.options!.hold = hammer.type;

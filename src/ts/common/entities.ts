@@ -2339,7 +2339,13 @@ export const stashEntities = [
 	rose, cookie, cookiePony, letter, rope,
 ];
 
-interface PlaceableEntity { type: number; name: string; variant?: string; }
+interface PlaceableEntity {
+	type: number;
+	name: string;
+	variant?: string;
+	rotatedType?: number;
+	seasonal?: boolean;
+}
 
 export const placeableEntities: PlaceableEntity[] = [
 	{ type: cushion1.type, name: 'Cushion (red)', variant: 'cushion' },
@@ -2357,11 +2363,11 @@ export const placeableEntities: PlaceableEntity[] = [
 	{ type: pumpkin.type, name: 'Pumpkin' },
 	{ type: jackoOn.type, name: `Jack-o'-lantern (lit)` },
 	{ type: jackoOff.type, name: `Jack-o'-lantern (unlit)` },
-	{ type: crate1A.type, name: 'Large crate' },
-	{ type: crate3A.type, name: 'Small crate' },
-	{ type: crate2A.type, name: 'Lockbox' },
-	{ type: largeLeafedBush1.type, name: 'Large plant' },
-	{ type: largeLeafedBush3.type, name: 'Small plant' },
+	{ type: crate1A.type, name: 'Large crate', variant: 'large-crate' },
+	{ type: crate3A.type, name: 'Small crate', variant: 'small-crate' },
+	{ type: crate2A.type, name: 'Lockbox', variant: 'lockbox' },
+	{ type: largeLeafedBush1.type, name: 'Large plant', seasonal: true },
+	{ type: largeLeafedBush3.type, name: 'Small plant', seasonal: true },
 	{ type: picture1.type, name: 'Picture (1)' },
 	{ type: picture2.type, name: 'Picture (2)' },
 	{ type: window1.type, name: 'Window' },
@@ -2405,7 +2411,24 @@ export const lindenFurniture: PlaceableEntity[] = [
 		name: 'Tea tray' },
 ];
 
-placeableEntities.push(...lindenFurniture);
+// Freestanding pieces use the object budget. The saw still edits joined wall edges.
+export const fencePieces: PlaceableEntity[] = [
+	{ type: woodenFencePole1.type, name: 'Wooden fence post', seasonal: true },
+	{ type: woodenFenceBeamH1.type, name: 'Wooden fence (horizontal)', rotatedType: woodenFenceBeamV1.type, seasonal: true },
+	{ type: woodenFenceBeamV1.type, name: 'Wooden fence (vertical)', rotatedType: woodenFenceBeamH1.type, seasonal: true },
+	{ type: stoneWallPole1.type, name: 'Stone fence pillar', seasonal: true },
+	{ type: stoneWallBeamH1.type, name: 'Stone fence (horizontal)', rotatedType: stoneWallBeamV1.type, seasonal: true },
+	{ type: stoneWallBeamV1.type, name: 'Stone fence (vertical)', rotatedType: stoneWallBeamH1.type, seasonal: true },
+];
+
+placeableEntities.push(...lindenFurniture, ...fencePieces,
+	{ type: lanternOnWall.type, name: 'Wall lantern' },
+	{ type: lanternOnTable.type, name: 'Table lantern' },
+	{ type: crystalLantern.type, name: 'Crystal lantern' },
+	{ type: crate1B.type, name: 'Large crate (2)', variant: 'large-crate' },
+	{ type: crate3B.type, name: 'Small crate (2)', variant: 'small-crate' },
+	{ type: crate2B.type, name: 'Lockbox (2)', variant: 'lockbox' },
+);
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,

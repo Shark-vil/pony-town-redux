@@ -12,6 +12,8 @@ On 2026-12-27, compare the signed-in island editor on [Pony Town](https://pony.t
 
 ## Menu tree
 
+The local column records the initial visit at `c6a1077`. See the [usage checks](#follow-up-on-map-usage), [named saves](../tasks/M02-map-slots.md) and [object tools](A11-island-gaps.md#first-catalog-update) for later behavior.
+
 The root has four tabs, a shared toolbar and a map-management shortcut. The ten object filters and All Objects are siblings. Use O, F and W for the [object, floor and wall lists](A11-island-items.csv). Compare them with the [local IDs](A11-local-items.csv).
 
 | ID | Parent | Trigger and condition | PT observation | Local observation or difference |

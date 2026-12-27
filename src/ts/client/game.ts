@@ -272,7 +272,8 @@ export class PonyTownGame implements Game {
 	private highlightEntity?: Entity;
 	placeEntity = 0;
 	placeTile = 0;
-	buildMode: 'place' | 'move' | 'clone' | 'paint' = 'place';
+	buildMode: 'place' | 'move' | 'clone' | 'paint' | 'rotate' | 'season' = 'place';
+	placeSeason?: Season;
 	moveId?: number;
 	floorArea = false;
 	floorStart?: { x: number; y: number; };
@@ -1048,8 +1049,10 @@ export class PonyTownGame implements Game {
 							const { type } = placeableEntities[this.placeEntity];
 							const { x, y } = hover;
 							const area = this.map.editableArea;
-							if (!area || (x >= area.x && y >= area.y && x < area.x + area.w && y < area.y + area.h))
-								this.highlightEntity = createAnEntity(type, 0, x, y, {}, this.paletteManager, this);
+							if (!area || (x >= area.x && y >= area.y && x < area.x + area.w && y < area.y + area.h)) {
+								const options = this.placeSeason ? { buildSeason: this.placeSeason } : {};
+								this.highlightEntity = createAnEntity(type, 0, x, y, options, this.paletteManager, this);
+							}
 						}
 					}
 				}
@@ -1908,19 +1911,38 @@ export class PonyTownGame implements Game {
 		this.floorStart = undefined;
 		this.moveId = undefined;
 		this.buildMode = 'place';
+		this.placeSeason = undefined;
 	}
-	private buildObject({ x, y, type, id }: Entity) {
+	get hoveredBuildSeason() {
+		const target = this.highlightEntity;
+		if (target && placeableEntities.some(item => item.type === target.type && item.seasonal))
+			return target.options && target.options.buildSeason || 0;
+		return undefined;
+	}
+	nextBuildSeason(season?: Season) {
+		return season === Season.Summer ? Season.Winter : season === Season.Winter ? undefined : Season.Summer;
+	}
+	private buildObject({ x, y, type, id, options }: Entity) {
 		const mode = this.buildMode;
 		if (mode === 'place' || this.moveId) {
 			const moveId = this.moveId;
-			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId }));
+			const buildSeason = this.placeSeason;
+			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId, buildSeason }));
 			this.moveId = undefined;
 			return;
 		}
 
 		const index = placeableEntities.findIndex(item => item.type === type);
 		if (index === -1) return;
-		if (mode === 'paint') {
+		const item = placeableEntities[index];
+		const season = options && options.buildSeason;
+		if (mode === 'rotate') {
+			if (item.rotatedType) this.send(server => server.actionParam(Action.PlaceEntity,
+				{ x, y, type: item.rotatedType, moveId: id }));
+		} else if (mode === 'season') {
+			if (item.seasonal) this.send(server => server.actionParam(Action.PlaceEntity,
+				{ x, y, type, moveId: id, buildSeason: this.nextBuildSeason(season) || 0 }));
+		} else if (mode === 'paint') {
 			const { variant } = placeableEntities[index];
 			if (!variant) return;
 			const colors = placeableEntities.filter(item => item.variant === variant);
@@ -1928,6 +1950,7 @@ export class PonyTownGame implements Game {
 			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type: next.type, moveId: id }));
 		} else {
 			this.selectPlaceEntity(index);
+			this.placeSeason = season;
 			if (mode === 'move') {
 				this.buildMode = 'move';
 				this.moveId = id;

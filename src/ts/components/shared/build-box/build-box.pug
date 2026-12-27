@@ -21,9 +21,13 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 				fa-icon([icon]="icons.faClone")
 			button(type="button" title="Change color" [attr.aria-pressed]="tool === 'paint'" (click)="object('paint')")
 				fa-icon([icon]="icons.faPaintBrush")
+			button(type="button" title="Rotate fence" [attr.aria-pressed]="tool === 'rotate'" (click)="object('rotate')")
+				fa-icon([icon]="icons.faSync")
+			button(type="button" title="Change object season" [attr.aria-pressed]="tool === 'season'" (click)="object('season')")
+				fa-icon([icon]="icons.faCalendar")
 			button(type="button" title="Compact mode" [attr.aria-pressed]="compact" (click)="compact = !compact")
 				fa-icon([icon]="icons.faCompressArrowsAlt")
-			input(*ngIf="tab === 'Objects'" #search type="search" placeholder="Search furniture (Enter)" aria-label="Search furniture"
+			input(*ngIf="tab === 'Objects'" #search type="search" placeholder="Search (Enter)" aria-label="Search furniture"
 				autocomplete="off" [value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
 				(keydown.escape)="search.blur()" (keydown.enter)="search.blur()")
 			button(type="button" title="Put away tool" (click)="putAway()")
@@ -36,15 +40,21 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 			.items
 				button.item(type="button" *ngFor="let item of items" [title]="item.name" (click)="select(item.type)"
 					[attr.aria-label]="item.name" [attr.aria-pressed]="item.type === selectedType")
-					canvas.pixelart([furniturePreview]="item.type" aria-hidden="true")
+					canvas.pixelart([furniturePreview]="item.type" [previewSeason]="item.type === selectedType ? game.placeSeason : undefined" aria-hidden="true")
 					span {{item.name}}
 				p(*ngIf="!items.length" role="status") No matching furniture
 			.hint(role="status" [ngSwitch]="tool")
 				span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
 				span(*ngSwitchCase="'clone'") Select an object to copy
-				span(*ngSwitchCase="'paint'") Click a cushion, armchair, sofa or bed to cycle colors
+				span(*ngSwitchCase="'paint'") Click fabric furniture, a crate or a lockbox to cycle colors
+				span(*ngSwitchCase="'rotate'") Click a wooden or stone fence beam to turn it
+				span(*ngSwitchCase="'season'")
+					span.mr-1(*ngIf="game.hoveredBuildSeason !== undefined") {{seasonName(game.hoveredBuildSeason)}} ·
+					| Click a plant or fence to cycle Auto, Summer and Winter
 				span(*ngSwitchCase="'remove'") Click an object to remove it
 				span(*ngSwitchDefault) {{items.length}} choices - Hammer (F)
+				button.ml-2(*ngIf="seasonal" type="button" title="Season for new objects"
+					(click)="game.placeSeason = game.nextBuildSeason(game.placeSeason)") {{seasonName(game.placeSeason)}}
 		ng-container(*ngIf="tab === 'Floors'")
 			.items
 				button.item(type="button" *ngFor="let floor of floors; let i = index" [title]="floor.name"

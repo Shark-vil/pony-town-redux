@@ -4,9 +4,9 @@
 
 ## Current behavior
 
-House maps opt into editable entities and floors. Island instances start without these flags, and the player save commands accept only a house.
+[Private islands](../../src/ts/server/maps/islandMap.ts) allow objects, floors and wood walls. The server reserves the house entrance and return spawn. The boat lies outside the building area. Freestanding fence posts and beams consume the object budget. The [placement checks](../../src/ts/server/serverMap.ts) reject a fence when any part of its collider crosses the boundary or touches a protected tile.
 
-[houseMap.ts#L35](../../src/ts/server/maps/houseMap.ts#L35) · [islandMap.ts#L32](../../src/ts/server/maps/islandMap.ts#L32) · [serverMap.ts#L79](../../src/ts/server/serverMap.ts#L79) · [commands.ts#L149](../../src/ts/server/commands.ts#L149)
+[Public test maps](F02-public-house.md) reject player edits. Private [houses](../../src/ts/server/maps/houseMap.ts) and islands keep separate [command saves](../../src/ts/server/commands.ts) and [named slots](M02-map-slots.md). See [shared editing](../audits/D04-local-verification.md#shared-editing) for the two-browser visit and the [isolation test](../../src/ts/tests/server/building.spec.ts) for two parties in memory.
 
 ## Acceptance checks
 

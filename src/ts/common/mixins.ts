@@ -476,8 +476,10 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 	addBounds(bounds, winter);
 	addBounds(bounds, spring);
 
-	return (base, _, worldState) => {
+	return (base, input, worldState) => {
 		base.bounds = bounds;
+		const fixed = input && input.buildSeason;
+		if (fixed === Season.Summer || fixed === Season.Winter) base.options = { buildSeason: fixed };
 
 		if (!SERVER || TESTS) {
 			let season = Season.Summer;
@@ -525,7 +527,7 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 				palette && base.palettes.push(palette);
 			};
 
-			setupSeason(worldState.season);
+			setupSeason(base.options && base.options.buildSeason || worldState.season);
 
 			base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
 				const x = toScreenX(this.x + (this.ox || 0)) - dx;
@@ -544,7 +546,7 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): MixinEntity {
 
 				batch.globalAlpha = 1;
 
-				if (season !== options.season) {
+				if (!(base.options && base.options.buildSeason) && season !== options.season) {
 					setupSeason(options.season);
 				}
 			};

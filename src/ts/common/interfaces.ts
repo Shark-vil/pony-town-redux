@@ -1945,7 +1945,7 @@ export interface EntityDescriptor {
 	create: CreateEntity;
 }
 
-export type EntityOptions = PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {};
+export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & { buildSeason?: Season; };
 export type EntityOrPonyOptions = Partial<PonyOptions> & EntityOptions;
 
 export interface EntityWorldState {

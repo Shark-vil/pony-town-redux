@@ -4,7 +4,7 @@
 
 ## What a player can build
 
-The 2026-12-27 [PT visit](A10-island-interactions.md#setup-and-evidence) exposed 1,276 object cards, 12 floor materials and 23 wall or fence cards. Redux exposes 41, seven and one respectively. All 41 local objects survived placement, save, rejoin, load and a second save. The ratio of card counts cannot measure feature parity. Several local colors have individual cards where PT groups a palette under one name.
+The 2026-12-27 [PT visit](A10-island-interactions.md#setup-and-evidence) exposed 1,276 object cards, 12 floor materials and 23 wall or fence cards. At `c6a1077`, Redux exposed 41, seven and one respectively. The [first catalog update](#first-catalog-update) brings Objects to 53. All 41 local objects survived placement, save, rejoin, load and a second save. The ratio of card counts cannot measure feature parity. Several local colors have individual cards where PT groups a palette under one name.
 
 | Branch | Cards | Distinct label families | Color selectors | Rotation selectors | Seasonal selectors | Height selectors |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -55,6 +55,8 @@ These counts total 21,065 individual choices across the menus. They include repe
 
 ## What the fork already has
 
+The CSV files and counts below describe the baseline at `c6a1077`. Keep the comparison keys stable when reading the later additions.
+
 The review covered [placeable entities](../../src/ts/common/entities.ts), 671 registry names, 356 source files under [objects](../../assets-source/objects), [wall art](../../assets-source/walls), [tile definitions](../../src/ts/common/interfaces.ts), the [menu and filters](../../src/ts/components/shared/build-box/build-box.ts) and the live [local catalog](A11-local-items.csv). The [server](../../src/ts/server/serverActions.ts) uses the placeable list when accepting objects. A registered entity, held item or sprite can exist without a player placement path.
 
 | Strongest link | Objects | Floors | Walls | How to use the row |
@@ -73,9 +75,46 @@ The independent recount confirmed 20 exact label matches, four family matches, 3
 - **Existing resources.** The local lit and unlit jack-o'-lantern cards use `jacko-on` and `jacko-off` with the pumpkin art. Check the separate `jacko-lantern` entities for the smaller forms. Compare both torch states, box contents and generated wall corners before commissioning sprites. The stone wall family and wooden fence beams exist outside the island material picker.
 - **Functional differences.** The [wall controller](../../src/ts/server/controllers/wallController.ts) builds corners. A free-standing fence prop may need different placement. Inspect [server interactions](../../src/ts/server/playerUtils.ts) before assigning use effects to a decorative item. Using an existing world prop in the editor still needs an allowed registration, an eligible target, history and a compatible save round trip.
 
+## First catalog update
+
+Open Objects → Fences in the [building panel](../../src/ts/components/shared/build-box/build-box.pug). Choose a direction before placement or use Rotate fence on a beam. Change object season cycles Auto, Summer and Winter. Auto follows the map. The selected card, cursor preview and placed object use the same local artwork. Both tools are available in the [action picker](../../src/ts/client/buttonActions.ts).
+
+These IDs continue the local inventory. Bounds and anchors come from creating each [local entity](../../src/ts/common/entities.ts) in memory. The collider columns give left, top, width and height in pixels relative to the placement point. PT keys identify the closest comparison, with no assumptions about equivalent dimensions.
+
+| ID | Local registration | Bounds and anchor | Collider | Comparison and differences |
+| --- | --- | --- | --- | --- |
+| O42 | wooden-fence-pole-1 | 10×29 at 4,26 | −4 −3 8 6 | Local post for wooden beams |
+| O43 | wooden-fence-beam-h-1 | 24×25 at 12,23 | −12 −3 24 6 | PT-O0418–0419. One length and color |
+| O44 | wooden-fence-beam-v-1 | 5×18 at 2,18 | −4 0 8 24 | Vertical counterpart of O43 |
+| O45 | stone-wall-pole-1 | 16×28 at 8,21 | −7 −6 14 12 | PT-O0409 |
+| O46 | stone-wall-beam-h-1 | 50×26 at 25,20 | −25 −6 50 12 | PT-O0410–0411. One length |
+| O47 | stone-wall-beam-v-1 | 10×39 at 5,8 | −7 0 14 48 | Vertical counterpart of O46 |
+| O48 | lantern-on-wall | 9×37 at 4,37 | None | PT-O0831 candidate. Local light with fixed offset |
+| O49 | lantern-on-table | 9×27 at 4,27 | None | Local light with lower offset |
+| O50 | crystal-lantern | 9×16 at 4,15 | None | PT-O0850–0853. One upright size |
+| O51 | crate-1b | 33×47 at 16,45 | −15 −20 30 20 | PT-O0752. Brush pair with O16 |
+| O52 | crate-3b | 33×25 at 15,23 | −14 −14 29 14 | PT-O0753–0754. Brush pair with O17 |
+| O53 | crate-2b | 32×25 at 15,23 | −14 −14 29 14 | PT-O0755. Brush pair with O18 |
+
+O19 and O20 also support fixed Summer and Winter. Local plants have no separate Fall option. Crates and lockboxes still lack the seasonal or directional controls seen on some PT cards. The lanterns provide light without adding an interaction or attaching to a supporting object. Fence pieces consume object capacity. Joining, edge removal, wall heights and additional materials belong to the Walls tab.
+
+The [server](../../src/ts/server/serverActions.ts) replaces only the same item, its paired direction or a member of its brush group. A change of type or season keeps the same anchor. [Fence checks](../../src/ts/server/serverMap.ts) cover every tile in the collider, including the tip after rotation. The [building tests](../../src/ts/tests/server/building.spec.ts) exercise both directions in both materials at capacity, protected tiles, history and save recovery. The [shortcut test](../../src/ts/tests/client/buttonActions.spec.ts) checks serialization and map permissions.
+
+### Local verification
+
+In Chrome on the Test server, an ordinary account opened a 42-object house, placed O42 through O53 and saved the 54-object result in a temporary slot. After a server restart the default house had 41 objects. Loading that slot restored 54. The old command save still loaded 42. The first 41 card names and order matched the baseline.
+
+Choose the horizontal wooden beam, switch from Summer to Winter and compare the thumbnail with the cursor. Place the snowy beam and rotate it. The saved record contained `wooden-fence-beam-v-1` with `buildSeason` set to 4. After reconnecting and loading, Change object season showed Winter, Auto, Summer and Winter in sequence. Clone and Move kept the setting on both copies. The brush changed all three storage palettes. Actions → Building showed both new commands beside the existing four.
+
+The independent review identified two issues. A vertical stone beam at (27, 16.5) crossed the island entrance and the selected thumbnail stayed on Auto. The server now rejects the rotation and retains the original beam. A browser check compared the Summer and Winter canvas pixels. The region encoder test decodes each reloaded beam for a second client and checks the position, type and fixed season. A simultaneous visual comparison of these variants in two browsers remains open.
+
+At 320 × 480 and 390 × 540 the seventh category initially squeezed the labels together. At 640 × 335 the season button pushed the counts below the fold. The final panel wraps categories and reduces gaps on short screens. At these sizes and 1140 × 820 the regular and compact views showed every category label and both counters without scrolling the outer panel. The card row still scrolls horizontally.
+
+The test account deleted both temporary slots. The original house and island saves kept the same checksums.
+
 ## Implementation order and checks
 
-The [plan index](../README.md#building) holds priorities. Treat the following as implementation batches for a later decision. Each starts from the visible PT evidence in A10 and the local paths below.
+The [plan index](../README.md#building) holds priorities. These batches start from the A10 baseline. See [public map protection](../tasks/F02-public-house.md), [usage counts](A10-island-interactions.md#follow-up-on-map-usage), [named saves](../tasks/M02-map-slots.md) and the [first catalog update](#first-catalog-update) for subsequent changes.
 
 | Batch | Impact and source | Dependencies and acceptance |
 | --- | --- | --- |

@@ -2,9 +2,11 @@ import '../lib';
 import { expect } from 'chai';
 import { stub, assert, spy } from 'sinon';
 import { flatMap } from 'lodash';
-import { Action, ChatType, TileType, MapFlags, EntityState } from '../../common/interfaces';
+import { Action, ChatType, TileType, MapFlags, EntityState, Season } from '../../common/interfaces';
+import { encodeRegionSimple } from '../../common/encoders/updateEncoder';
+import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getTile } from '../../common/worldMap';
-import { hammer, broom, shovel, saw, placeableEntities } from '../../common/entities';
+import { hammer, broom, shovel, saw, placeableEntities, stoneWallBeamH1, stoneWallBeamV1 } from '../../common/entities';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { createServerMap, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
@@ -298,6 +300,78 @@ describe('Player building', () => {
 		expect(objects()).length(count + 1);
 		expect(objects()).include(original);
 		expect(objects().some(e => e.id !== original.id && e.type === copy.type && e.x === 5 && e.y === 8)).true;
+	});
+
+	it('keeps fence colliders outside the locked entrance and inside the building area', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const beam = { type: stoneWallBeamV1.type, x: 27, y: 16.5 };
+		serverActions.actionParam(Action.PlaceEntity, beam);
+		serverActions.actionParam(Action.PlaceEntity, { ...beam, x: 34, y: 35 });
+		expect(objects()).empty;
+		serverActions.actionParam(Action.PlaceEntity, { ...beam, type: stoneWallBeamH1.type });
+		const first = objects()[0];
+		serverActions.actionParam(Action.PlaceEntity, { ...beam, moveId: first.id });
+		expect(objects()[0]).equal(first);
+		expect(map.buildHistory!.edits).length(1);
+		serverActions.actionParam(Action.PlaceEntity, { ...beam, x: 34, y: 34 });
+		expect(objects()).length(2);
+	});
+
+	it('rotates fence beams in place at capacity and preserves seasons through history and reload', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		map.editableEntityLimit = 1;
+		client.pony.options!.hold = hammer.type;
+		const beams = placeableEntities.filter(item => item.rotatedType);
+		expect(beams).length(4);
+		const pos = { x: 34, y: 22 };
+		const place = (params: object) => serverActions.actionParam(Action.PlaceEntity, { ...pos, ...params });
+		const replace = (params: object) => place({ moveId: objects()[0].id, ...params });
+		const season = () => objects()[0].options && objects()[0].options!.buildSeason;
+		place({ type: placeableEntities[0].type, buildSeason: Season.Winter });
+		place({ type: beams[0].type, buildSeason: Season.Autumn });
+		expect(objects()).empty;
+
+		for (const { type, rotatedType } of beams) {
+			place({ type, buildSeason: Season.Winter });
+			const first = objects()[0];
+			const other = beams.find(b => b.type !== type && b.type !== rotatedType)!;
+			replace({ type: other.type });
+			replace({ type: rotatedType, x: 35 });
+			replace({ type: rotatedType, buildSeason: Season.Summer });
+			replace({ type, y: 23, buildSeason: 0 });
+			replace({ type, buildSeason: '4' });
+			expect(objects()[0]).equal(first);
+			replace({ type: rotatedType });
+			expect(objects()[0]).include({ ...pos, type: rotatedType });
+			expect(objects()[0].colliders![0].w).not.equal(first.colliders![0].w);
+			expect(season()).equal(Season.Winter);
+			serverActions.action(Action.UndoBuild);
+			expect(objects()[0]).equal(first);
+			serverActions.action(Action.RedoBuild);
+			expect(objects()[0].type).equal(rotatedType);
+			expect(map.state.building).include({ objects: 1, walls: 0 });
+
+			replace({ type: rotatedType, buildSeason: Season.Summer });
+			const data = saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });
+			loadMap(world, map, parseSavedMap(map, JSON.stringify(data))!, { loadEntities: true, loadEntitiesAsEditable: true });
+			expect(objects()).length(1);
+			expect(objects()[0]).include({ ...pos, type: rotatedType });
+			expect(season()).equal(Season.Summer);
+			const loaded = objects()[0];
+			const guest = mockClient({ map });
+			const region = decodeUpdate(encodeRegionSimple(loaded.region!, guest));
+			const update = region.updates.find(entity => entity.id === loaded.id)!;
+			expect(update).include({ ...pos, type: rotatedType });
+			expect(update.options).deep.equal({ buildSeason: Season.Summer });
+			replace({ type: rotatedType, buildSeason: 0 });
+			expect(season()).undefined;
+			client.pony.options!.hold = broom.type;
+			serverActions.actionParam(Action.RemoveEntity, objects()[0].id);
+			client.pony.options!.hold = hammer.type;
+		}
 	});
 
 	it('tracks building history for moves, colors, removals, walls and floors', () => {

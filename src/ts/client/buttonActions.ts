@@ -132,6 +132,8 @@ const buildingToolActions = [
 	actionButtonAction('switch-entity', 'Switch item to place'),
 	actionButtonAction('switch-entity-rev', 'Switch item to place (reverse)'),
 	actionButtonAction('switch-tile', 'Switch tile to place'),
+	actionButtonAction('rotate-fence', 'Rotate fence'),
+	actionButtonAction('object-season', 'Change object season'),
 ];
 
 const actionActions = [...bodyActions, ...emoteActions, ...buildingToolActions];
@@ -328,6 +330,10 @@ export function useAction(game: PonyTownGame, action: ButtonAction | undefined) 
 						case 'switch-entity-rev':
 							game.send(server => server.action(Action.SwitchToPlaceTool));
 							game.changePlaceEntity(true);
+							break;
+						case 'rotate-fence':
+						case 'object-season':
+							if (game.canBuild && game.builder) game.builder.object(action.action === 'rotate-fence' ? 'rotate' : 'season');
 							break;
 						case 'switch-tile':
 							game.send(server => server.action(Action.SwitchToTileTool));
@@ -593,6 +599,18 @@ export function drawAction(canvas: HTMLCanvasElement, action: ButtonAction | und
 								const palette = mockPaletteManager.addArray(sprites.hammer.palettes![0]);
 								batch.drawSprite(sprites.hammer.color, WHITE, palette, 2, 3);
 								batch.drawSprite(sprites.arrow_left, BLACK, defaultPalette, 1, 1);
+								break;
+							}
+							case 'rotate-fence': {
+								const palette = mockPaletteManager.addArray(sprites.hammer.palettes![0]);
+								batch.drawSprite(sprites.hammer.color, WHITE, palette, 2, 3);
+								batch.drawSprite(sprites.arrow_right, BLACK, defaultPalette, 8, 1);
+								break;
+							}
+							case 'object-season': {
+								const flower = sprites.flower_1;
+								const palette = mockPaletteManager.addArray(flower.palettes![0]);
+								batch.drawSprite(flower.color, WHITE, palette, 3, 3);
 								break;
 							}
 							case 'switch-tile': {

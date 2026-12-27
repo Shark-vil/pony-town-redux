@@ -1,10 +1,10 @@
-import { Component, Directive, ElementRef, HostListener, Input, OnDestroy, ViewChild } from '@angular/core';
+import { Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
-import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture } from '../../../common/entities';
+import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture, fencePieces } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
-import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap } from '../../../common/interfaces';
+import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap, Season } from '../../../common/interfaces';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
@@ -12,11 +12,13 @@ import { getTileColor } from '../../../common/colors';
 import { colorToCSS } from '../../../common/color';
 
 @Directive({ selector: 'canvas[furniturePreview]' })
-export class FurniturePreview {
+export class FurniturePreview implements OnChanges {
+	@Input() furniturePreview!: number;
+	@Input() previewSeason?: Season;
 	constructor(private element: ElementRef<HTMLCanvasElement>, private game: PonyTownGame) {
 	}
-	@Input() set furniturePreview(type: number) {
-		const entity = createAnEntity(type, 0, 0, 0, {}, mockPaletteManager, this.game);
+	ngOnChanges() {
+		const entity = createAnEntity(this.furniturePreview, 0, 0, 0, { buildSeason: this.previewSeason }, mockPaletteManager, this.game);
 		if (entity.bounds && entity.draw) {
 			const { x, y, w, h } = entity.bounds;
 			const canvas = this.element.nativeElement;
@@ -46,7 +48,7 @@ export class BuildBox implements OnDestroy {
 		{ name: 'Walls', icon: icons.faHashtag },
 		{ name: 'Settings', icon: icons.faCog },
 	];
-	readonly categories = ['All', 'Linden', 'Indoor', 'Outdoor', 'Storage', 'Lights'];
+	readonly categories = ['All', 'Linden', 'Indoor', 'Outdoor', 'Storage', 'Lights', 'Fences'];
 	readonly floors = houseTiles.map(tile => ({ ...tile, color: colorToCSS(getTileColor(tile.type, this.game.season)) }));
 	open = false;
 	compact = false;
@@ -75,6 +77,12 @@ export class BuildBox implements OnDestroy {
 	get selectedType() {
 		return this.tool === 'place' ? placeableEntities[this.game.placeEntity].type : undefined;
 	}
+	get seasonal() {
+		return this.tool === 'place' && placeableEntities[this.game.placeEntity].seasonal;
+	}
+	seasonName(season?: Season) {
+		return season === Season.Summer ? 'Summer' : season === Season.Winter ? 'Winter' : 'Auto';
+	}
 	filter(value: string, category = this.category) {
 		this.category = category;
 		this.query = value;
@@ -83,7 +91,8 @@ export class BuildBox implements OnDestroy {
 			if (!item.name.toLowerCase().includes(query)) return false;
 			switch (category) {
 				case 'Linden': return lindenFurniture.includes(item);
-				case 'Outdoor': return /plant|rock|pumpkin|bench|lantern/i.test(item.name);
+				case 'Outdoor': return /plant|rock|pumpkin|bench|lantern|fence/i.test(item.name);
+				case 'Fences': return fencePieces.includes(item);
 				case 'Indoor': return /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i.test(item.name);
 				case 'Storage': return /box|barrel|crate|dresser|cabinet|bookshelf/i.test(item.name);
 				case 'Lights': return /lantern/i.test(item.name);

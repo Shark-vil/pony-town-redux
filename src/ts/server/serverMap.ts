@@ -164,6 +164,27 @@ export function isTileLocked(map: ServerMap, x: number, y: number) {
 	return map.lockedTiles.has(index);
 }
 
+// Beams extend from different anchors when rotated. Check every tile the collider touches.
+export function fitsFence(map: ServerMap, entity: ServerEntity) {
+	const area = map.editableArea;
+	const bounds = entity.collidersBounds;
+	if (!area || !bounds) return false;
+	const left = Math.floor(entity.x * tileWidth) + bounds.x;
+	const top = Math.floor(entity.y * tileHeight) + bounds.y;
+	const right = left + bounds.w;
+	const bottom = top + bounds.h;
+	if (left < area.x * tileWidth || top < area.y * tileHeight ||
+		right > Math.min(map.width, area.x + area.w) * tileWidth ||
+		bottom > Math.min(map.height, area.y + area.h) * tileHeight) return false;
+
+	for (let y = Math.floor(top / tileHeight); y < bottom / tileHeight; y++) {
+		for (let x = Math.floor(left / tileWidth); x < right / tileWidth; x++) {
+			if (isTileLocked(map, x, y)) return false;
+		}
+	}
+	return true;
+}
+
 export function serializeTiles(map: ServerMap) {
 	const tilesData: number[] = [];
 	const data: number[] = [];

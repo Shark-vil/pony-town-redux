@@ -66,7 +66,7 @@
 		font-size: 16px;
 		input {
 			flex: 1;
-			min-width: 115px;
+			min-width: 145px;
 			background: rgba(0, 0, 0, .4);
 			font-size: 14px;
 			&::placeholder { color: #ddd; }
@@ -90,6 +90,13 @@
 		margin: 4px 3px 0;
 		font-variant-numeric: tabular-nums;
 		.full { color: #ffb68c; font-weight: bold; }
+	}
+
+	.categories { flex-wrap: wrap; }
+
+	@media (max-height: 360px) {
+		.tools, .categories { margin-bottom: 2px; }
+		.hint, .usage { margin-top: 2px; }
 	}
 
 	.items {

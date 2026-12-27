@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult, Season
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -32,7 +32,7 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, isTileLocked, ownsMapInstance, refreshBuilding } from './serverMap';
+import { findEntities, fitsFence, isTileLocked, ownsMapInstance, refreshBuilding } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -403,17 +403,26 @@ export class ServerActions implements IServerActions, SocketServer {
 					return saySystem(this.client, 'Editing is locked');
 				}
 
+				const previous = source && source.options && source.options.buildSeason;
+				const season = param.buildSeason === undefined ? previous : param.buildSeason;
+				if (season !== undefined && (!item.seasonal ||
+					(season !== 0 && season !== Season.Summer && season !== Season.Winter))) return;
+				if (source && (season || undefined) !== previous &&
+					(source.x !== x || source.y !== y || source.type !== type)) return;
 				if (source && source.type !== type) {
 					const original = entities.placeableEntities.find(item => item.type === source.type);
-					if (!original || !original.variant || original.variant !== item.variant || x !== source.x || y !== source.y)
-						return;
+					if (!original || x !== source.x || y !== source.y) return;
+					if (original.rotatedType !== type && (!original.variant || original.variant !== item.variant)) return;
 				}
 
 				if (!source && (!map.state.building || map.state.building.objects >= map.editableEntityLimit)) {
 					return saySystem(this.client, `Object limit reached`);
 				}
 
-				const entity = createAnEntity(type, 0, x, y, {}, mockPaletteManager, this.world);
+				const options = season ? { buildSeason: season } : {};
+				const entity = createAnEntity(type, 0, x, y, options, mockPaletteManager, this.world);
+				if (entities.fencePieces.includes(item) && !fitsFence(map, entity))
+					return saySystem(this.client, 'Fence must fit inside the building area');
 				entity.state |= EntityState.Editable;
 				const replace = (forward: boolean) => {
 					const remove = forward ? source : entity;

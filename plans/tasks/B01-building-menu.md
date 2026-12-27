@@ -4,9 +4,7 @@
 
 ## Current behavior
 
-The BuildBox template draws a button without a click handler. Its separate list of 31 entries differs from the 25 entries in placeableEntities. The game already previews and places the selected catalog entry.
-
-[build-box.pug#L2](../../src/ts/components/shared/build-box/build-box.pug#L2) · [build-box.ts#L32](../../src/ts/components/shared/build-box/build-box.ts#L32) · [entities.ts#L2342](../../src/ts/common/entities.ts#L2342) · [game.ts#L1028](../../src/ts/client/game.ts#L1028) · [serverActions.ts#L365](../../src/ts/server/serverActions.ts#L365)
+On a private map, open [Build](../../src/ts/components/shared/build-box/build-box.pug) with the hammer button or Tab. [BuildBox](../../src/ts/components/shared/build-box/build-box.ts) filters the shared [object list](../../src/ts/common/entities.ts). The [first catalog update](../audits/A11-island-gaps.md#first-catalog-update) brings the total to 53 objects. The search field filters names and the counters show totals for the entire map.
 
 ## Acceptance checks
 

@@ -8,6 +8,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Added wooden and stone fences, three lanterns and three crate and lockbox variants. Rotate fence beams and choose a season for plants and fences.
 - Added Manage maps to building settings. Save, load, rename, clone and delete three house layouts and three island layouts.
 - Added live object and wall counts to the building panel on private houses and islands.
 - Added the ability to change chat type by holding the chat tag or clicking it (LMB)
