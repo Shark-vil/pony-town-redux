@@ -1,15 +1,15 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **32 features and 6 investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **29 features and 5 original investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
 ## Next work in order
 
-The following local tooling and comparison work is tracked separately from the upstream feature count. The [execution plan](local-debug-and-island.md) defines the order, tools and acceptance checks. Start after the maintainer's go-ahead.
+The following local tooling and comparison work is tracked separately from the upstream feature count. The [execution plan](local-debug-and-island.md) defines the order, tools and acceptance checks.
 
 - [x] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership) · [Role setup](../README.md#addingremoving-roles) · [Registration](../src/ts/server/accountUtils.ts) · Owner used /map and admin. Second account received HTTP 403.
 - [x] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view) · [Server actions](../src/ts/server/localDebug.ts) · [Tests](../src/ts/tests/server/localDebug.spec.ts)
 - [x] **P1** [D03 · Expose the same actions in the game and JavaScript console](local-debug-and-island.md#d03-controls-and-console) · [Settings panel](../src/ts/components/shared/settings-box/settings-box.pug) · [Console](../src/ts/client/ownerTools.ts)
-- [ ] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff)
+- [x] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff) · [Guide](local-tools-guide.md) · [Verification and timeout observation](audits/D04-local-verification.md)
 - [ ] **P1** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit)
 - [ ] **P1** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map)
 
@@ -29,13 +29,13 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 ### Building
 
 - [x] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md) · [`73b3d59`](https://github.com/Shark-vil/pony-town-redux/commit/73b3d59e707cad4a380f7011b4b4a2ed2caefc50)
-- [ ] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md) · **In progress** · Check a second live client
+- [x] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md) · [History](../src/ts/server/serverActions.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
-- [ ] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md) · **In progress** · Check remote movement and disconnects
+- [x] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md) · [Movement](../src/ts/client/game.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
-- [ ] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md) · **In progress** · Check remote color and reload
+- [x] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md) · [Color changes](../src/ts/server/serverActions.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md) · [`7f206e4`](https://github.com/Shark-vil/pony-town-redux/commit/7f206e484b47e512625b7436df747651ba52bf67)
-- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · Check two live parties and durable saves
+- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · Check two simultaneous parties and [public map protection](tasks/F02-public-house.md)
 
 ### Maps and navigation
 
@@ -101,7 +101,7 @@ These investigations are separate from the implementation backlog. Priority indi
 Record the tested commit, environment, minimal steps, expected result and actual result in the audit file. Close it as **reproduced**, **not reproduced** or **not applicable**. If the evidence is inconclusive, keep it open. Create a linked fix task only for a reproduced local defect. Keep tests with outdated expectations separate from gameplay regressions.
 
 - [ ] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md)
-- [ ] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md)
+- [x] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md) · Not reproduced
 - [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md)
 - [ ] **P2** [A04 · Check friend search against local data](audits/A04-friend-search.md)
 - [ ] **P2** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
