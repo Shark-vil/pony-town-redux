@@ -1,6 +1,6 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **35 features and 6 investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **32 features and 6 investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
 ## Using the index
 
@@ -18,13 +18,13 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 ### Building
 
 - [x] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md) · [`73b3d59`](https://github.com/Shark-vil/pony-town-redux/commit/73b3d59e707cad4a380f7011b4b4a2ed2caefc50)
-- [ ] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md)
-- [ ] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md)
-- [ ] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md)
-- [ ] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md)
-- [ ] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md)
-- [ ] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md)
-- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md)
+- [ ] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md) · **In progress** · Check a second live client
+- [x] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
+- [ ] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md) · **In progress** · Check remote movement and disconnects
+- [x] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
+- [ ] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md) · **In progress** · Check remote color and reload
+- [x] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md) · [`7f206e4`](https://github.com/Shark-vil/pony-town-redux/commit/7f206e484b47e512625b7436df747651ba52bf67)
+- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · Check two live parties and durable saves
 
 ### Maps and navigation
 
@@ -103,6 +103,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Browser comparisons
 
+- [x] [A09 · Compare island building tools and furniture](audits/A09-island-builder.md)
 - [x] [A07 · Compare Pony Town 0.131.1-alpha with the local client](audits/A07-browser-comparison.md) · Home, editor, Help, [live minimap controls](audits/A07-browser-comparison.md#live-minimap-controls), map slots and action menus.
 
 ## Already present in this fork

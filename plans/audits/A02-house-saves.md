@@ -8,6 +8,10 @@ The fork saves one JSON document with editable entities, tiles and walls. A miss
 
 [commands.ts#L459](../../src/ts/server/commands.ts#L459) · [serverMap.ts#L205](../../src/ts/server/serverMap.ts#L205) · [serverMap.ts#L282](../../src/ts/server/serverMap.ts#L282) · [houseMap.ts#L145](../../src/ts/server/maps/houseMap.ts#L145)
 
+## Local round trip
+
+The [building tests](../../src/ts/tests/server/building.spec.ts) serialize a furnished house with an edited floor and wall and compare the restored snapshot. They also reject a damaged wall layer before applying changes. The island command test stubs the database write and verifies that the house record stays intact. The following live checks remain.
+
 ## How to verify
 
 1. Use a disposable house. Record positions and variants for similar items, a changed floor and a wall. Run `/savehouse`, change the layout, wait for the cooldown and run `/loadhouse`.

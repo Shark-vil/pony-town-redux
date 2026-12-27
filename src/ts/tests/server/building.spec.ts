@@ -150,6 +150,29 @@ describe('Player building', () => {
 		expect(objects()[0].x).equal(34);
 	});
 
+	it('applies house placement checks to a cloned variant', () => {
+		const map = client.map = createHouseMap(world, true);
+		map.instance = 'shared';
+		client.party = { id: 'shared', leader: mockClient() } as any;
+		client.pony.options!.hold = hammer.type;
+		const original = objects().find(e => e.type === placeableEntities[0].type)!;
+		const count = objects().length;
+		const copy = { type: original.type, x: 5, y: 8 };
+		const place = () => serverActions.actionParam(Action.PlaceEntity, copy);
+		map.editableEntityLimit = count;
+		place();
+		expect(objects()).length(count);
+		map.editableEntityLimit++;
+		map.editingLocked = true;
+		place();
+		expect(objects()).length(count);
+		map.editingLocked = false;
+		place();
+		expect(objects()).length(count + 1);
+		expect(objects()).include(original);
+		expect(objects().some(e => e.id !== original.id && e.type === copy.type && e.x === 5 && e.y === 8)).true;
+	});
+
 	it('tracks building history for moves, colors, removals, walls and floors', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;
