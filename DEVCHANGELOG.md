@@ -2,6 +2,9 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Building
+- Restricted building flags and editable furniture to private instances. Public test maps reject building history and terrain changes.
+
 ### Tools
 - Fully redesigned the Tools homepage
 - Added a new icon preview tab in tools/ui (some icons may be missing)

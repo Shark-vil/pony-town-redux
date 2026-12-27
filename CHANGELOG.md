@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Fixes
+- Protected the public test house and island from player building edits.
 - Fixed multiple issues from Path 4
 - Fixed a critical issue with changelog display
 

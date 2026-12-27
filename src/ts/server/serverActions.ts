@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE } from '../common/constants';
@@ -727,8 +727,7 @@ export class ServerActions implements IServerActions, SocketServer {
 		history.cursor = history.edits.length;
 	}
 	private isHouseLocked() {
-		return this.client.isSwitchingMap ||
-			((this.map.id === 'island' || this.map.id === 'house') && !ownsMapInstance(this.map, this.client)) ||
+		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
 			(this.map.editingLocked && this.client.party && this.client.party.leader !== this.client);
 	}
 	@Method({ rateLimit: debugRate || '3/s', serverRateLimit: debugRate || '7/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
@@ -745,8 +744,10 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		const { world, map } = this;
 		const area = map.editableArea;
+		// Public test maps must not fall through to ordinary grass and dirt changes.
+		if ((map.type === MapType.House || map.type === MapType.Island) && this.isHouseLocked()) return;
 		if (map.id === 'island' && (!area || x < area.x || y < area.y || x >= area.x + area.w ||
-			y >= area.y + area.h || isTileLocked(map, x, y) || this.isHouseLocked())) return;
+			y >= area.y + area.h || isTileLocked(map, x, y))) return;
 
 		if (hasFlag(map.flags, MapFlags.EditableWalls) && wallTile) {
 			if (this.isHouseLocked() || this.pony.options!.hold !== entities.saw.type) return;

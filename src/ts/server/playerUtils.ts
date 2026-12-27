@@ -10,7 +10,7 @@ import {
 } from '../common/utils';
 import { CharacterState, ServerConfig, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import {
-	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness,
+	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags,
 	isExpressionAction, EntityPlayerState, UpdateFlags, InteractAction, Rect, getAnimationFromEntityState
 } from '../common/interfaces';
 import { encodeExpression, EMPTY_EXPRESSION, decodeExpression } from '../common/encoders/expressionEncoder';
@@ -888,10 +888,10 @@ export function execAction(client: IClient, action: Action, settings: GameServer
 			switchTool(client, true);
 			break;
 		case Action.SwitchToPlaceTool:
-			holdItem(client.pony, entities.hammer.type);
+			if (hasFlag(client.map.flags, MapFlags.EditableEntities)) holdItem(client.pony, entities.hammer.type);
 			break;
 		case Action.SwitchToTileTool:
-			holdItem(client.pony, entities.shovel.type);
+			if (hasFlag(client.map.flags, MapFlags.EditableTiles)) holdItem(client.pony, entities.shovel.type);
 			break;
 		default:
 			if (isExpressionAction(action)) {
@@ -904,6 +904,7 @@ export function execAction(client: IClient, action: Action, settings: GameServer
 }
 
 export function switchTool(client: IClient, reverse: boolean) {
+	if (!hasFlag(client.map.flags, MapFlags.EditableEntities)) return;
 	const hold = client.pony.options!.hold || 0;
 	const index = tools.findIndex(t => t.type === hold);
 	const unholdIndex = reverse ? 0 : tools.length - 1;

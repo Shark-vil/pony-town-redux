@@ -36,6 +36,55 @@ describe('Player building', () => {
 		serverActions = actionsFor(client);
 	});
 
+	it('rejects tools and edits on both public test maps for players and preview owners', () => {
+		const snapshot = () => saveMap(client.map, { saveTiles: true, saveEntities: true, saveWalls: true });
+		for (const map of [createHouseMap(world, false), createIslandMap(world, false)]) {
+			map.id = 'public-' + map.id;
+			client.map = map;
+			expect(map.flags & (MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls)).equal(0);
+			const furniture = flatMap(map.regions, r => r.entities).find(e => e.type === placeableEntities[0].type);
+			if (map.id === 'public-house') expect(furniture).to.exist;
+			const before = snapshot();
+			const owner = mockClient({ map, playerView: true });
+			owner.account.roles = ['owner'];
+			for (const actor of [client, owner]) {
+				const edit = spy();
+				map.buildHistory = { owner: actor.accountId, cursor: 1, edits: [edit] };
+				const actions = actionsFor(actor);
+				const options = actor.pony.options!;
+				delete options.hold;
+				for (const tool of [Action.SwitchToPlaceTool, Action.SwitchToTileTool, Action.SwitchToSaw,
+					Action.SwitchToBroom, Action.SwitchTool]) {
+					actions.action(tool);
+					expect(options.hold).undefined;
+				}
+				const item = { type: placeableEntities[0].type, x: 5, y: 8 };
+				options.hold = hammer.type;
+				actions.actionParam(Action.PlaceEntity, item);
+				if (furniture) {
+					actions.actionParam(Action.PlaceEntity, { ...item, moveId: furniture.id });
+					actions.actionParam(Action.PlaceEntity, { type: placeableEntities[1].type,
+						x: furniture.x, y: furniture.y, moveId: furniture.id });
+					options.hold = broom.type;
+					actions.actionParam(Action.RemoveEntity, furniture.id);
+				}
+				options.hold = shovel.type;
+				actions.actionParam(Action.PaintFloor, { x: 5, y: 8, w: 2, h: 2, type: TileType.Water });
+				const x = map.id === 'public-house' ? 5 : 33;
+				const y = map.id === 'public-house' ? 8 : 22;
+				actor.pony.x = x;
+				actor.pony.y = y;
+				actions.changeTile(x, y, TileType.Dirt);
+				options.hold = saw.type;
+				actions.changeTile(x, y, TileType.WallH);
+				actions.action(Action.UndoBuild);
+				actions.action(Action.RedoBuild);
+				assert.notCalled(edit);
+				expect(snapshot()).deep.equal(before);
+			}
+		}
+	});
+
 	it('round trips editable house objects, floor and walls through the original save format', () => {
 		const house = createHouseMap(world, true);
 		const save = () => saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });

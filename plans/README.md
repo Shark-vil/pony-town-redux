@@ -35,7 +35,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 - [x] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md) · [`2427685`](https://github.com/Shark-vil/pony-town-redux/commit/2427685b5e3a4378b463c38b7c6531724321cfa2)
 - [x] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md) · [Color changes](../src/ts/server/serverActions.ts) · [Two clients](audits/D04-local-verification.md#shared-editing)
 - [x] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md) · [`7f206e4`](https://github.com/Shark-vil/pony-town-redux/commit/7f206e484b47e512625b7436df747651ba52bf67)
-- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · [Two parties in memory](audits/D04-local-verification.md#shared-editing) · Check four browsers and [public map protection](tasks/F02-public-house.md)
+- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md) · **In progress** · [Two parties in memory](audits/D04-local-verification.md#shared-editing) · [Public map protection](tasks/F02-public-house.md) verified · Check four browsers
 
 ### Maps and navigation
 
@@ -111,7 +111,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Confirmed defects
 
-- [ ] **P1** [F02 · Protect the public test house from player edits](tasks/F02-public-house.md)
+- [x] **P1** [F02 · Protect the public test house from player edits](tasks/F02-public-house.md)
 
 - [x] **P1** [F01 · Keep the harbor boat visible throughout its animation](tasks/F01-boat-animation.md) · [`02690fe`](https://github.com/Shark-vil/pony-town-redux/commit/02690fe4594fc8e3340da8b37078ba878e1e91c4)
 

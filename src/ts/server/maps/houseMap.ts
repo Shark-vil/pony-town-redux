@@ -29,18 +29,22 @@ export function createHouseMap(world: World, instanced: boolean, _template = fal
 	setTile(map, 4, map.height - 1, TileType.Stone);
 	setTile(map, 5, map.height - 1, TileType.Stone);
 
-	map.usage = instanced ? MapUsage.Party : MapUsage.Public;
 	map.spawnArea = rect(4, 8 + 6, 2, 1);
 	map.defaultTile = TileType.None;
-	map.flags |= MapFlags.EditableWalls | MapFlags.EditableEntities | MapFlags.EditableTiles;
-	map.editableEntityLimit = HOUSE_ENTITY_LIMIT;
-	map.editableArea = rect(0, 76 / tileHeight, map.width, map.height);
+	if (instanced) {
+		map.flags |= MapFlags.EditableWalls | MapFlags.EditableEntities | MapFlags.EditableTiles;
+		map.editableEntityLimit = HOUSE_ENTITY_LIMIT;
+		map.editableArea = rect(0, 76 / tileHeight, map.width, map.height);
+	}
 
 	const topWall = 3;
 	const windowY = 76 / tileHeight;
 
 	const add = (entity: ServerEntity) => world.addEntity(entity, map);
-	const addEditable = (entity: ServerEntity) => (entity.state |= EntityState.Editable, add(entity));
+	const addEditable = (entity: ServerEntity) => {
+		if (instanced) entity.state |= EntityState.Editable;
+		add(entity);
+	};
 
 	add(entities.triggerDoor(5, map.height))
 		.trigger = (_, client) => goToMap(world, client, instanced ? 'island' : 'public-island', 'house');
@@ -141,7 +145,7 @@ export function createHouseMap(world: World, instanced: boolean, _template = fal
 		resetRegionUpdates(region);
 	}
 
-	if (!defaultHouseSave) {
+	if (instanced && !defaultHouseSave) {
 		defaultHouseSave = saveMap(map, {
 			saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true
 		});
