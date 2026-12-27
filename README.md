@@ -15,6 +15,39 @@ The assets cannot be used for commercial purposes in any way including crowdfund
 See `LICENSE_CODE.txt`, `LICENSE_ART.txt` and `LICENSE_MUSIC.txt` files for definitions.
 To discuss licensing, contact `ponytownhelp@gmail.com`.
 
+## Run with Docker Compose
+
+Install Docker with Compose and download the repository's assets with `git lfs pull`. Generate an editable `config.json` once from the repository root. The generator creates the server secrets and MongoDB credentials, and leaves an existing file alone.
+
+```bash
+node docker/init-config.cjs
+```
+
+If you only have Docker, generate the same file from PowerShell on Windows.
+
+```powershell
+docker run --rm --mount "type=bind,source=$($PWD.Path),target=/project" node:24-bookworm-slim node /project/docker/init-config.cjs
+```
+
+On Linux or macOS, use your host UID and GID so you can edit the generated file.
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" --mount "type=bind,source=$PWD,target=/project" node:24-bookworm-slim node /project/docker/init-config.cjs
+```
+
+```bash
+docker compose up -d --build
+docker compose logs -f server
+```
+
+Open `http://localhost:8090/`. The initial build generates the sprites and browser bundles. The generated configuration enables nickname and password registration. Compose publishes the game and admin routes on the loopback interface and keeps MongoDB on its private network.
+
+Edit `config.json` on the host to change runtime settings such as the title, hostname, or OAuth providers. Apply those changes with `docker compose up -d --no-deps --force-recreate server`. Set `PONY_CONFIG` in the shell or in Compose's `.env` to use a different config file. For build-time options such as analytics, client Rollbar settings and the source assets path, edit `config-template.json` and run `docker compose up -d --build`.
+
+Use `mongo` as the host in `db` to connect to the Compose database. MongoDB initializes its application user from that URL on the first start. Keep those credentials in `config.json` when reusing the database volume. MongoDB data, server settings, saved maps and logs persist in named volumes across `docker compose down` and subsequent starts.
+
+For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS origin and configure `proxy` for the trusted proxy. Keep the loopback publishing rule when the proxy runs on the Docker host.
+
 ## Prerequisites
 
 * [Node.js](https://nodejs.org/) (version 24)

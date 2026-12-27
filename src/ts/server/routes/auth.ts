@@ -302,11 +302,14 @@ export function authRoutes(
 	}));
 
 	if (config.passwordAuth) {
-		const { origin, hostname, protocol } = new URL(host);
+		const { origin, host: authority, hostname, protocol } = new URL(host);
 		const loopback = ['localhost', '127.0.0.1', '[::1]'];
 		const paths = ['/password/login', '/password/register'];
 		app.post(paths, (req, res, next) => {
-			const localHTTP = loopback.includes(hostname) && ['127.0.0.1', '::ffff:127.0.0.1', '::1'].includes(req.ip);
+			const directLoopback = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].includes(req.ip);
+			// Docker's loopback port reaches Express through the bridge network.
+			const dockerLoopback = process.env.PONY_DOCKER_LOOPBACK === '1' && req.get('Host') === authority;
+			const localHTTP = loopback.includes(hostname) && (directLoopback || dockerLoopback);
 			if (req.get('Origin') !== origin || (protocol === 'https:' ? !req.secure : !localHTTP)) {
 				return res.sendStatus(403);
 			}
