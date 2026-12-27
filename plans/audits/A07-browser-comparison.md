@@ -27,8 +27,34 @@ Open Help → Mouse and keyboard controls on PT and Help → Controls locally. F
 - Under Help → Chat commands, PT lists `/clearallchat`, `/cleargeneralchat`, `/clearpartychat` and `/clearwhisperchat`. Local Help lists none of these. Check command dispatch and [chat history](../../src/ts/components/shared/chat-log/chat-log.ts#L615) with disposable messages before proposing a feature. No chat was cleared.
 - PT lists `/savemap`, `/loadmap`, `/listmaps` and `/mapslimit`. Local Help lists [house save and load commands](../../src/ts/server/commands.ts#L459). Verify slot behavior separately from command names in [A02](A02-house-saves.md).
 
-## Limits and next session
+## Live minimap controls
 
-Two attempts to play on Safe Russian #1 stayed on **Cancel** until canceled manually. No upstream game session was available. Repeat with a working connection before comparing live controls, chat, building or player markers. Locally, M showed terrain and a yellow position marker. The [local minimap](../../src/ts/components/shared/minimap-box/minimap-box.pug) has a toggle, canvas and marker. Compare zoom, expansion and group controls against the supplied reference and a live PT session before expanding [M05](../tasks/M05-minimap.md).
+After the initial connection attempts stalled, the user opened Safe Russian #1. The follow-up compared that live session with Test server on the main map at local revision `9965a91`. Close chat and dialogs first. Dimensions are observed canvas sizes in CSS pixels, not layout requirements.
 
-Both tabs returned to Home. The comparison adds no new confirmed defect or implementation card.
+| Starting state and input | PT result | Local result |
+| --- | --- | --- |
+| Map hidden, press N | Opens a 225 × 225 view centered on the yellow player marker. N hides it again. | Stays hidden. M opens a 254 × 254 overview of the entire terrain with the player at their map position. |
+| Compact map visible, press M twice | Expands to 959 × 455 over a dimmed game view, then restores the compact view. | First press closes the overview. The second reopens it. |
+| Map hidden, press M twice | Opens the expanded view directly, then returns to hidden. The return control changes from **Restore minimap size** to **Close minimap**. | Same two-state toggle as above. |
+| Compact view, click the map's plus then minus | Terrain and marker spacing change inside the same frame and return to the initial scale. A separate fit control has a visibility condition in its tooltip. | No zoom or fit controls in the [template](../../src/ts/components/shared/minimap-box/minimap-box.pug). |
+| Expanded view, click Hide public players, then Show public players | White circles disappear and reappear. Six colored pins and the yellow player dot remain. In compact view, arrows at the edges indicate off-screen locations. | The [renderer](../../src/ts/components/shared/minimap-box/minimap-box.ts#L23) draws terrain and positions a single local marker. [Landmarks](../../src/ts/server/serverMap.ts#L502) contribute terrain colors. No pin layer or player filter appeared. |
+| Settings → Minimap and Keybinds | Opacity, icon size, self and regular player colors have reset controls. Toggle was assigned to N. Zoom and Hide public players were unassigned on this account. | No corresponding tabs. The [shortcut](../../src/ts/components/shared/minimap-box/minimap-box.ts#L45) uses KeyM. |
+
+Suggested follow-up after [M05](../tasks/M05-minimap.md), whose original scope is complete:
+
+1. Implement the three view states first. Remember the previous state when expanding, cover both return paths and update [Help](../../src/ts/components/app/help/help.pug#L79) and the button hint together. Check existing M users and [K01](../tasks/K01-keybindings.md) before changing defaults.
+2. Add independent map zoom and location pins. Verify that zoom keeps the player in view, edge indicators track their targets and resizing preserves the selected mode.
+3. Investigate public markers separately. Keep private positions out of the payload. Verify visibility with two disposable clients before enabling any sharing. The display filter alone provides no evidence about upstream network permissions.
+
+## Live menus and actions
+
+| Reproduction | Observed difference | Existing work |
+| --- | --- | --- |
+| Press J during play, then close the editor. | PT opened the editor. Locally the menu route worked and J did nothing. | [E01](../tasks/E01-editor-key.md) |
+| Open Manage maps from the PT action bar. Compare both settings menus. | PT also lists Manage maps in settings. The dialog showed three numbered slots on this account, save age, empty slots, locked supporter slots, a name field and create, save, load and delete controls. The local menu lacks this entry. | [M02](../tasks/M02-map-slots.md). Verify permissions separately from button visibility. |
+| Settings → Select toy or Select toys | PT shows Search and Manage. The local [picker](../../src/ts/components/shared/select-toy-modal/select-toy-modal.pug) shows preview, collection count and selection without search. | [T01](../tasks/T01-toy-search.md) |
+| Edit actions → Building on PT, Settings → Actions → Building locally | PT lists undo, redo, paint, rotate, change object season, move, clone, wall tools and map operations. The local [building actions](../../src/ts/client/buttonActions.ts#L130) cycle tools, items and tiles. | [B03](../tasks/B03-building-history.md), [B04](../tasks/B04-move-furniture.md), [B05](../tasks/B05-clone-furniture.md), [B06](../tasks/B06-paint-furniture.md) |
+| In the same picker, inspect Actions and Dances. | PT offers Select toy, Lock held item, Edit character and Show full minimap. Dances lists eight moves, two applause actions, five dances and Stop dancing. Locally [Dance 1](../../src/ts/client/buttonActions.ts#L119) appears among emotes without a Dances tab. | [T02](../tasks/T02-toy-stashes.md), [I01](../tasks/I01-held-item-lock.md). Check handlers before adding any dance tasks. |
+| Settings → Messaging and Chatbox on PT, Chat locally | PT separates external link permissions, typing indicators and bubble stacking from chatlog controls. [Local Chat](../../src/ts/components/shared/settings-modal/settings-modal.pug#L159) already includes timestamp format, opacity and range. | [C04](../tasks/C04-chat-links.md) |
+
+The PT session remains in game with the compact view, original zoom and public markers restored. The local session returned to Home. No map writes, action bar changes, party interactions or chat messages were made. Building operations, toy filtering results, marker identities and touch controls still need separate tests.

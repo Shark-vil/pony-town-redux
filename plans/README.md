@@ -96,7 +96,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Browser comparisons
 
-- [x] [A07 · Compare Pony Town 0.131.1-alpha with the local client](audits/A07-browser-comparison.md) · Home, character management, editor, Help and local gameplay. Live upstream gameplay remains unverified.
+- [x] [A07 · Compare Pony Town 0.131.1-alpha with the local client](audits/A07-browser-comparison.md) · Home, editor, Help, [live minimap controls](audits/A07-browser-comparison.md#live-minimap-controls), map slots and action menus.
 
 ## Already present in this fork
 
