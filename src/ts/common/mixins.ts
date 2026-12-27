@@ -5,7 +5,7 @@ import {
 	DrawOptions, getAnimationFromEntityState, EntityState, SignEntityOptions, EntityFlags, Collider, MixinEntity,
 	Season,
 } from './interfaces';
-import { at, att, hasFlag, invalidEnum } from './utils';
+import { at, att, hasFlag, invalidEnum, loopingFrame } from './utils';
 import { WHITE, BLACK, RED } from './colors';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
 import { rect, addRects, addRect } from './rect';
@@ -293,6 +293,7 @@ export function mixAnimation(
 			let frameNumber = Math.floor(time * fps);
 
 			if (useGameTime) {
+				if (repeat && !animations) return loopingFrame(options.gameTime, fps, anim.frames.length);
 				frameNumber = Math.floor((options.gameTime / 1000) * fps);
 			}
 

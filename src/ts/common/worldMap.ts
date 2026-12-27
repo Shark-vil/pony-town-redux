@@ -2,7 +2,7 @@ import {
 	Entity, Point, TileType, Rect, MapInfo, Camera, Region, IMap, MapState, defaultMapState, Pony,
 	MapType, EntityFlags, WorldMap, Weather, EntityState, canWalk, MapFlags,
 } from './interfaces';
-import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, removeItemFast } from './utils';
+import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, removeItemFast, loopingFrame } from './utils';
 import { isBoundsVisible, } from './camera';
 import {
 	getRegionTile, setRegionTile, setRegionTileDirty, getRegionElevation, setRegionElevation,
@@ -583,7 +583,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if ((flags & EntityFlags.Bobbing) !== 0) {
 			const bobs = entity.bobs!;
-			const frame = (((gameTime / 1000) * entity.bobsFps!) | 0) % bobs.length;
+			const frame = loopingFrame(gameTime, entity.bobsFps!, bobs.length);
 			entity.z = toWorldZ(bobs[frame]);
 		} else if ((flags & EntityFlags.StaticY) === 0) {
 			entity.z = getMapHeightAt(map, entity.x, entity.y, gameTime);

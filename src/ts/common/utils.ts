@@ -236,6 +236,13 @@ export function repeat<T>(count: number, ...values: T[]): T[] {
 	return result;
 }
 
+// Game time can be epoch milliseconds or a negative offset on a frozen map.
+// Keep the full frame number until wrapping it into the animation cycle.
+export function loopingFrame(gameTime: number, fps: number, length: number) {
+	const index = Math.floor((gameTime / 1000) * fps) % length;
+	return index < 0 ? index + length : index;
+}
+
 export function times<T>(count: number, action: (index: number) => T) {
 	const result: T[] = [];
 

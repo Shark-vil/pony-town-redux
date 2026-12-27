@@ -1,13 +1,18 @@
 import '../lib';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
-import { useFakeTimers, SinonFakeTimers } from 'sinon';
-import { getRegion, addEntity, setRegion, createWorldMap } from '../../common/worldMap';
+import { spy, useFakeTimers, SinonFakeTimers } from 'sinon';
+import { getRegion, addEntity, setRegion, createWorldMap, updateEntities, getMapHeightAt } from '../../common/worldMap';
+import { updateTileIndices } from '../../client/tileUtils';
+import { toWorldZ } from '../../common/positionUtils';
+import { WATER_FPS, WATER_HEIGHT } from '../../common/constants';
 import { PonyTownGame } from '../../client/game';
-import { MessageType, Entity, Pony, TileType, EntityState, DecodedUpdate } from '../../common/interfaces';
+import { MessageType, Entity, Pony, TileType, EntityState, DecodedUpdate, defaultDrawOptions } from '../../common/interfaces';
+import { ContextSpriteBatch } from '../../graphics/contextSpriteBatch';
+import { boat_wake } from '../../generated/sprites';
 import { entity, mock } from '../mocks';
 import { rect } from '../../common/rect';
-import { pony, apple } from '../../common/entities';
+import { pony, apple, fullBoat } from '../../common/entities';
 import { createAnimator } from '../../common/animator';
 import { defaultPonyState } from '../../client/ponyHelpers';
 import { createRegion } from '../../common/region';
@@ -16,6 +21,31 @@ import { chatAnimationDuration } from '../../graphics/graphicsUtils';
 import { handleUpdateEntity, handleSays } from '../../client/handlers';
 
 describe('worldMap', () => {
+	it('keeps the boat and deck synchronized across a full cycle at epoch-sized game times', () => {
+		const map = createWorldMap({ type: 0, flags: 0, regionsX: 1, regionsY: 1, defaultTile: TileType.Water });
+		const region = createRegion(0, 0);
+		setRegion(map, 0, 0, region);
+		region.tiles.fill(TileType.Boat);
+		region.tileIndices.fill(-1);
+		updateTileIndices(region, map);
+		const game = mock(PonyTownGame, { map });
+		const [hull, front, sail, rope, wake] = fullBoat(4, 3);
+		const drawSprite = spy();
+		const batch = mock(ContextSpriteBatch, { save() {}, restore() {}, translate() {}, drawSprite });
+		map.entities.push(hull, front, sail, rope);
+		for (const start of [0, Date.UTC(2026, 11, 27), -2000]) {
+			WATER_HEIGHT.forEach((height, i) => {
+				const time = start + (i + 0.5) * 1000 / WATER_FPS;
+				updateEntities(game, time, 0, false);
+				expect(getMapHeightAt(map, 4, 3, time)).equal(toWorldZ(height));
+				for (const part of map.entities) expect(part.z).equal(toWorldZ(height));
+				wake.draw!(batch, { ...defaultDrawOptions, gameTime: time });
+				expect(drawSprite.lastCall.args[0]).equal(boat_wake.frames[i]);
+				drawSprite.resetHistory();
+			});
+		}
+	});
+
 	describe('updateEntityInternal()', () => {
 		let game: PonyTownGame;
 		const def: DecodedUpdate = {
