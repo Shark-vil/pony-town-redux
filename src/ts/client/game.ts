@@ -2083,6 +2083,18 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
+	rotatePlaceEntity() {
+		const item = placeableEntities[this.placeEntity];
+		const count = directions(item);
+		if (count) {
+			this.placeDirection = (this.placeDirection + 1) % count;
+		} else if (item.rotatedType !== undefined) {
+			this.placeEntity = placeableEntities.findIndex(option => option.type === item.rotatedType);
+		} else {
+			return;
+		}
+		if (this.builder) this.builder.syncSelection();
+	}
 	changePlaceEntity(reverse: boolean) {
 		const count = placeableEntities.length;
 		this.selectPlaceEntity((this.placeEntity + (reverse ? count - 1 : 1)) % count);

@@ -12,6 +12,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Press R to turn the selected object before placing it. The catalog and placement preview show the new orientation.
 - Added small, large, armless and corner sofas, pillows, a pillow seat and blankets. Choose the angle and fabric from each card.
 - Added saplings, fruit, sweets, toolboxes, water rocks, crystals, gift piles and winter decorations to the building menu.
 - Drag a wall section and undo it with one key. Hold Ctrl to remove walls, Shift to sample a material and Space to change its color. Wall height and color share a picker.

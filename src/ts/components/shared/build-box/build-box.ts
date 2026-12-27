@@ -445,6 +445,10 @@ export class BuildBox implements OnDestroy {
 				case 'KeyQ': this.show('Floors'); break;
 				case 'KeyT': this.show('Walls'); break;
 				case 'KeyV': this.object('move'); break;
+				case 'KeyR':
+					if (this.tool !== 'place' || this.popup) return;
+					if (!event.repeat) this.game.rotatePlaceEntity();
+					break;
 				case 'KeyZ': if (!event.repeat) this.history(false); break;
 				case 'KeyY': if (!event.repeat) this.history(true); break;
 				default: return;

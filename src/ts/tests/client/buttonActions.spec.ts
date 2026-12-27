@@ -4,7 +4,8 @@ import { createBuildingActions, deserializeActions, serializeActions, useAction 
 import { wallSection } from '../../client/playerActions';
 import { TileType, defaultDrawOptions } from '../../common/interfaces';
 import { createWorldMap, updateEntitiesCoverLifted } from '../../common/worldMap';
-import { woodenWalls } from '../../common/entities';
+import { placeableEntities, woodenWalls } from '../../common/entities';
+import { PonyTownGame } from '../../client/game';
 import { plainWood } from '../../common/buildMaterials';
 
 describe('Saw selection', () => {
@@ -44,6 +45,34 @@ describe('Saw selection', () => {
 });
 
 describe('Building actions', () => {
+	it('cycles the selected finish or paired sprite without placing an object', () => {
+		let synced = 0;
+		const select = (name: string) => placeableEntities.findIndex(item => item.name === name);
+		const game: PonyTownGame = Object.assign(Object.create(PonyTownGame.prototype), {
+			placeEntity: select('Bed (rose)'), placeDirection: 0, placeColor: 42, placeSeason: undefined,
+			builder: { syncSelection() { synced++; } },
+			send() { throw new Error('Preview rotation should stay on the client'); },
+		});
+		for (const direction of [1, 2, 3, 0]) {
+			game.rotatePlaceEntity();
+			expect(game.placeDirection).equal(direction);
+			expect(game.placeColor).equal(42);
+		}
+
+		const table = select('Small table');
+		game.placeColor = 0;
+		game.placeEntity = table;
+		game.rotatePlaceEntity();
+		expect(placeableEntities[game.placeEntity].type).equal(placeableEntities[table].rotatedType);
+		game.rotatePlaceEntity();
+		expect(game.placeEntity).equal(table);
+
+		game.placeEntity = select('Box');
+		game.rotatePlaceEntity();
+		expect(game.placeEntity).equal(select('Box'));
+		expect(synced).equal(6);
+	});
+
 	it('restores fence and season shortcuts and only equips them on editable maps', () => {
 		const slots = createBuildingActions().map(action => ({ action }));
 		const restored = deserializeActions(serializeActions(slots));

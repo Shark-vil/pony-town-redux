@@ -74,6 +74,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 			span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
 			span(*ngSwitchCase="'clone'") Select an object to copy
 			span(*ngSwitchCase="'paint'") Click fabric furniture, a crate or a lockbox to cycle colors
+			span(*ngSwitchCase="'place'") {{root ? 'Choose a category' : items.length + ' choices · R turns the selected object before placement'}}
 			span(*ngSwitchCase="'rotate'") Click an object with a rotation option to turn it
 			span(*ngSwitchCase="'season'") {{game.hoveredBuildSeason === undefined ? '' : seasonName(game.hoveredBuildSeason) + ' · '}}Click a seasonal object to change its season
 			span(*ngSwitchCase="'remove'") Select an object to remove
