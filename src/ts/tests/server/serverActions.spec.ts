@@ -6,8 +6,9 @@ import { getWriterBuffer } from 'ag-sockets';
 import { encodeString } from 'ag-sockets/dist/utf8';
 import {
 	ChatType, TileType, Action, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
-	typingIndicatorMessage, MessageType
+	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
+import { hammer, placeableEntities } from '../../common/entities';
 import { CharacterState, ServerConfig, GameServerSettings } from '../../common/adminInterfaces';
 import { IClient, AccountService } from '../../server/serverInterfaces';
 import { ServerActions } from '../../server/serverActions';
@@ -317,6 +318,32 @@ describe('ServerActions', () => {
 	});
 
 	describe('actionParam()', () => {
+		it('places the selected furniture only with a hammer in the editable area', () => {
+			const add = stub(world, 'addEntity');
+			const item = { x: 2, y: 3, type: placeableEntities[3].type };
+			const place = (params = item) => serverActions.actionParam(Action.PlaceEntity, params);
+			client.map.editableArea = { x: 0, y: 3, w: 6, h: 4 };
+			client.map.editableEntityLimit = 1;
+			client.pony.options!.hold = hammer.type;
+			place();
+			client.map.flags = MapFlags.EditableEntities;
+			client.pony.options!.hold = 0;
+			place();
+			client.pony.options!.hold = hammer.type;
+			place({ ...item, type: hammer.type });
+			place({ ...item, x: NaN });
+			place({ ...item, y: 2 });
+			client.isSwitchingMap = true;
+			place();
+			assert.notCalled(add);
+
+			client.isSwitchingMap = false;
+			place();
+			assert.calledOnce(add);
+			expect(add.firstCall.args[0]).to.include(item);
+			expect(add.firstCall.args[0].state & EntityState.Editable).to.equal(EntityState.Editable);
+		});
+
 		it('on RemoveFriend: calls friends.remove()', () => {
 			const friend = mockClient();
 			world.clientsByAccount.set('some_account_id', friend);

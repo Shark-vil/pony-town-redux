@@ -359,9 +359,12 @@ export class ServerActions implements IServerActions, SocketServer {
 				this.updateLastAction();
 
 				const { x, y, type } = param as { x: number; y: number; type: number; };
+				const area = this.map.editableArea;
 
 				if (
-					isOutsideMap(x, y, this.map) ||
+					this.client.isSwitchingMap || this.pony.options!.hold !== entities.hammer.type ||
+					!Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, this.map) ||
+					(area && (x < area.x || y < area.y || x > area.x + area.w || y > area.y + area.h)) ||
 					!entities.placeableEntities.some(x => x.type === type) ||
 					!hasFlag(this.map.flags, MapFlags.EditableEntities)
 				) {

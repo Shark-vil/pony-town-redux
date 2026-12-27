@@ -117,10 +117,9 @@ $chat-pad: 5px;
 
 #build-box {
 	position: fixed;
-	left: $chat-pad;
-	bottom: $chat-pad + 122px;
-	right: $chat-pad;
-	height: 0;
+	top: 5px;
+	right: 127px;
+	z-index: 3;
 }
 
 #action-bar {

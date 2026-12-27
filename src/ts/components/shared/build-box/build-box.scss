@@ -1,0 +1,62 @@
+.catalog-backdrop {
+	position: fixed;
+	inset: 0;
+}
+
+.game-button {
+	position: relative;
+}
+
+.catalog {
+	position: fixed;
+	top: 45px;
+	left: auto;
+	right: 5px;
+	width: 330px;
+	max-width: calc(100vw - 10px);
+	padding: 6px;
+
+	input {
+		background: white;
+		color: #222;
+	}
+}
+
+.items {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 4px;
+	max-height: min(360px, calc(100vh - 145px));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.item {
+	display: grid;
+	grid-template-rows: 52px auto;
+	justify-items: center;
+	padding: 4px;
+	background: rgba(0, 0, 0, .08);
+	color: inherit;
+	border: 2px solid transparent;
+	border-radius: 4px;
+	font-size: 13px;
+	line-height: 1.2;
+
+	canvas {
+		align-self: center;
+		width: 76px;
+		height: 48px;
+		max-width: 100%;
+		object-fit: contain;
+	}
+
+	&:hover, &:focus {
+		background: rgba(0, 0, 0, .16);
+	}
+
+	&[aria-pressed="true"] {
+		border-color: currentColor;
+		font-weight: bold;
+	}
+}

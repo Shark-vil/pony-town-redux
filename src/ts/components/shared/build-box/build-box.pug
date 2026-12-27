@@ -1,3 +1,15 @@
-.build-box(#buildBox) 
-button.game-button.build-box-toggle(title="Toggle Build")
-		fa-icon([icon]="BuildIcon" [fixedWidth]="true")
+.dropdown(#catalog="ag-dropdown" dropdown autoClose="outsideClick" [focusOnOpen]="false" [focusOnClose]="false"
+	(isOpenChange)="filter('')")
+	div.catalog-backdrop(*ngIf="catalog.isOpen" (click)="catalog.close()")
+	button.game-button.dropdown-toggle.no-arrow(type="button" dropdownToggle title="Build (Tab)" aria-label="Build" aria-keyshortcuts="Tab"
+		(mousedown)="$event.preventDefault()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+		fa-icon([icon]="buildIcon" [fixedWidth]="true")
+	.dropdown-menu.catalog(*dropdownMenu (keydown)="$event.stopPropagation()" (keydown.escape)="catalog.close()")
+		input.form-control(type="search" placeholder="Search furniture (Enter)" aria-label="Search furniture" autocomplete="off"
+			(input)="filter($event.target.value)")
+		.items.mt-1
+			button.item(type="button" *ngFor="let item of items" (click)="select(item.type)"
+				[attr.aria-pressed]="item.type === selectedType")
+				canvas.pixelart([furniturePreview]="item.type" aria-hidden="true")
+				span {{item.name}}
+		p.text-muted.text-center.m-2(*ngIf="!items.length" role="status") No matching furniture

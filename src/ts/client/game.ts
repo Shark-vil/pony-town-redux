@@ -1058,7 +1058,7 @@ export class PonyTownGame implements Game {
 					} else if (this.selected && distanceXY(player.x, player.y, hover.x, hover.y) >= TILE_CHANGE_RANGE) {
 						this.select(undefined);
 					// фича, которая делает взгляд только на дабл-клик
-					} else if (distanceXY(player.x, player.y, hover.x, hover.y) < TILE_CHANGE_RANGE) {
+					} else if (!(holdingTool && editableMap) && distanceXY(player.x, player.y, hover.x, hover.y) < TILE_CHANGE_RANGE) {
 						const nowClick = performance.now();
 						const isDouble = this.lastEyeClickTime > 0 && (nowClick - this.lastEyeClickTime) < 350;
 						if (isDouble) {
@@ -1864,14 +1864,16 @@ export class PonyTownGame implements Game {
 	private announce(announcement: string) {
 		this.announcements.next(announcement);
 	}
+	get canBuild() {
+		return this.loaded && !!this.player && hasFlag(this.map.flags, MapFlags.EditableEntities);
+	}
 	changePlaceEntity(reverse: boolean) {
-		if (reverse) {
-			this.placeEntity = this.placeEntity === 0 ? (placeableEntities.length - 1) : (this.placeEntity - 1);
-		} else {
-			this.placeEntity = (this.placeEntity + 1) % placeableEntities.length;
-		}
-
-		const { name } = placeableEntities[this.placeEntity];
+		const count = placeableEntities.length;
+		this.selectPlaceEntity((this.placeEntity + (reverse ? count - 1 : 1)) % count);
+	}
+	selectPlaceEntity(index: number) {
+		this.placeEntity = index;
+		const { name } = placeableEntities[index];
 		const total = getSaysTime(name);
 		addChatBubble(this.map, this.player!, { message: name, type: MessageType.System, total, timer: total, created: Date.now() });
 	}

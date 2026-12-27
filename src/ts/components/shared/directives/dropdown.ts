@@ -154,6 +154,7 @@ export class Dropdown {
 			this.applySelectedMarker();
 
 			setTimeout(() => {
+				if (!this.isOpen) return;
 				document.addEventListener('click', this.closeHandler);
 				document.addEventListener('keydown', this.closeHandler);
 

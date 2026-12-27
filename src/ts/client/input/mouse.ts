@@ -55,6 +55,7 @@ export class MouseController implements InputController {
 		e.stopPropagation();
 
 		this.manager.usingTouch = false;
+		this.mousemove(e);
 
 		const button = MOUSE_BUTTONS[e.button];
 
