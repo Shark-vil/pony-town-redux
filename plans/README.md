@@ -1,6 +1,6 @@
 # Pony Town Redux development plan
 
-This index tracks **39 confirmed feature gaps** and **6 open investigations** at commit `3ede9b3` (2026-12-27). The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. **37 features and 6 investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
 ## Using the index
 
@@ -9,15 +9,15 @@ This index tracks **39 confirmed feature gaps** and **6 open investigations** at
 - Each card cites the local code and, where applicable, the release and line in the supplied changelog. The changelog is an untracked local file. Each card describes the relevant behavior so it can be read without that file.
 - Only add a feature after checking the player entry point and the underlying implementation. For a partial implementation, track just the missing behavior. Recheck the evidence against the current branch before starting work.
 
-**Suggested first steps.** Connect the existing building catalog in [B01](tasks/B01-building-menu.md) and expose the minimap in [M05](tasks/M05-minimap.md). Run [A02](audits/A02-house-saves.md) before changing map persistence and [A01](audits/A01-character-saves.md) before extending the character format.
+Run [A02](audits/A02-house-saves.md) before changing map persistence and [A01](audits/A01-character-saves.md) before extending the character format.
 
 ## Confirmed missing features
 
-The review checked the source at the baseline commit. Acceptance checks describe proposed behavior for this fork, including how to handle edge cases. They have not been run as gameplay tests.
+Each card describes the behavior at the baseline commit. Checked entries link to the implementation verified in this fork.
 
 ### Building
 
-- [ ] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md)
+- [x] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md) · [`73b3d59`](https://github.com/Shark-vil/pony-town-redux/commit/73b3d59e707cad4a380f7011b4b4a2ed2caefc50)
 - [ ] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md)
 - [ ] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md)
 - [ ] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md)
@@ -30,7 +30,7 @@ The review checked the source at the baseline commit. Acceptance checks describe
 
 - [ ] **P1** [M01 · Load a saved house when its instance is created](tasks/M01-house-autoload.md)
 - [ ] **P1** [M02 · Manage multiple named map saves](tasks/M02-map-slots.md)
-- [ ] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md)
+- [x] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md) · [`7c17b1f`](https://github.com/Shark-vil/pony-town-redux/commit/7c17b1f0ab7731a06c3fa3d338ea75e075e2b50b)
 - [ ] **P2** [M03 · Visit a personal map while in a party](tasks/M03-personal-map.md)
 - [ ] **P2** [M04 · Set the season of a private house or island](tasks/M04-map-seasons.md)
 
