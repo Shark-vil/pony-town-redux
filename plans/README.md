@@ -6,7 +6,7 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 The following local tooling and comparison work is tracked separately from the upstream feature count. The [execution plan](local-debug-and-island.md) defines the order, tools and acceptance checks. Start after the maintainer's go-ahead.
 
-- [ ] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership)
+- [x] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership) · [Role setup](../README.md#addingremoving-roles) · [Registration](../src/ts/server/accountUtils.ts) · Owner used /map and admin. Second account received HTTP 403.
 - [ ] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view)
 - [ ] **P1** [D03 · Expose the same actions in the game and JavaScript console](local-debug-and-island.md#d03-controls-and-console)
 - [ ] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff)

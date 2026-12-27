@@ -20,6 +20,7 @@ import { isActive, supporterLevel, isPastSupporter } from '../common/adminUtils'
 import { IClient } from './serverInterfaces';
 import { providers } from './oauth';
 import { taskQueue } from './utils/taskQueue';
+import { config, localHost } from './config';
 
 export interface SuspiciousCheckers {
 	isSuspiciousName(name: string): boolean;
@@ -122,6 +123,24 @@ export async function checkNewAccount(account: IAccount, options: CreateAccountO
 	});
 }
 
+export async function saveRegistration(account: IAccount) {
+	await Account.init();
+	if (localHost && config.firstAccountOwner !== false && !await Account.exists({})) {
+		// A sparse unique index elects one winner across concurrent login processes.
+		account.firstRegistration = true;
+		account.roles = ['owner'];
+		try {
+			await account.save();
+			return;
+		} catch (error) {
+			if (error.code !== 11000 || !/firstRegistration_1/.test(error.message)) throw error;
+			account.firstRegistration = undefined;
+			account.roles = [];
+		}
+	}
+	await account.save();
+}
+
 export async function findOrCreateAccount(auth: IAuth, profile: Profile, options: CreateAccountOptions): Promise<IAccount> {
 	let account: IAccount | undefined = undefined;
 	let isNew = false;
@@ -167,7 +186,7 @@ export async function findOrCreateAccount(auth: IAuth, profile: Profile, options
 	// save account
 
 	if (isNew) {
-		await account.save();
+		await saveRegistration(account);
 		system(account._id, `created account "${account.name}"`);
 		checkNewAccount(account, options);
 	} else {

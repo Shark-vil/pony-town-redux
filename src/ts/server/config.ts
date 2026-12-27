@@ -36,6 +36,7 @@ export interface AppConfig {
 	displayVersion?: string;
 	oauth: { [key: string]: any };
 	passwordAuth?: boolean;
+	firstAccountOwner?: boolean;
 	servers: ServerConfig[];
 	facebookAppId?: string;
 }
@@ -63,6 +64,7 @@ export interface AppArgs {
 export const args = argv as AppArgs;
 export const { version: packageVersion, description }: AppPackage = require('../../../package.json');
 export const config: AppConfig = require('../../../config.json');
+export const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(config.host).hostname) && !config.proxy;
 
 // Use displayVersion for UI display, fallback to package version
 export const version = config.displayVersion || packageVersion;

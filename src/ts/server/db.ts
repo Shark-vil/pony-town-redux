@@ -30,6 +30,7 @@ export interface ICharacter extends CharacterBase<Types.ObjectId>, Doc {
 }
 
 export interface IAccount extends AccountBase<Types.ObjectId>, Doc {
+	firstRegistration?: boolean;
 	loginName?: string;
 	passwordHash?: string;
 	auths?: IAuth[];
@@ -107,6 +108,7 @@ const accountSchema = new Schema({
 	lastOnline: Date,
 	lastCharacter: Schema.Types.ObjectId,
 	roles: [String],
+	firstRegistration: { type: Boolean, unique: true, sparse: true, select: false },
 	origins: [originInfo],
 	note: String,
 	noteUpdated: Date,

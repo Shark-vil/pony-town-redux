@@ -168,6 +168,15 @@ describe('commands', () => {
 			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).true;
 		});
 
+		it('allows owners to use admin commands without granting the dev role', () => {
+			client.account.roles = ['owner'];
+			client.isMod = true;
+			command.role = 'admin';
+			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).true;
+			command.role = 'dev';
+			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).false;
+		});
+
 		it('sends user error to user', () => {
 			handler.throws(new UserError('test error'));
 

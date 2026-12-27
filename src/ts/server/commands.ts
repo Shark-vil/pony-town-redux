@@ -72,7 +72,7 @@ function hasRoleNull(client: IClient, role: string) {
 	}
 
 	// Role hierarchy: mod < admin < owner
-	if (client.isMod) return role === 'mod';
+	if (client.isMod && role === 'mod') return true;
 	if (hasRole(client.account, 'admin')) return role === 'admin' || role === 'mod';
 	if (hasRole(client.account, 'owner')) return role === 'owner' || role === 'admin' || role === 'mod';
 

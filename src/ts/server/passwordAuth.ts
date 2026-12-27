@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { Account, findAccountSafe } from './db';
-import { checkAccountCreation, checkNewAccount, CreateAccountOptions } from './accountUtils';
+import { checkAccountCreation, checkNewAccount, CreateAccountOptions, saveRegistration } from './accountUtils';
 import { UserError } from './userError';
 import { system } from './logger';
 
@@ -36,7 +36,6 @@ export async function registerPasswordAccount(nickname: string, password: string
 		throw new UserError('Use a nickname of 3–24 letters, numbers or underscores and a password of 15–128 characters.');
 	}
 
-	await Account.init();
 	const salt = randomBytes(saltBytes);
 	const hash = await hashPassword(password, salt);
 	const account = new Account({
@@ -48,7 +47,7 @@ export async function registerPasswordAccount(nickname: string, password: string
 		lastVisit: new Date(),
 	});
 	try {
-		await account.save();
+		await saveRegistration(account);
 	} catch (error) {
 		if (error.code === 11000) {
 			throw new UserError('This login nickname is already in use.');

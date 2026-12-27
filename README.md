@@ -331,6 +331,10 @@ npm run dev -- --coverage # run with tests and code coverage
 
 ### Adding/removing roles
 
+On a local installation, the first successful password or OAuth registration in an empty accounts collection receives `owner`. This default requires a loopback `host` and no proxy. Keep the listener private during setup. Set `firstAccountOwner` to `false` before starting the login service to disable it. Public deployments use the CLI. Existing accounts and later sign-ins keep their roles, including explicit revocations.
+
+The first registration sets a sparse unique marker on the new account so concurrent registrations cannot both win. Removing the last account makes the collection empty again. Back up the database before clearing accounts.
+
 ```bash
 node cli.js --addrole <account_id> <role>   # roles: owner, admin, mod, dev
 node cli.js --removerole <account_id> <role>
@@ -341,6 +345,15 @@ To setup owner role use following command
 ```bash
 node cli.js --addrole <your_account_id> owner
 ```
+
+With Compose, run the command inside the server container using `docker compose exec server node cli.js --addrole <account_id> owner`. Replace `--addrole` with `--removerole` to undo that grant. Check the account ID first. The CLI can print `done` even if the ID did not match. Reload the page, rejoin and verify access to `/admin/` and the in-game `/map` command.
+
+| Permission | Effective access |
+| --- | --- |
+| `owner` | Owner commands plus admin and moderator privileges |
+| `admin` | Admin site, admin commands and moderator privileges |
+| `mod` | Moderator commands and actions. The editor also requires the server editor flag. Editor data and some painting actions require a beta build. |
+| `dev` | Separate developer checks. Roles do not enable beta or development builds. |
 
 ### Additional tools
 
