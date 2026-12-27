@@ -115,7 +115,10 @@ const adminServer: ServerConfig = { id: 'admin', filter: false, port: config.adm
 export const gameServers = config.servers.filter(s => !s.hidden);
 
 const allServers = [...gameServers, loginServer, adminServer];
-allServers.forEach(s => s.flags = s.flags || {});
+allServers.forEach(s => {
+	s.flags = s.flags || {};
+	if (!localHost) delete s.flags.localDebug;
+});
 const serverId = args.game || (args.login ? 'login' : (args.admin ? 'admin' : allServers[0].id));
 
 export const server = allServers.find(s => s.id === serverId) || allServers[0];

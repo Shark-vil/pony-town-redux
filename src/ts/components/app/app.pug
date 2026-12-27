@@ -20,7 +20,7 @@ ng-template(#gameCharacterModal)
 				(sendMessage)="messageToPony(chatBox, $event)")
 	editor-box#editor(*hasFeature="'editor'; also playing && isMod")
 	party-list#party-list
-	settings-box#settings-box
+	settings-box#settings-box([class.local-tools]="game.ownerTools")
 	swap-box#swap-box
 	.world-zoom(*ngIf="playing && !editingActions && !account?.settings?.disableUI" [class.with-map]="minimap?.visible"
 		role="group" aria-label="World zoom" (mousedown)="$event.preventDefault()"

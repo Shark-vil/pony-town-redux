@@ -1,4 +1,7 @@
 import { Injectable, NgZone } from '@angular/core';
+import { OwnerTools } from './ownerTools';
+import { BuildBox } from '../components/shared/build-box/build-box';
+import { hasRole } from '../common/accountUtils';
 import { Subject, BehaviorSubject } from 'rxjs';
 import { debounce } from 'lodash';
 import {
@@ -206,6 +209,8 @@ export class PonyTownGame implements Game {
 	stateOverride?: EntityState;
 	actions = createDefaultButtonActions();
 	mod = false;
+	ownerTools?: OwnerTools;
+	builder?: BuildBox;
 	webgl?: WebGL;
 	actionsChanged = true;
 	debug: DebugFlags = {};
@@ -451,9 +456,10 @@ export class PonyTownGame implements Game {
 		}
 	}
 	debugToggleCollisionMap() {
-		if (BETA) {
+		if (BETA || (this.ownerTools && !this.ownerTools.player)) {
 			this.drawOptions.showColliderMap = !this.drawOptions.showColliderMap;
 		}
+		return this.drawOptions.showColliderMap;
 	}
 	debugToggleHelpers() {
 		if (!BETA) return;
@@ -841,6 +847,7 @@ export class PonyTownGame implements Game {
 		}
 	}
 	release() {
+		if (this.ownerTools) this.ownerTools.close();
 		this.settings.saving(() => false);
 		this.loaded = false;
 		this.fullyLoaded = false;
@@ -1264,6 +1271,19 @@ export class PonyTownGame implements Game {
 			this.timeSize = 0;
 		}
 	}
+	setPlayerView(player: boolean) {
+		this.model.setPlayerView(player);
+		this.mod = this.model.isMod;
+		this.selected = undefined;
+		this.editor.selectedEntities.length = 0;
+		this.editor.selectingEntities = this.editor.draggingEntities = this.editor.customLight = false;
+		this.editor.tile = -1;
+		this.editor.elevation = this.editor.special = '';
+		this.drawOptions.showColliderMap = false;
+		this.debug.showRegions = false;
+		this.resetBuildMode();
+		if (this.player) this.player.vx = this.player.vy = 0;
+	}
 	setWorldState(state: WorldState, initial: boolean) {
 		this.worldState = state;
 		this.season = state.season;
@@ -1271,6 +1291,10 @@ export class PonyTownGame implements Game {
 		this.worldFlags = state.flags;
 		this.lightData = createLightData(this.season);
 		initFeatureFlags(state.featureFlags);
+		if (initial && state.featureFlags.localDebug && hasRole(this.model.account, 'owner')) {
+			this.ownerTools = new OwnerTools(this, this.zone);
+			this.ownerTools.publish();
+		}
 
 		const baseTime = state.time - performance.now();
 
@@ -1614,7 +1638,7 @@ export class PonyTownGame implements Game {
 			spriteBatch.end();
 		}
 
-		if (BETA && this.debug.showRegions && this.player) {
+		if (((BETA && this.debug.showRegions) || (this.ownerTools && this.ownerTools.regions)) && this.player) {
 			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
 				normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
 			bindTexture(gl, 0, normalSpriteSheet.texture);

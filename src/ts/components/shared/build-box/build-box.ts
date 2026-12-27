@@ -55,6 +55,7 @@ export class BuildBox implements OnDestroy {
 	query = '';
 	items = placeableEntities;
 	constructor(public game: PonyTownGame) {
+		game.builder = this;
 	}
 	get tool() {
 		const held = this.game.player && this.game.player.hold;
@@ -166,6 +167,7 @@ export class BuildBox implements OnDestroy {
 		event.stopPropagation();
 	}
 	ngOnDestroy() {
+		this.game.builder = undefined;
 		this.game.resetBuildMode();
 	}
 }

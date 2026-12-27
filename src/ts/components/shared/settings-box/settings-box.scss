@@ -14,6 +14,35 @@
 .settings-box-menu {
 	@include nipple(9px);
 	min-width: 280px;
+
+	&.with-tools {
+		max-height: calc(100vh - 55px);
+		overflow-y: auto;
+		min-width: min(300px, 94vw);
+	}
+}
+
+.owner-panel {
+	width: 320px;
+	max-width: 94vw;
+	white-space: normal;
+}
+
+.owner-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 8px;
+
+	button, input {
+		flex: 1 1 auto;
+		min-height: 34px;
+	}
+
+	input {
+		width: 60px;
+	}
 }
 
 .music-compact {

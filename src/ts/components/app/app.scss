@@ -200,6 +200,10 @@ $chat-pad: 5px;
 	top: 5px;
 	right: 5px;
 	z-index: 2;
+
+	&.local-tools {
+		z-index: 4;
+	}
 }
 
 #friends-box {

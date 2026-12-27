@@ -51,6 +51,7 @@ export class ClientActions implements SocketClient {
 		this.game.send(server => server.actionParam2(Action.Info, info));
 	}
 	disconnected() {
+		if (this.game.ownerTools) this.game.ownerTools.close();
 		resetGameFields(this.game);
 		this.apply(() => this.gameService.disconnected());
 	}

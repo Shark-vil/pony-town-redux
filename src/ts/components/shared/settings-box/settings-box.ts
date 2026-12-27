@@ -116,6 +116,12 @@ export class SettingsBox implements OnInit, OnDestroy {
 	get isMod() {
 		return this.model.isMod;
 	}
+	get tools() {
+		return this.game.ownerTools;
+	}
+	restoreAdmin() {
+		if (this.tools && this.tools.player) this.tools.run({ action: 'mode', mode: 'admin' });
+	}
 	get hasInvites() {
 		return this.isMod; // TEMP
 	}
@@ -126,7 +132,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 			}
 		});
 
-		this.game.onClock
+		this.subscription.add(this.game.onClock
 			.pipe(
 				distinctUntilChanged(),
 			)
@@ -158,7 +164,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 				} else {
 					this.time = displayTime;
 				}
-			});
+			}));
 
 		this.updateSubscription = interval(100).subscribe(() => {
 			this.updateVisualizerBars();
@@ -304,7 +310,11 @@ export class SettingsBox implements OnInit, OnDestroy {
 		this.dropdown.close();
 	}
 	@HostListener('document:keydown', ['$event'])
-	editorShortcut(event: KeyboardEvent) {
+	editorShortcut(event: KeyboardEvent, gear = false) {
+		if (event.code === 'Backquote' && this.tools && this.tools.player && !event.repeat && (gear || isGameShortcut(event))) {
+			event.preventDefault();
+			this.restoreAdmin();
+		}
 		if (event.code === 'KeyJ' && !event.repeat && this.gameService.playing && !this.game.editingActions && isGameShortcut(event)) {
 			event.preventDefault();
 			this.openGameCharacter();

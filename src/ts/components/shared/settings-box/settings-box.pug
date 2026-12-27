@@ -12,86 +12,118 @@ ng-template(#toyModal)
 ng-template(#testModal)
 	test-modal((close)="modalRef.hide()" [focusTrap]="true" (keydown)="$event.stopPropagation()")
 
+ng-template(#ownerPanel)
+	.owner-panel.px-2(*ngIf="tools as t" (keydown)="$event.stopPropagation()" (keydown.escape)="dropdown.close()")
+		.d-flex.align-items-center.justify-content-between
+			strong Local tools · Admin
+			button.btn.btn-sm.btn-outline-secondary((click)="$event.stopPropagation(); t.expanded = false") Settings
+		small.d-block.my-1 {{t.position}} · {{t.selection}}
+		fieldset([disabled]="t.pending")
+			.owner-row
+				button.btn.btn-sm.btn-outline-secondary.text-capitalize(*ngFor="let dest of t.destinations" (click)="t.run({action:'go', destination:dest})") {{dest}}
+				button.btn.btn-sm.btn-outline-secondary((click)="t.run({action:'back'})") Back
+			.owner-row
+				input.form-control.form-control-sm(type="number" step="any" aria-label="X in tiles" placeholder="X" [(ngModel)]="t.x")
+				input.form-control.form-control-sm(type="number" step="any" aria-label="Y in tiles" placeholder="Y" [(ngModel)]="t.y")
+				button.btn.btn-sm.btn-outline-secondary([disabled]="t.x == null || t.y == null" (click)="t.run({action:'tp', x:t.x, y:t.y})") Teleport
+			.owner-row
+				span Speed
+				button.btn.btn-sm.btn-outline-secondary(*ngFor="let speed of [1,2,4]" [class.active]="t.speed === speed" [attr.aria-pressed]="t.speed === speed" (click)="t.run({action:'speed', value:speed})") {{speed}}×
+			.owner-row
+				button.btn.btn-sm.btn-outline-secondary([class.active]="t.regions" [attr.aria-pressed]="t.regions" (click)="t.overlay('regions')") Regions
+				button.btn.btn-sm.btn-outline-secondary([class.active]="t.collision" [attr.aria-pressed]="t.collision" (click)="t.overlay('collision')") Collision
+			small Building
+			.owner-row
+				button.btn.btn-sm.btn-outline-secondary.text-capitalize(*ngFor="let tab of t.tabs" (click)="t.build(tab)") {{tab}}
+			button.btn.btn-sm.btn-primary.btn-block((click)="t.run({action:'mode', mode:'player'})") Preview as player
+		small.d-block.mt-1(role="status") {{t.pending ? 'Waiting for server…' : t.message}}
+
 .settings-box.unselectable
 	.dropdown(#dropdown="ag-dropdown" dropdown autoClose="outsideClick" [hookToCanvas]="true")
-		button.game-button.dropdown-toggle.no-arrow(dropdownToggle (click)="false" title="Settings")
+		button.game-button.dropdown-toggle.no-arrow(dropdownToggle (click)="false" title="Settings" (keydown)="editorShortcut($event, true)")
 			fa-icon([icon]="cogIcon" [fixedWidth]="true")
-		.dropdown-menu.dropdown-menu-right.settings-box-menu(*dropdownMenu)
-			.dropdown-header.d-flex.justify-content-between.mb-1
-				span {{server}}
-				span.clock-display {{time}}
-			.dropdown-item.d-flex.mb-1
-				fa-icon.mr-2([icon]="searchIcon" [fixedWidth]="true")
-				.flex-grow-1 Scale (x{{scale}}) [{{scaleOptions.min}}-{{scaleOptions.max}}]
-				button.btn.btn-xs.btn-outline-secondary((click)="zoomOut()" aria-label="Zoom out")
-					fa-icon([icon]="minusIcon" [fixedWidth]="true")
-				button.btn.btn-xs.btn-outline-secondary.ml-2((click)="zoomIn()" aria-label="Zoom in")
-					fa-icon([icon]="plusIcon" [fixedWidth]="true")
-			.dropdown-item.dropdown-item-static.mb-1
-				a((click)="toggleVolume()" title="Toggle sound")
-					fa-icon([icon]="volumeIcon" [fixedWidth]="true")
-			slider-bar([(value)]="volume" [step]="1" (started)="volumeStarted()" style="margin: 0 5px;")
-			.music-compact(*ngIf="track")
-				small
-					span.track-status
-						.track-visualizer
-							.visualizer-bar(*ngFor="let bar of visualizerBars" [style.height]="(50 + bar * 50) + '%'")
-					span.track-name {{track}}
-					span.expand-icon((click)="toggleMusicExpanded()" [title]="musicExpanded ? 'Collapse' : 'Expand'")
-						fa-icon([icon]="musicExpanded ? chevronDownIcon : chevronUpIcon" [fixedWidth]="true")
-			.music-player(*ngIf="musicExpanded && track")
-				.progress-container
-					.progress-bar-wrapper
-						.progress-bar-bg
-						.progress-bar-fill([style.width]="trackProgress + '%'")
-					.progress-times
-						span.time-current {{trackCurrentTime}}
-						span.time-duration {{trackDuration}}
-				.player-controls
-					button.btn.btn-xs.btn-outline-secondary(
-						(click)="previousTrack()"
-						title="Previous track"
-						[disabled]="!track")
-					fa-icon([icon]="backwardIcon" [fixedWidth]="true" style="transform: scaleX(-1);")
-					button.btn.btn-xs.btn-outline-secondary(
-						(click)="togglePausePlay()"
-						title="Toggle play/pause"
-						[disabled]="!track"
-						style="margin: 0 5px;")
-						fa-icon([icon]="isPlaying ? pauseIcon : playIcon" [fixedWidth]="true")
-					button.btn.btn-xs.btn-outline-secondary(
-						(click)="nextTrack()"
-						title="Next track"
-						[disabled]="!track")
-							fa-icon([icon]="forwardIcon" [fixedWidth]="true")
-			a.dropdown-item((click)="unhideAllHiddenPlayers()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Unhide players (temporary)
-			a.dropdown-item((click)="toggleSeeThrough()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| {{ seeThroughButtonText }}
-			a.dropdown-item((click)="toggleDisableUI()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| {{ disableUIButtonText }}
-			a.dropdown-item((click)="openGameCharacter()" aria-keyshortcuts="J").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Edit Character{{isMobile ? '' : ' (J)'}}
-			a.dropdown-item((click)="openSettings()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Settings
-			a.dropdown-item((click)="openActions()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Actions
-			a.dropdown-item((click)="openToys()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Select toys
-			a.dropdown-item((click)="openTestModal()").mb-1
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| {{ testModalButtonText }}
-			//-a.dropdown-item((click)="openInvites()" *ngIf="hasInvites")
-				fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
-				| Manage invites
-			.dropdown-divider
-			a.dropdown-item((click)="leave()")
-				fa-icon.mr-2([icon]="signOutIcon" [fixedWidth]="true")
-				| Leave
+		.dropdown-menu.dropdown-menu-right.settings-box-menu(*dropdownMenu [class.with-tools]="tools")
+			ng-container(*ngIf="tools?.expanded; else settings")
+				ng-container(*ngTemplateOutlet="ownerPanel")
+			ng-template(#settings)
+				button.dropdown-item(*ngIf="tools && !tools.player" (click)="$event.stopPropagation(); tools.expanded = true") Local tools · Admin
+				button.dropdown-item(*ngIf="tools?.player" [disabled]="tools.pending" (click)="restoreAdmin()") Player · Restore admin (`)
+				small.d-block.px-3(*ngIf="tools?.player && tools.message !== 'Ready'" role="status") {{tools.message}}
+				.dropdown-header.d-flex.justify-content-between.mb-1
+					span {{server}}
+					span.clock-display {{time}}
+				.dropdown-item.d-flex.mb-1
+					fa-icon.mr-2([icon]="searchIcon" [fixedWidth]="true")
+					.flex-grow-1 Scale (x{{scale}}) [{{scaleOptions.min}}-{{scaleOptions.max}}]
+					button.btn.btn-xs.btn-outline-secondary((click)="zoomOut()" aria-label="Zoom out")
+						fa-icon([icon]="minusIcon" [fixedWidth]="true")
+					button.btn.btn-xs.btn-outline-secondary.ml-2((click)="zoomIn()" aria-label="Zoom in")
+						fa-icon([icon]="plusIcon" [fixedWidth]="true")
+				.dropdown-item.dropdown-item-static.mb-1
+					a((click)="toggleVolume()" title="Toggle sound")
+						fa-icon([icon]="volumeIcon" [fixedWidth]="true")
+				slider-bar([(value)]="volume" [step]="1" (started)="volumeStarted()" style="margin: 0 5px;")
+				.music-compact(*ngIf="track")
+					small
+						span.track-status
+							.track-visualizer
+								.visualizer-bar(*ngFor="let bar of visualizerBars" [style.height]="(50 + bar * 50) + '%'")
+						span.track-name {{track}}
+						span.expand-icon((click)="toggleMusicExpanded()" [title]="musicExpanded ? 'Collapse' : 'Expand'")
+							fa-icon([icon]="musicExpanded ? chevronDownIcon : chevronUpIcon" [fixedWidth]="true")
+				.music-player(*ngIf="musicExpanded && track")
+					.progress-container
+						.progress-bar-wrapper
+							.progress-bar-bg
+							.progress-bar-fill([style.width]="trackProgress + '%'")
+						.progress-times
+							span.time-current {{trackCurrentTime}}
+							span.time-duration {{trackDuration}}
+					.player-controls
+						button.btn.btn-xs.btn-outline-secondary(
+							(click)="previousTrack()"
+							title="Previous track"
+							[disabled]="!track")
+						fa-icon([icon]="backwardIcon" [fixedWidth]="true" style="transform: scaleX(-1);")
+						button.btn.btn-xs.btn-outline-secondary(
+							(click)="togglePausePlay()"
+							title="Toggle play/pause"
+							[disabled]="!track"
+							style="margin: 0 5px;")
+							fa-icon([icon]="isPlaying ? pauseIcon : playIcon" [fixedWidth]="true")
+						button.btn.btn-xs.btn-outline-secondary(
+							(click)="nextTrack()"
+							title="Next track"
+							[disabled]="!track")
+								fa-icon([icon]="forwardIcon" [fixedWidth]="true")
+				a.dropdown-item((click)="unhideAllHiddenPlayers()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Unhide players (temporary)
+				a.dropdown-item((click)="toggleSeeThrough()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| {{ seeThroughButtonText }}
+				a.dropdown-item((click)="toggleDisableUI()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| {{ disableUIButtonText }}
+				a.dropdown-item((click)="openGameCharacter()" aria-keyshortcuts="J").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Edit Character{{isMobile ? '' : ' (J)'}}
+				a.dropdown-item((click)="openSettings()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Settings
+				a.dropdown-item((click)="openActions()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Actions
+				a.dropdown-item((click)="openToys()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Select toys
+				a.dropdown-item((click)="openTestModal()").mb-1
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| {{ testModalButtonText }}
+				//-a.dropdown-item((click)="openInvites()" *ngIf="hasInvites")
+					fa-icon.mr-2([icon]="emptyIcon" [fixedWidth]="true")
+					| Manage invites
+				.dropdown-divider
+				a.dropdown-item((click)="leave()")
+					fa-icon.mr-2([icon]="signOutIcon" [fixedWidth]="true")
+					| Leave

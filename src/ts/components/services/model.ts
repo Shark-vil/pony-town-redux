@@ -36,14 +36,11 @@ export interface Friend extends FriendData {
 
 const LIMIT_ERROR = 'Request limit reached, please wait';
 const noneSite: SocialSiteInfo = { id: '', name: 'none', url: '', icon: '', color: '#222' };
+const emptyEditor: EntitiesEditorInfo = { names: [], typeToName: [], nameToTypes: [] };
 const modStatus = {
 	mod: false,
 	check: {} as any,
-	editor: {
-		names: [],
-		typeToName: [],
-		nameToTypes: [],
-	} as EntitiesEditorInfo,
+	editor: emptyEditor,
 };
 
 function compareStrings(a: string | undefined, b: string | undefined) {
@@ -155,6 +152,7 @@ export class Model {
 	private initialize() {
 		this.loading = true;
 		this.account = undefined;
+		this.setPlayerView(false);
 		this.loadingError = undefined;
 		this.accountAlert = undefined;
 		this.ponies = [];
@@ -178,18 +176,8 @@ export class Model {
 
 				this.errorReporter.configureUser({ id: account.id, username: account.name });
 
-				try {
-					modStatus.mod = isMod(account);
-					modStatus.check = account.check;
-					modStatus.editor = account.editor || modStatus.editor;
-				} catch { }
-
-				if (modStatus.editor) {
-					modStatus.editor.typeToName.forEach(({ type, name }) => entityTypeToName.set(type, name));
-					modStatus.editor.nameToTypes.forEach(({ types, name }) => entityNameToTypes.set(name, types));
-				}
-
 				this.account = account;
+				this.setPlayerView(false);
 				this.sites = [noneSite, ...(account.sites || []).map(toSocialSiteInfo)];
 				this.ponies = account.ponies ? account.ponies.sort(comparePonies) : [];
 				this.friends = undefined;
@@ -254,6 +242,16 @@ export class Model {
 	}
 	get supporterInviteLimit() {
 		return this.account ? getSupporterInviteLimit(this.account) : 0;
+	}
+	setPlayerView(player: boolean) {
+		const account = player ? undefined : this.account;
+		modStatus.mod = !!account && isMod(account);
+		modStatus.check = account && account.check;
+		modStatus.editor = account && account.editor || emptyEditor;
+		entityTypeToName.clear();
+		entityNameToTypes.clear();
+		modStatus.editor.typeToName.forEach(({ type, name }) => entityTypeToName.set(type, name));
+		modStatus.editor.nameToTypes.forEach(({ types, name }) => entityNameToTypes.set(name, types));
 	}
 	get isMod() {
 		return modStatus.mod;
