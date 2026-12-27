@@ -857,14 +857,14 @@ function createWalls(baseName: string, spriteFull: ColorExtra[], spritesHalf: Co
 	const wallVShort = wallShort(
 		n(`${baseName}-v-short`), 17, wallOffsetX, wallOffsetFullY + 3, wallOffsetY + 3, wallVCollider);
 
-	const wallCutL = doodad(
-		n(`${baseName}-cut-l`), spriteFull[18], (32 - wallThickness) / 2, wallOffsetFullY, 0,
+	const wallCutL = registerMix(n(`${baseName}-cut-l`),
+		mixDrawWall(spriteFull[18], spritesHalf[16], (32 - wallThickness) / 2, wallOffsetFullY, wallOffsetY, 16, true),
 		wallHCollider,
 		mixFlags(EntityFlags.StaticY),
 		mixServerFlags(ServerFlags.DoNotSave));
 
-	const wallCutR = doodad(
-		n(`${baseName}-cut-r`), spriteFull[19], (32 - wallThickness) / 2, wallOffsetFullY, 0,
+	const wallCutR = registerMix(n(`${baseName}-cut-r`),
+		mixDrawWall(spriteFull[19], spritesHalf[16], (32 - wallThickness) / 2, wallOffsetFullY, wallOffsetY, 16, true),
 		wallHCollider,
 		mixFlags(EntityFlags.StaticY),
 		mixServerFlags(ServerFlags.DoNotSave));
@@ -2719,14 +2719,18 @@ export const fruits = [
 ];
 
 export const tools = [
-	{ type: saw.type, text: 'Saw: build walls. Use Remove walls to erase an edge.', textMobile: undefined },
+	{ type: saw.type,
+		text: 'Saw: place & remove walls\nUse [mouse wheel] to switch wall type\nDrag selection to place or remove wall section\n' +
+			'Hold [Shift] to pick wall type\nHold [Control] to remove wall section\nPress [Space] to switch colors\nPress [Escape] to cancel',
+		textMobile: 'Saw: tap an edge to build. Select Remove walls to erase.' },
 	{ type: broom.type, text: 'Broom: remove furniture', textMobile: undefined },
 	{ type: hammer.type,
 		text: 'Hammer: place furniture\nuse [Tab] to search or [mouse wheel] to switch item',
 		textMobile: 'Hammer: place furniture\ntap the hammer button to choose an item' },
 	{ type: shovel.type,
-		text: 'Shovel: change floor\nuse [mouse wheel] to switch floor type',
-		textMobile: 'Shovel: change floor\nuse [Switch tile to place] action to switch floor type' },
+		text: 'Shovel: change floor\nUse [mouse wheel] to switch floor type\nHold [Shift] to pick floor type\n' +
+			'Press [Space] to switch colors\nPress [Escape] to cancel',
+		textMobile: 'Shovel: change floor\nTap a tile or choose Paint area and tap two corners.' },
 ];
 
 export const candies1Types = [candyCane1, candyCane2, cookie, cookiePony].map(e => e.type);

@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Separate area painting and equipment changes from the general action limits. Keep mouse release handling active over panels. Use world coordinates for floor patterns and taper wall opacity across adjacent segments.
 - Reused existing scenery in the catalog. Display food, gifts and tools have separate entity IDs so they cannot grant rewards or equip a tool. Added a save and reload check for every placeable type.
 - Shared direction limits between the furniture picker and placement checks. Rotated furniture uses the same footprint on both clients and the server.
 - Validate each edge of a saw stroke before applying it. Kept the old single-edge action and added a separate rate limit for strokes. Sent protected tiles to builders for previews.

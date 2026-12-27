@@ -523,6 +523,7 @@ export function updateEntitiesCoverLifted(map: WorldMap, player: Entity, hideObj
 		if (e.coverBounds !== undefined) {
 			e.coverLifted = hideObjects || containsPoint(toScreenX(e.x), toScreenY(e.y), e.coverBounds, playerX, playerY);
 
+			if (e.wallPart !== undefined) e.wallFadeX = hideObjects ? undefined : playerX;
 			const lifting = e.coverLifting || 0;
 
 			if (e.coverLifted && lifting < 1) {

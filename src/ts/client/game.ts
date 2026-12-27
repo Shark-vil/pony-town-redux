@@ -32,7 +32,7 @@ import { directions, fabrics, floorId, plainWood, floorMaterials, floorFinishes 
 import { drawFloor, drawWall } from '../common/buildPatterns';
 import { TILE_MAP_MAP } from './tileUtils';
 import { toggleWalls } from '../common/mixins';
-import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel } from '../common/entities';
+import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel, tools } from '../common/entities';
 import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
 import { PaletteManager } from '../graphics/paletteManager';
 import { isWebGL2 } from '../graphics/webgl/webglUtils';
@@ -64,7 +64,7 @@ import {
 	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, wallSection, editorMoveEntities,
 	editorSelectEntities, editorDragEntities
 } from './playerActions';
-import { fontSmallPal, fontSmall, font, fontMono } from './fonts';
+import { fontPal, fontSmallPal, fontSmall, font, fontMono } from './fonts';
 import { drawText, drawOutlinedText, measureText } from '../graphics/spriteFont';
 import { getPonyHeadPosition, initializeToys } from './ponyDraw';
 import { ErrorReporter } from '../components/services/errorReporter';
@@ -273,6 +273,18 @@ export class PonyTownGame implements Game {
 	private element?: HTMLElement;
 	wallStart?: Point;
 	private eraseStroke = false;
+	buildHintUntil = 0;
+	private requestedTool?: { type: number; until: number; };
+	equipBuildTool(action: Action, type: number) {
+		if (!this.canBuild || this.heldBuildTool === type) return;
+		this.buildHintUntil = this.time + 5500;
+		// Requests on this socket arrive in order. Use the new tool for clicks before its echo.
+		this.requestedTool = { type, until: this.time + 1000 };
+		this.send(server => server.equipBuildTool(action));
+	}
+	get heldBuildTool() {
+		return this.requestedTool && this.time < this.requestedTool.until ? this.requestedTool.type : this.player && this.player.hold;
+	}
 	private highlightEntity?: Entity;
 	placeEntity = 0;
 	placeTile = 0;
@@ -1039,16 +1051,22 @@ export class PonyTownGame implements Game {
 			}
 
 			this.hover = hover;
+			if (this.requestedTool && (player.hold === this.requestedTool.type || this.time >= this.requestedTool.until))
+				this.requestedTool = undefined;
+			const held = this.heldBuildTool;
+			input.dragToBuild = this.canBuild && (held === saw.type || held === shovel.type && !this.floorArea);
+			const touching = input.usingTouch && input.dragToBuild;
+			const released = touching ? input.wasPressed(Key.TOUCH_CLICK) : !input.isPressed(Key.MOUSE_BUTTON1);
+			const cancelled = touching && !input.isPressed(Key.TOUCH) && !released;
+			const startTouch = touching && input.wasPressed(Key.TOUCH) && !cancelled;
+			const finishTouch = touching && released && !!(this.wallStart || this.floorStart);
 			if (this.wallStart) {
-				if (player.hold !== saw.type || !this.canBuild) this.wallStart = undefined;
-				else if (!input.isPressed(Key.MOUSE_BUTTON1)) this.finishWall();
+				if (held !== saw.type || !this.canBuild || cancelled) this.wallStart = undefined;
+				else if (released) this.finishWall();
 			}
 			if (this.floorStart) {
-				if (player.hold !== changeTileTool.type) {
-					this.floorStart = undefined;
-				} else if (!input.usingTouch && !input.isPressed(Key.MOUSE_BUTTON1)) {
-					this.finishFloor();
-				}
+				if (held !== changeTileTool.type || !this.canBuild || cancelled) this.floorStart = undefined;
+				else if (released && (!input.usingTouch || touching)) this.finishFloor();
 			}
 
 			if (this.fullyLoaded) {
@@ -1057,10 +1075,10 @@ export class PonyTownGame implements Game {
 				}
 
 				if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
-					if (player.hold === removeEntitiesTool.type ||
-						(player.hold === placeEntitiesTool.type && this.buildMode !== 'place' && !this.moveId)) {
+					if (held === removeEntitiesTool.type ||
+						(held === placeEntitiesTool.type && this.buildMode !== 'place' && !this.moveId)) {
 						this.highlightEntity = pickEntities(this.map, hover, true, false, true)[0];
-					} else if (player.hold === placeEntitiesTool.type) {
+					} else if (held === placeEntitiesTool.type) {
 						if (!isOutsideMap(hover.x, hover.y, this.map)) {
 							const { type } = placeableEntities[this.placeEntity];
 							const { x, y } = hover;
@@ -1073,30 +1091,31 @@ export class PonyTownGame implements Game {
 					}
 				}
 
-				if (input.wasPressed(Key.MOUSE_BUTTON1) || input.wasPressed(Key.TOUCH_CLICK)) {
+				if (!finishTouch && (startTouch || input.wasPressed(Key.MOUSE_BUTTON1) || input.wasPressed(Key.TOUCH_CLICK))) {
+					this.buildHintUntil = 0;
 					const pickedEntities = pickEntities(this.map, hover, shift, this.mod);
 					const pickedEntity = pickedEntities[(pickedEntities.indexOf(this.selected!) + 1) % pickedEntities.length];
-					const holdingRemoveTool = player.hold === removeEntitiesTool.type;
-					const holdingPlaceTool = player.hold === placeEntitiesTool.type;
+					const holdingRemoveTool = held === removeEntitiesTool.type;
+					const holdingPlaceTool = held === placeEntitiesTool.type;
 					const editableMap = hasFlag(this.map.flags, MapFlags.EditableEntities);
 					const holdingTool = holdingRemoveTool || holdingPlaceTool ||
-						player.hold === changeTileTool.type || player.hold === toggleWallsTool.type;
+						held === changeTileTool.type || held === toggleWallsTool.type;
 
 					if (BETA && this.editor.selectingEntities) {
 						editorSelectEntities(this, hover, shift);
-					} else if (player.hold === shovel.type && hasFlag(this.map.flags, MapFlags.EditableTiles)) {
+					} else if (held === shovel.type && hasFlag(this.map.flags, MapFlags.EditableTiles)) {
 						if (shift) this.sampleFloor(hover);
 						else if (this.floorStart) this.finishFloor();
-						else if (this.floorArea || !input.usingTouch) {
+						else {
 							this.floorStart = { x: Math.floor(hover.x), y: Math.floor(hover.y) };
-							if (!input.usingTouch && !input.isPressed(Key.MOUSE_BUTTON1)) this.finishFloor();
-						} else server.changeTile(Math.floor(hover.x), Math.floor(hover.y), this.floorType);
-					} else if (player.hold === saw.type && hasFlag(this.map.flags, MapFlags.EditableWalls)) {
+							if (released && (!input.usingTouch || touching)) this.finishFloor();
+						}
+					} else if (held === saw.type && hasFlag(this.map.flags, MapFlags.EditableWalls)) {
 						if (shift) this.sampleWall(hover);
 						else {
 							this.eraseStroke = this.removeWalls || input.isPressed(Key.CTRL);
 							this.wallStart = hover;
-							if (input.usingTouch || !input.isPressed(Key.MOUSE_BUTTON1)) this.finishWall();
+							if (released) this.finishWall();
 						}
 					} else if (pickedEntity && (!holdingTool || !editableMap || hasFlag(pickedEntity.flags, EntityFlags.IgnoreTool))) {
 						if (pickedEntity.type === PONY_TYPE) {
@@ -1176,11 +1195,11 @@ export class PonyTownGame implements Game {
 							this.send(server => server.action(action));
 						}
 					} else {
-						if (this.player.hold === placeEntitiesTool.type) {
+						if (held === placeEntitiesTool.type) {
 							this.changePlaceEntity(input.wheelY < 0);
-						} else if (this.player.hold === changeTileTool.type) {
+						} else if (held === changeTileTool.type) {
 							this.changePlaceTile(input.wheelY < 0);
-						} else if (this.player.hold === saw.type && this.builder) {
+						} else if (held === saw.type && this.builder) {
 							this.builder.cycleWall(input.wheelY < 0);
 						}
 					}
@@ -1349,6 +1368,8 @@ export class PonyTownGame implements Game {
 		this.updateTileSets();
 	}
 	setupMap() {
+		this.requestedTool = undefined;
+		this.input.dragToBuild = false;
 		this.resetBuildMode();
 		this.applyMapSeason();
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
@@ -1625,20 +1646,22 @@ export class PonyTownGame implements Game {
 		}
 
 		if (this.canBuild && this.player && this.tileSets && !isOutsideMap(this.hover.x, this.hover.y, this.map)) {
-			const sawHeld = this.player.hold === saw.type;
-			if (sawHeld || this.player.hold === shovel.type) {
+			const sawHeld = this.heldBuildTool === saw.type;
+			if (sawHeld || this.heldBuildTool === shovel.type) {
 				const start = this.wallStart || this.hover;
 				const section = wallSection(start, this.hover);
 				const horizontal = section.type === TileType.WallH;
 				const { x, y, w, h } = sawHeld ?
 					{ ...section, w: horizontal ? section.length : 1, h: horizontal ? 1 : section.length } :
 					this.floorSelection(this.floorStart || { x: Math.floor(this.hover.x), y: Math.floor(this.hover.y) });
-				const left = toScreenX(x) - this.camera.x;
-				const top = toScreenY(y) - this.camera.actualY;
+				const left = toScreenX(x);
+				const top = toScreenY(y);
 				const width = w * tileWidth, height = h * tileHeight;
 				const area = this.map.editableArea;
 				let valid = !!area && x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w &&
 					y + h <= area.y + area.h && w * h <= MAX_FLOOR_AREA && x + w <= this.map.width && y + h <= this.map.height;
+				if (sawHeld && this.map.type === MapType.House && area)
+					valid = valid && (horizontal ? y > Math.floor(area.y) : x > 0);
 				if (valid && this.map.lockedTiles) {
 					for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
 						if (this.map.lockedTiles.has(i + j * this.map.width)) valid = false;
@@ -1646,6 +1669,8 @@ export class PonyTownGame implements Game {
 				}
 				const remove = sawHeld && (this.wallStart ? this.eraseStroke : this.removeWalls || this.input.isPressed(Key.CTRL));
 				const outline = !valid || remove ? 0xff5454ff : WHITE;
+				paletteBatch.save();
+				paletteBatch.translate(-this.camera.x, -this.camera.actualY);
 				paletteBatch.globalAlpha = .55;
 				if (sawHeld) {
 					const tall = this.wall.height === 2 || (!this.wall.height && !!(this.map.state.environment && this.map.state.environment.tall));
@@ -1677,7 +1702,19 @@ export class PonyTownGame implements Game {
 					paletteBatch.drawRect(outline, left - 1, top, 1, height);
 					paletteBatch.drawRect(outline, left + width, top, 1, height);
 				}
-				paletteBatch.globalAlpha = 1;
+				paletteBatch.restore();
+
+				if (this.time < this.buildHintUntil && !this.input.usingTouch && !(this.builder && this.builder.popup)) {
+					const text = tools.find(t => t.type === this.heldBuildTool)!.text;
+					const { w, h } = measureText(text, fontPal);
+					const px = left - this.camera.x, py = top - this.camera.actualY;
+					const dx = px + 48 + w < this.camera.w - 4 ? px + 48 : px - w - 32;
+					const dy = Math.min(py - h, Math.floor((this.camera.h - h) / 2));
+					if (dx >= 4 && dy >= 4) {
+						paletteBatch.drawRect(0x121419aa, dx - 4, dy - 4, w + 8, h + 8);
+						drawText(paletteBatch, text, fontPal, 0xffffffcc, dx, dy, { palette: palettes.mainFont.white });
+					}
+				}
 			}
 		}
 
@@ -1979,7 +2016,7 @@ export class PonyTownGame implements Game {
 		const area = this.floorSelection(this.floorStart!);
 		this.floorStart = undefined;
 		if (area.w === 1 && area.h === 1) this.send(server => server.changeTile(area.x, area.y, area.type));
-		else this.send(server => server.actionParam(Action.PaintFloor, area));
+		else this.send(server => server.paintArea(area));
 	}
 	resetBuildMode() {
 		this.floorArea = false;
@@ -2025,13 +2062,14 @@ export class PonyTownGame implements Game {
 				{ x, y, type, moveId: id, buildSeason: this.nextBuildSeason(season, item.autumn) || 0 }));
 		} else if (mode === 'paint') {
 			const { variant } = placeableEntities[index];
-			if (!variant || variant === 'dresser' || (variant === 'small-crate' && options && (options.buildDirection || season))) return;
+			if (!variant || (variant === 'small-crate' && options && (options.buildDirection || season))) return;
 			if (variant === 'seat' || (options && options.buildColor)) {
 				const buildColor = (options && options.buildColor || 0) % fabrics.length + 1;
 				this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId: id, buildColor }));
 				return;
 			}
 			const colors = placeableEntities.filter(item => item.variant === variant);
+			if (colors.length < 2) return;
 			const next = colors[(colors.indexOf(placeableEntities[index]) + 1) % colors.length];
 			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type: next.type, moveId: id }));
 		} else {
@@ -2059,11 +2097,10 @@ export class PonyTownGame implements Game {
 	}
 	changePlaceTile(reverse: boolean) {
 		this.floorColor = 0;
-		if (reverse) {
-			this.placeTile = this.placeTile === 0 ? (houseTiles.length - 1) : (this.placeTile - 1);
-		} else {
-			this.placeTile = (this.placeTile + 1) % houseTiles.length;
-		}
+		const index = floorMaterials.findIndex(f => f.type === houseTiles[this.placeTile].type);
+		const count = floorMaterials.length;
+		const next = floorMaterials[(index + count + (reverse ? -1 : 1)) % count];
+		this.placeTile = houseTiles.findIndex(t => t.type === next.type);
 
 		if (this.builder) this.builder.syncSelection();
 		const { name } = houseTiles[this.placeTile];

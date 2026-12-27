@@ -15,7 +15,7 @@ export class MouseController implements InputController {
 			this.element = element;
 			element.addEventListener('mousemove', this.mousemove);
 			element.addEventListener('mousedown', this.mousedown);
-			element.addEventListener('mouseup', this.mouseup);
+			window.addEventListener('mouseup', this.mouseup, true);
 			element.addEventListener('mousewheel', this.mousewheel);
 			element.addEventListener('wheel', this.mousewheel);
 			element.addEventListener('contextmenu', this.contextmenu);
@@ -29,7 +29,7 @@ export class MouseController implements InputController {
 		if (this.element) {
 			this.element.removeEventListener('mousemove', this.mousemove);
 			this.element.removeEventListener('mousedown', this.mousedown);
-			this.element.removeEventListener('mouseup', this.mouseup);
+			window.removeEventListener('mouseup', this.mouseup, true);
 			this.element.removeEventListener('mousewheel', this.mousewheel);
 			this.element.removeEventListener('wheel', this.mousewheel);
 			this.element.removeEventListener('contextmenu', this.contextmenu);

@@ -481,6 +481,7 @@ export interface EntityPart {
 	coverBounds?: Rect;
 	coverLifted?: boolean;
 	coverLifting?: number;
+	wallFadeX?: number;
 	wallPart?: number;
 
 	// pickable
@@ -1319,6 +1320,8 @@ export interface IServerActions {
 	localDebug(request: DebugRequest): Promise<DebugResult>;
 	mapSlot(request: MapSlotRequest): Promise<MapSlotResult>;
 	buildWall(stroke: WallStroke): void;
+	paintArea(area: Rect & { type: TileType; }): void;
+	equipBuildTool(action: Action): void;
 }
 
 // Pony

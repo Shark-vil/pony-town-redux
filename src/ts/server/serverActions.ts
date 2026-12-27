@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -387,7 +387,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				break;
 			}
 			case Action.PaintFloor:
-				if (param) this.paintFloor(param.x, param.y, param.w, param.h, param.type);
+				this.paintArea(param);
 				break;
 			case Action.RemoveEntity: {
 				validateNumber(param, 'param');
@@ -950,6 +950,21 @@ export class ServerActions implements IServerActions, SocketServer {
 		};
 		apply(true);
 		this.recordBuild(apply);
+	}
+	@Method({ rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Obj] })
+	paintArea(area: Rect & { type: TileType; }) {
+		if (area) this.paintFloor(area.x, area.y, area.w, area.h, area.type);
+	}
+	@Method({ rateLimit: '12/s', serverRateLimit: '16/s', binary: [Bin.U8] })
+	equipBuildTool(action: Action) {
+		switch (action) {
+			case Action.SwitchToBroom:
+			case Action.SwitchToSaw:
+			case Action.SwitchToPlaceTool:
+			case Action.SwitchToTileTool:
+			case Action.PutAwayTool:
+				this.action(action);
+		}
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);

@@ -793,7 +793,7 @@ export function mixDrawWall(
 	return (base, input) => {
 		base.bounds = fullBounds;
 		base.wallPart = part;
-		base.coverBounds = rect(-45, -87, 90, 92);
+		base.coverBounds = rect(-86, -87, 172, 92);
 		const style = input && input.wall;
 		if (style) base.options = { wall: style };
 
@@ -810,15 +810,37 @@ export function mixDrawWall(
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
 			const tall = fullWalls && (style && style.height ? style.height === 2 : !interior || !!options.tallWalls);
 			const alpha = batch.globalAlpha;
-			if (tall && (!style || style.material >= 2)) batch.globalAlpha *= 1 - .74 * (this.coverLifting || 0);
+			const fade = tall && (!style || style.material >= 2) ? this.coverLifting || 0 : 0;
+			const center = this.wallFadeX;
+			const opacity = (x: number) => {
+				const t = center === undefined ? 1 : Math.max(0, Math.min(1, (68 - Math.abs(x - center)) / 44));
+				return alpha * (1 - .78 * fade * t * t * (3 - 2 * t));
+			};
 			if (style && style.material !== 2) {
-				drawWall(batch, style, part, toScreenX(this.x), toScreenYWithZ(this.y, this.z), tall, options.season);
+				// Only split the wall near the player. Sample in world coordinates so adjacent edges meet.
+				const target = !fade ? batch : {
+					drawRect(color: number, x: number, y: number, w: number, h: number) {
+						for (let i = 0; i < w; i += 4) {
+							const width = Math.min(w - i, 4);
+							batch.globalAlpha = opacity(x + i + width / 2);
+							batch.drawRect(color, x + i, y, width, h);
+						}
+					},
+				};
+				drawWall(target, style, part, toScreenX(this.x), toScreenYWithZ(this.y, this.z), tall, options.season);
 			} else {
 				const sprite = tall ? full : half;
 				const palette = tall ? fullPalette : halfPalette;
 				const x = toScreenX(this.x) - dx;
 				const y = toScreenYWithZ(this.y, this.z) - (tall ? dy : dy2);
-				sprite.color && batch.drawSprite(sprite.color, WHITE, palette, x, y);
+				const s = sprite.color;
+				if (s && fade) {
+					for (let i = 0; i < s.w; i += 4) {
+						const w = Math.min(s.w - i, 4);
+						batch.globalAlpha = opacity(x + s.ox + i + w / 2);
+						batch.drawImage(s.type, WHITE, palette, s.x + i, s.y, w, s.h, x + s.ox + i, y + s.oy, w, s.h);
+					}
+				} else if (s) batch.drawSprite(s, WHITE, palette, x, y);
 			}
 			batch.globalAlpha = alpha;
 		};

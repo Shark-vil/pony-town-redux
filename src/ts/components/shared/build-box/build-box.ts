@@ -138,8 +138,8 @@ export class BuildBox implements OnDestroy {
 	readonly maxArea = MAX_FLOOR_AREA;
 	readonly tabs = [
 		{ name: 'Objects', icon: icons.faHammer },
-		{ name: 'Floors', icon: icons.faDrawPolygon },
-		{ name: 'Walls', icon: icons.faHashtag },
+		{ name: 'Floors', path: 'M22 1l7 7-4 4-5 1-8 8 2 2-6 6Q0 32 2 23l6-6 2 2 8-8 1-6zM22 5l-1 4 4-1z' },
+		{ name: 'Walls', path: 'M3 21L23 2l5 4-2 1 1 2-3 1 1 2-3 1 1 2-3 1 1 2-3 1 1 2-3 1 1 2-5 4-3 2-8-7zM4 23l5 4 2-2-5-4z' },
 		{ name: 'Settings', icon: icons.faCog },
 	];
 	readonly objects = objectCards();
@@ -187,7 +187,7 @@ export class BuildBox implements OnDestroy {
 		if (this.managesMap) this.game.send(server => server.actionParam(Action.MapEnvironment, { key, value }));
 	}
 	get tool() {
-		const held = this.game.player && this.game.player.hold;
+		const held = this.game.heldBuildTool;
 		if (held === hammer.type) return this.game.buildMode;
 		if (held === broom.type) return 'remove';
 		if (held === shovel.type) return 'floor';
@@ -321,8 +321,7 @@ export class BuildBox implements OnDestroy {
 	private equip(action: Action, type: number) {
 		this.popup = undefined;
 		this.game.resetBuildMode();
-		if (this.game.canBuild && this.game.player!.hold !== type)
-			this.game.send(server => server.action(action));
+		this.game.equipBuildTool(action, type);
 	}
 	object(mode: PonyTownGame['buildMode'] = 'place') {
 		this.equip(Action.SwitchToPlaceTool, hammer.type);
@@ -394,7 +393,7 @@ export class BuildBox implements OnDestroy {
 	}
 	putAway() {
 		this.game.resetBuildMode();
-		if (this.tool) this.game.send(server => server.action(Action.PutAwayTool));
+		if (this.tool) this.game.equipBuildTool(Action.PutAwayTool, 0);
 	}
 	@HostListener('window:blur')
 	cancelStroke() {

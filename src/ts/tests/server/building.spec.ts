@@ -41,6 +41,19 @@ describe('Player building', () => {
 		serverActions = actionsFor(client);
 	});
 
+	it('only accepts builder equipment commands on the fast tool channel', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		for (const action of [Action.SwitchToSaw, Action.SwitchToTileTool, Action.SwitchToSaw, Action.SwitchToTileTool])
+			serverActions.equipBuildTool(action);
+		expect(client.pony.options!.hold).equal(shovel.type);
+		serverActions.equipBuildTool(Action.SwitchTool);
+		expect(client.pony.options!.hold).equal(shovel.type);
+		client.isSwitchingMap = true;
+		serverActions.equipBuildTool(Action.SwitchToSaw);
+		expect(client.pony.options!.hold).equal(shovel.type);
+	});
+
 	it('rejects tools and edits on both public test maps for players and preview owners', () => {
 		const snapshot = () => saveMap(client.map, { saveTiles: true, saveEntities: true, saveWalls: true });
 		for (const map of [createHouseMap(world, false), createIslandMap(world, false)]) {
@@ -585,8 +598,7 @@ describe('Player building', () => {
 	it('paints an island building area atomically and undoes it as one edit', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;
-		const paint = (x: number, w: number) => serverActions.actionParam(Action.PaintFloor,
-			{ x, y: 21, w, h: 2, type: TileType.Wood });
+		const paint = (x: number, w: number) => serverActions.paintArea({ x, y: 21, w, h: 2, type: TileType.Wood });
 		const set = spy(world, 'setTile');
 		paint(33, 2);
 		client.pony.options!.hold = shovel.type;
@@ -601,6 +613,8 @@ describe('Player building', () => {
 		expect(getTile(map, 34, 22)).equal(before);
 		serverActions.action(Action.RedoBuild);
 		expect(getTile(map, 33, 21)).equal(TileType.Wood);
+		serverActions.actionParam(Action.PaintFloor, { x: 33, y: 21, w: 2, h: 1, type: TileType.Sand });
+		expect(getTile(map, 34, 21)).equal(TileType.Sand);
 	});
 
 	it('rejects stale island building moves, locked edits and undo across builders', () => {

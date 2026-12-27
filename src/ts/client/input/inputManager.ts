@@ -15,6 +15,7 @@ export class InputManager {
 	disabledKeyboard = false;
 	disableArrows = false;
 	usingTouch = false;
+	dragToBuild = false;
 	private state: number[];
 	private pressed = new Set<Key>();
 	private actions: Handler[][];

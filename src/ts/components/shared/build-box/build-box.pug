@@ -9,7 +9,9 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()" *ngIf="slotMap !== game.map")
 		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
 			[attr.aria-pressed]="tab === entry.name" (click)="show(entry.name)")
-			fa-icon([icon]="entry.icon")
+			fa-icon(*ngIf="entry.icon" [icon]="entry.icon")
+			svg(*ngIf="entry.path" width="1.15em" height="1.15em" viewBox="0 0 30 32" aria-hidden="true")
+				path([attr.d]="entry.path" fill="currentColor" fill-rule="evenodd")
 	.main(*ngIf="slotMap !== game.map")
 		.tools
 			.heading
@@ -55,7 +57,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 				.card-wrap(*ngFor="let card of items")
 					button.item(type="button" [title]="card.name" [attr.aria-label]="card.name"
 						[attr.aria-pressed]="selected(card)" (click)="choose(card)")
-						canvas.pixelart([furniturePreview]="card.items[card.choice]?.type" [floorPreview]="card.floor" [wallPreview]="card.wall"
+						canvas.pixelart([class.floor]="card.floor !== undefined" [furniturePreview]="card.items[card.choice]?.type" [floorPreview]="card.floor" [wallPreview]="card.wall"
 							[height]="card.height" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.season" aria-hidden="true")
 						span {{card.name}}
 					.variants(*ngIf="!compact")
