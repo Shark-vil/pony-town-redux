@@ -557,7 +557,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		return this.settings.chatlogWidth || 500;
 	}
 	get height() {
-		return this.settings.chatlogHeight || 310;
+		return this.settings.chatlogHeight || 120;
 	}
 	get opacity() {
 		return this.settings2.chatlogOpacity === undefined ? DEFAULT_CHATLOG_OPACITY : this.settings2.chatlogOpacity;
