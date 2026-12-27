@@ -33,6 +33,7 @@ const defaultMapInfo: MapInfo = {
 export function createWorldMap(info = defaultMapInfo, state: MapState = { ...defaultMapState }): WorldMap {
 	const { type, flags, regionsX, regionsY, defaultTile, editableArea } = info;
 	const map: WorldMap = {
+		useOwnMap: info.useOwnMap,
 		type,
 		flags,
 		tileTime: 0,

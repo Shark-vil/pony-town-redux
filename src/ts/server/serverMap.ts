@@ -111,8 +111,16 @@ export function copyMapTiles(target: ServerMap, source: ServerMap) {
 	}
 }
 
+export function privateInstance(client: IClient) {
+	return client.party && !client.useOwnMap ? client.party.id : client.accountId;
+}
+
+export function isMapGuest(client: IClient) {
+	return !!client.party && !client.useOwnMap && client.party.leader !== client;
+}
+
 export function ownsMapInstance(map: ServerMap, client: IClient) {
-	return map.usage === MapUsage.Party && map.instance === (client.party ? client.party.id : client.accountId);
+	return map.usage === MapUsage.Party && map.instance === privateInstance(client);
 }
 
 export function getMapInfo(map: ServerMap): MapInfo {

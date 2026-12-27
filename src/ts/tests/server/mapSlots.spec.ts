@@ -21,6 +21,7 @@ describe('Named map saves', () => {
 		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		client.party = undefined;
+		client.useOwnMap = false;
 		client.supporterLevel = 0;
 		client.lastMapLoadOrSave = 0;
 		client.map = findOrCreateMapForClient(world, 'island', client);
@@ -36,6 +37,20 @@ describe('Named map saves', () => {
 		})) as any);
 	});
 	afterEach(() => restore());
+
+	it('lets a guest restore a personal island while the shared island stays locked', async () => {
+		client.party = { id: 'group', leader: other } as any;
+		client.useOwnMap = true;
+		world.setTile(client.map, 33, 22, TileType.Wood);
+		expect((await run('save')).revision).equal(1);
+		client.lastMapLoadOrSave = 0;
+		world.setTile(client.map, 33, 22, TileType.Ice);
+		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
+		expect(getTile(client.map, 33, 22)).equal(TileType.Wood);
+		client.useOwnMap = false;
+		client.map = findOrCreateMapForClient(world, 'island', client);
+		expect((await run('load', 0, '', 1)).message).contain('leader');
+	});
 
 	it('keeps three independent snapshots, separate map types and legacy saves', async () => {
 		const tile = () => getTile(client.map, 33, 22);

@@ -14,7 +14,7 @@ import { IClient, IgnorePlayer, FindClientByEntityId, AccountService, GetSetting
 import { getModInfo } from './accountUtils';
 import { NotificationService } from './services/notification';
 import { PartyService } from './services/party';
-import { World, findClientByAccountId, findAllOnlineFriends } from './world';
+import { World, refreshMap, findClientByAccountId, findAllOnlineFriends } from './world';
 import { HidingService } from './services/hiding';
 import {
 	createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
@@ -32,7 +32,7 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, fitsBuildingArea, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
+import { findEntities, fitsBuildingArea, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -382,10 +382,18 @@ export class ServerActions implements IServerActions, SocketServer {
 					this.recordBuild(forward => walls.setWall(x, y, type, forward ? after : before));
 				break;
 			}
+			case Action.UseOwnMap: {
+				const { client, map } = this;
+				if (!client.party || client.loading || client.isSwitchingMap || !map.state.building ||
+					!ownsMapInstance(map, client) || typeof param !== 'boolean' || param === !!client.useOwnMap) return;
+				client.useOwnMap = param;
+				refreshMap(this.world, client);
+				break;
+			}
 			case Action.MapEnvironment: {
 				const { map, client } = this;
 				if (!param || !map.state.building || this.isHouseLocked() || client.loading ||
-					(client.party && client.party.leader !== client)) return;
+					isMapGuest(client)) return;
 				const env = { ...(map.state.environment || autoEnvironment) };
 				const { key, value } = param;
 				if (key === 'season' && mapSeasons.includes(value)) env.season = value;
@@ -779,7 +787,7 @@ export class ServerActions implements IServerActions, SocketServer {
 	}
 	private isHouseLocked() {
 		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
-			(this.map.editingLocked && this.client.party && this.client.party.leader !== this.client);
+			(this.map.editingLocked && isMapGuest(this.client));
 	}
 	@Method({ rateLimit: debugRate || '3/s', serverRateLimit: debugRate || '7/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile(x: number, y: number, type: TileType) {

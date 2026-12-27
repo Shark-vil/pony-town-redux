@@ -270,6 +270,40 @@ describe('Player building', () => {
 		}
 	});
 
+	it('travels between personal and party maps without granting guests shared control', () => {
+		const leader = mockClient();
+		client.party = leader.party = { id: 'party-one', leader } as any;
+		const shared = client.map = findOrCreateMapForClient(world, 'island', client);
+		const sharedHouse = findOrCreateMapForClient(world, 'house', leader);
+		const travel = stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; });
+		const toggle = (value: any) => serverActions.actionParam(Action.UseOwnMap, value);
+		const winter = () => serverActions.actionParam(Action.MapEnvironment, { key: 'season', value: Season.Winter });
+		toggle('true');
+		client.isSwitchingMap = true;
+		toggle(true);
+		client.isSwitchingMap = false;
+		assert.notCalled(travel);
+		toggle(true);
+		const personal = client.map;
+		expect(personal.instance).equal(client.accountId);
+		expect(findOrCreateMapForClient(world, 'island', leader)).equal(shared);
+		winter();
+		expect(personal.state.environment!.season).equal(Season.Winter);
+		expect(shared.state.environment).undefined;
+		client.map = findOrCreateMapForClient(world, 'house', client);
+		expect(client.map.instance).equal(client.accountId);
+		toggle(false);
+		expect(client.map).equal(sharedHouse);
+		winter();
+		expect(sharedHouse.state.environment).undefined;
+		expect(findOrCreateMapForClient(world, 'island', client)).equal(shared);
+		toggle(true);
+		client.party = { id: 'party-two', leader } as any;
+		expect(findOrCreateMapForClient(world, 'island', client)).equal(personal);
+		toggle(false);
+		expect(client.map.instance).equal('party-two');
+	});
+
 	it('shares the private environment, rejects guests and restores it from a save', () => {
 		const map = client.map = createIslandMap(world, true);
 		const guest = mockClient({ map });

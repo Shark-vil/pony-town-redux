@@ -1028,6 +1028,7 @@ export function isValidModTile(tile: TileType): boolean {
 }
 
 export interface MapInfo {
+	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
 	regionsX: number;
@@ -1037,6 +1038,7 @@ export interface MapInfo {
 }
 
 export interface WorldMap extends IMap<Region | undefined> {
+	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
 	tileTime: number;
@@ -1189,6 +1191,7 @@ export const enum Action {
 	PutAwayTool,
 	MapEnvironment,
 	BuildWall,
+	UseOwnMap,
 }
 
 export const enum InfoFlags {

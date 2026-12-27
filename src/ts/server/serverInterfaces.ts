@@ -174,6 +174,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 	reporter: Reporter;
 	notifications: ServerNotification[];
 	party?: ServerParty;
+	useOwnMap?: boolean;
 	ignores: Set<string>;
 	hides: Set<string>;
 	permaHides: Set<string>;

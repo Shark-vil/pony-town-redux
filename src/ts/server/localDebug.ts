@@ -8,7 +8,7 @@ import { localHost } from './config';
 import { findAccount } from './db';
 import { IClient, ServerMap } from './serverInterfaces';
 import { World, findOrCreateMapForClient } from './world';
-import { ownsMapInstance } from './serverMap';
+import { ownsMapInstance, privateInstance } from './serverMap';
 import { setPlayerSpeed, teleportTo } from './playerUtils';
 
 function error(code: string, message: string): DebugResult {
@@ -82,7 +82,7 @@ export class LocalDebug {
 					return await this.travel(map, request.x, request.y);
 				case 'back': {
 					const last = this.previous;
-					if (!last || (last.instance && last.instance !== (party ? party.id : c.accountId)))
+					if (!last || (last.instance && last.instance !== privateInstance(c)))
 						return error('no-return', 'No valid return position.');
 					const target = findOrCreateMapForClient(this.world, last.id, c);
 					if (target.instance !== last.instance) return error('stale', 'The map changed.');

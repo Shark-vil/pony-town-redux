@@ -173,7 +173,11 @@ export class BuildBox implements OnDestroy {
 		wall.height = game.wall.height;
 		wall.season = game.wall.season || undefined;
 	}
-	get managesMap() { return !this.game.party || isPartyLeader(this.game); }
+	get managesMap() { return this.game.map.useOwnMap || !this.game.party || isPartyLeader(this.game); }
+	switchMap() {
+		this.putAway();
+		this.game.send(server => server.actionParam(Action.UseOwnMap, !this.game.map.useOwnMap));
+	}
 	get environment() { return this.game.map.state.environment || autoEnvironment; }
 	get seasonIndex() { return mapSeasons.indexOf(this.environment.season); }
 	setEnvironment(key: 'time' | 'season' | 'tall', index: number | boolean) {

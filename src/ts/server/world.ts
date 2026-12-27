@@ -121,7 +121,7 @@ export class World {
 		// this.mapPools.set('house', createPool(10, () => createHouseMap(this, true), resetHouseMap));
 
 		partyService.partyChanged.subscribe(client => {
-			if (client.isConnected && client.map.usage === MapUsage.Party) {
+			if (client.isConnected && !client.useOwnMap && client.map.usage === MapUsage.Party) {
 				if (
 					client.party && client.party.leader === client && client.map.instance === client.accountId &&
 					!this.maps.some(m => m.id === client.map.id && m.instance === client.party!.id)
@@ -306,7 +306,7 @@ export class World {
 		client.mapTest(map.width, map.height, this.mainMinimap);
 	}
 	private sendMapState(client: IClient, map: ServerMap) {
-		client.mapState(getMapInfo(map), map.state);
+		client.mapState({ ...getMapInfo(map), useOwnMap: client.useOwnMap }, map.state);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number, localDebug = false) {
@@ -465,7 +465,10 @@ timingStart('updateCamera + updateSubscriptions');
 				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
 				continue;
 			}
-			this.actualSwitchToMap(client, map, x, y);
+			// Membership can change while travel to a private map is queued.
+			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
+				findOrCreateMapForClient(this, map.id, client) : map;
+			this.actualSwitchToMap(client, target, x, y);
 		}
 		timingEnd();
 
@@ -1068,7 +1071,7 @@ export function findOrCreateMapForClient(world: World, id: string, client: IClie
 	if (map) {
 		return map;
 	} else {
-		if (client.party) {
+		if (client.party && !client.useOwnMap) {
 			return findOrCreateMapInstance(world, id, client.party.id, client.party.leader);
 		} else {
 			return findOrCreateMapInstance(world, id, client.accountId, client);

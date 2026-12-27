@@ -1,7 +1,7 @@
 import { MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { MapSlotRequest, MapSlotResult, mapSlotCounts } from '../common/interfaces';
 import { Account, findAccount, MapSlots } from './db';
-import { loadMap, ownsMapInstance, parseSavedMap, saveMap } from './serverMap';
+import { loadMap, isMapGuest, ownsMapInstance, parseSavedMap, saveMap } from './serverMap';
 import { IClient } from './serverInterfaces';
 import { World } from './world';
 
@@ -38,7 +38,7 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 
 	const slot = slots[index];
 	if (!slot && action !== 'save') return { message: 'Choose a saved map.' };
-	if (action === 'load' && party && party.leader !== client) return { message: 'Only the leader can load a party map.' };
+	if (action === 'load' && isMapGuest(client)) return { message: 'Only the leader can load a party map.' };
 	if ((action === 'save' || action === 'load') && Date.now() - client.lastMapLoadOrSave < MAP_LOAD_SAVE_TIMEOUT)
 		return { message: 'Wait five seconds between saves and loads.' };
 

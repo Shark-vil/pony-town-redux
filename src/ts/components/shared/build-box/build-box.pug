@@ -109,6 +109,9 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [cl
 			button(type="button" (click)="manage('list')" [disabled]="slotBusy")
 				fa-icon([icon]="icons.faCog")
 				| Manage maps
+			button(type="button" *ngIf="game.party" [attr.aria-pressed]="!!game.map.useOwnMap" (click)="switchMap()")
+				fa-icon([icon]="game.map.useOwnMap ? icons.faCheck : icons.faMinus")
+				| Use own map
 			p(*ngIf="!managesMap") Only the party leader can change map settings or load a layout.
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('lockmap')") Lock editing
 			button.lock(type="button" [disabled]="!managesMap" (click)="command('unlockmap')") Unlock editing

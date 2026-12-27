@@ -28,7 +28,7 @@ import { resetTiles } from './serverRegion';
 import { updateAccountState } from './accountUtils';
 import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
-	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, ownsMapInstance, parseSavedMap
+	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, isMapGuest, ownsMapInstance, parseSavedMap
 } from './serverMap';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { PartyService } from './services/party';
@@ -161,7 +161,7 @@ function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boo
 		return false;
 	}
 
-	if (onlyLeader && client.party && client.party.leader !== client) {
+	if (onlyLeader && isMapGuest(client)) {
 		saySystem(client, 'Only party leader can do this');
 		return false;
 	}
