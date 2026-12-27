@@ -4,6 +4,8 @@ node_modules/
 /build/
 /build-copy/
 /logs/
+*.log
+/temp_replace_superadmin.py
 /settings/
 
 /.vs
