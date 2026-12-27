@@ -2339,7 +2339,7 @@ export const stashEntities = [
 	rose, cookie, cookiePony, letter, rope,
 ];
 
-export const placeableEntities: { type: number; name: string; }[] = [
+export const placeableEntities: { type: number; name: string; variant?: string; }[] = [
 	{ type: cushion1.type, name: 'Cushion (red)' },
 	{ type: cushion2.type, name: 'Cushion (blue)' },
 	{ type: cushion3.type, name: 'Cushion (green)' },
@@ -2365,6 +2365,39 @@ export const placeableEntities: { type: number; name: string; }[] = [
 	{ type: window1.type, name: 'Window' },
 	{ type: bookshelf.type, name: 'Bookshelf' },
 	{ type: rock.type, name: 'Rock' },
+	// Append new registrations after the original entities to preserve network IDs.
+	{ type: doodad(n('linden-chair-rose'), sprites.linden_chair_rose, 17, 37, 0, mixColliderRect(-15, -12, 31, 12)).type,
+		name: 'Armchair (rose)', variant: 'chair' },
+	{ type: doodad(n('linden-chair-lagoon'), sprites.linden_chair_lagoon, 17, 37, 0, mixColliderRect(-15, -12, 31, 12)).type,
+		name: 'Armchair (lagoon)', variant: 'chair' },
+	{ type: doodad(n('linden-chair-plum'), sprites.linden_chair_plum, 17, 37, 0, mixColliderRect(-15, -12, 31, 12)).type,
+		name: 'Armchair (plum)', variant: 'chair' },
+	{ type: doodad(n('linden-sofa-rose'), sprites.linden_sofa_rose, 30, 37, 0, mixColliderRect(-28, -12, 57, 12)).type,
+		name: 'Sofa (rose)', variant: 'sofa' },
+	{ type: doodad(n('linden-sofa-lagoon'), sprites.linden_sofa_lagoon, 30, 37, 0, mixColliderRect(-28, -12, 57, 12)).type,
+		name: 'Sofa (lagoon)', variant: 'sofa' },
+	{ type: doodad(n('linden-sofa-plum'), sprites.linden_sofa_plum, 30, 37, 0, mixColliderRect(-28, -12, 57, 12)).type,
+		name: 'Sofa (plum)', variant: 'sofa' },
+	{ type: doodad(n('linden-bed-rose'), sprites.linden_bed_rose, 19, 53, 0, mixColliderRect(-17, -34, 35, 34)).type,
+		name: 'Bed (rose)', variant: 'bed' },
+	{ type: doodad(n('linden-bed-lagoon'), sprites.linden_bed_lagoon, 19, 53, 0, mixColliderRect(-17, -34, 35, 34)).type,
+		name: 'Bed (lagoon)', variant: 'bed' },
+	{ type: doodad(n('linden-bed-plum'), sprites.linden_bed_plum, 19, 53, 0, mixColliderRect(-17, -34, 35, 34)).type,
+		name: 'Bed (plum)', variant: 'bed' },
+	{ type: doodad(n('linden-nightstand'), sprites.linden_nightstand, 13, 33, 0, mixColliderRect(-11, -12, 23, 12)).type,
+		name: 'Nightstand' },
+	{ type: doodad(n('linden-dresser'), sprites.linden_dresser, 24, 33, 0, mixColliderRect(-22, -12, 45, 12)).type,
+		name: 'Dresser' },
+	{ type: doodad(n('linden-desk'), sprites.linden_desk, 27, 34, 0, mixColliderRect(-25, -14, 51, 14)).type,
+		name: 'Writing desk' },
+	{ type: doodad(n('linden-hutch'), sprites.linden_hutch, 20, 51, 0, mixColliderRect(-18, -10, 37, 10)).type,
+		name: 'Book cabinet' },
+	{ type: doodad(n('linden-bench'), sprites.linden_bench, 26, 25, 0, mixColliderRect(-24, -9, 49, 9)).type,
+		name: 'Garden bench' },
+	{ type: doodad(n('linden-planter'), sprites.linden_planter, 14, 32, 0, mixColliderRect(-12, -7, 25, 7)).type,
+		name: 'Rose planter' },
+	{ type: doodad(n('linden-tea'), sprites.linden_tea, 14, 15).type,
+		name: 'Tea tray' },
 ];
 
 export const fruits = [
