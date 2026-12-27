@@ -2,13 +2,13 @@
 
 [Order and status](README.md#next-work-in-order) · Planning baseline `46ab06a` · 2026-12-27
 
-First make repeated local testing possible from one account. Then inspect the complete island editor and produce a gap map for a separate implementation pass. This document proposes behavior. The console examples become usable only after implementation and verification.
+First make repeated local testing possible from one account. Then inspect the complete island editor and produce a gap map for a separate implementation pass. Use the [operator guide](local-tools-guide.md) for the implemented API and [verification notes](audits/D04-local-verification.md) for runtime limits. The [interaction matrix](audits/A10-island-interactions.md) and [gap map](audits/A11-island-gaps.md) separate observations from open checks.
 
 ## Tools and working rules
 
 - Use PowerShell, Git and ripgrep to inspect changes, trace handlers and compare the current branch with [A09](audits/A09-island-builder.md). Review [UI](../SPEC_UI.md), [game design](../SPEC_GAME_DESIGN.md) and [documentation](../SPEC_DOCS.md) before the relevant changes.
 - Use Docker Compose for the local Test server, the repository CLI for roles and a minimal read-only account lookup in the local MongoDB service. Keep account identifiers, credentials, configuration, logs and player data out of commits and reports.
-- Use Browser MCP on the existing tabs. Check the active origin before every action batch. Use the proposed console helpers only on [localhost](http://localhost:8090/). Inspect [Pony Town](https://pony.town/) through visible controls, tooltips, screenshots and ordinary input.
+- Use Browser MCP on the existing tabs. Check the active origin before every action batch. Use the owner console helpers only on [localhost](http://localhost:8090/). Inspect [Pony Town](https://pony.town/) through visible controls, tooltips, screenshots and ordinary input.
 - Use TypeScript, Mocha and the existing build pipeline. Keep comparison captures and the supplied `references/` directory out of Git. Commit each verified code or documentation stage in English. Verify staged paths and update the [index](README.md) against the evidence.
 
 ## D01 Local ownership
@@ -36,7 +36,7 @@ First make repeated local testing possible from one account. Then inspect the co
 
 Use the existing settings menu and editor as UI references. Provide a visible owner-only entry, mode indicator and compact panel with destinations, coordinates, speed, overlays and build shortcuts. Show pending, disabled, failed and successful actions. Keep the canvas usable. Support keyboard and touch, respect chat and modal focus, and let Escape dismiss one layer. Keep debug controls out of ordinary player screenshots.
 
-Proposed local console workflow for a human or Browser MCP
+Local console workflow for a human or Browser MCP
 
 ```js
 const debug = window.ptDebug
@@ -45,9 +45,12 @@ await debug.state()
 await debug.go('island')
 await debug.build('objects')
 await debug.mode('player')
-await debug.mode('admin')
-await debug.back()
+await window.ptDebug.mode('admin')
+await window.ptDebug.go('house')
+await window.ptDebug.back()
 ```
+
+Changing modes clears the previous position. Visiting the house after restoration establishes the return to the island.
 
 - Define the actual names, signatures, units and available destinations in one guide. Include examples for `go('harbor')`, `go('house')`, `tp(x, y)`, speed reset, inspecting the active selection and waiting for a map change.
 - Return serializable results with success, error code, message and relevant state. Provide predictable readiness and timeout behavior so automation can act without arbitrary sleeps. Avoid exposing the game object, raw socket, credentials, arbitrary execution or unrestricted command dispatch.

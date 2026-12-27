@@ -1,0 +1,1318 @@
+palette,position,label
+P001,1,Pale red
+P001,2,Very light red
+P001,3,Light red
+P001,4,Red
+P001,5,Dark red
+P001,6,Very dark red
+P001,7,Pale warm orange
+P001,8,Very light warm orange
+P001,9,Light warm orange
+P001,10,Warm orange
+P001,11,Dark warm orange
+P001,12,Very dark warm orange
+P001,13,Pale orange
+P001,14,Very light orange
+P001,15,Light orange
+P001,16,Orange
+P001,17,Dark orange
+P001,18,Very dark orange
+P001,19,Pale warm yellow
+P001,20,Very light warm yellow
+P001,21,Light warm yellow
+P001,22,Warm yellow
+P001,23,Dark warm yellow
+P001,24,Very dark warm yellow
+P001,25,Pale cold yellow
+P001,26,Very light cold yellow
+P001,27,Light cold yellow
+P001,28,Cold yellow
+P001,29,Dark cold yellow
+P001,30,Very dark cold yellow
+P001,31,Pale olive
+P001,32,Very light olive
+P001,33,Light olive
+P001,34,Olive
+P001,35,Dark olive
+P001,36,Very dark olive
+P001,37,Pale warm green
+P001,38,Very light warm green
+P001,39,Light warm green
+P001,40,Warm green
+P001,41,Dark warm green
+P001,42,Very dark warm green
+P001,43,Pale green
+P001,44,Very light green
+P001,45,Light green
+P001,46,Green
+P001,47,Dark green
+P001,48,Very dark green
+P001,49,Pale cold green
+P001,50,Very light cold green
+P001,51,Light cold green
+P001,52,Cold green
+P001,53,Dark cold green
+P001,54,Very dark cold green
+P001,55,Pale mint
+P001,56,Very light mint
+P001,57,Light mint
+P001,58,Mint
+P001,59,Dark mint
+P001,60,Very dark mint
+P001,61,Pale teal
+P001,62,Very light teal
+P001,63,Light teal
+P001,64,Teal
+P001,65,Dark teal
+P001,66,Very dark teal
+P001,67,Pale cyan
+P001,68,Very light cyan
+P001,69,Light cyan
+P001,70,Cyan
+P001,71,Dark cyan
+P001,72,Very dark cyan
+P001,73,Pale blue
+P001,74,Very light blue
+P001,75,Light blue
+P001,76,Blue
+P001,77,Dark blue
+P001,78,Very dark blue
+P001,79,Pale blurple
+P001,80,Very light blurple
+P001,81,Light blurple
+P001,82,Blurple
+P001,83,Dark blurple
+P001,84,Very dark blurple
+P001,85,Pale violet
+P001,86,Very light violet
+P001,87,Light violet
+P001,88,Violet
+P001,89,Dark violet
+P001,90,Very dark violet
+P001,91,Pale cold purple
+P001,92,Very light cold purple
+P001,93,Light cold purple
+P001,94,Cold purple
+P001,95,Dark cold purple
+P001,96,Very dark cold purple
+P001,97,Pale warm purple
+P001,98,Very light warm purple
+P001,99,Light warm purple
+P001,100,Warm purple
+P001,101,Dark warm purple
+P001,102,Very dark warm purple
+P001,103,Pale fuchsia
+P001,104,Very light fuchsia
+P001,105,Light fuchsia
+P001,106,Fuchsia
+P001,107,Dark fuchsia
+P001,108,Very dark fuchsia
+P001,109,Pale magenta
+P001,110,Very light magenta
+P001,111,Light magenta
+P001,112,Magenta
+P001,113,Dark magenta
+P001,114,Very dark magenta
+P001,115,Pale pink
+P001,116,Very light pink
+P001,117,Light pink
+P001,118,Pink
+P001,119,Dark pink
+P001,120,Very dark pink
+P001,121,Pale warm pink
+P001,122,Very light warm pink
+P001,123,Light warm pink
+P001,124,Warm pink
+P001,125,Dark warm pink
+P001,126,Very dark warm pink
+P001,127,Pale warm brown
+P001,128,Very light warm brown
+P001,129,Light warm brown
+P001,130,Warm brown
+P001,131,Dark warm brown
+P001,132,Very dark warm brown
+P001,133,Pale sand
+P001,134,Very light sand
+P001,135,Light sand
+P001,136,Sand
+P001,137,Dark sand
+P001,138,Very dark sand
+P001,139,Pale cold brown
+P001,140,Very light cold brown
+P001,141,Light cold brown
+P001,142,Cold brown
+P001,143,Dark cold brown
+P001,144,Very dark cold brown
+P001,145,Warm white
+P001,146,Very light warm gray
+P001,147,Light warm gray
+P001,148,Warm gray
+P001,149,Dark warm gray
+P001,150,Very dark warm gray
+P001,151,White
+P001,152,Very light gray
+P001,153,Light gray
+P001,154,Gray
+P001,155,Dark gray
+P001,156,Very dark gray
+P001,157,Cold white
+P001,158,Very light cold gray
+P001,159,Light cold gray
+P001,160,Cold gray
+P001,161,Dark cold gray
+P001,162,Very dark cold gray
+P002,1,Festive
+P002,2,Pale red
+P002,3,Very light red
+P002,4,Light red
+P002,5,Red
+P002,6,Dark red
+P002,7,Very dark red
+P002,8,Pale warm orange
+P002,9,Very light warm orange
+P002,10,Light warm orange
+P002,11,Warm orange
+P002,12,Dark warm orange
+P002,13,Very dark warm orange
+P002,14,Pale orange
+P002,15,Very light orange
+P002,16,Light orange
+P002,17,Orange
+P002,18,Dark orange
+P002,19,Very dark orange
+P002,20,Pale warm yellow
+P002,21,Very light warm yellow
+P002,22,Light warm yellow
+P002,23,Warm yellow
+P002,24,Dark warm yellow
+P002,25,Very dark warm yellow
+P002,26,Pale cold yellow
+P002,27,Very light cold yellow
+P002,28,Light cold yellow
+P002,29,Cold yellow
+P002,30,Dark cold yellow
+P002,31,Very dark cold yellow
+P002,32,Pale olive
+P002,33,Very light olive
+P002,34,Light olive
+P002,35,Olive
+P002,36,Dark olive
+P002,37,Very dark olive
+P002,38,Pale warm green
+P002,39,Very light warm green
+P002,40,Light warm green
+P002,41,Warm green
+P002,42,Dark warm green
+P002,43,Very dark warm green
+P002,44,Pale green
+P002,45,Very light green
+P002,46,Light green
+P002,47,Green
+P002,48,Dark green
+P002,49,Very dark green
+P002,50,Pale cold green
+P002,51,Very light cold green
+P002,52,Light cold green
+P002,53,Cold green
+P002,54,Dark cold green
+P002,55,Very dark cold green
+P002,56,Pale mint
+P002,57,Very light mint
+P002,58,Light mint
+P002,59,Mint
+P002,60,Dark mint
+P002,61,Very dark mint
+P002,62,Pale teal
+P002,63,Very light teal
+P002,64,Light teal
+P002,65,Teal
+P002,66,Dark teal
+P002,67,Very dark teal
+P002,68,Pale cyan
+P002,69,Very light cyan
+P002,70,Light cyan
+P002,71,Cyan
+P002,72,Dark cyan
+P002,73,Very dark cyan
+P002,74,Pale blue
+P002,75,Very light blue
+P002,76,Light blue
+P002,77,Blue
+P002,78,Dark blue
+P002,79,Very dark blue
+P002,80,Pale blurple
+P002,81,Very light blurple
+P002,82,Light blurple
+P002,83,Blurple
+P002,84,Dark blurple
+P002,85,Very dark blurple
+P002,86,Pale violet
+P002,87,Very light violet
+P002,88,Light violet
+P002,89,Violet
+P002,90,Dark violet
+P002,91,Very dark violet
+P002,92,Pale cold purple
+P002,93,Very light cold purple
+P002,94,Light cold purple
+P002,95,Cold purple
+P002,96,Dark cold purple
+P002,97,Very dark cold purple
+P002,98,Pale warm purple
+P002,99,Very light warm purple
+P002,100,Light warm purple
+P002,101,Warm purple
+P002,102,Dark warm purple
+P002,103,Very dark warm purple
+P002,104,Pale fuchsia
+P002,105,Very light fuchsia
+P002,106,Light fuchsia
+P002,107,Fuchsia
+P002,108,Dark fuchsia
+P002,109,Very dark fuchsia
+P002,110,Pale magenta
+P002,111,Very light magenta
+P002,112,Light magenta
+P002,113,Magenta
+P002,114,Dark magenta
+P002,115,Very dark magenta
+P002,116,Pale pink
+P002,117,Very light pink
+P002,118,Light pink
+P002,119,Pink
+P002,120,Dark pink
+P002,121,Very dark pink
+P002,122,Pale warm pink
+P002,123,Very light warm pink
+P002,124,Light warm pink
+P002,125,Warm pink
+P002,126,Dark warm pink
+P002,127,Very dark warm pink
+P002,128,Pale warm brown
+P002,129,Very light warm brown
+P002,130,Light warm brown
+P002,131,Warm brown
+P002,132,Dark warm brown
+P002,133,Very dark warm brown
+P002,134,Pale sand
+P002,135,Very light sand
+P002,136,Light sand
+P002,137,Sand
+P002,138,Dark sand
+P002,139,Very dark sand
+P002,140,Pale cold brown
+P002,141,Very light cold brown
+P002,142,Light cold brown
+P002,143,Cold brown
+P002,144,Dark cold brown
+P002,145,Very dark cold brown
+P002,146,Warm white
+P002,147,Very light warm gray
+P002,148,Light warm gray
+P002,149,Warm gray
+P002,150,Dark warm gray
+P002,151,Very dark warm gray
+P002,152,White
+P002,153,Very light gray
+P002,154,Light gray
+P002,155,Gray
+P002,156,Dark gray
+P002,157,Very dark gray
+P002,158,Cold white
+P002,159,Very light cold gray
+P002,160,Light cold gray
+P002,161,Cold gray
+P002,162,Dark cold gray
+P002,163,Very dark cold gray
+P003,1,Red
+P003,2,Orange
+P003,3,Yellow
+P003,4,Green
+P003,5,Blue
+P003,6,Purple
+P003,7,Pink
+P003,8,White
+P003,9,Black
+P003,10,Dark red
+P003,11,Dark orange
+P003,12,Dark yellow
+P003,13,Dark green
+P003,14,Dark blue
+P003,15,Dark purple
+P003,16,Dark pink
+P003,17,Dark white
+P003,18,Dark black
+P004,1,Book
+P004,2,Book
+P004,3,Book
+P004,4,Book
+P004,5,Book
+P004,6,Book
+P004,7,Book
+P004,8,Book
+P004,9,Book
+P004,10,Book
+P004,11,Book
+P004,12,Book
+P004,13,Book
+P004,14,Book
+P004,15,Book
+P004,16,Book
+P004,17,Book
+P004,18,Book
+P004,19,Book
+P004,20,Book
+P004,21,Book
+P004,22,Book
+P004,23,Book
+P004,24,Book
+P004,25,Book
+P004,26,Book
+P005,1,Open book
+P005,2,Open book
+P005,3,Open book
+P005,4,Open book
+P005,5,Open book
+P005,6,Open book
+P005,7,Open book
+P005,8,Open book
+P005,9,Open book
+P005,10,Open book
+P005,11,Open book
+P005,12,Open book
+P005,13,Open book
+P005,14,Open book
+P005,15,Open book
+P005,16,Open book
+P005,17,Open book
+P005,18,Open book
+P005,19,Open book
+P005,20,Open book
+P005,21,Open book
+P005,22,Open book
+P005,23,Open book
+P005,24,Open book
+P005,25,Open book
+P005,26,Open book
+P006,1,Book pile
+P006,2,Book pile
+P006,3,Book pile
+P006,4,Book pile
+P006,5,Book pile
+P006,6,Book pile
+P006,7,Book pile
+P006,8,Book pile
+P006,9,Book pile
+P006,10,Book pile
+P006,11,Book pile
+P006,12,Book pile
+P006,13,Book pile
+P006,14,Book pile
+P006,15,Book pile
+P007,1,Red and orange
+P007,2,Yellow and red
+P007,3,Orange and white
+P007,4,White and yellow
+P007,5,Red and white
+P007,6,Pink and purple
+P007,7,Purple and white
+P007,8,Black and red
+P007,9,Red and pink
+P007,10,Purple and black
+P007,11,Pink and yellow
+P007,12,Red
+P007,13,Orange
+P007,14,Yellow
+P007,15,White
+P007,16,Pink
+P007,17,Purple
+P007,18,Black
+P008,1,Pink with red pot
+P008,2,Red with orange pot
+P008,3,Orange with yellow pot
+P008,4,Cyan with green pot
+P008,5,Purple with blue pot
+P008,6,Black with purple pot
+P008,7,White with pink pot
+P008,8,Yellow with white pot
+P008,9,Dark red with black pot
+P009,1,Orange with red pot
+P009,2,Pink with orange pot
+P009,3,Yellow with yellow pot
+P009,4,Light yellow with green pot
+P009,5,Cyan with blue pot
+P009,6,Black with purple pot
+P009,7,White with pink pot
+P009,8,Purple with white pot
+P009,9,Red with black pot
+P010,1,"Green, yellow, and red"
+P010,2,"Orange, pink, and purple"
+P010,3,"Yellow, blue, and green"
+P010,4,"Red, yellow, and orange"
+P010,5,"Red, black, and white"
+P010,6,"Black, orange, and yellow"
+P010,7,"Pink, white, and purple"
+P010,8,"Red, green, and white"
+P010,9,"Purple, black, and blue"
+P010,10,"Yellow, red, and white"
+P010,11,Red
+P010,12,Orange
+P010,13,Yellow
+P010,14,Green
+P010,15,Blue
+P010,16,Purple
+P010,17,Pink
+P010,18,White
+P010,19,Black
+P011,1,Light red
+P011,2,Red
+P011,3,Dark red
+P011,4,Very dark red
+P011,5,Light warm orange
+P011,6,Warm orange
+P011,7,Dark warm orange
+P011,8,Very dark warm orange
+P011,9,Light orange
+P011,10,Orange
+P011,11,Dark orange
+P011,12,Very dark orange
+P011,13,Light warm yellow
+P011,14,Warm yellow
+P011,15,Dark warm yellow
+P011,16,Very dark warm yellow
+P011,17,Light cold yellow
+P011,18,Cold yellow
+P011,19,Dark cold yellow
+P011,20,Very dark cold yellow
+P011,21,Light olive
+P011,22,Olive
+P011,23,Dark olive
+P011,24,Very dark olive
+P011,25,Light warm green
+P011,26,Warm green
+P011,27,Dark warm green
+P011,28,Very dark warm green
+P011,29,Light green
+P011,30,Green
+P011,31,Dark green
+P011,32,Very dark green
+P011,33,Light cold green
+P011,34,Cold green
+P011,35,Dark cold green
+P011,36,Very dark cold green
+P011,37,Light mint
+P011,38,Mint
+P011,39,Dark mint
+P011,40,Very dark mint
+P011,41,Light teal
+P011,42,Teal
+P011,43,Dark teal
+P011,44,Very dark teal
+P011,45,Light cyan
+P011,46,Cyan
+P011,47,Dark cyan
+P011,48,Very dark cyan
+P011,49,Light blue
+P011,50,Blue
+P011,51,Dark blue
+P011,52,Very dark blue
+P011,53,Light blurple
+P011,54,Blurple
+P011,55,Dark blurple
+P011,56,Very dark blurple
+P011,57,Light violet
+P011,58,Violet
+P011,59,Dark violet
+P011,60,Very dark violet
+P011,61,Light cold purple
+P011,62,Cold purple
+P011,63,Dark cold purple
+P011,64,Very dark cold purple
+P011,65,Light warm purple
+P011,66,Warm purple
+P011,67,Dark warm purple
+P011,68,Very dark warm purple
+P011,69,Light fuchsia
+P011,70,Fuchsia
+P011,71,Dark fuchsia
+P011,72,Very dark fuchsia
+P011,73,Light magenta
+P011,74,Magenta
+P011,75,Dark magenta
+P011,76,Very dark magenta
+P011,77,Light pink
+P011,78,Pink
+P011,79,Dark pink
+P011,80,Very dark pink
+P011,81,Light warm pink
+P011,82,Warm pink
+P011,83,Dark warm pink
+P011,84,Very dark warm pink
+P011,85,Light warm brown
+P011,86,Warm brown
+P011,87,Dark warm brown
+P011,88,Very dark warm brown
+P011,89,Light sand
+P011,90,Sand
+P011,91,Dark sand
+P011,92,Very dark sand
+P011,93,Light cold brown
+P011,94,Cold brown
+P011,95,Dark cold brown
+P011,96,Very dark cold brown
+P011,97,Light warm gray
+P011,98,Warm gray
+P011,99,Dark warm gray
+P011,100,Very dark warm gray
+P011,101,Light gray
+P011,102,Gray
+P011,103,Dark gray
+P011,104,Very dark gray
+P011,105,Light cold gray
+P011,106,Cold gray
+P011,107,Dark cold gray
+P011,108,Very dark cold gray
+P012,1,Picture (1)
+P012,2,Picture (1)
+P012,3,Picture (1)
+P012,4,Picture (1)
+P012,5,Picture (1)
+P012,6,Picture (1)
+P012,7,Picture (1)
+P012,8,Picture (1)
+P012,9,Picture (1)
+P012,10,Picture (1)
+P012,11,Picture (1)
+P012,12,Picture (1)
+P013,1,Notice
+P013,2,Notice
+P013,3,Notice
+P013,4,Notice
+P013,5,Notice
+P013,6,Notice
+P013,7,Notice
+P013,8,Notice
+P013,9,Notice
+P013,10,Notice
+P013,11,Notice
+P014,1,Red
+P014,2,Orange
+P014,3,Yellow
+P014,4,Green
+P014,5,Blue
+P014,6,Purple
+P014,7,Pink
+P014,8,White
+P014,9,Black
+P015,1,Text
+P015,2,Exclamation mark
+P015,3,Question mark
+P015,4,Cross
+P015,5,Check mark
+P015,6,No entry
+P015,7,Hammer
+P015,8,Heart
+P015,9,Lightning
+P015,10,Happy face
+P015,11,Sad face
+P015,12,House
+P016,1,Down
+P016,2,Left
+P016,3,Up
+P016,4,Right
+P016,5,Left-to-bottom
+P016,6,Top-to-left
+P016,7,Right-to-top
+P016,8,Bottom-to-right
+P016,9,Right-to-bottom
+P016,10,Bottom-to-left
+P016,11,Left-to-top
+P016,12,Top-to-right
+P017,1,0
+P017,2,1
+P017,3,2
+P017,4,3
+P017,5,4
+P017,6,5
+P017,7,6
+P017,8,7
+P017,9,8
+P017,10,9
+P018,1,Red
+P018,2,Orange
+P018,3,Yellow
+P018,4,Green
+P018,5,Blue
+P018,6,Purple
+P018,7,Pink
+P018,8,White
+P018,9,Black
+P018,10,Beige
+P019,1,Snow pony
+P019,2,Snow pony
+P019,3,Snow pony
+P019,4,Snow pony
+P019,5,Snow pony
+P019,6,Snow pony
+P019,7,Snow pony
+P019,8,Snow pony
+P019,9,Snow pony
+P020,1,Ice block
+P020,2,Short ice stack
+P020,3,Medium ice stack
+P020,4,Tall ice stack
+P020,5,Short ice wall
+P020,6,Medium ice wall
+P020,7,Tall ice wall
+P020,8,Small ice pile
+P020,9,Medium ice pile
+P020,10,Large ice pile
+P021,1,Small salad bowl
+P021,2,Small salad bowl
+P021,3,Small salad bowl
+P021,4,Small salad bowl
+P021,5,Small salad bowl
+P021,6,Small salad bowl
+P021,7,Small salad bowl
+P021,8,Small salad bowl
+P021,9,Small salad bowl
+P022,1,White
+P022,2,Green
+P022,3,Pink
+P022,4,Orange with green spots
+P022,5,Red with white spots
+P022,6,Orange with white spots
+P022,7,Purple with white spots
+P022,8,Red with white zig-zag
+P022,9,Yellow with teal stripes
+P022,10,Pink with yellow stripes
+P022,11,Blue with yellow stars
+P022,12,Pink with light pink stars
+P022,13,Purple with white waves
+P022,14,Green with pink waves
+P022,15,Yellow with blue diagonal stripes
+P022,16,Pink with teal diagonal stripes
+P022,17,Light blue with white spots
+P022,18,Pink with white stripes
+P022,19,Yellow with blue spots
+P022,20,Green with red swirl
+P022,21,Blue with light blue stripes
+P023,1,Very light red
+P023,2,Light red
+P023,3,Red
+P023,4,Dark red
+P023,5,Very dark red
+P023,6,Very light warm orange
+P023,7,Light warm orange
+P023,8,Warm orange
+P023,9,Dark warm orange
+P023,10,Very dark warm orange
+P023,11,Very light orange
+P023,12,Light orange
+P023,13,Orange
+P023,14,Dark orange
+P023,15,Very dark orange
+P023,16,Very light warm yellow
+P023,17,Light warm yellow
+P023,18,Warm yellow
+P023,19,Dark warm yellow
+P023,20,Very dark warm yellow
+P023,21,Very light cold yellow
+P023,22,Light cold yellow
+P023,23,Cold yellow
+P023,24,Dark cold yellow
+P023,25,Very dark cold yellow
+P023,26,Very light olive
+P023,27,Light olive
+P023,28,Olive
+P023,29,Dark olive
+P023,30,Very dark olive
+P023,31,Very light warm green
+P023,32,Light warm green
+P023,33,Warm green
+P023,34,Dark warm green
+P023,35,Very dark warm green
+P023,36,Very light green
+P023,37,Light green
+P023,38,Green
+P023,39,Dark green
+P023,40,Very dark green
+P023,41,Very light cold green
+P023,42,Light cold green
+P023,43,Cold green
+P023,44,Dark cold green
+P023,45,Very dark cold green
+P023,46,Very light mint
+P023,47,Light mint
+P023,48,Mint
+P023,49,Dark mint
+P023,50,Very dark mint
+P023,51,Very light teal
+P023,52,Light teal
+P023,53,Teal
+P023,54,Dark teal
+P023,55,Very dark teal
+P023,56,Very light cyan
+P023,57,Light cyan
+P023,58,Cyan
+P023,59,Dark cyan
+P023,60,Very dark cyan
+P023,61,Very light blue
+P023,62,Light blue
+P023,63,Blue
+P023,64,Dark blue
+P023,65,Very dark blue
+P023,66,Very light blurple
+P023,67,Light blurple
+P023,68,Blurple
+P023,69,Dark blurple
+P023,70,Very dark blurple
+P023,71,Very light violet
+P023,72,Light violet
+P023,73,Violet
+P023,74,Dark violet
+P023,75,Very dark violet
+P023,76,Very light cold purple
+P023,77,Light cold purple
+P023,78,Cold purple
+P023,79,Dark cold purple
+P023,80,Very dark cold purple
+P023,81,Very light warm purple
+P023,82,Light warm purple
+P023,83,Warm purple
+P023,84,Dark warm purple
+P023,85,Very dark warm purple
+P023,86,Very light fuchsia
+P023,87,Light fuchsia
+P023,88,Fuchsia
+P023,89,Dark fuchsia
+P023,90,Very dark fuchsia
+P023,91,Very light magenta
+P023,92,Light magenta
+P023,93,Magenta
+P023,94,Dark magenta
+P023,95,Very dark magenta
+P023,96,Very light pink
+P023,97,Light pink
+P023,98,Pink
+P023,99,Dark pink
+P023,100,Very dark pink
+P023,101,Very light warm pink
+P023,102,Light warm pink
+P023,103,Warm pink
+P023,104,Dark warm pink
+P023,105,Very dark warm pink
+P023,106,Very light warm brown
+P023,107,Light warm brown
+P023,108,Warm brown
+P023,109,Dark warm brown
+P023,110,Very dark warm brown
+P023,111,Very light sand
+P023,112,Light sand
+P023,113,Sand
+P023,114,Dark sand
+P023,115,Very dark sand
+P023,116,Very light cold brown
+P023,117,Light cold brown
+P023,118,Cold brown
+P023,119,Dark cold brown
+P023,120,Very dark cold brown
+P023,121,Very light warm gray
+P023,122,Light warm gray
+P023,123,Warm gray
+P023,124,Dark warm gray
+P023,125,Very dark warm gray
+P023,126,Very light gray
+P023,127,Light gray
+P023,128,Gray
+P023,129,Dark gray
+P023,130,Very dark gray
+P023,131,Very light cold gray
+P023,132,Light cold gray
+P023,133,Cold gray
+P023,134,Dark cold gray
+P023,135,Very dark cold gray
+P024,1,Default
+P024,2,Red
+P024,3,Orange
+P024,4,Yellow
+P024,5,Green
+P024,6,Blue
+P024,7,Purple
+P024,8,Pink
+P024,9,White
+P024,10,Black
+P025,1,Wood bowl with default candle
+P025,2,Wood bowl with red candle
+P025,3,Wood bowl with orange candle
+P025,4,Wood bowl with yellow candle
+P025,5,Wood bowl with green candle
+P025,6,Wood bowl with blue candle
+P025,7,Wood bowl with purple candle
+P025,8,Wood bowl with pink candle
+P025,9,Wood bowl with white candle
+P025,10,Wood bowl with black candle
+P025,11,Metal bowl with default candle
+P025,12,Metal bowl with red candle
+P025,13,Metal bowl with orange candle
+P025,14,Metal bowl with yellow candle
+P025,15,Metal bowl with green candle
+P025,16,Metal bowl with blue candle
+P025,17,Metal bowl with purple candle
+P025,18,Metal bowl with pink candle
+P025,19,Metal bowl with white candle
+P025,20,Metal bowl with black candle
+P026,1,Steel with default candle
+P026,2,Steel with red candle
+P026,3,Steel with orange candle
+P026,4,Steel with yellow candle
+P026,5,Steel with green candle
+P026,6,Steel with blue candle
+P026,7,Steel with purple candle
+P026,8,Steel with pink candle
+P026,9,Steel with white candle
+P026,10,Steel with black candle
+P026,11,Gold with default candle
+P026,12,Gold with red candle
+P026,13,Gold with orange candle
+P026,14,Gold with yellow candle
+P026,15,Gold with green candle
+P026,16,Gold with blue candle
+P026,17,Gold with purple candle
+P026,18,Gold with pink candle
+P026,19,Gold with white candle
+P026,20,Gold with black candle
+P027,1,Default
+P027,2,Red striped
+P027,3,Orange striped
+P027,4,Yellow striped
+P027,5,Green striped
+P027,6,Blue striped
+P027,7,Purple striped
+P027,8,Pink striped
+P027,9,White striped
+P027,10,Black striped
+P027,11,Red
+P027,12,Orange
+P027,13,Yellow
+P027,14,Green
+P027,15,Blue
+P027,16,Purple
+P027,17,Pink
+P027,18,White
+P027,19,Black
+P028,1,Dark red
+P028,2,Red
+P028,3,Orange
+P028,4,Yellow
+P028,5,Cyan
+P028,6,Pink
+P028,7,Purple
+P028,8,White
+P028,9,Black
+P029,1,Red
+P029,2,Orange
+P029,3,Yellow
+P029,4,Light yellow
+P029,5,Cyan
+P029,6,Pink
+P029,7,Purple
+P029,8,White
+P029,9,Black
+P030,1,"Red, yellow, and orange"
+P030,2,"Purple, pink, and white"
+P030,3,"Black, purple, and pink"
+P030,4,"Pink, orange, and white"
+P030,5,"Red, black, and pink"
+P030,6,"White, red, and pink"
+P030,7,"Yellow, white, and orange"
+P030,8,Red
+P030,9,Orange
+P030,10,Yellow
+P030,11,White
+P030,12,Pink
+P030,13,Purple
+P030,14,Black
+P031,1,"Red, yellow, and white"
+P031,2,"Pink, orange, and yellow"
+P031,3,"Red, black, and white"
+P031,4,"Red, orange, and yellow"
+P031,5,White roses
+P031,6,Purple and white
+P031,7,"Yellow, pink, and purple"
+P031,8,White and red
+P031,9,White daffodils
+P032,1,"Red, yellow, and orange"
+P032,2,"Yellow, green, and red"
+P032,3,"Orange, purple, and pink"
+P032,4,"Green, blue, and yellow"
+P032,5,"Black, red, and white"
+P032,6,"Yellow, black, and orange"
+P032,7,"Pink, white, and purple"
+P032,8,"Red, green, and white"
+P032,9,"Purple, blue, and black"
+P032,10,"Yellow, white, and red"
+P032,11,"Blue, pink, and purple"
+P032,12,"Red, purple, and pink"
+P032,13,"Purple, red, and blue"
+P032,14,"Green, purple, and blue"
+P032,15,Red
+P032,16,Orange
+P032,17,Yellow
+P032,18,Green
+P032,19,Blue
+P032,20,Purple
+P032,21,Pink
+P032,22,White
+P032,23,Black
+P033,1,Default
+P033,2,Red
+P033,3,Orange
+P033,4,Yellow
+P033,5,Green
+P033,6,Blue
+P033,7,Purple
+P033,8,Pink
+P033,9,Black
+P034,1,White with red lantern
+P034,2,White with yellow lantern
+P034,3,White with green lantern
+P034,4,White with blue lantern
+P034,5,White with purple lantern
+P034,6,Brown with red lantern
+P034,7,Brown with yellow lantern
+P034,8,Brown with green lantern
+P034,9,Brown with blue lantern
+P034,10,Brown with purple lantern
+P035,1,White with red
+P035,2,White with yellow
+P035,3,White with green
+P035,4,White with blue
+P035,5,White with purple
+P035,6,White with green and red
+P035,7,White with yellow and purple
+P035,8,White with blue and green
+P035,9,White with purple and blue
+P035,10,Brown with red
+P035,11,Brown with yellow
+P035,12,Brown with green
+P035,13,Brown with blue
+P035,14,Brown with purple
+P035,15,Brown with green and red
+P035,16,Brown with yellow and purple
+P035,17,Brown with blue and green
+P035,18,Brown with purple and blue
+P036,1,White red
+P036,2,White yellow
+P036,3,White green
+P036,4,White blue
+P036,5,White purple
+P036,6,"White with red, yellow, green"
+P036,7,"White with yellow, purple, red"
+P036,8,"White with blue, green, yellow"
+P036,9,"White with purple, blue, green"
+P036,10,"White w/ orange, blue, green"
+P036,11,"White with white, blue, green"
+P036,12,Brown red
+P036,13,Brown yellow
+P036,14,Brown green
+P036,15,Brown blue
+P036,16,Brown purple
+P036,17,"Brown with red, yellow, green"
+P036,18,"Brown with yellow, purple, red"
+P036,19,"Brown with blue, green, yellow"
+P036,20,"Brown with purple, blue, green"
+P036,21,"Brown w/ orange, blue, green"
+P036,22,"Brown with white, blue, green"
+P037,1,White with red lantern
+P037,2,White with yellow lantern
+P037,3,White with green lantern
+P037,4,White with blue lantern
+P037,5,White with purple lantern
+P037,6,White with white lantern
+P037,7,Brown with red lantern
+P037,8,Brown with yellow lantern
+P037,9,Brown with green lantern
+P037,10,Brown with blue lantern
+P037,11,Brown with purple lantern
+P037,12,Brown with white lantern
+P038,1,White with red
+P038,2,White with yellow
+P038,3,White with green
+P038,4,White with blue
+P038,5,White with purple
+P038,6,White with white
+P038,7,White with green and red
+P038,8,White with yellow and purple
+P038,9,White with blue and green
+P038,10,White with purple and blue
+P038,11,White with white and yellow
+P038,12,Brown with red
+P038,13,Brown with yellow
+P038,14,Brown with green
+P038,15,Brown with blue
+P038,16,Brown with purple
+P038,17,Brown with white
+P038,18,Brown with green and red
+P038,19,Brown with yellow and purple
+P038,20,Brown with blue and green
+P038,21,Brown with purple and blue
+P038,22,Brown with white and yellow
+P039,1,White with red
+P039,2,White with yellow
+P039,3,White with green
+P039,4,White with blue
+P039,5,White with purple
+P039,6,White with white
+P039,7,"White with red, yellow, green"
+P039,8,"White with yellow, purple, red"
+P039,9,"White with blue, green, yellow"
+P039,10,"White with purple, blue, green"
+P039,11,"White with white, yellow, blue"
+P039,12,Brown with red
+P039,13,Brown with yellow
+P039,14,Brown with green
+P039,15,Brown with blue
+P039,16,Brown with purple
+P039,17,Brown with white
+P039,18,"Brown with red, yellow, green"
+P039,19,"Brown with yellow, purple, red"
+P039,20,"Brown with blue, green, yellow"
+P039,21,"Brown with purple, blue, green"
+P039,22,"Brown with white, yellow, blue"
+P040,1,Pale red
+P040,2,Very light red
+P040,3,Light red
+P040,4,Red
+P040,5,Dark red
+P040,6,Very dark red
+P040,7,Extra dark red
+P040,8,Pale warm orange
+P040,9,Very light warm orange
+P040,10,Light warm orange
+P040,11,Warm orange
+P040,12,Dark warm orange
+P040,13,Very dark warm orange
+P040,14,Extra dark warm orange
+P040,15,Pale orange
+P040,16,Very light orange
+P040,17,Light orange
+P040,18,Orange
+P040,19,Dark orange
+P040,20,Very dark orange
+P040,21,Extra dark orange
+P040,22,Pale warm yellow
+P040,23,Very light warm yellow
+P040,24,Light warm yellow
+P040,25,Warm yellow
+P040,26,Dark warm yellow
+P040,27,Very dark warm yellow
+P040,28,Extra dark warm yellow
+P040,29,Pale cold yellow
+P040,30,Very light cold yellow
+P040,31,Light cold yellow
+P040,32,Cold yellow
+P040,33,Dark cold yellow
+P040,34,Very dark cold yellow
+P040,35,Extra dark cold yellow
+P040,36,Pale olive
+P040,37,Very light olive
+P040,38,Light olive
+P040,39,Olive
+P040,40,Dark olive
+P040,41,Very dark olive
+P040,42,Extra dark olive
+P040,43,Pale warm green
+P040,44,Very light warm green
+P040,45,Light warm green
+P040,46,Warm green
+P040,47,Dark warm green
+P040,48,Very dark warm green
+P040,49,Extra dark warm green
+P040,50,Pale green
+P040,51,Very light green
+P040,52,Light green
+P040,53,Green
+P040,54,Dark green
+P040,55,Very dark green
+P040,56,Extra dark green
+P040,57,Pale cold green
+P040,58,Very light cold green
+P040,59,Light cold green
+P040,60,Cold green
+P040,61,Dark cold green
+P040,62,Very dark cold green
+P040,63,Extra dark cold green
+P040,64,Pale mint
+P040,65,Very light mint
+P040,66,Light mint
+P040,67,Mint
+P040,68,Dark mint
+P040,69,Very dark mint
+P040,70,Extra dark mint
+P040,71,Pale teal
+P040,72,Very light teal
+P040,73,Light teal
+P040,74,Teal
+P040,75,Dark teal
+P040,76,Very dark teal
+P040,77,Extra dark teal
+P040,78,Pale cyan
+P040,79,Very light cyan
+P040,80,Light cyan
+P040,81,Cyan
+P040,82,Dark cyan
+P040,83,Very dark cyan
+P040,84,Extra dark cyan
+P040,85,Pale blue
+P040,86,Very light blue
+P040,87,Light blue
+P040,88,Blue
+P040,89,Dark blue
+P040,90,Very dark blue
+P040,91,Extra dark blue
+P040,92,Pale blurple
+P040,93,Very light blurple
+P040,94,Light blurple
+P040,95,Blurple
+P040,96,Dark blurple
+P040,97,Very dark blurple
+P040,98,Extra dark blurple
+P040,99,Pale violet
+P040,100,Very light violet
+P040,101,Light violet
+P040,102,Violet
+P040,103,Dark violet
+P040,104,Very dark violet
+P040,105,Extra dark violet
+P040,106,Pale cold purple
+P040,107,Very light cold purple
+P040,108,Light cold purple
+P040,109,Cold purple
+P040,110,Dark cold purple
+P040,111,Very dark cold purple
+P040,112,Extra dark cold purple
+P040,113,Pale warm purple
+P040,114,Very light warm purple
+P040,115,Light warm purple
+P040,116,Warm purple
+P040,117,Dark warm purple
+P040,118,Very dark warm purple
+P040,119,Extra dark warm purple
+P040,120,Pale fuchsia
+P040,121,Very light fuchsia
+P040,122,Light fuchsia
+P040,123,Fuchsia
+P040,124,Dark fuchsia
+P040,125,Very dark fuchsia
+P040,126,Extra dark fuchsia
+P040,127,Pale magenta
+P040,128,Very light magenta
+P040,129,Light magenta
+P040,130,Magenta
+P040,131,Dark magenta
+P040,132,Very dark magenta
+P040,133,Extra dark magenta
+P040,134,Pale pink
+P040,135,Very light pink
+P040,136,Light pink
+P040,137,Pink
+P040,138,Dark pink
+P040,139,Very dark pink
+P040,140,Extra dark pink
+P040,141,Pale warm pink
+P040,142,Very light warm pink
+P040,143,Light warm pink
+P040,144,Warm pink
+P040,145,Dark warm pink
+P040,146,Very dark warm pink
+P040,147,Extra dark warm pink
+P040,148,Pale warm brown
+P040,149,Very light warm brown
+P040,150,Light warm brown
+P040,151,Warm brown
+P040,152,Dark warm brown
+P040,153,Very dark warm brown
+P040,154,Extra dark warm brown
+P040,155,Pale sand
+P040,156,Very light sand
+P040,157,Light sand
+P040,158,Sand
+P040,159,Dark sand
+P040,160,Very dark sand
+P040,161,Extra dark sand
+P040,162,Pale cold brown
+P040,163,Very light cold brown
+P040,164,Light cold brown
+P040,165,Cold brown
+P040,166,Dark cold brown
+P040,167,Very dark cold brown
+P040,168,Extra dark cold brown
+P040,169,Warm white
+P040,170,Very light warm gray
+P040,171,Light warm gray
+P040,172,Warm gray
+P040,173,Dark warm gray
+P040,174,Very dark warm gray
+P040,175,Warm black
+P040,176,White
+P040,177,Very light gray
+P040,178,Light gray
+P040,179,Gray
+P040,180,Dark gray
+P040,181,Very dark gray
+P040,182,Black
+P040,183,Cold white
+P040,184,Very light cold gray
+P040,185,Light cold gray
+P040,186,Cold gray
+P040,187,Dark cold gray
+P040,188,Very dark cold gray
+P040,189,Cold black
+P041,1,Very light red
+P041,2,Light red
+P041,3,Red
+P041,4,Dark red
+P041,5,Very light reddish brown
+P041,6,Light reddish brown
+P041,7,Reddish brown
+P041,8,Dark reddish brown
+P041,9,Very light yellow
+P041,10,Light yellow
+P041,11,Yellow
+P041,12,Dark yellow
+P041,13,Very light green
+P041,14,Light green
+P041,15,Green
+P041,16,Dark green
+P041,17,Very light bluish green
+P041,18,Light bluish green
+P041,19,Bluish green
+P041,20,Dark bluish green
+P041,21,Very light cold gray
+P041,22,Light cold gray
+P041,23,Cold gray
+P041,24,Dark cold gray
+P041,25,Very light warm gray
+P041,26,Light warm gray
+P041,27,Warm gray
+P041,28,Dark warm gray
+P041,29,Very light beige
+P041,30,Light beige
+P041,31,Beige
+P041,32,Dark beige
+P041,33,Very light grayish red
+P041,34,Light grayish red
+P041,35,Grayish red
+P041,36,Dark grayish red
+P042,1,Red
+P042,2,Orange
+P042,3,Yellow
+P042,4,Green
+P042,5,Dark green
+P042,6,Blue
+P042,7,Cool blue
+P042,8,Purple
+P042,9,Pink
+P042,10,Warm pink
+P042,11,Gray

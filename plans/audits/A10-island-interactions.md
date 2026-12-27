@@ -12,7 +12,7 @@ On 2026-12-27, compare the signed-in island editor on [Pony Town](https://pony.t
 
 ## Menu tree
 
-The root has four tabs, a shared toolbar and a map-management shortcut. The ten object filters and All Objects are siblings. Use O, F and W for the object, floor and wall lists. Compare them with the [local IDs](A11-local-items.csv).
+The root has four tabs, a shared toolbar and a map-management shortcut. The ten object filters and All Objects are siblings. Use O, F and W for the [object, floor and wall lists](A11-island-items.csv). Compare them with the [local IDs](A11-local-items.csv).
 
 | ID | Parent | Trigger and condition | PT observation | Local observation or difference |
 | --- | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ Ten effect scenarios remain unresolved for a full comparison. Three contexts wer
 
 ## Local display checks
 
-The ordinary account walked out of the house to the island. In a touch-enabled Chrome profile, press Tab and compare the title and order of every object, floor and wall against the local inventory. Filter each category, type `cushion`, then an unmatched string and clear it. Toggle Compact mode. Switch to Floors, toggle Paint area twice, open Walls, then Settings. Dismiss both save and load confirmations. These checks passed.
+The ordinary account walked out of the house to the island. In a touch-enabled Chrome profile, press Tab and compare the title and order of every object, floor and wall against the local inventory. Filter each category, type `cushion`, then an unmatched string and clear it. Toggle Compact mode. Switch to Floors, toggle Paint area twice, open Walls, then Settings. Dismiss both save and load confirmations. These checks passed. In the owner's Player preview at 1389 × 615, the 41 object titles and order, six filter counts, seven floor labels, wall card and settings actions matched the ordinary account. Restoring Admin, visiting the house and returning to the island also passed.
 
 | CSS viewport | Expanded panel | Compact panel |
 | --- | --- | --- |
