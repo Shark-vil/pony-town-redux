@@ -1,0 +1,102 @@
+# Pony Town Redux development plan
+
+This index tracks **39 confirmed feature gaps** and **6 open investigations** at commit `3ede9b3` (2026-12-27). The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+
+## Using the index
+
+- **P1** means start here. **P2** expands existing systems. **P3** covers later additions, often with new artwork or dependencies. Priorities are proposed.
+- An empty checkbox means open. Add **In progress** next to a link when work starts. Check it after the acceptance checks pass and link the change. Keep status and priority in this index only.
+- Each card cites the local code and, where applicable, the release and line in the supplied changelog. The changelog is an untracked local file. Each card describes the relevant behavior so it can be read without that file.
+- Only add a feature after checking the player entry point and the underlying implementation. For a partial implementation, track just the missing behavior. Recheck the evidence against the current branch before starting work.
+
+**Suggested first steps.** Connect the existing building catalog in [B01](tasks/B01-building-menu.md) and expose the minimap in [M05](tasks/M05-minimap.md). Run [A02](audits/A02-house-saves.md) before changing map persistence and [A01](audits/A01-character-saves.md) before extending the character format.
+
+## Confirmed missing features
+
+The review checked the source at the baseline commit. Acceptance checks describe proposed behavior for this fork, including how to handle edge cases. They have not been run as gameplay tests.
+
+### Building
+
+- [ ] **P1** [B01 · Open the building catalog from the hammer or Tab](tasks/B01-building-menu.md)
+- [ ] **P1** [B03 · Undo and redo player building edits](tasks/B03-building-history.md)
+- [ ] **P2** [B02 · Select house tools directly with the keyboard](tasks/B02-tool-keys.md)
+- [ ] **P2** [B04 · Move furniture with the crowbar](tasks/B04-move-furniture.md)
+- [ ] **P2** [B05 · Clone furniture with the wand](tasks/B05-clone-furniture.md)
+- [ ] **P2** [B06 · Recolor placed furniture with a brush](tasks/B06-paint-furniture.md)
+- [ ] **P2** [B07 · Preview and paint a floor area by dragging](tasks/B07-floor-area.md)
+- [ ] **P2** [B08 · Build on the party island](tasks/B08-island-building.md)
+
+### Maps and navigation
+
+- [ ] **P1** [M01 · Load a saved house when its instance is created](tasks/M01-house-autoload.md)
+- [ ] **P1** [M02 · Manage multiple named map saves](tasks/M02-map-slots.md)
+- [ ] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md)
+- [ ] **P2** [M03 · Visit a personal map while in a party](tasks/M03-personal-map.md)
+- [ ] **P2** [M04 · Set the season of a private house or island](tasks/M04-map-seasons.md)
+
+### Chat
+
+- [ ] **P1** [C02 · Split whispers into conversations by player](tasks/C02-whisper-tabs.md)
+- [ ] **P2** [C01 · Show unread whispers in the browser tab](tasks/C01-unread-title.md)
+- [ ] **P2** [C03 · Choose which channels appear in each chat tab](tasks/C03-chat-channels.md)
+- [ ] **P3** [C04 · Make permitted chat links clickable and configurable](tasks/C04-chat-links.md)
+
+### Parties
+
+- [ ] **P2** [P01 · Create and keep a one-person party](tasks/P01-solo-party.md)
+- [ ] **P2** [P02 · Manage party invite codes and join by code](tasks/P02-party-codes.md)
+- [ ] **P3** [P03 · Open a party invitation from a shared link](tasks/P03-party-links.md)
+
+### Held items
+
+- [ ] **P1** [I01 · Lock the item currently held](tasks/I01-held-item-lock.md)
+- [ ] **P2** [I02 · Give a held item to another player](tasks/I02-give-item.md)
+- [ ] **P2** [I03 · Exchange two held items by mutual agreement](tasks/I03-exchange-items.md)
+- [ ] **P3** [I04 · Wrap a held item as a gift](tasks/I04-wrap-gifts.md)
+- [ ] **P3** [I05 · Place held items on tables and save island placements](tasks/I05-table-items.md)
+- [ ] **P3** [I06 · Cook held food and boil water](tasks/I06-cooking.md)
+
+### Characters
+
+- [ ] **P2** [E01 · Open the in-game character editor with J](tasks/E01-editor-key.md)
+- [ ] **P2** [E02 · Restore the live expression and head turn on rejoin](tasks/E02-rejoin-state.md)
+- [ ] **P2** [E03 · Export an animated GIF from the character editor](tasks/E03-gif-export.md)
+- [ ] **P3** [E04 · Select a ponytail independently of the back mane](tasks/E04-ponytails.md)
+- [ ] **P3** [E05 · Choose upper and lower side manes](tasks/E05-side-manes.md)
+
+### Toys
+
+- [ ] **P2** [T01 · Search the toy picker](tasks/T01-toy-search.md)
+- [ ] **P2** [T02 · Open the toy picker from a stash or action](tasks/T02-toy-stashes.md)
+- [ ] **P3** [T03 · Customize and save plush toys separately](tasks/T03-plush-editor.md)
+
+### Controls
+
+- [ ] **P2** [K01 · Let players remap game controls](tasks/K01-keybindings.md)
+
+### World locations
+
+- [ ] **P3** [W01 · Add a bakery with portable plates](tasks/W01-bakery.md)
+- [ ] **P3** [W02 · Add a marketplace with food stalls](tasks/W02-marketplace.md)
+- [ ] **P3** [W03 · Add a library with reading and lecture rooms](tasks/W03-library.md)
+- [ ] **P3** [W04 · Add a dance club with a stage and dance floor](tasks/W04-dance-club.md)
+
+## Unconfirmed issues and audits
+
+These investigations are separate from the implementation backlog. Priority indicates the order of investigation. A checked audit means its outcome and evidence have been recorded, even if no defect was found.
+
+Record the tested commit, environment, minimal steps, expected result and actual result in the audit file. Close it as **reproduced**, **not reproduced** or **not applicable**. If the evidence is inconclusive, keep it open. Create a linked fix task only for a reproduced local defect. Keep tests with outdated expectations separate from gameplay regressions.
+
+- [ ] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md)
+- [ ] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md)
+- [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md)
+- [ ] **P2** [A04 · Check friend search against local data](audits/A04-friend-search.md)
+- [ ] **P2** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
+- [ ] **P2** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md)
+
+## Already present in this fork
+
+- [Double-click gaze](../src/ts/client/game.ts#L1062) already changes the iris direction.
+- [Personal chat](../src/ts/components/shared/chat-log/chat-log.ts#L767) already receives messages from friends. See [A05](audits/A05-personal-messages.md) for a separate question about duplicates.
+- [Edit Character](../src/ts/components/shared/settings-box/settings-box.pug#L76) and [Select toys](../src/ts/components/shared/settings-box/settings-box.pug#L85) already open from settings. The tasks cover missing shortcuts, search and stash behavior.
+- [Friend search](../src/ts/components/shared/friends-box/friends-box.ts#L205), [pinning](../src/ts/components/shared/friends-box/friends-box.ts#L151) and [notes](../src/ts/components/shared/friends-box/friends-box.ts#L323) already have implementations. Pins and notes use browser storage.

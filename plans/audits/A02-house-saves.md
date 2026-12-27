@@ -1,0 +1,14 @@
+# A02 · Check manual house saves and reloads
+
+[Plan and status](../README.md#unconfirmed-issues-and-audits) · Pony Town v0.128.3 (line 256) · v0.110.11 (line 1793)
+
+## Why investigate
+
+The fork saves one JSON document with editable entities, tiles and walls. A missing automatic restore is tracked separately in [M01](../tasks/M01-house-autoload.md). An upstream save failure does not establish a problem in this format.
+
+[commands.ts#L459](../../src/ts/server/commands.ts#L459) · [serverMap.ts#L205](../../src/ts/server/serverMap.ts#L205) · [serverMap.ts#L282](../../src/ts/server/serverMap.ts#L282) · [houseMap.ts#L145](../../src/ts/server/maps/houseMap.ts#L145)
+
+## How to verify
+
+1. Use a disposable house. Record positions and variants for similar items, a changed floor and a wall. Run `/savehouse`, change the layout, wait for the cooldown and run `/loadhouse`.
+2. Compare the server snapshot and two clients after reload and re-entry. Record the item type and minimal layout if a save fails or an object changes. Distinguish permission and cooldown messages from data loss.
