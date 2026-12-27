@@ -6,6 +6,7 @@ button.game-button.maps(type="button" title="Manage maps" aria-label="Manage map
 	fa-icon([icon]="icons.faFolderOpen" [fixedWidth]="true")
 .saved-backdrop(*ngIf="open && slotMap === game.map" aria-hidden="true")
 section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && tab !== 'Settings' && slotMap !== game.map" [class.managing]="slotMap === game.map"
+	(pointerover)="hoverButton($event)"
 	(keydown.enter)="$event.target.tagName !== 'BUTTON' || $event.stopPropagation()" (keydown.space)="$event.target.tagName !== 'BUTTON' || $event.stopPropagation()")
 	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()" *ngIf="slotMap !== game.map")
 		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
@@ -19,7 +20,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 				button(*ngIf="category || query" type="button" title="Go back" (click)="filter('')")
 					fa-icon([icon]="icons.faArrowLeft")
 				span {{category || (tab === 'Settings' ? 'Map Settings' : tab)}}
-			button(type="button" title="Undo (Z)" (click)="history(false)")
+			button(type="button" title="Undo (Z)" data-no-click-sound (click)="history(false)")
 				fa-icon([icon]="icons.faUndo")
 			button(type="button" title="Redo (Y)" (click)="history(true)")
 				fa-icon([icon]="icons.faRedo")
@@ -135,13 +136,13 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 			button(type="button" title="Close options" (click)="popup = undefined")
 				fa-icon([icon]="icons.faTimes")
 		.choices(*ngIf="!option || option === 'color' || option === 'rotation'")
-			button(type="button" *ngFor="let item of card.items.length > 1 && (!option || option === 'color' && card.items[0].variant || option === 'rotation' && card.items[0].rotatedType) ? card.items : []; let i = index"
-				[attr.aria-pressed]="card.choice === i" (click)="card.fabric = 0; card.choice = i; choose(card)")
+			button(type="button" data-no-click-sound *ngFor="let item of card.items.length > 1 && (!option || option === 'color' && card.items[0].variant || option === 'rotation' && card.items[0].rotatedType) ? card.items : []; let i = index"
+				[attr.aria-pressed]="card.choice === i" (click)="chooseVariant(card, i)")
 				canvas.pixelart([furniturePreview]="item.type" [mapSeason]="game.season" [previewSeason]="card.season")
 				span {{item.name}}
 		.choices(*ngIf="!option || option === 'rotation'")
-			button(type="button" *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
-				(click)="card.direction = i; choose(card)")
+			button(type="button" data-no-click-sound *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
+				(click)="chooseDirection(card, i)")
 				canvas.pixelart([furniturePreview]="card.items[card.choice].type" [direction]="i" [fabric]="card.fabric"
 					[mapSeason]="game.season" [previewSeason]="card.season" aria-hidden="true")
 				span {{direction}}

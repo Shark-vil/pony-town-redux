@@ -47,10 +47,14 @@ describe('Saw selection', () => {
 describe('Building actions', () => {
 	it('cycles the selected finish or paired sprite without placing an object', () => {
 		let synced = 0;
+		const effects: string[] = [];
+		const browser = { soundEffects: true };
 		const select = (name: string) => placeableEntities.findIndex(item => item.name === name);
 		const game: PonyTownGame = Object.assign(Object.create(PonyTownGame.prototype), {
 			placeEntity: select('Bed (rose)'), placeDirection: 0, placeColor: 42, placeSeason: undefined,
 			builder: { syncSelection() { synced++; } },
+			settings: { browser },
+			audio: { playEffect(effect: string) { effects.push(effect); } },
 			send() { throw new Error('Preview rotation should stay on the client'); },
 		});
 		for (const direction of [1, 2, 3, 0]) {
@@ -71,6 +75,12 @@ describe('Building actions', () => {
 		game.rotatePlaceEntity();
 		expect(game.placeEntity).equal(select('Box'));
 		expect(synced).equal(6);
+		expect(effects).deep.equal(Array(6).fill('rotate'));
+
+		browser.soundEffects = false;
+		game.placeEntity = table;
+		game.rotatePlaceEntity();
+		expect(effects).length(6);
 	});
 
 	it('restores fence and season shortcuts and only equips them on editable maps', () => {

@@ -303,6 +303,19 @@ export class BuildBox implements OnDestroy {
 		if (card.wall !== undefined && this.popup === card) this.applyWall(card);
 		else this.choose(card);
 	}
+	chooseVariant(card: Card, index: number) {
+		const rotated = card.items[card.choice].rotatedType === card.items[index].type;
+		card.fabric = 0;
+		card.choice = index;
+		this.choose(card);
+		this.game.playEffect(rotated ? 'rotate' : 'click');
+	}
+	chooseDirection(card: Card, direction: number) {
+		const rotated = (card.direction || 0) !== direction;
+		card.direction = direction;
+		this.choose(card);
+		this.game.playEffect(rotated ? 'rotate' : 'click');
+	}
 	choose(card: Card) {
 		this.popup = undefined;
 		if (card.wall !== undefined) {
@@ -413,6 +426,15 @@ export class BuildBox implements OnDestroy {
 	cancelStroke() {
 		this.game.wallStart = undefined;
 		this.game.floorStart = undefined;
+	}
+	hoverButton(event: PointerEvent) {
+		if (event.pointerType !== 'mouse' || event.buttons || !this.game.soundEffectsEnabled ||
+			!(event.target instanceof Element) || !document.hasFocus()) return;
+		const button = event.target.closest('button');
+		if (!button || button.matches(':disabled') ||
+			(event.relatedTarget instanceof Node && button.contains(event.relatedTarget))) return;
+
+		this.game.playEffect('hover');
 	}
 	private mouseup = (event: MouseEvent) => {
 		if (event.button === 0 && event.target !== document.getElementById('canvas')) this.cancelStroke();

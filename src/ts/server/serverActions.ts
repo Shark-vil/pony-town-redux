@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes, BuildSound
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -268,6 +268,7 @@ export class ServerActions implements IServerActions, SocketServer {
 
 				if (action === Action.UndoBuild && history.cursor > 0) {
 					history.edits[--history.cursor](false);
+					this.client.buildSound(BuildSound.Undo);
 				} else if (action === Action.RedoBuild && history.cursor < history.edits.length) {
 					history.edits[history.cursor++](true);
 				}
@@ -437,10 +438,12 @@ export class ServerActions implements IServerActions, SocketServer {
 					(season !== 0 && season !== Season.Summer && season !== Season.Winter && !(item.autumn && season === Season.Autumn)))) return;
 				if (source && (season || undefined) !== previous &&
 					(source.x !== x || source.y !== y || source.type !== type)) return;
+				let rotated = false;
 				if (source && source.type !== type) {
 					const original = entities.placeableEntities.find(item => item.type === source.type);
 					if (!original || x !== source.x || y !== source.y) return;
 					if (original.rotatedType !== type && (!original.variant || original.variant !== item.variant)) return;
+					rotated = original.rotatedType === type;
 				}
 
 				if (!source && (!map.state.building || map.state.building.objects >= map.editableEntityLimit)) {
@@ -468,6 +471,11 @@ export class ServerActions implements IServerActions, SocketServer {
 				};
 				replace(true);
 				this.recordBuild(replace);
+				if (!source || x !== source.x || y !== source.y) {
+					this.client.buildSound(BuildSound.Place);
+				} else if (rotated || direction !== (old && old.buildDirection || 0)) {
+					this.client.buildSound(BuildSound.Rotate);
+				}
 				break;
 			}
 			case Action.DropToy: {

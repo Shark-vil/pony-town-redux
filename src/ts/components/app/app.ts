@@ -86,6 +86,13 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	private appliedBackgroundPowerSave?: boolean;
 	private dragStartByProfileId = new Map<number, { x: number; y: number; }>();
 	private documentMouseDownCapture = (event: MouseEvent) => this.onOutsideProfileMouseDown(event);
+	private playButtonClick = (event: MouseEvent) => {
+		if (!event.isTrusted || !this.game.soundEffectsEnabled || !(event.target instanceof Element)) return;
+		const button = event.target.closest('button, [role="button"], a.btn[href]');
+		if (button && !button.matches(':disabled, [aria-disabled="true"], [data-no-click-sound]')) {
+			this.game.playEffect('click');
+		}
+	}
 	tier4Profiles: Tier4Profile[] = [];
 	constructor(
 		private modalService: BsModalService,
@@ -191,6 +198,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		}));
 
 		document.addEventListener('mousedown', this.documentMouseDownCapture, true);
+		document.addEventListener('click', this.playButtonClick, true);
 	}
 	ngDoCheck() {
 		this.syncBackgroundModeClass();
@@ -198,6 +206,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	}
 	ngOnDestroy() {
 		document.removeEventListener('mousedown', this.documentMouseDownCapture, true);
+		document.removeEventListener('click', this.playButtonClick, true);
 		this.subscriptions.forEach(s => s.unsubscribe());
 	}
 	trackByTier4Profile(_index: number, profile: Tier4Profile) {

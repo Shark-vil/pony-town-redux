@@ -318,6 +318,9 @@ export class SettingsModal implements OnInit, OnDestroy {
 	onPowerSaveModeInBackgroundChanged() {
 		this.applyBackgroundModeClass();
 	}
+	prepareSoundEffects() {
+		if (this.game.soundEffectsEnabled) this.game.audio.prepareEffects();
+	}
 	switchTimestamp(state?: string) {
 		if (!state) this.browser.timestamp = undefined;
 		else if (state === '12') this.browser.timestamp = '12';
@@ -394,6 +397,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 			const actions = this.account.actions;
 			Object.assign(this.account, { ...account, actions });
 			Object.assign(this.browser, browser);
+			this.prepareSoundEffects();
 		}
 	}
 }

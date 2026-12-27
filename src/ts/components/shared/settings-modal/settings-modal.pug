@@ -104,6 +104,12 @@
 
 				.form-group
 					custom-checkbox(
+						[(checked)]="browser.soundEffects"
+						(checkedChange)="prepareSoundEffects()"
+						help="Play sounds for building and buttons. Stored in this browser.")
+						| Sound effects
+				.form-group
+					custom-checkbox(
 						[(checked)]="account.seeThroughObjects"
 						help="Makes all obstacles transparent")
 						| See through obstacles

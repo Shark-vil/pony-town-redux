@@ -60,7 +60,7 @@ ng-template(#ownerPanel)
 					button.btn.btn-xs.btn-outline-secondary.ml-2((click)="zoomIn()" aria-label="Zoom in")
 						fa-icon([icon]="plusIcon" [fixedWidth]="true")
 				.dropdown-item.dropdown-item-static.mb-1
-					a((click)="toggleVolume()" title="Toggle sound")
+					a((click)="toggleVolume()" title="Toggle music")
 						fa-icon([icon]="volumeIcon" [fixedWidth]="true")
 				slider-bar([(value)]="volume" [step]="1" (started)="volumeStarted()" style="margin: 0 5px;")
 				.music-compact(*ngIf="track")

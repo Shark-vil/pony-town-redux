@@ -720,6 +720,7 @@ export interface BrowserSettings {
 	chatlogWidth?: number;
 	chatlogHeight?: number;
 	volume?: number;
+	soundEffects?: boolean;
 	disableGamepad?: boolean;
 	disableFKeys?: boolean;
 	showStats?: boolean;
@@ -1147,6 +1148,12 @@ export type ButtonAction = CommonButtonAction &
 
 export interface ButtonActionSlot {
 	action: ButtonAction | undefined;
+}
+
+export const enum BuildSound {
+	Place,
+	Undo,
+	Rotate,
 }
 
 export const enum Action {

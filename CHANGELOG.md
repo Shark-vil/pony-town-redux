@@ -12,6 +12,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Turn on Sound effects in Settings → Game to hear soft feedback for building, button presses and hovering over building controls.
 - Switch to a shorter building catalog with one row of icon previews. The full catalog opens by default.
 - Press R to turn the selected object before placing it. The catalog and placement preview show the new orientation.
 - Added small, large, armless and corner sofas, pillows, a pillow seat and blankets. Choose the angle and fabric from each card.

@@ -41,7 +41,7 @@ import { Key } from './input/input';
 import { loadAndInitSpriteSheets } from './spriteUtils';
 import { version, isMobile } from './data';
 import { Game } from './gameLoop';
-import { Audio } from '../components/services/audio';
+import { Audio, SoundEffect } from '../components/services/audio';
 import { getPixelRatio } from './canvasUtils';
 import { colorToFloatArray, parseColor, colorToExistingFloatArray } from '../common/color';
 import { nom } from './ponyAnimations';
@@ -323,6 +323,7 @@ export class PonyTownGame implements Game {
 		this.scale = this.getScale();
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.setVolume(this.volume);
+		if (this.soundEffectsEnabled) this.audio.prepareEffects();
 		this.debug = storage.getJSON('debug', {});
 		this.showLookClickZones = !!this.settings.browser.showLookClickZones;
 		this.drawOptions.error = message => errorReporter.reportError(message);
@@ -335,6 +336,12 @@ export class PonyTownGame implements Game {
 	}
 	get volume() {
 		return this.settings.browser.volume || 0;
+	}
+	get soundEffectsEnabled() {
+		return this.settings.browser.soundEffects === true;
+	}
+	playEffect(effect: SoundEffect) {
+		if (this.soundEffectsEnabled) this.audio.playEffect(effect);
 	}
 	get disableLighting() {
 		if (this.settings.browser.graphicsQuality === GraphicsQuality.Low) {
@@ -2094,6 +2101,7 @@ export class PonyTownGame implements Game {
 			return;
 		}
 		if (this.builder) this.builder.syncSelection();
+		this.playEffect('rotate');
 	}
 	changePlaceEntity(reverse: boolean) {
 		const count = placeableEntities.length;

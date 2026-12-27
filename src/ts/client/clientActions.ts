@@ -2,7 +2,7 @@ import { NgZone } from '@angular/core';
 import { Method, SocketClient, Bin, getMethods } from 'ag-sockets/dist/browser';
 import {
 	MapInfo, WorldState, PartyMember, PartyFlags, Action, NotificationFlags, Pony, LeaveReason,
-	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap
+	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap, BuildSound
 } from '../common/interfaces';
 import { hasFlag, findById } from '../common/utils';
 import { isPony } from '../common/pony';
@@ -300,6 +300,14 @@ export class ClientActions implements SocketClient {
 				`  frame |     server     |     client     |    \n` +
 				`-----------------------------------------------\n` +
 				`${log}`);
+		}
+	}
+	@Method({ binary: [Bin.U8] })
+	buildSound(sound: BuildSound) {
+		switch (sound) {
+			case BuildSound.Place: return this.game.playEffect('place');
+			case BuildSound.Undo: return this.game.playEffect('undo');
+			case BuildSound.Rotate: return this.game.playEffect('rotate');
 		}
 	}
 }
