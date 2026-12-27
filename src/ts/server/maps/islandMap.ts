@@ -7,14 +7,14 @@ import { World, goToMap } from '../world';
 import {
 	addSpawnPointIndicators, generateTileIndicesAndColliders, removePonies, worldForTemplates, createBunny
 } from '../mapUtils';
-import { serverMapInstanceFromTemplate, createServerMap, copyMapTiles, deserializeMap } from '../serverMap';
-import { TileType, MapType, Season } from '../../common/interfaces';
+import { lockTiles, createServerMap, copyMapTiles, deserializeMap } from '../serverMap';
+import { TileType, MapType, Season, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import { createAddLight, createSignWithText, createWoodenFenceMaker, createBoxOfLanterns } from '../controllerUtils';
 import { setEntityName } from '../entityUtils';
 import { holdItem, useToyStash } from '../playerUtils';
 import { tileWidth, tileHeight } from '../../common/constants';
-import { TorchController, UpdateController } from '../controllers';
+import { TorchController, UpdateController, WallController } from '../controllers';
 import { resetRegionUpdates } from '../serverRegion';
 import { point } from '../../common/utils';
 
@@ -27,11 +27,15 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 		islandMapTemplate = createIslandMap(worldForTemplates, false, true);
 	}
 
-	const map = (instanced && islandMapTemplate) ?
-		serverMapInstanceFromTemplate(islandMapTemplate) :
-		createServerMap('island', MapType.Island, 7, 7, TileType.Water, instanced ? MapUsage.Party : MapUsage.Public);
-
-	map.usage = instanced ? MapUsage.Party : MapUsage.Public;
+	// Editable instances need their own colliders, locks and tile indices.
+	const map = createServerMap('island', MapType.Island, 7, 7, TileType.Water, instanced ? MapUsage.Party : MapUsage.Public);
+	if (instanced) {
+		map.flags |= MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls;
+		map.editableEntityLimit = 600;
+		map.editableArea = rect(10, 10, 29, 26);
+		lockTiles(map, 24, 17, 9, 10); // House entrance and return spawn.
+		map.controllers.push(new WallController(world, map, entities.woodenWalls));
+	}
 	map.spawnArea = rect(43.4, 20, 3.3, 2.5);
 	map.spawns.set('house', rect(27, 24, 2, 2));
 

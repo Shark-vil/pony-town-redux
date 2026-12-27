@@ -131,6 +131,7 @@ const accountSchema = new Schema({
 	state: Object,
 	alert: Object,
 	savedMap: String,
+	savedIsland: String,
 }, { timestamps: true });
 
 accountSchema.virtual('auths', {

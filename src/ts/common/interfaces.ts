@@ -1155,6 +1155,10 @@ export const enum Action {
 	Excite,
 	ModalState,
 	Dance1,
+	SwitchToBroom,
+	SwitchToSaw,
+	UndoBuild,
+	RedoBuild,
 }
 
 export const enum InfoFlags {

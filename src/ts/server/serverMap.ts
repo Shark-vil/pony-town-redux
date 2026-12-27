@@ -1,5 +1,5 @@
 import { writeFileAsync, readFileAsync, writeFileSync } from 'fs';
-import { fromByteArray } from 'base64-js';
+import { fromByteArray, toByteArray } from 'base64-js';
 import {
 	TileType, MapInfo, MapState, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
 } from '../common/interfaces';
@@ -10,7 +10,7 @@ import { getEntityTypeName, getEntityType, createAnEntity } from '../common/enti
 import { deserializeTiles } from '../common/compress';
 import { rect } from '../common/rect';
 import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion, cloneServerRegion } from './serverRegion';
-import { ServerEntity, ServerRegion, ServerMap, MapUsage } from './serverInterfaces';
+import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serverInterfaces';
 import { getTileColor } from '../common/colors';
 import { World } from './world';
 import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
@@ -107,6 +107,10 @@ export function copyMapTiles(target: ServerMap, source: ServerMap) {
 		tgtRegion.encodedTiles = srcRegion.encodedTiles;
 		tgtRegion.colliderDirty = true;
 	}
+}
+
+export function ownsMapInstance(map: ServerMap, client: IClient) {
+	return map.usage === MapUsage.Party && map.instance === (client.party ? client.party.id : client.accountId);
 }
 
 export function getMapInfo(map: ServerMap): MapInfo {
@@ -279,7 +283,28 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, lines.join('\n'), 'utf8');
 }
 
+// Validate both encoded layers before replacing any live furniture.
+export function parseSavedMap(map: ServerMap, saved: string): MapData | undefined {
+	try {
+		const data: MapData = JSON.parse(saved);
+		if (data.width !== map.width || data.height !== map.height ||
+			!Array.isArray(data.entities) || data.entities.length > map.editableEntityLimit ||
+			!data.tiles || deserializeTiles(data.tiles).length !== map.width * map.height ||
+			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
+			return;
+
+		for (const { x, y, type } of data.entities) {
+			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
+				!getEntityType(type)) return;
+		}
+		return data;
+	} catch {
+		return undefined;
+	}
+}
+
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
+	map.buildHistory = undefined;
 	if (data.tiles) {
 		deserializeMap(map, data, loadOptions);
 	}

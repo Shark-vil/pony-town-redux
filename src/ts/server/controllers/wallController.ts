@@ -18,6 +18,7 @@ const createSetAt = (width: number, height: number) => <T>(items: T[], x: number
 
 export class WallController implements Controller {
 	top = 0;
+	count = 0;
 	isTall = (_x: number, _y: number) => false;
 	lockOuterWalls = false;
 	private lockedTiles = new Set<string>();
@@ -65,6 +66,8 @@ export class WallController implements Controller {
 			}
 		};
 
+		this.hasWall = (x, y, type) => !!getAt(type === TileType.WallH ? hWalls : vWalls, x, y);
+
 		this.toggleWall = (x, y, type) => {
 			if (x < 0 || y < 0 || x >= width || y >= height)
 				return;
@@ -103,6 +106,7 @@ export class WallController implements Controller {
 				}
 			}
 
+			this.count += entity ? -1 : 1;
 			updateCorner(x, y);
 			updateCorner(x + 1, y);
 			updateCorner(x, y + 1);
@@ -112,6 +116,7 @@ export class WallController implements Controller {
 	}
 	update() {
 	}
+	hasWall: (x: number, y: number, type: TileType) => boolean;
 	toggleWall?: (x: number, y: number, type: TileType) => void;
 	lockWall(x: number, y: number, type: TileType.WallH | TileType.WallV) {
 		this.lockedTiles.add(`${x},${y}:${type}`);

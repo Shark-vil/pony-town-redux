@@ -2339,10 +2339,12 @@ export const stashEntities = [
 	rose, cookie, cookiePony, letter, rope,
 ];
 
-export const placeableEntities: { type: number; name: string; variant?: string; }[] = [
-	{ type: cushion1.type, name: 'Cushion (red)' },
-	{ type: cushion2.type, name: 'Cushion (blue)' },
-	{ type: cushion3.type, name: 'Cushion (green)' },
+interface PlaceableEntity { type: number; name: string; variant?: string; }
+
+export const placeableEntities: PlaceableEntity[] = [
+	{ type: cushion1.type, name: 'Cushion (red)', variant: 'cushion' },
+	{ type: cushion2.type, name: 'Cushion (blue)', variant: 'cushion' },
+	{ type: cushion3.type, name: 'Cushion (green)', variant: 'cushion' },
 	{ type: barrel.type, name: 'Barrel' },
 	{ type: box.type, name: 'Box' },
 	{ type: boxLanterns.type, name: 'Box of lanterns' },
@@ -2365,7 +2367,10 @@ export const placeableEntities: { type: number; name: string; variant?: string; 
 	{ type: window1.type, name: 'Window' },
 	{ type: bookshelf.type, name: 'Bookshelf' },
 	{ type: rock.type, name: 'Rock' },
-	// Append new registrations after the original entities to preserve network IDs.
+];
+
+// Append new registrations after the original entities to preserve network IDs.
+export const lindenFurniture: PlaceableEntity[] = [
 	{ type: doodad(n('linden-chair-rose'), sprites.linden_chair_rose, 17, 37, 0, mixColliderRect(-15, -12, 31, 12)).type,
 		name: 'Armchair (rose)', variant: 'chair' },
 	{ type: doodad(n('linden-chair-lagoon'), sprites.linden_chair_lagoon, 17, 37, 0, mixColliderRect(-15, -12, 31, 12)).type,
@@ -2399,6 +2404,8 @@ export const placeableEntities: { type: number; name: string; variant?: string; 
 	{ type: doodad(n('linden-tea'), sprites.linden_tea, 14, 15).type,
 		name: 'Tea tray' },
 ];
+
+placeableEntities.push(...lindenFurniture);
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,

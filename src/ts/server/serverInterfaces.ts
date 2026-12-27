@@ -130,6 +130,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editableEntityLimit: number;
 	editableArea?: Rect;
 	editingLocked: boolean;
+	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
 export interface IClient extends ClientActions, ClientExtensions {

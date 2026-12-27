@@ -410,6 +410,7 @@ export interface AccountBase<ID> extends TimestampsBase, BannedMuted {
 	state?: AccountState;
 	alert?: AccountAlert;
 	savedMap?: string;
+	savedIsland?: string;
 }
 
 export interface AuthBase<ID> extends TimestampsBase {

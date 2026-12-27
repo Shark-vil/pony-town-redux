@@ -18,7 +18,7 @@ import { World, findClientByAccountId, findAllOnlineFriends } from './world';
 import { HidingService } from './services/hiding';
 import {
 	createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
-	updateEntityPlayerState, holdToy, getCollectedToysList
+	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem
 } from './playerUtils';
 import { allEntities } from './api/account';
 import { CounterService } from './services/counter';
@@ -31,7 +31,8 @@ import { findFriends, updateAccount } from './db';
 import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
-import { findEntities } from './serverMap';
+import { WallController } from './controllers/wallController';
+import { findEntities, isTileLocked, ownsMapInstance } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -244,6 +245,23 @@ export class ServerActions implements IServerActions, SocketServer {
 		this.updateLastAction();
 
 		switch (action) {
+			case Action.SwitchToBroom:
+			case Action.SwitchToSaw:
+				if (!this.client.isSwitchingMap && hasFlag(this.map.flags, MapFlags.EditableEntities))
+					holdItem(this.pony, action === Action.SwitchToSaw ? entities.saw.type : entities.broom.type);
+				break;
+			case Action.UndoBuild:
+			case Action.RedoBuild: {
+				const history = this.map.buildHistory;
+				if (!history || history.owner !== this.client.accountId || this.isHouseLocked()) return;
+
+				if (action === Action.UndoBuild && history.cursor > 0) {
+					history.edits[--history.cursor](false);
+				} else if (action === Action.RedoBuild && history.cursor < history.edits.length) {
+					history.edits[history.cursor++](true);
+				}
+				break;
+			}
 			case Action.KeepAlive:
 				break;
 			case Action.UnhideAllHiddenPlayers:
@@ -333,17 +351,11 @@ export class ServerActions implements IServerActions, SocketServer {
 			case Action.RemoveEntity: {
 				validateNumber(param, 'param');
 				this.updateLastAction();
-				const entity = this.world.getEntityById(param | 0);
-
-				if (
-					entity && hasFlag(entity.state, EntityState.Editable) && this.pony.options!.hold === entities.broom.type &&
-					this.map.regions.some(r => includes(r.entities, entity))
-				) {
-					if (this.isHouseLocked()) {
-						saySystem(this.client, `House is locked`);
-					} else {
-						this.world.removeEntity(entity, this.map);
-					}
+				const { world, map } = this;
+				const entity = this.editableEntity(param);
+				if (entity && this.pony.options!.hold === entities.broom.type && !this.isHouseLocked()) {
+					world.removeEntity(entity, map);
+					this.recordBuild(forward => forward ? world.removeEntity(entity, map) : world.addEntity(entity, map));
 				}
 
 				break;
@@ -358,21 +370,30 @@ export class ServerActions implements IServerActions, SocketServer {
 
 				this.updateLastAction();
 
-				const { x, y, type } = param as { x: number; y: number; type: number; };
+				const { x, y, type, moveId } = param;
+				const { world, map } = this;
+				const source = this.editableEntity(moveId);
+				const item = entities.placeableEntities.find(item => item.type === type);
 				const area = this.map.editableArea;
 
 				if (
 					this.client.isSwitchingMap || this.pony.options!.hold !== entities.hammer.type ||
 					!Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, this.map) ||
-					(area && (x < area.x || y < area.y || x > area.x + area.w || y > area.y + area.h)) ||
-					!entities.placeableEntities.some(x => x.type === type) ||
+					(area && (x < area.x || y < area.y || x >= area.x + area.w || y >= area.y + area.h)) ||
+					!item || isTileLocked(map, x, y) || (moveId !== undefined && !source) ||
 					!hasFlag(this.map.flags, MapFlags.EditableEntities)
 				) {
 					return saySystem(this.client, `Cannot place object`);
 				}
 
 				if (this.isHouseLocked()) {
-					return saySystem(this.client, `House is locked`);
+					return saySystem(this.client, 'Editing is locked');
+				}
+
+				if (source && source.type !== type) {
+					const original = entities.placeableEntities.find(item => item.type === source.type);
+					if (!original || !original.variant || original.variant !== item.variant || x !== source.x || y !== source.y)
+						return;
 				}
 
 				let totalEditableEntities = 0;
@@ -386,13 +407,20 @@ export class ServerActions implements IServerActions, SocketServer {
 					}
 				}
 
-				if (totalEditableEntities >= this.map.editableEntityLimit) {
+				if (!source && totalEditableEntities >= this.map.editableEntityLimit) {
 					return saySystem(this.client, `Object limit reached`);
 				}
 
 				const entity = createAnEntity(type, 0, x, y, {}, mockPaletteManager, this.world);
 				entity.state |= EntityState.Editable;
-				this.world.addEntity(entity, this.map);
+				const replace = (forward: boolean) => {
+					const remove = forward ? source : entity;
+					const add = forward ? entity : source;
+					if (remove) world.removeEntity(remove, map);
+					if (add) world.addEntity(add, map);
+				};
+				replace(true);
+				this.recordBuild(replace);
 				break;
 			}
 			case Action.DropToy: {
@@ -641,8 +669,29 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		this.moveFunc(this.client, Date.now(), a, b, c, d, e, this.getSettings());
 	}
+	private editableEntity(id: number) {
+		if (!Number.isInteger(id) || !hasFlag(this.map.flags, MapFlags.EditableEntities)) return;
+		const entity = this.world.getEntityById(id);
+		if (entity && hasFlag(entity.state, EntityState.Editable) && this.map.regions.some(r => includes(r.entities, entity)))
+			return entity;
+		return undefined;
+	}
+	private recordBuild(edit: (forward: boolean) => void) {
+		const owner = this.client.accountId;
+		// A different builder's edit invalidates dependencies on the previous layout.
+		if (!this.map.buildHistory || this.map.buildHistory.owner !== owner)
+			this.map.buildHistory = { owner, edits: [], cursor: 0 };
+
+		const history = this.map.buildHistory;
+		history.edits.length = history.cursor;
+		history.edits.push(edit);
+		if (history.edits.length > 50) history.edits.shift();
+		history.cursor = history.edits.length;
+	}
 	private isHouseLocked() {
-		return this.map.editingLocked && this.client.party && this.client.party.leader !== this.client;
+		return this.client.isSwitchingMap ||
+			((this.map.id === 'island' || this.map.id === 'house') && !ownsMapInstance(this.map, this.client)) ||
+			(this.map.editingLocked && this.client.party && this.client.party.leader !== this.client);
 	}
 	@Method({ rateLimit: debugRate || '3/s', serverRateLimit: debugRate || '7/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile(x: number, y: number, type: TileType) {
@@ -656,12 +705,20 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		const wallTile = type === TileType.WallH || type === TileType.WallV;
 
-		if (hasFlag(this.map.flags, MapFlags.EditableWalls) && wallTile) {
-			if (this.isHouseLocked()) {
-				saySystem(this.client, `House is locked`);
-			} else {
-				this.world.toggleWall(this.map, x, y, type);
-			}
+		const { world, map } = this;
+		const area = map.editableArea;
+		if (map.id === 'island' && (!area || x < area.x || y < area.y || x >= area.x + area.w ||
+			y >= area.y + area.h || isTileLocked(map, x, y) || this.isHouseLocked())) return;
+
+		if (hasFlag(map.flags, MapFlags.EditableWalls) && wallTile) {
+			if (this.isHouseLocked() || this.pony.options!.hold !== entities.saw.type) return;
+			const walls = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
+			if (!walls) return;
+			const before = walls.hasWall(x, y, type);
+			if (!before && walls.count >= 500) return saySystem(this.client, 'Wall limit reached');
+			world.toggleWall(map, x, y, type);
+			if (walls.hasWall(x, y, type) !== before)
+				this.recordBuild(() => world.toggleWall(map, x, y, type));
 		} else if (BETA && this.client.isMod && wallTile) {
 			this.world.toggleWall(this.map, x, y, type);
 		} else if (hasFlag(this.map.flags, MapFlags.EditableTiles) && this.pony.options!.hold === entities.shovel.type) {
@@ -671,7 +728,12 @@ export class ServerActions implements IServerActions, SocketServer {
 			if (this.isHouseLocked())
 				return saySystem(this.client, `House is locked`);
 
-			this.world.setTile(this.map, x, y, type);
+			const before = getTile(map, x, y);
+			world.setTile(map, x, y, type);
+			if (getTile(map, x, y) !== before)
+				this.recordBuild(forward => world.setTile(map, x, y, forward ? type : before));
+		} else if (map.id === 'island') {
+			return;
 		} else if (BETA && this.client.isMod && isValidModTile(type)) {
 			this.world.setTile(this.map, x, y, type);
 		} else if (isValidTile(type)) {

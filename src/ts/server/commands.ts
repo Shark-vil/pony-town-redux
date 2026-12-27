@@ -29,7 +29,7 @@ import { resetTiles } from './serverRegion';
 import { updateAccountState } from './accountUtils';
 import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
-	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap
+	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, ownsMapInstance, parseSavedMap
 } from './serverMap';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { PartyService } from './services/party';
@@ -146,8 +146,11 @@ function shouldNotBeCalled() {
 	throw new Error('Should not be called');
 }
 
-function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, onlyLeader: boolean) {
-	if (map.id !== 'house') {
+function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, onlyLeader: boolean, island = false) {
+	if (client.isSwitchingMap || !ownsMapInstance(map, client))
+		return false;
+
+	if (map.id !== 'house' && !(island && map.id === 'island')) {
 		saySystem(client, 'Can only be done inside the house');
 		return false;
 	}
@@ -456,8 +459,8 @@ export function createCommands(world: World): Command[] {
 		action(['dance1', 'dance-1', 'dance'], Action.Dance1, 'Actions'),
 
 		// house
-		command(['savehouse'], '/savehouse - saves current house setup', '', async ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, true, false))
+		command(['savehouse', 'savemap'], '/savemap - saves this house or island', '', async ({ }, client) => {
+			if (!isValidMapForEditing(client.map, client, true, false, true))
 				return;
 
 			client.lastMapLoadOrSave = Date.now();
@@ -465,28 +468,31 @@ export function createCommands(world: World): Command[] {
 			const savedMap = JSON.stringify(saveMap(client.map,
 				{ saveTiles: true, saveEntities: true, saveWalls: true, saveOnlyEditableEntities: true }));
 
-			DEVELOPMENT && console.log(savedMap);
-
-			client.account.savedMap = savedMap;
-			await Account.updateOne({ _id: client.accountId }, { savedMap }).exec();
+			const slot = client.map.id === 'island' ? 'savedIsland' : 'savedMap';
+			await Account.updateOne({ _id: client.accountId }, { [slot]: savedMap }).exec();
+			client.account[slot] = savedMap;
 
 			saySystem(client, 'Saved');
-			client.reporter.systemLog(`Saved house`);
+			client.reporter.systemLog(slot === 'savedIsland' ? 'Saved island' : 'Saved house');
 		}, false, 'House'),
-		command(['loadhouse'], '/loadhouse - loads saved house setup', '', ({ world }, client) => {
-			if (!isValidMapForEditing(client.map, client, true, true))
+		command(['loadhouse', 'loadmap'], '/loadmap - loads the saved house or island', '', ({ world }, client) => {
+			if (!isValidMapForEditing(client.map, client, true, true, true))
 				return;
 
-			if (!client.account.savedMap)
+			const saved = client.map.id === 'island' ? client.account.savedIsland : client.account.savedMap;
+			if (!saved)
 				return saySystem(client, 'No saved map state');
 
 			client.lastMapLoadOrSave = Date.now();
 
-			loadMap(world, client.map, JSON.parse(client.account.savedMap),
+			const data = parseSavedMap(client.map, saved);
+			if (!data) return saySystem(client, 'Invalid saved map');
+
+			loadMap(world, client.map, data,
 				{ loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 
 			saySystem(client, 'Loaded');
-			client.reporter.systemLog(`Loaded house`);
+			client.reporter.systemLog('Loaded ' + client.map.id);
 		}, false, 'House'),
 		command(['resethouse'], '/resethouse - resets house setup to original state', '', ({ }, client) => {
 			if (!isValidMapForEditing(client.map, client, true, true))
@@ -502,22 +508,22 @@ export function createCommands(world: World): Command[] {
 			saySystem(client, 'Reset');
 			client.reporter.systemLog(`Reset house`);
 		}, false, 'House'),
-		command(['lockhouse'], '/lockhouse - prevents other people from changing the house', '', ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, false, true))
+		command(['lockhouse', 'lockmap'], '/lockhouse - prevents other people from changing the house', '', ({ }, client) => {
+			if (!isValidMapForEditing(client.map, client, false, true, true))
 				return;
 
 			client.map.editingLocked = true;
 
-			saySystem(client, 'House locked');
+			saySystem(client, client.map.id === 'island' ? 'Island locked' : 'House locked');
 			client.reporter.systemLog(`House locked`);
 		}, false, 'House'),
-		command(['unlockhouse'], '/unlockhouse - enables editing by other people', '', ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, false, true))
+		command(['unlockhouse', 'unlockmap'], '/unlockhouse - enables editing by other people', '', ({ }, client) => {
+			if (!isValidMapForEditing(client.map, client, false, true, true))
 				return;
 
 			client.map.editingLocked = false;
 
-			saySystem(client, 'House unlocked');
+			saySystem(client, client.map.id === 'island' ? 'Island unlocked' : 'House unlocked');
 			client.reporter.systemLog(`House unlocked`);
 		}, false, 'House'),
 		command(['removetoolbox'], '/removetoolbox - removes toolbox from the house', '', ({ world }, client) => {
