@@ -2,6 +2,10 @@
 
 [Plan and status](../README.md#next-work-in-order) · [Interaction evidence](A10-island-interactions.md) · [PT inventory](A11-island-items.csv) · [Palettes](A11-palettes.csv) · [Local inventory](A11-local-items.csv) · [Independent review](island-independent-review.md)
 
+## Current catalog
+
+See the [follow-up comparison](island-builder-verification.md) for the 70 object cards, 12 floor materials and 23 wall or fence styles at `3ac445b`. The tables below record earlier comparisons.
+
 ## What a player can build
 
 The 2026-12-27 [PT visit](A10-island-interactions.md#setup-and-evidence) exposed 1,276 object cards, 12 floor materials and 23 wall or fence cards. At `c6a1077`, Redux exposed 41, seven and one respectively. The [first catalog update](#first-catalog-update) brings Objects to 53. All 41 local objects survived placement, save, rejoin, load and a second save. The ratio of card counts cannot measure feature parity. Several local colors have individual cards where PT groups a palette under one name.

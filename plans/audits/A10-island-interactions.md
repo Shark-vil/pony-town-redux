@@ -2,6 +2,10 @@
 
 [Plan and exit checks](../local-debug-and-island.md#a10-island-interaction-audit) · [Independent source review](island-independent-review.md) · [Prior checks](A09-island-builder.md)
 
+## Follow-up
+
+The [builder verification](island-builder-verification.md) covers the updated menu, map slots, materials and private map controls. The matrix below records the original visit.
+
 ## Setup and evidence
 
 On 2026-12-27, compare the signed-in island editor on [Pony Town](https://pony.town/) with the local Test server in Chrome. The version recorded [earlier that day](A09-island-builder.md) was 0.131.1-alpha. The editor itself did not identify a build. Redux started at `c172cb5` and ran the code through `697178a`. Desktop input used a keyboard and pointer. The PT capture measured 1910 × 846 pixels. Browser zoom and world zoom were not measured separately.
