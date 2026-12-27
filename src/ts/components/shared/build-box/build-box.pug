@@ -99,7 +99,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 			button(type="button" [disabled]="!managesMap" (click)="command('resetmap', 'Restore starting floors, furniture, walls and lighting? Undo history will be cleared.')")
 				fa-icon([icon]="icons.faUndo")
 				| Reset map
-			button(type="button" [disabled]="!managesMap" (click)="command('clearmap', 'Remove all placed objects and interior walls? Floors and saves will stay. Undo history will be cleared.')")
+			button(type="button" [disabled]="!managesMap" (click)="command('clearmap', 'Remove all editable objects and interior walls? Floors and saves will stay. Undo history will be cleared.')")
 				fa-icon([icon]="icons.faEraser")
 				| Clear map
 			label
@@ -152,7 +152,7 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 		.choices(*ngIf="card.wall === undefined && has(card, 'season') && (!option || option === 'season')")
 			button(type="button" *ngFor="let season of card.items[0]?.autumn ? plantSeasons : objectSeasons" [attr.aria-pressed]="season === card.season"
 				(click)="card.season = season; choose(card)") {{seasonName(season)}}
-	.saved(*ngIf="slotMap === game.map" role="dialog" aria-label="Saved Maps")
+	.saved(*ngIf="slotMap === game.map" role="dialog" aria-modal="true" aria-label="Saved Maps" [focusTrap]="true")
 		header
 			b Saved Maps
 			button(type="button" title="Close saved maps" (click)="toggle()")
@@ -166,13 +166,17 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 				button.slot(type="button" *ngFor="let tier of slotLevels.slice(slotNames.length); let i = index" disabled)
 					| {{i + slotNames.length + 1}}. Supporter tier {{tier}}
 		input(type="text" placeholder="Map name" aria-label="Map name" maxlength="40" [disabled]="slotBusy || slotIndex < 0"
-			[value]="slotName" (input)="slotName = $event.target.value" (keydown)="$event.stopPropagation()" (keydown.escape)="toggle()")
+			[value]="slotName" (input)="slotName = $event.target.value" (keydown)="$event.stopPropagation()" (keydown.escape)="dismissMaps()")
 		.choices
-			button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
-			button(type="button" (click)="manage('save')" [disabled]="slotBusy || slotIndex < 0 || !slotName.trim()") Save
-			button(type="button" (click)="manage('load')" [disabled]="!managesMap || slotBusy || !slotNames[slotIndex]") Load
-			button(type="button" (click)="newSlot()" [disabled]="slotBusy || !slotNames.includes('')") New
-			button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
-			button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
+			ng-container(*ngIf="!confirmNewIsland")
+				button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
+				button(type="button" (click)="manage('save')" [disabled]="slotBusy || slotIndex < 0 || !slotName.trim()") Save
+				button(type="button" (click)="manage('load')" [disabled]="!managesMap || slotBusy || !slotNames[slotIndex]") Load
+				button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
+				button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
+				button(type="button" *ngIf="onIsland && managesMap" (click)="confirmNewIsland = true" [disabled]="slotBusy") New island
+			ng-container(*ngIf="confirmNewIsland")
+				button(type="button" (click)="confirmNewIsland = false") Cancel
+				button(type="button" (click)="newIsland()") Create empty island
 			button(type="button" (click)="toggle()") Close
-		p(role="status") {{slotBusy ? 'Working…' : slotMessage || 'Select a slot or choose New. Only the party leader can load a shared layout.'}}
+		p(role="status") {{confirmNewIsland ? 'Replace the current island with an empty layout? Save first to keep your current layout.' : slotBusy ? 'Working…' : slotMessage || 'Select a slot to save or load a layout. Only the party leader can replace a shared layout.'}}

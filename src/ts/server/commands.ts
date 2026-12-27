@@ -504,13 +504,15 @@ export function createCommands(world: World): Command[] {
 			saySystem(client, 'Reset');
 			client.reporter.systemLog('Reset ' + client.map.id);
 		}, false, 'House'),
-		command(['clearmap'], '/clearmap - clear furniture and interior walls', '', ({ }, client) => {
+		command(['clearmap'], '/clearmap - clear objects and interior walls', '', ({ }, client) => {
 			if (!isValidMapForEditing(client.map, client, true, true, true)) return;
 			const map = client.map;
 			client.lastMapLoadOrSave = Date.now();
 			world.removeWalls(map);
-			loadMap(world, map, { width: map.width, height: map.height, environment: map.state.environment },
-				{ loadEntitiesAsEditable: true });
+			loadMap(world, map, {
+				width: map.width, height: map.height, environment: map.state.environment,
+				removedIslandScenery: map.islandScenery && [...map.islandScenery.groups.keys()],
+			}, { loadEntitiesAsEditable: true });
 			saySystem(client, 'Cleared');
 			client.reporter.systemLog('Cleared ' + map.id);
 		}, false, 'House'),

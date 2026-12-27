@@ -4,6 +4,7 @@ import { Account, findAccount, MapSlots } from './db';
 import { loadMap, isMapGuest, ownsMapInstance, parseSavedMap, saveMap } from './serverMap';
 import { IClient } from './serverInterfaces';
 import { World } from './world';
+import { defaultIslandSave } from './maps/islandMap';
 
 const changed = { message: 'Map saves changed. Reopen Manage maps.' };
 
@@ -15,6 +16,14 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 		return { message: 'Open a private house or island.' };
 
 	const { action, name } = request;
+	if (action === 'new') {
+		if (!map.islandScenery || !defaultIslandSave) return { message: 'Open a private island.' };
+		if (isMapGuest(client)) return { message: 'Only the leader can create a new party island layout.' };
+		loadMap(world, map, {
+			...defaultIslandSave, entities: [], removedIslandScenery: [...map.islandScenery.groups.keys()],
+		}, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+		return { message: 'New island ready. Select an empty slot and choose Save to keep it.' };
+	}
 	let { index } = request;
 	const key = map.id === 'house' ? 'houseSlots' : 'islandSlots';
 	const account = await findAccount(accountId, key);

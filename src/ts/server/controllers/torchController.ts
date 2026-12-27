@@ -27,7 +27,7 @@ export class TorchController implements Controller {
 	}
 	sparseUpdate() {
 		timingStart('TorchController.sparseUpdate()');
-		updateLights(this.lights, isNight(mapTime(this.world.time, this.map.state.environment)));
+		updateLights(this.lights.filter(e => this.world.getEntityById(e.id) === e), isNight(mapTime(this.world.time, this.map.state.environment)));
 		timingEnd();
 	}
 }

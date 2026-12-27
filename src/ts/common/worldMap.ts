@@ -93,7 +93,8 @@ function pick(entity: Entity, point: Point, pickHidden: boolean, pickEditable: b
 		(entity.type !== PONY_TYPE && ((entity.state & EntityState.Editable) !== 0)) :
 		((entity.flags & EntityFlags.Interactive) !== 0);
 
-	return editableOrInteractive && (!isHidden(entity) || pickHidden) && pickAny(entity, point);
+	const bounds = pickEditable ? entity.bounds || entity.interactBounds : entity.interactBounds || entity.bounds;
+	return editableOrInteractive && (!isHidden(entity) || pickHidden) && !!bounds && contains(entity.x, entity.y, bounds, point);
 }
 
 function pickEntity(

@@ -36,6 +36,7 @@ export interface MapData {
 	walls?: string;
 	wallStyles?: WallStyles;
 	environment?: MapEnvironment;
+	removedIslandScenery?: string[];
 }
 
 export interface MapLoadOptions {
@@ -176,27 +177,6 @@ export function isTileLocked(map: ServerMap, x: number, y: number) {
 	return map.lockedTiles.has(index);
 }
 
-// Beams extend from different anchors when rotated. Check every tile the collider touches.
-export function fitsBuildingArea(map: ServerMap, entity: ServerEntity) {
-	const area = map.editableArea;
-	const bounds = entity.collidersBounds;
-	if (!area || !bounds) return false;
-	const left = Math.floor(entity.x * tileWidth) + bounds.x;
-	const top = Math.floor(entity.y * tileHeight) + bounds.y;
-	const right = left + bounds.w;
-	const bottom = top + bounds.h;
-	if (left < area.x * tileWidth || top < area.y * tileHeight ||
-		right > Math.min(map.width, area.x + area.w) * tileWidth ||
-		bottom > Math.min(map.height, area.y + area.h) * tileHeight) return false;
-
-	for (let y = Math.floor(top / tileHeight); y < bottom / tileHeight; y++) {
-		for (let x = Math.floor(left / tileWidth); x < right / tileWidth; x++) {
-			if (isTileLocked(map, x, y)) return false;
-		}
-	}
-	return true;
-}
-
 export function serializeTiles(map: ServerMap) {
 	const tilesData: number[] = [];
 	const data: number[] = [];
@@ -248,11 +228,13 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 
 	if (saveOptions.saveEntities) {
 		data.entities = [];
+		if (saveOptions.saveOnlyEditableEntities && map.islandScenery)
+			data.removedIslandScenery = [...map.islandScenery.removed];
 
 		for (const region of map.regions) {
 			for (const entity of region.entities) {
 				if (!hasFlag(entity.serverFlags, ServerFlags.DoNotSave) && !hasFlag(entity.flags, EntityFlags.Debug)) {
-					if (saveOptions.saveOnlyEditableEntities && !hasFlag(entity.state, EntityState.Editable))
+					if (saveOptions.saveOnlyEditableEntities && (!hasFlag(entity.state, EntityState.Editable) || entity.islandSceneryKey))
 						continue;
 
 					const options = entity.options && Object.keys(entity.options).length > 0 ? entity.options : undefined;
@@ -332,6 +314,9 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 			!data.tiles || data.tiles.length > 4 * map.width * map.height ||
 			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
 			return;
+		const removed = data.removedIslandScenery;
+		if (removed !== undefined && (!map.islandScenery || !Array.isArray(removed) ||
+			removed.length > map.islandScenery.groups.size || removed.some(key => !map.islandScenery!.groups.has(key)))) return;
 
 		const size = (map.width + 1) * (map.height + 1);
 		const tiles = deserializeTiles(data.tiles);
@@ -375,6 +360,21 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 	}
 }
 
+export function refreshIslandScenery(world: World, map: ServerMap) {
+	const scenery = map.islandScenery;
+	if (!scenery) return;
+	const season = map.state.environment && map.state.environment.season || world.season;
+	for (const [key, group] of scenery.groups) {
+		const visible = !scenery.removed.has(key) && (!group.season || group.season === season ||
+			(group.season === Season.Summer && season === Season.Spring));
+		for (const entity of group.entities) {
+			const present = world.getEntityById(entity.id) === entity;
+			if (visible && !present) world.addEntity(entity, map);
+			if (!visible && present) world.removeEntity(entity, map);
+		}
+	}
+}
+
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
 	map.buildHistory = undefined;
 	if (data.tiles) {
@@ -389,7 +389,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 
 		for (const region of map.regions) {
 			for (const entity of region.entities) {
-				if (hasFlag(entity.state, EntityState.Editable)) {
+				if (hasFlag(entity.state, EntityState.Editable) && !entity.islandSceneryKey) {
 					entitiesToRemove.push(entity);
 				}
 			}
@@ -426,6 +426,10 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	}
 	if (loadOptions.loadEntitiesAsEditable && (map.state.environment || data.environment))
 		updateMapState(map, { environment: data.environment });
+	if (loadOptions.loadEntitiesAsEditable && map.islandScenery) {
+		map.islandScenery.removed = new Set(data.removedIslandScenery);
+		refreshIslandScenery(world, map);
+	}
 	refreshBuilding(map);
 }
 
@@ -573,7 +577,8 @@ export function refreshBuilding(map: ServerMap) {
 	let objects = 0;
 	for (const region of map.regions) {
 		for (const entity of region.entities) {
-			if (hasFlag(entity.state, EntityState.Editable)) objects++;
+			if (hasFlag(entity.state, EntityState.Editable) && (!entity.islandSceneryKey ||
+				map.islandScenery!.groups.get(entity.islandSceneryKey)!.entities[0] === entity)) objects++;
 		}
 	}
 	const controller = map.controllers.find(c => c instanceof WallController) as WallController | undefined;

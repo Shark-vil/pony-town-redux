@@ -2,6 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
 import { MapSlotRequest, TileType } from '../../common/interfaces';
+import { triggerBoat } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
 import { manageMapSlot } from '../../server/mapSlots';
@@ -38,6 +39,37 @@ describe('Named map saves', () => {
 		})) as any);
 	});
 	afterEach(() => sandbox.restore());
+
+	it('creates a clean live island without a free slot and restores saved scenery on load', async () => {
+		const { map } = client;
+		const tile = () => getTile(map, 33, 22);
+		const original = tile();
+		const startingObjects = map.state.building!.objects;
+		const boat = map.regions.reduce((entities, region) => entities.concat(region.entities), [] as typeof map.regions[0]['entities'])
+			.find(entity => entity.type === triggerBoat.type)!;
+		expect(boat.interact).to.exist;
+		world.setTile(map, 33, 22, TileType.Ice);
+		world.toggleWall(map, 33, 22, TileType.WallH);
+		await run('save');
+		await run('clone', 0, 'B', 1);
+		await run('clone', 0, 'C', 2);
+		const saves = JSON.stringify(account);
+
+		client.party = other.party = { id: client.accountId, leader: client } as any;
+		other.map = map;
+		expect((await run('new', 0, '', 0, other)).message).contain('leader');
+		expect(tile()).equal(TileType.Ice);
+		expect((await run('new')).message).contain('New island ready');
+		expect(map.state.building).include({ objects: 0, walls: 0 });
+		expect(world.getEntityById(boat.id)).equal(boat);
+		expect(tile()).equal(original);
+		expect(JSON.stringify(account)).equal(saves);
+
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 0, '', 3)).message).equal('Loaded.');
+		expect(tile()).equal(TileType.Ice);
+		expect(map.state.building).include({ objects: startingObjects, walls: 1 });
+	});
 
 	it('lets a guest restore a personal island while the shared island stays locked', async () => {
 		client.party = { id: 'group', leader: other } as any;

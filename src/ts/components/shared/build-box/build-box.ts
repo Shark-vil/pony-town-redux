@@ -7,7 +7,7 @@ import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
 import {
-	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap,
+	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
 	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
 } from '../../../common/interfaces';
 import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch } from '../../../common/buildMaterials';
@@ -166,6 +166,7 @@ export class BuildBox implements OnDestroy {
 	pickerBottom?: number;
 	pickerMaxHeight?: number;
 	slotMap?: WorldMap;
+	confirmNewIsland = false;
 	slotNames: string[] = [];
 	readonly slotLevels = Array.from({ length: mapSlotCounts[4] }, (_, index) => mapSlotCounts.findIndex(n => index < n));
 	slotIndex = -1;
@@ -179,6 +180,7 @@ export class BuildBox implements OnDestroy {
 		window.addEventListener('mouseup', this.mouseup, true);
 	}
 	get managesMap() { return this.game.map.useOwnMap || !this.game.party || isPartyLeader(this.game); }
+	get onIsland() { return this.game.map.type === MapType.Island; }
 	switchMap() {
 		this.putAway();
 		this.game.send(server => server.actionParam(Action.UseOwnMap, !this.game.map.useOwnMap));
@@ -333,6 +335,7 @@ export class BuildBox implements OnDestroy {
 	toggle() {
 		this.open = !this.open;
 		this.slotMap = undefined;
+		this.confirmNewIsland = false;
 		this.popup = undefined;
 		if (!this.open) this.filter('');
 	}
@@ -366,9 +369,14 @@ export class BuildBox implements OnDestroy {
 		this.show('Settings');
 		this.manage('list');
 	}
-	newSlot() {
-		const index = this.slotNames.indexOf('');
-		if (index >= 0) this.selectSlot(index);
+	newIsland() {
+		if (!this.managesMap || !this.onIsland || !this.confirmNewIsland) return;
+		this.confirmNewIsland = false;
+		this.manage('new');
+	}
+	dismissMaps() {
+		if (this.confirmNewIsland) this.confirmNewIsland = false;
+		else this.toggle();
 	}
 	history(redo: boolean) {
 		this.popup = undefined;
@@ -390,6 +398,7 @@ export class BuildBox implements OnDestroy {
 		if (!this.game.canBuild || this.slotBusy) return;
 		if (action === 'list') {
 			this.putAway();
+			this.confirmNewIsland = false;
 			this.slotMap = map;
 			this.slotNames = [];
 			this.selectSlot(-1);
@@ -441,7 +450,7 @@ export class BuildBox implements OnDestroy {
 	}
 	@HostListener('mousedown', ['$event'])
 	keepFocus(event: MouseEvent) {
-		if ((event.target as HTMLElement).closest('button')) {
+		if (!this.slotMap && (event.target as HTMLElement).closest('button')) {
 			if (this.search) this.search.nativeElement.blur();
 			event.preventDefault();
 		}
@@ -449,13 +458,13 @@ export class BuildBox implements OnDestroy {
 	@HostListener('document:keydown', ['$event'])
 	keydown(event: KeyboardEvent) {
 		if (!this.game.canBuild || this.game.editingActions || !isGameShortcut(event)) return;
-		if (this.slotMap && event.key !== 'Escape' && event.key !== 'Tab') return;
+		if (this.slotMap && event.key !== 'Escape') return;
 
 		if (event.key === 'Tab') {
 			if (!event.repeat) this.toggle();
 		} else if ((this.open || this.tool) && event.key === 'Escape') {
 			if (this.popup) this.popup = undefined;
-			else if (this.slotMap) this.toggle();
+			else if (this.slotMap) this.dismissMaps();
 			else {
 				if (this.open) this.toggle();
 				this.putAway();

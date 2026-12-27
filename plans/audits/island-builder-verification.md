@@ -70,3 +70,11 @@ The independent reviewer found that a malformed entity name could interrupt a lo
 The follow-up review flagged missed clicks after releasing the mouse over a panel, a shared action limit for painting, outdated tool selection, incorrect previews at the house boundary and missing pillow search results. The client now captures the release before panels process it. The server checks the new tool and area requests separately. The reviewer checked the final release handler, touch instructions and Cushion search in `203e6a6` by reading the code.
 
 The review cleared the changes for testing. Full parity remains unverified. Many PT families have no local counterpart. Category membership and ordering, artwork, color values, dimensions, individual interactions and the precise behavior of PT editing tools still need comparison. Use the recorded item IDs to check one family at a time. A menu label alone cannot establish an equivalent item.
+
+## Private island placement and empty layouts
+
+On baseline `9c7101c`, furniture colliders covered the seat or mattress. The island also reserved 90 tiles around the house for the entrance, and the broom could only target objects placed by players. In the old Saved Maps dialog, clicking New selected the first empty slot and filled in its name.
+
+On an isolated loopback server, place a Cushioned seat immediately east of the house. Use the broom on the house roof and undo the removal. Place a bed, walk onto it from the front and keep walking toward the headboard. The pony stops on the mattress. Save the layout in an empty slot, choose New island, press Escape and reopen the confirmation. Confirm Create empty island. The counters show 0 objects and 0 walls, and the pier and boat are still available. Load the named slot to restore the house and furniture.
+
+The [building tests](../../src/ts/tests/server/building.spec.ts) check the rotated collision and placement footprints, undo and redo for grouped scenery, and loading an island saved before scenery deletions were recorded. The [slot tests](../../src/ts/tests/server/mapSlots.spec.ts) verify that a leader can create an empty island with all slots occupied and that a guest cannot replace the shared layout. Island saves store removed scenery by its authored anchor and type family. Saves without that field use all starting scenery.

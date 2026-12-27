@@ -1,6 +1,34 @@
 import { getTileColor } from './colors';
-import { Season, TileType, WallStyle } from './interfaces';
+import { Entity, Rect, Season, TileType, WallStyle } from './interfaces';
 import { colorFromHSVA, lerpColors } from './color';
+import { tileHeight, tileWidth } from './constants';
+
+export function fitsBuildingArea(
+	map: { width: number; height: number; editableArea?: Rect; lockedTiles?: Set<number>; }, entity: Entity
+) {
+	const { editableArea: area, width, height, lockedTiles } = map;
+	const { x, y } = entity;
+	if (!area || x < area.x || y < area.y || x >= Math.min(width, area.x + area.w) || y >= Math.min(height, area.y + area.h) ||
+		(lockedTiles && lockedTiles.has(Math.floor(x) + Math.floor(y) * width))) return false;
+	const bounds = entity.placementBounds || entity.collidersBounds;
+	if (!bounds) return true;
+
+	const left = Math.floor(x * tileWidth) + bounds.x;
+	const top = Math.floor(y * tileHeight) + bounds.y;
+	const right = left + bounds.w;
+	const bottom = top + bounds.h;
+	if (left < area.x * tileWidth || top < area.y * tileHeight ||
+		right > Math.min(width, area.x + area.w) * tileWidth ||
+		bottom > Math.min(height, area.y + area.h) * tileHeight) return false;
+	if (lockedTiles) {
+		for (let row = Math.floor(top / tileHeight); row < bottom / tileHeight; row++) {
+			for (let col = Math.floor(left / tileWidth); col < right / tileWidth; col++) {
+				if (lockedTiles.has(col + row * width)) return false;
+			}
+		}
+	}
+	return true;
+}
 
 export interface Swatch { name: string; color: number; }
 const swatches = (names: string, colors: number[]) => names.split('|').map((name, i) => ({ name, color: colors[i] }));

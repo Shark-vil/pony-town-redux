@@ -32,14 +32,14 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, fitsBuildingArea, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
+import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
-import { validFinish, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
+import { fitsBuildingArea, validFinish, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
 import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { manageMapSlot } from './mapSlots';
@@ -396,8 +396,15 @@ export class ServerActions implements IServerActions, SocketServer {
 				const { world, map } = this;
 				const entity = this.editableEntity(param);
 				if (entity && this.pony.options!.hold === entities.broom.type && !this.isHouseLocked()) {
-					world.removeEntity(entity, map);
-					this.recordBuild(forward => forward ? world.removeEntity(entity, map) : world.addEntity(entity, map));
+					const key = entity.islandSceneryKey;
+					const scenery = map.islandScenery;
+					const remove = key && scenery ? (forward: boolean) => {
+						if (forward) scenery.removed.add(key);
+						else scenery.removed.delete(key);
+						refreshIslandScenery(world, map);
+					} : (forward: boolean) => forward ? world.removeEntity(entity, map) : world.addEntity(entity, map);
+					remove(true);
+					this.recordBuild(remove);
 				}
 
 				break;
@@ -416,13 +423,11 @@ export class ServerActions implements IServerActions, SocketServer {
 				const { world, map } = this;
 				const source = this.editableEntity(moveId);
 				const item = entities.placeableEntities.find(item => item.type === type);
-				const area = this.map.editableArea;
 
 				if (
 					this.client.isSwitchingMap || this.pony.options!.hold !== entities.hammer.type ||
 					!Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, this.map) ||
-					(area && (x < area.x || y < area.y || x >= area.x + area.w || y >= area.y + area.h)) ||
-					!item || isTileLocked(map, x, y) || (moveId !== undefined && !source) ||
+					!item || (moveId !== undefined && (!source || source.islandSceneryKey)) ||
 					!hasFlag(this.map.flags, MapFlags.EditableEntities)
 				) {
 					return saySystem(this.client, `Cannot place object`);
@@ -461,7 +466,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				if (color) options.buildColor = color;
 				if (direction) options.buildDirection = direction;
 				const entity = createAnEntity(type, 0, x, y, options, mockPaletteManager, this.world);
-				if (entity.collidersBounds && !fitsBuildingArea(map, entity)) return saySystem(this.client, 'Object must fit inside the building area');
+				if (!fitsBuildingArea(map, entity)) return saySystem(this.client, 'Object must fit inside the building area and clear the entrance');
 				entity.state |= EntityState.Editable;
 				const replace = (forward: boolean) => {
 					const remove = forward ? source : entity;

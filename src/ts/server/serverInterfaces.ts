@@ -2,7 +2,7 @@ import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { ClientActions } from '../client/clientActions';
 import {
 	Entity, ServerFlags, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
-	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags
+	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
 import { AccountUpdate, CharacterState, GameServerSettings, Suspicious } from '../common/adminInterfaces';
@@ -130,6 +130,10 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editableEntityLimit: number;
 	editableArea?: Rect;
 	editingLocked: boolean;
+	islandScenery?: {
+		groups: Map<string, { entities: ServerEntity[]; season?: Season; }>;
+		removed: Set<string>;
+	};
 	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
@@ -241,6 +245,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
 export interface ServerEntity extends Entity {
+	islandSceneryKey?: string;
 	// flags
 	serverFlags?: ServerFlags;
 	canFly?: boolean;

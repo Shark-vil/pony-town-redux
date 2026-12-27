@@ -1286,7 +1286,7 @@ export interface DebugResult {
 export const mapSlotCounts = [3, 4, 6, 12, 21];
 
 export interface MapSlotRequest {
-	action: 'list' | 'save' | 'load' | 'rename' | 'clone' | 'delete';
+	action: 'list' | 'save' | 'load' | 'rename' | 'clone' | 'delete' | 'new';
 	type: MapType;
 	index: number;
 	revision: number;

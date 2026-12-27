@@ -8,9 +8,13 @@ import { floorId, floorMaterials, plainWood, wallMaterials } from '../../common/
 import { WallController } from '../../server/controllers/wallController';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getTile } from '../../common/worldMap';
-import { hammer, broom, shovel, saw, placeableEntities, fencePieces, stoneWallBeamH1, stoneWallBeamV1 } from '../../common/entities';
+import { hammer, broom, shovel, saw, placeableEntities, fencePieces, stoneWallBeamH1, stoneWallBeamV1, house, barrel, pony } from '../../common/entities';
+import { isStaticCollision, updatePosition } from '../../common/collision';
+import { compareEntities } from '../../common/entityUtils';
+import { tileWidth, tileHeight } from '../../common/constants';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { createHouseMap } from '../../server/maps/houseMap';
+import { generateTileIndicesAndColliders } from '../../server/mapUtils';
 import { createServerMap, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
 import { createCommands } from '../../server/commands';
 import { Account } from '../../server/db';
@@ -24,7 +28,8 @@ describe('Player building', () => {
 	let client: IClient;
 	let serverActions: ServerActions;
 	let partyChanged: (client: IClient) => void;
-	const objects = () => flatMap(client.map.regions, r => r.entities).filter(e => e.state & EntityState.Editable);
+	const objects = () => flatMap(client.map.regions, r => r.entities)
+		.filter(e => (e.state & EntityState.Editable) && !e.islandSceneryKey);
 
 	function actionsFor(builder: IClient) {
 		const unused = {} as any;
@@ -113,13 +118,15 @@ describe('Player building', () => {
 		map.regions[0].clients.push(client, guest);
 		map.regions[1].clients.push(client);
 		const empty = saveMap(map, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });
-		expect(map.state.building).deep.equal({ objects: 0, objectLimit: 600, walls: 0, wallLimit: 500 });
+		const startingObjects = map.state.building!.objects;
+		expect(startingObjects).greaterThan(0);
+		expect(map.state.building).include({ objectLimit: 600, walls: 0, wallLimit: 500 });
 		const item = { type: placeableEntities[0].type, x: 33, y: 22 };
 		client.pony.options!.hold = hammer.type;
 		serverActions.actionParam(Action.PlaceEntity, item);
 		assert.calledOnce(first);
 		assert.calledOnce(second);
-		expect(map.state.building!.objects).equal(1);
+		expect(map.state.building!.objects).equal(startingObjects + 1);
 		serverActions.actionParam(Action.PlaceEntity, { ...item, moveId: objects()[0].id, x: 34 });
 		assert.calledOnce(second);
 		client.pony.options!.hold = saw.type;
@@ -130,7 +137,7 @@ describe('Player building', () => {
 		serverActions.action(Action.RedoBuild);
 		expect(map.state.building!.walls).equal(1);
 		loadMap(world, map, empty, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
-		expect(map.state.building).include({ walls: 0, objects: 0 });
+		expect(map.state.building).include({ walls: 0, objects: startingObjects });
 		expect(first.callCount).equal(5);
 		expect(second.callCount).equal(5);
 	});
@@ -199,7 +206,7 @@ describe('Player building', () => {
 		const style = { ...plainWood, height: 2, material: 4 };
 		const line = { x: 33, y: 22, type: TileType.WallH as TileType.WallH, length: 5, style };
 		for (const length of [-1, 0, 1.5, 7, Infinity]) serverActions.buildWall({ ...line, length });
-		serverActions.buildWall({ ...line, x: 21 });
+		serverActions.buildWall({ ...line, x: 25 });
 		expect(walls.count).equal(0);
 		serverActions.buildWall({ ...line, length: 1, style: plainWood });
 		serverActions.buildWall(line);
@@ -266,18 +273,88 @@ describe('Player building', () => {
 		const table = placeableEntities.find(i => i.name === 'Large table')!;
 		const place = (type: number, y: number, moveId?: number) =>
 			serverActions.actionParam(Action.PlaceEntity, { type, x: 27.5, y, moveId });
-		place(table.rotatedType!, 28);
+		place(table.rotatedType!, 27.5);
 		serverActions.actionParam(Action.PlaceEntity, {
-			type: placeableEntities.find(i => i.name === 'Writing desk')!.type, x: 23.5, y: 24,
+			type: placeableEntities.find(i => i.name === 'Writing desk')!.type, x: 25.75, y: 24,
 		});
 		expect(objects()).empty;
-		place(table.type, 28);
+		place(table.type, 27.5);
 		const original = objects()[0];
-		place(table.rotatedType!, 28, original.id);
+		place(table.rotatedType!, 27.5, original.id);
 		expect(objects()[0]).equal(original);
 		place(table.type, 30, original.id);
 		place(table.rotatedType!, 30, objects()[0].id);
 		expect(objects()[0].type).equal(table.rotatedType);
+	});
+
+	it('lets ponies walk onto furniture while blocking the back in its placed direction', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const x = 31, y = 25;
+		const walker = pony(x, y);
+		for (const [name, direction, dx, dy] of [
+			['Bed (rose)', 0, 0, -1], ['Armchair (rose)', 0, 0, -1], ['Sofa (rose)', 1, -1, 0],
+			['Armchair (rose)', 3, 1, 0], ['Cushioned seat', 0, 0, 0],
+		] as const) {
+			const type = placeableEntities.find(i => i.name === name)!.type;
+			serverActions.actionParam(Action.PlaceEntity, { type, x, y, buildDirection: direction });
+			const seat = objects()[0];
+			expect(seat, name).to.exist;
+			generateTileIndicesAndColliders(map);
+			const footprint = seat.placementBounds!;
+			const middleY = y + footprint.y / (2 * tileHeight);
+			const startX = x - dx * 0.75;
+			const startY = dx ? middleY : y + 0.25;
+			Object.assign(walker, { x: startX, y: startY, vx: x - startX, vy: middleY - startY });
+			updatePosition(walker, 1, map);
+			expect(walker.x, name).closeTo(x, 1 / tileWidth);
+			expect(walker.y, name).closeTo(middleY, 1 / tileHeight);
+			expect(isStaticCollision(walker, map), name).false;
+			expect(compareEntities(seat, walker), name).lessThan(0);
+			if (dx || dy) {
+				const px = dx < 0 ? footprint.x + 1 : dx > 0 ? footprint.x + footprint.w - 2 : 0;
+				const py = dx ? footprint.y / 2 : footprint.y + 1;
+				Object.assign(walker, { x: x + px / tileWidth, y: y + py / tileHeight });
+				expect(isStaticCollision(walker, map), name).true;
+			}
+			serverActions.action(Action.UndoBuild);
+		}
+	});
+
+	it('removes and restores grouped scenery and retains deletions when an island is loaded', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		const groups = [...map.islandScenery!.groups.values()];
+		const houseGroup = groups.find(g => g.entities[0].type === house.type)!;
+		const treeGroup = groups.find(g => g.entities.length > 1 && g.entities[0].type !== house.type)!;
+		const barrelGroup = groups.find(g => g.entities[0].type === barrel.type)!;
+		const connected = (group: typeof houseGroup) => group.entities.every(e => world.getEntityById(e.id) === e);
+		const initial = map.state.building!.objects;
+		const save = () => saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });
+		const restore = (data: ReturnType<typeof save>) => {
+			const parsed = parseSavedMap(map, JSON.stringify(data));
+			expect(parsed).to.exist;
+			loadMap(world, map, parsed!, { loadWalls: true, loadEntities: true, loadEntitiesAsEditable: true });
+		};
+		const legacy = { ...save(), removedIslandScenery: undefined };
+		client.pony.options!.hold = broom.type;
+		for (const group of [houseGroup, treeGroup, barrelGroup]) {
+			expect(connected(group)).true;
+			serverActions.actionParam(Action.RemoveEntity, group.entities[group.entities.length - 1].id);
+			expect(group.entities.every(e => !world.getEntityById(e.id))).true;
+		}
+		expect(map.state.building!.objects).equal(initial - 3);
+		const edited = save();
+		serverActions.action(Action.UndoBuild);
+		expect(connected(barrelGroup)).true;
+		serverActions.action(Action.RedoBuild);
+		expect(connected(barrelGroup)).false;
+		restore(legacy);
+		expect([houseGroup, treeGroup, barrelGroup].every(connected)).true;
+		restore(edited);
+		expect([houseGroup, treeGroup, barrelGroup].some(connected)).false;
+		expect(parseSavedMap(map, JSON.stringify({ ...edited, removedIslandScenery: ['unknown'] }))).undefined;
 	});
 
 	it('keeps fabric and direction on undo and load and checks the front collider on rotation', () => {
@@ -288,7 +365,7 @@ describe('Player building', () => {
 		map.regions[0].clients.push(mockClient({ map, buildSound: guestSound }));
 		client.pony.options!.hold = hammer.type;
 		serverActions.action(Action.UndoBuild);
-		const sofa = { type: placeableEntities.find(i => i.variant === 'sofa')!.type, x: 23.5, y: 24 };
+		const sofa = { type: placeableEntities.find(i => i.variant === 'sofa')!.type, x: 25.5, y: 24 };
 		const place = (params: object) => serverActions.actionParam(Action.PlaceEntity, { ...sofa, ...params });
 		const options = { buildDirection: 3, buildColor: 162 };
 		place({ ...options, buildColor: 163 });
@@ -479,6 +556,7 @@ describe('Player building', () => {
 			expect(map.state.building!.walls).equal(initial.walls + 1);
 			await run('clearmap');
 			expect(objects()).empty;
+			expect(map.state.building!.objects).equal(0);
 			expect(map.state.building!.walls).equal(map.id === 'house' ? 56 : 0);
 			expect(getTile(map, x, y)).equal(TileType.Stone2);
 			expect(map.state.environment!.time).equal(2);
@@ -614,7 +692,7 @@ describe('Player building', () => {
 		const set = spy(world, 'setTile');
 		paint(33, 2);
 		client.pony.options!.hold = shovel.type;
-		paint(23, 3); // Includes a locked tile at the house.
+		paint(25, 2); // Includes a locked tile at the house.
 		paint(38, 2);
 		paint(33, 0.5);
 		assert.notCalled(set);
@@ -636,7 +714,7 @@ describe('Player building', () => {
 		client.party = partner.party = { id: map.instance, leader: client } as any;
 		const guest = actionsFor(partner);
 		client.pony.options!.hold = partner.pony.options!.hold = hammer.type;
-		map.editableEntityLimit = 1;
+		map.editableEntityLimit = map.state.building!.objects + 1;
 		const item = { type: placeableEntities[0].type, x: 33, y: 22 };
 		serverActions.actionParam(Action.PlaceEntity, item);
 		const moveId = objects()[0].id;
@@ -683,7 +761,7 @@ describe('Player building', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;
 		client.pony.options!.hold = hammer.type;
-		const beam = { type: stoneWallBeamV1.type, x: 27, y: 16.5 };
+		const beam = { type: stoneWallBeamV1.type, x: 27, y: 21.5 };
 		serverActions.actionParam(Action.PlaceEntity, beam);
 		serverActions.actionParam(Action.PlaceEntity, { ...beam, x: 34, y: 35 });
 		expect(objects()).empty;
@@ -699,7 +777,8 @@ describe('Player building', () => {
 	it('rotates fence beams in place at capacity and preserves seasons through history and reload', () => {
 		const map = client.map = createIslandMap(world, true);
 		map.instance = client.accountId;
-		map.editableEntityLimit = 1;
+		const startingObjects = map.state.building!.objects;
+		map.editableEntityLimit = startingObjects + 1;
 		client.pony.options!.hold = hammer.type;
 		const beams = fencePieces.filter(item => item.rotatedType);
 		expect(beams).length(4);
@@ -729,7 +808,7 @@ describe('Player building', () => {
 			expect(objects()[0]).equal(first);
 			serverActions.action(Action.RedoBuild);
 			expect(objects()[0].type).equal(rotatedType);
-			expect(map.state.building).include({ objects: 1, walls: 0 });
+			expect(map.state.building).include({ objects: startingObjects + 1, walls: 0 });
 
 			replace({ type: rotatedType, buildSeason: Season.Summer });
 			const data = saveMap(map, { saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true });

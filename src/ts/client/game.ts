@@ -28,7 +28,7 @@ import {
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, mapTime, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
-import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes } from '../common/buildMaterials';
+import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
 import { TILE_MAP_MAP } from './tileUtils';
 import { toggleWalls } from '../common/mixins';
@@ -100,6 +100,7 @@ const CONNECTION_ISSUE_TIMEOUT = 10 * SECOND;
 const white = colorToFloatArray(WHITE);
 const light = colorToFloatArray(WHITE);
 const highlightColor = new Float32Array([2, 2, 2, 0.5]);
+const blockedBuildColor = new Float32Array([2, 0.6, 0.6, 0.5]);
 const toggleWallsTool = saw;
 const removeEntitiesTool = broom;
 const placeEntitiesTool = hammer;
@@ -1890,7 +1891,8 @@ export class PonyTownGame implements Game {
 			paletteBatch.end();
 
 			if (this.highlightEntity && this.highlightEntity.draw) {
-				gl.uniform4fv(mapPaletteShader.uniforms.lighting, highlightColor);
+				const blocked = !this.highlightEntity.id && !fitsBuildingArea(map, this.highlightEntity);
+				gl.uniform4fv(mapPaletteShader.uniforms.lighting, blocked ? blockedBuildColor : highlightColor);
 				paletteBatch.begin();
 				this.highlightEntity.draw(paletteBatch, this.drawOptions);
 				paletteBatch.end();

@@ -58,11 +58,11 @@ export function createAddLight(world: World, map: ServerMap, createEntity: Creat
 }
 
 export function turnOff(entity: ServerEntity) {
-	updateEntityState(entity, EntityState.None);
+	updateEntityState(entity, entity.state & EntityState.Editable);
 }
 
 export function turnOn(entity: ServerEntity) {
-	updateEntityState(entity, setAnimationToEntityState(EntityState.On, 1));
+	updateEntityState(entity, setAnimationToEntityState(EntityState.On | (entity.state & EntityState.Editable), 1));
 }
 
 export function updateLights(entities: ServerEntity[], on: boolean) {
@@ -81,10 +81,9 @@ export function updateLights(entities: ServerEntity[], on: boolean) {
 
 export function createFenceMaker(
 	world: World, map: ServerMap,
-	size: number, poles: CreateEntityMethod[], beamsH: CreateEntityMethod[], beamsV: CreateEntityMethod[]
+	size: number, poles: CreateEntityMethod[], beamsH: CreateEntityMethod[], beamsV: CreateEntityMethod[],
+	add = (entity: ServerEntity) => world.addEntity(entity, map)
 ) {
-	const add = (entity: ServerEntity) => world.addEntity(entity, map);
-
 	return (x: number, y: number, length: number, horizontal = true, skipStart = false, skipEnd = false) => {
 		const dx = horizontal ? size : 0;
 		const dy = horizontal ? 0 : size;
@@ -107,7 +106,7 @@ export function createFenceMaker(
 	};
 }
 
-export function createWoodenFenceMaker(world: World, map: ServerMap) {
+export function createWoodenFenceMaker(world: World, map: ServerMap, add?: (entity: ServerEntity) => ServerEntity) {
 	return createFenceMaker(world, map, 1, [
 		...repeat(2, entities.woodenFencePole1),
 		...repeat(2, entities.woodenFencePole2),
@@ -125,7 +124,7 @@ export function createWoodenFenceMaker(world: World, map: ServerMap) {
 			entities.woodenFenceBeamV1,
 			entities.woodenFenceBeamV2,
 			entities.woodenFenceBeamV3,
-		]);
+		], add);
 }
 
 export function createStoneWallFenceMaker(world: World, map: ServerMap) {
