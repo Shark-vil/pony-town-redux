@@ -1,0 +1,91 @@
+import '../lib';
+import { expect } from 'chai';
+import { restore, stub } from 'sinon';
+import { MapSlotRequest, TileType } from '../../common/interfaces';
+import { getTile } from '../../common/worldMap';
+import * as db from '../../server/db';
+import { manageMapSlot } from '../../server/mapSlots';
+import { findOrCreateMapForClient, World } from '../../server/world';
+import { mockClient } from '../mocks';
+
+describe('Named map saves', () => {
+	const client = mockClient({ isConnected: true });
+	const other = mockClient({ isConnected: true });
+	let world: World;
+	let account: any;
+	const run = (action: MapSlotRequest['action'], index = 0, name = 'A', revision = 0, actor = client) =>
+		manageMapSlot(world, actor, { type: actor.map.type, action, index, name, revision });
+
+	beforeEach(() => {
+		const unused = {} as any;
+		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
+			unused, unused, unused, () => ({}), unused, unused);
+		client.party = undefined;
+		client.lastMapLoadOrSave = 0;
+		client.map = findOrCreateMapForClient(world, 'island', client);
+		account = { savedMap: 'legacy house', savedIsland: 'legacy island' };
+		stub(db, 'findAccount').callsFake(async id =>
+			JSON.parse(JSON.stringify(id === client.accountId ? account : {})));
+		stub(db.Account, 'updateOne').callsFake(((filter: any, update: any) => ({
+			exec: async () => {
+				expect(filter._id).equal(client.accountId);
+				Object.assign(account, update.$set);
+				return { n: 1 };
+			},
+		})) as any);
+	});
+	afterEach(() => restore());
+
+	it('keeps three independent snapshots, separate map types and legacy saves', async () => {
+		const tile = () => getTile(client.map, 33, 22);
+		const paint = (type: TileType) => world.setTile(client.map, 33, 22, type);
+		paint(TileType.Wood);
+		expect((await run('save')).names).deep.equal(['A', '', '']);
+		expect((await run('save', 1, 'B', 1)).message).contain('Wait');
+		client.lastMapLoadOrSave = 0;
+		paint(TileType.Ice);
+		await run('save', 1, 'B', 1);
+		expect((await run('clone', 0, 'Copy', 2)).index).equal(2);
+		expect((await run('clone', 0, 'Another', 3)).message).contain('No free');
+		expect((await run('rename', 2, ' C ', 3)).names).deep.equal(['A', 'B', 'C']);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 2, '', 4)).message).equal('Loaded.');
+		expect(tile()).equal(TileType.Wood);
+		paint(TileType.Water);
+		client.lastMapLoadOrSave = 0;
+		await run('save', 2, 'C', 4);
+		for (const [index, type] of [TileType.Wood, TileType.Ice, TileType.Water].entries()) {
+			client.lastMapLoadOrSave = 0;
+			await run('load', index, '', 5);
+			expect(tile()).equal(type);
+		}
+		expect((await run('delete', 1, '', 4)).message).contain('changed');
+		expect((await run('delete', 1, '', 5)).names).deep.equal(['A', '', 'C']);
+		client.map = findOrCreateMapForClient(world, 'house', client);
+		expect((await run('list')).names).deep.equal(['', '', '']);
+		expect(account).include({ savedMap: 'legacy house', savedIsland: 'legacy island' });
+	});
+
+	it('checks account, instance, party leadership, index, names and corrupt data', async () => {
+		expect((await run('save', -1)).message).contain('Invalid');
+		expect((await run('save', 3)).message).contain('Invalid');
+		expect((await run('save', 1, ' ')).message).contain('name');
+		expect((await run('save', 1, 'x'.repeat(41))).message).contain('name');
+		await run('save');
+		client.lastMapLoadOrSave = 0;
+		client.party = other.party = { id: client.accountId, leader: other } as any;
+		other.map = client.map;
+		expect((await run('list', 0, '', 0, other)).names).deep.equal(['', '', '']);
+		expect((await run('load', 0, '', 1)).message).contain('leader');
+		client.party = undefined;
+		account.islandSlots.slots[0].data = 'broken';
+		world.setTile(client.map, 33, 22, TileType.Water);
+		expect((await run('load', 0, '', 1)).message).contain('Invalid');
+		expect(getTile(client.map, 33, 22)).equal(TileType.Water);
+		expect(account.islandSlots.slots[0].data).equal('broken');
+		const pending = run('delete', 0, '', 1);
+		client.map = findOrCreateMapForClient(world, 'house', client);
+		expect((await pending).message).contain('changed');
+		expect(account.islandSlots.slots[0].data).equal('broken');
+	});
+});

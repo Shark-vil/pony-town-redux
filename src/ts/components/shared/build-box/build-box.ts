@@ -4,7 +4,7 @@ import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
-import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA } from '../../../common/interfaces';
+import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap } from '../../../common/interfaces';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
@@ -54,6 +54,13 @@ export class BuildBox implements OnDestroy {
 	category = 'All';
 	query = '';
 	items = placeableEntities;
+	slotMap?: WorldMap;
+	slotNames: string[] = [];
+	slotIndex = 0;
+	slotName = '';
+	slotMessage = '';
+	slotBusy = false;
+	private revision = 0;
 	constructor(public game: PonyTownGame) {
 		game.builder = this;
 	}
@@ -86,9 +93,11 @@ export class BuildBox implements OnDestroy {
 	}
 	toggle() {
 		this.open = !this.open;
+		this.slotMap = undefined;
 		if (!this.open) this.filter('', 'All');
 	}
 	show(tab: string) {
+		this.slotMap = undefined;
 		this.tab = tab;
 		this.game.resetBuildMode();
 		if (tab === 'Objects') this.object();
@@ -120,6 +129,43 @@ export class BuildBox implements OnDestroy {
 	command(name: string, warning?: string) {
 		if (this.game.canBuild && (!warning || window.confirm(warning)))
 			this.game.send(server => server.say(0, '/' + name, ChatType.Say));
+	}
+	selectSlot(index: number) {
+		this.slotIndex = index;
+		this.slotName = this.slotNames[index] || '';
+		this.slotMessage = '';
+	}
+	async manage(action: MapSlotRequest['action']) {
+		const map = this.game.map;
+		if (!this.game.canBuild || this.slotBusy) return;
+		if (action === 'list') {
+			this.slotMap = map;
+			this.slotNames = [];
+			this.selectSlot(0);
+		} else if (map !== this.slotMap) return;
+		const saved = this.slotNames[this.slotIndex];
+		if (action === 'save' && saved && !window.confirm('Overwrite “' + saved + '”?')) return;
+		if (action === 'load' && !window.confirm('Replace the current layout with “' + saved + '”?')) return;
+		if (action === 'delete' && !window.confirm('Permanently delete “' + saved + '”?')) return;
+		this.slotBusy = true;
+		this.slotMessage = '';
+		try {
+			const result = await this.game.send(server => server.mapSlot({
+				action, type: map.type, index: this.slotIndex, revision: this.revision, name: this.slotName,
+			}));
+			if (map !== this.game.map || map !== this.slotMap) return;
+			if (!result) throw new Error('Disconnected');
+			if (result.names) {
+				this.slotNames = result.names;
+				this.revision = result.revision!;
+				this.selectSlot(result.index!);
+			}
+			this.slotMessage = result.message;
+		} catch {
+			this.slotMessage = 'Could not confirm the change. Reopen Manage maps.';
+		} finally {
+			this.slotBusy = false;
+		}
 	}
 	putAway() {
 		this.game.resetBuildMode();

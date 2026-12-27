@@ -29,7 +29,14 @@ export interface ICharacter extends CharacterBase<Types.ObjectId>, Doc {
 	auth?: IAuth;
 }
 
+export interface MapSlots {
+	revision: number;
+	slots: ({ name: string; data: string; } | null)[];
+}
+
 export interface IAccount extends AccountBase<Types.ObjectId>, Doc {
+	houseSlots?: MapSlots;
+	islandSlots?: MapSlots;
 	firstRegistration?: boolean;
 	loginName?: string;
 	passwordHash?: string;
@@ -134,6 +141,8 @@ const accountSchema = new Schema({
 	alert: Object,
 	savedMap: String,
 	savedIsland: String,
+	houseSlots: { type: Object, select: false },
+	islandSlots: { type: Object, select: false },
 }, { timestamps: true });
 
 accountSchema.virtual('auths', {

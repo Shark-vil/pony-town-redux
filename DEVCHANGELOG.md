@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Added a mapSlot socket method and separate versioned houseSlots and islandSlots on accounts. Existing command saves keep their original fields.
 - Sent map-wide building usage through map state. The server sends each change once per subscribed client.
 - Restricted building flags and editable furniture to private instances. Public test maps reject building history and terrain changes.
 

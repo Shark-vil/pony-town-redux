@@ -1242,6 +1242,21 @@ export interface DebugResult {
 	speed?: number;
 }
 
+export interface MapSlotRequest {
+	action: 'list' | 'save' | 'load' | 'rename' | 'clone' | 'delete';
+	type: MapType;
+	index: number;
+	revision: number;
+	name?: string;
+}
+
+export interface MapSlotResult {
+	message: string;
+	names?: string[];
+	revision?: number;
+	index?: number;
+}
+
 export interface IServerActions {
 	say(entityId: number, text: string, type: ChatType): void;
 	select(entityId: number, flags: SelectFlags): void;
@@ -1269,6 +1284,7 @@ export interface IServerActions {
 	leave(): void;
 	editorAction(action: EditorAction): void;
 	localDebug(request: DebugRequest): Promise<DebugResult>;
+	mapSlot(request: MapSlotRequest): Promise<MapSlotResult>;
 }
 
 // Pony

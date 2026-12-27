@@ -3,7 +3,7 @@ import {
 	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType
+	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, MapSlotRequest, MapSlotResult
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
@@ -40,6 +40,7 @@ import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { LocalDebug } from './localDebug';
+import { manageMapSlot } from './mapSlots';
 
 interface AddedEntity {
 	name: string;
@@ -863,6 +864,10 @@ export class ServerActions implements IServerActions, SocketServer {
 	localDebug(request: DebugRequest): Promise<DebugResult> {
 		if (!this.debug) this.debug = new LocalDebug(this.client, this.world);
 		return this.debug.run(request);
+	}
+	@Method({ promise: true, rateLimit: '3/s', serverRateLimit: '5/s', binary: [Bin.Obj] })
+	mapSlot(request: MapSlotRequest): Promise<MapSlotResult> {
+		return manageMapSlot(this.world, this.client, request);
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);

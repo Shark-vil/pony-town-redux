@@ -62,12 +62,27 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (ke
 					.wood
 					span Wood
 			.hint Saw (T) - Click a tile edge to build or remove a wall
-		.settings(*ngIf="tab === 'Settings'")
+		.settings(*ngIf="tab === 'Settings' && slotMap !== game.map")
+			button(type="button" (click)="manage('list')" [disabled]="slotBusy") Manage maps
 			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')") Save map
 			button(type="button" (click)="command('loadmap', 'Replace the current layout with your save?')") Load map
 			button(type="button" (click)="command('lockmap')") Lock editing
 			button(type="button" (click)="command('unlockmap')") Unlock editing
 			p Houses and islands have separate saves. Only the leader can load or lock a party map.
+		.settings(*ngIf="tab === 'Settings' && slotMap === game.map")
+			button(type="button" (click)="slotMap = undefined") Back
+			button.slot(type="button" *ngFor="let name of slotNames; let i = index" [title]="name || 'Empty'"
+				[attr.aria-pressed]="slotIndex === i" [disabled]="slotBusy" (click)="selectSlot(i)") {{i + 1}}. {{name || 'Empty'}}
+			ng-container(*ngIf="slotNames.length")
+				input(type="text" placeholder="Map name" aria-label="Map name" maxlength="40" [disabled]="slotBusy"
+					[value]="slotName" (input)="slotName = $event.target.value" (keydown)="$event.stopPropagation()"
+					(keydown.escape)="slotMap = undefined")
+				button(type="button" (click)="manage('save')" [disabled]="slotBusy || !slotName.trim()") Save
+				button(type="button" (click)="manage('load')" [disabled]="slotBusy || !slotNames[slotIndex]") Load
+				button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
+				button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
+				button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
+			p(role="status") {{slotBusy ? 'Working…' : slotMessage || 'Clone uses the entered name and the first empty slot.'}}
 		.usage(*ngIf="game.map.state.building as usage" role="status")
 			span([class.full]="usage.objects >= usage.objectLimit") Objects {{usage.objects}} / {{usage.objectLimit}}
 			span([class.full]="usage.walls >= usage.wallLimit") Walls {{usage.walls}} / {{usage.wallLimit}}

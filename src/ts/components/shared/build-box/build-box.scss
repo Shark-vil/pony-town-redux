@@ -74,7 +74,14 @@
 	}
 
 	.close-panel { margin-left: auto; }
-	.settings { flex-wrap: wrap; padding: 8px 0; }
+	.settings {
+		flex-wrap: wrap;
+		padding: 8px 0;
+		.slot { max-width: 175px; overflow: hidden; text-overflow: ellipsis; }
+		input { background: rgba(0, 0, 0, .4); min-width: 0; }
+		button:disabled { opacity: .55; }
+		p { flex-basis: 100%; }
+	}
 	.hint, p { margin: 5px 3px 0; color: #f1dccb; }
 	.usage {
 		display: flex;

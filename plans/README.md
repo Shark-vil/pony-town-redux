@@ -1,6 +1,6 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **29 features and 5 original investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **28 features and 5 original investigations remain open.** The [original base](../README.md#L380) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
 ## Next work in order
 
@@ -42,7 +42,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 - [x] **P1** [M06 · Expand the minimap and add landmark navigation](tasks/M06-map-controls.md) · [`d19437f`](https://github.com/Shark-vil/pony-town-redux/commit/d19437f378e82ac1def307453bf9c62f85820695)
 - [ ] **P1** [M01 · Load a saved house when its instance is created](tasks/M01-house-autoload.md)
-- [ ] **P1** [M02 · Manage multiple named map saves](tasks/M02-map-slots.md)
+- [x] **P1** [M02 · Manage multiple named map saves](tasks/M02-map-slots.md) · [Server](../src/ts/server/mapSlots.ts) · [Tests](../src/ts/tests/server/mapSlots.spec.ts)
 - [x] **P1** [M05 · Make the main-map minimap available to players](tasks/M05-minimap.md) · [`7c17b1f`](https://github.com/Shark-vil/pony-town-redux/commit/7c17b1f0ab7731a06c3fa3d338ea75e075e2b50b)
 - [x] **P2** [M07 · Add world zoom buttons to the HUD](tasks/M07-world-zoom.md) · [`13acd9a`](https://github.com/Shark-vil/pony-town-redux/commit/13acd9a7acdec0887a2b547d1f7934c8f23a856a)
 - [ ] **P2** [M03 · Visit a personal map while in a party](tasks/M03-personal-map.md)
