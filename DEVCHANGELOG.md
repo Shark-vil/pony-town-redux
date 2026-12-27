@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Appended the sofa and pillow families after the existing registrations. The direction picker and map reader use the same limits, including six poses for large pillows.
 - Separate area painting and equipment changes from the general action limits. Keep mouse release handling active over panels. Use world coordinates for floor patterns and taper wall opacity across adjacent segments.
 - Reused existing scenery in the catalog. Display food, gifts and tools have separate entity IDs so they cannot grant rewards or equip a tool. Added a save and reload check for every placeable type.
 - Shared direction limits between the furniture picker and placement checks. Rotated furniture uses the same footprint on both clients and the server.

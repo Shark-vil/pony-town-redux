@@ -390,6 +390,7 @@ describe('Player building', () => {
 		place('Dresser', { buildDirection: 3 });
 		place('Book cabinet', { buildDirection: 3 });
 		place('Writing desk', { buildDirection: 4 });
+		place('Large pillow', { buildDirection: 6 });
 		expect(objects()).empty;
 		const samples: [string, object][] = [
 			['Lockbox', { buildDirection: 3, buildSeason: Season.Winter }],
@@ -400,6 +401,8 @@ describe('Player building', () => {
 			['Nightstand', { buildDirection: 2 }],
 			['Book cabinet', { buildDirection: 1 }],
 			['Garden bench', { buildDirection: 2 }],
+			['Large pillow', { buildDirection: 5, buildColor: 42 }],
+			['Corner sofa', { buildDirection: 2, buildColor: 99 }],
 			['Cushioned seat', { buildColor: 16 }],
 			['Hammer', { buildDirection: 1 }],
 			['Barrel', { buildSeason: Season.Winter }],

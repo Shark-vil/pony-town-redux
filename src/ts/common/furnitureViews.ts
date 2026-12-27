@@ -50,11 +50,48 @@ export function drawUpholstery(batch: PaletteSpriteBatch, w: number, depth: numb
 			}
 		}
 	};
-	const side = direction !== 2;
+	const side = direction === 1 || direction === 3;
 	const top = -depth - 12;
+	if (kind.includes('pillow')) {
+		if (kind === 'pillow-seat') {
+			pad(0, -depth, w, depth, true);
+			pad(1, -depth - 5, w - 2, depth, true);
+		} else if (kind.includes('blanket')) {
+			pad(0, -depth, w, depth, true);
+			pad(1, -depth - 2, 17, depth, true);
+			const stripe = kind === 'pillow-blanket' ? light : honey;
+			for (const x of [16, 19, w - 5]) batch.drawRect(stripe, x, -depth + 2, 2, depth - 7);
+			for (let x = 17; x < w - 2; x += 3) batch.drawRect(low, x, -2, 1, 3);
+		} else {
+			const shift = [0, 0, 1, -1, 2, -2][direction];
+			const inset = Math.abs(shift) * 2;
+			for (let i = 0; i < depth; i++) {
+				const dx = inset + Math.round(shift * (i / (depth - 1) - .5) * 4);
+				const edge = Math.min(i, depth - 1 - i);
+				const x = dx + (edge === 0 ? 2 : edge === 1 ? 1 : 0);
+				const width = w - x * 2 + dx * 2 - inset * 2;
+				const y = i - depth;
+				batch.drawRect(low, x, y, width, 1);
+				if (edge > 0) batch.drawRect(i === 1 ? light : i > depth - 5 ? dark : tint, x + 1, y, width - 2, 1);
+				if (edge > 2) {
+					batch.drawRect(light, x + 1, y, 1, 1);
+					batch.drawRect(dark, x + width - 3, y, 2, 1);
+				}
+				if (i === 2 || i === depth - 5) batch.drawRect(shine, x + 3, y, width - 7, 1);
+				if (i === (depth >> 1)) batch.drawRect(dark, x + (width >> 1) - 1, y, 3, 1);
+			}
+		}
+		return;
+	}
 	feet(batch, w);
 	board(batch, 1, -10, w - 2, 6);
-	if (kind === 'bed') {
+	if (kind === 'corner-sofa') {
+		const rear = direction === 2 || direction === 3;
+		if (!rear) pad(1, top - 10, w - 2, 22, true);
+		pad(2, top + 3, w - 4, depth + 3);
+		pad(0, top - 9, 10, depth + 15, true);
+		if (rear) pad(0, -32, w, 26, true);
+	} else if (kind === 'bed') {
 		pad(1, top, w - 2, depth + 5, true);
 		const px = side ? 5 : 4, py = side ? top + 4 : -22;
 		const pw = side ? 12 : w - 8, ph = side ? depth - 6 : 12;
@@ -68,18 +105,36 @@ export function drawUpholstery(batch: PaletteSpriteBatch, w: number, depth: numb
 			batch.drawRect(light, 18, top + 2, 2, depth);
 		} else board(batch, 0, -18, w, 14);
 	} else if (side) {
-		pad(1, top - 7, w - 1, 12);
-		pad(4, top, w - 4, depth + 3);
-		if (kind === 'sofa') {
-			batch.drawRect(low, 5, top + 20, w - 6, 1);
-			batch.drawRect(light, 5, top + 21, w - 6, 1);
+		const arms = !kind.includes('armless');
+		if (arms) pad(1, top - 7, w - 1, 12);
+		pad(4, top, w - 4, depth + 6);
+		const seats = kind === 'chair' ? 1 : depth > 45 ? 3 : 2;
+		for (let i = 1; i < seats; i++) {
+			const seam = top + Math.round(depth * i / seats);
+			batch.drawRect(low, 5, seam, w - 6, 1);
+			batch.drawRect(light, 5, seam + 1, w - 6, 1);
 		}
-		pad(0, top - 20, 10, depth + 23, true);
-		pad(3, -23, w - 3, 17, true);
-		batch.drawRect(low, 6, -10, w - 9, 2);
+		pad(0, top - 17, 10, depth + 21, true);
+		if (arms) {
+			pad(3, -23, w - 3, 17, true);
+			batch.drawRect(low, 6, -10, w - 9, 2);
+		}
+	} else if (direction === 0) {
+		pad(1, -36, w - 2, 25, true);
+		const arms = !kind.includes('armless');
+		const start = arms ? 6 : 0;
+		const seats = w > 60 ? 3 : 2;
+		const width = Math.floor((w - 2 * start) / seats);
+		for (let i = 0; i < seats; i++) pad(start + i * width, -21, width, 15);
+		if (arms) {
+			pad(0, -25, 9, 19);
+			pad(w - 9, -25, 9, 19);
+		}
 	} else {
-		pad(0, -28, 10, 21);
-		pad(w - 10, -28, 10, 21);
+		if (!kind.includes('armless')) {
+			pad(0, -28, 10, 21);
+			pad(w - 10, -28, 10, 21);
+		}
 		pad(2, -35, w - 4, 29, true);
 		board(batch, 3, -11, w - 6, 6);
 	}

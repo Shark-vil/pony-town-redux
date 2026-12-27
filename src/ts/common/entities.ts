@@ -2713,6 +2713,45 @@ placeableEntities.push(
 	{ type: holly.type, name: 'Holly' }, { type: mistletoe.type, name: 'Mistletoe' },
 );
 
+function softFurniture(name: string, kind: string, width: number, depth: number, sideWidth: number, sideDepth: number): PlaceableEntity {
+	const pillow = kind.includes('pillow');
+	const corner = kind === 'corner-sofa';
+	const entity = registerMix(n('linden-' + kind), (base, options, world) => {
+		const direction = options && options.buildDirection || 0;
+		const color = options && options.buildColor || 0;
+		if (direction || color) base.options = { buildDirection: direction, buildColor: color };
+		const side = direction === 1 || direction === 3;
+		const w = side ? sideWidth : width, d = side ? sideDepth : depth;
+		const left = -(w >> 1);
+		const mirror = corner ? direction === 1 || direction === 2 : kind.includes('blanket') ? direction === 1 : direction === 3 && !pillow;
+		if (!pillow) mixColliderRect(left, -d, w, d)(base, options, world);
+		const height = d + (pillow ? 5 : side && !corner ? 29 : 24);
+		base.bounds = rect(left, -height, w, height + 1);
+		const tint = color ? fabrics[color - 1].color : pillow ? 0xd99864ff : 0xd46779ff;
+		if (!SERVER || TESTS) base.draw = function (batch) {
+			batch.save();
+			batch.translate(toScreenX(this.x) + left + (mirror ? w : 0), toScreenYWithZ(this.y, this.z));
+			if (mirror) batch.scale(-1, 1);
+			drawUpholstery(batch, w, d, kind, direction, tint);
+			batch.restore();
+		};
+	}, pillow ? mixFlags(EntityFlags.Decal) : undefined);
+	return { name, type: entity.type, variant: kind };
+}
+
+placeableEntities.push(
+	softFurniture('Small pillow', 'small-pillow', 20, 14, 14, 20),
+	softFurniture('Large pillow', 'large-pillow', 32, 20, 20, 32),
+	softFurniture('Pillow seat', 'pillow-seat', 32, 21, 23, 30),
+	softFurniture('Pillow blanket (1)', 'pillow-blanket', 48, 23, 48, 23),
+	softFurniture('Pillow blanket (2)', 'pillow-blanket-trim', 54, 28, 54, 28),
+	softFurniture('Small sofa', 'small-sofa', 42, 13, 23, 31),
+	softFurniture('Small armless sofa', 'small-armless', 36, 13, 23, 27),
+	softFurniture('Large sofa', 'large-sofa', 72, 13, 23, 54),
+	softFurniture('Large armless sofa', 'large-armless', 66, 13, 23, 50),
+	softFurniture('Corner sofa', 'corner-sofa', 34, 25, 34, 25),
+);
+
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,
 	lemon, lime, carrotHeld, mango, grapesGreen[0], grapesPurple[0],

@@ -28,7 +28,7 @@ import {
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, mapTime, getLightColor, getShadowColor, createLightData } from '../common/timeUtils';
-import { directions, fabrics, floorId, plainWood, floorMaterials, floorFinishes } from '../common/buildMaterials';
+import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
 import { TILE_MAP_MAP } from './tileUtils';
 import { toggleWalls } from '../common/mixins';
@@ -2069,7 +2069,10 @@ export class PonyTownGame implements Game {
 				return;
 			}
 			const colors = placeableEntities.filter(item => item.variant === variant);
-			if (colors.length < 2) return;
+			if (colors.length < 2) {
+				if (hasFabric(variant)) this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type, moveId: id, buildColor: 1 }));
+				return;
+			}
 			const next = colors[(colors.indexOf(placeableEntities[index]) + 1) % colors.length];
 			this.send(server => server.actionParam(Action.PlaceEntity, { x, y, type: next.type, moveId: id }));
 		} else {

@@ -36,12 +36,15 @@ export function directions(item?: { variant?: string; mirror?: boolean; seasonal
 	const variant = item && item.variant;
 	if (item && variant === 'small-crate' && item.seasonal) return 2;
 	if (variant === 'dresser' || variant === 'nightstand' || variant === 'hutch') return 3;
+	if (variant === 'large-pillow') return 6;
+	if (variant === 'pillow-seat' || variant === 'pillow-blanket' || variant === 'pillow-blanket-trim') return 2;
 	if (variant === 'desk' || variant === 'bench') return 4;
 	return variant === 'cushion' ? 2 : variant === 'lockbox' || (variant !== 'seat' && hasFabric(variant)) ? 4 : 0;
 }
 
 export function hasFabric(variant?: string) {
-	return variant === 'seat' || variant === 'cushion' || variant === 'chair' || variant === 'sofa' || variant === 'bed';
+	return !!variant && (variant === 'seat' || variant === 'cushion' || variant === 'chair' || variant === 'bed' ||
+		variant.includes('pillow') || variant.endsWith('sofa') || variant.endsWith('armless'));
 }
 
 export function validFinish(item: { variant?: string; mirror?: boolean; } | undefined, color: number, direction: number) {

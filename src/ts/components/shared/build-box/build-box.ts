@@ -35,9 +35,12 @@ function objectCards() {
 	const cards: Card[] = [];
 	for (const item of placeableEntities) {
 		const group = cards.find(c => item.rotatedType === c.items[0].type || (item.variant && item.variant !== 'small-crate' && item.variant === c.items[0].variant));
-		if (group) group.items.push(item);
+		if (group) {
+			group.name = group.name.replace(/ \([^)]+\)$/, '');
+			group.items.push(item);
+		}
 		else cards.push({
-			name: item.variant && item.variant !== 'small-crate' || item.rotatedType ? item.name.replace(/ \([^)]+\)$/, '') : item.name,
+			name: item.name,
 			items: [item], colors: hasFabric(item.variant) ? fabrics : [], choice: 0, height: 0,
 		});
 	}
@@ -48,7 +51,7 @@ function objectCards() {
 
 const filters = [
 	{ name: 'All Objects', cover: 'Box of fruits', test: /./ },
-	{ name: 'Indoor', cover: 'Small table', test: /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i },
+	{ name: 'Indoor', cover: 'Small table', test: /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|pillow|window|picture|bookshelf|tea/i },
 	{ name: 'Wall Items', cover: 'Window', test: /window|picture|wall lantern/i },
 	{ name: 'Outdoor', cover: 'Wooden fence', test: /bench|fence|lantern post|snowpony|pile/i },
 	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|cookie|tea|basket|apple|orange|pear|banana|mango|lemon|lime|carrot|grapes|candy/i },
@@ -253,6 +256,11 @@ export class BuildBox implements OnDestroy {
 	}
 	orientation(card: Card) {
 		if (card.items.length && card.items[0].mirror) return ['Left', 'Right'];
+		const variant = card.items[0] && card.items[0].variant;
+		if (variant === 'corner-sofa') return ['Top-left', 'Top-right', 'Bottom-right', 'Bottom-left'];
+		if (variant === 'large-pillow' || variant === 'small-pillow')
+			return ['1', '2', '3', '4', '5', '6'].slice(0, directions(card.items[0]));
+		if (variant && variant.includes('blanket')) return ['Left', 'Right'];
 		const count = directions(card.items[0]);
 		if (count === 3) return ['Front', 'Vertical', 'Back'];
 		return count === 4 ? ['Front', 'Right', 'Back', 'Left'] : count === 2 ? ['Horizontal', 'Vertical'] : [];

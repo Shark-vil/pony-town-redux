@@ -11,6 +11,7 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Added small, large, armless and corner sofas, pillows, a pillow seat and blankets. Choose the angle and fabric from each card.
 - Added saplings, fruit, sweets, toolboxes, water rocks, crystals, gift piles and winter decorations to the building menu.
 - Drag a wall section and undo it with one key. Hold Ctrl to remove walls, Shift to sample a material and Space to change its color. Wall height and color share a picker.
 - Rotate a dresser, lockbox or tool, choose Fall for large plants and customize a cushioned seat.
