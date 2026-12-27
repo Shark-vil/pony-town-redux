@@ -1,4 +1,4 @@
-import { isNight } from '../../common/timeUtils';
+import { isNight, mapTime } from '../../common/timeUtils';
 import { Controller, ServerEntity, ServerMap } from '../serverInterfaces';
 import { World } from '../world';
 import { timingStart, timingEnd } from '../timing';
@@ -27,7 +27,7 @@ export class TorchController implements Controller {
 	}
 	sparseUpdate() {
 		timingStart('TorchController.sparseUpdate()');
-		updateLights(this.lights, isNight(this.world.time));
+		updateLights(this.lights, isNight(mapTime(this.world.time, this.map.state.environment)));
 		timingEnd();
 	}
 }

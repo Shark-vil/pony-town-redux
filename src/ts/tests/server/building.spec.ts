@@ -8,7 +8,7 @@ import { floorId, floorMaterials, plainWood, wallMaterials } from '../../common/
 import { WallController } from '../../server/controllers/wallController';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getTile } from '../../common/worldMap';
-import { hammer, broom, shovel, saw, placeableEntities, stoneWallBeamH1, stoneWallBeamV1 } from '../../common/entities';
+import { hammer, broom, shovel, saw, placeableEntities, fencePieces, stoneWallBeamH1, stoneWallBeamV1 } from '../../common/entities';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { createServerMap, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
@@ -139,6 +139,15 @@ describe('Player building', () => {
 		expect(map.state.building!.walls).equal(499);
 		toggle(34);
 		expect(map.state.building!.walls).equal(500);
+		const read = () => parseSavedMap(map, JSON.stringify(saveMap(map, {
+			saveTiles: true, saveWalls: true, saveEntities: true, saveOnlyEditableEntities: true,
+		})));
+		expect(read()).to.exist;
+		world.toggleWall(map, 36, 22, TileType.WallH);
+		expect(read()).undefined;
+		world.toggleWall(map, 36, 22, TileType.WallH);
+		world.setTile(map, 34, 22, 255 as TileType);
+		expect(read()).undefined;
 	});
 
 	it('keeps each floor variant distinct through painting, history and the byte codec', () => {
@@ -208,6 +217,57 @@ describe('Player building', () => {
 		expect(save()).deep.equal(saved);
 		loadMap(world, map, { ...saved, wallStyles: undefined }, { loadWalls: true });
 		expect(controller.styleAt(34, 22, TileType.WallV)).deep.equal(plainWood);
+	});
+
+	it('checks the entire rotated table at the protected island entrance', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const table = placeableEntities.find(i => i.name === 'Large table')!;
+		const place = (type: number, y: number, moveId?: number) =>
+			serverActions.actionParam(Action.PlaceEntity, { type, x: 27.5, y, moveId });
+		place(table.rotatedType!, 28);
+		serverActions.actionParam(Action.PlaceEntity, {
+			type: placeableEntities.find(i => i.name === 'Writing desk')!.type, x: 23.5, y: 24,
+		});
+		expect(objects()).empty;
+		place(table.type, 28);
+		const original = objects()[0];
+		place(table.rotatedType!, 28, original.id);
+		expect(objects()[0]).equal(original);
+		place(table.type, 30, original.id);
+		place(table.rotatedType!, 30, objects()[0].id);
+		expect(objects()[0].type).equal(table.rotatedType);
+	});
+
+	it('keeps fabric and direction on undo and load and checks the front collider on rotation', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = hammer.type;
+		const sofa = { type: placeableEntities.find(i => i.variant === 'sofa')!.type, x: 23.5, y: 24 };
+		const place = (params: object) => serverActions.actionParam(Action.PlaceEntity, { ...sofa, ...params });
+		const options = { buildDirection: 3, buildColor: 162 };
+		place({ ...options, buildColor: 163 });
+		place({ ...options, buildDirection: 4 });
+		expect(objects()).empty;
+		place(options);
+		const original = objects()[0];
+		place({ moveId: original.id, buildDirection: 0 });
+		expect(objects()[0]).equal(original);
+		place({ moveId: original.id, x: 22 });
+		place({ moveId: objects()[0].id, x: 22, buildDirection: 0 });
+		expect(objects()[0].options!.buildDirection).equal(0);
+		serverActions.action(Action.UndoBuild);
+		expect(objects()[0].options).include(options);
+		const saved = saveMap(map, { saveTiles: true, saveWalls: true, saveOnlyEditableEntities: true, saveEntities: true });
+		loadMap(world, map, parseSavedMap(map, JSON.stringify(saved))!, { loadEntities: true, loadEntitiesAsEditable: true });
+		expect(objects()[0].options).include(options);
+		const badName = { ...saved, entities: [{ ...saved.entities![0], name: 1 }] };
+		expect(parseSavedMap(map, JSON.stringify(badName))).undefined;
+		for (const invalid of [{ buildColor: 163 }, { buildDirection: -1 }, { buildSeason: Season.Winter }]) {
+			saved.entities![0].options = invalid;
+			expect(parseSavedMap(map, JSON.stringify(saved))).undefined;
+		}
 	});
 
 	it('shares the private environment, rejects guests and restores it from a save', () => {
@@ -318,7 +378,8 @@ describe('Player building', () => {
 		island.instance = 'first';
 		const other = createIslandMap(world, true);
 		other.instance = 'other';
-		const item = { x: 33, y: 22, type: placeableEntities.find(i => i.variant === 'chair')!.type };
+		// The chair extends left of its anchor. Keep its whole base clear of the protected entrance.
+		const item = { x: 35, y: 22, type: placeableEntities.find(i => i.variant === 'chair')!.type };
 
 		client.pony.options!.hold = hammer.type;
 		for (const [x, y] of [[27, 24], [45, 24], [27, 42]]) {
@@ -481,7 +542,7 @@ describe('Player building', () => {
 		map.instance = client.accountId;
 		map.editableEntityLimit = 1;
 		client.pony.options!.hold = hammer.type;
-		const beams = placeableEntities.filter(item => item.rotatedType);
+		const beams = fencePieces.filter(item => item.rotatedType);
 		expect(beams).length(4);
 		const pos = { x: 34, y: 22 };
 		const place = (params: object) => serverActions.actionParam(Action.PlaceEntity, { ...pos, ...params });
@@ -536,7 +597,7 @@ describe('Player building', () => {
 		map.instance = client.accountId;
 
 		const [a, b] = placeableEntities.filter(i => i.variant === 'chair');
-		const item = { type: a.type, x: 33, y: 22 };
+		const item = { type: a.type, x: 35, y: 22 };
 		const undo = () => serverActions.action(Action.UndoBuild);
 		const redo = () => serverActions.action(Action.RedoBuild);
 		client.pony.options!.hold = hammer.type;

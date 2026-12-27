@@ -1,24 +1,23 @@
 import { writeFileAsync, readFileAsync, writeFileSync } from 'fs';
 import { fromByteArray, toByteArray } from 'base64-js';
 import {
-	TileType, MapInfo, MapState, MapEnvironment, mapSeasons, mapTimes, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
+	TileType, MapInfo, MapState, MapEnvironment, Season, mapSeasons, mapTimes, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
 } from '../common/interfaces';
 import { getRegionGlobal, getTile, getRegion } from '../common/worldMap';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
 import { POSITION_MAX } from '../common/movementUtils';
-import { getEntityTypeName, getEntityType, createAnEntity } from '../common/entities';
+import { getEntityTypeName, getEntityType, placeableEntities, createAnEntity } from '../common/entities';
 import { deserializeTiles } from '../common/compress';
 import { rect } from '../common/rect';
 import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion, cloneServerRegion } from './serverRegion';
 import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serverInterfaces';
-import { getTileColor } from '../common/colors';
 import { World } from './world';
 import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight, BUILD_WALL_LIMIT } from '../common/constants';
 import { pathTo } from './paths';
 import { createCanvas } from './canvasUtilsNode';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { setEntityName } from './entityUtils';
-import { validWall } from '../common/buildMaterials';
+import { directions, validFabric, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
 import { WallController, WallStyles } from './controllers/wallController';
 
 export interface EntityData {
@@ -168,7 +167,7 @@ export function isTileLocked(map: ServerMap, x: number, y: number) {
 }
 
 // Beams extend from different anchors when rotated. Check every tile the collider touches.
-export function fitsFence(map: ServerMap, entity: ServerEntity) {
+export function fitsBuildingArea(map: ServerMap, entity: ServerEntity) {
 	const area = map.editableArea;
 	const bounds = entity.collidersBounds;
 	if (!area || !bounds) return false;
@@ -320,12 +319,22 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 			typeof env.tall !== 'boolean' || !Number.isFinite(env.pausedAt) || env.pausedAt < 0 || env.pausedAt >= 24)) return;
 		if (data.width !== map.width || data.height !== map.height ||
 			!Array.isArray(data.entities) || data.entities.length > map.editableEntityLimit ||
-			!data.tiles || deserializeTiles(data.tiles).length !== map.width * map.height ||
+			!data.tiles || data.tiles.length > 4 * map.width * map.height ||
 			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
 			return;
 
 		const size = (map.width + 1) * (map.height + 1);
+		const tiles = deserializeTiles(data.tiles);
+		if (tiles.length !== map.width * map.height || tiles.some(tile => !Number.isInteger(tile) ||
+			(tile > TileType.ElevatedDirt && !floorFinishes[tile]))) return;
 		const walls = toByteArray(data.walls);
+		let count = 0;
+		for (let mask of walls) {
+			while (mask) {
+				mask &= mask - 1;
+				if (++count > BUILD_WALL_LIMIT) return;
+			}
+		}
 		if (data.wallStyles !== undefined) {
 			if (!data.wallStyles || typeof data.wallStyles !== 'object' || Array.isArray(data.wallStyles)) return;
 			for (const key of Object.keys(data.wallStyles)) {
@@ -336,9 +345,19 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 				if (!(walls[offset + (index >> 3)] & (1 << (index & 7)))) return;
 			}
 		}
-		for (const { x, y, type } of data.entities) {
+		for (const { x, y, type, options, name } of data.entities) {
+			if (name !== undefined && typeof name !== 'string') return;
+			const id = getEntityType(type);
+			if (options !== undefined) {
+				if (!options || typeof options !== 'object' || Array.isArray(options)) return;
+				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
+				const item = placeableEntities.find(item => item.type === id);
+				if (!validFabric(directions(item && item.variant), buildColor, buildDirection)) return;
+				if (buildSeason !== undefined && (!item || !item.seasonal ||
+					(buildSeason !== Season.Summer && buildSeason !== Season.Winter))) return;
+			}
 			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
-				!getEntityType(type)) return;
+				!id) return;
 		}
 		return data;
 	} catch {
@@ -586,7 +605,7 @@ export function createMinimap(world: World, map: ServerMap) {
 	for (let y = 0; y < map.height; y++) {
 		for (let x = 0; x < map.width; x++) {
 			const tile = getTile(map, x, y);
-			buffer[x + y * width] = getTileColor(tile, map.state.environment && map.state.environment.season || world.season);
+			buffer[x + y * width] = getFloorColor(tile, map.state.environment && map.state.environment.season || world.season);
 		}
 	}
 

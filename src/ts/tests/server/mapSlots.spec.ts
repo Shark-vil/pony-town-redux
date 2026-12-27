@@ -21,6 +21,7 @@ describe('Named map saves', () => {
 		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		client.party = undefined;
+		client.supporterLevel = 0;
 		client.lastMapLoadOrSave = 0;
 		client.map = findOrCreateMapForClient(world, 'island', client);
 		account = { savedMap: 'legacy house', savedIsland: 'legacy island' };
@@ -64,6 +65,22 @@ describe('Named map saves', () => {
 		client.map = findOrCreateMapForClient(world, 'house', client);
 		expect((await run('list')).names).deep.equal(['', '', '']);
 		expect(account).include({ savedMap: 'legacy house', savedIsland: 'legacy island' });
+	});
+
+	it('gates extra slots on the server and preserves them when a tier changes', async () => {
+		for (const count of [3, 4, 6, 12, 21]) {
+			expect((await run('list')).names).length(count);
+			expect((await run('save', count)).message).equal('Invalid slot.');
+			client.supporterLevel++;
+		}
+		await run('save', 20, 'Last');
+		client.supporterLevel = 0;
+		client.lastMapLoadOrSave = 0;
+		expect((await run('list')).names).deep.equal(['', '', '']);
+		expect((await run('delete', 20, '', 1)).message).equal('Invalid slot.');
+		await run('save', 0, 'First', 1);
+		client.supporterLevel = 4;
+		expect((await run('list')).names![20]).equal('Last');
 	});
 
 	it('checks account, instance, party leadership, index, names and corrupt data', async () => {

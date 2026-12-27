@@ -1,11 +1,10 @@
 import { MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
-import { MapSlotRequest, MapSlotResult } from '../common/interfaces';
+import { MapSlotRequest, MapSlotResult, mapSlotCounts } from '../common/interfaces';
 import { Account, findAccount, MapSlots } from './db';
 import { loadMap, ownsMapInstance, parseSavedMap, saveMap } from './serverMap';
 import { IClient } from './serverInterfaces';
 import { World } from './world';
 
-const slotCount = 3;
 const changed = { message: 'Map saves changed. Reopen Manage maps.' };
 
 export async function manageMapSlot(world: World, client: IClient, request: MapSlotRequest): Promise<MapSlotResult> {
@@ -17,19 +16,22 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 
 	const { action, name } = request;
 	let { index } = request;
-	if (!Number.isInteger(index) || index < 0 || index >= slotCount) return { message: 'Invalid slot.' };
 	const key = map.id === 'house' ? 'houseSlots' : 'islandSlots';
 	const account = await findAccount(accountId, key);
 	if (!account || !current()) return { message: 'Map changed. Reopen Manage maps.' };
 
+	const slotCount = mapSlotCounts[Math.max(0, Math.min(4, client.supporterLevel | 0))];
+	if (!Number.isInteger(index) || index < 0 || index >= slotCount) return { message: 'Invalid slot.' };
 	const saved: MapSlots = account[key] || { revision: 0, slots: Array(slotCount).fill(null) };
 	const { revision, slots } = saved;
-	if (!Array.isArray(slots) || slots.length !== slotCount || !Number.isSafeInteger(revision) ||
+	if (!Array.isArray(slots) || !mapSlotCounts.includes(slots.length) || !Number.isSafeInteger(revision) ||
 		slots.some(s => s !== null && (!s || typeof s.data !== 'string' || typeof s.name !== 'string')))
 		return { message: 'Invalid map saves.' };
 
+	// Keep inaccessible layouts when a supporter level drops.
+	while (slots.length < slotCount) slots.push(null);
 	const result = (message: string): MapSlotResult => ({
-		message, names: slots.map(s => s ? s.name : ''), revision: saved.revision, index,
+		message, names: slots.slice(0, slotCount).map(s => s ? s.name : ''), revision: saved.revision, index,
 	});
 	if (action === 'list') return result('');
 	if (request.revision !== revision) return changed;
@@ -56,7 +58,7 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 		if (typeof name !== 'string' || !name.trim() || name.length > 40 || /[\x00-\x1f\x7f]/.test(name))
 			return { message: 'Enter a name of 1 to 40 characters.' };
 		if (action === 'clone') {
-			index = slots.indexOf(null);
+			index = slots.slice(0, slotCount).indexOf(null);
 			if (index < 0) return { message: 'No free slot.' };
 			slots[index] = { name: name.trim(), data: slot!.data };
 			message = 'Cloned.';

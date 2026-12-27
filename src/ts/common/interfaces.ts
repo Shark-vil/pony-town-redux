@@ -1267,6 +1267,8 @@ export interface DebugResult {
 	speed?: number;
 }
 
+export const mapSlotCounts = [3, 4, 6, 12, 21];
+
 export interface MapSlotRequest {
 	action: 'list' | 'save' | 'load' | 'rename' | 'clone' | 'delete';
 	type: MapType;
@@ -1978,7 +1980,12 @@ export interface WallStyle {
 	season: number;
 }
 
-export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & { buildSeason?: Season; wall?: WallStyle; };
+export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
+	buildSeason?: Season;
+	buildColor?: number;
+	buildDirection?: number;
+	wall?: WallStyle;
+};
 export type EntityOrPonyOptions = Partial<PonyOptions> & EntityOptions;
 
 export interface EntityWorldState {

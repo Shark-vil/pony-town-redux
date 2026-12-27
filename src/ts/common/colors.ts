@@ -1,4 +1,3 @@
-import { floorFinishes } from './buildMaterials';
 import { MessageType, Season, TileType } from './interfaces';
 import { colorFromHSVA, colorToHexRGB, parseColorFast, colorToHSVA, withAlphaFloat, getR, getG, getB, getAlpha, colorFromRGBA } from './color';
 import { invalidEnumReturn } from './utils';
@@ -181,6 +180,6 @@ export function getTileColor(tile: TileType, season: Season) {
 		case TileType.WallV:
 			return BLACK;
 		default:
-			return floorFinishes[tile] ? floorFinishes[tile]!.color : BLACK;
+			return BLACK;
 	}
 }

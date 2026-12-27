@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Building
+- Stored furniture colors and directions in entity options. Checked placement against the full collider and rejected invalid material, furniture and name data before replacing a layout.
+- Applied supporter slot limits on the server and preserved saved layouts outside the current allowance.
 - Kept the original wall masks and stored non-default finishes by edge. Retained tile IDs 0 through 12 and reserved 100 and 101 for the saw. Added local pixel patterns and color ramps for building materials.
 - Shared per-map lighting, season and automatic wall height through map state. Preserved old map records and kept private reset templates separate from public maps.
 - Restored the default house save during instance creation. Invalid data leaves the starting furniture and stored record intact.

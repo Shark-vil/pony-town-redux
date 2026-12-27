@@ -23,7 +23,7 @@ import { drawMap } from '../../../client/draw';
 import { includes, observableToPromise, hasFlag } from '../../../common/utils';
 import { getShadowColor, HOUR_LENGTH, createLightData } from '../../../common/timeUtils';
 import { StorageService } from '../../services/storageService';
-import { getTileColor } from '../../../common/colors';
+import { getFloorColor } from '../../../common/buildMaterials';
 import { colorToCSS } from '../../../common/color';
 
 export interface ToolsMapOtherInfo {
@@ -177,7 +177,7 @@ function drawMinimap(canvas: HTMLCanvasElement, map: WorldMap, info: ToolsMapOth
 	for (let x = 0; x < map.width; x++) {
 		for (let y = 0; y < map.height; y++) {
 			const tile = getTile(map, x, y);
-			const color = getTileColor(tile, info.season);
+			const color = getFloorColor(tile, info.season);
 			mapContext.fillStyle = colorToCSS(color);
 			mapContext.fillRect(x, y, 1, 1);
 		}

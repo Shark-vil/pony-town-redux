@@ -140,7 +140,8 @@ export class SettingsBox implements OnInit, OnDestroy {
 				const worldState = this.game.worldState;
 				let displayTime = text;
 
-				if (worldState) {
+				const env = this.game.map.state.environment;
+				if (worldState && !(env && env.time)) {
 					if (worldState.timeFrozen) {
 						if (worldState.frozenHour !== undefined) {
 							const dayStart = 4.75;

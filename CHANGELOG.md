@@ -8,11 +8,12 @@
 - Fixed a critical issue with changelog display
 
 ### Features
+- Search the building catalog, switch to compact mode and open an item's options to choose its color, direction or season. Choose from 12 floors and 23 wall and fence styles.
 - Build or replace a wall edge with the saw. Use Remove walls to erase edges without placing new ones.
 - Set a season, time of day and wall height for a private map. Clear placed objects and interior walls or reset the starting layout.
 - New houses open the owner's saved layout. In a party, the leader's save opens even when a guest enters first.
 - Added wooden and stone fences, three lanterns and three crate and lockbox variants. Rotate fence beams and choose a season for plants and fences.
-- Added Manage maps to building settings. Save, load, rename, clone and delete three house layouts and three island layouts.
+- Added Manage maps to building settings. Open the folder beside the hammer to save, load, rename, clone or delete maps. Each account starts with three slots per map type. Supporters can use up to 21.
 - Added live object and wall counts to the building panel on private houses and islands.
 - Added the ability to change chat type by holding the chat tag or clicking it (LMB)
 - Added typing indicator

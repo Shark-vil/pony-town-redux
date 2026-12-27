@@ -1,107 +1,160 @@
-button.game-button(type="button" title="Build (Tab)" aria-keyshortcuts="Tab" [attr.aria-expanded]="open"
+button.game-button(type="button" title="Build (Tab)" aria-label="Toggle building" aria-keyshortcuts="Tab" [attr.aria-expanded]="open"
 	(mousedown)="$event.preventDefault()" (click)="toggle()")
 	fa-icon([icon]="icons.faHammer" [fixedWidth]="true")
 	span.tool(*ngIf="tool && !open") {{tool}}
-section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" (keydown.escape)="toggle(); putAway()")
-	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()")
+button.game-button.maps(type="button" title="Manage maps" aria-label="Manage maps" (click)="openMaps()")
+	fa-icon([icon]="icons.faFolderOpen" [fixedWidth]="true")
+.saved-backdrop(*ngIf="open && slotMap === game.map" aria-hidden="true")
+section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact" [class.managing]="slotMap === game.map")
+	nav(aria-label="Build tools" (mousedown)="$event.preventDefault()" *ngIf="slotMap !== game.map")
 		button(type="button" *ngFor="let entry of tabs" [title]="entry.name" [attr.aria-label]="entry.name"
 			[attr.aria-pressed]="tab === entry.name" (click)="show(entry.name)")
 			fa-icon([icon]="entry.icon")
-	.main
+	.main(*ngIf="slotMap !== game.map")
 		.tools
+			.heading
+				button(*ngIf="category || query" type="button" title="Go back" (click)="filter('')")
+					fa-icon([icon]="icons.faArrowLeft")
+				span {{category || (tab === 'Settings' ? 'Map Settings' : tab)}}
 			button(type="button" title="Undo (Z)" (click)="history(false)")
 				fa-icon([icon]="icons.faUndo")
 			button(type="button" title="Redo (Y)" (click)="history(true)")
 				fa-icon([icon]="icons.faRedo")
-			button(type="button" title="Move (V)" [attr.aria-pressed]="tool === 'move'" (click)="object('move')")
+			button(type="button" title="Move objects" [attr.aria-pressed]="tool === 'move'" (click)="object('move')")
 				fa-icon([icon]="icons.faExchangeAlt")
-			button(type="button" title="Remove (G)" [attr.aria-pressed]="tool === 'remove'" (click)="remove()")
-				fa-icon([icon]="icons.faTrash")
-			button(type="button" title="Clone" [attr.aria-pressed]="tool === 'clone'" (click)="object('clone')")
+			button(type="button" title="Remove objects" [attr.aria-pressed]="tool === 'remove'" (click)="remove()")
+				fa-icon([icon]="icons.faTimes")
+			button(type="button" title="Clone objects" [attr.aria-pressed]="tool === 'clone'" (click)="object('clone')")
 				fa-icon([icon]="icons.faClone")
-			button(type="button" title="Change color" [attr.aria-pressed]="tool === 'paint'" (click)="object('paint')")
+			button(type="button" title="Color objects" [attr.aria-pressed]="tool === 'paint'" (click)="object('paint')")
 				fa-icon([icon]="icons.faPaintBrush")
-			button(type="button" title="Rotate fence" [attr.aria-pressed]="tool === 'rotate'" (click)="object('rotate')")
-				fa-icon([icon]="icons.faSync")
-			button(type="button" title="Change object season" [attr.aria-pressed]="tool === 'season'" (click)="object('season')")
+			button(type="button" title="Change object seasons" [attr.aria-pressed]="tool === 'season'" (click)="object('season')")
 				fa-icon([icon]="icons.faCalendar")
+			button(type="button" title="Rotate objects" [attr.aria-pressed]="tool === 'rotate'" (click)="object('rotate')")
+				fa-icon([icon]="icons.faSync")
 			button(type="button" title="Remove walls" [attr.aria-pressed]="tool === 'remove-wall'" (click)="removeWall()")
 				fa-icon([icon]="icons.faEraser")
-			button(type="button" title="Compact mode" [attr.aria-pressed]="compact" (click)="compact = !compact")
+			button(type="button" title="Toggle compact mode" [attr.aria-pressed]="compact" (click)="compact = !compact; popup = undefined")
 				fa-icon([icon]="icons.faCompressArrowsAlt")
-			input(*ngIf="tab === 'Objects'" #search type="search" placeholder="Search (Enter)" aria-label="Search furniture"
-				autocomplete="off" [value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
-				(keydown.escape)="search.blur()" (keydown.enter)="search.blur()")
+			input(#search type="search" placeholder="Search" aria-label="Search building items" autocomplete="off"
+				[value]="query" (input)="filter($event.target.value)" (keydown)="$event.stopPropagation()"
+				(keydown.escape)="filter(''); search.blur()" (keydown.enter)="search.blur()")
+			.usage(*ngIf="game.map.state.building as usage" role="status")
+				span([class.full]="usage.objects >= usage.objectLimit") Objects {{usage.objects}}/{{usage.objectLimit}}
+				span([class.full]="usage.walls >= usage.wallLimit") Walls {{usage.walls}}/{{usage.wallLimit}}
 			button(type="button" title="Put away tool" (click)="putAway()")
 				fa-icon([icon]="icons.faBan")
-			button.close-panel(type="button" title="Close (Tab)" (click)="toggle()")
+			button(type="button" title="Close (Tab)" (click)="toggle()")
 				fa-icon([icon]="icons.faTimes")
-		ng-container(*ngIf="tab === 'Objects'")
-			.categories
-				button(type="button" *ngFor="let name of categories" [attr.aria-pressed]="name === category" (click)="filter(query, name)") {{name}}
-			.items
-				button.item(type="button" *ngFor="let item of items" [title]="item.name" (click)="select(item.type)"
-					[attr.aria-label]="item.name" [attr.aria-pressed]="item.type === selectedType")
-					canvas.pixelart([furniturePreview]="item.type" [previewSeason]="item.type === selectedType ? game.placeSeason : undefined" aria-hidden="true")
-					span {{item.name}}
-				p(*ngIf="!items.length" role="status") No matching furniture
-			.hint(role="status" [ngSwitch]="tool")
-				span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
-				span(*ngSwitchCase="'clone'") Select an object to copy
-				span(*ngSwitchCase="'paint'") Click fabric furniture, a crate or a lockbox to cycle colors
-				span(*ngSwitchCase="'rotate'") Click a wooden or stone fence beam to turn it
-				span(*ngSwitchCase="'season'")
-					span.mr-1(*ngIf="game.hoveredBuildSeason !== undefined") {{seasonName(game.hoveredBuildSeason)}} ·
-					| Click a plant or fence to cycle Auto, Summer and Winter
-				span(*ngSwitchCase="'remove'") Click an object to remove it
-				span(*ngSwitchDefault) {{items.length}} choices - Hammer (F)
-				button.ml-2(*ngIf="seasonal" type="button" title="Season for new objects"
-					(click)="game.placeSeason = game.nextBuildSeason(game.placeSeason)") {{seasonName(game.placeSeason)}}
-		ng-container(*ngIf="tab === 'Floors'")
-			.items
-				button.item(type="button" *ngFor="let floor of floors; let i = index" [title]="floor.name"
-					[attr.aria-pressed]="game.placeTile === i" (click)="game.placeTile = i; show('Floors')")
-					.swatch([style.background-color]="floor.color")
-					span {{floor.name}}
-			.hint
+		.strip(#strip *ngIf="tab !== 'Settings'" (wheel)="scroll($event)" [class.categories]="root")
+			ng-container(*ngIf="root")
+				button.item(type="button" *ngFor="let group of categories" [title]="group.name" (click)="filter('', group.name)")
+					canvas.pixelart([furniturePreview]="group.type" [mapSeason]="game.season" aria-hidden="true")
+					span {{group.name}}
+			ng-container(*ngIf="!root")
+				.card-wrap(*ngFor="let card of items")
+					button.item(type="button" [title]="card.name" [attr.aria-label]="card.name"
+						[attr.aria-pressed]="selected(card)" (click)="choose(card)")
+						canvas.pixelart([furniturePreview]="card.items[card.choice]?.type" [floorPreview]="card.floor" [wallPreview]="card.wall"
+							[height]="card.height" [fabric]="card.fabric" [direction]="card.direction" [previewColor]="card.choice" [previewSeason]="card.season" [mapSeason]="game.season" aria-hidden="true")
+						span {{card.name}}
+					.variants(*ngIf="!compact")
+						ng-container(*ngFor="let opt of options")
+							button(type="button" *ngIf="has(card, opt.key)" [title]="opt.title" [attr.aria-label]="card.name + ' ' + opt.title"
+								[attr.aria-expanded]="popup === card && option === opt.key" (click)="expand(card, opt.key)")
+								fa-icon([icon]="opt.icon")
+					button.dense-options(type="button" *ngIf="compact && (card.wall !== undefined || card.colors.length || card.items.length > 1 || card.items[0]?.seasonal)"
+						title="Options" [attr.aria-label]="card.name + ' Options'" (click)="expand(card, '')")
+						fa-icon([icon]="icons.faCog")
+				p(*ngIf="!items.length" role="status") No matching items
+		.hint(role="status" [ngSwitch]="tool" *ngIf="tab !== 'Settings'")
+			span(*ngSwitchCase="'move'") {{game.moveId ? 'Choose the destination' : 'Select an object to move'}}
+			span(*ngSwitchCase="'clone'") Select an object to copy
+			span(*ngSwitchCase="'paint'") Click fabric furniture, a crate or a lockbox to cycle colors
+			span(*ngSwitchCase="'rotate'") Select a table or fence beam to rotate
+			span(*ngSwitchCase="'season'") {{game.hoveredBuildSeason === undefined ? '' : seasonName(game.hoveredBuildSeason) + ' · '}}Select a plant or fence to change its season
+			span(*ngSwitchCase="'remove'") Select an object to remove
+			span(*ngSwitchCase="'remove-wall'") Select a wall or fence edge to remove
+			span(*ngSwitchCase="'wall'") Select an edge to place or replace a wall
+			ng-container(*ngSwitchCase="'floor'")
 				button(type="button" title="Paint area" [attr.aria-pressed]="game.floorArea"
 					(click)="game.floorArea = !game.floorArea; game.floorStart = undefined") Paint area
 				span.ml-2(*ngIf="game.floorArea") Drag or tap two corners (max {{maxArea}} tiles). Esc cancels.
-				span.ml-2(*ngIf="!game.floorArea") Shovel (Q) - Click a tile to change its floor
-		ng-container(*ngIf="tab === 'Walls'")
-			.items
-				button.item(type="button" title="Wooden wall" (click)="show('Walls')" [attr.aria-pressed]="tool === 'wall'")
-					.wood
-					span Wood
-			.hint Saw (T) - Choose a material to build. Use Remove walls to erase an edge.
-		.settings(*ngIf="tab === 'Settings' && slotMap !== game.map")
-			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')") Save map
-			button(type="button" (click)="command('loadmap', 'Replace the current layout with your save?')") Load map
-			button(type="button" (click)="command('resetmap', 'Restore the starting layout, floors and lighting? This clears undo history.')") Reset map
-			button(type="button" (click)="command('clearmap', 'Remove all placed objects and interior walls? Floors and saves will stay. This clears undo history.')") Clear map
-			select(aria-label="Map season" [value]="seasonIndex" (change)="setEnvironment('season', $event.target.selectedIndex)")
-				option(*ngFor="let name of seasons; let i = index" [value]="i") {{name}} season
-			select(aria-label="Map time" [value]="environment.time" (change)="setEnvironment('time', $event.target.selectedIndex)")
-				option(*ngFor="let name of times; let i = index" [value]="i") {{i === 0 ? 'Auto time' : name}}
-			button(type="button" [attr.aria-pressed]="environment.tall" (click)="setEnvironment('tall', !environment.tall)") Tall walls
-			button(type="button" (click)="manage('list')" [disabled]="slotBusy") Manage maps
-			button(type="button" (click)="command('lockmap')") Lock editing
-			button(type="button" (click)="command('unlockmap')") Unlock editing
-			p Houses and islands have separate saves. Only the leader can load or lock a party map.
-		.settings(*ngIf="tab === 'Settings' && slotMap === game.map")
-			button(type="button" (click)="slotMap = undefined") Back
+				span.ml-2(*ngIf="!game.floorArea") Click a tile to change its floor
+			span(*ngSwitchDefault) {{root ? 'Choose a category' : items.length + ' choices'}}
+		.settings(*ngIf="tab === 'Settings'")
+			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')")
+				fa-icon([icon]="icons.faDownload")
+				| Save map
+			button(type="button" [disabled]="!managesMap" (click)="command('loadmap', 'Replace the current layout with your save?')")
+				fa-icon([icon]="icons.faUpload")
+				| Load map
+			button(type="button" [disabled]="!managesMap" (click)="command('resetmap', 'Restore starting floors, furniture, walls and lighting? Undo history will be cleared.')")
+				fa-icon([icon]="icons.faUndo")
+				| Reset map
+			button(type="button" [disabled]="!managesMap" (click)="command('clearmap', 'Remove all placed objects and interior walls? Floors and saves will stay. Undo history will be cleared.')")
+				fa-icon([icon]="icons.faEraser")
+				| Clear map
+			label
+				fa-icon([icon]="icons.faCalendar")
+				select([disabled]="!managesMap" aria-label="Map season" (change)="setEnvironment('season', $event.target.selectedIndex)")
+					option(*ngFor="let name of seasons; let i = index" [selected]="i === seasonIndex") {{name}} season
+			label
+				fa-icon([icon]="icons.faClock")
+				select([disabled]="!managesMap" aria-label="Map time" (change)="setEnvironment('time', $event.target.selectedIndex)")
+					option(*ngFor="let name of times; let i = index" [selected]="i === environment.time") {{i === 0 ? 'Auto time' : name}}
+			button(type="button" [disabled]="!managesMap" [attr.aria-pressed]="environment.tall" (click)="setEnvironment('tall', !environment.tall)")
+				fa-icon([icon]="environment.tall ? icons.faCheck : icons.faMinus")
+				| Tall walls
+			button(type="button" (click)="manage('list')" [disabled]="slotBusy")
+				fa-icon([icon]="icons.faCog")
+				| Manage maps
+			p(*ngIf="!managesMap") Only the party leader can change map settings or load a layout.
+			button.lock(type="button" [disabled]="!managesMap" (click)="command('lockmap')") Lock editing
+			button.lock(type="button" [disabled]="!managesMap" (click)="command('unlockmap')") Unlock editing
+	.picker(*ngIf="popup as card" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
+		header
+			b {{card.name}}
+			button(type="button" title="Close options" (click)="popup = undefined")
+				fa-icon([icon]="icons.faTimes")
+		.choices(*ngIf="!option || option === 'color' || option === 'rotation'")
+			button(type="button" *ngFor="let item of card.items.length > 1 && (!option || option === 'color' && card.items[0].variant || option === 'rotation' && card.items[0].rotatedType) ? card.items : []; let i = index"
+				[attr.aria-pressed]="card.choice === i" (click)="card.fabric = 0; card.choice = i; choose(card)")
+				canvas.pixelart([furniturePreview]="item.type" [mapSeason]="game.season" [previewSeason]="card.season")
+				span {{item.name}}
+		.choices(*ngIf="!option || option === 'rotation'")
+			button(type="button" *ngFor="let direction of orientation(card); let i = index" [attr.aria-pressed]="(card.direction || 0) === i"
+				(click)="card.direction = i; choose(card)") {{direction}}
+		.palette(*ngIf="card.colors.length && (!option || option === 'color')")
+			button(type="button" *ngFor="let swatch of card.colors; let i = index" [title]="swatch.name" [attr.aria-label]="swatch.name"
+				[style.background-color]="colorCSS(swatch.color)" [attr.aria-pressed]="card.items.length ? card.fabric === i + 1 : card.choice === i" (click)="chooseColor(card, i)")
+		.choices(*ngIf="has(card, 'season') && (!option || option === 'season')")
+			button(type="button" *ngFor="let season of objectSeasons" [attr.aria-pressed]="season === card.season"
+				(click)="card.season = season; choose(card)") {{seasonName(season)}}
+		.choices(*ngIf="has(card, 'height') && (!option || option === 'height')")
+			button(type="button" *ngFor="let height of heights; let i = index" [attr.aria-pressed]="i === card.height"
+				(click)="card.height = i; choose(card)") {{height}}
+	.saved(*ngIf="slotMap === game.map" role="dialog" aria-label="Saved Maps")
+		header
+			b Saved Maps
+			button(type="button" title="Close saved maps" (click)="toggle()")
+				fa-icon([icon]="icons.faTimes")
+		.slots
 			button.slot(type="button" *ngFor="let name of slotNames; let i = index" [title]="name || 'Empty'"
 				[attr.aria-pressed]="slotIndex === i" [disabled]="slotBusy" (click)="selectSlot(i)") {{i + 1}}. {{name || 'Empty'}}
-			ng-container(*ngIf="slotNames.length")
-				input(type="text" placeholder="Map name" aria-label="Map name" maxlength="40" [disabled]="slotBusy"
-					[value]="slotName" (input)="slotName = $event.target.value" (keydown)="$event.stopPropagation()"
-					(keydown.escape)="slotMap = undefined")
-				button(type="button" (click)="manage('save')" [disabled]="slotBusy || !slotName.trim()") Save
-				button(type="button" (click)="manage('load')" [disabled]="slotBusy || !slotNames[slotIndex]") Load
-				button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
-				button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
-				button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
-			p(role="status") {{slotBusy ? 'Working…' : slotMessage || 'Clone uses the entered name and the first empty slot.'}}
-		.usage(*ngIf="game.map.state.building as usage" role="status")
-			span([class.full]="usage.objects >= usage.objectLimit") Objects {{usage.objects}} / {{usage.objectLimit}}
-			span([class.full]="usage.walls >= usage.wallLimit") Walls {{usage.walls}} / {{usage.wallLimit}}
+		details(*ngIf="slotNames.length && slotNames.length < slotLevels.length")
+			summary Locked supporter slots
+			.slots
+				button.slot(type="button" *ngFor="let tier of slotLevels.slice(slotNames.length); let i = index" disabled)
+					| {{i + slotNames.length + 1}}. Supporter tier {{tier}}
+		input(type="text" placeholder="Map name" aria-label="Map name" maxlength="40" [disabled]="slotBusy || slotIndex < 0"
+			[value]="slotName" (input)="slotName = $event.target.value" (keydown)="$event.stopPropagation()" (keydown.escape)="toggle()")
+		.choices
+			button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
+			button(type="button" (click)="manage('save')" [disabled]="slotBusy || slotIndex < 0 || !slotName.trim()") Save
+			button(type="button" (click)="manage('load')" [disabled]="!managesMap || slotBusy || !slotNames[slotIndex]") Load
+			button(type="button" (click)="newSlot()" [disabled]="slotBusy || !slotNames.includes('')") New
+			button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
+			button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
+			button(type="button" (click)="toggle()") Close
+		p(role="status") {{slotBusy ? 'Working…' : slotMessage || 'Select a slot or choose New. Only the party leader can load a shared layout.'}}

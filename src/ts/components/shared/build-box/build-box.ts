@@ -1,32 +1,117 @@
 import { Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
+import { isPartyLeader } from '../../../client/partyUtils';
+import { TILE_MAP_MAP } from '../../../client/tileUtils';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
-import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, lindenFurniture, fencePieces } from '../../../common/entities';
+import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
-import { Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap, Season, autoEnvironment, mapSeasons, mapTimes } from '../../../common/interfaces';
+import {
+	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, WorldMap,
+	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
+} from '../../../common/interfaces';
+import { fabrics, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch } from '../../../common/buildMaterials';
+import { drawFloor, drawWall } from '../../../common/buildPatterns';
 import { mockPaletteManager } from '../../../common/ponyInfo';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
-import { getTileColor } from '../../../common/colors';
+import { WHITE } from '../../../common/colors';
 import { colorToCSS } from '../../../common/color';
+
+interface Card {
+	name: string;
+	items: PlaceableEntity[];
+	floor?: TileType;
+	wall?: number;
+	colors: Swatch[];
+	choice: number;
+	season?: Season;
+	height: number;
+	fabric?: number;
+	direction?: number;
+}
+
+function objectCards() {
+	const cards: Card[] = [];
+	for (const item of placeableEntities) {
+		const group = cards.find(c => item.rotatedType === c.items[0].type || (item.variant && item.variant === c.items[0].variant));
+		if (group) group.items.push(item);
+		else cards.push({
+			name: item.variant || item.rotatedType ? item.name.replace(/ \([^)]+\)$/, '') : item.name,
+			items: [item], colors: directions(item.variant) ? fabrics : [], choice: 0, height: 0,
+		});
+	}
+	return cards;
+}
+
+const filters = [
+	{ name: 'All Objects', cover: 'Box of fruits', test: /./ },
+	{ name: 'Indoor', cover: 'Small table', test: /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i },
+	{ name: 'Wall Items', cover: 'Window', test: /window|picture|wall lantern/i },
+	{ name: 'Outdoor', cover: 'Wooden fence', test: /plant|rock|pumpkin|bench|lantern|fence|torch/i },
+	{ name: 'Food & Storage', cover: 'Box of lanterns', test: /box|barrel|crate|dresser|cabinet|bookshelf|cookie|tea/i },
+	{ name: 'Nature', cover: 'Large plant', test: /rock|plant|clover|flower|pumpkin/i },
+	{ name: 'Gardening', cover: 'Rose planter', test: /plant|flower|clover|rake|shovel/i },
+	{ name: 'Tools & Smithing', cover: 'Pickaxe', test: /hammer|saw|shovel|pickaxe|rake/i },
+	{ name: 'Lights', cover: 'Torch (lit)', test: /lantern|torch/i },
+	{ name: 'Lantern posts', cover: 'Lantern post', test: /lantern post/i },
+	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|pumpkin|gift/i },
+];
 
 @Directive({ selector: 'canvas[furniturePreview]' })
 export class FurniturePreview implements OnChanges {
-	@Input() furniturePreview!: number;
+	@Input() furniturePreview?: number;
+	@Input() floorPreview?: TileType;
+	@Input() wallPreview?: number;
+	@Input() previewColor = 0;
+	@Input() fabric = 0;
+	@Input() direction = 0;
+	@Input() height = 0;
 	@Input() previewSeason?: Season;
-	constructor(private element: ElementRef<HTMLCanvasElement>, private game: PonyTownGame) {
-	}
+	@Input() mapSeason!: Season;
+	constructor(private element: ElementRef<HTMLCanvasElement>, private game: PonyTownGame) {}
 	ngOnChanges() {
-		const entity = createAnEntity(this.furniturePreview, 0, 0, 0, { buildSeason: this.previewSeason }, mockPaletteManager, this.game);
+		const canvas = this.element.nativeElement;
+		if (this.floorPreview !== undefined) {
+			const type = this.floorPreview;
+			const finish = floorFinishes[floorId(type, this.previewColor)];
+			canvas.width = 32;
+			canvas.height = 24;
+			drawBatch(canvas, paletteSpriteSheet, undefined, batch => {
+				if (finish) drawFloor(batch, finish, 0, 0, 15, this.mapSeason);
+				else if (this.game.tileSets) {
+					const set = this.game.tileSets[type === TileType.Water ? 2 : type === TileType.Ice ? 8 :
+						type === TileType.Wood ? 3 : type === TileType.Stone || type === TileType.Stone2 ? type : 1];
+					batch.drawSprite(set.sprites[type === TileType.Dirt ? TILE_MAP_MAP[47] : 0], WHITE, set.palette, 0, 0);
+				}
+			});
+			return;
+		}
+		if (this.wallPreview !== undefined && this.wallPreview !== 2) {
+			const style = { ...plainWood, material: this.wallPreview, color: this.previewColor, season: this.previewSeason || 0 };
+			canvas.width = 48;
+			const tall = this.height !== 1;
+			canvas.height = style.material < 2 ? 30 : tall ? 81 : 22;
+			drawBatch(canvas, paletteSpriteSheet, undefined, batch => {
+				const y = canvas.height - 2;
+				drawWall(batch, style, 16, 24, y, tall, this.mapSeason);
+				drawWall(batch, style, 4, 8, y, tall, this.mapSeason);
+				drawWall(batch, style, 1, 40, y, tall, this.mapSeason);
+			});
+			return;
+		}
+		const type = this.wallPreview === 2 ? (this.height === 1 ? woodenWalls.wallHShort.type : woodenWalls.wallH.type) : this.furniturePreview;
+		if (!type) return;
+		const entity = createAnEntity(type, 0, 0, 0, {
+			buildSeason: this.previewSeason, buildColor: this.fabric, buildDirection: this.direction,
+		}, mockPaletteManager, this.game);
 		if (entity.bounds && entity.draw) {
 			const { x, y, w, h } = entity.bounds;
-			const canvas = this.element.nativeElement;
 			canvas.width = w;
 			canvas.height = h;
 			drawBatch(canvas, paletteSpriteSheet, undefined, batch => {
 				batch.translate(-x, -y);
-				entity.draw!(batch, defaultDrawOptions);
+				entity.draw!(batch, { ...defaultDrawOptions, season: this.mapSeason });
 			});
 		}
 		releaseEntity(entity);
@@ -40,15 +125,13 @@ export class FurniturePreview implements OnChanges {
 })
 export class BuildBox implements OnDestroy {
 	@ViewChild('search', { static: false }) search?: ElementRef<HTMLInputElement>;
+	@ViewChild('strip', { static: false }) strip?: ElementRef<HTMLElement>;
 	readonly icons = icons;
 	readonly seasons = ['Auto', 'Spring', 'Summer', 'Fall', 'Winter'];
 	readonly times = mapTimes;
-	get environment() { return this.game.map.state.environment || autoEnvironment; }
-	get seasonIndex() { return mapSeasons.indexOf(this.environment.season); }
-	setEnvironment(key: 'time' | 'season' | 'tall', index: number | boolean) {
-		const value = key === 'season' ? mapSeasons[Number(index)] : index;
-		this.game.send(server => server.actionParam(Action.MapEnvironment, { key, value }));
-	}
+	readonly objectSeasons = [undefined, Season.Summer, Season.Winter];
+	readonly heights = ['Auto', 'Short', 'Tall'];
+	readonly colorCSS = colorToCSS;
 	readonly maxArea = MAX_FLOOR_AREA;
 	readonly tabs = [
 		{ name: 'Objects', icon: icons.faHammer },
@@ -56,23 +139,46 @@ export class BuildBox implements OnDestroy {
 		{ name: 'Walls', icon: icons.faHashtag },
 		{ name: 'Settings', icon: icons.faCog },
 	];
-	readonly categories = ['All', 'Linden', 'Indoor', 'Outdoor', 'Storage', 'Lights', 'Fences'];
-	readonly floors = houseTiles.map(tile => ({ ...tile, color: colorToCSS(getTileColor(tile.type, this.game.season)) }));
+	readonly objects = objectCards();
+	readonly categories = filters.map(f => ({ ...f, type: this.objects.find(c => c.name === f.cover)!.items[0].type }));
+	readonly floors: Card[] = floorMaterials.map(f => ({ ...f, floor: f.type, choice: 0, height: 0, items: [] }));
+	readonly walls: Card[] = wallMaterials.map((w, i) => ({ ...w, wall: i, choice: 0, height: 0, items: [] }));
+	readonly options = [
+		{ key: 'color', title: 'Color', icon: icons.faPaintBrush },
+		{ key: 'rotation', title: 'Rotation', icon: icons.faSync },
+		{ key: 'season', title: 'Season', icon: icons.faCalendar },
+		{ key: 'height', title: 'Height', icon: icons.faExchangeAlt },
+	];
 	open = false;
 	compact = false;
 	tab = 'Objects';
-	category = 'All';
+	category = '';
 	query = '';
-	items = placeableEntities;
+	items: Card[] = [];
+	popup?: Card;
+	option = '';
 	slotMap?: WorldMap;
 	slotNames: string[] = [];
-	slotIndex = 0;
+	readonly slotLevels = Array.from({ length: mapSlotCounts[4] }, (_, index) => mapSlotCounts.findIndex(n => index < n));
+	slotIndex = -1;
 	slotName = '';
 	slotMessage = '';
 	slotBusy = false;
 	private revision = 0;
 	constructor(public game: PonyTownGame) {
 		game.builder = this;
+		this.syncSelection();
+		const wall = this.walls[game.wall.material];
+		wall.choice = game.wall.color;
+		wall.height = game.wall.height;
+		wall.season = game.wall.season || undefined;
+	}
+	get managesMap() { return !this.game.party || isPartyLeader(this.game); }
+	get environment() { return this.game.map.state.environment || autoEnvironment; }
+	get seasonIndex() { return mapSeasons.indexOf(this.environment.season); }
+	setEnvironment(key: 'time' | 'season' | 'tall', index: number | boolean) {
+		const value = key === 'season' ? mapSeasons[Number(index)] : index;
+		if (this.managesMap) this.game.send(server => server.actionParam(Action.MapEnvironment, { key, value }));
 	}
 	get tool() {
 		const held = this.game.player && this.game.player.hold;
@@ -85,49 +191,102 @@ export class BuildBox implements OnDestroy {
 	get selectedType() {
 		return this.tool === 'place' ? placeableEntities[this.game.placeEntity].type : undefined;
 	}
-	get seasonal() {
-		return this.tool === 'place' && placeableEntities[this.game.placeEntity].seasonal;
-	}
+	get root() { return this.tab === 'Objects' && !this.category && !this.query; }
 	seasonName(season?: Season) {
 		return season === Season.Summer ? 'Summer' : season === Season.Winter ? 'Winter' : 'Auto';
 	}
-	filter(value: string, category = this.category) {
+	filter(value: string, category = '') {
+		this.popup = undefined;
 		this.category = category;
+		if (this.tab === 'Settings' && value) this.tab = 'Objects';
 		this.query = value;
 		const query = value.trim().toLowerCase();
-		this.items = placeableEntities.filter(item => {
-			if (!item.name.toLowerCase().includes(query)) return false;
-			switch (category) {
-				case 'Linden': return lindenFurniture.includes(item);
-				case 'Outdoor': return /plant|rock|pumpkin|bench|lantern|fence/i.test(item.name);
-				case 'Fences': return fencePieces.includes(item);
-				case 'Indoor': return /table|chair|sofa|bed|desk|cabinet|nightstand|dresser|cushion|window|picture|bookshelf|tea/i.test(item.name);
-				case 'Storage': return /box|barrel|crate|dresser|cabinet|bookshelf/i.test(item.name);
-				case 'Lights': return /lantern/i.test(item.name);
-				default: return true;
-			}
-		});
+		const group = this.categories.find(c => c.name === category);
+		const cards = this.tab === 'Floors' ? this.floors : this.tab === 'Walls' ? this.walls : this.objects;
+		this.items = cards.filter(c => (!group || group.test.test(c.name)) &&
+			(c.name.toLowerCase().includes(query) || c.items.some(i => i.name.toLowerCase().includes(query))));
+		if (this.strip) this.strip.nativeElement.scrollLeft = 0;
+	}
+	scroll(event: WheelEvent) {
+		const row = event.currentTarget as HTMLElement;
+		if (event.deltaY && !event.deltaX && row.scrollWidth > row.clientWidth) {
+			row.scrollLeft += event.deltaY;
+			event.preventDefault();
+		}
+	}
+	has(card: Card, key: string) {
+		const first = card.items[0];
+		if (key === 'season') return card.wall !== undefined ? card.wall < 2 : !!(first && first.seasonal);
+		if (key === 'height') return card.wall !== undefined && card.wall >= 2;
+		if (key === 'rotation') return !!(first && (first.rotatedType || directions(first.variant)));
+		return card.colors.length > 0 || !!(first && first.variant);
+	}
+	expand(card: Card, key: string) {
+		this.popup = this.popup === card && this.option === key ? undefined : card;
+		this.option = key;
+	}
+	selected(card: Card) {
+		if (card.wall !== undefined) return this.tool === 'wall' && card.wall === this.game.wall.material;
+		if (card.floor !== undefined) return this.tool === 'floor' && houseTiles[this.game.placeTile].type === card.floor;
+		return card.items.some(i => i.type === this.selectedType);
+	}
+	orientation(card: Card) {
+		const count = card.items.length ? directions(card.items[0].variant) : 0;
+		return count === 4 ? ['Front', 'Right', 'Back', 'Left'] : count === 2 ? ['Horizontal', 'Vertical'] : [];
+	}
+	syncSelection() {
+		const item = placeableEntities[this.game.placeEntity];
+		const selected = this.objects.find(c => c.items.includes(item));
+		if (selected) {
+			selected.choice = selected.items.indexOf(item);
+			selected.season = this.game.placeSeason;
+			selected.fabric = this.game.placeColor;
+			selected.direction = this.game.placeDirection;
+		}
+		const floor = this.floors.find(c => c.floor === houseTiles[this.game.placeTile].type);
+		if (floor) floor.choice = this.game.floorColor;
+	}
+	chooseColor(card: Card, index: number) {
+		if (card.items.length) card.fabric = index + 1;
+		else card.choice = index;
+		this.choose(card);
+	}
+	choose(card: Card) {
+		this.popup = undefined;
+		if (card.wall !== undefined) {
+			this.game.wall = { material: card.wall, color: card.choice, height: card.height, season: card.season || 0 };
+			this.equip(Action.SwitchToSaw, saw.type);
+		} else if (card.floor !== undefined) {
+			this.game.placeTile = houseTiles.findIndex(t => t.type === card.floor);
+			this.game.floorColor = card.choice;
+			this.equip(Action.SwitchToTileTool, shovel.type);
+		} else {
+			this.object();
+			this.game.selectPlaceEntity(placeableEntities.indexOf(card.items[card.choice]), card.season, card.fabric, card.direction);
+		}
 	}
 	toggle() {
 		this.open = !this.open;
 		this.slotMap = undefined;
-		if (!this.open) this.filter('', 'All');
+		this.popup = undefined;
+		if (!this.open) this.filter('');
 	}
 	show(tab: string) {
 		this.slotMap = undefined;
 		this.tab = tab;
+		this.filter('');
 		this.game.resetBuildMode();
 		if (tab === 'Objects') this.object();
 		if (tab === 'Floors') this.equip(Action.SwitchToTileTool, shovel.type);
 		if (tab === 'Walls') this.equip(Action.SwitchToSaw, saw.type);
 	}
 	private equip(action: Action, type: number) {
+		this.popup = undefined;
 		this.game.resetBuildMode();
 		if (this.game.canBuild && this.game.player!.hold !== type)
 			this.game.send(server => server.action(action));
 	}
 	object(mode: PonyTownGame['buildMode'] = 'place') {
-		this.tab = 'Objects';
 		this.equip(Action.SwitchToPlaceTool, hammer.type);
 		this.game.buildMode = mode;
 	}
@@ -136,15 +295,21 @@ export class BuildBox implements OnDestroy {
 		this.game.removeWalls = true;
 	}
 	remove() {
-		this.tab = 'Objects';
 		this.equip(Action.SwitchToBroom, broom.type);
 	}
-	select(type: number) {
-		this.object();
-		this.game.selectPlaceEntity(placeableEntities.findIndex(item => item.type === type));
+	openMaps() {
+		this.open = true;
+		this.show('Settings');
+		this.manage('list');
+	}
+	newSlot() {
+		const index = this.slotNames.indexOf('');
+		if (index >= 0) this.selectSlot(index);
 	}
 	history(redo: boolean) {
-		this.game.resetBuildMode();
+		this.popup = undefined;
+		this.game.moveId = undefined;
+		this.game.floorStart = undefined;
 		this.game.send(server => server.action(redo ? Action.RedoBuild : Action.UndoBuild));
 	}
 	command(name: string, warning?: string) {
@@ -153,16 +318,17 @@ export class BuildBox implements OnDestroy {
 	}
 	selectSlot(index: number) {
 		this.slotIndex = index;
-		this.slotName = this.slotNames[index] || '';
+		this.slotName = this.slotNames[index] || (index >= 0 ? 'Map ' + (index + 1) : '');
 		this.slotMessage = '';
 	}
 	async manage(action: MapSlotRequest['action']) {
 		const map = this.game.map;
 		if (!this.game.canBuild || this.slotBusy) return;
 		if (action === 'list') {
+			this.putAway();
 			this.slotMap = map;
 			this.slotNames = [];
-			this.selectSlot(0);
+			this.selectSlot(-1);
 		} else if (map !== this.slotMap) return;
 		const saved = this.slotNames[this.slotIndex];
 		if (action === 'save' && saved && !window.confirm('Overwrite “' + saved + '”?')) return;
@@ -172,14 +338,14 @@ export class BuildBox implements OnDestroy {
 		this.slotMessage = '';
 		try {
 			const result = await this.game.send(server => server.mapSlot({
-				action, type: map.type, index: this.slotIndex, revision: this.revision, name: this.slotName,
+				action, type: map.type, index: Math.max(this.slotIndex, 0), revision: this.revision, name: this.slotName,
 			}));
 			if (map !== this.game.map || map !== this.slotMap) return;
 			if (!result) throw new Error('Disconnected');
 			if (result.names) {
 				this.slotNames = result.names;
 				this.revision = result.revision!;
-				this.selectSlot(result.index!);
+				this.selectSlot(action === 'list' ? -1 : result.index!);
 			}
 			this.slotMessage = result.message;
 		} catch {
@@ -210,12 +376,17 @@ export class BuildBox implements OnDestroy {
 	@HostListener('document:keydown', ['$event'])
 	keydown(event: KeyboardEvent) {
 		if (!this.game.canBuild || this.game.editingActions || !isGameShortcut(event)) return;
+		if (this.slotMap && event.key !== 'Escape' && event.key !== 'Tab') return;
 
 		if (event.key === 'Tab') {
 			if (!event.repeat) this.toggle();
 		} else if ((this.open || this.tool) && event.key === 'Escape') {
-			if (this.open) this.toggle();
-			this.putAway();
+			if (this.popup) this.popup = undefined;
+			else if (this.slotMap) this.toggle();
+			else {
+				if (this.open) this.toggle();
+				this.putAway();
+			}
 		} else if (this.open && this.search && event.key === 'Enter') {
 			this.search.nativeElement.focus();
 		} else {

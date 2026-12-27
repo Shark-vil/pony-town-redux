@@ -4,9 +4,9 @@
 
 ## Using slots
 
-On your private or party map, open Build → Settings → Manage maps. Each account has three named house slots and three named island slots. The current map determines which set appears. Slot numbers distinguish duplicate names.
+Open the folder beside the hammer or choose Build → Settings → Manage maps. Each account starts with three named house slots and three named island slots. Supporter levels unlock 4, 6, 12 or 21 per map type. When a level drops, the server keeps the extra saves and hides them until the slots unlock again. The current map determines which set appears. Slot numbers distinguish duplicate names.
 
-- Choose an empty slot, enter a name of up to 40 characters and press Save. Saving into an occupied slot asks before replacing it.
+- Choose New for the first empty slot or pick one by number. Keep the suggested name or enter up to 40 characters and press Save. Saving into an occupied slot asks before replacing it.
 - Choose a saved slot and press Load. Confirm to replace the current shared layout. Only the leader can load in a party. Guests can save the current layout to their own account. Named saves and loads share the five-second cooldown with the existing commands.
 - Edit the name and press Rename to keep the same layout under the new name. Clone copies the selected save into the first empty slot using the entered name. Changing one copy leaves the other intact.
 - Delete asks for confirmation. It removes only the selected save. If another session changed this list, reopen Manage maps before trying again.

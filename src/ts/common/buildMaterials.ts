@@ -1,3 +1,4 @@
+import { getTileColor } from './colors';
 import { Season, TileType, WallStyle } from './interfaces';
 import { colorFromHSVA, lerpColors } from './color';
 
@@ -23,6 +24,22 @@ export const textiles = ramp(
 	[1, 16, 28, 44, 55, 69, 90, 121, 141, 157, 174, 191, 212, 234, 253, 271, 284, 297, 315, 330, 345, 22, 36, 17, 32, 230, 209],
 	Array(21).fill(.65).concat([.49, .39, .29, .14, .025, .15]),
 	['Pale', 'Very light', 'Light', '', 'Dark', 'Very dark', 'Extra dark'], [1, .97, .93, .85, .68, .49, .32]);
+['Warm', '', 'Cold'].forEach((label, i) => {
+	textiles[168 + 7 * i].name = label ? label + ' white' : 'White';
+	textiles[174 + 7 * i].name = label ? label + ' black' : 'Black';
+});
+
+// Furniture excludes the darkest shade in each seven-step textile ramp.
+export const fabrics = textiles.filter((_, i) => i % 7 !== 6);
+export function directions(variant?: string) {
+	return variant === 'cushion' ? 2 : variant === 'chair' || variant === 'sofa' || variant === 'bed' ? 4 : 0;
+}
+
+export function validFabric(count: number, color: number, direction: number) {
+	return Number.isInteger(color) && color >= 0 && color <= (count ? fabrics.length : 0) &&
+		Number.isInteger(direction) && direction >= 0 && direction < (count || 1);
+}
+
 const bricks = ramp('Red|Reddish brown|Yellow|Green|Bluish green|Cold gray|Warm gray|Beige|Grayish red',
 	[4, 16, 45, 102, 166, 214, 31, 40, 352], [.65, .56, .58, .4, .42, .15, .1, .32, .3],
 	['Very light', 'Light', '', 'Dark'], [.94, .82, .68, .5]);
@@ -62,6 +79,11 @@ for (const { type, colors } of floorMaterials) {
 		const color = colors.length ? colors[i].color : 0xe5c588ff;
 		floorFinishes[id] = { type, color, shade: lerpColors(color, 0x301b2aff, .35), light: lerpColors(color, 0xfff4deff, .26) };
 	}
+}
+
+export function getFloorColor(tile: TileType, season: Season) {
+	const finish = floorFinishes[tile];
+	return finish ? finish.color : getTileColor(tile, season);
 }
 
 export const wallMaterials = [

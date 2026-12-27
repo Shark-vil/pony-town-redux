@@ -1,7 +1,7 @@
 import { lerpColors, withAlphaFloat } from './color';
 import { WHITE, SHADOW_COLOR, BLACK } from './colors';
 import { MINUTE } from './constants';
-import { Season } from './interfaces';
+import { Season, MapEnvironment } from './interfaces';
 
 const DAY_START = 4.75; // 04:45
 const DAY_END = 20.25; // 20:15
@@ -14,6 +14,17 @@ export const DAY_LENGTH = HOUR_LENGTH * 24;
 
 const getTimeOfDay = (time: number) => time % DAY_LENGTH;
 const getHourOfDay = (timeOfDay: number) => timeOfDay * 24 / DAY_LENGTH;
+
+export function mapTime(time: number, env?: MapEnvironment) {
+	if (!env || !env.time) return time;
+	switch (env.time) {
+		case 1: return 12 * HOUR_LENGTH;
+		case 2: return 0;
+		case 3: return DAY_START * HOUR_LENGTH;
+		case 4: return DAY_END * HOUR_LENGTH;
+		default: return env.pausedAt * HOUR_LENGTH;
+	}
+}
 
 export function getHour(time: number) {
 	const timeOfDay = getTimeOfDay(time);

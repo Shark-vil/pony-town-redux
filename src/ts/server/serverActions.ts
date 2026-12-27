@@ -32,14 +32,14 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, fitsFence, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
+import { findEntities, fitsBuildingArea, isTileLocked, ownsMapInstance, refreshBuilding, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
 import { createAnEntity } from '../common/entities';
 import { mockPaletteManager } from '../common/ponyInfo';
-import { floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
+import { directions, validFabric, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
 import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { manageMapSlot } from './mapSlots';
@@ -458,10 +458,19 @@ export class ServerActions implements IServerActions, SocketServer {
 					return saySystem(this.client, `Object limit reached`);
 				}
 
-				const options = season ? { buildSeason: season } : {};
+				const old = source && source.options;
+				const color = param.buildColor === undefined ? old && old.buildColor || 0 : param.buildColor;
+				const direction = param.buildDirection === undefined ? old && old.buildDirection || 0 : param.buildDirection;
+				const count = directions(item.variant);
+				if (!validFabric(count, color, direction)) return;
+				if (source && (color !== (old && old.buildColor || 0) || direction !== (old && old.buildDirection || 0)) &&
+					(source.x !== x || source.y !== y || source.type !== type)) return;
+				const options: EntityOrPonyOptions = {};
+				if (season) options.buildSeason = season;
+				if (color) options.buildColor = color;
+				if (direction) options.buildDirection = direction;
 				const entity = createAnEntity(type, 0, x, y, options, mockPaletteManager, this.world);
-				if (entities.fencePieces.includes(item) && !fitsFence(map, entity))
-					return saySystem(this.client, 'Fence must fit inside the building area');
+				if (entity.collidersBounds && !fitsBuildingArea(map, entity)) return saySystem(this.client, 'Object must fit inside the building area');
 				entity.state |= EntityState.Editable;
 				const replace = (forward: boolean) => {
 					const remove = forward ? source : entity;

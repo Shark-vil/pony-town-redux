@@ -290,39 +290,51 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 	add(entities.torch(9.44, 21.67));
 	add(entities.torch(12.75, 18.29));
 
-	if (world.season === Season.Summer || world.season === Season.Spring) {
-		add(entities.flowerPatch1(21.16, 26.04));
-		add(entities.flowerPatch3(35.81, 34.75));
-		add(entities.flowerPatch3(23.09, 32.29));
-		add(entities.flowerPatch5(19.63, 33.04));
-		add(entities.flowerPatch5(37.38, 26.42));
-		add(entities.flowerPatch5(18.75, 26.38));
-		add(entities.flowerPatch5(35.38, 33.88));
-		add(entities.flowerPatch6(25.78, 31.04));
-		add(entities.flowerPatch6(33.00, 33.79));
-		add(entities.flowerPatch6(38.72, 26.00));
-		add(entities.flowerPatch3(11.34, 19.33));
-		add(entities.flowerPatch6(11.09, 17.79));
-		add(entities.flowerPatch7(8.63, 21.67));
-	}
+	const decorations: ServerEntity[] = [];
+	let decoratedFor: Season | undefined;
+	const updateDecorations = () => {
+		const season = map.state.environment && map.state.environment.season || world.season;
+		if (decoratedFor === season) return;
+		for (const entity of decorations) world.removeEntity(entity, map);
+		decorations.length = 0;
+		decoratedFor = season;
+		const decorate = (entity: ServerEntity) => decorations.push(add(entity));
+		if (season === Season.Summer || season === Season.Spring) {
+			decorate(entities.flowerPatch1(21.16, 26.04));
+			decorate(entities.flowerPatch3(35.81, 34.75));
+			decorate(entities.flowerPatch3(23.09, 32.29));
+			decorate(entities.flowerPatch5(19.63, 33.04));
+			decorate(entities.flowerPatch5(37.38, 26.42));
+			decorate(entities.flowerPatch5(18.75, 26.38));
+			decorate(entities.flowerPatch5(35.38, 33.88));
+			decorate(entities.flowerPatch6(25.78, 31.04));
+			decorate(entities.flowerPatch6(33.00, 33.79));
+			decorate(entities.flowerPatch6(38.72, 26.00));
+			decorate(entities.flowerPatch3(11.34, 19.33));
+			decorate(entities.flowerPatch6(11.09, 17.79));
+			decorate(entities.flowerPatch7(8.63, 21.67));
+		}
 
-	if (world.season === Season.Autumn) {
-		add(entities.leafpileStickRed(31.00, 22.75));
-		add(entities.leaves5(18.41, 21.46));
-		add(entities.leaves2(21.59, 18.17));
-		add(entities.leaves2(23.56, 18.00));
-		add(entities.leaves1(22.00, 17.21));
-		add(entities.leaves1(22.47, 20.00));
-		add(entities.leaves2(33.69, 25.42));
-		add(entities.leaves1(33.47, 26.75));
-		add(entities.leaves1(35.66, 27.08));
-		add(entities.leaves3(30.31, 24.04));
-		add(entities.leaves1(31.56, 23.00));
-		add(entities.leaves1(29.47, 23.21));
-		add(entities.leaves3(8.84, 17.04));
-		add(entities.leaves2(8.91, 15.25));
-		add(entities.leaves1(10.44, 16.46));
-	}
+		if (season === Season.Autumn) {
+			decorate(entities.leafpileStickRed(31.00, 22.75));
+			decorate(entities.leaves5(18.41, 21.46));
+			decorate(entities.leaves2(21.59, 18.17));
+			decorate(entities.leaves2(23.56, 18.00));
+			decorate(entities.leaves1(22.00, 17.21));
+			decorate(entities.leaves1(22.47, 20.00));
+			decorate(entities.leaves2(33.69, 25.42));
+			decorate(entities.leaves1(33.47, 26.75));
+			decorate(entities.leaves1(35.66, 27.08));
+			decorate(entities.leaves3(30.31, 24.04));
+			decorate(entities.leaves1(31.56, 23.00));
+			decorate(entities.leaves1(29.47, 23.21));
+			decorate(entities.leaves3(8.84, 17.04));
+			decorate(entities.leaves2(8.91, 15.25));
+			decorate(entities.leaves1(10.44, 16.46));
+		}
+	};
+	updateDecorations();
+	if (instanced) map.controllers.push({ initialize() {}, update() {}, sparseUpdate: updateDecorations });
 
 	addEntities(createBunny([
 		point(22.19, 27.25),
