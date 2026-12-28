@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Verified game startup without browser modules in combined and separate processes. Recorded clean Windows and Linux builds and compared multiplayer workloads before and after the split. The site and server still use one build.
 - Keep winter tile caches, draw depth, trigger entry state and decoded character previews in the browser. The server keeps its internal OAuth profile. Added regressions for terrain updates, door entry and character saves.
 - Keep moderation, duplicate detection and live account subscriptions on the server. Move admin labels, chat colors and changelog grouping to the browser. Shared account and release responses keep their existing fields.
 - Check browser and Node globals and resolve compiled imports from disk in CI. Removed the temporary dependency exceptions. Push checks also run the compiled Mocha suite.

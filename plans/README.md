@@ -7,7 +7,6 @@ The [December 28 verification report](audits/priority-work-report.html) records 
 ## Next work in order
 
 1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
-2. Follow the [dependency inventory](audits/client-server-refactor-report.md#dependency-analysis) with the [final architecture checks](client-server.md#implementation-checkpoints).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -27,7 +26,7 @@ Local work is tracked separately from the upstream feature count. See the [debug
 
 ### Client and server architecture
 
-Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/` while keeping the current build and release process. Start with the [dependency counts and implementation checkpoints](client-server.md#implementation-checkpoints) and follow the [verification rules](client-server.md#verification-for-implementation-changes). Schedule ARCH04 separately. Use measured hotspots to rank PERF03 and PERF04. Keep DB01 separate until a persistence requirement or measured bottleneck justifies the migration.
+ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The site and server still use one coordinated build. See the [dependency counts](audits/client-server-refactor-report.md#before-and-after) and [verification rules](client-server.md#verification-for-implementation-changes). Schedule ARCH04 separately. Use measured hotspots to rank PERF03 and PERF04. Keep DB01 separate until a persistence requirement or measured bottleneck justifies the migration.
 
 - [x] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop) · [Measured baseline](audits/PERF01-PERF02-baseline.md)
 - [x] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load) · [Commands](client-server.md#run-the-local-baseline) · [Scenario results](audits/PERF01-PERF02-baseline.md#live-sockets)
@@ -43,7 +42,7 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P2** [Closure.2 · Enforce source, platform and compiled boundaries without exceptions](client-server.md#arch01-enforce-module-boundaries) · [CI and runtime checks](audits/client-server-refactor-report.md#closure2)
 - [x] **P2** [Closure.3 · Separate admin and presentation responsibilities](client-server.md#implementation-checkpoints) · [Account, release and color checks](audits/client-server-refactor-report.md#closure3)
 - [x] **P2** [Closure.4 · Keep local map and character state out of common data](client-server.md#implementation-checkpoints) · [Winter terrain, triggers and character checks](audits/client-server-refactor-report.md#closure4)
-- [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
+- [x] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints) · [Final report](audits/client-server-refactor-report.md#closure) · [Paired measurements](audits/client-server-refactor-report.md#paired-load-comparison)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
 - [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)
@@ -163,6 +162,10 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [ ] **P2** [F09 · Drop out-of-range region updates after a same-map teleport](tasks/F09-region-unsubscribe.md) · [Reproduction](audits/client-server-refactor-report.md#movement-after-a-same-map-teleport)
+
+- [ ] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)
 
 - [ ] **P2** [F07 · Load development updates from the Webpack server](tasks/F07-dev-updates.md) · [Reproduction](audits/client-server-refactor-report.md#development-module-update)
 

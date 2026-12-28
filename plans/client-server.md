@@ -14,7 +14,7 @@ For each task, record the tested revision, exact commands, environment, results 
 
 ### Implementation checkpoints
 
-The target dependency direction is `client → common ← server`. The browser owns rendering, input and prediction. The server owns admission, permissions, world changes and saves. Both use the same portable types, calculations and codecs. Move code used by only one side to that side. Keep the existing directories and avoid a second shared tree.
+The enforced dependency direction is `client → common ← server`. The browser owns rendering, input and prediction. The server owns admission, permissions, world changes and saves. Both use the same portable types, calculations and codecs. Move code used by only one side to that side. Keep the existing directories and avoid a second shared tree.
 
 **Starting point.** A preliminary scan of `dev` at `7d7ced4` used TypeScript 3.5.3 with the root [compiler settings](../tsconfig.json). It counted distinct source and target file pairs for relative imports, re-exports and literal loads, then repeated the count on JavaScript emitted in memory. Browser files here include `client/`, `components/` and `graphics/` under `src/ts/`.
 
@@ -25,9 +25,7 @@ The target dependency direction is `client → common ← server`. The browser o
 | Common to server | 5 | 4 |
 | Browser to server | 0 | 0 |
 
-The emitted graph from [server.ts](../src/ts/server/server.ts) reaches 34 browser files transitively. This is a static estimate across process modes. It does not show which paths execute in each mode. The table excludes generated files, tools, tests, external packages and computed paths. Recount with the ARCH01 check before moving code.
-
-Work in the following reviewable steps. Keep the full build working after each step.
+At that revision the emitted graph from [server.ts](../src/ts/server/server.ts) reached 34 browser files transitively. This is a static estimate across process modes. It does not show which paths execute in each mode. The table excludes generated files, tools, tests, external packages and computed paths. The [full inventory](audits/client-server-refactor-report.md#before-and-after) includes generated sprites and platform dependencies. It found 63 forbidden source pairs and 53 emitted pairs before the refactor. The final source and compiled checks found zero forbidden pairs and no browser files reachable from the server.
 
 1. **ARCH01 · Establish the check.** The [checker](../tools/check-architecture.cjs) runs after generation in [push checks](../.github/workflows/push.yml). The [tools component](../src/ts/components/tools/tools-map/tools-map.ts) and [route](../src/ts/server/routes/api-tools.ts) now use `ToolsMapInfo` in [common interfaces](../src/ts/common/interfaces.ts). See the [graph and fixtures](audits/client-server-refactor-report.md#arch01).
 2. **ARCH02.1 · Extract rules first.** The [text filters](../src/ts/common/text.ts), [emoji table](../src/ts/common/emoji.ts) and [character rules](../src/ts/common/characterRules.ts) now serve both applications. See the [comparison results](audits/client-server-refactor-report.md#arch021).
@@ -39,7 +37,7 @@ Work in the following reviewable steps. Keep the full build working after each s
 8. **Closure.2 · Make the boundary permanent.** [CI](../.github/workflows/push.yml) rejects platform-specific globals in shared code and checks actual Node resolution after compilation. See the [fixtures and independent review](audits/client-server-refactor-report.md#closure2).
 9. **Closure.3 · Assign remaining responsibilities.** [Admin response types](../src/ts/common/adminInterfaces.ts) describe the shared fields. [AdminService](../src/ts/server/services/adminService.ts) owns live lists and projects updates for subscribers. [AdminServerActions](../src/ts/server/adminServerActions.ts) releases subscriptions on disconnect. The browser owns [labels](../src/ts/components/admin/adminSettings.ts), [colors](../src/ts/client/colors.ts) and [release grouping](../src/ts/client/changelogUtils.ts). See the [filter and presentation checks](audits/client-server-refactor-report.md#closure3).
 10. **Closure.4 · Separate per-client state.** The [browser map](../src/ts/client/worldMap.ts) invalidates the winter display cache. [Entity views](../src/ts/client/entities.ts) own render depth and trigger entry state. [Character edits](../src/ts/components/services/model.ts) keep the decoded preview in the browser. See the [regression checks](audits/client-server-refactor-report.md#closure4).
-11. **Close the refactor.** Repeat the checks on source, emitted code and compiled files. Verify a clean full build, old saves, a save and reload, two players moving and editing the same map, reconnect and admin actions. Repeat the [multiplayer baseline](audits/PERF01-PERF02-baseline.md) before any optimization.
+11. **Close the refactor.** The [clean builds](audits/client-server-refactor-report.md#clean-build-and-regression-checks), [compatibility replays](audits/client-server-refactor-report.md#arch032) and [browser checks](audits/client-server-refactor-report.md#browser-and-multiplayer-checks) covered saves, multiplayer edits, reconnect and admin actions. The [paired baseline](audits/client-server-refactor-report.md#paired-load-comparison) reproduced a pre-existing [region subscription issue](tasks/F09-region-unsubscribe.md) on both revisions.
 
 ### Verification for implementation changes
 
@@ -143,7 +141,7 @@ On a contract mismatch during account loading, join or reconnect, offer a clear 
 2. [Play](../src/ts/components/services/gameService.ts) sends the server ID, page version and socket stamp with the [character save](../src/ts/server/routes/api-pony.ts) and [join request](../src/ts/server/routes/api-game.ts). Both require a valid account session. [getJoinServer](../src/ts/server/api/game.ts) verifies the page and checks the live target. Editor saves still work independently of game availability.
 3. Login checks server access and character ownership. The [internal join](../src/ts/server/api/internal.ts) rechecks the stamp, loads the account and character, checks eligibility, saves and issues the game token. The [admin page](../src/ts/server/routes/index.ts) receives a separate token after the session and role checks. These tokens belong to the running processes.
 4. The [socket options](../src/ts/common/binaryUtils.ts) echo the page's stamp at connection and reconnect. The [server](../src/ts/server/server.ts) rejects a stale stamp before constructing handlers. The client also checks the server's version frame. The stamp is public. Account, token, permission and gameplay checks still apply.
-5. A version mismatch offers **Reload to update**. If no version arrives within ten seconds, the game releases the connection and resumes status checks. The admin page offers **Reload to reconnect**. A reload requires an explicit action. See the [operator procedure](../README.md#recommended-production-server-update-procedure).
+5. A version mismatch offers **Reload to update**. If no version arrives within ten seconds, the game releases local state, stops retries and resumes status checks. A silent peer can keep the underlying socket open until it disconnects. See [F08](tasks/F08-pending-socket.md). The admin page offers **Reload to reconnect**. A reload requires an explicit action. See the [operator procedure](../README.md#recommended-production-server-update-procedure).
 
 ## ARCH04 Build and deploy independently
 

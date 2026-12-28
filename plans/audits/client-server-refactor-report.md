@@ -4,7 +4,9 @@
 
 ## Executive summary
 
-IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data reach the server. The shared layer imports rendering code, Angular types and server state. The goal is to keep the current build, release and multiplayer behavior while removing those dependencies. ARCH04, database migration and performance optimization remain separate.
+**COMPLETED · ARCH01–ARCH03 and final cleanup.** The automated checks found zero forbidden source or runtime dependencies. At `7d7ced4` the server loaded browser handlers and required the full sprite sheet. Shared modules reached Angular, rendering and server state. At `509b3a9`, the browser owns views, input, prediction and local caches. The server owns admission, authorization, world changes and persistence. Both import portable rules, generated gameplay data and versioned wire contracts from the same TypeScript project. The [CI check](../../.github/workflows/push.yml) enforces the boundaries without an exception list.
+
+The site and server still ship together. One contract version is active at a time. A stale client can use **Reload to update**. The build generates a 152,065-byte terrain file in place of the 4,194,304-byte server sprite sheet. Current maps, character saves and packet layouts require no conversion. [Independent releases](../client-server.md#arch04-build-and-deploy-independently), database migration and performance tuning remain separate.
 
 ## Milestone history and commit record
 
@@ -21,8 +23,8 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | Closure.1 | COMPLETED | Move browser state, input and graphics types out of shared code | APPROVED | `1e82caa` |
 | Closure.2 | COMPLETED | Strict source, platform and compiled checks in CI | APPROVED | `e6380c1` |
 | Closure.3 | COMPLETED | Separate remaining admin and presentation responsibilities | APPROVED | `d2a2a48` |
-| Closure.4 | COMPLETED | Keep visual state and editor labels out of shared factories | APPROVED | Recorded in the next update |
-| Closure | CHANGES_REQUIRED | Complete regression checks, baseline comparison and final review | CHANGES_REQUIRED | Pending |
+| Closure.4 | COMPLETED | Keep visual state and editor labels out of shared factories | APPROVED | `509b3a9` |
+| Closure | COMPLETED | Clean builds, regression checks, baseline comparison and final review | APPROVED | Reported separately |
 
 ## Dependency analysis
 
@@ -44,6 +46,44 @@ The provisional scan in the plan counted local application imports. The first fu
 | Closure.3 | 0 | 0 | 0 / 0 |
 | Closure.4 | 0 | 0 | 0 / 0 |
 
+### Before and after
+
+The end point is `509b3a9`. The [checker](../../tools/check-architecture.cjs) scans the project's application, generated and build tool modules. Application imports of tools or tests are forbidden. Tools and integration tests can exercise both sides. Counts include the root file of each traversal. The counts below use the full classification, including browser assets and platform packages.
+
+| Direct imports across a boundary | Baseline source | Baseline emitted | Final source | Final compiled |
+| --- | ---: | ---: | ---: | ---: |
+| Server to browser | 21 | 17 | 0 | 0 |
+| Common to browser | 37 | 32 | 0 | 0 |
+| Common to server | 5 | 4 | 0 | 0 |
+| Browser to server | 0 | 0 | 0 | 0 |
+| Total | 63 | 53 | 0 | 0 |
+
+| Graph measure | Baseline source | Baseline emitted | Final source | Final compiled |
+| --- | ---: | ---: | ---: | ---: |
+| Local modules | 414 | 414 | 448 | 448 |
+| Distinct local import pairs | 2,480 | 2,036 | 2,787 | 2,181 |
+| Pairs including classified packages | 2,815 | 2,357 | 3,205 | 2,575 |
+| Cycle paths reported | 286 | 84 | 76 | 43 |
+| Cycle paths crossing layers | 136 | 41 | 0 | 0 |
+| Browser modules reachable from the server including generated assets | 70 | 37 | 0 | 0 |
+| Nonportable local modules reachable from any common module | 117 | 82 | 0 | 0 |
+
+A separate traversal followed each application module through the full graph. No shared or browser module reached the server. No shared or server module reached the browser. The remaining cycle paths stay within their own layers. Server startup reaches only the generated gameplay data, release history and version identifiers among generated modules. The browser still downloads the graphics it needs.
+
+| Reachable project files by entry point | Baseline source | Baseline emitted | Final source | Final compiled |
+| --- | ---: | ---: | ---: | ---: |
+| Game, login and admin server | 221 | 186 | 155 | 154 |
+| Main browser and ES entry, each | 206 | 205 | 232 | 228 |
+| Admin browser | 244 | 242 | 271 | 267 |
+| Tools browser | 222 | 220 | 248 | 243 |
+| Sprite generator | 114 | 18 | 46 | 42 |
+| Simulation | 167 | 130 | 103 | 97 |
+| Live workload driver | 108 | 14 | 14 | 11 |
+
+Both applications refer to 41 of 43 common files in TypeScript. The other two are the [encoder](../../src/ts/common/encoders/updateEncoder.ts) and [decoder](../../src/ts/common/encoders/updateDecoder.ts) for opposite ends of the same wire format. The browser uses the request and callback declarations as types. Server registration reads their metadata at runtime. The [entity catalog](../../src/ts/common/entities.ts) keeps the historical production name suffix and server flags through build constants. It does not load browser or server implementations.
+
+There are no remaining application exceptions. The checker expects literal module targets and separately recognizes the private JSON configuration selected in [server/config.ts](../../src/ts/server/config.ts). The report counts possible dependency paths. Startup checks below exercise actual processes.
+
 ### Entry points at ARCH01
 
 After building, run `node tools/check-architecture.cjs --compiled --map` for the complete adjacency lists, reachable files, cycle paths and routes to violations. Counts include the entry itself. The checker treats the shared hash as portable, the changelog as server data and sprite metadata as browser data. The fixtures and build tools may exercise both applications. Application code cannot import those tools or tests.
@@ -62,7 +102,7 @@ At ARCH01 the temporary list assigned 16 edges to ARCH02.1, 22 to ARCH02.2, 14 t
 
 ## Testing and compatibility evidence
 
-Use Node.js 24.22.1 and TypeScript 3.5.3 on Windows. Run commands from the repository root with `PONY_DEV_CONFIG` set to an ignored disposable loopback configuration. The standard checks are `npm run build`, `node node_modules/typescript/bin/tsc --noEmit`, `npm test` and `npm run lint`. Test totals refer to the compiled Mocha suite.
+Used Node.js 24.22.1 and TypeScript 3.5.3 on Windows with `npm.cmd` for npm commands. Run commands from the repository root with `PONY_DEV_CONFIG` set to an ignored disposable loopback configuration. The standard checks are `npm run build`, `node node_modules/typescript/bin/tsc --noEmit`, `npm test` and `npm run lint`. Test totals refer to the compiled Mocha suite.
 
 - Baseline `7d7ced4` passed all four checks with 3,124 passing and 25 pending. Existing Sass deprecation warnings appeared during the build.
 
@@ -82,7 +122,7 @@ The first audit returned CHANGES_REQUIRED. It reproduced missing edges for Node 
 
 - Before moving the code, the four new character rules cases passed against the original functions. A first type check caught a relative error import in the new HTTP helper. Correcting it restored the focused run. With `TS_NODE_FILES=true`, run `node node_modules/mocha/bin/mocha -r ts-node/register src/ts/tests/{common/characterRules,client/clientUtils,client/emoji,server/characterUtils,server/chat,server/api/pony,server/api/account}.spec.ts --exit -R dot` with the paths expanded. All 375 passed. Adding `client/inputManager` and `client/htmlUtils` to the same command gave 393 passing. The standard checks passed with 3,128 passing and 25 pending. All six architecture fixtures passed.
 - A local comparison against the original compiled functions covered all 1,114,112 code points, blocks of 32 code points for both cleaners and name validation, 99 emoji records and their aliases, capability types 0–63 and tag permissions. No values differed.
-- BrowserMCP used the combined production server on loopback, a disposable MongoDB 8 container and a synthetic account. At 1389 × 666 CSS pixels, the character saved before the move rejoined. On both builds a Cyrillic message with a full-width A and the apple and slight smile aliases showed ASCII A and two emoji images of width 16 and 20. The admin Events page loaded, with no console errors there. `node src/scripts/tools/perf-workload.js http://localhost:18092/ <private-fixture-file> motion 2 5 52` admitted both test clients with 40 and 38 remote moves in two runs, no duplicate or out-of-order probes and no unexpected disconnects. Both the original bundle and the first refactored bundle reported a service worker startup timeout. Worker activation is unverified.
+- BrowserMCP used the combined production server on loopback, a disposable MongoDB 8 container and a synthetic account. At 1389 × 666 CSS pixels, the character saved before the move rejoined. On both builds a Cyrillic message with a full-width A and the apple and slight smile aliases showed ASCII A and two emoji images of width 16 and 20. The admin Events page loaded, with no console errors there. `node src/scripts/tools/perf-workload.js http://localhost:18092/ <private-fixture-file> motion 2 5 52` admitted both test clients with 40 and 38 remote moves in two runs, no duplicate or out-of-order probes and no unexpected disconnects. Both the original bundle and the first refactored bundle reported a service worker startup timeout. Worker activation was unverified at this checkpoint. See the [later comparison](#service-worker-checks).
 - An initial independent approval noted an optional improvement. The touch input module reached 78 runtime modules through the HTML helpers. Moving `setTransform` into [its own browser module](../../src/ts/client/transform.ts) reduced that count to two. A Node VM check covered standard and WebKit properties and a missing element. All checks and the chat smoke test were repeated for the revised implementation. The auditor repeated the focused tests, comparison and CSS checks and approved the revision.
 
 ### ARCH02.2
@@ -147,7 +187,7 @@ The [request contracts](../../src/ts/common/serverContracts.ts) define method or
 - Direct TypeScript runs loaded `hash.json` before `hash.ts`. The old lowercase keys left both constants undefined. [Gulp](../../gulpfile.js) now emits `HASH` and `STAMP` consistently and [Workbox](../../workbox-config.js) uses the same cache revision. An initial browser check also found a pending service worker registration blocking reload for over a minute. [Reload](../../src/ts/client/clientUtils.ts) now waits only for the controlling worker, for at most 1.5 seconds. Added a [stalled worker regression](../../src/ts/tests/client/clientUtils.spec.ts).
 - Standard checks passed with 3,182 passing and 25 pending. The tools type check, eight tool tests, `npm run sw` and the dependency check passed. No violations across 439 modules. Focused runs in TypeScript and compiled production each passed 1,074 with 22 pending. Suites were `server/api/game`, `server/api/internal`, `services/adminModel`, `services/model`, `services/gameService`, `client/clientActions`, `server/serverUtils`, `server/protocolCompatibility`, `client/clientUtils`, `common/encoders/updateEncoder`, `server/serverActions`, `server/entityUtils`, `server/playerUtils`, `server/regionUtils`, `server/services/friends`, `server/services/party`, `server/localDebug`, `server/chat`, `server/building`, `server/move`, `services/liveCollection`, `server/characterUtils`, `server/persistenceCompatibility`, `server/api/pony`, `server/mapSlots`, `server/terrain`, `server/api/account`, `common/compressPony`, `common/compress`, `common/characterRules`, `common/movementUtils`, `client/paletteManager`. This includes the [original character, catalog and furnished house fixtures](../../src/ts/tests/server/persistenceCompatibility.spec.ts), a house edit and reload, and [captured packets](../../src/ts/tests/server/protocolCompatibility.spec.ts).
 - BrowserMCP exercised an outdated join, explicit reload, Play, the tools page and standalone admin Events and Accounts with `--login`. An isolated Chrome profile checked account HTTP 400, join 422, status 400 and game and admin socket mismatches. Each stale socket received one frame and closed. State stayed at zero until a compatible retry. Keyboard, mouse and touch reloads restored access. Persistent mismatch made exactly two page requests across one manual reload. A blocked worker and a simulated stalled worker both recovered. Checked both themes, keyboard focus, narrow layout and 150% CSS zoom. The initial text contrast was 4.32 to 1. White text on the same alert measures 5.46 to 1. BrowserMCP element captures timed out for the notice. Verified text and actions there and compared captures from the second profile.
-- With a live token the same tab reconnected normally. A loopback fixture then changed only the server's stamp and outgoing version frame without clearing tokens. BrowserMCP saw a closed socket and disabled Play, and a second admin session saw State go from 1 to 0. Restoring the stamp and using Reload to update and Play returned State to 1. A separate real process replacement invalidated tokens. Both game tabs showed the prompt after the normal reconnect window and one rejected status poll. Expected HTTP failures and socket retries occurred during these tests. No JavaScript exceptions in the isolated version probes. Worker installation on the original network remains unverified.
+- With a live token the same tab reconnected normally. A loopback fixture then changed only the server's stamp and outgoing version frame without clearing tokens. BrowserMCP saw a closed socket and disabled Play, and a second admin session saw State go from 1 to 0. Restoring the stamp and using Reload to update and Play returned State to 1. A separate real process replacement invalidated tokens. Both game tabs showed the prompt after the normal reconnect window and one rejected status poll. Expected HTTP failures and socket retries occurred during these tests. No JavaScript exceptions in the isolated version probes. Worker installation was still unverified on that network at this checkpoint. The [final comparison](#service-worker-checks) later confirmed activation and online updates.
 - A production server with and without beta started without any compiled browser code or full sheet. The driver ran `motion 2 7 52`, `reconnect 2 7 52` and `islands 4 7 52`. Observed 54 remote moves, four reconnect admissions, 12 island trips and 5 and 9 matching edits in the two parties. No failed admissions, unexpected disconnects, duplicate probes, out-of-order probes or crossovers.
 - A development server alone could not load port 8091. With Gulp and webpack running, the browser compiler reported TS1202 and TS1252 on the Node workload driver. Reproduced both on its `7d7ced4` source with the original ES5 and ES module settings. [Development webpack](../../webpack.dev.js) now checks bundled modules and declarations. Project TypeScript still checks all sources. Replaced a relative RxJS package import that created two subscription types in a linked installation. In an isolated copy ran `gulp dev --noserver --port 18092`, `npm run ts`, webpack-dev-server with `webpack.dev.js` on loopback port 8091 and `node src/scripts/server/server.js --login --admin --game --beta --tools --port 18092`. Webpack compiled successfully. BrowserMCP joined the game and opened admin Events. Starting before admin Sass finished caused a stylesheet 404. Restart after compilation loaded the stylesheet. The development SockJS client still logs Chrome's unload policy warning.
 - First independent review CHANGES_REQUIRED. A stale socket could still evict another tab and update the character before reaching the socket check. An expired token during the first handshake left Play waiting indefinitely. In admin, an expired token also bypassed the mismatch callback and retried indefinitely. Required corrections cover preflight and target checks, bounded recovery, cleanup, and tests for active siblings, mixed versions, cancellation and replacement of the running process.
@@ -232,15 +272,132 @@ A temporary proxy opening short-lived upstream connections initially returned re
 
 ### Closure
 
-The cumulative world review returned CHANGES_REQUIRED. Although the imports passed, [terrain updates](../../src/ts/common/terrain.ts) wrote the winter rendering cache to server regions. [Entity creation](../../src/ts/common/entities.ts) initialized draw depth and the [trigger mixin](../../src/ts/common/mixins.ts) stored a browser transition flag. The editor tile labels had no server consumer. The reviewer found no change to saves or gameplay in 14,561 factory calls and 32,768 movement probes. The boundary findings require a separate corrective commit and repeat review.
+The cumulative world review returned CHANGES_REQUIRED. Although the imports passed, [terrain updates](../../src/ts/common/terrain.ts) wrote the winter rendering cache to server regions. [Entity creation](../../src/ts/common/entities.ts) initialized draw depth and the [trigger mixin](../../src/ts/common/mixins.ts) stored a browser transition flag. The editor tile labels had no server consumer. The reviewer found no change to saves or gameplay in 14,561 factory calls and 32,768 movement probes. [Closure.4](#closure4) resolved these findings. Both the implementation and the final documentation passed independent re-review. The [final audit](#independent-review-summary) compared `7d7ced4` and `509b3a9`.
 
-Repeat the Linux, browser, replay, paired load and cumulative review steps on the corrected implementation. The following results are the initial closure checks at `d2a2a48`.
+The independent protocol review of `7d7ced4..d2a2a48` returned APPROVED. It matched all 139 game and admin method IDs, decorators, rate limits and binary definitions, and compared 12,287 packet and visibility variants including decoded state. It tested the compiled save and join routes, simultaneous requests, disconnect and retry with the installed transport. It also identified the [silent peer limitation](#cancelling-before-the-version-frame). The independent reviewers used the browser evidence recorded here. They did not drive the browser.
 
 #### Clean build and regression checks
 
-- Copied the 1,860 tracked paths including 853 materialized LFS objects to an empty directory on Windows. Used the [CI configuration](../../.github/ci-config.json). Ran `npm ci --no-audit --no-fund --prefer-offline`, `npm run lint`, `npm run build-sprites`, `npm run check-architecture -- --compiled`, `npm run test-js`, `node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/typescript/bin/tsc --project tsconfig.tools.json --noEmit` and `node --test tools/*.test.cjs`. All passed. The compiled suite reported 3,196 passing and 25 pending. All 14 Node tests passed, including the 13 graph fixtures. The clean build generated the Closure.3 release note. No obsolete generated input was required.
-- In the working copy the standard checks, tools type check, Node tests, service worker build and both graph modes passed. The 66 focused suites passed 2,546 tests with 25 pending in each mode. All 439 non-generated application and tool JavaScript files and seven generated inputs matched the clean build. Neither output tree contained stale JavaScript files.
+Rechecked the following on `509b3a9` after Closure.4. The preliminary Windows build at `d2a2a48` passed 3,196 tests and the 66 focused suites passed 2,546 per mode, with 25 pending in each run.
 
-## Documentation and limitations
+- Copied 1,860 tracked paths including 853 materialized LFS objects to an empty directory on Windows. Used the [CI configuration](../../.github/ci-config.json). Ran `npm ci --no-audit --no-fund --prefer-offline`, `npm run lint`, `npm run build-sprites`, `npm run check-architecture -- --compiled`, `npm run test-js`, `node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/typescript/bin/tsc --project tsconfig.tools.json --noEmit` and `node --test tools/*.test.cjs`. All passed. Mocha reported 3,199 passing, 25 pending. All 14 Node tests passed, including the 13 architecture checks.
+- In the working copy the standard checks, tools type check, Node tests, `npm run sw`, both graph modes and `node tools/check-architecture.cjs --compiled --map` passed. The 67 focused suites passed 2,557 tests with 25 pending in each mode. All 439 non-generated application and tool JavaScript files and seven generated inputs matched the clean build. Both trees had the Closure.4 developer note and no stale JavaScript files.
+- Repeated the [character](#arch021), [terrain](#arch023b), [catalog and rendering](#closure4), [wire](#arch031), [light](#closure1) and [admin](#closure3) comparisons. In development and production all 49,896 character encodings, 33,043 gameplay records, 418 placement checks, 6,381 browser snapshots and 164 palette colors matched per mode. The server objects intentionally omit browser metadata. The client retained the corresponding views.
+- Ran `docker build --target build` and `docker build` against that clean source tree. In the Linux build image, mounted the two architecture scripts read-only because the [Docker context](../../.dockerignore) excludes tools. With networking disabled, the compiled check, `npm run test-js` and both TypeScript checks passed. Mocha reported 3,199 passing, 25 pending. The shader-link error is intentional in the [lighting fallback test](../../src/ts/tests/client/lighting.spec.ts).
+- In the final Linux image, loaded the terrain with networking disabled. The only file under `src/ts/generated/` was `terrain.bin`. No browser module or sprite implementation appeared in the Node module cache. Startup initially rejected the CI placeholders as designed. With fresh disposable values for `secret` and `token`, a private database and a loopback bind, the default login, admin and game command served HTTP 200 for both the home page and game status. The CI server reported online.
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts, terrain data, entity views and request contracts. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The [player changelog](../../CHANGELOG.md) covers the update prompt and retry. The developer entry records acceptance checks, timeout and generation changes. The graphics guide, game design specification, MODLOG catalog link and island references point to the current owners. Production deployment, real accounts and private player data are excluded. The game design specification, graphics notes and affected task links now identify the client types and light curves. The setup and contributor instructions now cover the compiled boundary check. The admin guidance now covers live projections. The documentation specification and graphics review point to the browser version parser. The plan and developer changelog now describe client-owned region, trigger and character state. Final regression and cumulative review remain pending.
+#### Browser and multiplayer checks
+
+Used BrowserMCP in Chrome and a second Chrome instance driven by Playwright. Used disposable accounts on loopback. For the production processes below, removed the compiled browser, Angular and graphics directories, the sprite module and the full sheet from the server copy. Retained the built site files.
+
+1. Started `--login --admin --game --beta --tools`. With an active player, changed only the page stamp in another test tab for the same account. Play received HTTP 422 from the character save route. No join request or game socket followed. The original session continued receiving frames. The alert fitted the page and the keyboard action made one reload. After the original session left, Play in the updated tab received HTTP 200 and connected.
+2. Joined the two profiles on the main map, verified both characters and a single copy of the local message. Moved with the arrow keys. Closed both ends of the second profile's forwarded game socket. One replacement socket opened without a page reload or a second HTTP join. The fixture had [RespawnAtSpawn](../../src/ts/common/adminInterfaces.ts) set. It reappeared at spawn. A local reply outside the first player's range stayed local. On returning, both characters appeared together again and the reply reached the first player once.
+3. Started `--login --tools --beta`, `--game test --beta` and `--admin --standaloneadmin --beta` on separate ports with [same-origin routing](../../README.md#starting-as-multiple-processes). The second profile logged in through the site and opened a socket on the game port. BrowserMCP saw the escaped event text, character link, role badge and State count change from 0 to 1 to 0. No new console errors or page exceptions in these sessions.
+4. [Closure.4](#closure4) exercised the same game code through the editor, character save and reload, shared winter map edits, undo and house transitions. [ARCH03.2](#arch032) includes legacy saves, version mismatch, expired tokens, admin access, touch and narrow layouts.
+
+#### Service worker checks
+
+On both `7d7ced4` and `509b3a9`, used a fresh persistent Chrome profile on localhost. Let [Workbox](../../workbox-config.js) load from its configured CDN. Wait for an active worker and a controller, inspect the 15-entry manifest and Cache Storage, reload online, stop the local server and reload again. The worker activated in both cases. The precache exposed no stored entries on reload, Workbox reported a network fallback and the navigation with the site stopped returned `ERR_FAILED`. An independent test entry could be stored and read through the Cache API. Online Play and explicit update recovery worked. The reason for the empty precache is unconfirmed. This comparison does not establish offline availability.
+
+**Two builds of the same revision.** Kept two disposable Chrome profiles on the clean Windows build with a controlling worker. In one profile, saved the initial document under its actual Workbox key and verified the cache still held it after navigation. Replaced the combined process and site with a second build of `509b3a9` on the same address with new `HASH` and `STAMP`. No page or protocol overrides. Both old tabs received HTTP 400 from status and offered **Reload to update** without a save, join or game socket. In each, one click made one document navigation, changed the bootstrap bundle, restored account and status HTTP 200, then allowed save and join HTTP 200. Entered and left the world in turn. No reload loop or page exceptions.
+
+**Cache control.** In a diagnostic copy, observed 15 successful cache writes and one cache deletion at activation. Repeated on an otherwise empty local page with no game or Workbox code. The minimal worker installed two caches with one synthetic entry each, called `skipWaiting` and claimed the clients. Both caches were deleted during activation despite the worker containing no cleanup handler. This isolates the deletion from the application in the tested environment. Its external cause remains unknown.
+
+#### Paired load comparison
+
+Compared `7d7ced4` and `509b3a9` on the same Windows workstation with a Core i5-12600K (10 cores, 16 logical processors), Node.js 24.22.1 and a separate MongoDB 8 container. These are fresh comparisons against the parent of ARCH01. The [historical runs](PERF01-PERF02-baseline.md) used an earlier revision.
+
+- Followed the [local baseline](../client-server.md#run-the-local-baseline). For each live run, restored the same disposable fixture database to a new name, started a new production process with `--login --admin --game --beta --tools` and ran `node src/scripts/tools/perf-workload.js http://localhost:18092/ <fixture-file> <scenario> <count> 13 52`. Used a 640 × 360 camera. Requested two clients, four for islands. Empty admitted none. Seed 52 controls the driver. The game chooses random landing points.
+- Used a 100 ms budget, 6 s warm-up and 6.5 s recording window inside the 13 s workload. Ran extra motion controls with `PONY_PERF_SECTIONS=0` and then without `PONY_PERF_FILE`. Reversed the order of the two builds for the second repetition. Kept unsuccessful runs separate and retained all complete pairs.
+- Ran `node src/scripts/tools/perf-simulation.js <layout> 128 52` with clustered and spread layouts on the flat map, without live sockets or a database. The documented 1 s sample with no warm-up includes just 11 callbacks. Its 95th percentile is the maximum, including startup.
+
+The first series stopped on the [spread assertion](#movement-after-a-same-map-teleport). Its baseline half passed but lacked a successful partner. Both halves are excluded from the paired ranges. The three complete pairs before that interruption are included. Repeated the matrix three times, running spread separately. All six subsequent spread runs passed with normal placement.
+
+Of 68 individual runs, 66 formed 33 complete pairs. The tables summarize those pairs. Each cell in the first table gives the range of per-run 95th percentiles in milliseconds. A dash means no recorder or no remote chat sample. Callback time measures work inside the tick. Start delay measures the excess time between starts. Chat measures send to receipt. In the second table bytes are server payload totals per window. Process samples include game, admin and login.
+
+| Scenario | Pairs | Callback before | Callback after | Start delay before | Start delay after | Chat before | Chat after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empty | 4 | 0.579–0.687 | 0.536–0.703 | 8.555–8.799 | 8.538–8.622 | — | — |
+| Idle | 4 | 0.531–1.106 | 0.637–0.739 | 8.554–8.662 | 8.544–8.694 | 94.615–109.942 | 94.195–110.712 |
+| Nearby motion | 4 | 0.613–0.939 | 0.645–0.736 | 8.557–8.598 | 8.570–8.581 | 94.260–109.474 | 93.943–110.103 |
+| Spawn and harbor | 3 | 0.716–0.866 | 0.688–0.769 | 8.570–8.617 | 8.568–8.669 | — | — |
+| Reconnect | 3 | 0.914–1.154 | 0.721–0.842 | 8.574–8.706 | 8.576–8.598 | 78.507–110.423 | 109.972–109.990 |
+| Two islands | 3 | 0.848–1.134 | 0.938–1.078 | 8.580–8.615 | 8.597–8.759 | — | — |
+| Motion without sections | 3 | 0.496–0.667 | 0.650–0.757 | 8.600–8.859 | 8.545–8.611 | 93.787–109.511 | 94.389–109.754 |
+| Motion without recorder | 3 | — | — | — | — | 80.288–110.447 | 109.463–109.872 |
+| Flat clustered | 3 | 3.989–5.176 | 4.166–5.898 | 8.563–16.317 | 13.905–16.485 | — | — |
+| Flat spread | 3 | 4.244–6.166 | 4.081–6.204 | 9.203–15.124 | 8.538–15.940 | — | — |
+
+| Recorded live windows | Before | After |
+| --- | ---: | ---: |
+| Tick samples | 1,484 | 1,484 |
+| Missed deadlines | 0 | 0 |
+| Longest callback (ms) | 10.096 | 5.746 |
+| Event loop delay p95 (ms) | 15.983–16.376 | 15.909–16.310 |
+| Server CPU per window (ms) | 93–344 | 31–453 |
+| RSS (MiB) | 194.9–288.7 | 144.4–237.4 |
+| Heap used (MiB) | 72.1–127.9 | 59.4–100.5 |
+| External memory (MiB) | 62.0–67.3 | 58.1–63.5 |
+| Longest GC entry (ms) | 15.582 | 16.687 |
+| Peak queue length | 1 | 1 |
+| Nearby motion bytes sent | 3054–5825 | 2612–8585 |
+| Nearby motion bytes received | 1016 | 1016–1054 |
+| Spawn and harbor bytes sent | 1895–2047 | 1939–2169 |
+| Spawn and harbor bytes received | 1016 | 1016–1054 |
+| Two islands bytes sent | 32915–35463 | 34066–36313 |
+| Two islands bytes received | 750 | 750–858 |
+
+- Each side admitted 58 players across 27 live runs, including four admissions per reconnect run. There were no failed admissions, unexpected disconnects, duplicate probes, out-of-order probes or party crossovers in the paired runs. Neither side exceeded the tick budget. The six unrecorded controls used only client results.
+- Nearby motion yielded 100–101 remote updates per run with zero corrections on each side. In the paired spread runs neither side received remote movement or chat. Spread counted two corrections before and two to five after, including teleports. With fixed positions the same [control](#movement-after-a-same-map-teleport) counted four on both sides.
+- Each island run observed 20 transfers, 23–24 edit notifications and 24 corrections. The driver checks live tile changes. The [browser sessions](#closure4) also checked the visible result. Chat p95 on reconnect varied from 78.507 to 110.423 ms before and from 109.972 to 109.990 ms after. The recorded ranges for motion without section timings overlap only narrowly. These short local runs do not establish a general speedup.
+
+**Longer island runs.** The first three paired island windows used 93–187 ms of CPU before and 218–312 ms after. Only the latter recorded garbage collection in that window. Repeated the same four-client scenario with `islands 4 26 52`, a 10 s warm-up and a 13 s recording window. In three more pairs, CPU ranges overlapped at 266–454 ms before and 312–422 ms after. Both sides recorded garbage collection. Callback p95 was 0.890–1.073 ms before and 0.957–1.142 ms after. The longest callback rose from 1.641 to 6.474 ms. There were no missed deadlines across 366 and 365 ticks respectively. All six runs completed 40–42 transfers each without cross-party updates. The initial CPU difference warrants reporting. It did not repeat consistently enough to attribute a slowdown to the refactor.
+
+**Warm simulations.** Repeated each layout for three pairs with the same count and seed, a 6 s warm-up and a 6.5 s window. Callback p95 was 0.223–0.233 ms before and 0.208–0.258 ms after for the cluster. With distributed entities, it was 0.220–0.254 ms before and 0.214–0.267 ms after. All 736 callbacks met their deadlines. These windows separate steady simulation cost from the one-second startup samples above.
+
+#### Movement after a same-map teleport
+
+The first `spread 2 13 52` run passed on `7d7ced4` and failed the existing movement or chat assertion on `509b3a9`. That single message did not identify the type of traffic. An independent source review located the same ordering and camera checks in both revisions. The following paired reproductions distinguish the cases.
+
+1. Run the [spread workload](../../src/ts/tools/perf-workload.ts) with two disposable local owners in Player mode after setup. For these 5 s diagnostics only, supply fixed [randomPoint](../../src/ts/common/utils.ts) results inside the two [spawn rectangles](../../src/ts/server/maps/mainMap.ts). Start both at (53, 25). Send one to (53, 25) and the other to (6, 73) using [local travel](../../src/ts/server/localDebug.ts). Keep the original assertion. Count moving peer updates and local chat probes separately before it fires.
+2. The camera reached (0, 1572) in pixels. In both revisions [the world tick](../../src/ts/server/world.ts) ran the subscription check while the traveling pony was still in region (6, 3). [The guard](../../src/ts/server/regionUtils.ts) kept that region. After transfer to (0, 9), the old region still listed the client and the client still listed the region. Despite the old region being outside the unsubscribe bounds, the harbor socket decoded 19 moving peer updates on the original and 20 on the current server. It received zero chat probes. Both runs failed the movement assertion.
+3. In the first attempted control the harness tried to match a generated filename in a source-mapped stack. It kept the original positions. That repeat failed on both builds with 20 and 19 movements respectively. Fixed the test setup to select the destination after the two initial spawns. With the other player at (58, 22) both controls passed with zero remote movement and chat.
+4. Repeated the original positions and added one pixel to the harbor camera's Y coordinate from movement step 8. Both sockets had received eight remote moves at the change. Both servers released the old region at (0, 1573). Neither client received a further remote move or chat. The assertion still failed on the first eight.
+
+This is a reproduced delivery issue on both revisions. It does not establish that an off-screen pony was drawn. Local chat has an additional [camera check](../../src/ts/server/chat.ts). Kept the gameplay implementation and workload assertion unchanged. The subscription fix is separate from the architecture change.
+
+#### Cancelling before the version frame
+
+In a disposable Chrome profile, intercept only the game WebSocket with Playwright `routeWebSocket`. Allow the local socket to open and withhold the first version frame. Count open and close events at the mock peer. Click **Cancel** after the socket opens. On both `7d7ced4` and `509b3a9`, Play returned with one open and zero close events when sampled 820 ms later. With the ten-second deadline on `509b3a9`, the result was the same. No new attempt or page error appeared. Closed the peer after each test. With a real loopback WebSocket and the same locked `ag-sockets` 4.7.0 transport under Node, the connection stayed open 290 ms after disconnect, with zero unload listeners and one attempt. The library closes a live socket in `disconnect()` only after version validation. Late frames are ignored after release. This pre-existing limitation needs a transport-level fix. The [normal mismatch path](#arch032) receives a version response and the server closes the stale socket.
+
+## Independent review summary
+
+All twelve implementation commits passed independent code review and a separate consistency check of the final documentation and diff. The [commit record](#milestone-history-and-commit-record) lists them in order. Each includes tests, the plan, its index, this report and a developer entry. The cumulative diff through `509b3a9` touches 65 test paths counted without rename detection.
+
+The blocking findings and subsequent reviews are recorded with the affected changes.
+
+- [ARCH01](#arch01) and [Closure.2](#closure2) closed gaps for Node loaders, package imports, globals and compiled paths.
+- [ARCH02.3b](#arch023b) corrected the local manager fixture after reproducing an unexpected rebuild with the new generated inputs.
+- [ARCH03.2](#arch032) moved version checks ahead of the Play save and admission side effects. It also bounded game and admin recovery from silent or expired sessions.
+- [Closure.3](#closure3) separated the remaining admin fields and browser helpers. The cumulative world review led to [Closure.4](#closure4), which removed visual state from server objects and kept decoded editor data local.
+
+**Final implementation decision · APPROVED.** An independent auditor reconstructed both graphs from `7d7ced4` and the final sources and compiled output. Every local edge matched. No new module entered a compiled cycle. The auditor matched all 139 socket method positions and options against the original decorators and the fixture, matched all 152,065 terrain bytes against the original sheet, compared 439 emitted files with the clean build, checked all twelve commits and recalculated the 33 paired runs.
+
+The independent rerun passed 13 architecture fixtures, the compiled check and both TypeScript checks. In each of development and production, 52 affected suites passed 2,038 tests with 22 pending. The local PowerShell profile initially consumed the argument separator and npm returned `EUNKNOWNCONFIG`. Both `npm.cmd run check-architecture -- --compiled` and the documented command in a clean shell passed. The auditor reviewed the recorded browser and multiplayer evidence without operating the browsers.
+
+The completion commit contains documentation and two follow-up cards. Its own hash is supplied with the delivery. The [history](#milestone-history-and-commit-record) records all preceding implementation hashes.
+
+## Documentation changes
+
+- The [plan](../client-server.md) and [index](../README.md#client-and-server-architecture) link the checkpoints to the measured results. The [contributor guide](../../AGENTS.md) covers ownership, generation, contracts, graph inspection and fixtures.
+- The [build instructions](../../README.md#your-first-build) cover generated inputs, compiled checks and [coordinated updates](../../README.md#recommended-production-server-update-procedure). The [game design specification](../../SPEC_GAME_DESIGN.md), [graphics guide](../graphics-guide.md), [modification log](../../MODLOG.md) and affected island cards point to the current catalog, renderer and light curves. The [documentation specification](../../SPEC_DOCS.md) identifies the browser release parser. The [interface specification](../../SPEC_UI.md) guided verification and required no changes.
+- The [developer changelog](../../DEVCHANGELOG.md) records architecture, build and testing changes in the existing release. The [player changelog](../../CHANGELOG.md) describes the manual update and retry path. The Gulp extraction retained historical releases.
+
+After updating the developer entry, repeated `npm run build`, both type checks, `npm test`, lint, all Node tests, `npm run sw`, the compiled check and map export. All passed with 3,199 Mocha tests passing, 25 pending and 14 Node checks passing. The graph, 439 emitted application and tool files and six generated inputs still matched. Gulp added exactly one developer item, preserving all five public and four developer releases. The anonymous `GET /api2/changelog` response contained five public and zero developer releases. BrowserMCP verified the new item once in **Dev Changelog** and zero times in **Changelog** for the test owner. An element capture timed out. The full viewport capture confirmed the text wraps and the console was clear.
+
+## Remaining limitations
+
+- The 25 pending Mocha cases were already pending at `7d7ced4`. The two systems still have [internal cycles](#before-and-after). There are no approved cross-layer exceptions.
+- [F08](../tasks/F08-pending-socket.md) covers the [open socket after cancellation](#cancelling-before-the-version-frame). [F09](../tasks/F09-region-unsubscribe.md) covers the [retained region subscription](#movement-after-a-same-map-teleport). Both reproduced on the original and current servers. Existing issues in [Tools](#tools-map-on-first-open), [drag cleanup](#disposing-an-active-drag) and [development reloads](#development-module-update) remain separate fix work. See the [loopback limitations](#loopback-test-environment) and [service worker checks](#service-worker-checks) for environmental uncertainties.
+- Testing used local production and development builds, disposable accounts and synthetic data. It covered the configured scenarios and browser paths. It did not use real accounts, production traffic, third-party identity providers or a live deployment. The GitHub workflow was verified locally. No push or hosted CI run was requested.
+- [Separate releases](../client-server.md#arch04-build-and-deploy-independently), [database migration](../postgresql-migration.md) and [profile-guided optimization](../client-server.md#perf03-optimize-region-updates) are distinct projects. Short local runs cannot establish capacity or retained memory over long sessions.
