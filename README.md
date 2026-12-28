@@ -72,7 +72,7 @@ For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS or
 
 ## Publish a release
 
-Pony Town Redux stores its release version in `VERSION.txt` as a single `MAJOR.MINOR.PATCH` value, starting at `1.0.0`. Pony Town `0.55.2` identifies the upstream base, and `1.4.0` is the existing npm package version. The public changelog groups changes by season and patch. The server displays the configured `displayVersion` when present and uses the npm package version as a fallback. [Redux release version](VERSION.txt) · [Upstream base](#ponytown-v0552) · [Package metadata](package.json) · [Config template](config-template.json)
+Pony Town Redux stores its release version in `VERSION.txt` as a single `MAJOR.MINOR.PATCH` value, starting at `1.0.0`. Pony Town `0.55.2` identifies the upstream base, and `1.4.0` is the existing npm package version. The public changelog groups changes by season and patch. The server displays the configured `displayVersion` when present and uses the npm package version as a fallback. [Redux release version](VERSION.txt) · [Package metadata](package.json) · [Config template](config-template.json)
 
 To publish a Redux release, set the new version in `VERSION.txt`, update the public changelog and merge both changes into `master`. After the image build and smoke test pass, the workflow uses the file's version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
 
@@ -446,62 +446,3 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 2. Compile sprites (`npm run dev-sprites`)
 3. Add relevant code
 4. (In some cases) compile sprites again
-
-## Changelog
-
-#### Pony.Town v0.55.2
-- Optimized server performance
-- Fixed various animation issues
-- Fixed issues with kiss animation while turning head
-- Added additional server performance stats to the admin panel
-- Changed the button on admin panel that removes old events from 10min to 1day
-
-### Pony.Town v0.55.0
-- Added Kiss action
-- Added being able to extinguish torches by sneezing
-- Fixed house tool instructions saying "use mouse wheel" on mobile
-- Fixed being able to open two actions menus in some cases
-- Fixed actions menu button getting disabled by closing actions menu with the Escape key
-- Fixed Yawn and Sneeze animations glitching with some eye styles
-- Fixed :thinking: expression being inconsistent with /thinking command
-- Fixed flying entities slowing down when flying over water
-- Fixed jack-o'-lantern not turning off during the day
-- Fixed some UI issues
-
-- Added combining of head and body animations in the Animation tool
-- Added flag to not allow closing mouths in Animation tool
-- Fixed issue with gif preview in Animation tool
-- Added a front leg frame
-- Added Save button in account settings automatically redirecting to Home for new accounts
-- Updated Help page to provide more workarounds for users who experience game showing black screen
-- Updated contributor list
-
-### Pony.Town v0.54.0
-- Added a separate logo file for Visit Pony Town button
-- Fixed users not being able to close actions menu in some cases
-- Fixed torch flames having wrong outlines in some cases
-- Fixed lights sometimes popping up through ponies
-- Fixed lights being visible through pony eyeshadows
-- Fixed lights of held items flickering for some users
-- Updated credits
-
-### Pony.Town v0.53.2
-- Added changes from Pony.Town update v0.53.2 (https://pony.town/about)
-- Updated readme with further instructions on updating server and adding assets
-- Updated pony compression to handle up to 63 items per slot instead of 31
-- Added Visit PT button
-- Added disclaimer notice to Home and About
-- Updated licenses
-- Removed some unused assets
-- Updated Contributor list
-- Removed "Pony Town" from public pages
-
-### Pony.Town v0.53.1
-- Added option to import and export settings and actions on action bar
-- Added different colors of cushions for house customization
-- Fixed scroll wheel not working on Firefox
-- Fixed not being able to place items behind interactive items like boxes or barrels
-- Fixed issue with crystal light
-
-### Initial release - Pony.Town v0.53.0
-- Added custom servers
