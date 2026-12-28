@@ -7,6 +7,7 @@
 - Confirm your password when creating an account. Sign-in and registration errors keep your entries in the form.
 - Servers can require a security check for password sign-in and registration. Three failed password sign-ins from one IP within 15 minutes pause password sign-in for five minutes.
 - Use Cookie settings in the footer to review and change optional browser storage and reporting.
+- The Terms of Service and Privacy Policy follow your interface theme.
 
 ### Graphics
 - Choose Enhanced lighting (experimental) in Settings → Graphics for moving shadows, sunlight and soft moonlight through windows on Medium or High. Classic remains the default.
