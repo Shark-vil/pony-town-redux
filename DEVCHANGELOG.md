@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Recheck region subscriptions after a long teleport so a stationary client stops receiving movement and tile updates from the old region after the transfer.
 - Patch ag-sockets 4.7.0 during installation so game and admin clients close pending WebSockets before version validation. CI checks cancellation and reconnects against a loopback peer.
 - Verified game startup without browser modules in combined and separate processes. Recorded clean Windows and Linux builds and compared multiplayer workloads before and after the split. The site and server still use one build.
 - Keep winter tile caches, draw depth, trigger entry state and decoded character previews in the browser. The server keeps its internal OAuth profile. Added regressions for terrain updates, door entry and character saves.

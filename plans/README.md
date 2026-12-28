@@ -163,7 +163,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Confirmed defects
 
-- [ ] **P2** [F09 · Drop out-of-range region updates after a same-map teleport](tasks/F09-region-unsubscribe.md) · [Reproduction](audits/client-server-refactor-report.md#movement-after-a-same-map-teleport)
+- [x] **P2** [F09 · Drop out-of-range region updates after a same-map teleport](tasks/F09-region-unsubscribe.md) · [Reproduction](audits/client-server-refactor-report.md#movement-after-a-same-map-teleport)
 
 - [x] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)
 

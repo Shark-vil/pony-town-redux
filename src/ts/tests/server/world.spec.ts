@@ -3,6 +3,8 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient } from '../../server/world';
+import { teleportTo } from '../../server/playerUtils';
+import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
 import { isStaticCollision } from '../../common/collision';
 import { mockClient, serverEntity } from '../mocks';
@@ -167,6 +169,92 @@ describe('World', () => {
 	});
 
 	describe('update()', () => {
+		function spawn(...players: IClient[]) {
+			map = world.maps[0] = createServerMap('', 0, 12, 12);
+			for (const player of players) {
+				player.map = map;
+				Object.assign(player.camera, { w: 640, h: 360 });
+				Object.assign(player.pony, { x: 53, y: 25, flags: EntityFlags.Movable });
+				world.clients.push(player);
+				world.addEntity(player.pony, map);
+			}
+			world.update(16, 2000);
+		}
+
+		it('sends the region switch before dropping a distant subscription with a stationary camera', () => {
+			const peer = mockClient();
+			spawn(client, peer);
+			const origin = getRegionGlobal(map, 53, 25);
+			const harbor = getRegionGlobal(map, 6, 73);
+			const removed: number[] = [];
+			const packets: Uint8Array[] = [];
+			client.update = (unsubscribes, _subscribes, _adds, regions) => {
+				removed.push(...unsubscribes);
+				packets.push(...regions);
+			};
+
+			teleportTo(client, 6, 73);
+			world.update(16, 2016);
+			const { x, y } = client.camera;
+			expect(origin.clients).contain(client);
+			expect(client.regions).contain(harbor);
+			expect(packets.map(decodeUpdate).some(r => r.x === 6 && r.y === 3 &&
+				r.updates.some(u => u.id === client.pony.id && u.switchRegion))).true;
+
+			removed.length = packets.length = 0;
+			world.update(16, 2032);
+			expect(client.camera).include({ x, y });
+			expect(client.regions).not.contain(origin);
+			expect(origin.clients).not.contain(client);
+			expect(origin.clients).contain(peer);
+			expect(harbor.clients).contain(client);
+			expect(harbor.entities).contain(client.pony);
+
+			const nearby: Uint8Array[] = [];
+			peer.update = (_unsubscribes, _subscribes, _adds, regions) => nearby.push(...regions);
+			teleportTo(peer, 54, 25);
+			world.setTile(map, 53, 25, TileType.Water);
+			world.update(16, 2048);
+			expect(removed).eql([6, 3]);
+			expect(packets).empty;
+			expect(nearby.map(decodeUpdate).some(r => r.tiles.length && r.updates.some(u => u.id === peer.pony.id))).true;
+		});
+
+		it('keeps nearby regions subscribed across a normal crossing and a short teleport', () => {
+			spawn(client);
+			const origin = client.pony.region;
+			client.pony.x = 57.5;
+			world.update(16, 2016);
+			const next = getRegionGlobal(map, 57, 25);
+			expect(client.pony.region).equal(next);
+			expect(client.regions).contain(origin);
+			teleportTo(client, 53, 25);
+			world.update(16, 2032);
+			world.update(16, 2048);
+			expect(client.pony.region).equal(origin);
+			expect(client.regions).contain(next);
+			expect(next.clients).contain(client);
+		});
+
+		it('clears deferred subscriptions when changing maps or leaving during travel', () => {
+			spawn(client);
+			teleportTo(client, 6, 73);
+			world.update(16, 2016);
+			const house = createServerMap('house', MapType.House, 1, 1);
+			world.maps.push(house);
+			world.switchToMap(client, house, 3, 3);
+			world.update(16, 2032);
+			world.update(16, 2048);
+			expect(client.regions).eql(house.regions);
+			expect(map.regions.some(r => r.clients.includes(client))).false;
+			world.switchToMap(client, map, 53, 25);
+			world.leaveClient(client);
+			world.update(16, 2064);
+			expect(client.regions).empty;
+			expect(house.regions[0].clients).empty;
+			expect(map.regions.some(r => r.clients.includes(client))).false;
+		});
+
 		it('rechecks party membership and avoids occupied tiles when travel completes', () => {
 			client.party = { id: 'old-group', leader: mockClient() } as any;
 			const old = findOrCreateMapForClient(world, 'island', client);

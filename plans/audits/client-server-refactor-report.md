@@ -395,9 +395,16 @@ The completion commit contains documentation and two follow-up cards. Its own ha
 
 After updating the developer entry, repeated `npm run build`, both type checks, `npm test`, lint, all Node tests, `npm run sw`, the compiled check and map export. All passed with 3,199 Mocha tests passing, 25 pending and 14 Node checks passing. The graph, 439 emitted application and tool files and six generated inputs still matched. Gulp added exactly one developer item, preserving all five public and four developer releases. The anonymous `GET /api2/changelog` response contained five public and zero developer releases. BrowserMCP verified the new item once in **Dev Changelog** and zero times in **Changelog** for the test owner. An element capture timed out. The full viewport capture confirmed the text wraps and the console was clear.
 
+## Follow-up fixes
+
+Both defects reproduced before and after separation. The original measurements above describe those revisions.
+
+- [F08](../tasks/F08-pending-socket.md#resolution) closed the [pending socket](#cancelling-before-the-version-frame) in `d189261`. A silent peer observed one close each for Cancel and timeout.
+- [F09](../tasks/F09-region-unsubscribe.md#resolution) fixed the [retained region subscription](#movement-after-a-same-map-teleport). The two-client spread check passed with fixed and random placement.
+
 ## Remaining limitations
 
 - The 25 pending Mocha cases were already pending at `7d7ced4`. The two systems still have [internal cycles](#before-and-after). There are no approved cross-layer exceptions.
-- [F08](../tasks/F08-pending-socket.md) covers the [open socket after cancellation](#cancelling-before-the-version-frame). [F09](../tasks/F09-region-unsubscribe.md) covers the [retained region subscription](#movement-after-a-same-map-teleport). Both reproduced on the original and current servers. Existing issues in [Tools](#tools-map-on-first-open), [drag cleanup](#disposing-an-active-drag) and [development reloads](#development-module-update) remain separate fix work. See the [loopback limitations](#loopback-test-environment) and [service worker checks](#service-worker-checks) for environmental uncertainties.
+- Existing issues in [Tools](#tools-map-on-first-open), [drag cleanup](#disposing-an-active-drag) and [development reloads](#development-module-update) remain separate fix work. See the [loopback limitations](#loopback-test-environment) and [service worker checks](#service-worker-checks) for environmental uncertainties.
 - Testing used local production and development builds, disposable accounts and synthetic data. It covered the configured scenarios and browser paths. It did not use real accounts, production traffic, third-party identity providers or a live deployment. The GitHub workflow was verified locally. No push or hosted CI run was requested.
 - [Separate releases](../client-server.md#arch04-build-and-deploy-independently), [database migration](../postgresql-migration.md) and [profile-guided optimization](../client-server.md#perf03-optimize-region-updates) are distinct projects. Short local runs cannot establish capacity or retained memory over long sessions.

@@ -123,7 +123,8 @@ export function unsubscribeFromOutOfRangeRegions(client: IClient) {
 
 		if (!isRectVisible(client.camera, region.unsubscribeBounds)) {
 			if (includes(region.entities, client.pony)) {
-				DEVELOPMENT && logger.warn(`Trying to unsubscribe client from region they are in`);
+				// The old region carries SwitchRegion this tick. Recheck next tick even if the camera stays still.
+				client.lastCameraW = 0;
 			} else {
 				removeItem(region.clients, client);
 				regions.splice(i, 1);
