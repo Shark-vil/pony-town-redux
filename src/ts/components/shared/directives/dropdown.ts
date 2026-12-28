@@ -99,7 +99,8 @@ export class DropdownMenu {
 		}
 	}
 	checkTarget(e: Event) {
-		return this.root && this.root.contains(e.target as any);
+		// A click handler can replace an icon before the event reaches document.
+		return this.root && e.composedPath().includes(this.root);
 	}
 	focusFirstElement() {
 		if (this.root) {
