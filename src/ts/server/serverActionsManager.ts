@@ -19,7 +19,7 @@ import { PartyService } from './services/party';
 import { World, findClientByAccountId } from './world';
 import { log, chat } from './logger';
 import { createSay, LogChat } from './chat';
-import { createRunCommand, createCommands, getSpamCommandNames } from './commands';
+import { createRunCommand, createCommands, getChatCommands, getSpamCommandNames } from './commands';
 import { createIgnorePlayer, findClientByEntityId, createClientAndPony } from './playerUtils';
 import { createUpdateSettings } from './api/account';
 import { findAccountSafe, updateAccount, SupporterInvite, Account, IAccount, findFriendIds, findHideIds } from './db';
@@ -84,6 +84,7 @@ export function createServerActionsFactory(
 	suspiciousCounter.start();
 
 	const commands = createCommands(world);
+	world.sendChatCommands = (client, map) => client.chatCommands(getChatCommands(commands, client, map));
 	const spamCommands = getSpamCommandNames(commands);
 	const runCommand = createRunCommand({ world, notifications, random, liveSettings, party }, commands);
 	const updateSettings = createUpdateSettings(findAccountSafe);

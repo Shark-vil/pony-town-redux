@@ -90,6 +90,8 @@ export class GameServer {
 	equipBuildTool!: (action: Action) => void;
 	@Method({ rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
 	manageParty!: (request: PartyRequest) => void;
+	@Method({ promise: true, rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Str] })
+	findTeleportTargets!: (prefix: string) => Promise<string[]>;
 }
 
 @Socket({

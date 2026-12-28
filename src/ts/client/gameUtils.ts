@@ -19,6 +19,7 @@ export function resetGameFields(game: PonyTownGame) {
 	game.playerInfo = undefined;
 	game.playerCRC = undefined;
 	game.party = undefined;
+	game.chatCommands.next([]);
 	game.whisperTo = undefined;
 	game.messageQueue = [];
 	game.lastWhisperFrom = undefined;

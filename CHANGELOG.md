@@ -41,7 +41,12 @@
 - Fixed a critical issue with changelog display
 
 ### Features
-- The Whisper tab gives each conversation its own history and unread indicator. Select a conversation to set the reply target.
+- The chat menu lists whisper conversations and opens Chat settings. Unread whispers add a count to the browser tab title.
+- The whisper composer keeps long recipient names clear of the message field. Moderator teleport commands suggest online account names.
+- Type / in chat to see commands available to you and hints for their arguments. Use the arrow keys and Tab or tap a suggestion to fill it in.
+- When the suggestion list is closed, use the arrow keys to recall sent messages and commands or return to your draft.
+- Whisper conversations have their own history and unread indicators. The selected conversation has a named, closable tab.
+- Use the magnifying glass beside the chat log to open the filter.
 - Choose Auto, Light or Dark from the icons in the main menu or under Display in the in-game gear menu. Auto follows your system appearance, and the choice is saved in this browser.
 - Turn on Sound effects in Settings → Game to hear soft feedback for building, button presses and hovering over building controls.
 - Switch to a shorter building catalog with one row of icon previews. The full catalog opens by default.

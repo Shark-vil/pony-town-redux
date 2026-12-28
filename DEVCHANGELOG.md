@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Appended a rate-limited teleport suggestion request after the existing game socket IDs. It uses the same moderator permission as the teleport command.
+- Appended the chatCommands callback after the existing socket IDs. Rebuild the game client and server together. The server sends permitted names on map entry and role or player view changes. The client filters suggestions locally and clears them on disconnect.
 - Recheck region subscriptions after a long teleport so a stationary client stops receiving movement and tile updates from the old region after the transfer.
 - Patch ag-sockets 4.7.0 during installation so game and admin clients close pending WebSockets before version validation. CI checks cancellation and reconnects against a loopback peer.
 - Verified game startup without browser modules in combined and separate processes. Recorded clean Windows and Linux builds and compared multiplayer workloads before and after the split. The site and server still use one build.

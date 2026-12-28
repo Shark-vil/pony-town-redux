@@ -20,7 +20,7 @@ ng-template(#gameCharacterModal)
 				(sendMessage)="messageToPony(chatBox, $event)")
 	editor-box#editor(*hasFeature="'editor'; also playing && isMod")
 	party-list#party-list
-	settings-box#settings-box([class.local-tools]="game.ownerTools")
+	settings-box#settings-box(#settingsBox [class.local-tools]="game.ownerTools")
 	swap-box#swap-box
 	.world-zoom(*ngIf="playing && !editingActions && !account?.settings?.disableUI" [class.with-map]="minimap?.visible"
 		role="group" aria-label="World zoom" (mousedown)="$event.preventDefault()"
@@ -51,7 +51,8 @@ ng-template(#gameCharacterModal)
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
 	chat-log#chat-log(
 		*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)"
-		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
+		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)" (nameClick)="chatLogNameClick(chatBox, $event)"
+		(chatSettings)="settingsBox.openSettings('chat')")
 	action-bar#action-bar(*ngIf="showActionBar" [blurred]="chatBox.isOpen" [editable]="editingActions")
 	friends-box#friends-box((sendMessage)="messageToFriend(chatBox, $event)" (openProfile)="openProfile($event)")
 	chat-box#chat-box(#chatBox [disabled]="editingActions")

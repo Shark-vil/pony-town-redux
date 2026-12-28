@@ -9,10 +9,13 @@ import { ChatMessage, Pony, FakeEntity } from '../../../client/interfaces';
 import { SettingsService } from '../../services/settingsService';
 import { Friend } from '../../services/model';
 import { AgDragEvent } from '../directives/agDrag';
+import { Dropdown } from '../directives/dropdown';
 import { element, textNode, removeAllNodes, replaceNodes } from '../../../client/htmlUtils';
 import { PONY_TYPE, SECOND } from '../../../common/constants';
 import { DEFAULT_CHATLOG_OPACITY } from '../../../client/constants';
-import { faCaretUp, faArrowDown, faSearch, faComment, faUsers } from '../../../client/icons';
+import {
+	faCaretUp, faArrowDown, faSearch, faComment, faUsers, faUser, faMapMarkerAlt, faChevronDown, faCog, faTrash
+} from '../../../client/icons';
 import { icon } from '@fortawesome/fontawesome-svg-core';
 import { getTag, getTagTooltipById } from '../../../client/tags';
 import { WHITE } from '../../../common/colors';
@@ -54,6 +57,7 @@ interface ChatLogLineDOM {
 
 export interface ChatLogMessage {
 	message: string;
+	timestamp?: number;
 	name?: string;
 	crc?: number;
 	prefix?: string;
@@ -309,13 +313,12 @@ function createChatLogLabelIcon(iconDefinition: any) {
 }
 
 function updateTime(line: ChatLogLineDOM, hourMode?: '12' | '24') {
-	const momentFn = (moment as any).default || (moment as any);
-	line.time.style.display = 'inline';
+	line.time.style.display = hourMode ? 'inline' : 'none';
 	if (!hourMode) return;
-	if (hourMode === '24')
-		replaceNodes(line.timeContent, `[${momentFn().format('HH:mm:ss')}] `);
-	if (hourMode === '12')
-		replaceNodes(line.timeContent, `[${momentFn().format('LTS')}] `);
+	const momentFn = (moment as any).default || (moment as any);
+	const time = momentFn(line.entry.timestamp);
+	line.time.title = time.format('L LTS');
+	line.timeContent.textContent = time.format(hourMode === '24' ? 'HH:mm' : 'hh:mm A') + ' ';
 }
 
 function setNameColors(line: ChatLogLineDOM | undefined, colors?: string[]) {
@@ -328,6 +331,7 @@ function updateChatLogName(line: ChatLogLineDOM, { name, index }: ChatLogMessage
 	if (name) {
 		line.name.style.display = 'inline';
 		replaceNodes(line.nameContent, name);
+		line.nameContent.title = name;
 		line.index.style.display = (index > 0) ? 'inline' : 'none';
 		line.indexText.nodeValue = (index > 0) ? ` #${index + 1}` : '';
 	} else {
@@ -377,20 +381,30 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	readonly toBottomIcon = faArrowDown;
 	readonly resizeIcon = faCaretUp;
 	readonly searchIcon = faSearch;
+	readonly whisperIcon = faComment;
+	readonly chatMenuIcon = faChevronDown;
+	readonly chatSettingsIcon = faCog;
+	readonly closeWhispersIcon = faTrash;
+	readonly channels = [
+		{ id: 'local' as const, label: 'Local', icon: faMapMarkerAlt },
+		{ id: 'personal' as const, label: 'Personal', icon: faUser },
+		{ id: 'party' as const, label: 'Party', icon: faUsers },
+	];
 	@ViewChild('chatLog', { static: true }) chatLog!: ElementRef;
 	@ViewChild('scroll', { static: true }) scroll!: ElementRef;
 	@ViewChild('lines', { static: true }) lines!: ElementRef;
 	@ViewChild('localTab', { static: true }) localTab!: ElementRef;
 	@ViewChild('partyTab', { static: true }) partyTab!: ElementRef;
 	@ViewChild('personalTab', { static: true }) personalTab!: ElementRef;
-	@ViewChild('whisperTab', { static: true }) whisperTab!: ElementRef;
-	@ViewChild('filterInput', { static: true }) filterInput!: ElementRef;
+	@ViewChild('whisperTab', { static: false }) whisperTab?: ElementRef<HTMLButtonElement>;
+	@ViewChild('filterMenu', { static: true }) filterMenu!: Dropdown;
 	@ViewChild('toggleButton', { static: true }) toggleButton!: ElementRef;
 	@ViewChild('count', { static: true }) countElement!: ElementRef;
 	@ViewChild('content', { static: true }) contentElement!: ElementRef;
 	@Output() toggleType = new EventEmitter<string>();
 	@Output() whisperTargetChange = new EventEmitter<FakeEntity | undefined>();
 	@Output() nameClick = new EventEmitter<ChatLogMessage>();
+	@Output() chatSettings = new EventEmitter<void>();
 	innerWidth = 0;
 	// TODO: move to game ?
 	local: ChatLogMessage[] = [];
@@ -399,7 +413,8 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	whisper: ChatLogMessage[] = [];
 	conversations: WhisperConversation[] = [];
 	activeConversation?: WhisperConversation;
-	filterColor = this.inactiveBg;
+	filterText = '';
+	filterInvalid = false;
 	unread = 0;
 	private subscriptions: Subscription[] = [];
 	private startX = 0;
@@ -411,8 +426,9 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	private indexes = new Map<string, IndexEntry>();
 	private messageCounter = 0;
 	private lastOpacity = 0;
+	private lastTimestamp?: '12' | '24';
+	private baseTitle?: string;
 	private autoClear?: number;
-	private autoUnfocus?: number;
 	constructor(
 		private game: PonyTownGame,
 		private settingsService: SettingsService,
@@ -445,6 +461,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 					this.conversations = [];
 					this.activeConversation = undefined;
 					this.updateWhisperUnread();
+					if (this.settings.chatlogTab === 'whisper') this.switchTab('local');
 				});
 				if (!DEVELOPMENT) {
 					// TODO: move to game ?
@@ -463,7 +480,11 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				if (this.conversations.length) this.zone.run(() => this.updateWhisperFriends(friends));
 			}),
 			this.game.onSearch.subscribe(() => {
-				this.focus();
+				this.zone.run(() => {
+					if (!this.open) this.toggle();
+					if (this.filterMenu.isOpen) this.filterMenu.menu.focusFirstElement();
+					else this.filterMenu.open();
+				});
 			}),
 		);
 	}
@@ -478,6 +499,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			this.regenerateList();
 			this.scrollToEnd();
 		} else {
+			this.filterMenu.close();
 			this.clearList();
 		}
 
@@ -493,13 +515,12 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 	}
 	ngAfterViewInit() {
-		const canvas = document.getElementById('canvas') as HTMLCanvasElement;
-		canvas.addEventListener('click', () => this.unFocus());
 		this.game.findEntityFromChatLog = this.findEntityFromMessages;
 		this.game.findEntityFromChatLogByName = this.findEntityFromMessagesByName;
 
 		this.updateTabs();
 		this.updateOpen();
+		if (this.settings.chatlogTab === 'whisper' && !this.activeConversation) this.switchTab('local');
 
 		this.zone.runOutsideAngular(() => {
 			const scroll = this.scroll.nativeElement as HTMLElement;
@@ -526,6 +547,8 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 	}
 	ngOnDestroy() {
+		clearTimeout(this.autoClear);
+		this.updatePageTitle(0);
 		if (this.game.findEntityFromChatLog === this.findEntityFromMessages) {
 			this.game.findEntityFromChatLog = () => undefined;
 		}
@@ -543,6 +566,14 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			this.contentElement.nativeElement.style.backgroundColor = this.bg;
 			this.updateTabs();
 		}
+		if (this.lastTimestamp !== this.settings.timestamp) {
+			this.lastTimestamp = this.settings.timestamp;
+			if (this.open) this.regenerateList();
+		}
+	}
+	@HostListener('document:visibilitychange')
+	onVisibilityChange() {
+		if (!document.hidden) this.markConversationRead();
 	}
 	@HostListener('window:resize')
 	updateInnerWidth() {
@@ -571,7 +602,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	}
 	get activeTab(): Tab {
 		const tab = this.settings.chatlogTab;
-		return (tab === 'local' || tab === 'party' || tab === 'personal' || tab === 'whisper') ? tab : 'local';
+		return (tab === 'party' || tab === 'personal' || (tab === 'whisper' && this.activeConversation)) ? tab : 'local';
 	}
 	get open() {
 		if (this.settings.chatlogClosed === undefined) {
@@ -594,6 +625,9 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	get inactiveBg() {
 		return `rgba(0, 0, 0, ${(this.opacity / 200) * 0.5})`;
 	}
+	get whisperUnreadBg() {
+		return `rgba(225, 161, 223, ${this.opacity / 100})`;
+	}
 	private createEntry({ id, crc, name, message, type }: ChatMessage): ChatLogMessage {
 		const system = type === MessageType.System;
 		const entry: ChatLogMessage = {
@@ -602,6 +636,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			index: 0,
 			crc,
 			message,
+			timestamp: Date.now(),
 			label: LABELS[type] || '',
 			prefix: PREFIXES[type] || '',
 			suffix: SUFFIXES[type] || '',
@@ -637,67 +672,37 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 
 		return index;
 	}
-	filterChat() {
-		this.clearTimeOutAutoClear();
-		this.clearTimeOutAutoUnfocus();
-		let value = this.filterInput.nativeElement.value;
-		if (!value) {
-			this.clearTimeOutAutoClear();
-			this.filterChatLogLines('', false);
-			return;
-		} else {
-			this.filterColor = this.bg;
-		}
-
-		this.autoClear = window.setTimeout(() => {
-			this.filterInput.nativeElement.value = '';
-			this.filterChat();
-			this.unFocus();
-		}, SECOND * 30);
-
-		this.autoUnfocus = window.setTimeout(() => {
-			this.unFocus();
-		}, SECOND * 3);
-
-		let toLowerCase = false;
-
-		this.filterInput.nativeElement.style.color = '';
-		if (value.startsWith('#')) {
-			value = value.slice(1);
-		} else if (value.startsWith('/')) {
-			value = value.slice(1);
-			try {
-				const regExp = new RegExp(value);
-				this.filterChatLogLines(regExp, toLowerCase);
-			} catch (err) {// If the user inputs invalid regExp we just notify him by changing text color to red
-				if (DEVELOPMENT) console.error(err);
-				this.filterInput.nativeElement.style.color = '#ff6666';
-			}
-			return;
-		} else {
-			value = value.toLowerCase();
-			toLowerCase = true;
-		}
-		this.filterChatLogLines(value, toLowerCase);
+	setFilter(value: string) {
+		this.filterText = value;
+		clearTimeout(this.autoClear);
+		if (value) this.autoClear = window.setTimeout(() => this.setFilter(''), SECOND * 30);
+		this.filterChat();
 	}
-	filterChatLogLines(content: string | RegExp, caseSensitive: boolean) {
-		const lines = this.linesElement.getElementsByTagName('div');
-
-		for (let i = 0; i < lines.length; i++) {
-			let textContent = lines[i].textContent;
-
-			if (textContent) {
-				textContent = textContent.slice(10);
-
-				if (typeof content === 'string') {
-					if (caseSensitive) {
-						lines[i].hidden = !textContent.toLowerCase().includes(content);
-					} else {
-						lines[i].hidden = !textContent.includes(content);
-					}
-				} else {
-					lines[i].hidden = !textContent.match(content);
-				}
+	private filterChat() {
+		const value = this.filterText;
+		this.filterInvalid = false;
+		let query: string | RegExp = value;
+		const foldCase = !value.startsWith('#') && !value.startsWith('/');
+		if (foldCase) {
+			query = value.toLowerCase();
+		} else if (value.startsWith('/')) {
+			try {
+				query = new RegExp(value.slice(1));
+			} catch {
+				this.filterInvalid = true;
+				query = '';
+			}
+		} else {
+			query = value.slice(1);
+		}
+		for (const node of Array.from(this.linesElement.children)) {
+			const line = node as HTMLElement;
+			if (!query) {
+				line.hidden = false;
+			} else {
+				const timestamp = line.querySelector('.chat-line-time-content');
+				const text = (line.textContent || '').slice(timestamp && timestamp.textContent ? timestamp.textContent.length : 0);
+				line.hidden = typeof query === 'string' ? !(foldCase ? text.toLowerCase() : text).includes(query) : !query.test(text);
 			}
 		}
 	}
@@ -742,25 +747,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		return colors;
 	}
 
-	clearTimeOutAutoClear() {
-		if (this.autoClear) clearTimeout(this.autoClear);
-		this.autoClear = undefined;
-		this.filterColor = this.inactiveBg;
-	}
-	clearTimeOutAutoUnfocus() {
-		if (this.autoUnfocus) clearTimeout(this.autoUnfocus);
-		this.autoUnfocus = undefined;
-	}
-	focus() {
-		this.clearTimeOutAutoUnfocus();
-		if (this.filterInput.nativeElement)
-			this.filterInput.nativeElement.focus();
-	}
-	unFocus() {
-		this.clearTimeOutAutoUnfocus();
-		if (this.filterInput.nativeElement)
-			this.filterInput.nativeElement.blur();
-	}
 	addMessage(message: ChatMessage) {
 		if (message.name && message.message) {
 			const entry = this.createEntry(message);
@@ -790,7 +776,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 					const whisperEntry: ChatLogMessage = { ...entry, dom: undefined, label: undefined };
 					this.addEntryToList(this.whisper, WHISPER_CHAT_LIMIT, visible, whisperEntry);
 					setNameColors(whisperEntry.dom, colors);
-					if (incoming && !visible) {
+					if (incoming && (!visible || document.hidden)) {
 						conversation.unread++;
 						this.updateWhisperUnread();
 					}
@@ -848,26 +834,22 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		this.updateOpen();
 	}
 	switchTab(tab: Tab) {
-		if (this.activeTab !== tab) {
-			this.settings.chatlogTab = tab;
-			this.settingsService.saveBrowserSettings();
-			if (tab === 'whisper' && this.activeConversation) {
-				this.selectConversation(this.activeConversation);
-				this.updateTabs();
+		if (this.settings.chatlogTab !== tab) {
+			if (tab === 'whisper') {
+				if (this.activeConversation) this.selectConversation(this.activeConversation);
 				return;
 			}
-			this.markConversationRead();
+			this.settings.chatlogTab = tab;
+			this.settingsService.saveBrowserSettings();
 			this.regenerateList();
 			this.scrollToEnd();
 			this.updateTabs();
-			this.filterChat();
 		}
 	}
 	private updateTabs() {
 		this.setActiveTab(this.localTab.nativeElement, this.activeTab === 'local');
 		this.setActiveTab(this.partyTab.nativeElement, this.activeTab === 'party');
 		this.setActiveTab(this.personalTab.nativeElement, this.activeTab === 'personal');
-		this.setActiveTab(this.whisperTab.nativeElement, this.activeTab === 'whisper');
 		this.updateWhisperUnread();
 	}
 
@@ -878,31 +860,46 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 
 	selectConversation(conversation: WhisperConversation) {
 		this.activeConversation = conversation;
+		if (this.activeTab !== 'whisper') {
+			this.settings.chatlogTab = 'whisper';
+			this.settingsService.saveBrowserSettings();
+			this.updateTabs();
+		}
 		this.whisperTargetChange.emit(this.whisperTarget(conversation));
 		this.markConversationRead();
 		this.regenerateList();
 		this.scrollToEnd();
-		this.filterChat();
 	}
 
 	closeConversation(conversation: WhisperConversation) {
+		const viewing = this.activeTab === 'whisper';
 		this.removeConversation(conversation);
 		if (this.activeConversation === conversation) {
 			const next = this.conversations[0];
-			if (next) {
+			if (next && viewing) {
 				this.selectConversation(next);
 			} else {
-				this.activeConversation = undefined;
-				if (this.game.whisperTo && this.game.whisperTo.id === conversation.id) {
-					this.whisperTargetChange.emit(undefined);
-				}
-				this.clearList();
+				this.activeConversation = next;
+				if (viewing) this.switchTab('local');
 			}
 		}
-		const active = this.activeConversation;
-		const target = active && (this.element.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-			`.whisper-conversation-tab[data-peer="${active.id}"]`);
-		(target || this.whisperTab.nativeElement).focus();
+		if (this.game.whisperTo && this.game.whisperTo.id === conversation.id) {
+			this.whisperTargetChange.emit(undefined);
+		}
+		(this.activeConversation && this.whisperTab ? this.whisperTab : this.localTab).nativeElement.focus();
+	}
+
+	closeWhispers() {
+		if (!this.conversations.length || !window.confirm('Close all whisper conversations and clear their histories?')) return;
+		if (this.game.whisperTo && this.conversations.some(c => c.id === this.game.whisperTo!.id)) {
+			this.whisperTargetChange.emit(undefined);
+		}
+		this.conversations = [];
+		this.whisper = [];
+		this.activeConversation = undefined;
+		this.updateWhisperUnread();
+		this.switchTab('local');
+		this.localTab.nativeElement.focus();
 	}
 
 	private findOrOpenConversation(id: number, name: string) {
@@ -953,7 +950,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		if (this.open && this.activeTab === 'whisper' && this.activeConversation === conversation) {
 			this.markConversationRead();
 			this.regenerateList();
-			this.filterChat();
 		}
 		this.updateWhisperUnread();
 	}
@@ -963,7 +959,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	}
 
 	private markConversationRead() {
-		if (this.open && this.activeTab === 'whisper' && this.activeConversation) {
+		if (this.open && !document.hidden && this.activeTab === 'whisper' && this.activeConversation) {
 			this.activeConversation.unread = 0;
 			this.updateWhisperUnread();
 		}
@@ -972,10 +968,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	private updateWhisperUnread() {
 		const count = this.conversations.reduce((sum, c) => sum + c.unread, 0);
 		this.setUnread(count);
-		const tab = this.whisperTab.nativeElement as HTMLElement;
-		tab.classList.toggle('unread', count > 0);
-		tab.style.backgroundColor = count ? `rgba(225, 161, 223, ${this.opacity / 100})` :
-			this.activeTab === 'whisper' ? this.bg : this.inactiveBg;
 	}
 	private setActiveTab(tab: HTMLElement, active: boolean) {
 		if (active) {
@@ -1019,10 +1011,13 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				entry.dom = createChatLogLineDOM(this.clickLabel, this.clickNameHandler);
 				setNameColors(entry.dom, this.getCharacterColors(entry.entityId));
 				updateChatLogLine(entry.dom, entry, this.settings.timestamp);
+			} else {
+				updateTime(entry.dom, this.settings.timestamp);
 			}
 
 			lines.appendChild(entry.dom.root);
 		});
+		this.filterChat();
 	}
 	drag({ x, y, type, event }: AgDragEvent, resizeY: boolean, resizeX: boolean) {
 		event.preventDefault();
@@ -1035,8 +1030,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 
 		if (resizeX) {
-			const filterBoxWidth = 80;
-			this.settings.chatlogWidth = clamp(x - this.startX, 200 + filterBoxWidth, 2000);
+			this.settings.chatlogWidth = clamp(x - this.startX, 200, 2000);
 		}
 
 		if (resizeY) {
@@ -1057,6 +1051,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	private setUnread(value: number) {
 		if (this.unread !== value) {
 			this.unread = value;
+			this.updatePageTitle(value);
 			const count = this.countElement.nativeElement as HTMLElement;
 			const toggle = this.toggleButton.nativeElement as HTMLElement;
 
@@ -1067,6 +1062,15 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				count.textContent = '';
 				toggle.classList.remove('has-unread');
 			}
+		}
+	}
+	private updatePageTitle(unread: number) {
+		if (unread) {
+			if (this.baseTitle === undefined) this.baseTitle = document.title;
+			document.title = `(${unread}) ${this.baseTitle}`;
+		} else if (this.baseTitle !== undefined) {
+			document.title = this.baseTitle;
+			this.baseTitle = undefined;
 		}
 	}
 	private findEntityFromMessages = (id: number): FakeEntity | undefined => {

@@ -46,6 +46,7 @@ import { createEntity } from '../common/entities';
 import { fitsBuildingArea, validFinish, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
 import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
+import { findTeleportTargets } from './commands';
 import { manageMapSlot } from './mapSlots';
 
 interface AddedEntity {
@@ -983,6 +984,9 @@ export class ServerActions implements GameServer, SocketServer {
 	}
 	manageParty(request: PartyRequest) {
 		this.partyService.manage(this.client, request);
+	}
+	async findTeleportTargets(prefix: string) {
+		return findTeleportTargets(this.client, this.world.clients, prefix);
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);

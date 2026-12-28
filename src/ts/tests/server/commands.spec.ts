@@ -6,10 +6,10 @@ import { mockClient } from '../mocks';
 import { ChatType, MessageType, Action, ExpressionExtra, Eye, Muzzle } from '../../common/interfaces';
 import * as entities from '../../common/entities';
 import * as mapUtils from '../../server/mapUtils';
-import { IClient } from '../../server/serverInterfaces';
+import { IClient, MapUsage } from '../../server/serverInterfaces';
 import { UserError } from '../../server/userError';
 import {
-	getChatPrefix, parseCommand, createRunCommand, CommandContext, Command, createCommands, RunCommand
+	getChatPrefix, parseCommand, createRunCommand, CommandContext, Command, createCommands, RunCommand, getChatCommands, findTeleportTargets
 } from '../../server/commands';
 import { parseExpression, expression } from '../../common/expressionUtils';
 import { encodeExpression } from '../../common/encoders/expressionEncoder';
@@ -17,6 +17,15 @@ import { createServerMap } from '../../server/serverMap';
 import * as playerUtils from '../../server/playerUtils';
 
 describe('commands', () => {
+	it('completes online account names only for moderators with command access', () => {
+		const client = mockClient({ accountName: 'Birch', isMod: true });
+		const clients = [client, mockClient({ accountName: 'Birch Grove' }), mockClient({ accountName: 'Birch Leaf', offline: true })];
+		expect(findTeleportTargets(client, clients, 'birCH')).eql(['Birch Grove']);
+		client.playerView = true;
+		expect(findTeleportTargets(client, clients, '')).eql([]);
+		expect(findTeleportTargets(mockClient(), clients, '')).eql([]);
+	});
+
 	describe('parseCommand()', () => {
 		it('returns text and type for regular text', () => {
 			expect(parseCommand('hello', ChatType.Say)).eql({ args: 'hello', type: ChatType.Say });
@@ -239,6 +248,56 @@ describe('commands', () => {
 
 		afterEach(() => {
 			execAction.restore();
+		});
+
+		it('offers only registered commands for the current role, player view and supporter level', () => {
+			const commands = createCommands(context.world);
+			const names = () => getChatCommands(commands, client, client.map);
+			expect(names()).include.members(['map', 'm', 'a', 'collect']);
+			expect(names()).not.include('shutdown');
+			client.account.roles = ['owner'];
+			expect(names()).include('shutdown');
+			expect(names().includes('weather')).equal(BETA);
+			expect(names().includes('testparty')).equal(DEVELOPMENT);
+			client.playerView = true;
+			client.isMod = false;
+			expect(names()).include.members(['roll', 'rand', 'random']);
+			for (const name of ['map', 'shutdown', 'm', 'a', 'collect', 'weather', 'ss']) expect(names()).not.include(name);
+			client.playerView = false;
+			client.account.roles = ['mod'];
+			client.isMod = true;
+			expect(names()).include('tp');
+			expect(names()).not.include('collect');
+			client.isMod = false;
+			client.account.roles = [];
+			client.supporterLevel = 2;
+			expect(names()).include.members(['ss', 's1', 's2']);
+			expect(names()).not.include('s3');
+			expect(names()).not.include('tp');
+			expect(names().includes('time')).equal(DEVELOPMENT);
+		});
+
+		it('suggests one name for dance and laughter and still runs their aliases', () => {
+			const names = getChatCommands(createCommands(context.world), client, client.map);
+			expect(names).include.members(['dance', 'haha']);
+			for (const name of ['dance1', 'dance-1', 'laugh', 'lol', 'хаха', 'jaja']) expect(names).not.include(name);
+
+			for (const name of ['dance', 'dance1', 'dance-1', 'haha', 'хаха']) {
+				expect(runCommand(client, name, '', ChatType.Say, undefined, {})).true;
+			}
+			expect(execAction.getCalls().map(call => call.args[1]))
+				.eql([Action.Dance1, Action.Dance1, Action.Dance1, Action.Laugh, Action.Laugh]);
+		});
+
+		it('uses the first map handler and checks the destination instance', () => {
+			const commands = createCommands(context.world);
+			client.account.roles = ['owner'];
+			expect(getChatCommands(commands, client, client.map)).not.include('savemap');
+			const house = createServerMap('house', 0, 1, 1);
+			house.usage = MapUsage.Party;
+			house.instance = client.accountId;
+			expect(getChatCommands(commands, client, house).filter(n => n === 'savemap')).eql(['savemap']);
+			expect(getChatCommands(commands, mockClient(), house)).not.include('loadhouse');
 		});
 
 		describe('/help', () => {

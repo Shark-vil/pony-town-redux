@@ -32,7 +32,8 @@
       ["buildWall",{"rateLimit":"10/s","serverRateLimit":"12/s","binary":[10]}],
       ["paintArea",{"rateLimit":"8/s","serverRateLimit":"10/s","binary":[10]}],
       ["equipBuildTool",{"rateLimit":"12/s","serverRateLimit":"16/s","binary":[1]}],
-      ["manageParty",{"rateLimit":"5/s","serverRateLimit":"8/s","binary":[10]}]
+      ["manageParty",{"rateLimit":"5/s","serverRateLimit":"8/s","binary":[10]}],
+      ["findTeleportTargets",{"promise":true,"rateLimit":"5/s","serverRateLimit":"8/s","binary":[9]}]
     ]
   },
   "ClientActions": {
@@ -58,7 +59,8 @@
       ["entityList",{"binary":[10]}],
       ["testPositions",{"binary":[10]}],
       ["buildSound",{"binary":[1]}],
-      ["partyDetails",{"binary":[10]}]
+      ["partyDetails",{"binary":[10]}],
+      ["chatCommands",{"binary":[[9]]}]
     ]
   },
   "AdminServerActions": {

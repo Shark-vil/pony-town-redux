@@ -181,6 +181,7 @@ export class PonyTownGame implements Game {
 	onToggleChat = new Subject<void>();
 	onSearch = new Subject<void>();
 	onCommand = new Subject<void>();
+	chatCommands = new BehaviorSubject<string[]>([]);
 	onOpenTestModal = new Subject<void>();
 	onOpenGameCharacter = new Subject<void>();
 	onCancel = () => false;

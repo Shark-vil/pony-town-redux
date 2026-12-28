@@ -10,7 +10,7 @@ The log has a single Whisper tab backed by one array that combines all incoming 
 
 ## Implementation
 
-Whisper shows a conversation picker. Select a conversation to read its history and set the composer target. An unfinished message keeps its original destination when selecting or closing a conversation. The chat log keeps up to 12 conversations and 100 whisper lines per connection. Closing a conversation clears its dedicated history. Unread counts are independent and the chat toggle shows the combined count.
+The chat menu lists whisper conversations. Select a conversation to read its history and set the composer target. The selected conversation appears by name in the tab bar. Closing the last conversation returns to Local when viewing whispers. An unfinished message keeps its original destination when selecting or closing a conversation. The chat log keeps up to 12 conversations and 100 whisper lines per connection. Closing a conversation clears its dedicated history. Unread counts are independent and the chat toggle and browser title show the combined count.
 
 Conversation routing uses the peer entity ID. Friends also use the existing account identity from the friend list to follow their new entity when they reconnect or change character. Identical display names remain separate and get numbered labels. Leaving the game clears the connection's conversations.
 

@@ -1,5 +1,5 @@
 import { getWriterBuffer } from 'ag-sockets';
-import { remove, compact } from 'lodash';
+import { remove, compact, isEqual } from 'lodash';
 import {
 	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState, MapFlags
 } from '../common/interfaces';
@@ -98,6 +98,7 @@ export class World {
 		restoreTerrain: !DEVELOPMENT,
 	};
 	clients: IClient[] = [];
+	sendChatCommands: (client: IClient, map: ServerMap) => void = () => { };
 	clientsByAccount = new Map<string, IClient>();
 	joinQueue: IClient[] = [];
 	mapSwitchQueue: MapSwitch[] = [];
@@ -308,10 +309,11 @@ export class World {
 	private sendMapState(client: IClient, map: ServerMap) {
 		const info = getMapInfo(map);
 		if (client.useOwnMap) info.useOwnMap = true;
-		client.mapState(info, map.state);
 		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
+		client.mapState(info, map.state);
+		this.sendChatCommands(client, map);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number, options?: MapSwitchOptions) {
@@ -332,9 +334,9 @@ export class World {
 		client.pony.vy = 0;
 		updateEntity(client.pony, false);
 		client.mapSwitching();
+		return true;
 	}
 	actualSwitchToMap(client: IClient, map: ServerMap, x: number, y: number) {
-		return true;
 		unsubscribeFromAllRegions(client, false);
 
 		if (client.pony.region) {
@@ -477,8 +479,6 @@ timingStart('updateCamera + updateSubscriptions');
 				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
 				continue;
 			}
-			// Membership can change while travel to a private map is queued.
-			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
 			if (playerTeleport) {
 				const { destination, allowed, complete } = playerTeleport;
 				const arrived = destination.map === map && allowed();
@@ -488,6 +488,8 @@ timingStart('updateCamera + updateSubscriptions');
 				complete(arrived);
 				continue;
 			}
+			// Membership can change while travel to a private map is queued.
+			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
 				findOrCreateMapForClient(this, map.id, client) : map;
 			this.actualSwitchToMap(client, target, x, y);
 		}
@@ -965,6 +967,8 @@ timingStart('updateCamera + updateSubscriptions');
 			this.kick(client, 'owner role removed', LeaveReason.None, true);
 			return;
 		}
+
+		if (!isEqual(oldAccount.roles, newAccount.roles)) this.sendChatCommands(client, client.map);
 
 		if (oldAccount.ban !== newAccount.ban && isBanned(newAccount)) {
 			sendAcl(client);

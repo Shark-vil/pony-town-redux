@@ -17,13 +17,25 @@ import { replaceNodes } from '../../../client/htmlUtils';
 import { invalidEnumReturn } from '../../../common/utils';
 import { isAdmin, isMod } from '../../../common/accountUtils';
 import { isMobile } from '../../../client/data';
-import { findMatchingEntityNames, findEntityOrMockByAnyMeans, findBestEntityByName } from '../../../client/handlers';
+import { findEntityOrMockByAnyMeans, findBestEntityByName } from '../../../client/handlers';
+import { CommandMenu, CommandOption, commandSuggestions } from '../../../client/commandSuggestions';
 import { sample } from 'lodash';
 
 const chatTypeNames: string[] = [];
 const chatTypeClasses: string[] = [];
 
 type ChatModeId = ChatType | 'mod' | 'admin';
+
+interface ChatDraft {
+	text: string;
+	pasted: boolean;
+}
+
+interface ChatHistoryEntry extends ChatDraft {
+	mode: ChatModeId;
+	partyId?: string;
+	whisperId?: number;
+}
 
 interface ChatTypeSectionItem {
 	id: ChatModeId;
@@ -74,6 +86,9 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 	readonly emotes = emojis;
 	emojiBoxState = 'none';
 	@ViewChild('inputElement', { static: true }) inputElement!: ElementRef;
+	@ViewChild('commandList', { static: false }) commandList?: ElementRef<HTMLElement>;
+	commandMenu?: CommandMenu;
+	commandIndex = 0;
 	@ViewChild('typeBox', { static: true }) typeBox!: ElementRef;
 	@ViewChild('typePrefix', { static: true }) typePrefix!: ElementRef;
 	@ViewChild('typeName', { static: true }) typeName!: ElementRef;
@@ -85,6 +100,10 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 	btnEmoji = emojis[0].names[0];
 	private pasted = false;
 	private lastMessages: string[] = [];
+	private history: ChatHistoryEntry[] = [];
+	private historyOffset = 0;
+	private historyDraft?: ChatDraft;
+	private teleportSearch?: number;
 	private state: AutocompleteState = {};
 	private subscriptions: Subscription[];
 	private _disabled = false;
@@ -107,7 +126,10 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 			this.game.onChat.subscribe(() => zone.run(() => this.chat(undefined))),
 			this.game.onToggleChat.subscribe(() => zone.run(() => this.toggle())),
 			this.game.onCommand.subscribe(() => zone.run(() => this.command())),
+			this.game.chatCommands.subscribe(() => this.commandMenu && this.updateCommands()),
+			this.game.onPartyUpdate.subscribe(() => this.commandMenu && this.updateCommands()),
 			this.game.onLeft.subscribe(() => {
+				this.history = [];
 				this.chatType = ChatType.Say;
 				this.chatModeOverride = undefined;
 				this.close();
@@ -167,6 +189,8 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		}
 	}
 	private setCurrentChatMode(mode: ChatModeId) {
+		this.historyOffset = 0;
+		this.historyDraft = undefined;
 		if (mode === 'mod' || mode === 'admin') {
 			this.chatModeOverride = mode;
 			this.chatType = ChatType.Say;
@@ -182,6 +206,7 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		this.input.addEventListener('paste', () => this.pasted = true);
 	}
 	ngOnDestroy() {
+		this.dismissCommands();
 		this.clearTypingTimers();
 		this.clearChatTypeTooltipTimers();
 		this.subscriptions.forEach(s => s.unsubscribe());
@@ -193,9 +218,10 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		} else if (this.input.maxLength > this.message.length) {
 			this.message += emoji;
 		}
-		this.updateTypingIndicator();
+		this.onMessageChange();
 	}
 	toggleEmojiBox() {
+		this.commandMenu = undefined;
 		if (this.emojiBoxState === 'none') {
 			this.emojiBoxState = 'inline-block';
 		} else {
@@ -203,8 +229,53 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		}
 	}
 	onMessageChange() {
+		this.historyOffset = 0;
+		this.historyDraft = undefined;
+		this.updateCommands();
 		this.updateTypingIndicator();
 		this.updateChatTypeTooltip();
+	}
+	updateCommands() {
+		if (this.historyOffset) return;
+		clearTimeout(this.teleportSearch);
+		const message = this.message || '';
+		const menu = this.commandMenu = commandSuggestions(this.game, message);
+		this.commandIndex = 0;
+		if (this.commandList) this.commandList.nativeElement.scrollTop = 0;
+		if (this.commandMenu) {
+			this.chatTypeMenuOpen = false;
+			this.emojiBoxState = 'none';
+		}
+		if (menu && menu.teleportPrefix !== undefined) {
+			const prefix = menu.teleportPrefix;
+			this.teleportSearch = window.setTimeout(async () => {
+				if (this.commandMenu !== menu) return;
+				try {
+					const names = await this.game.send(server => server.findTeleportTargets(prefix));
+					if (names && this.commandMenu === menu) this.commandMenu = commandSuggestions(this.game, message, names);
+				} catch {
+					// Keep the argument hint when the connection stops responding.
+				}
+			}, 200);
+		}
+	}
+	dismissCommands() {
+		clearTimeout(this.teleportSearch);
+		this.commandMenu = undefined;
+	}
+	chooseCommand(option: CommandOption, event: Event) {
+		event.preventDefault();
+		event.stopPropagation();
+		this.message = option.text;
+		this.input.focus();
+		const mode = this.getModeSwitchFromCommand();
+		if (mode && mode.whisperTo) {
+			this.game.whisperTo = mode.whisperTo;
+			this.changeChatType(event, mode.mode);
+		} else {
+			this.onMessageChange();
+			if (!option.text.endsWith(' ')) this.commandMenu = undefined;
+		}
 	}
 	send(_event: Event | undefined) {
 		const { chatType, message, entityId } = this.getMessageState();
@@ -221,6 +292,21 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		const sent = !handled && !spam && !empty && !ignoreAction ? (this.stopTypingIndicator(true), this.say(message, chatType, entityId)) : false;
 
 		if (sent || handled) {
+			const entry = {
+				text: this.message || '',
+				pasted: this.pasted,
+				mode: this.currentChatMode,
+				partyId: isPartyChat(chatType) || /^\/(p|party) /i.test(message) ? this.historyPartyId() : undefined,
+				whisperId: chatType === ChatType.Whisper || /^\/(r|reply) /i.test(message) ? entityId : undefined,
+			};
+			const previous = this.history[this.history.length - 1];
+			if (previous && previous.text === entry.text && previous.mode === entry.mode &&
+				previous.partyId === entry.partyId && previous.whisperId === entry.whisperId) {
+				previous.pasted = entry.pasted;
+			} else {
+				this.history.push(entry);
+				if (this.history.length > 50) this.history.shift();
+			}
 			if (sent) {
 				this.lastMessages.push(message);
 
@@ -232,31 +318,63 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 			this.close();
 		}
 	}
+	private historyPartyId() {
+		const party = this.game.party;
+		return party && party.details ? party.details.id : '';
+	}
+	private browseHistory(step: number) {
+		const mode = this.currentChatMode;
+		const partyId = this.historyPartyId();
+		const matching = this.history.filter(entry => entry.mode === mode &&
+			(entry.partyId === undefined || (!!partyId && entry.partyId === partyId)) &&
+			(entry.whisperId === undefined || this.getMessageState(entry.text).entityId === entry.whisperId));
+		const offset = Math.min(matching.length, Math.max(0, this.historyOffset + step));
+		if (offset === this.historyOffset) return;
+		if (!this.historyOffset) this.historyDraft = { text: this.message || '', pasted: this.pasted };
+		const draft = offset ? matching[matching.length - offset] : this.historyDraft!;
+		this.historyOffset = offset;
+		this.message = draft.text;
+		this.pasted = draft.pasted;
+		this.commandMenu = undefined;
+		this.updateTypingIndicator();
+		this.updateChatTypeTooltip();
+	}
 	keydown(e: KeyboardEvent) {
+		if (e.keyCode === 229) return; // IME composition
 		if (e.keyCode !== Key.TAB && e.keyCode !== Key.SHIFT) {
 			this.state.lastEmoji = undefined;
 		}
 
-		if (e.keyCode === Key.TAB) {
-			if (this.message) {
-				if (/^\/(w|whisper) .+$/i.test(this.message)) {
-					const space = this.message.indexOf(' ');
-					const names = findMatchingEntityNames(this.game, this.message.substr(space + 1));
-
-					if (names.length === 1) {
-						this.message = `${this.message.substring(0, space)} ${names[0]}`;
-					}
-				} else {
-					this.message = autocompleteMesssage(this.message, e.shiftKey, this.state);
+		const options = this.commandMenu && this.commandMenu.options;
+		if (this.isOpen && (e.keyCode === Key.UP || e.keyCode === Key.DOWN) && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+			const step = e.keyCode === Key.UP ? 1 : -1;
+			if (options && options.length) {
+				this.commandIndex = (this.commandIndex - step + options.length) % options.length;
+				const item = this.commandList && this.commandList.nativeElement.children[this.commandIndex];
+				if (item) item.scrollIntoView({ block: 'nearest' });
+			} else {
+				this.browseHistory(step);
+			}
+			e.preventDefault();
+			e.stopPropagation();
+		} else if (e.keyCode === Key.TAB) {
+			if (options && options.length) {
+				this.chooseCommand(options[this.commandIndex], e);
+			} else if (this.message) {
+				const completed = autocompleteMesssage(this.message, e.shiftKey, this.state);
+				if (completed !== this.message) {
+					this.message = completed;
+					this.onMessageChange();
 				}
 			}
-
 			e.preventDefault();
 		} else if (e.keyCode === Key.ENTER && this.isOpen) {
 			this.send(e);
 		} else if (e.keyCode === Key.ESCAPE) {
-			this.close();
+			if (this.commandMenu) this.commandMenu = undefined;
+			else this.close();
 			e.preventDefault();
+			e.stopPropagation();
 		} else if (e.keyCode === Key.SPACE) {
 			const modeSwitch = this.getModeSwitchFromCommand();
 
@@ -309,10 +427,10 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 
 		return undefined;
 	}
-	private getMessageState() {
+	private getMessageState(text = this.message || '') {
 		const mode = this.currentChatMode;
 		let chatType = mode === 'mod' || mode === 'admin' ? ChatType.Say : mode;
-		let message = replaceEmojis(cleanMessage(this.message || '')).substr(0, SAY_MAX_LENGTH);
+		let message = replaceEmojis(cleanMessage(text)).substr(0, SAY_MAX_LENGTH);
 		const whisperTo = this.game.whisperTo;
 		let entityId = whisperTo && whisperTo.id || 0;
 
@@ -394,7 +512,7 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 	private updateChatTypeTooltip() {
 		const hasMessage = !!cleanMessage(this.message || '');
 
-		if (!this.isOpen || !hasMessage) {
+		if (!this.isOpen || !hasMessage || this.commandMenu) {
 			this.chatTypeTooltipVisible = false;
 			this.clearChatTypeTooltipTimers();
 			return;
@@ -619,8 +737,9 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 			return !!this.game.send(server => server.say(entityId, message, chatType));
 		}
 	}
-	private changeChatType(e: KeyboardEvent, chatType: ChatModeId) {
+	private changeChatType(e: Event, chatType: ChatModeId) {
 		this.stopTypingIndicator();
+		this.commandMenu = undefined;
 		this.chatTypeMenuOpen = false;
 		this.setCurrentChatMode(chatType);
 		this.message = '';
@@ -637,6 +756,7 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		if (!this.isOpen) {
 			this.chat(undefined);
 			this.message = '/';
+			this.onMessageChange();
 			this.input.selectionStart = this.input.selectionEnd = 10000;
 		}
 	}
@@ -664,11 +784,14 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 			this.chatTypeTooltipVisible = false;
 			this.clearChatTypeTooltipTimers();
 			this.emojiBoxState = 'none';
+			this.commandMenu = undefined;
 			this.input.blur();
 			this.isOpen = false;
 			this.chatBox.nativeElement.hidden = true;
 			this.message = '';
 			this.pasted = false;
+			this.historyOffset = 0;
+			this.historyDraft = undefined;
 		}
 	}
 	toggle() {
@@ -684,6 +807,7 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		this.btnEmoji = emoji.names[0];
 	}
 	private setChatTypeMenuOpen(open: boolean) {
+		this.commandMenu = undefined;
 		this.chatTypeTooltipVisible = false;
 		this.clearChatTypeTooltipTimers();
 		this.chatTypeMenuOpen = open;
@@ -780,14 +904,13 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 	private updateChatType() {
 		let typeName: string;
 		let typePrefix: string;
-		let changed = false;
 
 		const currentMode = this.currentChatMode;
 		const typeClass = chatTypeClass(currentMode, this.game.model.supporter);
 
 		if (this.currentTypeClass !== typeClass) {
 			this.currentTypeClass = typeClass;
-			(this.chatBoxInput.nativeElement as HTMLElement).className = typeClass;
+			(this.chatBoxInput.nativeElement as HTMLElement).className = `chat-composer ${typeClass}`;
 		}
 
 		if (currentMode === ChatType.Whisper) {
@@ -799,22 +922,15 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		}
 
 		if (this.currentTypePrefix !== typePrefix) {
-			changed = true;
 			this.currentTypePrefix = typePrefix;
 			(this.typePrefix.nativeElement as HTMLElement).textContent = typePrefix;
 		}
 
 		if (this.currentTypeName !== typeName) {
-			changed = true;
 			this.currentTypeName = typeName;
 			replaceNodes(this.typeName.nativeElement, typeName);
 		}
 
-		if (changed) {
-			const { width } = (this.typeBox.nativeElement as HTMLElement).getBoundingClientRect();
-			const padding = 35 + 13 + Math.ceil(width);
-			(this.inputElement.nativeElement as HTMLElement).style.paddingLeft = `${padding}px`;
-		}
 	}
 }
 

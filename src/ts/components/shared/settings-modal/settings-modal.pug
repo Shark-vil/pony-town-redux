@@ -3,7 +3,7 @@
 		| Settings
 
 .modal-body.modal-checkboxes
-	tabset(type="pills")
+	tabset(type="pills" [activeIndex]="initialTab")
 		tab(title="Game" [icon]="gameIcon")
 			div(*tabContent)
 				.form-group.unselectable.ms-4

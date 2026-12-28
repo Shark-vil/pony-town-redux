@@ -290,7 +290,9 @@ export class SettingsBox implements OnInit, OnDestroy {
 	private syncModalStateFromDom() {
 		this.setPlayerModalState(document.body.classList.contains('modal-open'));
 	}
-	openSettings() {
+	settingsTab = 0;
+	openSettings(page?: 'chat') {
+		this.settingsTab = page === 'chat' ? 2 : 0;
 		this.openModal(this.settingsModal);
 		this.dropdown.close();
 	}

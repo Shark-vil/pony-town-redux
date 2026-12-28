@@ -165,7 +165,14 @@ h1(focusTitle) Help
 
 		section
 			h2 Chat commands
-			p Following chat commands are available in the game chat:
+			p
+				| Type #[code /] in chat to see commands available to you. Keep typing to narrow the list.
+				|  Use ↑ and ↓ to select a suggestion, then press #[kbd-key Tab] or tap it to fill it in.
+				|  After a space, choose a value or follow the argument hint. Try #[code /toys list] or #[code /roll 5-10].
+				|  Press #[kbd-key Esc] to dismiss suggestions or #[kbd-key Enter] to send what you typed.
+			p
+				| With the suggestion list closed, press ↑ to recall sent messages or commands and ↓ to move toward your current draft.
+				|  History is available during the current play session and follows your chat mode and recipient.
 
 			ul.spaced-list
 				li <code>/help</code>, <code>/h</code> or <code>/?</code> - list all available commands
@@ -179,7 +186,9 @@ h1(focusTitle) Help
 				li <code>/think</code> or <code>/t</code> - say in thinking bubble
 				li <code>/whisper &lt;name&gt;</code> or <code>/w &lt;name&gt;</code> - whisper to player (click name in chatlog also works)
 				li <code>/reply</code> or <code>/r</code> - reply to last whisper
-				li Open Whisper in the chat log and select a conversation to read it and set the reply target. An unfinished message keeps its original destination.
+				li Open the chat menu beside the tabs to choose a whisper conversation, close whispers or open Chat settings. A named tab appears when you have a whisper conversation. An unfinished message keeps its original destination.
+				li Click the magnifying glass beside the chat log to filter messages. Press Enter or Escape to close the filter panel.
+				li Unread whispers add a count to the browser tab title. Open the conversation to clear its count.
 				li <code>/e</code> - set a permanent expression like this <code>/e :)</code>
 				li <code>/accountdate</code> or <code>/accdate</code> - show account creation date
 				li <code>/accountid</code> or <code>/accid</code> - show your account ID
@@ -217,7 +226,7 @@ h1(focusTitle) Help
 					<code>/sad</code>
 					<code>/thinking</code>
 					<code>/yawn</code>
-					<code>/laugh</code> <code>/haha</code> <code>/хаха</code> <code>/jaja</code> <code>/lol</code>
+					<code>/haha</code> <code>/laugh</code> <code>/jaja</code> <code>/lol</code>
 					<code>/sneeze</code> <code>/achoo</code>
 					<code>/excite</code> <code>/tada</code>
 				li
@@ -247,7 +256,7 @@ h1(focusTitle) Help
 				li <code>/emotetest</code> - list all emotes for testing
 				li <code>/goto &lt;map&gt; [instance]</code> - teleport to any map spawn
 				li <code>/speed &lt;value|reset&gt;</code> - adjust your movement speed
-				li <code>/tp &lt;location|x y|to &lt;account&gt;|here &lt;account&gt;|?</code> - teleport helper.
+				li <code>/tp &lt;location|x y|to &lt;account&gt;|here &lt;account&gt;|?</code> - teleport helper. The <code>to</code> and <code>here</code> options suggest online account names.
 					|  Use <code>/tp here &lt;account&gt;</code> to bring a player to your personal island or house, or to your party's map as its leader. Visitors keep their existing party and permissions.
 				li <code>/locations</code> - list named spawns on current map
 				li <code>/players</code> - list players on map and server

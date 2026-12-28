@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
 import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
 import { AccountSettings, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
@@ -68,6 +68,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		{ value: 45, label: '45', requiredTier: 3 },
 	];
 	@Output() close = new EventEmitter();
+	@Input() initialTab = 0;
 	@ViewChildren(Dropdown) private dropdowns!: QueryList<Dropdown>;
 	account: AccountSettings = {};
 	browser: BrowserSettings = {};

@@ -58,6 +58,9 @@ export class ClientActions implements SocketClient, GameClient {
 	queue(place: number) {
 		this.game.placeInQueue = place;
 	}
+	chatCommands(names: string[]) {
+		this.apply(() => this.game.chatCommands.next(names));
+	}
 	worldState(state: WorldState, initial: boolean) {
 		this.game.placeInQueue = 0;
 		this.game.setWorldState(state, initial);

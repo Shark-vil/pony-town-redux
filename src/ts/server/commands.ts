@@ -31,7 +31,7 @@ import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
 	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, isMapGuest, ownsMapInstance, parseSavedMap
 } from './serverMap';
-import { PARTY_LIMIT, tileWidth, tileHeight } from '../common/constants';
+import { PARTY_LIMIT, tileWidth, tileHeight, ACCOUNT_NAME_MAX_LENGTH } from '../common/constants';
 import { MAP_LOAD_SAVE_TIMEOUT } from './constants';
 import { PartyService, hasPartyPermission } from './services/party';
 import { getRegionGlobal } from '../common/region';
@@ -60,6 +60,7 @@ export interface Command {
 	role: string;
 	category?: string;
 	spam?: boolean;
+	preferredName?: string;
 	handler: CommandHandler;
 }
 
@@ -90,8 +91,11 @@ function emote(names: string[], expr: Expression, timeout?: number, cancellable?
 	return command(names, '', '', ({ }, { pony }) => setEntityExpression(pony, expr, timeout, cancellable), false, category);
 }
 
-function action(names: string[], actionName: Action, category?: string) {
-	return command(names, '', '', ({ }, client, _, __, ___, settings) => execAction(client, actionName, settings), false, category);
+function action(names: string[], actionName: Action, category: string, preferredName?: string): Command {
+	return {
+		...command(names, '', '', ({ }, client, _, __, ___, settings) => execAction(client, actionName, settings), false, category),
+		preferredName,
+	};
 }
 
 function adminModChat(names: string[], help: string, role: string, type: MessageType, category?: string) {
@@ -106,6 +110,19 @@ function parseWeather(value: string): Weather | undefined {
 		case 'rain': return Weather.Rain;
 		default: return undefined;
 	}
+}
+
+export function findTeleportTargets(client: IClient, clients: IClient[], prefix: string): string[] {
+	if (!hasRoleNull(client, 'mod') || typeof prefix !== 'string' || prefix.length > ACCOUNT_NAME_MAX_LENGTH) return [];
+	const match = prefix.toLowerCase();
+	const names = new Set<string>();
+	for (const target of clients) {
+		if (target !== client && !target.offline && target.accountName.toLowerCase().startsWith(match)) {
+			names.add(target.accountName);
+			if (names.size === 20) break;
+		}
+	}
+	return Array.from(names).sort();
 }
 
 function getSpawnTarget(map: ServerMap, message: string) {
@@ -462,12 +479,12 @@ export function createCommands(world: World): Command[] {
 
 		// actions
 		action(['yawn'], Action.Yawn, 'Actions'),
-		action(['laugh', 'lol', 'haha', 'хаха', 'jaja'], Action.Laugh, 'Actions'),
+		action(['laugh', 'lol', 'haha', 'хаха', 'jaja'], Action.Laugh, 'Actions', 'haha'),
 		action(['sneeze', 'achoo'], Action.Sneeze, 'Actions'),
 		action(['excite', 'tada'], Action.Excite, 'Actions'),
 		action(['magic'], Action.Magic, 'Actions'),
 		action(['kiss'], Action.Kiss, 'Actions'),
-		action(['dance1', 'dance-1', 'dance'], Action.Dance1, 'Actions'),
+		action(['dance1', 'dance-1', 'dance'], Action.Dance1, 'Actions', 'dance'),
 
 		// house
 		command(['savehouse', 'savemap'], '/savemap - saves this house or island', '', async ({ }, client) => {
@@ -1232,6 +1249,22 @@ export function createCommands(world: World): Command[] {
 	]);
 
 	return commands;
+}
+
+export function getChatCommands(commands: Command[], client: IClient, map: ServerMap): string[] {
+	const names: string[] = [];
+	const seen = new Set<string>();
+	for (const command of commands) {
+		const visible = hasRoleNull(client, command.role) && (command.category !== 'House' || ownsMapInstance(map, client));
+		for (const name of command.names) {
+			// Dispatch uses the first registration, including the overlapping savemap/loadmap aliases.
+			if (visible && !seen.has(name) && (!command.preferredName || name === command.preferredName)) names.push(name);
+			seen.add(name);
+		}
+	}
+	if (client.supporterLevel > 0) names.push('ss');
+	for (let level = 1; level <= 4 && level <= client.supporterLevel; level++) names.push('s' + level);
+	return names;
 }
 
 export function getSpamCommandNames(commands: Command[]): string[] {

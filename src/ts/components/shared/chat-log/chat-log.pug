@@ -3,40 +3,63 @@
 		.flex-grow-1.d-flex.flex-column-reverse
 			button.game-button.mb-2((click)="scrollToEnd()" title="Scroll to end")
 				fa-icon([icon]="toBottomIcon" [fixedWidth]="true")
+			.dropdown.chat-filter-dropdown.mb-1(dropdown #filterMenu="ag-dropdown" autoClose="outsideClick" [hookToCanvas]="true" [focusOnClose]="false")
+				button.game-button.chat-filter-toggle(#filterToggle type="button" dropdownToggle title="Filter chat" aria-label="Filter chat"
+					[class.filter-active]="filterText" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+					fa-icon([icon]="searchIcon" [fixedWidth]="true")
+				.dropdown-menu.chat-filter-menu.p-2(*dropdownMenu)
+					input.form-control.form-control-sm(#filterInput type="search" autocomplete="off" aria-label="Filter messages" placeholder="Filter messages"
+						[value]="filterText" [class.is-invalid]="filterInvalid" [attr.aria-invalid]="filterInvalid || null" (input)="setFilter(filterInput.value)"
+						(keydown.enter)="$event.preventDefault(); $event.stopPropagation(); filterMenu.close(); filterToggle.focus()"
+						(keydown.escape)="$event.preventDefault(); $event.stopPropagation(); filterMenu.close(); filterToggle.focus()")
 
 	.chat-log-content(#content)
 		fa-icon.resize-icon([icon]="resizeIcon")
-		.chat-log-tabs
-			a.link-plain.chat-log-tab(#localTab tabindex (click)="switchTab('local')")
-				| Local
-			a.link-plain.chat-log-tab(#personalTab tabindex (click)="switchTab('personal')")
-				| Personal
-			a.link-plain.chat-log-tab(#partyTab tabindex (click)="switchTab('party')")
-				| Party
-			a.link-plain.chat-log-tab(
-				#whisperTab tabindex="0" role="button" [attr.aria-pressed]="activeTab === 'whisper'"
-				(click)="switchTab('whisper')"
-				(keydown.enter)="$event.preventDefault(); $event.stopPropagation(); switchTab('whisper')"
-				(keydown.space)="$event.preventDefault(); $event.stopPropagation(); switchTab('whisper')")
-				| Whisper
-			a.link-plain.chat-log-tab.chat-log-filter-tab([style.background-color]="filterColor" (click)="focus()")
-				fa-icon.search-icon([icon]="searchIcon")
-				input.chat-log-filter(#filterInput type="text" (keyup.enter)="(unFocus())" (keyup.esc)="(unFocus())" [placeholder]="'Filter'" (keyup)="filterChat()")
+		.chat-log-tabs([class.compact-chat-tabs]="innerWidth < 350" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+			button.chat-log-tab(#localTab type="button" aria-label="Local" [attr.aria-pressed]="activeTab === 'local'" (click)="switchTab('local')")
+				fa-icon([icon]="channels[0].icon" [fixedWidth]="true")
+				span.chat-tab-caption Local
+			button.chat-log-tab(#personalTab type="button" aria-label="Personal" [attr.aria-pressed]="activeTab === 'personal'" (click)="switchTab('personal')")
+				fa-icon([icon]="channels[1].icon" [fixedWidth]="true")
+				span.chat-tab-caption Personal
+			button.chat-log-tab(#partyTab type="button" aria-label="Party" [attr.aria-pressed]="activeTab === 'party'" (click)="switchTab('party')")
+				fa-icon([icon]="channels[2].icon" [fixedWidth]="true")
+				span.chat-tab-caption Party
+			.chat-log-whisper-tab(*ngIf="activeConversation as conversation")
+				button.chat-log-tab.whisper-conversation-tab(
+					#whisperTab type="button" [attr.aria-pressed]="activeTab === 'whisper'" [attr.aria-label]="'Whisper with ' + conversationLabel(conversation)"
+					[class.active]="activeTab === 'whisper'" [class.unread]="unread" [style.background-color]="unread ? whisperUnreadBg : activeTab === 'whisper' ? bg : inactiveBg"
+					(click)="switchTab('whisper')")
+					fa-icon([icon]="whisperIcon" [fixedWidth]="true")
+					span.whisper-tab-caption {{ conversationLabel(conversation) }}
+					span.chat-tab-count(*ngIf="unread") {{ unread }}
+				button.chat-log-tab.close-conversation(type="button"
+					[attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)"
+					(click)="closeConversation(conversation)") ×
+			.dropdown.chat-tabs-dropdown(dropdown #chatMenu="ag-dropdown" [useOutlet]="true" [hookToCanvas]="true")
+				button.chat-log-tab(type="button" dropdownToggle title="Chat menu" aria-label="Chat menu")
+					fa-icon([icon]="chatMenuIcon" [fixedWidth]="true")
+				.dropdown-menu.chat-tabs-menu(*dropdownMenu (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+					button.dropdown-item(*ngFor="let channel of channels" type="button" [class.active]="activeTab === channel.id" (click)="switchTab(channel.id)")
+						fa-icon.mr-2([icon]="channel.icon" [fixedWidth]="true")
+						| {{ channel.label }}
+					.dropdown-divider(*ngIf="conversations.length")
+					.chat-menu-conversation(*ngFor="let conversation of conversations")
+						button.dropdown-item(type="button" [class.active]="activeTab === 'whisper' && activeConversation === conversation"
+							(click)="selectConversation(conversation)")
+							fa-icon.mr-2([icon]="whisperIcon" [fixedWidth]="true")
+							span.chat-menu-name {{ conversationLabel(conversation) }}
+							span.chat-tab-count(*ngIf="conversation.unread") {{ conversation.unread }}
+						button.dropdown-item.chat-menu-close(type="button" [attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)"
+							(click)="chatMenu.close(); closeConversation(conversation)") ×
+					.dropdown-divider
+					button.dropdown-item(*ngIf="conversations.length" type="button" (click)="chatMenu.close(); closeWhispers()")
+						fa-icon.mr-2([icon]="closeWhispersIcon" [fixedWidth]="true")
+						| Close whispers…
+					button.dropdown-item(type="button" (click)="chatMenu.close(); chatSettings.emit()")
+						fa-icon.mr-2([icon]="chatSettingsIcon" [fixedWidth]="true")
+						| Chat settings…
 		.chat-log-body
-			.whisper-conversations(
-				*ngIf="activeTab === 'whisper' && conversations.length" role="group" aria-label="Whisper conversations"
-				(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
-				.whisper-conversation(*ngFor="let conversation of conversations")
-					button.chat-log-tab.whisper-conversation-tab(
-						type="button" [class.active]="activeConversation === conversation" [class.unread]="conversation.unread"
-						[attr.aria-pressed]="activeConversation === conversation" [attr.data-peer]="conversation.id"
-						[attr.aria-label]="conversationLabel(conversation) + (conversation.unread ? ', ' + conversation.unread + ' unread' : '')"
-						(click)="selectConversation(conversation)")
-						| {{conversationLabel(conversation)}}
-						span.ml-1(*ngIf="conversation.unread" aria-hidden="true") ({{conversation.unread}})
-					button.chat-log-tab.close-conversation(
-						type="button" [attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)"
-						(click)="closeConversation(conversation)") ×
 			.chat-log-scroll-outer()
 				.chat-log-scroll-inner(#scroll)
 					.chat-log-scroll-inner-inner(#lines)

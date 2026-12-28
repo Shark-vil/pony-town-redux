@@ -59,6 +59,8 @@ export class GameClient {
 	buildSound!: (sound: BuildSound) => void;
 	@Method({ binary: [Bin.Obj] })
 	partyDetails!: (details: PartyDetails) => void;
+	@Method({ binary: [[Bin.Str]] })
+	chatCommands!: (names: string[]) => void;
 }
 
 export interface ClientUpdate {

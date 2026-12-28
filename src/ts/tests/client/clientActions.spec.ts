@@ -1,7 +1,7 @@
 import { stubClass, resetStubMethods } from '../lib';
 import { NgZone } from '@angular/core';
 import { encodeString } from 'ag-sockets/dist/utf8';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonStub } from 'sinon';
 import {
@@ -55,6 +55,7 @@ describe('ClientActions', () => {
 		game.onMessage = onMessage as any;
 		game.onPonyAddOrUpdate = onPonyAddOrUpdate as any;
 		game.onPartyUpdate = new Subject();
+		game.chatCommands = new BehaviorSubject<string[]>([]);
 		game.paletteManager = new PaletteManager();
 		game.onActionsUpdate = new Subject();
 		game.webgl = { palettes: commonPalettes } as any;
@@ -63,6 +64,13 @@ describe('ClientActions', () => {
 		} as any;
 		model.ponies = [];
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
+	});
+
+	it('clears command access on disconnect', () => {
+		clientActions.chatCommands(['help', 'map']);
+		expect(game.chatCommands.value).eql(['help', 'map']);
+		clientActions.disconnected();
+		expect(game.chatCommands.value).eql([]);
 	});
 
 	it('can be created with defaults', () => {

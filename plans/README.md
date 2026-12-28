@@ -6,7 +6,7 @@ The [December 28 verification report](audits/priority-work-report.html) records 
 
 ## Next work in order
 
-1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -90,7 +90,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 ### Chat
 
 - [x] **P1** [C02 · Split whispers into conversations by player](tasks/C02-whisper-tabs.md#local-verification)
-- [ ] **P2** [C01 · Show unread whispers in the browser tab](tasks/C01-unread-title.md)
+- [x] **P2** [C01 · Show unread whispers in the browser tab](tasks/C01-unread-title.md)
 - [ ] **P2** [C03 · Choose which channels appear in each chat tab](tasks/C03-chat-channels.md)
 - [ ] **P3** [C04 · Make permitted chat links clickable and configurable](tasks/C04-chat-links.md)
 

@@ -68,6 +68,7 @@ export class LocalDebug {
 					if (request.mode !== 'admin' && request.mode !== 'player') break;
 					c.playerView = request.mode === 'player';
 					c.isMod = !c.playerView;
+					this.world.sendChatCommands(c, map);
 					c.selected = undefined;
 					c.pony.vx = c.pony.vy = 0;
 					setPlayerSpeed(c, 1);
