@@ -4,35 +4,44 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 ## Next work in order
 
+1. Finish [A01](audits/A01-character-saves.md) with an older fixture and a newly saved character in a disposable account. Reopen both after a restart and compare visible styles and colors. The [test repair report](audits/test-repair-151.html#results) records 3,092 passing tests and zero failures after the codec fixes. The restart check with an older record is still open.
+2. Check [A05](audits/A05-personal-messages.md) with two local clients. [ChatLog.addMessage](../src/ts/components/shared/chat-log/chat-log.ts#L737) has two identical branches that append a friend's message to Personal. If one incoming event produces two lines, fix the shared routing before adding more chat features.
+3. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
+4. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+
+For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
+
+### Local tools and island
+
 Local work is tracked separately from the upstream feature count. See the [debug and island plan](local-debug-and-island.md) for D01–D04 and A10–A11.
 
 - [x] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership) · [Role setup](../README.md#addingremoving-roles) · [Registration](../src/ts/server/accountUtils.ts) · Owner used /map and admin. Second account received HTTP 403.
 - [x] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view) · [Server actions](../src/ts/server/localDebug.ts) · [Tests](../src/ts/tests/server/localDebug.spec.ts)
 - [x] **P1** [D03 · Expose the same actions in the game and JavaScript console](local-debug-and-island.md#d03-controls-and-console) · [Settings panel](../src/ts/components/shared/settings-box/settings-box.pug) · [Console](../src/ts/client/ownerTools.ts)
 - [x] **P1** [D04 · Test both modes and publish the operator and automation guide](local-debug-and-island.md#d04-verification-and-handoff) · [Guide](local-tools-guide.md) · [Verification and timeout observation](audits/D04-local-verification.md)
-- [ ] **P1** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit) · **In progress** · [Interaction matrix](audits/A10-island-interactions.md) · [Builder verification](audits/island-builder-verification.md) · [Independent review](audits/island-independent-review.md)
-- [ ] **P1** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map) · **In progress** · [Gap map](audits/A11-island-gaps.md) · [PT inventory](audits/A11-island-items.csv) · [Original local inventory](audits/A11-local-items.csv) · [Current coverage](audits/island-builder-verification.md)
+- [ ] **P2** [A10 · Walk the complete island menu tree after D04](local-debug-and-island.md#a10-island-interaction-audit) · **In progress** · Prioritize unresolved local risks around saves, guest access and touch. · [Interaction matrix](audits/A10-island-interactions.md) · [Builder verification](audits/island-builder-verification.md) · [Independent review](audits/island-independent-review.md)
+- [ ] **P3** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map) · **In progress** · Finish the catalog comparison when planning the next building content batch. · [Gap map](audits/A11-island-gaps.md) · [PT inventory](audits/A11-island-items.csv) · [Original local inventory](audits/A11-local-items.csv) · [Current coverage](audits/island-builder-verification.md)
 
 - [x] **P1** [Experimental graphics and shared environment](experimental-graphics.md) · **G4 passed 2026-12-27** · [Measurements and review decisions](audits/experimental-graphics.md) · [Graphics guide](graphics-guide.md) · [Acceptance report](audits/graphics-revision.md)
-- [ ] **P1** [Password sign-in protection and cookie preferences](password-sign-in-and-cookies.md) · **In progress** · Production-key verification pending
+- [ ] **P1** [Password sign-in protection and cookie preferences](password-sign-in-and-cookies.md) · **In progress** · Applies to public password-auth rollout. Deployment verification pending.
 
 ### Client and server architecture
 
-Keep TypeScript and Node.js. Follow the [execution order and verification rules](client-server.md#execution-order) and capture the baseline before refactoring.
+Keep TypeScript and Node.js. Follow the [execution order and verification rules](client-server.md#execution-order). The ARCH01 import inventory can run during profiling. Enforce boundaries after the baseline is recorded, then isolate shared code and verify the socket contract. Use the measured hotspots to rank PERF03 and PERF04. Keep DB01 separate and schedule it when a persistence requirement or measured bottleneck justifies the migration.
 
 - [ ] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop)
 - [ ] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load)
-- [ ] **P1** [ARCH01 · Define and enforce client, server and shared imports](client-server.md#arch01-enforce-module-boundaries)
-- [ ] **P1** [ARCH02 · Isolate shared rules and generate server game data](client-server.md#arch02-isolate-shared-rules-and-game-data)
-- [ ] **P1** [ARCH03 · Separate socket contracts and verify compatibility](client-server.md#arch03-preserve-the-network-contract)
+- [ ] **P2** [ARCH01 · Define and enforce client, server and shared imports](client-server.md#arch01-enforce-module-boundaries)
+- [ ] **P2** [ARCH02 · Isolate shared rules and generate server game data](client-server.md#arch02-isolate-shared-rules-and-game-data)
+- [ ] **P2** [ARCH03 · Separate socket contracts and verify compatibility](client-server.md#arch03-preserve-the-network-contract)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
 - [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)
-- [ ] **P2** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
+- [ ] **P3** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
 
 ## Using the index
 
-- **P1** means start here. **P2** expands existing systems. **P3** covers later additions, often with new artwork or dependencies. Priorities are proposed.
+- **P1** is the active queue or a release gate. **P2** follows the active work or a linked prerequisite. **P3** waits for a concrete roadmap, content or operational need.
 - An empty checkbox means open. Add **In progress** next to a link when work starts. Check it after the acceptance checks pass and link the change. Keep status and priority in this index only.
 - Each card cites the local code and, where applicable, the release and line in the supplied changelog. The changelog is an untracked local file. Each card describes the relevant behavior so it can be read without that file.
 - Only add a feature after checking the player entry point and the underlying implementation. For a partial implementation, track just the missing behavior. Recheck the evidence against the current branch before starting work.
@@ -78,15 +87,15 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Parties
 
-- [ ] **P2** [P01 · Create and keep a one-person party](tasks/P01-solo-party.md)
-- [ ] **P2** [P02 · Manage party invite codes and join by code](tasks/P02-party-codes.md)
-- [ ] **P3** [P03 · Open a party invitation from a shared link](tasks/P03-party-links.md)
+- [ ] **P2** [P01 · Create and keep a one-person party](tasks/P01-solo-party.md) · After A03
+- [ ] **P2** [P02 · Manage party invite codes and join by code](tasks/P02-party-codes.md) · After P01
+- [ ] **P3** [P03 · Open a party invitation from a shared link](tasks/P03-party-links.md) · After P02
 
 ### Held items
 
-- [ ] **P1** [I01 · Lock the item currently held](tasks/I01-held-item-lock.md)
-- [ ] **P2** [I02 · Give a held item to another player](tasks/I02-give-item.md)
-- [ ] **P2** [I03 · Exchange two held items by mutual agreement](tasks/I03-exchange-items.md)
+- [ ] **P2** [I01 · Lock the item currently held](tasks/I01-held-item-lock.md)
+- [ ] **P2** [I02 · Give a held item to another player](tasks/I02-give-item.md) · After I01
+- [ ] **P2** [I03 · Exchange two held items by mutual agreement](tasks/I03-exchange-items.md) · After I02
 - [ ] **P3** [I04 · Wrap a held item as a gift](tasks/I04-wrap-gifts.md)
 - [ ] **P3** [I05 · Place held items on tables and save island placements](tasks/I05-table-items.md)
 - [ ] **P3** [I06 · Cook held food and boil water](tasks/I06-cooking.md)
@@ -94,7 +103,7 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 ### Characters
 
 - [x] **P2** [E01 · Open the in-game character editor with J](tasks/E01-editor-key.md) · [`b5c39c2`](https://github.com/Shark-vil/pony-town-redux/commit/b5c39c2a221e3b4468001d8409c45cf21f601468)
-- [ ] **P2** [E02 · Restore the live expression and head turn on rejoin](tasks/E02-rejoin-state.md)
+- [ ] **P2** [E02 · Restore the live expression and head turn on rejoin](tasks/E02-rejoin-state.md) · After A01
 - [ ] **P2** [E03 · Export an animated GIF from the character editor](tasks/E03-gif-export.md)
 - [ ] **P3** [E04 · Select a ponytail independently of the back mane](tasks/E04-ponytails.md)
 - [ ] **P3** [E05 · Choose upper and lower side manes](tasks/E05-side-manes.md)
@@ -123,11 +132,11 @@ These investigations are separate from the implementation backlog. Priority indi
 Record the tested commit, environment, minimal steps, expected result and actual result in the audit file. Close it as **reproduced**, **not reproduced** or **not applicable**. If the evidence is inconclusive, keep it open. Create a linked fix task only for a reproduced local defect. Keep tests with outdated expectations separate from gameplay regressions.
 
 - [ ] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md)
+- [ ] **P1** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
 - [x] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md) · Not reproduced
-- [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md)
-- [ ] **P2** [A04 · Check friend search against local data](audits/A04-friend-search.md)
-- [ ] **P2** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
-- [ ] **P2** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md)
+- [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md) · [Personal routes already work](tasks/M03-personal-map.md). Recheck leader transfer and reconnect before changing party lifetime.
+- [ ] **P3** [A04 · Check friend search against local data](audits/A04-friend-search.md) · Revisit with a reproducible report or when changing the friends list.
+- [ ] **P3** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md) · Revisit before expanding the catalog or when a selection issue reproduces.
 - [x] **P1** [A08 · Reproduce the flickering harbor boat](audits/A08-harbor-boat.md) · Reproduced
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
 
