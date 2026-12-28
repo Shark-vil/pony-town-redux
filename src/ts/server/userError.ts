@@ -2,7 +2,7 @@ import { Request } from 'express';
 import { logger } from './logger';
 import { createFromRequest } from './reporter';
 import { IClient, Reporter } from './serverInterfaces';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 
 export interface UserErrorInfo {
 	error?: Error;

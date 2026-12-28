@@ -4,6 +4,9 @@ import { random, sample } from 'lodash';
 import { Season, Holiday, MapType } from '../../common/interfaces';
 import { getUrl } from '../../client/rev';
 
+const soundEffects = ['place', 'undo', 'rotate', 'click', 'hover'] as const;
+export type SoundEffect = typeof soundEffects[number];
+
 interface Track {
 	name: string;
 	src: string[];
@@ -98,6 +101,7 @@ interface Instance {
 
 @Injectable({ providedIn: 'root' })
 export class Audio {
+	private effects?: Map<SoundEffect, Howl>;
 	private tracks: Track[] = [];
 	private volume = 0;
 	private loops = 0;
@@ -138,6 +142,20 @@ export class Audio {
 	get progress(): number {
 		const dur = this.duration;
 		return dur ? (this.currentTime / dur) * 100 : 0;
+	}
+
+	prepareEffects() {
+		if (!this.effects) {
+			this.effects = new Map(soundEffects.map(effect => [effect, new Howl({
+				src: [getUrl(`sounds/${effect}.wav`)],
+			})]));
+		}
+	}
+	playEffect(effect: SoundEffect) {
+		this.prepareEffects();
+		const sound = this.effects!.get(effect)!;
+		// Each button entry can start its own quiet hover sound.
+		if (sound.state() === 'loaded' && (effect === 'hover' || !sound.playing())) sound.play();
 	}
 
 	initTracks(season: Season, holiday: Holiday, map: MapType) {

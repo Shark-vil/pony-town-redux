@@ -20,11 +20,39 @@ ng-template(#gameCharacterModal)
 				(sendMessage)="messageToPony(chatBox, $event)")
 	editor-box#editor(*hasFeature="'editor'; also playing && isMod")
 	party-list#party-list
-	settings-box#settings-box
+	settings-box#settings-box(#settingsBox [class.local-tools]="game.ownerTools")
 	swap-box#swap-box
-	build-box#build-box
+	.world-zoom(*ngIf="playing && !editingActions && !account?.settings?.disableUI" [class.with-map]="minimap?.visible"
+		role="group" aria-label="World zoom" (mousedown)="$event.preventDefault()"
+		(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+		button.zoom-in(type="button" title="Zoom in (P)" aria-label="Zoom in" aria-keyshortcuts="P"
+			[disabled]="game.scale >= maxScale" (click)="game.zoomIn()")
+		button(type="button" title="Zoom out (O)" aria-label="Zoom out" aria-keyshortcuts="O"
+			[disabled]="game.scale <= minScale" (click)="game.zoomOut()")
+	build-box#build-box(*ngIf="playing && canBuild && !account?.settings?.disableUI")
+	minimap-box#minimap(*ngIf="playing && minimap && !account?.settings?.disableUI" [map]="minimap")
+	#player-status.dropdown(*ngIf="playing && !account?.settings?.disableUI" dropdown #statusMenu="ag-dropdown"
+		autoClose="outsideClick" [hookToCanvas]="true" [focusOnOpen]="false"
+		(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+		button.game-button.dropdown-toggle.no-arrow(type="button" dropdownToggle [title]="'Status — ' + currentStatus.name" aria-label="Player status")
+			fa-icon([icon]="currentStatus.icon" [style.color]="currentStatus.color" [fixedWidth]="true")
+		.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+			button.dropdown-item.padded(type="button" *ngFor="let s of statuses" [attr.aria-pressed]="s.id === currentStatus.id"
+				(click)="setStatus(s.id); statusMenu.close()")
+				fa-icon.mr-2([icon]="s.icon" [style.color]="s.color" [fixedWidth]="true")
+				|  {{s.name}}
+			.dropdown-divider
+			label.dropdown-item.padded.mb-0
+				input.mr-2(type="checkbox" [(ngModel)]="game.settings.account.highlightChat" (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				| Highlight looking for chat
+			label.dropdown-item.padded.mb-0
+				input.mr-2(type="checkbox" [(ngModel)]="game.settings.account.highlightRoleplay" (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				| Highlight looking for roleplay
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
-	chat-log#chat-log(*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
+	chat-log#chat-log(
+		*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)"
+		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)" (nameClick)="chatLogNameClick(chatBox, $event)"
+		(chatSettings)="settingsBox.openSettings('chat')")
 	action-bar#action-bar(*ngIf="showActionBar" [blurred]="chatBox.isOpen" [editable]="editingActions")
 	friends-box#friends-box((sendMessage)="messageToFriend(chatBox, $event)" (openProfile)="openProfile($event)")
 	chat-box#chat-box(#chatBox [disabled]="editingActions")
@@ -44,6 +72,33 @@ div
 		menu-item(route="/character" name="Characters" [icon]="charactersIcon" *ngIf="account")
 		menu-item(route="/help" name="Help" [icon]="helpIcon")
 		menu-item(route="/about" name="About" [icon]="aboutIcon")
+		theme-switch
+
+	section.border.rounded.p-3.mt-3(*ngIf="cookies.visible" aria-labelledby="cookie-title")
+		h2.h5#cookie-title Cookies and browser storage
+		p We use browser storage for sign-in, security and your privacy choices. Optional storage remembers your editor and action tabs.
+			span(*ngIf="cookies.analyticsAvailable")  Google Analytics measures page visits.
+			span(*ngIf="cookies.diagnosticsAvailable")  Rollbar receives browser error reports.
+			|  Change your choices anytime in Cookie settings.
+			|  #[a(href="/privacypolicy.html" target="_blank" rel="noopener") Privacy policy]
+		div(*ngIf="cookies.settings")
+			label.d-block
+				input.mr-2(type="checkbox" checked disabled)
+				| Required for sessions, security and your choices
+			label.d-block
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.preferences")
+				| Remember the last tabs in the character editor and actions panel
+			label.d-block(*ngIf="cookies.analyticsAvailable")
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.analytics")
+				| Share page visits with Google Analytics
+			label.d-block(*ngIf="cookies.diagnosticsAvailable")
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.diagnostics")
+				| Send browser error reports to Rollbar
+		.d-flex.flex-wrap
+			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(true)") Accept all
+			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(false)") Reject optional
+			button.btn.btn-default.mb-1(*ngIf="!cookies.settings" (click)="cookies.settings = true") Customize
+			button.btn.btn-primary.mb-1(*ngIf="cookies.settings" (click)="cookies.save()") Save choices
 
 	main
 		router-outlet
@@ -63,6 +118,8 @@ div
 				a.text-muted.mr-2(*ngIf="contactEmail" href="mailto:{{contactEmail}}" target="_blank" title="Email")
 						fa-icon([icon]="emailIcon" [fixedWidth]="true")
 			div
+				button.btn.btn-link.btn-sm.p-0((click)="showCookies()") Cookie settings
+				span.mx-2 |
 				a.text-muted.privacy-policy(href="/privacypolicy.html" target="_blank" rel="noopener") privacy policy
 				span.mx-2 |
 				a.text-muted(href="/termsofservice.html" target="_blank" rel="noopener") terms of service

@@ -3,6 +3,19 @@ import { Dict } from '../common/interfaces';
 import { font } from './fonts';
 import { getCharacterSprite } from '../graphics/spriteFont';
 
+export function isGameShortcut(event: KeyboardEvent & { isComposing?: boolean }, allowClosedToggle = false) {
+	if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+		document.body.classList.contains('modal-open')) return false;
+
+	const target = event.target as HTMLElement | null;
+	if (!target) return false;
+	if (target === document.body || target === document.getElementById('canvas')) return true;
+
+	// Closing a HUD menu restores focus to its button. Leave navigation and button activation to the browser.
+	return allowClosedToggle && event.code.startsWith('Key') && target.tagName === 'BUTTON' &&
+		target.getAttribute('aria-expanded') === 'false';
+}
+
 export function createHtmlNodes(value: string | undefined, scale: number): Node[] {
 	return value ? splitEmojis(value).map(x => {
 		const sprite = hasEmojis(x) && font && getCharacterSprite(x, font);

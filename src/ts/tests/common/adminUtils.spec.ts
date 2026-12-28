@@ -2,7 +2,9 @@ import '../lib';
 import { expect } from 'chai';
 import { SinonFakeTimers, useFakeTimers } from 'sinon';
 import { SupporterFlags, PatreonFlags } from '../../common/adminInterfaces';
-import { supporterLevel, isMuted, isActive, pushOrdered, compareByName } from '../../common/adminUtils';
+import { supporterLevel, compareByName } from '../../common/adminUtils';
+import { isMuted, isActive } from '../../server/adminUtils';
+import { pushOrdered } from '../../server/services/observableList';
 import { account } from '../mocks';
 
 describe('adminUtils', () => {

@@ -1,5 +1,3 @@
-// import { TextEncoder } from 'util';
-
 function forEachCharacter(value: string, callback: (code: number) => void) {
 	for (let i = 0; i < value.length; i++) {
 		const code = value.charCodeAt(i);
@@ -39,7 +37,7 @@ function stringLengthInBytes(value: string): number {
 	return result;
 }
 
-function encodeStringTo(buffer: Uint8Array | Buffer, offset: number, value: string): number {
+function encodeStringTo(buffer: Uint8Array, offset: number, value: string): number {
 	forEachCharacter(value, code => {
 		const length = charLengthInBytes(code);
 

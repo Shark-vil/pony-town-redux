@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { Account, findAccountSafe } from './db';
-import { checkAccountCreation, checkNewAccount, CreateAccountOptions } from './accountUtils';
+import { checkAccountCreation, checkNewAccount, CreateAccountOptions, saveRegistration } from './accountUtils';
 import { UserError } from './userError';
 import { system } from './logger';
 
@@ -36,7 +36,6 @@ export async function registerPasswordAccount(nickname: string, password: string
 		throw new UserError('Use a nickname of 3–24 letters, numbers or underscores and a password of 15–128 characters.');
 	}
 
-	await Account.init();
 	const salt = randomBytes(saltBytes);
 	const hash = await hashPassword(password, salt);
 	const account = new Account({
@@ -48,7 +47,7 @@ export async function registerPasswordAccount(nickname: string, password: string
 		lastVisit: new Date(),
 	});
 	try {
-		await account.save();
+		await saveRegistration(account);
 	} catch (error) {
 		if (error.code === 11000) {
 			throw new UserError('This login nickname is already in use.');
@@ -64,9 +63,11 @@ export async function registerPasswordAccount(nickname: string, password: string
 	return findAccountSafe(account._id);
 }
 
+export class InvalidCredentials extends UserError {}
+
 export async function findPasswordAccount(nickname: string, password: string) {
 	const loginName = normalizeLoginName(nickname);
-	const invalidCredentials = () => new UserError('Invalid nickname or password.');
+	const invalidCredentials = () => new InvalidCredentials('Invalid nickname or password.');
 	if (!loginName || password.length < 15 || password.length > 128) {
 		throw invalidCredentials();
 	}

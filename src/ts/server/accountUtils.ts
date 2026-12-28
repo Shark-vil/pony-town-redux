@@ -2,13 +2,14 @@ import * as moment from 'moment';
 import { Types } from 'mongoose';
 import { uniq, truncate } from 'lodash';
 import { AccountState, AccountFlags, AuthBase } from '../common/adminInterfaces';
-import { Profile, ModInfo, AccountDataFlags } from '../common/interfaces';
+import { ModInfo, AccountDataFlags } from '../common/interfaces';
+import { Profile } from './oauth';
 import { ACCOUNT_NAME_MAX_LENGTH, DAY } from '../common/constants';
 import { fromNow, includes, hasFlag } from '../common/utils';
 import {
 	isAdmin, getCharacterLimit as getCharacterLimitInternal, getSupporterInviteLimit as getSupporterInviteLimitInternal
 } from '../common/accountUtils';
-import { cleanName } from '../client/clientUtils';
+import { cleanName } from '../common/text';
 import {
 	IAccount, IAuth, Account, ID, characterCount as getCharacterCount, findAccount, queryAccount, updateAccount,
 	FriendRequest, IFriendRequest
@@ -16,10 +17,12 @@ import {
 import { assignAuth } from './authUtils';
 import { UserError } from './userError';
 import { system, logger } from './logger';
-import { isActive, supporterLevel, isPastSupporter } from '../common/adminUtils';
+import { supporterLevel, isPastSupporter } from '../common/adminUtils';
+import { isActive } from './adminUtils';
 import { IClient } from './serverInterfaces';
 import { providers } from './oauth';
 import { taskQueue } from './utils/taskQueue';
+import { config, localHost } from './config';
 
 export interface SuspiciousCheckers {
 	isSuspiciousName(name: string): boolean;
@@ -122,6 +125,24 @@ export async function checkNewAccount(account: IAccount, options: CreateAccountO
 	});
 }
 
+export async function saveRegistration(account: IAccount) {
+	await Account.init();
+	if (localHost && config.firstAccountOwner !== false && !await Account.exists({})) {
+		// A sparse unique index elects one winner across concurrent login processes.
+		account.firstRegistration = true;
+		account.roles = ['owner'];
+		try {
+			await account.save();
+			return;
+		} catch (error) {
+			if (error.code !== 11000 || !/firstRegistration_1/.test(error.message)) throw error;
+			account.firstRegistration = undefined;
+			account.roles = [];
+		}
+	}
+	await account.save();
+}
+
 export async function findOrCreateAccount(auth: IAuth, profile: Profile, options: CreateAccountOptions): Promise<IAccount> {
 	let account: IAccount | undefined = undefined;
 	let isNew = false;
@@ -167,7 +188,7 @@ export async function findOrCreateAccount(auth: IAuth, profile: Profile, options
 	// save account
 
 	if (isNew) {
-		await account.save();
+		await saveRegistration(account);
 		system(account._id, `created account "${account.name}"`);
 		checkNewAccount(account, options);
 	} else {
@@ -230,11 +251,12 @@ export async function addFriend(accountId: string, friendId: string) {
 }
 
 export async function removeFriend(accountId: string, friendId: string) {
-	const existing = await findFriendRequest(accountId, friendId);
-
-	if (existing) {
-		existing.remove();
-	}
+	await FriendRequest.deleteMany({
+		$or: [
+			{ source: accountId, target: friendId },
+			{ source: friendId, target: accountId },
+		]
+	}).exec();
 }
 
 export function getCharacterLimit(account: IAccount) {

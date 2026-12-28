@@ -1,4 +1,5 @@
 import './boot';
+import { captchaSources, createFailureIndex } from './passwordProtection';
 import * as fs from 'fs';
 import * as Bluebird from 'bluebird';
 import * as mongoose from 'mongoose';
@@ -15,21 +16,21 @@ import { Server as WebSocketServer } from 'ws';
 import { compact, once } from 'lodash';
 import { copySync, removeSync, ensureDirSync } from 'fs-extra';
 import { createServerHost, createClientOptions, ServerOptions, ClientExtensions, Packet } from 'ag-sockets';
-import { config, port, server, args, version } from './config';
+import { config, port, server, args, version, localHost } from './config';
 import { YEAR, WEEK } from '../common/constants';
 import { rollbarCheckIgnore } from '../common/rollbar';
-import { isBanned } from '../common/adminUtils';
+import { isBanned } from './adminUtils';
 import { includes } from '../common/utils';
 import { STAMP } from '../generated/hash';
-import { ClientActions } from '../client/clientActions';
-import { ClientAdminActions } from '../client/clientAdminActions';
-import { ServerActions } from './serverActions';
+import { GameClient, AdminClient } from '../common/clientContracts';
+import { AdminServer, GameServer } from '../common/serverContracts';
+import { IClient } from './serverInterfaces';
 import { AdminServerActions } from './adminServerActions';
 import { IAccount, Account } from './db';
 import { logger } from './logger';
 import { settings, reloadSettings } from './settings';
 import { SocketErrorHandler } from './utils/socketErrorHandler';
-import { tokenService } from './serverUtils';
+import { rejectStaleSocket, tokenService } from './serverUtils';
 import {
 	admin as isAdmin, auth, blockMaps, wrapApi, internal, initLogRequest, notFound, inMemoryStaticFiles
 } from './requestUtils';
@@ -73,6 +74,10 @@ mongoose.connect(config.db, {
 	useCreateIndex: true,
 	useFindAndModify: false,
 });
+
+if (args.login && config.passwordAuth) {
+	mongoose.connection.once('open', () => createFailureIndex().catch(error => logger.error(error)));
+}
 
 const MongoStore = connectMongo(expressSession);
 const app = express();
@@ -204,9 +209,11 @@ const statsPath = pathTo('logs', `stats-${server.id}.csv`);
 const stats = new StatsTracker(statsPath);
 const sessionMiddlewares = once(() => [createSession(), passport.initialize(), passport.session()] as express.RequestHandler[]);
 const adminMiddlewares = once(() => [...sessionMiddlewares(), isAdmin(server)]);
+type SocketActions<T> = T | { connected(): void; };
 const socketOptionsBase: ServerOptions = {
 	ws: { Server: WebSocketServer },
 	hash: STAMP,
+	keepOriginalRequest: true,
 };
 
 initLogRequest(stats.logRequest);
@@ -254,10 +261,11 @@ if (args.game) {
 		},
 	};
 
-	const gameSocket = host.socket(ServerActions, ClientActions, createServerActions as any, options);
+	const gameSocket = host.socket<SocketActions<GameServer>, GameClient>(GameServer, GameClient,
+		client => rejectStaleSocket(client) || createServerActions(client as IClient), options);
 	const tokens = tokenService(gameSocket);
 
-	start(world, server);
+	start(world, server, localHost);
 	init(world, tokens);
 
 	theWorld = world;
@@ -281,12 +289,13 @@ if (args.admin) {
 		app.use('/api-internal-admin', internal(config, server), wrapApi(server, adminApi));
 	}
 
-	const createClient = (client: ClientAdminActions & ClientExtensions) =>
-		new AdminServerActions(client, server, settings, adminService!, endPoints!, removedDocument);
+	const createClient = (client: AdminClient & ClientExtensions) =>
+		rejectStaleSocket(client) || new AdminServerActions(client, server, settings, adminService!, endPoints!, removedDocument);
 
 	const base = '/admin';
 	const assetsBase = args.standaloneadmin ? '/admin' : '';
-	const adminSocket = host.socket(AdminServerActions, ClientAdminActions, createClient, socketOptionsBase);
+	const adminSocket = host.socket<SocketActions<AdminServer>, AdminClient>(
+		AdminServer, AdminClient, createClient, socketOptionsBase);
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);
@@ -305,7 +314,7 @@ if (args.tools) {
 }
 
 if (args.login) {
-	const socketOptions = createClientOptions(ServerActions, ClientActions, socketOptionsBase);
+	const socketOptions = createClientOptions(GameServer, GameClient, socketOptionsBase);
 	const userPage = index.user(
 		production, '/', 'style.css', 'bootstrap.js', 'bootstrap-es.js', socketOptions, false, !!args.local, !production);
 	const offlinePage = fs.readFileSync(pathTo('public', 'offline.html'), 'utf8');
@@ -323,10 +332,10 @@ if (args.login) {
 	// const rollbarScripts =
 	// rollbar ? 'https://d37gvrvc0wt4s1.cloudfront.net https://cdnjs.cloudflare.com/ajax/libs/rollbar.js/' : '';
 	const csp = `object-src 'none';`
-		+ `frame-src 'self';`
+		+ `frame-src 'self' ${captchaSources.frames};`
 		+ `frame-ancestors 'self';`
 		+ `worker-src ${config.host}sw.js;`
-		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics};`
+		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
 		// + `report-uri /api2/csp`
 		;
 
@@ -340,6 +349,7 @@ if (args.login) {
 	app.use('/api', ...sessionMiddlewares(), api(
 		server, settings, { version, host: config.host, debug: DEVELOPMENT, local: !!args.local }, removedDocument));
 	app.use('/api1', ...sessionMiddlewares(), api1(server, settings));
+	app.use('/api2/changelog', ...sessionMiddlewares());
 	app.use('/api2', api2(settings, liveSettings, stats));
 
 	const loginApi = createInternalLoginApi(settings, liveSettings, stats, reloadSettings, removedDocument);
@@ -414,7 +424,7 @@ reloadSettings().then(() => {
 		pollCertificateExpirationDate();
 	}
 
-	httpServer.listen(port, () => {
+	httpServer.listen({ port, host: process.env.PONY_DEV_BIND }, () => {
 		const options = compact([
 			app.get('env'),
 			args.login && 'login',
@@ -425,5 +435,6 @@ reloadSettings().then(() => {
 		]);
 
 		logger.info(`Listening on port ${port} (${options.join(', ')})`);
+		if (process.env.PONY_DEV_BIND && process.connected && process.send) process.send(config.host);
 	});
 });

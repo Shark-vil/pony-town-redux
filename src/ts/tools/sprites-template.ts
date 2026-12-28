@@ -2,9 +2,9 @@
 /* tslint:disable */
 
 import {
-	Sprite, SpriteBorder, PonyNose, PonyEye, ColorExtra, ColorExtraSets, Shadow, ColorShadow, TileSprites, SpriteSheet
-} from '../common/interfaces';
-import { parseSpriteColor } from '../common/utils';
+	Sprite, SpriteBorder, PonyNose, PonyEye, ColorExtra, ColorExtraSets, Shadow, ColorShadow, TileSprites
+} from '../graphics/interfaces';
+import { SpriteSheet } from '../graphics/spriteSheetUtils';
 import { bitReaderCustom } from '../common/bitUtils';
 
 // [frame][type][pattern]
@@ -107,6 +107,10 @@ export function mapSprites(frames: number[]) {
 
 export function mapSprites2(frames: number[]) {
 	return frames.map(i => sprites2[i]);
+}
+
+function parseSpriteColor(str: string): number {
+	return str === '0' ? 0 : (str.length === 6 ? (((parseInt(str, 16) << 8) | 0xff) >>> 0) : (parseInt(str, 16) >>> 0));
 }
 
 export function createPalettes(colorsString: string, palettes: number[][]): Uint32Array[] {

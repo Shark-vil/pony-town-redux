@@ -1,14 +1,16 @@
 import { isCommand, processCommand, hasFlag, includes, point } from '../common/utils';
-import { canPonyLie, canPonyFlyUp, canPonyStand, canPonySit, doBoopPonyAction, doPonyAction } from '../common/pony';
+import { canPonyLie, canPonyFlyUp, canPonyStand, canPonySit, doBoopPonyAction, doPonyAction } from './pony';
 import { PonyTownGame } from './game';
 import {
-	setPonyState, canBoop, isPonyLying, isPonyFlying, isPonyStanding, isPonySitting, getInteractBounds,
-	isFacingRight, closestEntity, entityInRange
+	setPonyState, isPonyLying, isPonyFlying, isPonyStanding, isPonySitting, getInteractBounds, isFacingRight, closestEntity,
+	entityInRange
 } from '../common/entityUtils';
-import { EntityState, Action, Pony, ChatType, EntityFlags, Point, TileType, DoAction } from '../common/interfaces';
+import { canBoop } from './entityUtils';
+import { EntityState, Action, ChatType, EntityFlags, Point, TileType } from '../common/interfaces';
+import { Pony, DoAction } from './interfaces';
 import { FLY_DELAY } from '../common/constants';
 import { randomString } from '../common/stringUtils';
-import { pickEntitiesByRect, pickAnyEntities } from '../common/worldMap';
+import { pickEntitiesByRect, pickAnyEntities } from './worldMap';
 import { centerPoint } from '../common/rect';
 import { pointToWorld, roundPositionX, roundPositionY } from '../common/positionUtils';
 import { hammer, shovel } from '../common/entities';
@@ -188,24 +190,28 @@ export function interact(game: PonyTownGame, shift: boolean) {
 	}
 }
 
-export function toggleWall(game: PonyTownGame, hover: Point) {
-	const x = hover.x | 0;
-	const y = hover.y | 0;
-	const dx = hover.x - x;
-	const dy = hover.y - y;
+export function wallSection(start: Point, end: Point) {
+	const dx = Math.abs(end.x - start.x);
+	const dy = Math.abs(end.y - start.y);
+	const vertical = Math.max(dx, dy) > .5 ? dy > dx :
+		Math.abs(start.x - Math.round(start.x)) < Math.abs(start.y - Math.round(start.y));
+	const from = Math.floor(vertical ? start.y : start.x);
+	const to = Math.floor(vertical ? end.y : end.x);
+	return {
+		x: vertical ? Math.round(start.x) : Math.min(from, to),
+		y: vertical ? Math.min(from, to) : Math.round(start.y),
+		type: (vertical ? TileType.WallV : TileType.WallH) as TileType.WallH | TileType.WallV,
+		length: Math.abs(to - from) + 1,
+	};
+}
 
-	if (dx > dy) {
-		if ((dx + dy) < 1) {
-			game.send(server => server.changeTile(x, y, TileType.WallH));
-		} else {
-			game.send(server => server.changeTile(x + 1, y, TileType.WallV));
-		}
+export function toggleWall(game: PonyTownGame, hover: Point) {
+	const { x, y, type } = wallSection(hover, hover);
+	if (game.canBuild) {
+		const style = game.removeWalls ? null : game.wall;
+		game.send(server => server.buildWall({ x, y, type, style }));
 	} else {
-		if ((dx + dy) < 1) {
-			game.send(server => server.changeTile(x, y, TileType.WallV));
-		} else {
-			game.send(server => server.changeTile(x, y + 1, TileType.WallH));
-		}
+		game.send(server => server.changeTile(x, y, type));
 	}
 }
 

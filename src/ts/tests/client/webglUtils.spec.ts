@@ -2,7 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { stub } from 'sinon';
 import { isWebGL2, getWebGLContext } from '../../graphics/webgl/webglUtils';
-import { WEBGL_CREATION_ERROR } from '../../common/errors';
+import { WEBGL_CREATION_ERROR } from '../../client/constants';
 
 describe('webglUtils', () => {
 	describe('getWebGLContext()', () => {

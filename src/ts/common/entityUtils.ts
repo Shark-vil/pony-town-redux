@@ -1,67 +1,11 @@
 import { sort } from 'timsort';
-import {
-	Entity, EntityState, BodyAnimation, Point, EntityFlags, IMap, Pony, Says, EntityPlayerState, WorldMap,
-	isTypingIndicatorMessage,
-} from './interfaces';
-import { hasFlag, distance, pushUniq, setFlag } from './utils';
-import { stand, sit, lie, fly, flyBug, swim } from '../client/ponyAnimations';
-import { releasePony, isPony } from './pony';
+import { Entity, EntityState, Point, EntityFlags, EntityPlayerState } from './interfaces';
+import { hasFlag, distance, setFlag } from './utils';
 import { toScreenX, toScreenY } from './positionUtils';
-import { releasePalette } from '../graphics/paletteManager';
 import { rect } from './rect';
-import { addOrRemoveFromEntityList } from './worldMap';
-import { PONY_TYPE, CHAT_BUBBLES_LIMIT } from './constants';
-import { isStaticCollision } from './collision';
-
-export function releaseEntity(entity: Entity) {
-	if (isPony(entity)) {
-		releasePony(entity);
-	}
-
-	if (entity.palettes !== undefined) {
-		for (const palette of entity.palettes) {
-			releasePalette(palette);
-		}
-	}
-}
-
-export function getChatBubbles(entity: Entity): Says[] {
-	if (entity.chatBubbles !== undefined) {
-		return entity.chatBubbles;
-	} else if (entity.says !== undefined) {
-		return [entity.says];
-	} else {
-		return [];
-	}
-}
-
-function syncChatBubbles(entity: Entity, bubbles: Says[]) {
-	if (bubbles.length) {
-		entity.chatBubbles = bubbles;
-		entity.says = bubbles[0];
-	} else {
-		entity.chatBubbles = undefined;
-		entity.says = undefined;
-	}
-}
-
-export function addChatBubble(map: WorldMap, entity: Entity, says: Says) {
-	const bubbles = getChatBubbles(entity).filter(bubble => !isTypingIndicatorMessage(bubble.message));
-	bubbles.unshift(says);
-	syncChatBubbles(entity, bubbles.slice(0, CHAT_BUBBLES_LIMIT));
-	pushUniq(map.entitiesWithChat, entity);
-}
-
-export function updateEntityVelocity(map: WorldMap, entity: Entity, vx: number, vy: number) {
-	const wasMoving = isMoving(entity);
-	entity.vx = vx;
-	entity.vy = vy;
-	const isMovingNow = isMoving(entity);
-	addOrRemoveFromEntityList(map.entitiesMoving, entity, wasMoving, isMovingNow);
-}
 
 export function compareEntities(a: Entity, b: Entity) {
-	return (toScreenY(a.y) - toScreenY(b.y))
+	return (toScreenY(a.y) + (a.sortOffsetY || 0) - toScreenY(b.y) - (b.sortOffsetY || 0))
 		|| (a.order - b.order)
 		|| (b.id - a.id)
 		|| (toScreenX(a.x) - toScreenX(b.x))
@@ -99,31 +43,11 @@ export function isMoving(entity: Entity) {
 	return entity.vx !== 0 || entity.vy !== 0;
 }
 
-export function isDrawable(entity: Entity) {
-	return entity.type === PONY_TYPE || entity.draw !== undefined;
-}
-
-export function canLand<T>(entity: Entity, map: IMap<T>) {
-	return !isStaticCollision(entity, map, true);
-}
-
-export function canStand<T>(entity: Entity, map: IMap<T>) {
-	return !isPonyStanding(entity) && isPonyLandedOrCanLand(entity, map);
-}
-
-export function canSit<T>(entity: Entity, map: IMap<T>) {
-	return !isPonySitting(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
-}
-
-export function canLie<T>(entity: Entity, map: IMap<T>) {
-	return !isPonyLying(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
-}
-
 export function entityInRange(entity: Entity, player: Entity) {
 	return (!entity.interactRange || distance(player, entity) < entity.interactRange);
 }
 
-export function getInteractBounds(pony: Pony) {
+export function getInteractBounds(pony: Entity) {
 	const boundsWidth = 1;
 	const boundsHeight = 1;
 	const boundsOffset = 0.5 + (isPonySitting(pony) ? -0.3 : (isPonyLying(pony) ? -0.2 : 0));
@@ -139,7 +63,7 @@ export const SIT_ON_BOUNDS_WIDTH = 1.2;
 export const SIT_ON_BOUNDS_HEIGHT = 0.5;
 export const SIT_ON_BOUNDS_OFFSET = 0.4;
 
-export function getSitOnBounds(pony: Pony) {
+export function getSitOnBounds(pony: Entity) {
 	const width = SIT_ON_BOUNDS_WIDTH;
 	const height = SIT_ON_BOUNDS_HEIGHT;
 	const offset = isFacingRight(pony) ? -SIT_ON_BOUNDS_OFFSET : (SIT_ON_BOUNDS_OFFSET - SIT_ON_BOUNDS_WIDTH);
@@ -147,19 +71,6 @@ export function getSitOnBounds(pony: Pony) {
 }
 
 // pony state
-
-export function isIdleAnimation(animation: BodyAnimation) {
-	return animation === stand || animation === sit || animation === lie || animation === fly ||
-		animation === flyBug || animation === swim;
-}
-
-export function isIdle(pony: Pony) {
-	return !isMoving(pony) && isIdleAnimation(pony.ponyState.animation);
-}
-
-export function canBoop(pony: Pony) {
-	return isIdle(pony);
-}
 
 export function canBoopOrKiss(entity: Entity) {
 	return !isMoving(entity) && (isPonyStanding(entity) || isPonySitting(entity) || isPonyLying(entity) || isPonyFlying(entity));
@@ -243,10 +154,6 @@ export function isPonyLying(entity: Entity) {
 
 export function isPonyFlying(entity: Entity) {
 	return getPonyState(entity.state) === EntityState.PonyFlying;
-}
-
-export function isPonyLandedOrCanLand<T>(entity: Entity, map: IMap<T>) {
-	return !isPonyFlying(entity) || canLand(entity, map);
 }
 
 // entity flags

@@ -4,13 +4,14 @@ import { Subject } from 'rxjs';
 import { SinonStubbedInstance, stub } from 'sinon';
 import { IClient, Reporter, ServerEntity, ServerRegion } from '../server/serverInterfaces';
 import { IAccount, ICharacter, IAuth } from '../server/db';
-import { ClientActions } from '../client/clientActions';
-import { Entity, IMap, defaultWorldState } from '../common/interfaces';
+import { GameClient } from '../common/clientContracts';
+import { IMap, defaultWorldState } from '../common/interfaces';
+import { Entity } from '../client/interfaces';
 import { createServerMap } from '../server/serverMap';
 import { createCamera } from '../common/camera';
-import { getRegionGlobal } from '../common/worldMap';
-import { mixColliderRect } from '../common/mixins';
-import { createBinaryWriter } from 'ag-sockets';
+import { getRegionGlobal } from '../common/region';
+import { mixColliderRect } from '../common/colliders';
+import { createBinaryWriter, getMethods } from 'ag-sockets';
 import { PONY_TYPE } from '../common/constants';
 
 export function auth(item: Partial<IAuth>): IAuth {
@@ -45,7 +46,7 @@ export function entity(id: number, x = 0, y = 0, type = 0, more: Partial<Entity>
 
 export function serverEntity(id: number, x = 0, y = 0, type = 0, more: Partial<ServerEntity> = {}): ServerEntity {
 	return {
-		id, x, y, z: 0, vx: 0, vy: 0, depth: 0, type, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0,
+		id, x, y, z: 0, vx: 0, vy: 0, type, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0,
 		options: {}, ...more
 	};
 }
@@ -94,7 +95,7 @@ export function mockClient(fields: any = {}): IClient {
 		subscribes: [],
 		saysQueue: [],
 		lastSays: [],
-		lastBoopAction: 0,
+		lastBoopOrKissAction: 0,
 		lastExpressionAction: 0,
 		viewWidth: 3,
 		viewHeight: 3,
@@ -106,7 +107,9 @@ export function mockClient(fields: any = {}): IClient {
 		...fields,
 	};
 
-	const client = mock(ClientActions, partial) as IClient;
+	const callbacks: { [name: string]: () => void } = {};
+	for (const { name } of getMethods(GameClient)) callbacks[name] = () => { };
+	const client = { ...callbacks, ...partial } as IClient;
 
 	client.pony.client = client;
 	return client;

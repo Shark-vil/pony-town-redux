@@ -1,27 +1,17 @@
-import { Notification } from '../common/interfaces';
+import { Notification } from './interfaces';
 import { PonyTownGame } from './game';
 import { removeById } from '../common/utils';
 
 export function addNotification({ notifications }: PonyTownGame, notification: Notification) {
-	const open = notifications.length === 0;
-
-	notifications.push(notification);
-
-	setTimeout(() => {
-		notification.open = open;
-		notification.fresh = false;
-	}, 500);
+	if (!notifications.some(n => n.id === notification.id)) notifications.push(notification);
 }
 
 export function removeNotification({ notifications }: PonyTownGame, id: number) {
-	const notification = removeById(notifications, id);
-
-	if (notification && notification.open && notifications.length) {
-		notifications[0].open = true;
-	}
+	removeById(notifications, id);
 }
 
 export function resetGameFields(game: PonyTownGame) {
+	game.minimap = undefined;
 	game.loaded = false;
 	game.placeInQueue = 0;
 	game.playerId = undefined;
@@ -29,6 +19,7 @@ export function resetGameFields(game: PonyTownGame) {
 	game.playerInfo = undefined;
 	game.playerCRC = undefined;
 	game.party = undefined;
+	game.chatCommands.next([]);
 	game.whisperTo = undefined;
 	game.messageQueue = [];
 	game.lastWhisperFrom = undefined;

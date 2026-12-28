@@ -2,25 +2,27 @@ import { Component, DoCheck, OnInit, OnDestroy, ViewChild, TemplateRef, HostList
 
 import { clamp } from 'lodash';
 import { PLAYER_NAME_MAX_LENGTH, PLAYER_DESC_MAX_LENGTH } from '../../../common/constants';
-import {
-	PonyInfo, PonyObject, PonyState, SocialSiteInfo, ColorExtraSet, ColorExtra, CharacterTag, PonyEye, Eye, Muzzle,
-	Iris, ExpressionExtra
-} from '../../../common/interfaces';
+import { PonyInfo, PonyObject, Eye, Muzzle, Iris, ExpressionExtra } from '../../../common/interfaces';
+import { PonyState, SocialSiteInfo, CharacterTag } from '../../../client/interfaces';
+import { ColorExtraSet, ColorExtra, PonyEye } from '../../../graphics/interfaces';
 import { findById, toInt, cloneDeep, delay } from '../../../common/utils';
 import {
-	SLEEVED_ACCESSORIES, frontHooves, mergedBackManes, mergedManes, mergedFacialHair, mergedEarAccessories,
-	mergedChestAccessories, mergedFaceAccessories, mergedBackAccessories, mergedExtraAccessories, mergedHeadAccessories
+	frontHooves, mergedBackManes, mergedManes, mergedFacialHair, mergedEarAccessories, mergedChestAccessories,
+	mergedFaceAccessories, mergedBackAccessories, mergedExtraAccessories, mergedHeadAccessories
 } from '../../../client/ponyUtils';
+import { SLEEVED_ACCESSORIES } from '../../../common/characterRules';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
-import { toPalette, getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import * as sprites from '../../../generated/sprites';
 import { boop, trot, stand, sitDownUp, lieDownUp, fly, flyBug } from '../../../client/ponyAnimations';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
-import { Model, getPonyTag } from '../../services/model';
+import { Model, getPonyTag, EditablePony } from '../../services/model';
 import { loadAndInitSpriteSheets, addTitles, createEyeSprite, addLabels } from '../../../client/spriteUtils';
 import { GameService } from '../../services/gameService';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
-import { TRANSPARENT, BLACK, blushColor } from '../../../common/colors';
+import { TRANSPARENT, BLACK } from '../../../common/colors';
+import { blushColor } from '../../../client/colors';
 import { precompressPony, compressPonyString, decompressPony, decompressPonyString } from '../../../common/compressPony';
 import { saveCanvas } from '../../../client/canvasUtils';
 import { drawPony } from '../../../client/ponyDraw';
@@ -28,7 +30,7 @@ import { getProviderIcon } from '../../shared/sign-in-box/sign-in-box';
 import { faPlay, faLock, faRedo, faSave, faCode, faInfoCircle, faPaintBrush, faHorseHead, faRetweet, faSearch, faUndo, faEraser, faSlash, faFont, faStar } from '../../../client/icons';
 import { isFileSaverSupported, createExpression, readFileAsText } from '../../../client/clientUtils';
 import { isMobile } from '../../../client/data';
-import { emptyTag, getAvailableTags } from '../../../common/tags';
+import { emptyTag, getAvailableTags } from '../../../client/tags';
 import { ButtMarkEditorState } from '../../shared/butt-mark-editor/butt-mark-editor';
 import { parseColorWithAlpha } from '../../../common/color';
 
@@ -58,7 +60,7 @@ function eyeSprite(e: PonyEye | undefined) {
 }
 
 interface CharacterUndoState {
-	pony: PonyObject;
+	pony: EditablePony;
 	previewScale: number;
 	hidePreviewName: boolean;
 	hidePreviewTag: boolean;
@@ -152,11 +154,11 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 	fixed = false;
 	previewExtra = false;
 	previewMagic = false;
-	previewPony: PonyObject | undefined = undefined;
+	previewPony: EditablePony | undefined = undefined;
 	sites: SocialSiteInfo[] = [];
 	error?: string;
 	canSaveFiles = isFileSaverSupported();
-	importedPonies: PonyObject[] = [];
+	importedPonies: EditablePony[] = [];
 	pendingImportModal?: BsModalRef;
 	private savingLocked = false;
 	private interval?: any;
@@ -278,7 +280,7 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 	get pony() {
 		return this.model.pony;
 	}
-	set pony(value: PonyObject) {
+	set pony(value: EditablePony) {
 		this.model.selectPony(value);
 	}
 	get info() {
@@ -1100,14 +1102,14 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 		if (file) {
 			const text = await readFileAsText(file);
 			const lines = text.split(/\r?\n/g);
-			const imported: PonyObject[] = [];
+			const imported: EditablePony[] = [];
 
 			for (const line of lines) {
 				try {
 					const [name, info, desc = ''] = line.split(/\t/g);
 
 					if (name && info) {
-						const pony: PonyObject = {
+						const pony: EditablePony = {
 							name,
 							id: '',
 							info,

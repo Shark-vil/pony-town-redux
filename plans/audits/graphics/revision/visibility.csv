@@ -1,0 +1,9 @@
+mode,visibility,elapsed_ms,animation_callbacks,gl_clears,gl_draw_calls
+Classic,visible,6223,0,0,0
+Classic,hidden,8073,302,604,1208
+Classic,visible,14109,302,604,1208
+Classic,visible,16114,634,1268,2536
+Enhanced,visible,18994,0,0,0
+Enhanced,hidden,20841,302,604,1812
+Enhanced,visible,26877,302,604,1812
+Enhanced,visible,28883,633,1266,3798

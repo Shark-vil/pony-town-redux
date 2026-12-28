@@ -1,14 +1,27 @@
 .party-list.unselectable(*ngIf="hasParty")
 	.dropdown(dropdown [hookToCanvas]="true")
-		a.game-button.party-list-options(dropdownToggle)
+		button.game-button.party-list-options(dropdownToggle aria-label="Party options")
 			fa-icon(*ngIf="!isLeader" [icon]="cogIcon" [fixedWidth]="true" title="Party options")
 			fa-icon(*ngIf="isLeader" [icon]="leaderIcon" [fixedWidth]="true" title="You are party leader")
-		.dropdown-menu(*dropdownMenu)
+		.dropdown-menu.party-options(*dropdownMenu)
+			ng-container(*ngIf="details as party")
+				.px-3.py-1.font-weight-bold {{party.name}}
+				form.px-2.py-1(*ngIf="canRename" (ngSubmit)="manage('rename', name.value)" (click)="$event.stopPropagation()" (keydown)="$event.key !== 'Escape' && $event.stopPropagation()")
+					input.form-control.form-control-sm(#name aria-label="Party name" maxlength="32" [value]="party.name")
+					button.btn.btn-sm.btn-primary.mt-1(type="submit") Rename party
+				ng-container(*ngIf="canManageInvite")
+					.px-2.py-1(*ngIf="party.invite" (click)="$event.stopPropagation()")
+						label.small Invite code · valid for one hour
+						input.form-control.form-control-sm(readonly aria-label="Invite code" [value]="party.invite" (focus)="$event.target.select()")
+					button.dropdown-item((click)="manage('invite'); $event.stopPropagation()") {{party.invite ? 'Replace invite code' : 'Create invite code'}}
+					button.dropdown-item(*ngIf="party.invite" (click)="manage('revoke')") Revoke invite code
+				button.dropdown-item(*ngIf="canNotify" (click)="manage('notify')") Send party notification
+				.dropdown-divider
 			.dropdown-header(*ngIf="isLeader")
 				| You are party leader
-			a.dropdown-item((click)="leave()")
+			button.dropdown-item((click)="leave()")
 				| Leave party
-			a.dropdown-item((click)="hidden = !hidden")
+			button.dropdown-item((click)="hidden = !hidden")
 				| {{hidden ? 'Show party' : 'Hide party'}}
 
 	.party-list-items.pt-1(*ngIf="!hidden")

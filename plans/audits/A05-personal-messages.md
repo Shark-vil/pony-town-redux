@@ -12,3 +12,9 @@ Two similar friend checks in addMessage append to the Personal list. This is a l
 
 1. Send one uniquely identifiable message from an online friend. Count incoming events, Personal entries and rendered lines with the log both open and closed.
 2. Repeat with a non-friend and a whisper, then switch tabs. Record where a duplicate first appears, if anywhere. Do not add another Friends tab.
+
+## Result on f68cf3c
+
+**Reproduced** on the local Test server using two isolated Chrome sessions. The recipient was controlled through BrowserMCP. Both accounts and their friend relation were disposable fixtures. One public message appeared once in Local and twice in Personal. On receipt, [ChatLog.addMessage](../../src/ts/components/shared/chat-log/chat-log.ts) reached both identical friend branches.
+
+See [F03](../tasks/F03-personal-chat-duplicates.md) for the fix and browser retest.

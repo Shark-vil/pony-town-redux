@@ -1,7 +1,7 @@
 import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { cloneDeep } from '../../../common/utils';
-import { BrowserSettings } from '../../../common/interfaces';
+import { BrowserSettings } from '../../../client/interfaces';
 import { tileWidth, tileHeight } from '../../../common/constants';
 import { SettingsService } from '../../services/settingsService';
 import { PonyTownGame } from '../../../client/game';
@@ -20,7 +20,7 @@ export class TestModal implements OnInit, OnDestroy {
 
 	constructor(
 		private settingsService: SettingsService,
-		private game: PonyTownGame,
+		public game: PonyTownGame,
 	) {
 	}
 
@@ -89,10 +89,6 @@ export class TestModal implements OnInit, OnDestroy {
 
 	editorMoveDown() {
 		this.game.debugEditorMoveSelected(0, 1 / tileHeight);
-	}
-
-	toggleMinimap() {
-		this.game.debugToggleMinimap();
 	}
 
 	toggleLookClickZones() {

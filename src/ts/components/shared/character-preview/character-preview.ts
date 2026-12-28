@@ -1,26 +1,27 @@
 import {
 	Component, Input, ElementRef, AfterViewInit, OnDestroy, NgZone, ViewChild, OnChanges, HostListener
 } from '@angular/core';
-import { PonyInfo, PonyState, ExpressionExtra } from '../../../common/interfaces';
-import { toPalette } from '../../../common/ponyInfo';
-import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA, TRANSPARENT, WHITE } from '../../../common/colors';
-import { parseColorFast, withAlpha } from '../../../common/color';
+import { PonyInfo, ExpressionExtra } from '../../../common/interfaces';
+import { PonyState } from '../../../client/interfaces';
+import { toPalette } from '../../../client/ponyPalette';
+import { TRANSPARENT, WHITE } from '../../../common/colors';
+import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA } from '../../../client/colors';
+import { parseColorFast, withAlpha, colorToCSS } from '../../../common/color';
 import {
 	createCanvas, disableImageSmoothing, getPixelRatio, resizeCanvas, resizeCanvasWithRatio
 } from '../../../client/canvasUtils';
 import { BLINK_FRAMES } from '../../../client/ponyUtils';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
-import { colorToCSS } from '../../../common/color';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { drawNamePlate, commonPalettes, DrawNameFlags } from '../../../graphics/graphicsUtils';
 import { createHeadTransform, drawPony, getPonyHeadPosition } from '../../../client/ponyDraw';
 import {
 	createAnimationPlayer, drawAnimation, playAnimation, playOneOfAnimations, updateAnimation,
-} from '../../../common/animationPlayer';
+} from '../../../client/animationPlayer';
 import { cryAnimation, heartsAnimation, magicAnimation, tearsAnimation, zzzAnimations } from '../../../client/spriteAnimations';
 import * as sprites from '../../../generated/sprites';
-import { replaceEmojis } from '../../../client/emoji';
+import { replaceEmojis } from '../../../common/emoji';
 
 const DEFAULT_STATE = defaultPonyState();
 const DEFAULT_OPTIONS = defaultDrawPonyOptions();

@@ -1,0 +1,10 @@
+fault,method,stage,lost,quality,lights,enhanced,faults,error,saved,warning
+shader,getShaderParameter,before,false,2,13,true,1,0,true,true
+shader,getShaderParameter,lost,true,2,13,true,1,0,true,true
+shader,getShaderParameter,restored,false,2,13,false,1,0,true,true
+buffer,createFramebuffer,before,false,2,13,false,1,0,true,true
+buffer,createFramebuffer,lost,true,2,13,false,1,0,true,true
+buffer,createFramebuffer,restored,false,2,0,false,1,0,true,true
+restored,ok,before,false,2,0,false,0,0,true,false
+restored,ok,lost,true,2,0,false,0,0,true,false
+restored,ok,restored,false,2,13,true,0,0,true,false

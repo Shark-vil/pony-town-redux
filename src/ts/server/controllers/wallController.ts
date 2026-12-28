@@ -1,10 +1,14 @@
 import { fromByteArray, toByteArray } from 'base64-js';
 import { Controller, ServerMap } from '../serverInterfaces';
 import { World } from '../world';
-import { Entity, TileType } from '../../common/interfaces';
+import { sameWall, plainWood } from '../../common/buildMaterials';
+import { Entity, TileType, WallStyle } from '../../common/interfaces';
 import { tileHeight } from '../../common/constants';
 import { array } from '../../common/utils';
 import { Walls } from '../../common/entities';
+
+export type WallStyles = { [index: number]: WallStyle };
+const styleOf = (e?: Entity) => e && (e.options && e.options.wall || plainWood);
 
 const createGetAt = (width: number, height: number) => <T>(items: T[], x: number, y: number) => {
 	return (x < 0 || y < 0 || x >= width || y >= height) ? undefined : items[x + y * width];
@@ -18,13 +22,15 @@ const createSetAt = (width: number, height: number) => <T>(items: T[], x: number
 
 export class WallController implements Controller {
 	top = 0;
+	count = 0;
 	isTall = (_x: number, _y: number) => false;
 	lockOuterWalls = false;
+	private width: number;
 	private lockedTiles = new Set<string>();
 	private hWalls: (Entity | undefined)[];
 	private vWalls: (Entity | undefined)[];
 	constructor(world: World, map: ServerMap, walls: Walls) {
-		const width = map.width + 1;
+		const width = this.width = map.width + 1;
 		const height = map.height + 1;
 
 		const getAt = createGetAt(width, height);
@@ -56,20 +62,29 @@ export class WallController implements Controller {
 			const current = getAt(cWalls, x, y);
 			const calc = calcCorner(x, y);
 
-			if (!current || current.type !== corners[calc].type) {
+			if (!calc && !current) return;
+			// Prefer the tallest adjoining edge. Resolve ties in a stable order, independent of placement order.
+			let style: WallStyle | undefined;
+			for (const edge of [getAt(vWalls, x, y - 1), getAt(hWalls, x, y), getAt(vWalls, x, y), getAt(hWalls, x - 1, y)]) {
+				const next = styleOf(edge);
+				if (next && (!style || next.height === 2 || (style.height === 1 && !next.height))) style = next;
+			}
+			if (isOutside && this.lockOuterWalls) style = plainWood;
+			if (!current || current.type !== corners[calc].type || !sameWall(style, styleOf(current))) {
 				if (current) {
 					world.removeEntity(current, map);
 				}
 
-				setAt(cWalls, x, y, calc ? world.addEntity(corners[calc](x, y + yOffset), map) : undefined);
+				setAt(cWalls, x, y, calc ? world.addEntity(corners[calc](x, y + yOffset, style === plainWood ? {} : { wall: style }), map) : undefined);
 			}
 		};
 
-		this.toggleWall = (x, y, type) => {
+		this.styleAt = (x, y, type) => styleOf(getAt(type === TileType.WallH ? hWalls : vWalls, x, y));
+		this.setWall = (x, y, type, style) => {
 			if (x < 0 || y < 0 || x >= width || y >= height)
 				return;
 
-			if (this.lockedTiles.has(`${x},${y}:${type}`))
+			if (!this.canEdit(x, y, type))
 				return;
 
 			const walls = type === TileType.WallH ? hWalls : vWalls;
@@ -82,27 +97,23 @@ export class WallController implements Controller {
 			if (type === TileType.WallV && y === (height - 1))
 				return;
 
-			if (this.lockOuterWalls) {
-				if (type === TileType.WallH && (y <= top || y === (width - 1)))
-					return;
-				if (type === TileType.WallV && (x === 0 || x === (height - 1) || y < top))
-					return;
-			}
-
-			if (entity) {
-				world.removeEntity(entity, map);
+			if (sameWall(styleOf(entity), style)) return;
+			if (entity) world.removeEntity(entity, map);
+			if (!style) {
 				setAt(walls, x, y, undefined);
 			} else {
+				const options = sameWall(style, plainWood) ? undefined : { wall: style };
 				if (type === TileType.WallH) {
 					const ctor = (y <= top || this.isTall(x, y)) ?
-						wallH : (x === 0 ? wallCutL : (x === (width - 2) ? wallCutR : wallHShort));
-					setAt(walls, x, y, world.addEntity(ctor(x + 0.5, y + yOffset), map));
+						wallH : options ? wallHShort : (x === 0 ? wallCutL : (x === (width - 2) ? wallCutR : wallHShort));
+					setAt(walls, x, y, world.addEntity(ctor(x + 0.5, y + yOffset, options), map));
 				} else {
 					const ctor = (x === 0 || x === (width - 1) || this.isTall(x, y)) ? wallV : wallVShort;
-					setAt(walls, x, y, world.addEntity(ctor(x, y + 0.5), map));
+					setAt(walls, x, y, world.addEntity(ctor(x, y + 0.5, options), map));
 				}
 			}
 
+			this.count += Number(!!style) - Number(!!entity);
 			updateCorner(x, y);
 			updateCorner(x + 1, y);
 			updateCorner(x, y + 1);
@@ -112,9 +123,29 @@ export class WallController implements Controller {
 	}
 	update() {
 	}
-	toggleWall?: (x: number, y: number, type: TileType) => void;
+	styleAt: (x: number, y: number, type: TileType) => WallStyle | undefined;
+	setWall: (x: number, y: number, type: TileType, style?: WallStyle) => void;
+	canEdit(x: number, y: number, type: TileType) {
+		if (this.lockedTiles.has(`${x},${y}:${type}`)) return false;
+		return !this.lockOuterWalls || (type === TileType.WallH ? y > this.top && y < this.hWalls.length / this.width - 1 :
+			x > 0 && x < this.width - 1 && y >= this.top);
+	}
+	hasWall(x: number, y: number, type: TileType) {
+		return !!this.styleAt(x, y, type);
+	}
+	toggleWall(x: number, y: number, type: TileType) {
+		this.setWall(x, y, type, this.hasWall(x, y, type) ? undefined : plainWood);
+	}
 	lockWall(x: number, y: number, type: TileType.WallH | TileType.WallV) {
 		this.lockedTiles.add(`${x},${y}:${type}`);
+	}
+	removeWalls() {
+		for (let i = 0; i < this.vWalls.length; i++) {
+			const x = i % this.width;
+			const y = Math.floor(i / this.width);
+			if (this.vWalls[i]) this.toggleWall!(x, y, TileType.WallV);
+			if (this.hWalls[i]) this.toggleWall!(x, y, TileType.WallH);
+		}
 	}
 	serialize() {
 		const data = new Uint8Array(Math.ceil(this.vWalls.length / 8) + Math.ceil(this.hWalls.length / 8));
@@ -146,32 +177,27 @@ export class WallController implements Controller {
 
 		return fromByteArray(data);
 	}
-	deserialize(width: number, height: number, serialized: string) {
-		const data = toByteArray(serialized);
-		const size = (width + 1) * (height + 1);
-		let offset = 0;
-
-		for (let i = 0; i < size; i += 8, offset++) {
-			let value = data[offset];
-
-			for (let j = 0; j < 8; j++) {
-				if ((!!this.vWalls[i + j]) !== ((value & (1 << j)) !== 0)) {
-					const x = (i + j) % (width + 1);
-					const y = Math.floor((i + j) / (width + 1));
-					this.toggleWall!(x, y, TileType.WallV);
-				}
+	serializeStyles() {
+		const styles: WallStyles = {};
+		let i = 0;
+		for (const layer of [this.vWalls, this.hWalls]) {
+			for (const edge of layer) {
+				if (edge && edge.options && edge.options.wall) styles[i] = edge.options.wall;
+				i++;
 			}
 		}
-
-		for (let i = 0; i < size; i += 8, offset++) {
-			let value = data[offset];
-
-			for (let j = 0; j < 8; j++) {
-				if ((!!this.hWalls[i + j]) !== ((value & (1 << j)) !== 0)) {
-					const x = (i + j) % (width + 1);
-					const y = Math.floor((i + j) / (width + 1));
-					this.toggleWall!(x, y, TileType.WallH);
-				}
+		return Object.keys(styles).length ? styles : undefined;
+	}
+	deserialize(width: number, height: number, serialized: string, styles: WallStyles = {}) {
+		const data = toByteArray(serialized);
+		const size = (width + 1) * (height + 1);
+		for (const type of [TileType.WallV, TileType.WallH]) {
+			const horizontal = type === TileType.WallH;
+			const offset = horizontal ? Math.ceil(size / 8) : 0;
+			for (let i = 0; i < size; i++) {
+				const exists = data[offset + (i >> 3)] & (1 << (i & 7));
+				const style = exists ? styles[i + (horizontal ? size : 0)] || plainWood : undefined;
+				this.setWall(i % (width + 1), Math.floor(i / (width + 1)), type, style);
 			}
 		}
 	}

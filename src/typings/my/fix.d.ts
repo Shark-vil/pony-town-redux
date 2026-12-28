@@ -10,10 +10,6 @@ interface Window {
 	readonly Notification: any;
 }
 
-interface NodeModule {
-	hot?: { accept(): void; };
-}
-
 interface Promise<T> {
 	finally(handler: () => any): Promise<T>;
 }

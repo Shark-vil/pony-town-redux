@@ -1,19 +1,24 @@
 /* tslint:disable:max-line-length */
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
+import { attachEntityView } from '../../client/entities';
 import * as path from 'path';
-import { TRANSPARENT, blushColor, WHITE } from '../../common/colors';
+import { TRANSPARENT, WHITE } from '../../common/colors';
+import { blushColor } from '../../client/colors';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../client/ponyHelpers';
-import { mockPaletteManager, createDefaultPony } from '../../common/ponyInfo';
-import { PonyState, PalettePonyInfo, PonyInfo, DrawPonyOptions, NoDraw } from '../../common/interfaces';
+import { createDefaultPony } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
+import { PonyInfo } from '../../common/interfaces';
+import { PonyState, PalettePonyInfo, DrawPonyOptions, NoDraw } from '../../client/interfaces';
 import { sit, trot, sitDown, laugh, fly } from '../../client/ponyAnimations';
 import { drawCanvas } from '../../graphics/contextSpriteBatch';
 import { parseExpression } from '../../common/expressionUtils';
-import { compressPonyString, decodePonyInfo } from '../../common/compressPony';
+import { compressPonyString } from '../../common/compressPony';
+import { decodePonyInfo } from '../../client/ponyPalette';
 import { apple, jackoLanternOn, letter } from '../../common/entities';
 import { candy, paletteSpriteSheet } from '../../generated/sprites';
 import { drawPony } from '../../client/ponyDraw';
 import { pathTo } from '../../server/paths';
-import { createCanvas } from '../../server/canvasUtilsNode';
+import { createCanvas } from '../canvasUtilsNode';
 
 const baseFilePath = pathTo('src', 'tests', 'pony');
 
@@ -26,9 +31,9 @@ function createTests(): [string, PonyState, DrawPonyOptions, string][] {
 	const trotting: PonyState = { ...state, animation: trot, animationFrame: 10 };
 	const blushing: PonyState = { ...state, expression: parseExpression('o//o') };
 	const turned: PonyState = { ...state, headTurned: true };
-	const holding: PonyState = { ...state, holding: apple(0, 0) };
-	const holdingLantern: PonyState = { ...state, holding: jackoLanternOn(0, 0) };
-	const holdingLetter: PonyState = { ...state, holding: letter(0, 0) };
+	const holding: PonyState = { ...state, holding: attachEntityView(apple(0, 0)) };
+	const holdingLantern: PonyState = { ...state, holding: attachEntityView(jackoLanternOn(0, 0)) };
+	const holdingLetter: PonyState = { ...state, holding: attachEntityView(letter(0, 0)) };
 	const laughing: PonyState = { ...state, headAnimation: laugh };
 	const blinking: PonyState = { ...state, blinkFrame: 4 };
 	const blinkingAngry: PonyState = { ...state, expression: parseExpression('|B)'), blinkFrame: 5 };
@@ -37,7 +42,7 @@ function createTests(): [string, PonyState, DrawPonyOptions, string][] {
 		...state,
 		drawFaceExtra: batch => batch.drawSprite(candy.color, WHITE, mockPaletteManager.addArray(candy.palettes![0]), 25, 40),
 	};
-	const faceExtraHoldingLetter: PonyState = { ...faceExtra, holding: letter(0, 0) };
+	const faceExtraHoldingLetter: PonyState = { ...faceExtra, holding: attachEntityView(letter(0, 0)) };
 
 	const options: DrawPonyOptions = { ...defaultDrawPonyOptions(), shadow: true };
 	const flipped: DrawPonyOptions = { ...options, flipped: true };
@@ -140,15 +145,6 @@ describe('ponyUtils', () => {
 function drawPonyCanvas(bg: number, info: PalettePonyInfo, state: PonyState, options: DrawPonyOptions) {
 	const finalState: PonyState = { ...state };
 	finalState.blushColor = blushColor(info.coatPalette.colors[1]);
-
-	if ((info as any).headTurned !== undefined) {
-		finalState.headTurned = !!(info as any).headTurned;
-	}
-
-	if ((info as any).headTurn !== undefined) {
-		const headTurn = (info as any).headTurn | 0;
-		finalState.headTurn = Math.max(0, Math.min(6, headTurn));
-	}
 
 	const canvas = drawCanvas(80, 80, paletteSpriteSheet, bg, batch => drawPony(batch, info, finalState, 40, 70, options));
 

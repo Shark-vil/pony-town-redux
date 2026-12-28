@@ -1,14 +1,15 @@
 import '../lib';
+import { handleActionCommand } from '../../client/playerActions';
 import { expect } from 'chai';
 import { assert, stub, SinonStub } from 'sinon';
 import { mockClient } from '../mocks';
 import { ChatType, MessageType, Action, ExpressionExtra, Eye, Muzzle } from '../../common/interfaces';
 import * as entities from '../../common/entities';
 import * as mapUtils from '../../server/mapUtils';
-import { IClient } from '../../server/serverInterfaces';
+import { IClient, MapUsage } from '../../server/serverInterfaces';
 import { UserError } from '../../server/userError';
 import {
-	getChatPrefix, parseCommand, createRunCommand, CommandContext, Command, createCommands, RunCommand
+	getChatPrefix, parseCommand, createRunCommand, CommandContext, Command, createCommands, RunCommand, getChatCommands, findTeleportTargets
 } from '../../server/commands';
 import { parseExpression, expression } from '../../common/expressionUtils';
 import { encodeExpression } from '../../common/encoders/expressionEncoder';
@@ -16,6 +17,15 @@ import { createServerMap } from '../../server/serverMap';
 import * as playerUtils from '../../server/playerUtils';
 
 describe('commands', () => {
+	it('completes online account names only for moderators with command access', () => {
+		const client = mockClient({ accountName: 'Birch', isMod: true });
+		const clients = [client, mockClient({ accountName: 'Birch Grove' }), mockClient({ accountName: 'Birch Leaf', offline: true })];
+		expect(findTeleportTargets(client, clients, 'birCH')).eql(['Birch Grove']);
+		client.playerView = true;
+		expect(findTeleportTargets(client, clients, '')).eql([]);
+		expect(findTeleportTargets(mockClient(), clients, '')).eql([]);
+	});
+
 	describe('parseCommand()', () => {
 		it('returns text and type for regular text', () => {
 			expect(parseCommand('hello', ChatType.Say)).eql({ args: 'hello', type: ChatType.Say });
@@ -168,6 +178,15 @@ describe('commands', () => {
 			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).true;
 		});
 
+		it('allows owners to use admin commands without granting the dev role', () => {
+			client.account.roles = ['owner'];
+			client.isMod = true;
+			command.role = 'admin';
+			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).true;
+			command.role = 'dev';
+			expect(runCommand(client, 'test', '', ChatType.Say, undefined, {})).false;
+		});
+
 		it('sends user error to user', () => {
 			handler.throws(new UserError('test error'));
 
@@ -229,6 +248,56 @@ describe('commands', () => {
 
 		afterEach(() => {
 			execAction.restore();
+		});
+
+		it('offers only registered commands for the current role, player view and supporter level', () => {
+			const commands = createCommands(context.world);
+			const names = () => getChatCommands(commands, client, client.map);
+			expect(names()).include.members(['map', 'm', 'a', 'collect']);
+			expect(names()).not.include('shutdown');
+			client.account.roles = ['owner'];
+			expect(names()).include('shutdown');
+			expect(names().includes('weather')).equal(BETA);
+			expect(names().includes('testparty')).equal(DEVELOPMENT);
+			client.playerView = true;
+			client.isMod = false;
+			expect(names()).include.members(['roll', 'rand', 'random']);
+			for (const name of ['map', 'shutdown', 'm', 'a', 'collect', 'weather', 'ss']) expect(names()).not.include(name);
+			client.playerView = false;
+			client.account.roles = ['mod'];
+			client.isMod = true;
+			expect(names()).include('tp');
+			expect(names()).not.include('collect');
+			client.isMod = false;
+			client.account.roles = [];
+			client.supporterLevel = 2;
+			expect(names()).include.members(['ss', 's1', 's2']);
+			expect(names()).not.include('s3');
+			expect(names()).not.include('tp');
+			expect(names().includes('time')).equal(DEVELOPMENT);
+		});
+
+		it('suggests one name for dance and laughter and still runs their aliases', () => {
+			const names = getChatCommands(createCommands(context.world), client, client.map);
+			expect(names).include.members(['dance', 'haha']);
+			for (const name of ['dance1', 'dance-1', 'laugh', 'lol', 'хаха', 'jaja']) expect(names).not.include(name);
+
+			for (const name of ['dance', 'dance1', 'dance-1', 'haha', 'хаха']) {
+				expect(runCommand(client, name, '', ChatType.Say, undefined, {})).true;
+			}
+			expect(execAction.getCalls().map(call => call.args[1]))
+				.eql([Action.Dance1, Action.Dance1, Action.Dance1, Action.Laugh, Action.Laugh]);
+		});
+
+		it('uses the first map handler and checks the destination instance', () => {
+			const commands = createCommands(context.world);
+			client.account.roles = ['owner'];
+			expect(getChatCommands(commands, client, client.map)).not.include('savemap');
+			const house = createServerMap('house', 0, 1, 1);
+			house.usage = MapUsage.Party;
+			house.instance = client.accountId;
+			expect(getChatCommands(commands, client, house).filter(n => n === 'savemap')).eql(['savemap']);
+			expect(getChatCommands(commands, mockClient(), house)).not.include('loadhouse');
 		});
 
 		describe('/help', () => {
@@ -329,23 +398,23 @@ describe('commands', () => {
 			it('announces gift milestone at 100', () => {
 				client.account.state = { gifts: 99 } as any;
 				mapUtils.pickGift(client);
-				expect(client.saysQueue.some(s => s[1].includes('Поздравляю') && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => s[1].includes('Вы собрали 100🎁!') && s[2] === MessageType.Announcement)).true;
 			});
 
 			it('announces first toy and opened toy when opening first toy', () => {
 				client.account.state = {} as any;
 				client.pony.options = { hold: entities.gift2.type } as any;
 				playerUtils.openGift(client);
-			expect(client.saysQueue.some(s => s[1].includes('вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
-			expect(client.saysQueue.some(s => /открыта игрушка|#\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => s[1].includes('Вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
 			});
 
-		it('command /open opens gift', () => {
-			client.account.state = {} as any;
-			client.pony.options = { hold: entities.gift2.type } as any;
-			runCommand(client, 'open', '', ChatType.Say, undefined, {});
-			expect(client.saysQueue.some(s => /открыта игрушка|#\d+/.test(s[1]))).true;
-		});
+			it('command /open opens gift', () => {
+				client.account.state = {} as any;
+				client.pony.options = { hold: entities.gift2.type } as any;
+				runCommand(client, 'open', '', ChatType.Say, undefined, {});
+				expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]))).true;
+			});
 
 			it('sends system message for opened non-first toy', () => {
 				client.account.state = { toys: 1 } as any;
@@ -380,20 +449,20 @@ describe('commands', () => {
 			it('modifies counters and notifies admin', () => {
 				runCommand(client, 'collect', 'gifts 100', ChatType.Say, undefined, {});
 				expect((client.account.state as any).gifts).equal(100);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given 100 gifts') && s[2] === MessageType.System)).true;
 			});
 
 			it('modifies candies and notifies admin', () => {
 				runCommand(client, 'collect', 'candies 50', ChatType.Say, undefined, {});
 				expect((client.account.state as any).candies).equal(50);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given 50 candies') && s[2] === MessageType.System)).true;
 			});
 
 			it('grants toys 1..N when using /collect toy N', () => {
 				client.account.state = {} as any;
 				runCommand(client, 'collect', 'toy 5', ChatType.Say, undefined, {});
 				expect(playerUtils.getCollectedToysCount(client).collected).equal(5);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given toys #1-5, total: 5/') && s[2] === MessageType.System)).true;
 			});
 		});
 
@@ -496,7 +565,18 @@ describe('commands', () => {
 		});
 
 		describe('/unstuck', () => {
+			it('ignores the request while switching maps', () => {
+				client.isSwitchingMap = true;
+				const reset = stub(context.world, 'resetToSpawn');
+				const kick = stub(context.world, 'kick');
+				runCommand(client, 'unstuck', '', ChatType.Say, undefined, {});
+				assert.notCalled(reset);
+				assert.notCalled(kick);
+			});
+
 			it('resets client to spawn', () => {
+				client.account.roles = [];
+				client.isMod = false;
 				const resetToSpawn = stub(context.world, 'resetToSpawn');
 
 				runCommand(client, 'unstuck', '', ChatType.Say, undefined, {});
@@ -622,24 +702,33 @@ describe('commands', () => {
 			it('sets world time', () => {
 				const setTime = stub(context.world, 'setTime');
 
-				runCommand(client, 'time', '12', ChatType.Say, undefined, {});
+				runCommand(client, 'time', '12:30', ChatType.Say, undefined, {});
 
-				assert.calledWith(setTime, 12);
+				assert.calledWith(setTime, 12.5);
 			});
 
-			it('does modulo 24 on hour', () => {
+			it('rejects invalid minutes before starting a freeze timer', () => {
+				const setTime = stub(context.world, 'setTime');
+				runCommand(client, 'time', '12:60 stop', ChatType.Say, undefined, {});
+				assert.notCalled(setTime);
+				expect((context.world as any).timeIntervalId).undefined;
+				expect(client.saysQueue[0][1]).to.include('Invalid time');
+			});
+
+			it('rejects an out-of-range hour without changing time', () => {
 				const setTime = stub(context.world, 'setTime');
 
-				runCommand(client, 'time', '26', ChatType.Say, undefined, {});
+				runCommand(client, 'time', '26:00', ChatType.Say, undefined, {});
 
-				assert.calledWith(setTime, 2);
+				assert.notCalled(setTime);
+				expect(client.saysQueue[0][1]).to.include('Invalid time');
 			});
 
 			it('prints error if args are invalid', () => {
 				runCommand(client, 'time', 'foo', ChatType.Say, undefined, {});
 
 				expect(client.saysQueue).eql([
-					[client.pony.id, 'invalid parameter', MessageType.System],
+					[client.pony.id, 'Usage: /time HH:MM or /time day or /time night', MessageType.System],
 				]);
 			});
 		});
@@ -680,8 +769,19 @@ describe('commands', () => {
 			});
 		});
 
+		['ss', 's1', 's2', 's3', 's4'].forEach((name, i) => {
+			it('routes /' + name + ' to supporter chat before dispatch', () => {
+				const types = [ChatType.Supporter, ChatType.Supporter1, ChatType.Supporter2, ChatType.Supporter3, ChatType.Supporter4];
+				expect(parseCommand('/' + name + ' text', ChatType.Say)).eql({ args: 'text', type: types[i] });
+			});
+		});
+
+		it('handles /sit on the client before server dispatch', () => {
+			expect(handleActionCommand('/sit', {} as any)).true;
+		});
+
 		const placeholderCommands = [
-			's', 'say', 'p', 'party', 't', 'think', 'ss', 's1', 's2', 's3', 'sit', 'stand', 'lie', 'lay', 'fly',
+			's', 'say', 'p', 'party', 't', 'think', 'stand', 'lie', 'lay', 'fly',
 			'w', 'whisper', 'r', 'reply',
 		];
 

@@ -1,23 +1,29 @@
 import {
-	Says, Rect, SpriteBatch, Sprite, SpriteBorder, MessageType, Entity, Point, Pony, SpriteBatchCommons,
-	PaletteSpriteBatch, Palette, isPartyMessage, PartyInfo, Camera, CommonPalettes, FontPalettes, PaletteManager,
-	isWhisperTo, isWhisper, isThinking, isPublicMessage, isTypingIndicatorMessage, getTypingIndicatorFrame
+	Rect, MessageType, Point, AccountSettings, PlayerStatus, playerStatus, isPartyMessage, Camera, isWhisperTo,
+	isWhisper, isThinking, isPublicMessage, isTypingIndicatorMessage
 } from '../common/interfaces';
+import { Says, Entity, Pony, PartyInfo } from '../client/interfaces';
+import {
+	SpriteBatch, Sprite, SpriteBorder, SpriteBatchCommons, PaletteSpriteBatch, Palette, CommonPalettes, FontPalettes,
+	PaletteManager
+} from './interfaces';
 import { clamp, contains, intersect, toInt, hasFlag } from '../common/utils';
-import { BLACK, WHITE, OUTLINE_COLOR, getMessageColor, PARTY_COLOR, MESSAGE_COLOR, FRIENDS_COLOR } from '../common/colors';
+import { BLACK, WHITE } from '../common/colors';
+import { OUTLINE_COLOR, getMessageColor, PARTY_COLOR, MESSAGE_COLOR, FRIENDS_COLOR } from '../client/colors';
 import { tileWidth, tileHeight, tileElevation, PONY_TYPE } from '../common/constants';
 import {
 	HAlign, VAlign, TextOptions, lineBreak, drawTextAligned, measureText, drawText, drawOutlinedText
 } from '../graphics/spriteFont';
 import * as sprites from '../generated/sprites';
 import { fontPal, fontSmallPal } from '../client/fonts';
-import { getPonyChatHeight, isPony } from '../common/pony';
-import { worldToScreen } from '../common/camera';
+import { getPonyChatHeight, isPony } from '../client/pony';
+import { isBoundsVisible, worldToScreen } from '../common/camera';
 import { multiplyColor, colorToCSS } from '../common/color';
-import { getTag, getTagPalette } from '../common/tags';
+import { getTag, getTagPalette } from '../client/tags';
 import { rect } from '../common/rect';
-import { mockPaletteManager } from '../common/ponyInfo';
-import { sortEntities, isHidden, isFriend, getChatBubbles } from '../common/entityUtils';
+import { mockPaletteManager } from './paletteManager';
+import { sortEntities, isHidden, isFriend } from '../common/entityUtils';
+import { getChatBubbles } from '../client/entityUtils';
 
 const baloonTaper = [
 	{ w: 1, y: 2 },
@@ -80,6 +86,11 @@ interface BaloonLayout {
 	message: string;
 	w: number;
 	h: number;
+}
+
+function getTypingIndicatorFrame(created: number) {
+	const frames = ['■□□', '□■□', '□□■'];
+	return frames[Math.floor((Date.now() - created) / 350) % frames.length];
 }
 
 function getBaloonLayout(says: Says, bounds: Rect): BaloonLayout {
@@ -470,6 +481,29 @@ export function drawNames(
 	}
 }
 
+export function drawPresence(
+	batch: PaletteSpriteBatch, entities: Entity[], player: Pony | undefined, camera: Camera, hover: Point,
+	palettes: CommonPalettes, settings: AccountSettings
+) {
+	if (!settings.highlightChat && !settings.highlightRoleplay) return;
+
+	for (const e of entities) {
+		if (!e.playerState || e === player || !isPony(e) || e.says || isHidden(e)) continue;
+		const status = playerStatus(e.playerState);
+		const label = status === PlayerStatus.Chat && settings.highlightChat ? 'CHAT' :
+			status === PlayerStatus.Roleplay && settings.highlightRoleplay ? 'RP' : undefined;
+		if (!label) continue;
+		const bounds = e.interactBounds || e.bounds;
+		const chatBounds = e.chatBounds || bounds;
+		if (!chatBounds || (bounds && contains(e.x, e.y, bounds, hover))) continue;
+		const { x, y } = worldToScreen(camera, e);
+		if (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 64) continue;
+		const left = x - Math.round(measureText(label, fontSmallPal).w / 2);
+		drawOutlinedText(batch, label, fontSmallPal, 0x63caffff, OUTLINE_COLOR, left,
+			y + chatBounds.y - 12 + getChatHeight(e), { palette: palettes.smallFont.white });
+	}
+}
+
 function getChatBalloonLift(entity: Entity, hover: Point | undefined) {
 	const bounds = entity.interactBounds || entity.bounds;
 
@@ -480,6 +514,15 @@ function getChatBalloonLift(entity: Entity, hover: Point | undefined) {
 	// hovered state matches the original higher placement;
 	// an extra lift is added only when the tag is also visible under the name
 	return 6 + (entity.tag ? 5 : 0);
+}
+
+function isChatBaloonAboveScreenTop(camera: Camera, entity: Entity) {
+	return getChatBallonXY(entity, camera).y <= -5;
+}
+
+export function isChatVisible(camera: Camera, entity: Entity): boolean {
+	return isBoundsVisible(camera, entity.bounds, entity.x, entity.y)
+		&& !isChatBaloonAboveScreenTop(camera, entity);
 }
 
 export function getChatBallonXY(e: Entity, camera: Camera, hover?: Point): Point {

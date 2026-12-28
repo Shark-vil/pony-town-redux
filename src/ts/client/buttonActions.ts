@@ -1,34 +1,39 @@
 import { compact } from 'lodash';
+import { Expression, Eye, Muzzle, Iris, ExpressionExtra, ChatType, Action, isPartyChat } from '../common/interfaces';
 import {
-	Expression, ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction,
-	ColorShadow, Eye, Muzzle, Iris, ButtonActionSlot, ExpressionExtra, ButtonAction, ChatType, BodyAnimation,
-	Action, isPartyChat, EntityButtonAction, defaultDrawOptions, HeadAnimationProperties
-} from '../common/interfaces';
+	ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction, ButtonActionSlot, ButtonAction,
+	BodyAnimation, EntityButtonAction, HeadAnimationProperties
+} from './interfaces';
+import { ColorShadow } from '../graphics/interfaces';
+import { defaultDrawOptions, defaultPonyState, defaultDrawPonyOptions } from './ponyHelpers';
 import * as sprites from '../generated/sprites';
 import { createExpression } from './clientUtils';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
 import { PonyTownGame } from './game';
 import { boopAction, dance1Action, upAction, downAction, turnHeadAction, interact } from './playerActions';
-import { ACTIONS_LIMIT, COMMAND_ACTION_TIME_DELAY } from '../common/constants';
+import { ACTIONS_LIMIT, COMMAND_ACTION_TIME_DELAY } from './constants';
 import { cloneDeep, hasFlag } from '../common/utils';
 import { boop, defaultHeadFrame, stand, sneeze, yawn, lie, sit, fly, laugh, kiss, excite, dance1 } from './ponyAnimations';
-import { createDefaultPony, syncLockedPonyInfo, toPalette, mockPaletteManager } from '../common/ponyInfo';
+import { createDefaultPony, syncLockedPonyInfo } from '../common/ponyInfo';
+import { toPalette } from './ponyPalette';
+import { fakePaletteManager } from './mixins';
+import { mockPaletteManager } from '../graphics/paletteManager';
+import { WHITE, BLACK, TRANSPARENT } from '../common/colors';
 import {
-	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, WHITE, HEARTS_COLOR,
-	ACTION_COMMAND_BG, BLACK, ACTION_ACTION_BG, ACTION_ITEM_BG, blushColor, ENTITY_ITEM_BG, TRANSPARENT
-} from '../common/colors';
+	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, HEARTS_COLOR, ACTION_COMMAND_BG,
+	ACTION_ACTION_BG, ACTION_ITEM_BG, blushColor, ENTITY_ITEM_BG
+} from './colors';
 import { resizeCanvasWithRatio, getPixelRatio, disableImageSmoothing } from './canvasUtils';
 import { drawCanvas, ContextSpriteBatch } from '../graphics/contextSpriteBatch';
-import { defaultPonyState, defaultDrawPonyOptions } from './ponyHelpers';
 import { drawHead, drawPony } from './ponyDraw';
 import { parseColor, toGrayscale, colorToHexRGB } from '../common/color';
 import { rect, addRects, centerPoint } from '../common/rect';
 import { drawTextAligned, HAlign, VAlign } from '../graphics/spriteFont';
 import { fontPal } from '../client/fonts';
 import { isPonyLying, isPonySitting, isPonyStanding, isPonyFlying } from '../common/entityUtils';
-import { canPonyFly } from '../common/pony';
-import { apple2, createAnEntity } from '../common/entities';
-import { fakePaletteManager } from '../common/mixins';
+import { canPonyFly } from './pony';
+import { apple2 } from '../common/entities';
+import { createAnEntity, attachEntityView } from './entities';
 import { spriteSheetsLoaded } from './spriteUtils';
 import { getEntityTypesFromName } from '../components/services/model';
 import { toWorldY, toWorldX } from '../common/positionUtils';
@@ -132,6 +137,9 @@ const buildingToolActions = [
 	actionButtonAction('switch-entity', 'Switch item to place'),
 	actionButtonAction('switch-entity-rev', 'Switch item to place (reverse)'),
 	actionButtonAction('switch-tile', 'Switch tile to place'),
+	actionButtonAction('rotate-fence', 'Rotate objects'),
+	actionButtonAction('remove-walls', 'Remove walls'),
+	actionButtonAction('object-season', 'Change object season'),
 ];
 
 const actionActions = [...bodyActions, ...emoteActions, ...buildingToolActions];
@@ -329,6 +337,13 @@ export function useAction(game: PonyTownGame, action: ButtonAction | undefined) 
 							game.send(server => server.action(Action.SwitchToPlaceTool));
 							game.changePlaceEntity(true);
 							break;
+						case 'remove-walls':
+							if (game.canBuild && game.builder) game.builder.removeWall();
+							break;
+						case 'rotate-fence':
+						case 'object-season':
+							if (game.canBuild && game.builder) game.builder.object(action.action === 'rotate-fence' ? 'rotate' : 'season');
+							break;
 						case 'switch-tile':
 							game.send(server => server.action(Action.SwitchToTileTool));
 							game.changePlaceTile(false);
@@ -525,12 +540,12 @@ export function drawAction(canvas: HTMLCanvasElement, action: ButtonAction | und
 								break;
 							}
 							case 'drop': {
-								const state = { ...createState(), holding: fakePaletteManager(() => apple2(0, 0)) };
+								const state = { ...createState(), holding: fakePaletteManager(() => attachEntityView(apple2(0, 0))) };
 								drawPony(batch, actionPony, state, 20, 40, defaultDrawPonyOptions());
 								batch.drawSprite(sprites.arrow_down, BLACK, defaultPalette, 1, 3);
 								break;
 							}						case 'interact': {
-							const state = { ...createState(), holding: fakePaletteManager(() => apple2(0, 0)) };
+							const state = { ...createState(), holding: fakePaletteManager(() => attachEntityView(apple2(0, 0))) };
 							drawPony(batch, actionPony, state, 20, 40, defaultDrawPonyOptions());
 							batch.drawSprite(sprites.arrow_up, BLACK, defaultPalette, 1, 3);
 							break;
@@ -593,6 +608,23 @@ export function drawAction(canvas: HTMLCanvasElement, action: ButtonAction | und
 								const palette = mockPaletteManager.addArray(sprites.hammer.palettes![0]);
 								batch.drawSprite(sprites.hammer.color, WHITE, palette, 2, 3);
 								batch.drawSprite(sprites.arrow_left, BLACK, defaultPalette, 1, 1);
+								break;
+							}
+							case 'remove-walls': {
+								const palette = mockPaletteManager.addArray(sprites.saw.palettes![0]);
+								batch.drawSprite(sprites.saw.color, WHITE, palette, 0, 2);
+								break;
+							}
+							case 'rotate-fence': {
+								const palette = mockPaletteManager.addArray(sprites.hammer.palettes![0]);
+								batch.drawSprite(sprites.hammer.color, WHITE, palette, 2, 3);
+								batch.drawSprite(sprites.arrow_right, BLACK, defaultPalette, 8, 1);
+								break;
+							}
+							case 'object-season': {
+								const flower = sprites.flower_1;
+								const palette = mockPaletteManager.addArray(flower.palettes![0]);
+								batch.drawSprite(flower.color, WHITE, palette, 3, 3);
 								break;
 							}
 							case 'switch-tile': {

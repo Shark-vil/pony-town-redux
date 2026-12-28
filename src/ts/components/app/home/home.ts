@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
-import { Model, getPonyTag } from '../../services/model';
+import { Model, getPonyTag, EditablePony } from '../../services/model';
 import { defaultPonyState } from '../../../client/ponyHelpers';
 import { GameService } from '../../services/gameService';
-import { OAuthProvider, PonyObject } from '../../../common/interfaces';
+import { OAuthProvider } from '../../../common/interfaces';
 import { stand } from '../../../client/ponyAnimations';
 import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
 
@@ -13,7 +13,7 @@ import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
 })
 export class Home {
 	state = defaultPonyState();
-	previewPony: PonyObject | undefined = undefined;
+	previewPony: EditablePony | undefined = undefined;
 	error?: string;
 	private animationTime = 0;
 	private interval?: any;

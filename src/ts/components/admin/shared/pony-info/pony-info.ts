@@ -1,9 +1,9 @@
 import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { hasFlag } from '../../../../common/utils';
-import { Character, CharacterFlags, Account } from '../../../../common/adminInterfaces';
+import { CharacterFlags, Account } from '../../../../common/adminInterfaces';
 import { isForbiddenName } from '../../../../common/security';
 import { supporterLevel } from '../../../../common/adminUtils';
-import { AdminModel } from '../../../services/adminModel';
+import { AdminCharacter, AdminModel } from '../../../services/adminModel';
 import { Subscription } from '../../../../common/interfaces';
 
 @Component({
@@ -12,7 +12,7 @@ import { Subscription } from '../../../../common/interfaces';
 	styleUrls: ['pony-info.scss'],
 })
 export class PonyInfo implements OnChanges, OnDestroy {
-	@Input() pony?: Character;
+	@Input() pony?: AdminCharacter;
 	@Input() highlight = false;
 	labelClass = 'badge-none';
 	account?: Account;

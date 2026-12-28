@@ -6,7 +6,7 @@ import { faStar, faSpinner, faUser, faExclamationCircle, faCog, faCircle } from 
 import { Model } from '../../services/model';
 import { supporterClass, supporterTitle, isSupporterOrPastSupporter } from '../../../client/clientUtils';
 import { SettingsService } from '../../services/settingsService';
-import { REQUEST_DATE_OF_BIRTH } from '../../../common/constants';
+import { REQUEST_DATE_OF_BIRTH } from '../../../client/constants';
 
 @Component({
 	selector: 'menu-bar',

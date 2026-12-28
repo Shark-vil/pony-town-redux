@@ -1,13 +1,15 @@
 import { Component, Output, EventEmitter, ViewChild, ElementRef, OnInit, Input, NgZone } from '@angular/core';
 import { uniq } from 'lodash';
 import { Key } from '../../../client/input/input';
-import { PonyObject, SocialSiteInfo } from '../../../common/interfaces';
+import { PonyObject } from '../../../common/interfaces';
+import { SocialSiteInfo } from '../../../client/interfaces';
 import { clamp, flatten, findById } from '../../../common/utils';
 import { isMobile } from '../../../client/data';
-import { Model } from '../../services/model';
+import { Model, EditablePony } from '../../services/model';
 import { faHashtag, faEllipsisV, faStar, faSlash } from '../../../client/icons';
-import { toPalette, createDefaultPony } from '../../../common/ponyInfo';
-import { getTag, getTagTooltip } from '../../../common/tags';
+import { createDefaultPony } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
+import { getTag, getTagTooltip } from '../../../client/tags';
 import { getProviderIcon } from '../sign-in-box/sign-in-box';
 import { BASE_CHARACTER_LIMIT } from '../../../common/constants';
 
@@ -102,7 +104,7 @@ export class CharacterList implements OnInit {
 	@ViewChild('searchInput', { static: true }) searchInput!: ElementRef;
 	search?: string;
 	selectedIndex = -1;
-	ponies: PonyObject[] = [];
+	ponies: EditablePony[] = [];
 	tags: string[] = [];
 	sortMode: 'default' | 'name' | 'creation' | 'recent' = 'default';
 	private previewPony: PonyObject | undefined = undefined;
@@ -243,7 +245,7 @@ export class CharacterList implements OnInit {
 		}
 	}
 
-	private sortPonies(items: PonyObject[]) {
+	private sortPonies(items: EditablePony[]) {
 		if (this.sortMode === 'name') {
 			return items.slice().sort((a, b) => a.name.localeCompare(b.name));
 		}

@@ -2,36 +2,36 @@ import { compact, escapeRegExp, repeat } from 'lodash';
 import { createBinaryReader, readUint8, readUint32, readUint16 } from 'ag-sockets/dist/browser';
 import { decodeString } from 'ag-sockets/dist/utf8';
 import {
-	Entity, Region, Pony, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState,
-	EntityOrPonyOptions, isPublicMessage, FakeEntity, Action, WorldMap, DoAction, UpdateType, DecodedUpdate,
-	PonyData, WorldStateFlags, FriendStatusData, FriendStatusFlags, isWhisper, isWhisperTo,
-	isTypingIndicatorMessage, typingIndicatorDuration,
+	Region, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState, EntityOrPonyOptions,
+	isPublicMessage, Action, UpdateType, DecodedUpdate, PonyData, WorldStateFlags, FriendStatusData, FriendStatusFlags,
+	isWhisper, isWhisperTo, isTypingIndicatorMessage
 } from '../common/interfaces';
+import { Entity, Pony, FakeEntity, WorldMap, DoAction } from './interfaces';
 import { bitmask, setFlag, findById, distance, hasFlag, distanceXY, invalidEnum, removeItem } from '../common/utils';
-import { isChatVisible } from '../common/camera';
-import { createRegion, worldToRegionX, worldToRegionY } from '../common/region';
-import { createAnEntity, poof, poof2 } from '../common/entities';
-import { getPonyState, setPonyState, isPonyFlying, addChatBubble, isHidden } from '../common/entityUtils';
+import { isChatVisible, dismissSays } from '../graphics/graphicsUtils';
+import { createRegion, worldToRegionX, worldToRegionY, getRegionGlobal, getRegionUnsafe } from '../common/region';
+import { poof, poof2 } from '../common/entities';
+import { createAnEntity } from './entities';
+import { getPonyState, setPonyState, isPonyFlying, isHidden } from '../common/entityUtils';
+import { addChatBubble, updateEntityVelocity, addOrRemoveFromEntityList } from './entityUtils';
 import {
 	isPony, createPony, setPonyExpression, updatePonyInfo, updatePonyHold, doPonyAction, hasHeadAnimation,
 	setHeadAnimation,
 	doBoopPonyAction,
 	isPonyBug
-} from '../common/pony';
+} from './pony';
 import { PonyTownGame } from './game';
 import { setupPlayer, savePlayerPosition } from './sec';
-import { PONY_INFO_KEY, FLY_DELAY, isChatlogRangeUnlimited, SECOND, PONY_TYPE } from '../common/constants';
+import { PONY_INFO_KEY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { isChatlogRangeUnlimited } from './constants';
 import { getSaysTime, containsCyrillic } from './clientUtils';
-import { dismissSays } from '../graphics/graphicsUtils';
 import { decodeUpdate, readOneUpdate } from '../common/encoders/updateDecoder';
-import { updateEntityVelocity } from '../common/entityUtils';
-import { decodePonyInfo } from '../common/compressPony';
-import { mockPaletteManager } from '../common/ponyInfo';
+import { decodePonyInfo } from './ponyPalette';
+import { mockPaletteManager } from '../graphics/paletteManager';
 import { yawn, laugh, sneeze, kiss, kissFly, kissFlyBug, excite } from './ponyAnimations';
 import {
-	findEntityById, getRegionGlobal, setTile, removeEntity, addEntity, removeEntityDirectly, setRegion,
-	addEntityToMapRegion, switchEntityRegion, getRegionUnsafe, addOrRemoveFromEntityList,
-} from '../common/worldMap';
+	findEntityById, setTile, removeEntity, addEntity, removeEntityDirectly, setRegion, addEntityToMapRegion, switchEntityRegion
+} from './worldMap';
 import { isSelected } from './gameUtils';
 import { compareFriends } from '../components/services/model';
 import { canCollideWith } from '../common/collision';
@@ -618,7 +618,7 @@ function shouldShowChatMessage(game: PonyTownGame, entity: Entity | FakeEntity, 
 	if (isPublicMessage(type) && !entity.fake && !isChatVisible(game.camera, entity))
 		return false;
 
-	if (isNonIgnorableMessage(type))
+	if (isNonIgnorableMessage(type) || (type === MessageType.Dismiss && message === '.'))
 		return true;
 
 	if (game.settings.account.filterCyrillic && containsCyrillic(message))
@@ -670,10 +670,10 @@ export function handleSay(game: PonyTownGame, entity: Entity | FakeEntity, messa
 		const bubbleEntity = isWhisperTo(type) ? game.player : entity;
 
 		if (bubbleEntity && !bubbleEntity.fake && game.map.entitiesById.has(bubbleEntity.id)) {
-			const total = typingIndicatorDuration;
+			const total = SECOND;
 			addChatBubble(game.map, bubbleEntity, { message, type, total, timer: total, created: Date.now() });
 		}
-	} else if (type === MessageType.Dismiss || message === '.') {
+	} else if (message === '.') {
 		if (!entity.fake && entity.says) {
 			dismissSays(entity.says);
 		}
@@ -788,9 +788,14 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 
 	let currentFriends = game.model.friends;
 
-	for (const { accountId, accountName, status, entityId, name, info, crc, nameBad = false } of friends) {
+	for (const { accountId, accountName, status, entityId, name, info, crc, nameBad = false,
+		presence, location, lastSeenAt, lastServer } of friends) {
 		let friend = currentFriends.find(f => f.accountId === accountId);
 
+		if (friend && friend.entityId && game.selected && game.selected.fake && game.selected.id === friend.entityId &&
+			!hasFlag(status, FriendStatusFlags.Online)) {
+			game.select(undefined);
+		}
 		if (hasFlag(status, FriendStatusFlags.Remove)) {
 			if (friend) {
 				removeItem(currentFriends, friend);
@@ -808,7 +813,6 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 					crc: 0,
 					ponyInfo: undefined,
 					actualName: '',
-					lastSeen: undefined,
 				};
 
 				const current = currentFriends.slice();
@@ -825,10 +829,11 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 
 			ensuredFriend.online = hasFlag(status, FriendStatusFlags.Online);
 
-			if (ensuredFriend.online) {
-				ensuredFriend.lastSeen = undefined;
-			} else if (ensuredFriend.lastSeen === undefined) {
-				ensuredFriend.lastSeen = new Date();
+			ensuredFriend.presence = presence;
+			ensuredFriend.location = location;
+			if (!ensuredFriend.online) {
+				ensuredFriend.lastSeenAt = lastSeenAt;
+				ensuredFriend.lastServer = lastServer;
 			}
 
 			if (accountName !== undefined) {
@@ -840,7 +845,9 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 					game.lastWhisperFrom.entityId = entityId;
 				}
 
-				game.onEntityIdUpdate.next({ old: ensuredFriend.entityId, new: entityId });
+				if (ensuredFriend.entityId && ensuredFriend.entityId !== entityId) {
+					game.onEntityIdUpdate.next({ old: ensuredFriend.entityId, new: entityId });
+				}
 
 				ensuredFriend.entityId = entityId;
 			}

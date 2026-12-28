@@ -1,0 +1,97 @@
+case_id,map,graphics_mode,season,time_checkpoint,status,screenshot_or_evidence,observations
+V01,Main world,Classic,Spring,Morning,PASS,mainC.jpg row 1 column 1,Liquid water / morning / Classic path
+V02,Main world,Classic,Spring,Day,PASS,mainC.jpg row 1 column 2,Liquid water / noon / Classic path
+V03,Main world,Classic,Spring,Evening,PASS,mainC.jpg row 1 column 3,Liquid water / evening / Classic path
+V04,Main world,Classic,Spring,Night,PASS,mainC.jpg row 1 column 4,Liquid water / midnight / Classic path
+V05,Main world,Classic,Summer,Morning,PASS,mainC.jpg row 2 column 1,Liquid water / morning / Classic path
+V06,Main world,Classic,Summer,Day,PASS,mainC.jpg row 2 column 2,Liquid water / noon / Classic path
+V07,Main world,Classic,Summer,Evening,PASS,mainC.jpg row 2 column 3,Liquid water / evening / Classic path
+V08,Main world,Classic,Summer,Night,PASS,mainC.jpg row 2 column 4,Liquid water / midnight / Classic path
+V09,Main world,Classic,Autumn,Morning,PASS,mainC.jpg row 3 column 1,Liquid water / morning / Classic path
+V10,Main world,Classic,Autumn,Day,PASS,mainC.jpg row 3 column 2,Liquid water / noon / Classic path
+V11,Main world,Classic,Autumn,Evening,PASS,mainC.jpg row 3 column 3,Liquid water / evening / Classic path
+V12,Main world,Classic,Autumn,Night,PASS,mainC.jpg row 3 column 4,Liquid water / midnight / Classic path
+V13,Main world,Classic,Winter,Morning,PASS,mainC.jpg row 4 column 1,Snow and ice / morning / Classic path
+V14,Main world,Classic,Winter,Day,PASS,mainC.jpg row 4 column 2,Snow and ice / noon / Classic path
+V15,Main world,Classic,Winter,Evening,PASS,mainC.jpg row 4 column 3,Snow and ice / evening / Classic path
+V16,Main world,Classic,Winter,Night,PASS,mainC.jpg row 4 column 4,Snow and ice / midnight / Classic path
+V17,Main world,Experimental Enhanced,Spring,Morning,PASS,mainE.jpg row 1 column 1,Liquid water / morning / 13 casters or contacts
+V18,Main world,Experimental Enhanced,Spring,Day,PASS,mainE.jpg row 1 column 2,Liquid water / noon / 13 casters or contacts
+V19,Main world,Experimental Enhanced,Spring,Evening,PASS,mainE.jpg row 1 column 3,Liquid water / evening / 13 casters or contacts
+V20,Main world,Experimental Enhanced,Spring,Night,PASS,mainE.jpg row 1 column 4,Liquid water / midnight / 13 casters or contacts
+V21,Main world,Experimental Enhanced,Summer,Morning,PASS,mainE.jpg row 2 column 1,Liquid water / morning / 13 casters or contacts
+V22,Main world,Experimental Enhanced,Summer,Day,PASS,mainE.jpg row 2 column 2,Liquid water / noon / 13 casters or contacts
+V23,Main world,Experimental Enhanced,Summer,Evening,PASS,mainE.jpg row 2 column 3,Liquid water / evening / 13 casters or contacts
+V24,Main world,Experimental Enhanced,Summer,Night,PASS,mainE.jpg row 2 column 4,Liquid water / midnight / 13 casters or contacts
+V25,Main world,Experimental Enhanced,Autumn,Morning,PASS,mainE.jpg row 3 column 1,Liquid water / morning / 13 casters or contacts
+V26,Main world,Experimental Enhanced,Autumn,Day,PASS,mainE.jpg row 3 column 2,Liquid water / noon / 13 casters or contacts
+V27,Main world,Experimental Enhanced,Autumn,Evening,PASS,mainE.jpg row 3 column 3,Liquid water / evening / 13 casters or contacts
+V28,Main world,Experimental Enhanced,Autumn,Night,PASS,mainE.jpg row 3 column 4,Liquid water / midnight / 13 casters or contacts
+V29,Main world,Experimental Enhanced,Winter,Morning,PASS,mainE.jpg row 4 column 1,Snow and ice / morning / 13 casters or contacts
+V30,Main world,Experimental Enhanced,Winter,Day,PASS,mainE.jpg row 4 column 2,Snow and ice / noon / 13 casters or contacts
+V31,Main world,Experimental Enhanced,Winter,Evening,PASS,mainE.jpg row 4 column 3,Snow and ice / evening / 13 casters or contacts
+V32,Main world,Experimental Enhanced,Winter,Night,PASS,mainE.jpg row 4 column 4,Snow and ice / midnight / 13 casters or contacts
+V33,Custom island,Classic,Spring,Morning,PASS,isleC.jpg row 1 column 1,Liquid water / morning / Classic path
+V34,Custom island,Classic,Spring,Day,PASS,isleC.jpg row 1 column 2,Liquid water / noon / Classic path
+V35,Custom island,Classic,Spring,Evening,PASS,isleC.jpg row 1 column 3,Liquid water / evening / Classic path
+V36,Custom island,Classic,Spring,Night,PASS,isleC.jpg row 1 column 4,Liquid water / midnight / Classic path
+V37,Custom island,Classic,Summer,Morning,PASS,isleC.jpg row 2 column 1,Liquid water / morning / Classic path
+V38,Custom island,Classic,Summer,Day,PASS,isleC.jpg row 2 column 2,Liquid water / noon / Classic path
+V39,Custom island,Classic,Summer,Evening,PASS,isleC.jpg row 2 column 3,Liquid water / evening / Classic path
+V40,Custom island,Classic,Summer,Night,PASS,isleC.jpg row 2 column 4,Liquid water / midnight / Classic path
+V41,Custom island,Classic,Autumn,Morning,PASS,isleC.jpg row 3 column 1,Liquid water / morning / Classic path
+V42,Custom island,Classic,Autumn,Day,PASS,isleC.jpg row 3 column 2,Liquid water / noon / Classic path
+V43,Custom island,Classic,Autumn,Evening,PASS,isleC.jpg row 3 column 3,Liquid water / evening / Classic path
+V44,Custom island,Classic,Autumn,Night,PASS,isleC.jpg row 3 column 4,Liquid water / midnight / Classic path
+V45,Custom island,Classic,Winter,Morning,PASS,isleC.jpg row 4 column 1,Snow and ice / morning / Classic path
+V46,Custom island,Classic,Winter,Day,PASS,isleC.jpg row 4 column 2,Snow and ice / noon / Classic path
+V47,Custom island,Classic,Winter,Evening,PASS,isleC.jpg row 4 column 3,Snow and ice / evening / Classic path
+V48,Custom island,Classic,Winter,Night,PASS,isleC.jpg row 4 column 4,Snow and ice / midnight / Classic path
+V49,Custom island,Experimental Enhanced,Spring,Morning,PASS,isleE.jpg row 1 column 1,Liquid water / morning / 40 casters or contacts
+V50,Custom island,Experimental Enhanced,Spring,Day,PASS,isleE.jpg row 1 column 2,Liquid water / noon / 40 casters or contacts
+V51,Custom island,Experimental Enhanced,Spring,Evening,PASS,isleE.jpg row 1 column 3,Liquid water / evening / 40 casters or contacts
+V52,Custom island,Experimental Enhanced,Spring,Night,PASS,isleE.jpg row 1 column 4,Liquid water / midnight / 40 casters or contacts
+V53,Custom island,Experimental Enhanced,Summer,Morning,PASS,isleE.jpg row 2 column 1,Liquid water / morning / 40 casters or contacts
+V54,Custom island,Experimental Enhanced,Summer,Day,PASS,isleE.jpg row 2 column 2,Liquid water / noon / 40 casters or contacts
+V55,Custom island,Experimental Enhanced,Summer,Evening,PASS,isleE.jpg row 2 column 3,Liquid water / evening / 40 casters or contacts
+V56,Custom island,Experimental Enhanced,Summer,Night,PASS,isleE.jpg row 2 column 4,Liquid water / midnight / 40 casters or contacts
+V57,Custom island,Experimental Enhanced,Autumn,Morning,PASS,isleE.jpg row 3 column 1,Liquid water / morning / 40 casters or contacts
+V58,Custom island,Experimental Enhanced,Autumn,Day,PASS,isleE.jpg row 3 column 2,Liquid water / noon / 40 casters or contacts
+V59,Custom island,Experimental Enhanced,Autumn,Evening,PASS,isleE.jpg row 3 column 3,Liquid water / evening / 40 casters or contacts
+V60,Custom island,Experimental Enhanced,Autumn,Night,PASS,isleE.jpg row 3 column 4,Liquid water / midnight / 40 casters or contacts
+V61,Custom island,Experimental Enhanced,Winter,Morning,PASS,isleE.jpg row 4 column 1,Snow and ice / morning / 40 casters or contacts
+V62,Custom island,Experimental Enhanced,Winter,Day,PASS,isleE.jpg row 4 column 2,Snow and ice / noon / 40 casters or contacts
+V63,Custom island,Experimental Enhanced,Winter,Evening,PASS,isleE.jpg row 4 column 3,Snow and ice / evening / 40 casters or contacts
+V64,Custom island,Experimental Enhanced,Winter,Night,PASS,isleE.jpg row 4 column 4,Snow and ice / midnight / 40 casters or contacts
+I01,House,Classic,Spring,Morning,PASS,roomC.jpg row 1 column 1,Dry interior / morning / Classic path
+I02,House,Classic,Spring,Day,PASS,roomC.jpg row 1 column 2,Dry interior / noon / Classic path
+I03,House,Classic,Spring,Evening,PASS,roomC.jpg row 1 column 3,Dry interior / evening / Classic path
+I04,House,Classic,Spring,Night,PASS,roomC.jpg row 1 column 4,Dry interior / midnight / Classic path
+I05,House,Classic,Summer,Morning,PASS,roomC.jpg row 2 column 1,Dry interior / morning / Classic path
+I06,House,Classic,Summer,Day,PASS,roomC.jpg row 2 column 2,Dry interior / noon / Classic path
+I07,House,Classic,Summer,Evening,PASS,roomC.jpg row 2 column 3,Dry interior / evening / Classic path
+I08,House,Classic,Summer,Night,PASS,roomC.jpg row 2 column 4,Dry interior / midnight / Classic path
+I09,House,Classic,Autumn,Morning,PASS,roomC.jpg row 3 column 1,Dry interior / morning / Classic path
+I10,House,Classic,Autumn,Day,PASS,roomC.jpg row 3 column 2,Dry interior / noon / Classic path
+I11,House,Classic,Autumn,Evening,PASS,roomC.jpg row 3 column 3,Dry interior / evening / Classic path
+I12,House,Classic,Autumn,Night,PASS,roomC.jpg row 3 column 4,Dry interior / midnight / Classic path
+I13,House,Classic,Winter,Morning,PASS,roomC.jpg row 4 column 1,Dry interior / morning / Classic path
+I14,House,Classic,Winter,Day,PASS,roomC.jpg row 4 column 2,Dry interior / noon / Classic path
+I15,House,Classic,Winter,Evening,PASS,roomC.jpg row 4 column 3,Dry interior / evening / Classic path
+I16,House,Classic,Winter,Night,PASS,roomC.jpg row 4 column 4,Dry interior / midnight / Classic path
+I17,House,Experimental Enhanced,Spring,Morning,PASS,roomE.jpg row 1 column 1,Dry interior / morning / 107 casters or contacts
+I18,House,Experimental Enhanced,Spring,Day,PASS,roomE.jpg row 1 column 2,Dry interior / noon / 107 casters or contacts
+I19,House,Experimental Enhanced,Spring,Evening,PASS,roomE.jpg row 1 column 3,Dry interior / evening / 107 casters or contacts
+I20,House,Experimental Enhanced,Spring,Night,PASS,roomE.jpg row 1 column 4,Dry interior / midnight / 107 casters or contacts
+I21,House,Experimental Enhanced,Summer,Morning,PASS,roomE.jpg row 2 column 1,Dry interior / morning / 107 casters or contacts
+I22,House,Experimental Enhanced,Summer,Day,PASS,roomE.jpg row 2 column 2,Dry interior / noon / 107 casters or contacts
+I23,House,Experimental Enhanced,Summer,Evening,PASS,roomE.jpg row 2 column 3,Dry interior / evening / 107 casters or contacts
+I24,House,Experimental Enhanced,Summer,Night,PASS,roomE.jpg row 2 column 4,Dry interior / midnight / 107 casters or contacts
+I25,House,Experimental Enhanced,Autumn,Morning,PASS,roomE.jpg row 3 column 1,Dry interior / morning / 107 casters or contacts
+I26,House,Experimental Enhanced,Autumn,Day,PASS,roomE.jpg row 3 column 2,Dry interior / noon / 107 casters or contacts
+I27,House,Experimental Enhanced,Autumn,Evening,PASS,roomE.jpg row 3 column 3,Dry interior / evening / 107 casters or contacts
+I28,House,Experimental Enhanced,Autumn,Night,PASS,roomE.jpg row 3 column 4,Dry interior / midnight / 107 casters or contacts
+I29,House,Experimental Enhanced,Winter,Morning,PASS,roomE.jpg row 4 column 1,Dry interior / morning / 107 casters or contacts
+I30,House,Experimental Enhanced,Winter,Day,PASS,roomE.jpg row 4 column 2,Dry interior / noon / 107 casters or contacts
+I31,House,Experimental Enhanced,Winter,Evening,PASS,roomE.jpg row 4 column 3,Dry interior / evening / 107 casters or contacts
+I32,House,Experimental Enhanced,Winter,Night,PASS,roomE.jpg row 4 column 4,Dry interior / midnight / 107 casters or contacts

@@ -1,7 +1,7 @@
 @import '../../../../styles/partials/variables';
 
 .pony-box {
-	color: #333;
+	color: var(--ui-text, #333);
 	position: relative;
 	width: 100px;
 	height: 100px;
@@ -130,7 +130,7 @@
 }
 
 .pony-box-rect {
-	background: white;
+	background: var(--ui-surface, #fff);
 	position: absolute;
 	top: 15px;
 	left: 50px;
@@ -182,7 +182,7 @@
 	width: 4px;
 	height: 28px;
 	border-radius: 999px;
-	background: rgba(0, 0, 0, 0.22);
+	background: var(--ui-border, rgba(0, 0, 0, .22));
 	box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
 
@@ -190,7 +190,7 @@
 	transform: translateX(1px);
 
 	&::after {
-		background: rgba(0, 0, 0, 0.42);
+		background: var(--ui-muted, rgba(0, 0, 0, .42));
 		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 6px rgba(0, 0, 0, 0.18);
 	}
 }
@@ -244,12 +244,12 @@
 }
 
 .pony-box-status-icon-offline {
-	color: #2f343a;
+	color: var(--ui-muted, #2f343a);
 	filter: drop-shadow(0 0 0.2px rgba(0, 0, 0, 0.55));
 }
 
 .pony-box-status-icon-modal {
-	color: #0b6b7f;
+	color: var(--ui-link, #0b6b7f);
 	filter: drop-shadow(0 0 0.2px rgba(0, 0, 0, 0.55));
 }
 
@@ -268,6 +268,19 @@
 	white-space: nowrap;
 }
 
+.player-options {
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+}
+
+.party-permissions, .transfer-party {
+	width: min(235px, 94vw);
+	max-height: 75vh;
+	overflow-y: auto;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .pony-box-avatar {
 	position: absolute;
 	z-index: 2;
@@ -283,7 +296,7 @@
 }
 
 .remove-confirmation {
-	background: white;
+	background: var(--ui-surface, #fff);
 	position: absolute;
 	left: 0;
 	top: 0;

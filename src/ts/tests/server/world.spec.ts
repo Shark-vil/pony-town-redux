@@ -2,17 +2,24 @@ import { stubClass, resetStubMethods } from '../lib';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
-import { World } from '../../server/world';
+import { World, findOrCreateMapForClient } from '../../server/world';
+import { teleportTo } from '../../server/playerUtils';
+import { decodeUpdate } from '../../common/encoders/updateDecoder';
+import { getRegionGlobal } from '../../common/region';
+import { isStaticCollision } from '../../common/collision';
 import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
-import { IClient, ServerMap } from '../../server/serverInterfaces';
-import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags } from '../../common/interfaces';
+import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
+import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
+import { PONY_TYPE } from '../../common/constants';
+import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
-import { ServerLiveSettings } from '../../common/adminInterfaces';
-import { createServerMap } from '../../server/serverMap';
+import { ServerLiveSettings } from '../../server/adminInterfaces';
+import { createServerMap, ownsMapInstance } from '../../server/serverMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';
+import { CommandContext, createCommands, createRunCommand } from '../../server/commands';
 
 describe('World', () => {
 	const partyService = stubClass(PartyService);
@@ -67,6 +74,27 @@ describe('World', () => {
 			world.joinClientToWorld(client);
 
 			assert.calledWith(mapState, { type: 0, editableArea: undefined, flags: 0, defaultTile: 0, regionsX: 1, regionsY: 1 }, state);
+		});
+
+		it('sends terrain and landmarks only for the main map and excludes ponies', () => {
+			const minimap = stub(client, 'mapTest');
+			const rect = { x: 0, y: 0, w: 1, h: 1 };
+			map.regions[0].entities.push(
+				serverEntity(41, 2, 1, 2, { minimap: { rect, color: 0x123456ff, order: 1 } }),
+				serverEntity(42, 3, 1, PONY_TYPE, { minimap: { rect, color: 0xffffffff, order: 1 } }));
+			world.joinClientToWorld(client);
+			assert.calledOnce(minimap);
+			const pixels = new Uint32Array(minimap.firstCall.args[2].buffer);
+			expect(pixels[map.width + 2]).equal(0x123456ff);
+			expect(pixels[map.width + 3]).equal(getTileColor(TileType.None, world.season));
+
+			world.actualSwitchToMap(client, createServerMap('house', MapType.House, 1, 1), 3, 3);
+			assert.calledOnce(minimap);
+			world.setTile(map, 2, 2, TileType.Water);
+			world.actualSwitchToMap(client, map, 2, 3);
+			assert.calledTwice(minimap);
+			const updated = new Uint32Array(minimap.secondCall.args[2].buffer);
+			expect(updated[map.width * 2 + 2]).equal(getTileColor(TileType.Water, world.season));
 		});
 
 		it('adds client to clients list', () => {
@@ -142,6 +170,183 @@ describe('World', () => {
 	});
 
 	describe('update()', () => {
+		function spawn(...players: IClient[]) {
+			map = world.maps[0] = createServerMap('', 0, 12, 12);
+			for (const player of players) {
+				player.map = map;
+				Object.assign(player.camera, { w: 640, h: 360 });
+				Object.assign(player.pony, { x: 53, y: 25, flags: EntityFlags.Movable });
+				world.clients.push(player);
+				world.addEntity(player.pony, map);
+			}
+			world.update(16, 2000);
+		}
+
+		function preparePlayerTeleport() {
+			const peer = mockClient({ accountName: 'Birch Grove', isConnected: true });
+			client.accountName = 'Host';
+			client.isConnected = true;
+			client.isMod = true;
+			spawn(client, peer);
+			const island = createServerMap('island', MapType.Island, 2, 2, TileType.Grass, MapUsage.Party);
+			island.instance = client.accountId;
+			island.flags = MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls;
+			world.maps.push(island);
+			world.actualSwitchToMap(client, island, 5, 5);
+			client.loading = false;
+			const messages: string[] = [];
+			client.update = (_unsubscribes, _subscribes, _updates, _regions, says) => messages.push(...says.map(s => s[1]));
+			const run = createRunCommand({ world } as CommandContext, createCommands(world));
+			const tp = (args: string) => run(client, 'tp', args, ChatType.Say, undefined, {});
+			return { peer, island, messages, tp };
+		}
+
+		it('summons a player into the host’s island without granting edit access', () => {
+			const { peer, island, messages, tp } = preparePlayerTeleport();
+			const mapState = stub(peer, 'mapState');
+			expect(tp('here Birch Grove')).true;
+			expect(peer.map).equal(map);
+			expect(peer.isSwitchingMap).true;
+			expect(client.saysQueue).empty;
+
+			world.update(16, 2016);
+			expect(peer.map).equal(island);
+			expect(peer.pony).include({ x: client.pony.x, y: client.pony.y });
+			expect(peer.pony.region).equal(client.pony.region);
+			expect(ownsMapInstance(island, peer)).false;
+			expect(mapState.firstCall.args[0].flags).equal(MapFlags.None);
+			expect(messages).include('Birch Grove has been teleported to you');
+		});
+
+		it('cancels a queued summon when the host loses command access', () => {
+			const { peer, messages, tp } = preparePlayerTeleport();
+			expect(tp('here Birch Grove')).true;
+			client.playerView = true;
+			world.update(16, 2016);
+
+			expect(peer.map).equal(map);
+			expect(peer.isSwitchingMap).false;
+			expect(peer.pony).include({ x: 53, y: 25 });
+			expect(messages).eql(['Teleport cancelled. The player or destination changed.']);
+		});
+
+		it('moves the caller to a player on another public map', () => {
+			const { peer, messages, tp } = preparePlayerTeleport();
+			expect(tp('to Birch Grove')).true;
+			world.update(16, 2016);
+
+			expect(client.map).equal(map);
+			expect(client.pony).include({ x: peer.pony.x, y: peer.pony.y });
+			expect(messages).include('Teleported to Birch Grove');
+		});
+
+		it('does not let /tp to admit the caller into another player’s private island', () => {
+			const { peer, island, tp } = preparePlayerTeleport();
+			const foreign = createServerMap('island', MapType.Island, 2, 2, TileType.Grass, MapUsage.Party);
+			foreign.instance = peer.accountId;
+			world.maps.push(foreign);
+			world.actualSwitchToMap(peer, foreign, 6, 6);
+			peer.loading = false;
+
+			expect(tp('to Birch Grove')).true;
+			expect(client.map).equal(island);
+			expect(world.mapSwitchQueue).empty;
+			expect(client.saysQueue.map(s => s[1])).eql(['You cannot teleport into that private map.']);
+		});
+
+		it('sends the region switch before dropping a distant subscription with a stationary camera', () => {
+			const peer = mockClient();
+			spawn(client, peer);
+			const origin = getRegionGlobal(map, 53, 25);
+			const harbor = getRegionGlobal(map, 6, 73);
+			const removed: number[] = [];
+			const packets: Uint8Array[] = [];
+			client.update = (unsubscribes, _subscribes, _adds, regions) => {
+				removed.push(...unsubscribes);
+				packets.push(...regions);
+			};
+
+			teleportTo(client, 6, 73);
+			world.update(16, 2016);
+			const { x, y } = client.camera;
+			expect(origin.clients).contain(client);
+			expect(client.regions).contain(harbor);
+			expect(packets.map(decodeUpdate).some(r => r.x === 6 && r.y === 3 &&
+				r.updates.some(u => u.id === client.pony.id && u.switchRegion))).true;
+
+			removed.length = packets.length = 0;
+			world.update(16, 2032);
+			expect(client.camera).include({ x, y });
+			expect(client.regions).not.contain(origin);
+			expect(origin.clients).not.contain(client);
+			expect(origin.clients).contain(peer);
+			expect(harbor.clients).contain(client);
+			expect(harbor.entities).contain(client.pony);
+
+			const nearby: Uint8Array[] = [];
+			peer.update = (_unsubscribes, _subscribes, _adds, regions) => nearby.push(...regions);
+			teleportTo(peer, 54, 25);
+			world.setTile(map, 53, 25, TileType.Water);
+			world.update(16, 2048);
+			expect(removed).eql([6, 3]);
+			expect(packets).empty;
+			expect(nearby.map(decodeUpdate).some(r => r.tiles.length && r.updates.some(u => u.id === peer.pony.id))).true;
+		});
+
+		it('keeps nearby regions subscribed across a normal crossing and a short teleport', () => {
+			spawn(client);
+			const origin = client.pony.region;
+			client.pony.x = 57.5;
+			world.update(16, 2016);
+			const next = getRegionGlobal(map, 57, 25);
+			expect(client.pony.region).equal(next);
+			expect(client.regions).contain(origin);
+			teleportTo(client, 53, 25);
+			world.update(16, 2032);
+			world.update(16, 2048);
+			expect(client.pony.region).equal(origin);
+			expect(client.regions).contain(next);
+			expect(next.clients).contain(client);
+		});
+
+		it('clears deferred subscriptions when changing maps or leaving during travel', () => {
+			spawn(client);
+			teleportTo(client, 6, 73);
+			world.update(16, 2016);
+			const house = createServerMap('house', MapType.House, 1, 1);
+			world.maps.push(house);
+			world.switchToMap(client, house, 3, 3);
+			world.update(16, 2032);
+			world.update(16, 2048);
+			expect(client.regions).eql(house.regions);
+			expect(map.regions.some(r => r.clients.includes(client))).false;
+			world.switchToMap(client, map, 53, 25);
+			world.leaveClient(client);
+			world.update(16, 2064);
+			expect(client.regions).empty;
+			expect(house.regions[0].clients).empty;
+			expect(map.regions.some(r => r.clients.includes(client))).false;
+		});
+
+		it('rechecks party membership and avoids occupied tiles when travel completes', () => {
+			client.party = { id: 'old-group', leader: mockClient() } as any;
+			const old = findOrCreateMapForClient(world, 'island', client);
+			world.switchToMap(client, old, 34, 22);
+			client.party = { id: 'new-group', leader: mockClient() } as any;
+			const destination = findOrCreateMapForClient(world, 'island', client);
+			client.pony.x = 34;
+			client.pony.y = 22;
+			const region = getRegionGlobal(destination, client.pony.x, client.pony.y);
+			region.collider.fill(3);
+			expect(isStaticCollision(client.pony, destination)).true;
+			world.update(16, 2000);
+			expect(client.map).equal(destination);
+			expect(client.isSwitchingMap).false;
+			expect(isStaticCollision(client.pony, destination)).false;
+			expect(client.safeX).equal(client.pony.x);
+			expect(client.safeY).equal(client.pony.y);
+		});
+
 		it('updates entities positions', () => {
 			const e = serverEntity(1, 1, 1, 0);
 			e.flags |= EntityFlags.Movable;

@@ -24,10 +24,17 @@ These rules apply throughout the repository. This custom server derives from Pon
 | `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
 | `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
 
+Use [shared interfaces](src/ts/common/interfaces.ts) for gameplay and the wire format. Extend them in [client interfaces](src/ts/client/interfaces.ts) for local state. Keep sprites, palettes and batches in [graphics interfaces](src/ts/graphics/interfaces.ts). Read DOM events in the browser. Keep queue and cleanup limits in [server constants](src/ts/server/constants.ts).
+
+Keep admin responses in [shared types](src/ts/common/adminInterfaces.ts). Put process APIs and caches in [server types](src/ts/server/adminInterfaces.ts). Project only the fields a subscriber needs in [AdminService](src/ts/server/services/adminService.ts). Verify updates and disposal with the [admin tests](src/ts/tests/server/adminFilters.spec.ts).
+
+Browser and server modules may import shared TypeScript. Keep browser callbacks and server handlers on their own side. Shared code must run without either application. After generating sources, run `npm run check-architecture`. After a full build, add `-- --compiled` to compare actual Node resolution in `src/scripts/` with TypeScript emission. Use `node tools/check-architecture.cjs --compiled --map` to inspect resolved imports, entry points and cycle paths. Use direct imports or literal loaders. Shared code cannot rely on DOM or Node globals. See the [architecture plan](plans/client-server.md#arch01-enforce-module-boundaries).
+
 ## Gameplay and compatibility
 
 - Validate client requests on the server. Check identity, permissions, current map, target, range and limits where applicable. Recheck state before completing delayed actions such as trades or invitations.
-- When a network message changes, update the sender, receiver, shared definitions, encoders, decoders and affected mocks together. Preserve numeric IDs, enum values and bit layouts used on the wire or in saves.
+- Keep socket metadata in the shared [request](src/ts/common/serverContracts.ts) and [callback](src/ts/common/clientContracts.ts) contracts. Preserve method order, numeric IDs, enum values and bit layouts on the wire and in saves. Update both handlers, codecs and affected mocks together. Check the [packet fixtures](src/ts/tests/server/protocolCompatibility.spec.ts) and [recipient visibility](src/ts/tests/common/encoders/updateEncoder.spec.ts).
+- For [session and version checks](plans/client-server.md#session-and-version-checks), exercise Play, admin, reconnect and the workload driver together.
 - For character, collection or map format changes, test an older record and a new save/load round trip. Provide a migration or compatible reader when the layout changes. Preserve the original record if decoding fails.
 - Check keyboard, mouse and touch paths affected by UI changes. Respect focus in chat, text fields and modals. Release subscriptions, listeners and timers when their owner closes or disconnects.
 - Keep work per frame and server tick bounded. Reuse region queries and existing update paths. Verify performance claims with comparable measurements.
@@ -36,6 +43,8 @@ These rules apply throughout the repository. This custom server derives from Pon
 
 - Follow the [setup instructions](README.md#prerequisites) for Node.js 24, MongoDB and Git LFS. Use `npm ci` for a fresh install. See [package.json](package.json) and [gulpfile.js](gulpfile.js) for build commands.
 - Edit sprite sources in `assets-source/`. Use `npm run build-sprites` for the initial build or changed sprites. Use `npm run build` for a regular build. Follow [LICENSE_ART.txt](LICENSE_ART.txt) and [LICENSE_MUSIC.txt](LICENSE_MUSIC.txt) when adding assets.
+- Append new types to the [shared catalog](src/ts/common/entities.ts) to preserve wire and save IDs. Bind graphics by the same key in [client views](src/ts/client/entityViews.ts). Run the [view checks](src/ts/tests/client/entityViews.spec.ts) after changing a key or sprite anchor.
+- Keep the [gameplay metadata](src/ts/tools/game-data.ts) and `terrain.bin` in sync with the sprite sources. Run `npm run build-sprites` after changing the extractor or its inputs. Run `node --test tools/*.test.cjs` for local manager and architecture checks.
 - Change sources or generators for `build/`, `build-copy/`, `src/scripts/` and generated TypeScript. Preserve the tracked exception `src/ts/generated/gamepad-template.ts`.
 - Keep credentials, local `config.json`, logs and player data private. Put shareable defaults in `config-template.json`. Use disposable accounts and isolated test data for persistence checks.
 
@@ -45,6 +54,14 @@ These rules apply throughout the repository. This custom server derives from Pon
 - Treat `pony.town.changelog`, when available, as an upstream release reference. Add only confirmed missing behavior to `plans/tasks/`. Cite the relevant release and local code. For partial implementations, describe the remaining gap.
 - Record suspected defects in `plans/audits/` with reproduction steps and evidence. Open a fix task once the defect reproduces in this fork. Distinguish outdated test expectations from player-visible failures.
 - Update affected setup or usage instructions. Gulp reads [CHANGELOG.md](CHANGELOG.md) for players and [DEVCHANGELOG.md](DEVCHANGELOG.md) for developers. Follow the existing release format when adding entries.
+
+## Tools and Skills Usage
+
+- **BrowserMCP.** Use it to inspect the running game and reproduce browser-side bugs. Visually verify player-facing changes through the normal game UI, including UI/UX, rendering, animations, player interactions and other browser-side behavior. Check console errors and runtime state when available. A successful build or static analysis alone cannot establish correct browser-side behavior.
+- **Ponytail skills.** Select and use the applicable skill for codebase exploration, implementation, debugging, refactoring, architecture analysis, code reviews or technical audits.
+- **Universal Modder.** Use it selectively for game mechanics, legacy game code, asset integration, rendering or engine-level modifications when its capabilities fit. Ordinary web and backend work does not require it.
+- Select tools and skills based on the task. Read the corresponding `SKILL.md` before using a skill, and combine applicable skills with BrowserMCP when implementation requires runtime or visual verification.
+- Claim runtime verification only when you performed it. Report unavailable tools and any verification limitations.
 
 ## Verification
 
@@ -56,5 +73,5 @@ These rules apply throughout the repository. This custom server derives from Pon
   node node_modules/mocha/bin/mocha -r ts-node/register src/ts/tests/server/serverActions.spec.ts --exit
   ```
 
-- Check player-facing changes through the normal game UI. For shared state, verify what a second client sees. For documentation-only changes, check paths, links and formatting.
+- For shared state, verify what a second client sees. For documentation-only changes, check paths, links and formatting.
 - Review the final diff and run `git diff --check`. Report what changed, which checks ran, any failures and what still needs runtime verification.

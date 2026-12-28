@@ -1,5 +1,5 @@
 import { repeat } from 'lodash';
-import { isForbiddenMessage, createIsSuspiciousMessage } from '../common/security';
+import { Suspicious, isForbiddenMessage, createIsSuspiciousMessage } from './security';
 import {
 	ChatType, MessageType, Action, LeaveReason, isPublicChat, isPartyChat, isPublicMessage, isPartyMessage,
 	toMessageType, isWhisper, isWhisperTo, isTypingIndicatorMessage
@@ -7,12 +7,13 @@ import {
 import { trimRepeatedLetters, urlRegexTexts, ipRegexText, urlExceptionRegex } from '../common/filterUtils';
 import { parseExpression } from '../common/expressionUtils';
 import { filterBadWords } from '../common/swears';
-import { cleanMessage } from '../client/clientUtils';
+import { cleanMessage } from '../common/text';
 import { parseCommand, getChatPrefix, RunCommand } from './commands';
 import { IClient, OnSuspiciousMessage, ServerEntity, OnMessageSettings } from './serverInterfaces';
 import { World } from './world';
-import { setEntityExpression, isHiddenBy, isMutedOrShadowed, isIgnored, execAction } from './playerUtils';
-import { Suspicious, GameServerSettings } from '../common/adminInterfaces';
+import { setEntityExpression, isMutedOrShadowed, execAction } from './playerUtils';
+import { isHiddenBy, isIgnored } from './playerVisibility';
+import { GameServerSettings } from '../common/adminInterfaces';
 import { isFriend } from './services/friends';
 import { invalidEnumReturn } from '../common/utils';
 import { isWorldPointWithPaddingVisible } from '../common/camera';
@@ -96,6 +97,7 @@ export const createSay =
 	) =>
 		(client: IClient, text: string, chatType: ChatType, target: IClient | undefined, settings: GameServerSettings) => {
 			text = cleanMessage(text);
+			if (chatType === ChatType.Dismiss && text !== '.') return;
 
 			const { command, args, type } = parseCommand(text, chatType);
 			const whisper = type === ChatType.Whisper;
@@ -113,6 +115,7 @@ export const createSay =
 
 			const forbidden = command == null && isPublicChat(type) && isForbiddenMessage(args);
 
+			if (command && command.toLowerCase() === 'joinparty') text = '/joinparty';
 			log(client, text, type, forbidden, target);
 
 			const suspicious = isSuspiciousMessage(args, settings);

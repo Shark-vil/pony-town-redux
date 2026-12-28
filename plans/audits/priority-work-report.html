@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pony Town Redux · Verification report</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      background: #111521;
+      color: #e9edf6;
+      font: 16px/1.6 system-ui, sans-serif;
+    }
+    body { margin: 0 auto; max-width: 64rem; padding: 2rem clamp(1rem, 5vw, 3rem) 4rem; }
+    header { border-bottom: 1px solid #434b62; padding-bottom: 1rem; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: .4rem 0; }
+    h2 { line-height: 1.25; margin: 0 0 .6rem; }
+    section { background: #1a2030; border: 1px solid #364057; border-radius: .65rem; margin-top: 1.2rem; padding: clamp(1rem, 3vw, 1.5rem); }
+    a { color: #abc9ff; text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid #abc9ff; outline-offset: 3px; }
+    .meta { color: #b5bfd5; margin-bottom: 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid #3e4961; text-align: left; padding: .55rem .7rem; }
+    thead { color: #d0dfff; background: #242e44; }
+    code { color: #ccdcff; }
+    ul { padding-left: 1.35rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pony Town Redux verification report</h1>
+    <p class="meta"><time datetime="2026-12-28">28 December 2026</time> · <code>dev</code> · A01, A05, PERF01, PERF02, C02</p>
+    <p><a href="../README.md">Development plan</a></p>
+  </header>
+
+  <main>
+    <section id="saves">
+      <h2>A01 · Character saves</h2>
+      <p>Chrome reopened a v2 character, an early v6 character and a newly created v7 character after a game-process restart. The editor retained the selected details and colors. The saved appearance bytes matched across the restart. Saving a duplicate of the v2 character created a separate v7 record and preserved the v2 source.</p>
+      <p>The reported loss was not reproduced for these records. The flower-crown case was outside the run because a matching accessory could not be identified.</p>
+      <p><a href="A01-character-saves.md#result-on-b342f26">A01 evidence</a> · <code>f68cf3c</code></p>
+    </section>
+
+    <section id="personal">
+      <h2>A05 · Personal chat</h2>
+      <p>Before the fix, one public message from a friend produced one Local line and two Personal lines. After removing the duplicate insertion, both tabs showed one line. A message received while the log was closed appeared once after reopening. A third account's public message appeared in Local and stayed out of Personal.</p>
+      <p><a href="../tasks/F03-personal-chat-duplicates.md#local-retest">F03 browser retest</a> · <code>61bca84</code></p>
+    </section>
+
+    <section id="performance">
+      <h2>PERF01 and PERF02 · Multiplayer baseline</h2>
+      <p>The opt-in recorder measures tick scheduling and callback time, sparse work, process resources and application packet counters. The local driver uses the normal join API and game socket. The separate flat-map simulation uses a fixed seed and moving entities.</p>
+      <div class="table-wrap" tabindex="0" aria-label="Timing results">
+        <table>
+          <thead>
+            <tr><th scope="col">Scenario</th><th scope="col">Clients</th><th scope="col">Callback p95 (ms)</th><th scope="col">Observed chat p95 (ms)</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Empty</th><td>0</td><td>0.388–0.522</td><td>—</td></tr>
+            <tr><th scope="row">Stationary clients</th><td>2</td><td>0.526–0.833</td><td>109.940–110.123</td></tr>
+            <tr><th scope="row">Moving near spawn</th><td>2</td><td>0.575–0.667</td><td>78.952–109.996</td></tr>
+            <tr><th scope="row">Moving at spawn and harbor</th><td>2</td><td>0.557–0.660</td><td>—</td></tr>
+            <tr><th scope="row">Disconnect and rejoin</th><td>2</td><td>0.554–0.796</td><td>110.245–110.514</td></tr>
+            <tr><th scope="row">Separate party islands</th><td>4</td><td>0.810–0.896</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Each range covers three short runs. No callback exceeded the 100 ms budget. The final island smoke check observed edits from both parties and eight completed transfers. No tile delta crossed between the parties. The sample describes local behavior at the measured loads. Server capacity and long-running memory recovery remain outside this baseline.</p>
+      <p><a href="PERF01-PERF02-baseline.md">Measurements and controls</a> · <a href="../client-server.md#run-the-local-baseline">Reproduction commands</a> · <code>8644217</code></p>
+    </section>
+
+    <section id="whispers">
+      <h2>C02 · Whisper conversations</h2>
+      <p>Whisper displays one tab per peer, with its own history and unread count. Selecting a conversation sets the reply target. The client separates two ponies with the same display name by ID and follows a friend's updated ID through the friend list.</p>
+      <p>Incoming whispers previously reached the browser and took the dismiss path because both used the same message value. The client now treats the dot payload as the dismiss marker. The server checks that payload and the wire values stay compatible.</p>
+      <ul>
+        <li>Two ponies with the same name received their own replies. Reading one conversation left the other unread.</li>
+        <li>After a friend changed character, the old and new messages remained in the same conversation and the friend received the next reply.</li>
+        <li>Switching conversations and closing both with Enter preserved an unsent private draft. Only its original recipient received it.</li>
+        <li>At 390 CSS pixels, an emulated tap selected the correct conversation and the page fit the viewport.</li>
+      </ul>
+      <p><a href="../tasks/C02-whisper-tabs.md#local-verification">Implementation and acceptance</a> · <code>0ce4bd7</code></p>
+    </section>
+
+    <section id="checks">
+      <h2>Verification</h2>
+      <p>Independent review preceded each stage commit. BrowserMCP exercised the normal Chrome interface, with isolated Chrome sessions for the other players. The production build, TypeScript, lint and whitespace checks passed. The final compiled suite reported 3,102 passing tests, 25 pending and zero failures.</p>
+      <p>The narrow-layout check used Chrome's touch emulation. Physical touch devices and production load remain outside the verification.</p>
+    </section>
+  </main>
+</body>
+</html>

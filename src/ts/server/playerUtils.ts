@@ -3,18 +3,21 @@ import { createBinaryWriter, resetWriter } from 'ag-sockets';
 import { IClient, ServerEntity, Reporter, TokenData, ServerMap } from './serverInterfaces';
 import { IAccount, ICharacter, UpdateAccount, IOriginInfo, findFriendIds } from './db';
 import * as entities from '../common/entities';
-import { isShadowed, isMuted, supporterLevel } from '../common/adminUtils';
+import { supporterLevel } from '../common/adminUtils';
+import { isShadowed, isMuted } from './adminUtils';
 import { handlePromiseDefault } from './serverUtils';
 import {
 	removeItem, hasFlag, distance, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
 } from '../common/utils';
-import { CharacterState, ServerConfig, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
+import { CharacterState, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import {
-	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness,
-	isExpressionAction, EntityPlayerState, UpdateFlags, InteractAction, Rect, getAnimationFromEntityState
+	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags, isExpressionAction,
+	UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType
 } from '../common/interfaces';
 import { encodeExpression, EMPTY_EXPRESSION, decodeExpression } from '../common/encoders/expressionEncoder';
-import { EXPRESSION_TIMEOUT, DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { EXPRESSION_TIMEOUT } from './constants';
 import { World } from './world';
 import { centerCameraOn, createCamera } from '../common/camera';
 import { findEntitiesInBounds } from './serverMap';
@@ -28,24 +31,19 @@ import {
 	updateEntityOptions, canBoopEntity, findPlayersThetCanBeSitOn, updateEntityState, updateEntityExpression,
 	sendAction, pushUpdateEntityToClient, fixPosition, isHoldingGrapes
 } from './entityUtils';
-import { replaceEmojis } from '../client/emoji';
+import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, canStand, isPonyFlying, setPonyState, canSit,
-	canLie, getKissRect, getSneezeRect
+	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
 } from '../common/entityUtils';
+import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
-import { isOnlineFriend } from './services/friends';
+import { isIgnored, getPlayerState } from './playerVisibility';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
-import { MessageType } from '../common/interfaces';
 
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);
-}
-
-export function isIgnored(ignoring: IClient, target: IClient): boolean {
-	return target.ignores.has(ignoring.accountId);
 }
 
 export function kickClient(client: IClient, reason = 'kicked') {
@@ -791,35 +789,6 @@ export function isGift(type: number | undefined) {
 	return type !== undefined && includes(giftTypes, type);
 }
 
-export function isHiddenBy(a: IClient, b: IClient) {
-	return a.hides.has(b.accountId) || b.hides.has(a.accountId) ||
-		a.permaHides.has(b.accountId) || b.permaHides.has(a.accountId);
-}
-
-export function getPlayerState(client: IClient, entity: ServerEntity): EntityPlayerState {
-	let state = EntityPlayerState.None;
-
-	if (entity.client !== undefined) {
-		if (isIgnored(client, entity.client)) {
-			state |= EntityPlayerState.Ignored;
-		}
-
-		if (isHiddenBy(client, entity.client)) {
-			state |= EntityPlayerState.Hidden;
-		}
-
-		if (isOnlineFriend(client, entity.client)) {
-			state |= EntityPlayerState.Friend;
-		}
-
-		if (entity.client.afk) {
-			state |= EntityPlayerState.Afk;
-		}
-	}
-
-	return state;
-}
-
 export async function reloadFriends(client: IClient) {
 	const friends = await findFriendIds(client.accountId);
 	client.friends = new Set(friends);
@@ -888,10 +857,10 @@ export function execAction(client: IClient, action: Action, settings: GameServer
 			switchTool(client, true);
 			break;
 		case Action.SwitchToPlaceTool:
-			holdItem(client.pony, entities.hammer.type);
+			if (hasFlag(client.map.flags, MapFlags.EditableEntities)) holdItem(client.pony, entities.hammer.type);
 			break;
 		case Action.SwitchToTileTool:
-			holdItem(client.pony, entities.shovel.type);
+			if (hasFlag(client.map.flags, MapFlags.EditableTiles)) holdItem(client.pony, entities.shovel.type);
 			break;
 		default:
 			if (isExpressionAction(action)) {
@@ -904,6 +873,7 @@ export function execAction(client: IClient, action: Action, settings: GameServer
 }
 
 export function switchTool(client: IClient, reverse: boolean) {
+	if (!hasFlag(client.map.flags, MapFlags.EditableEntities)) return;
 	const hold = client.pony.options!.hold || 0;
 	const index = tools.findIndex(t => t.type === hold);
 	const unholdIndex = reverse ? 0 : tools.length - 1;
@@ -917,6 +887,11 @@ export function switchTool(client: IClient, reverse: boolean) {
 		const text = (client.isMobile && tool.textMobile) ? tool.textMobile : tool.text;
 		saySystem(client, text);
 	}
+}
+
+export function setPlayerSpeed(client: IClient, speedMultiplier: number) {
+	client.pony.speedMultiplier = client.speedMultiplier = speedMultiplier;
+	updateEntityOptions(client.pony, { speedMultiplier });
 }
 
 export function teleportTo(client: IClient, x: number, y: number) {

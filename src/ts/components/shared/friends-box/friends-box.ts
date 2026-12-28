@@ -3,7 +3,9 @@ import { Subscription } from 'rxjs';
 import { faCog, faUserFriends, faUserCog, faCircle, faUserCheck, faThumbtack, faPlug, faCircleUser, faNote, faSlash, faUserMinus, faBan, faCheck, faChevronDown, faChevronRight, faComment, faStar } from '../../../client/icons';
 import { Model, Friend } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
-import { PlayerAction, Action } from '../../../common/interfaces';
+import { playerStatuses } from '../../../client/status';
+import { canParty } from '../../../client/partyUtils';
+import { PartyPermission, PlayerAction, Action } from '../../../common/interfaces';
 import { removeItem } from '../../../common/utils';
 import { SettingsService } from '../../services/settingsService';
 import { getFriendsLimit } from '../../../common/accountUtils';
@@ -40,6 +42,7 @@ function addSupporterStarsToWords(text: string, levels: number[]): string {
 	styleUrls: ['friends-box.scss'],
 })
 export class FriendsBox implements OnInit, OnDestroy {
+	readonly statuses = playerStatuses;
 	readonly friendsIcon = faUserFriends;
 	readonly cogIcon = faCog;
 	readonly addToPartyIcon = faUserFriends;
@@ -248,7 +251,7 @@ export class FriendsBox implements OnInit, OnDestroy {
 
 	toggleHidden() {
 		this.settings.account.hidden = !this.settings.account.hidden;
-		this.settings.saveAccountSettings(this.settings.account);
+		this.settings.saveAccountSettings(this.settings.account, true);
 	}
 
 	toggle() {
@@ -259,18 +262,36 @@ export class FriendsBox implements OnInit, OnDestroy {
 		this.sendMessage.emit(friend);
 	}
 
-	inviteToParty(friend: Friend) {
-		this.game.send(server => server.playerAction(friend.entityId, PlayerAction.InviteToParty, undefined));
+	get canJoin() { return !this.game.party; }
+
+	joinParty(code: string) {
+		this.game.send(server => server.manageParty({ action: 'join', code }));
 	}
 
-	hasNote(_friend: Friend): boolean {
-		// TODO: check if friend has a note
-		return false;
+	member(friend: Friend) {
+		return this.game.party && this.game.party.members.find(m => m.id === friend.entityId);
 	}
 
-	isInParty(_friend: Friend): boolean {
-		// TODO: check if friend is in party
-		return false;
+	isInParty(friend: Friend) {
+		const member = this.member(friend);
+		return member && !member.pending;
+	}
+
+	canChangeParty(friend: Friend) {
+		const member = this.member(friend);
+		if (!member) return friend.online && (!this.game.party || canParty(this.game, PartyPermission.Invite));
+		return !member.leader && !member.self &&
+			canParty(this.game, member.pending ? PartyPermission.ManageInvite : PartyPermission.Remove);
+	}
+
+	changeParty(friend: Friend) {
+		if (!this.canChangeParty(friend)) return;
+		const action = this.member(friend) ? PlayerAction.RemoveFromParty : PlayerAction.InviteToParty;
+		this.game.send(server => server.playerAction(friend.entityId, action, undefined));
+	}
+
+	block(friend: Friend) {
+		this.game.send(server => server.actionParam(Action.BlockFriend, friend.accountId));
 	}
 
 	remove(friend: Friend) {
@@ -297,12 +318,12 @@ export class FriendsBox implements OnInit, OnDestroy {
 
 	setStatus(status: string) {
 		this.settings.account.hidden = status === 'invisible';
-		this.settings.saveAccountSettings(this.settings.account);
+		this.settings.saveAccountSettings(this.settings.account, true);
 	}
 
-	formatLastSeen(lastSeen?: Date): string | undefined {
-		if (!lastSeen) return undefined;
-		const diff = Date.now() - lastSeen.getTime();
+	formatLastSeen(lastSeen?: number): string | undefined {
+		if (lastSeen === undefined) return undefined;
+		const diff = Date.now() - lastSeen;
 		if (diff < 0) return 'now';
 		const seconds = Math.floor(diff / 1000);
 		if (seconds < 60) return seconds === 1 ? '1 sec ago' : `${seconds} sec ago`;

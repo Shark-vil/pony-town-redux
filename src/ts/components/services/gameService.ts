@@ -1,12 +1,15 @@
 import { Injectable, NgZone, ErrorHandler } from '@angular/core';
 import { merge } from 'lodash';
 import { createClientSocket, SocketService, ClientOptions, ClientErrorHandler } from 'ag-sockets/dist/browser';
-import { ServerInfo, IServerActions, GameStatus, AccountData, LeaveReason } from '../../common/interfaces';
-import { RequestError, findById, includes } from '../../common/utils';
-import { OFFLINE_ERROR, PROTECTION_ERROR, BROWSER_NOT_SUPPORTED_ERROR, VERSION_ERROR } from '../../common/errors';
+import { ServerInfo, GameStatus, AccountData, LeaveReason } from '../../common/interfaces';
+import { GameServer } from '../../common/serverContracts';
+import { findById, includes } from '../../common/utils';
+import { RequestError } from './httpUtils';
+import { OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, VERSION_ERROR } from '../../common/errors';
+import { BROWSER_NOT_SUPPORTED_ERROR } from '../../client/constants';
 import { startGameLoop, GameLoop } from '../../client/gameLoop';
 import { ClientActions } from '../../client/clientActions';
-import { socketOptions } from '../../client/data';
+import { socketOptions, version, SOCKET_CONNECT_TIMEOUT } from '../../client/data';
 import { PonyTownGame } from '../../client/game';
 import { Model } from './model';
 import { ErrorReporter } from './errorReporter';
@@ -14,13 +17,13 @@ import { meetsRequirement } from '../../common/accountUtils';
 import { isLanguage, isFocused, sortServersForRussian } from '../../client/clientUtils';
 import { StorageService } from './storageService';
 
-export interface ClientSocketService extends SocketService<ClientActions, IServerActions> { }
+export interface ClientSocketService extends SocketService<ClientActions, GameServer> { }
 
 function createSocket(
 	gameService: GameService, game: PonyTownGame, model: Model, zone: NgZone, options: ClientOptions,
 	token: string, errorHandler: ClientErrorHandler
 ): ClientSocketService {
-	const socket = createClientSocket<ClientActions, IServerActions>(options, token, errorHandler);
+	const socket = createClientSocket<ClientActions, GameServer>(options, token, errorHandler);
 	socket.client = new ClientActions(gameService, game, model, zone);
 
 	if (!socket.supportsBinary) {
@@ -40,12 +43,12 @@ export class GameService {
 	protectionError = false;
 	rateLimitError = false;
 	versionError = false;
-	version?: string;
 	server?: ServerInfo;
 	servers: ServerInfo[] = [];
 	error?: string;
 	leftMessage?: string;
 	private safelyLeft = false;
+	private finishConnection?: (error?: Error) => void;
 	private gameLoop?: GameLoop;
 	private disconnectedTimeout?: any;
 	private initialized = false;
@@ -88,85 +91,69 @@ export class GameService {
 	get wasPlaying() {
 		return this.storage.getBoolean('playing');
 	}
-	join(ponyId: string) {
+	async join(ponyId?: string) {
 		this.errorReporter.captureEvent({ name: 'Join' });
 		const server = this.server;
 
-		if (this.playing || this.joining || !server) {
-			return Promise.resolve();
+		if (this.playing || this.joining || this.versionError || !server) {
+			return;
 		}
 
 		if (typeof WebSocket === 'undefined' || typeof Float32Array === 'undefined') {
-			return Promise.reject(new Error(BROWSER_NOT_SUPPORTED_ERROR));
+			throw new Error(BROWSER_NOT_SUPPORTED_ERROR);
 		}
 
+		const options = { ...socketOptions(), path: server.path, host: server.host };
+		const target = { serverId: server.id, version, stamp: options.hash };
 		this.joining = true;
 		this.leftMessage = undefined;
 		this.safelyLeft = false;
 
-		return this.model.join(server.id, ponyId)
-			.then(({ token, alert }) => {
-				if (!this.joining) {
-					return false;
-				}
+		try {
+			if (ponyId === undefined) {
+				const pony = await this.model.savePony(this.model.pony, false, target);
+				if (this.safelyLeft) return;
+				ponyId = pony.id;
+			}
 
-				if (!token) {
-					this.model.accountAlert = alert;
-					this.joining = false;
-					return false;
-				}
+			const { token, alert } = await this.model.join(target, ponyId);
+			if (this.safelyLeft) return;
+			if (!token) {
+				this.model.accountAlert = alert;
+				this.joining = false;
+				this.errorReporter.captureEvent({ name: 'Not joined game' });
+				return;
+			}
 
-				return this.zone.runOutsideAngular(() => {
-					const options = { ...socketOptions(), path: server.path, host: server.host };
-					const errorHandler = this.errorReporter.createClientErrorHandler(options);
-					const socket = createSocket(this, this.game, this.model, this.zone, options, token, errorHandler);
+			await this.zone.runOutsideAngular(async () => {
+				const errorHandler = this.errorReporter.createClientErrorHandler(options);
+				const socket = createSocket(this, this.game, this.model, this.zone, options, token, errorHandler);
 
-					if (this.gameLoop) {
-						this.gameLoop.cancel();
-					}
+				if (this.gameLoop) this.gameLoop.cancel();
+				this.game.startup(socket, this.model.isMod);
+				this.gameLoop = startGameLoop(this.game, e => this.handleGameError(e));
 
-					this.game.startup(socket, this.model.isMod);
-					this.gameLoop = startGameLoop(this.game, e => this.handleGameError(e));
-
-					return this.gameLoop.started
-						.then(() => {
-							this.errorReporter.captureEvent({ name: 'gameLoop.started' });
-							const socketConnected = this.pollUntilConnected(socket);
-							socket.connect();
-							return socketConnected;
-						})
-						.then(() => {
-							this.errorReporter.captureEvent({ name: 'socketConnected' });
-							return true;
-						})
-						.catch(e => {
-							this.errorReporter.captureEvent({ name: 'socket.disconnect()', error: e.message });
-							socket.disconnect();
-							throw e;
-						});
-				});
-			})
-			.then(joined => {
-				this.errorReporter.captureEvent({ name: joined ? 'Joined game' : 'Not joined game' });
-			})
-			.catch((e: RequestError) => {
-				this.errorReporter.captureEvent({ name: 'Failed to join game', error: e.message });
-
-				// if (e.status && e.status > 500 && e.status < 500) {
-				// 	this.rateLimitError = true;
-				// 	setTimeout(() => this.rateLimitError = false, 5000);
-				// }
-
-				this.zone.run(() => this.left('join.catch'));
-				throw e;
+				await this.gameLoop.started;
+				this.errorReporter.captureEvent({ name: 'gameLoop.started' });
+				await this.connect(socket);
+				this.errorReporter.captureEvent({ name: 'socketConnected' });
 			});
+
+			this.errorReporter.captureEvent({ name: 'Joined game' });
+		} catch (e) {
+			this.errorReporter.captureEvent({ name: 'Failed to join game', error: e.message });
+			if (e.message === VERSION_ERROR) this.versionError = true;
+			if (!this.safelyLeft) this.left('join.catch');
+			throw e;
+		}
 	}
 	leave(reason: string) {
 		this.errorReporter.captureEvent({ name: 'Leave', reason });
-		this.game.leave();
+		if (!this.finishConnection) this.game.leave();
 		this.left('leave');
 	}
 	joined() {
+		if (this.finishConnection) this.finishConnection();
 		this.errorReporter.captureEvent({ name: 'Joined' });
 		this.storage.setBoolean('playing', true);
 		clearTimeout(this.disconnectedTimeout);
@@ -179,6 +166,7 @@ export class GameService {
 		this.errorReporter.captureEvent({ name: 'Left', from, reason });
 		this.storage.setBoolean('playing', false);
 		this.safelyLeft = true;
+		if (this.finishConnection) this.finishConnection(new Error('Cancelled joining'));
 
 		if (reason === LeaveReason.Swearing) {
 			this.leftMessage = 'Kicked for swearing or inappropriate language';
@@ -221,10 +209,19 @@ export class GameService {
 		clearTimeout(this.disconnectedTimeout);
 
 		if (!this.safelyLeft) {
-			this.disconnectedTimeout = setTimeout(() => this.left('disconnected.timeout'), 10000);
+			this.disconnectedTimeout = setTimeout(() => this.left('disconnected.timeout'), SOCKET_CONNECT_TIMEOUT);
+		}
+	}
+	invalidVersion() {
+		this.versionError = true;
+		if (this.finishConnection) {
+			this.finishConnection(new Error(VERSION_ERROR));
+		} else if (this.playing) {
+			this.left('invalidVersion');
 		}
 	}
 	private pollStatus() {
+		if (this.versionError || this.model.loadingError === 'invalid-version') return;
 		return this.getAndUpdateStatus(this.account)
 			.finally(() => {
 				setTimeout(() => this.pollStatus(), this.initialized ? 10000 : 500);
@@ -237,9 +234,9 @@ export class GameService {
 			return this.model.status(this.initialized)
 				.then(status => this.updateStatus(account, status))
 				.catch((e: RequestError) => {
-					DEVELOPMENT && console.error(e);
+					DEVELOPMENT && e.message !== VERSION_ERROR && console.error(e);
 					this.offline = e.message === OFFLINE_ERROR;
-					this.versionError = e.message === VERSION_ERROR;
+					if (e.message === VERSION_ERROR) this.versionError = true;
 					this.protectionError = e.message === PROTECTION_ERROR;
 				});
 		}
@@ -247,7 +244,7 @@ export class GameService {
 	private updateStatus(account: AccountData, status: GameStatus) {
 		this.initialized = true;
 		this.offline = false;
-		this.version = status.version;
+		if (status.version && status.version !== version) this.versionError = true;
 		this.update = status.update;
 
 		for (const server of status.servers) {
@@ -296,17 +293,22 @@ export class GameService {
 		this.errorHandler.handleError(error);
 		this.leave('handleGameError');
 	}
-	private pollUntilConnected(socket: ClientSocketService) {
+	private connect(socket: ClientSocketService) {
+		// A restarted server can reject the token before ag-sockets receives a version or a disconnect event.
 		return new Promise<void>((resolve, reject) => {
-			const interval = setInterval(() => {
-				if (socket.isConnected) {
-					clearInterval(interval);
-					this.zone.run(resolve);
-				} else if (!this.joining) {
-					clearInterval(interval);
-					this.zone.run(() => reject(new Error('Cancelled (poll)')));
-				}
-			}, 10);
+			const finish = (error?: Error) => {
+				clearTimeout(timeout);
+				this.finishConnection = undefined;
+				this.zone.run(() => error ? reject(error) : resolve());
+			};
+			const timeout = setTimeout(() => finish(new Error(CONNECTION_ERROR)), SOCKET_CONNECT_TIMEOUT);
+			this.finishConnection = finish;
+
+			try {
+				socket.connect();
+			} catch (e) {
+				finish(e);
+			}
 		});
 	}
 }

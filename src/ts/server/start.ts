@@ -1,14 +1,12 @@
-import { readFileSync } from 'fs';
+import { loadTerrain } from './terrain';
+import { performance } from 'perf_hooks';
 import * as ctrl from './controllers';
 import { World, goToMap } from './world';
 import { create } from './reporter';
 import { logger } from './logger';
 import { SERVER_FPS } from '../common/constants';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
-import { initializeTileHeightmaps } from '../client/tileUtils';
-import { normalSpriteSheet, normalSpriteWidth, normalSpriteHeight } from '../generated/sprites';
-import { pathTo } from './paths';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
@@ -17,21 +15,11 @@ import { createCaveMap } from './maps/caveMap';
 import { createCustomMap } from './maps/customMap';
 import { createSign } from './controllerUtils';
 import { signQuestion } from '../common/entities';
+import { createPerfRecording } from './perfRecording';
+import { getWorldPerfStats } from './worldPerfStats';
 
-export function start(world: World, server: ServerConfig) {
-	const data = readFileSync(pathTo('src', 'ts', 'generated', 'pony.bin'));
-	if (data.length !== normalSpriteWidth * normalSpriteHeight * 4) {
-		throw new Error('Invalid pony.bin size. Run npm run build-sprites to regenerate the sprite sheet.');
-	}
-
-	normalSpriteSheet.data = {
-		width: normalSpriteWidth,
-		height: normalSpriteHeight,
-		data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
-	};
-
-	initializeTileHeightmaps();
-
+export function start(world: World, server: ServerConfig, local: boolean) {
+	loadTerrain();
 	world.maps.push(createMainMap(world));
 	world.maps.push(createCaveMap(world));
 
@@ -82,7 +70,12 @@ export function start(world: World, server: ServerConfig) {
 		create(server).info(`Server started`);
 	}
 
+	const budgetMs = 1000 / SERVER_FPS;
+	const recording = createPerfRecording(local, budgetMs);
 	setInterval(() => {
+		const sampleStart = recording && recording.begin();
+		let sparseMs: number | undefined;
+		let failed = false;
 		timingReset();
 		timingStart('frame');
 
@@ -94,15 +87,21 @@ export function start(world: World, server: ServerConfig) {
 
 			if (frames >= SERVER_FPS) {
 				frames = 0;
+				const sparseStart = sampleStart === undefined ? undefined : performance.now();
 				world.sparseUpdate(now);
+				if (sparseStart !== undefined) sparseMs = performance.now() - sparseStart;
 			}
 		} catch (e) {
+			failed = true;
 			create(server).danger(e.message);
 			logger.error(e);
 		}
 
 		timingEnd();
-	}, 1000 / SERVER_FPS);
+		if (recording && sampleStart !== undefined) {
+			recording.end(sampleStart, failed ? undefined : getWorldPerfStats(), sparseMs);
+		}
+	}, budgetMs);
 
 	return world;
 }

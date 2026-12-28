@@ -1,0 +1,9 @@
+mode,event,elapsed_ms,raf,clears,draws
+Classic,start,0,0,0,0
+Classic,hidden,1846,301,602,1204
+Classic,visible,7876,301,602,1204
+Classic,resumed,9881,631,1262,2524
+Enhanced,start,0,0,0,0
+Enhanced,hidden,1846,301,602,1204
+Enhanced,visible,7879,301,602,1204
+Enhanced,resumed,9893,633,1266,2532

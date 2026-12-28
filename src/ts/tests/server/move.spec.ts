@@ -48,12 +48,23 @@ describe('move', () => {
 		});
 
 		it('does nothing if fixing position', () => {
-			client.loading = true;
+			client.fixingPosition = true;
 
 			move(client, 0, 1, 2, 3, 4, 5, {});
 
 			expect(client.pony.x).equal(0, 'x');
 			expect(client.pony.y).equal(0, 'y');
+		});
+
+		it('ignores a late movement packet while switching maps', () => {
+			const [a, b, c, d, e] = encodeMovement(8, 8, 2, EntityState.None, 123, camera);
+			client.isSwitchingMap = true;
+			const lastTime = client.lastTime;
+			move(client, 0, a, b, c, d, e, {});
+
+			expect(client.pony).include({ x: 0, y: 0 });
+			expect(client.lastTime).equal(lastTime);
+			assert.notCalled(isStaticCollision);
 		});
 
 		it('updates pony coordinates', () => {

@@ -1,10 +1,12 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
-import { PonyInfo, PonyState, Eye, Muzzle, Iris } from '../../../common/interfaces';
-import { toPalette, createDefaultPony } from '../../../common/ponyInfo';
+import { PonyInfo, Eye, Muzzle, Iris } from '../../../common/interfaces';
+import { PonyState } from '../../../client/interfaces';
+import { createDefaultPony } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
 import { createCanvas, disableImageSmoothing, saveCanvas } from '../../../client/canvasUtils';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
-import { RED } from '../../../common/colors';
+import { RED } from '../../../client/colors';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { createBodyAnimation } from '../../../client/ponyAnimations';
 import { drawPony } from '../../../client/ponyDraw';

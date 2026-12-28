@@ -1,20 +1,24 @@
 import { compact } from 'lodash';
 import { saveAs } from 'file-saver';
 import { Psd, writePsd, Layer } from 'ag-psd';
-import { SpriteSet, PonyInfoNumber, PaletteSpriteSet, NoDraw } from '../../common/interfaces';
+import { SpriteSet, PonyInfoNumber } from '../../common/interfaces';
+import { PaletteSpriteSet, NoDraw } from '../../client/interfaces';
 import { times, cloneDeep, setFlag, includes, toInt } from '../../common/utils';
-import { createDefaultPony, syncLockedPonyInfoNumber, toPaletteNumber, mockPaletteManager } from '../../common/ponyInfo';
+import { createDefaultPony, syncLockedPonyInfoNumber } from '../../common/ponyInfo';
+import { toPaletteNumber } from '../../client/ponyPalette';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 import { Sets } from '../../client/ponyUtils';
 import { defaultDrawPonyOptions, defaultPonyState } from '../../client/ponyHelpers';
 import { createCanvas, disableImageSmoothing } from '../../client/canvasUtils';
 import { ContextSpriteBatch } from '../../graphics/contextSpriteBatch';
-import { BLACK, BLUE, CYAN, WHITE, RED, GREEN, YELLOW, MAGENTA, TRANSPARENT } from '../../common/colors';
+import { BLACK, WHITE, TRANSPARENT } from '../../common/colors';
+import { BLUE, CYAN, RED, GREEN, YELLOW, MAGENTA } from '../../client/colors';
 import { colorToCSS } from '../../common/color';
 import { decompressPony, compressPonyString } from '../../common/compressPony';
 import { drawPony } from '../../client/ponyDraw';
 import * as sprites from '../../generated/sprites';
 import { drawPixelTextOnCanvas, fillRect } from '../../graphics/graphicsUtils';
-import { Sheet, SheetLayer, ignoreSet, DEFAULT_COLOR } from '../../common/sheets';
+import { Sheet, SheetLayer, ignoreSet, DEFAULT_COLOR } from '../../client/sheets';
 import { createHeadAnimation } from '../../client/ponyAnimations';
 
 const PONY_X = 30;

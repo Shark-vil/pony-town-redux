@@ -1,10 +1,11 @@
 import '../lib';
 import { expect } from 'chai';
-import {
-	syncLockedPonyInfo, syncLockedSpriteSet, syncLockedPonyInfoNumber, toPaletteSet, releasePalettes
-} from '../../common/ponyInfo';
-import { SpriteSet, PonyInfo, PaletteManager, ColorExtraSets, Palette } from '../../common/interfaces';
-import { RED, BLUE, YELLOW, ORANGE, TRANSPARENT } from '../../common/colors';
+import { syncLockedPonyInfo, syncLockedSpriteSet, syncLockedPonyInfoNumber } from '../../common/ponyInfo';
+import { toPaletteSet, releasePalettes } from '../../client/ponyPalette';
+import { SpriteSet, PonyInfo } from '../../common/interfaces';
+import { PaletteManager, ColorExtraSets, Palette } from '../../graphics/interfaces';
+import { TRANSPARENT } from '../../common/colors';
+import { RED, BLUE, YELLOW, ORANGE } from '../../client/colors';
 import { repeat, times, flatten } from '../../common/utils';
 
 type Set = SpriteSet<string>;

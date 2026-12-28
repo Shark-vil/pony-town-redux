@@ -7,8 +7,8 @@ import { updatePosition } from '../../common/collision';
 import { ServerRegion } from '../../server/serverInterfaces';
 import { PONY_TYPE, tileWidth, tileHeight } from '../../common/constants';
 import { generateRegionCollider } from '../../common/region';
-import { ponyColliders } from '../../common/mixins';
-import { updateTileIndices } from '../../client/tileUtils';
+import { ponyColliders } from '../../common/colliders';
+import { updateTileIndices } from '../../common/terrain';
 
 export function colliders(x: number, y: number, w: number, h: number, tall = true, exact = false): Collider[] {
 	return [{ x, y, w, h, tall, exact }];
@@ -61,6 +61,21 @@ describe('collision', () => {
 
 			expect(ent.x).equal(2);
 			expect(ent.y).equal(1);
+		});
+
+		it('clips movement against a neighbouring region collider before crossing the seam', () => {
+			setupCollider(map, 8, 8);
+			ent.x = 7;
+			ent.y = 8;
+			ent.vx = 1;
+			ent.flags |= EntityFlags.CanCollide;
+			ent.colliders = ponyColliders;
+			updateColliders(map);
+
+			updatePosition(ent, 1, map);
+
+			expect(ent.x).equal(7.124969482421875);
+			expect(ent.y).equal(8);
 		});
 
 		it('clips move if colliding', () => {

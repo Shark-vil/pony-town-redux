@@ -1,7 +1,7 @@
 import {
 	Component, Input, AfterViewInit, OnChanges, ElementRef, ChangeDetectionStrategy, ViewChild, NgZone
 } from '@angular/core';
-import { PalettePonyInfo } from '../../../common/interfaces';
+import { PalettePonyInfo } from '../../../client/interfaces';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
 import { createCanvas, disableImageSmoothing, getPixelRatio, resizeCanvasWithRatio } from '../../../client/canvasUtils';
 import { defaultDrawPonyOptions, defaultPonyState } from '../../../client/ponyHelpers';
@@ -36,6 +36,7 @@ const state = defaultPonyState();
 export class PortraitBox implements AfterViewInit, OnChanges {
 	@Input() noBorder = false;
 	@Input() flip = false;
+	@Input() toy = 0;
 	@Input() size = 'large';
 	@Input() pony: PalettePonyInfo | undefined = undefined;
 	@ViewChild('canvas', { static: true }) canvas!: ElementRef;
@@ -72,6 +73,7 @@ export class PortraitBox implements AfterViewInit, OnChanges {
 				const scale = scales[this.size] * getPixelRatio();
 				this.batch = this.batch || new ContextSpriteBatch(createCanvas(BUFFER_SIZE, BUFFER_SIZE));
 				options.flipped = !this.flip;
+				options.toy = this.toy;
 
 				this.batch.start(paletteSpriteSheet, 0);
 				drawPony(this.batch, this.pony, state, 25, 54, options);

@@ -4,9 +4,7 @@
 
 ## Current behavior
 
-The catalog lists red, blue and green cushions as distinct types. Player actions offer placement and removal without an in-place color change.
-
-[entities.ts#L2342](../../src/ts/common/entities.ts#L2342) · [interfaces.ts#L1150](../../src/ts/common/interfaces.ts#L1150) · [serverActions.ts#L339](../../src/ts/server/serverActions.ts#L339)
+Choose Color objects in the [building panel](../../src/ts/components/shared/build-box/build-box.pug). Each click cycles the [variants](../../src/ts/common/entities.ts) of a cushion, cushioned seat, armchair, sofa, bed, crate or lockbox. For a custom fabric the brush cycles the 162 swatches. A small crate with a fixed season or vertical orientation keeps its finish because the other crate cannot represent those settings. The [server](../../src/ts/server/serverActions.ts) checks the source, position and group. See the [shared cushion test](../audits/D04-local-verification.md#shared-editing) and [storage checks](../audits/A11-island-gaps.md#local-verification).
 
 ## Acceptance checks
 

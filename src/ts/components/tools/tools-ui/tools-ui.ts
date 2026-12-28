@@ -1,25 +1,29 @@
 import { Component, OnInit, NgZone, TemplateRef, OnDestroy } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { random } from 'lodash';
-import { OFFLINE_PONY, CM_SIZE, SUPPORTER_PONY, DEFAULT_CHATLOG_OPACITY } from '../../../common/constants';
-import { toPalette, mockPaletteManager, getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { OFFLINE_PONY, CM_SIZE } from '../../../common/constants';
+import { SUPPORTER_PONY, DEFAULT_CHATLOG_OPACITY } from '../../../client/constants';
+import { getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import * as sprites from '../../../generated/sprites';
 import { PonyTownGame, redrawActionButtons } from '../../../client/game';
 import { fromNow, setFlag, times } from '../../../common/utils';
 import { ChatLog } from '../../shared/chat-log/chat-log';
 import { randomString } from '../../../common/stringUtils';
-import { MessageType, Entity, EntityPlayerState } from '../../../common/interfaces';
+import { MessageType, EntityPlayerState } from '../../../common/interfaces';
+import { Entity } from '../../../client/interfaces';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { SettingsService } from '../../services/settingsService';
 import { faHome, faStar, faLock, faHeart } from '../../../client/icons';
 import { decompressPonyString } from '../../../common/compressPony';
-import { getAllTags } from '../../../common/tags';
+import { getAllTags } from '../../../client/tags';
 import { Model, Friend } from '../../services/model';
 import { isPartyLeader } from '../../../client/partyUtils';
-import { createPony, getPaletteInfo } from '../../../common/pony';
+import { createPony, getPaletteInfo } from '../../../client/pony';
 import { serializeActions, deserializeActions } from '../../../client/buttonActions';
 import { initializeToys } from '../../../client/ponyDraw';
-import { ACTION_EXPRESSION_BG, updateActionColor } from '../../../common/colors';
+import { ACTION_EXPRESSION_BG, updateActionColor } from '../../../client/colors';
 import { parseColor, colorToCSS, colorNames } from '../../../common/color';
 import { isHidden, isIgnored, isFriend } from '../../../common/entityUtils';
 import { initFeatureFlags } from '../../../client/clientUtils';
@@ -293,7 +297,7 @@ export class ToolsUI implements OnInit, OnDestroy {
 			online,
 			ponyInfo: getPaletteInfo(pony),
 			actualName: displayName,
-			lastSeen,
+			lastSeenAt: lastSeen && lastSeen.getTime(),
 		};
 	}
 }

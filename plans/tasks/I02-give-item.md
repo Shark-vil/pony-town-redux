@@ -6,9 +6,10 @@
 
 The player menu offers social actions. Existing item interactions give objects from the environment, with no player-to-player handoff.
 
-[pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55) · [interfaces.ts#L856](../../src/ts/common/interfaces.ts#L856) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351)
+[pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55) · [PlayerAction](../../src/ts/common/interfaces.ts) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351)
 
 ## Acceptance checks
 
+- In Player options, show Give item with an explanation when unavailable, as in [A13](../audits/A13-social-references.md) at 07:12:32.
 - Offer an eligible held item to a nearby player with empty hands. On acceptance transfer it once and show the result to both players.
 - Decline, walk away, disconnect or change the offered item before accepting. Retain both players’ items on failure and respect locks and interaction restrictions.

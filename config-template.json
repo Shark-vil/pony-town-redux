@@ -1,6 +1,7 @@
 {
 	"title": "Your Town",
 	"discordLink": "<LINK_TO_DISCORD_INVITE>",
+	"telegramLink": "",
 	"twitterLink": "<LINK_TO_TWITTER>",
 	"contactEmail": "your_contact_email@example.com",
 	"contactDiscord": "your_contact_discord#0000",
@@ -14,6 +15,8 @@
 	"token": "<some_other_random_string_here>",
 	"db": "mongodb://<username>:<password>@localhost:27017/<database_name>",
 	"passwordAuth": false,
+	"passwordCaptcha": false,
+	"firstAccountOwner": true,
 	"oauth": {
 		"google": {
 			"clientID": "<CLIENT_ID_HERE>",
@@ -23,7 +26,6 @@
 	"assetsPath": "assets-source",
 	"season": "spring",
 	"holiday": "none",
-    "displayVersion": "## Season 1 — Path 5 | Exp. Stable",
 	"servers": [
 		{
 			"id": "test",
@@ -35,7 +37,8 @@
 			"holiday": "none",
 			"desc": "Testing server",
 			"flags": {
-				"test": true
+				"test": true,
+				"localDebug": false
 			}
 		}
 	]

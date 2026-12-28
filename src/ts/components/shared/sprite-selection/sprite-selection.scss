@@ -3,8 +3,8 @@
 :host {
 	display: block;
 	overflow: hidden;
-	background: $dark-bg;
-	border: solid 1px $border-color;
+	background: var(--ui-surface, #{$dark-bg});
+	border: solid 1px var(--ui-divider, #{$border-color});
 	border-radius: $border-radius-base;
 
 	&:focus {
@@ -23,8 +23,8 @@
 .selection-item {
 	width: 52px;
 	height: 52px;
-	border-right: solid 1px $border-color;
-	border-bottom: solid 1px $border-color;
+	border-right: solid 1px var(--ui-divider, #{$border-color});
+	border-bottom: solid 1px var(--ui-divider, #{$border-color});
 	margin: 0;
 	overflow: hidden;
 
@@ -34,12 +34,12 @@
 	}
 
 	&:hover {
-		background: lighten($input-bg, 10%);
+		background: var(--ui-hover, #{lighten($input-bg, 10%)});
 		text-decoration: none;
 	}
 
 	&.active {
-		background: #ccc;
+		background: var(--ui-selected, #ccc);
 	}
 
 	&.disabled {

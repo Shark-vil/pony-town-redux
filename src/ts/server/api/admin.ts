@@ -1,9 +1,10 @@
 import * as fs from 'fs';
 import * as moment from 'moment';
 import {
-	AdminState, eventFields, BaseValues, UpdateOrigin, UserCountStats, AccountDetails, SupporterInvite,
-	InternalGameServerState, InternalLoginServerState, OtherStats, Settings, GameServerSettings
+	AdminState, BaseValues, UpdateOrigin, UserCountStats, AccountDetails, SupporterInvite, OtherStats, Settings,
+	GameServerSettings
 } from '../../common/adminInterfaces';
+import { eventFields, InternalGameServerState, InternalLoginServerState } from '../adminInterfaces';
 import { execAsync } from '../serverUtils';
 import {
 	IAccount, Account, Origin, Event, iterate, ISession, Session, SupporterInvite as DBSupporterInvite,

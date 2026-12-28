@@ -3,7 +3,7 @@ import { fromPairs } from 'lodash';
 import { faHome } from '../../../client/icons';
 import { ponyStates, } from '../../../client/ponyStates';
 import { AgDragEvent } from '../../shared/directives/agDrag';
-import { AnimatorState } from '../../../common/animator';
+import { AnimatorState } from '../../../client/animator';
 import { distance, flatten } from '../../../common/utils';
 
 function getPos(key: string, type: 'x' | 'y', defaultValue = 100) {

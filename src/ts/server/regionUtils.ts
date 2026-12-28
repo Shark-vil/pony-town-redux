@@ -4,12 +4,13 @@ import { ServerEntity, IClient, ServerRegion, ServerMap } from './serverInterfac
 import {
 	tickTilesRestoration, resetRegionUpdates, pushRemoveEntityToRegion, removeEntityFromRegion, addEntityToRegion
 } from './serverRegion';
-import { updateEntity, isEntityShadowed, isOverflowError, pushAddEntityToClient } from './entityUtils';
-import { writeRegion, writeUpdate } from '../common/encoders/updateEncoder';
+import { updateEntity, isOverflowError, pushAddEntityToClient } from './entityUtils';
+import { isEntityShadowed } from './playerVisibility';
+import { writeRegion, writeUpdate } from './updates';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { isRectVisible } from '../common/camera';
 import { timingStart, timingEnd } from './timing';
-import { getRegion } from '../common/worldMap';
+import { getRegion } from '../common/region';
 import { logger } from './logger';
 import { EntityFlags } from '../common/interfaces';
 import { REGION_SIZE } from '../common/constants';
@@ -122,7 +123,8 @@ export function unsubscribeFromOutOfRangeRegions(client: IClient) {
 
 		if (!isRectVisible(client.camera, region.unsubscribeBounds)) {
 			if (includes(region.entities, client.pony)) {
-				DEVELOPMENT && logger.warn(`Trying to unsubscribe client from region they are in`);
+				// The old region carries SwitchRegion this tick. Recheck next tick even if the camera stays still.
+				client.lastCameraW = 0;
 			} else {
 				removeItem(region.clients, client);
 				regions.splice(i, 1);

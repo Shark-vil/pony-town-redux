@@ -4,41 +4,31 @@ import { saveCanvas, disableImageSmoothing, createCanvas } from '../../../client
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { tileHeight, tileWidth, REGION_SIZE } from '../../../common/constants';
 import { faHome } from '../../../client/icons';
-import { updateMap, getTile, createWorldMap, setRegion, setTile } from '../../../common/worldMap';
-import {
-	Season, DrawOptions, defaultDrawOptions, EntityFlags, Entity, WorldMap, MapType, MapFlags
-} from '../../../common/interfaces';
+import { updateMap, createWorldMap, setRegion, setTile } from '../../../client/worldMap';
+import { getTile } from '../../../common/worldMap';
+import { EntityFlags, MapFlags, ToolsMapInfo, ToolsMapOtherInfo } from '../../../common/interfaces';
+import { DrawOptions, Entity, WorldMap } from '../../../client/interfaces';
+import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { createRegion } from '../../../common/region';
 import { deserializeTiles } from '../../../common/compress';
 import { createTileSets } from '../../../client/tileUtils';
 import { createCamera } from '../../../common/camera';
-import { mockPaletteManager } from '../../../common/ponyInfo';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { isCritter } from '../../../common/entityUtils';
 import {
-	createAnEntity, cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny
+	cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny
 } from '../../../common/entities';
+import { createAnEntity } from '../../../client/entities';
 import { drawMap } from '../../../client/draw';
-import { includes, observableToPromise, hasFlag } from '../../../common/utils';
-import { getShadowColor, HOUR_LENGTH, createLightData } from '../../../common/timeUtils';
+import { includes, hasFlag } from '../../../common/utils';
+import { observableToPromise } from '../../services/httpUtils';
+import { HOUR_LENGTH } from '../../../common/timeUtils';
+import { getShadowColor, createLightData } from '../../../client/environmentClock';
 import { StorageService } from '../../services/storageService';
-import { getTileColor } from '../../../common/colors';
+import { getFloorColor } from '../../../common/buildMaterials';
 import { colorToCSS } from '../../../common/color';
-
-export interface ToolsMapOtherInfo {
-	season: Season;
-	entities: { type: number; x: number; y: number; order: number; id: number; }[];
-}
-
-export interface ToolsMapInfo {
-	width: number;
-	height: number;
-	defaultTile: number;
-	tiles?: string;
-	type: MapType;
-	info: ToolsMapOtherInfo;
-}
 
 @Component({
 	selector: 'tools-map',
@@ -177,7 +167,7 @@ function drawMinimap(canvas: HTMLCanvasElement, map: WorldMap, info: ToolsMapOth
 	for (let x = 0; x < map.width; x++) {
 		for (let y = 0; y < map.height; y++) {
 			const tile = getTile(map, x, y);
-			const color = getTileColor(tile, info.season);
+			const color = getFloorColor(tile, info.season);
 			mapContext.fillStyle = colorToCSS(color);
 			mapContext.fillRect(x, y, 1, 1);
 		}

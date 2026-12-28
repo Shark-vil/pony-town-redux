@@ -53,19 +53,25 @@
 
 				|  By continuing, you acknowledge and accept these conditions.
 
-		button.btn.btn-sm.btn-light(type="button" (click)="toggleFullWarning()" [attr.aria-expanded]="showFullWarning" aria-controls="warningText")
+		button.btn.btn-sm.btn-default(type="button" (click)="toggleFullWarning()" [attr.aria-expanded]="showFullWarning" aria-controls="warningText")
 			| {{ showFullWarning ? 'Show Less...' : 'Show More...' }}
 
-	form#password-login.mb-3(*ngIf="passwordAuth" ngNoForm method="post" [attr.action]="registering ? '/auth/password/register' : '/auth/password/login'")
+	form#password-login.mb-3(*ngIf="passwordAuth" ngNoForm method="post" (submit)="submit($event)" (focusin)="prepareCaptcha()" [attr.action]="registering ? '/auth/password/register' : '/auth/password/login'")
 		label.form-group.d-block
 			| Nickname
 			input.form-control(name="nickname" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" required)
 		label.form-group.d-block
 			| Password
 			input.form-control(type="password" name="password" [attr.autocomplete]="registering ? 'new-password' : 'current-password'" minlength="15" maxlength="128" required)
+		label.form-group.d-block(*ngIf="registering")
+			| Confirm password
+			input.form-control(type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128" required)
+		.alert.password-warning.mb-2(*ngIf="registering") Use a unique password or let your browser generate one. Never enter a password you use for banking, email or any other site.
 		small.form-text.text-muted.mb-2(*ngIf="registering") Use 3–24 Latin or Russian letters, digits or underscores for your nickname and 15–128 characters for your password.
-		button.btn.btn-primary.mr-2(type="submit") {{registering ? 'Create account' : 'Sign in'}}
-		button.btn.btn-link(type="button" (click)="registering = !registering") {{registering ? 'Back to sign in' : 'Create an account'}}
+		div(#challenge)
+		.border.border-danger.rounded.p-2.my-2(*ngIf="error" role="alert") {{error}}
+		button.btn.btn-primary.mr-2(type="submit" [disabled]="pending") {{registering ? 'Create account' : 'Sign in'}}
+		button.btn.btn-link(type="button" [disabled]="pending" (click)="registering = !registering; error = ''") {{registering ? 'Back to sign in' : 'Create an account'}}
 
 	div(*ngIf="signUpProviders.length")
 		.sign-in-heading.mt-2.text-center

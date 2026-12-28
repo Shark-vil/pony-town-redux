@@ -1,12 +1,13 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import * as sprites from '../../../generated/sprites';
-import { setPaletteManager } from '../../../common/mixins';
+import { setPaletteManager } from '../../../client/mixins';
 import { parseColor, colorToCSS } from '../../../common/color';
 import { PaletteManager, releasePalette } from '../../../graphics/paletteManager';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { disableImageSmoothing } from '../../../client/canvasUtils';
-import { SHADOW_COLOR, WHITE } from '../../../common/colors';
-import { PaletteRenderable } from '../../../common/interfaces';
+import { WHITE } from '../../../common/colors';
+import { SHADOW_COLOR } from '../../../client/colors';
+import { PaletteRenderable } from '../../../graphics/interfaces';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { faHome } from '../../../client/icons';
 

@@ -6,7 +6,7 @@ import { saveCanvas } from '../../../client/canvasUtils';
 import { faHome, faSync, faFileImage } from '../../../client/icons';
 import { StorageService } from '../../services/storageService';
 import { at } from '../../../common/utils';
-import { sheets, Sheet } from '../../../common/sheets';
+import { sheets, Sheet } from '../../../client/sheets';
 
 @Component({
 	selector: 'tools-sheet',

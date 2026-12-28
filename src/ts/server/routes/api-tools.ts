@@ -7,9 +7,10 @@ import { offline as createOffline, handleJSON, auth } from '../requestUtils';
 import * as paths from '../paths';
 import { findAllCharacters, IAccount } from '../db';
 import { createGetAccountCharacters } from '../api/account';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { World } from '../world';
-import { ToolsMapInfo } from '../../components/tools/tools-map/tools-map';
+import { ToolsMapInfo } from '../../common/interfaces';
 import { flatten } from '../../common/utils';
 import { serializeMap } from '../serverMap';
 
@@ -213,7 +214,7 @@ function createCropFilter(width: number, height: number, fps: number, cols: numb
 	return `fps=${fps},crop=${width}:${height}:mod(n\\,${cols})*${width}:floor(n/${cols})*${height}`;
 }
 
-function uniqueDefined(values: Array<string | undefined>) {
+function uniqueDefined(values: (string | undefined)[]) {
 	const filtered = values.filter((value): value is string => !!value);
 	return filtered.filter((value, index) => filtered.indexOf(value) === index);
 }

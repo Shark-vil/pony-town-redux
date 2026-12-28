@@ -1,0 +1,4 @@
+services:
+  server:
+    build: !reset null
+    image: ${PONY_IMAGE:-ghcr.io/shark-vil/pony-town-redux:latest}

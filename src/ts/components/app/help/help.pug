@@ -13,6 +13,25 @@ h1(focusTitle) Help
 				| .
 
 		section
+			h2 Interface theme
+			p.
+				Use the theme icons in the main menu or open the in-game gear menu and look under #[b Display].
+				Choose #[b Auto] to follow your system appearance, #[b Light] for light menus, or #[b Dark] for dark menus.
+				This browser remembers your choice.
+
+		section
+			h2 Lighting and seasons
+			p.
+				Open #[b Settings] and choose #[b Graphics]. Classic is the default.
+				For moving shadows and light through windows, choose Medium or High,
+				check #[b Enhanced lighting (experimental)] and select #[b OK].
+				This browser remembers your choice. Clear the checkbox to return to Classic.
+			p.
+				Low quality uses Classic. Try it if the game slows down or uses too much battery.
+				Both modes follow the same clock and seasons. Winter ice on your island
+				looks frozen but you still swim where you did before.
+
+		section
 			h2 Controls
 
 			ul.spaced-list
@@ -71,7 +90,49 @@ h1(focusTitle) Help
 					or #[kbd-key.gamepad.gamepad-stick(title="Gamepad right stick") R#[.t]#[.l]#[.r]#[.b]]
 					or #[code /turn] command
 				li.
-					#[b zoom in / out] -
+					#[b player status] - use the icon beside the bell to choose a status. Automatic AFK temporarily shows Away.
+					Turn on CHAT and RP labels separately to find players looking for chat or roleplay.
+					Show as offline in Friends hides your live status and location. Friends can still see your last visible server and time.
+				li.
+					#[b player options] - select a player to hide them for 15 minutes or 24 hours, or choose Block for a permanent hide.
+					Blocking a friend also removes the friendship. Leave any shared party first. Unblock in Account settings.
+					Use the bell to review notifications, accept requests or dismiss them. The crossed circle also ignores the sender.
+				li.
+					#[b party] - select a player or open Friends to invite someone. Open Party options above the portraits to rename the party,
+					call members together or create, replace and revoke an hour-long invite code. Join via Friends → Settings or #[code /joinparty code].
+					Select a member and use the key to change permissions. The crown transfers the party and live island to an online member.
+					Everyone keeps their own house and island saves.
+				li.
+					#[b build furniture] - in a private house or on a private island, open the hammer menu or press #[kbd-key(title="Tab key") Tab]. The panel shows placed objects and walls against the limits for the whole map.
+					Press #[kbd-key(title="Enter key") enter] to search. Choose an item to equip the hammer,
+					then click or tap the floor to place it.
+					Use Compact catalog to free up space on the map. Press the same button to restore the full catalog.
+					Use F for the hammer, G to remove, V to move, Q for floors and T for walls.
+					Use Clone objects to sample an object. Use Color objects to cycle fabrics, crates and lockboxes.
+					Press R to turn the selected object before placing it. Use Rotate objects to turn furniture already on the map.
+					Freestanding fences count as objects.
+					For plants and fences, choose Auto before placing or use Change object seasons afterward.
+					Auto follows the map season. Summer and Winter stay fixed.
+					Drag with the saw to build a straight section. Hold Ctrl to remove it. Shift-click a floor or wall to sample it.
+					For wall height, Auto follows Tall walls in Auto under the building map settings. Short and Tall set a fixed height.
+					Scroll to change materials and press Space to cycle colors. A red preview marks a blocked selection or removal.
+					Drag with a mouse or finger to paint a rectangle. On touch screens, Paint area switches to tapping two corners.
+					On a private island, you can repaint terrain across the whole map, including under objects and walls.
+					Put the saw or shovel away to walk by dragging. Press Z to undo or Y to redo.
+					Press #[kbd-key(title="Escape key") esc] to cancel and put the tool away.
+					To hear building and button sounds, enable Sound effects in Settings → Game. The setting stays in this browser.
+				li.
+					#[b map settings] - in a party, choose Use own map to switch between your own layout and the shared one. The choice lasts until you disconnect. Map owners and party leaders can change the season, time and automatic wall height.
+					Clear map removes placed furniture and interior walls. Reset map restores starting floors, furniture, walls and lighting.
+					Both clear undo history and leave stored saves untouched. A new house restores the owner's default save, or the leader's in a party.
+				li.
+					#[b edit character] - press #[kbd-key(title="J key") J] or choose Edit Character in Settings.
+				li.
+					#[b minimap] - press #[kbd-key(title="N key") N] or tap the map button next to Swap on the main map.
+					Press #[kbd-key(title="M key") M] to expand or restore it. Use + and − to zoom, the group button
+					to show nearby players and the gear to change marker colors and opacity.
+				li.
+					#[b world zoom] - tap + or − on the right side of the screen, use
 					#[kbd-key(title="P key") P] and #[kbd-key(title="O key") O]
 					or #[kbd-key.gamepad.gamepad-yellow(title="Gamepad Y button") Y]
 				li.
@@ -104,7 +165,14 @@ h1(focusTitle) Help
 
 		section
 			h2 Chat commands
-			p Following chat commands are available in the game chat:
+			p
+				| Type #[code /] in chat to see commands available to you. Keep typing to narrow the list.
+				|  Use ↑ and ↓ to select a suggestion, then press #[kbd-key Tab] or tap it to fill it in.
+				|  After a space, choose a value or follow the argument hint. Try #[code /toys list] or #[code /roll 5-10].
+				|  Press #[kbd-key Esc] to dismiss suggestions or #[kbd-key Enter] to send what you typed.
+			p
+				| With the suggestion list closed, press ↑ to recall sent messages or commands and ↓ to move toward your current draft.
+				|  History is available during the current play session and follows your chat mode and recipient.
 
 			ul.spaced-list
 				li <code>/help</code>, <code>/h</code> or <code>/?</code> - list all available commands
@@ -118,6 +186,9 @@ h1(focusTitle) Help
 				li <code>/think</code> or <code>/t</code> - say in thinking bubble
 				li <code>/whisper &lt;name&gt;</code> or <code>/w &lt;name&gt;</code> - whisper to player (click name in chatlog also works)
 				li <code>/reply</code> or <code>/r</code> - reply to last whisper
+				li Open the chat menu beside the tabs to choose a whisper conversation, close whispers or open Chat settings. A named tab appears when you have a whisper conversation. An unfinished message keeps its original destination.
+				li Click the magnifying glass beside the chat log to filter messages. Press Enter or Escape to close the filter panel.
+				li Unread whispers add a count to the browser tab title. Open the conversation to clear its count.
 				li <code>/e</code> - set a permanent expression like this <code>/e :)</code>
 				li <code>/accountdate</code> or <code>/accdate</code> - show account creation date
 				li <code>/accountid</code> or <code>/accid</code> - show your account ID
@@ -155,17 +226,21 @@ h1(focusTitle) Help
 					<code>/sad</code>
 					<code>/thinking</code>
 					<code>/yawn</code>
-					<code>/laugh</code> <code>/haha</code> <code>/хаха</code> <code>/jaja</code> <code>/lol</code>
+					<code>/haha</code> <code>/laugh</code> <code>/jaja</code> <code>/lol</code>
 					<code>/sneeze</code> <code>/achoo</code>
 					<code>/excite</code> <code>/tada</code>
 				li
-					strong House saving
+					strong House and island saving
 					ul
-						li <code>/savehouse</code> - saves current house setup (single save state for entire account)
-						li <code>/loadhouse</code> - loads saved house setup (need to be alone in the house or a party leader)
+						li Open Manage maps for three named slots per map type. Supporters have up to 21 slots. Select an empty slot, enter a name and choose Save. Clone uses the first empty slot.
+						li On a private island, use the broom to remove starting scenery. Choose New island in Manage maps to replace the live layout with an empty island. Save your current layout first if you want to keep it. Only the leader can create an empty shared island.
+						li Load replaces the current layout. Delete removes the selected slot after confirmation. Your command saves stay separate.
+						li <code>/savemap</code> or <code>/savehouse</code> - overwrite your account's save for this map. The house and island have separate saves.
+						li <code>/loadmap</code> or <code>/loadhouse</code> - replace the current layout with your save. The leader can grant Load map to members. Wait five seconds between saves and loads.
+						li <code>/lockmap</code> and <code>/unlockmap</code> - lock or unlock editing. Members with Edit locked map can still build.
 						li <code>/resethouse</code> - resets house setup to original state (need to be alone in the house or a party leader)
-						li <code>/lockhouse</code> - prevents other people from changing the house (need to be alone in the house or a party leader)
-						li <code>/unlockhouse</code> - enables editing by other people (need to be alone in the house or a party leader)
+						li <code>/lockhouse</code> - locks editing with Lock/unlock map permission
+						li <code>/unlockhouse</code> - unlocks editing with Lock/unlock map permission
 						li <code>/removetoolbox</code> - removes toolbox from the house (need to be alone in the house or a party leader)
 						li <code>/restoretoolbox</code> - restores toolbox to the house (need to be alone in the house or a party leader)
 					
@@ -181,7 +256,8 @@ h1(focusTitle) Help
 				li <code>/emotetest</code> - list all emotes for testing
 				li <code>/goto &lt;map&gt; [instance]</code> - teleport to any map spawn
 				li <code>/speed &lt;value|reset&gt;</code> - adjust your movement speed
-				li <code>/tp &lt;location|x y|to &lt;player&gt;|here &lt;player&gt;|?</code> - teleport helper
+				li <code>/tp &lt;location|x y|to &lt;account&gt;|here &lt;account&gt;|?</code> - teleport helper. The <code>to</code> and <code>here</code> options suggest online account names.
+					|  Use <code>/tp here &lt;account&gt;</code> to bring a player to your personal island or house, or to your party's map as its leader. Visitors keep their existing party and permissions.
 				li <code>/locations</code> - list named spawns on current map
 				li <code>/players</code> - list players on map and server
 				li <code>/maps</code> - list all server maps

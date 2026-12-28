@@ -1,12 +1,16 @@
 import { Component, OnInit, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { findLastIndex, compact } from 'lodash';
-import { removeItem, containsPoint, isKeyEventInvalid, cloneDeep, att } from '../../../common/utils';
+import { removeItem, containsPoint, cloneDeep, att } from '../../../common/utils';
+import { isKeyEventInvalid } from '../../../client/input/keyboard';
 import * as sprites from '../../../generated/sprites';
-import { setPaletteManager, pickable, getRenderableBounds, createPalette } from '../../../common/mixins';
+import { setPaletteManager, pickable, getRenderableBounds, createPalette } from '../../../client/mixins';
+import { mockPaletteManager, PaletteManager, releasePalette } from '../../../graphics/paletteManager';
 import { parseColor, withAlphaFloat } from '../../../common/color';
-import { PaletteManager, releasePalette } from '../../../graphics/paletteManager';
-import { PaletteSpriteBatch, Rect, PaletteRenderable, Dict, Entity, EntityPart, DrawOptions } from '../../../common/interfaces';
-import { SHADOW_COLOR, WHITE, BLACK, TRANSPARENT, RED, ORANGE, PURPLE } from '../../../common/colors';
+import { Rect, Dict } from '../../../common/interfaces';
+import { Entity, DrawOptions } from '../../../client/interfaces';
+import { PaletteSpriteBatch, PaletteRenderable } from '../../../graphics/interfaces';
+import { WHITE, BLACK, TRANSPARENT } from '../../../common/colors';
+import { SHADOW_COLOR, RED, ORANGE, PURPLE } from '../../../client/colors';
 import { Key } from '../../../client/input/input';
 import { drawOutline } from '../../../graphics/graphicsUtils';
 import { drawCanvas, ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
@@ -14,7 +18,7 @@ import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { AgDragEvent } from '../../shared/directives/agDrag';
 import { faHome, faSave, faEraser, faTrash, faPlus, faCrosshairs } from '../../../client/icons';
 import { StorageService } from '../../services/storageService';
-import { mockPaletteManager, toPalette } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { OFFLINE_PONY } from '../../../common/constants';
 import { drawPony } from '../../../client/ponyDraw';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
@@ -390,7 +394,7 @@ function drawBufferScaled(canvas: HTMLCanvasElement, buffer: HTMLCanvasElement, 
 	context.restore();
 }
 
-function drawMixin(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0): EntityPart {
+function drawMixin(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0): Partial<Entity> {
 	const bounds = getRenderableBounds(sprite, dx, dy);
 
 	if (SERVER && !TESTS)

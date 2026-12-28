@@ -1,4 +1,5 @@
-import { Settings, LoginServerStatus, InternalLoginApi, ServerLiveSettings } from '../../common/adminInterfaces';
+import { Settings, LoginServerStatus } from '../../common/adminInterfaces';
+import { InternalLoginApi, ServerLiveSettings } from '../adminInterfaces';
 import { StatsTracker } from '../stats';
 import { RemovedDocument } from '../internal';
 import { createReloadSettings } from './internal-common';

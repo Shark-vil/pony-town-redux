@@ -58,6 +58,7 @@ export class TestController implements Controller {
 						addNotification() { },
 						removeNotification() { },
 						updateParty() { },
+						partyDetails() { },
 						mapUpdate() { },
 					} as Partial<IClient> as any;
 					p.client!.pony = p;

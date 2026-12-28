@@ -1,4 +1,4 @@
-const { hash } = require('./src/ts/generated/hash.json');
+const { HASH } = require('./src/ts/generated/hash.json');
 const ignore = /^\/((a(pi(\d?|-tools)|uth|dm(in)?)|(bl|m)ep)|tools|reload)\/|\.html|^\/sw\.js$/;
 
 module.exports = {
@@ -23,7 +23,7 @@ module.exports = {
 	skipWaiting: true,
 	clientsClaim: true,
 	templatedURLs: {
-		'/': hash,
+		'/': HASH,
 	},
 	directoryIndex: '/',
 	runtimeCaching: [

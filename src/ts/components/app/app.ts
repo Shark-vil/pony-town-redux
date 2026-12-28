@@ -1,3 +1,4 @@
+import { CookieChoices } from '../services/cookieChoices';
 import { Component, OnInit, OnDestroy, DoCheck, HostListener, ViewChild, ElementRef, TemplateRef } from '@angular/core';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { TooltipConfig } from 'ngx-bootstrap/tooltip';
@@ -8,15 +9,18 @@ import { GameService } from '../services/gameService';
 import { Model, Friend } from '../services/model';
 import { version, host, contactEmail, twitterLink, discordLink, copyrightName, contactDiscord, telegramLink } from '../../client/data';
 import { PonyTownGame } from '../../client/game';
+import { playerStatuses } from '../../client/status';
 import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircle, faHorseHead, faQuestionCircle } from '../../client/icons';
-import { OAuthProvider, Entity, FakeEntity, Pony, Action } from '../../common/interfaces';
+import { PlayerStatus, EntityPlayerState, OAuthProvider, Action } from '../../common/interfaces';
+import { Entity, FakeEntity, Pony } from '../../client/interfaces';
 import { registerServiceWorker, isBrowserOutdated, checkIframeKey, initLoader } from '../../client/clientUtils';
 import { ErrorReporter } from '../services/errorReporter';
 import { SECOND, PONY_TYPE } from '../../common/constants';
+import { MIN_SCALE, MAX_SCALE } from '../../client/constants';
 import { ChatBox } from '../shared/chat-box/chat-box';
 import { ChatLogMessage } from '../shared/chat-log/chat-log';
-import { isPony } from '../../common/pony';
-import { findEntityById } from '../../common/worldMap';
+import { isPony } from '../../client/pony';
+import { findEntityById } from '../../client/worldMap';
 import { isSelected } from '../../client/gameUtils';
 import { AgDragEvent } from '../shared/directives/agDrag';
 
@@ -58,7 +62,19 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	changelogModalRef?: BsModalRef;
 	gameCharacterModalRef?: BsModalRef;
 	readonly version = version;
+	readonly minScale = MIN_SCALE;
+	readonly maxScale = MAX_SCALE;
 	readonly date = new Date();
+	readonly statuses = playerStatuses;
+	get currentStatus() {
+		const player = this.game.player;
+		const afk = player && (player.playerState & EntityPlayerState.Afk);
+		return playerStatuses[afk ? PlayerStatus.Away : this.game.settings.account.status || PlayerStatus.Online];
+	}
+	setStatus(status: PlayerStatus) {
+		const settings = this.game.settings;
+		settings.saveAccountSettings({ ...settings.account, status }, true);
+	}
 	readonly emailIcon = faEnvelope;
 	readonly twitterIcon = faTwitter;
 	readonly patreonIcon = faPatreon;
@@ -84,12 +100,20 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	private appliedBackgroundPowerSave?: boolean;
 	private dragStartByProfileId = new Map<number, { x: number; y: number; }>();
 	private documentMouseDownCapture = (event: MouseEvent) => this.onOutsideProfileMouseDown(event);
+	private playButtonClick = (event: MouseEvent) => {
+		if (!event.isTrusted || !this.game.soundEffectsEnabled || !(event.target instanceof Element)) return;
+		const button = event.target.closest('button, [role="button"], a.btn[href]');
+		if (button && !button.matches(':disabled, [aria-disabled="true"], [data-no-click-sound]')) {
+			this.game.playEffect('click');
+		}
+	}
 	tier4Profiles: Tier4Profile[] = [];
 	constructor(
+		public cookies: CookieChoices,
 		private modalService: BsModalService,
 		private gameService: GameService,
 		private model: Model,
-		private game: PonyTownGame,
+		readonly game: PonyTownGame,
 		private router: Router,
 		private activatedRoute: ActivatedRoute,
 		private errorReporter: ErrorReporter,
@@ -116,6 +140,12 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	get playing() {
 		return this.gameService.playing;
 	}
+	get canBuild() {
+		return this.game.canBuild;
+	}
+	get minimap() {
+		return this.game.minimap;
+	}
 	get showActionBar() {
 		return this.playing;
 	}
@@ -126,9 +156,9 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		return this.game.editingActions;
 	}
 	ngOnInit() {
-		if (typeof ga !== 'undefined') {
+		if (this.cookies.analyticsAvailable) {
 			this.subscriptions.push(this.router.events.subscribe(event => {
-				if (event instanceof NavigationEnd && this.url !== event.url) {
+				if (typeof ga !== 'undefined' && event instanceof NavigationEnd && this.url !== event.url) {
 					ga('set', 'page', this.url = event.url);
 					ga('send', 'pageview');
 				}
@@ -183,6 +213,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		}));
 
 		document.addEventListener('mousedown', this.documentMouseDownCapture, true);
+		document.addEventListener('click', this.playButtonClick, true);
 	}
 	ngDoCheck() {
 		this.syncBackgroundModeClass();
@@ -190,6 +221,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	}
 	ngOnDestroy() {
 		document.removeEventListener('mousedown', this.documentMouseDownCapture, true);
+		document.removeEventListener('click', this.playButtonClick, true);
 		this.subscriptions.forEach(s => s.unsubscribe());
 	}
 	trackByTier4Profile(_index: number, profile: Tier4Profile) {
@@ -358,6 +390,14 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		clearInterval(this.reloadInterval);
 	}
 
+	showCookies() {
+		this.cookies.restore();
+		this.cookies.visible = this.cookies.settings = true;
+		setTimeout(() => {
+			const button = document.querySelector<HTMLElement>('[aria-labelledby="cookie-title"] button');
+			if (button) button.focus();
+		});
+	}
 	openChangelog() {
 		if (this.changelogModalRef) {
 			this.changelogModalRef.hide();
@@ -451,8 +491,10 @@ export class App implements OnInit, OnDestroy, DoCheck {
 				return;
 			}
 		}
-		// Создать фейковый Pony для оффлайн друга
-		const fakePony = { fake: true, type: PONY_TYPE, id: friend.entityId || 0, name: friend.actualName } as any;
+		const fakePony = {
+			fake: true, type: PONY_TYPE, id: friend.entityId || 0, name: friend.actualName,
+			offline: !friend.online, playerState: (friend.presence || 0) << 4,
+		} as any;
 		this.game.select(fakePony);
 	}
 }

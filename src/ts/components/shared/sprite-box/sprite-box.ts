@@ -1,9 +1,11 @@
 import {
 	Component, Input, AfterViewInit, ViewChild, ElementRef, NgZone, DoCheck, IterableDiffers, IterableDiffer, OnChanges
 } from '@angular/core';
-import { Rect, Sprite, ColorExtra, Palette } from '../../../common/interfaces';
+import { Rect } from '../../../common/interfaces';
+import { Sprite, ColorExtra, Palette } from '../../../graphics/interfaces';
 import { parseColor, colorToCSS } from '../../../common/color';
-import { mockPaletteManager, toColorList, getColorsFromSet } from '../../../common/ponyInfo';
+import { toColorList, getColorsFromSet } from '../../../client/ponyPalette';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
 import { createCanvas, disableImageSmoothing, resizeCanvas } from '../../../client/canvasUtils';
 import { WHITE } from '../../../common/colors';
@@ -119,7 +121,7 @@ export class SpriteBox implements AfterViewInit, OnChanges, DoCheck {
 			const fills = Array.isArray(this.fill) ? this.fill : [this.fill];
 			const outlines = Array.isArray(this.outline) ? this.outline : [this.outline];
 			const paletteColors = toColorList(getColorsFromSet({ fills, outlines }, '000000', this.darken));
-			const palette = mockPaletteManager.addArray(paletteColors);
+			const palette = this.palette || mockPaletteManager.addArray(paletteColors);
 			const extraPalette = sprite.palettes && mockPaletteManager.addArray(sprite.palettes[0]);
 
 			// Check if sprite has actual geometry (sprite.color)
@@ -129,7 +131,7 @@ export class SpriteBox implements AfterViewInit, OnChanges, DoCheck {
 				const color = rgbaArray[0] || 0xFFFFFFFF; // Use first color in palette
 				const x = Math.round((bufferSize - 32) / 2);
 				const y = Math.round((bufferSize - 32) / 2);
-				
+
 				context.globalAlpha = 0.7;
 				context.fillStyle = '#' + ((color >>> 8) & 0xFFFFFF).toString(16).padStart(6, '0');
 				context.fillRect(x, y, 32, 32);

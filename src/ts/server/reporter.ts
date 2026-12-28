@@ -3,7 +3,7 @@ import { truncate } from 'lodash';
 import { Reporter } from './serverInterfaces';
 import { Event, IEvent, IOriginInfo, ID, IAccount } from './db';
 import { logger, system } from './logger';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { getOrigin } from './originUtils';
 
 const maxDescLength = 300;

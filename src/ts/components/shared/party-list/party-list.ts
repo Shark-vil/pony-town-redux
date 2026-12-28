@@ -1,11 +1,12 @@
 import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { PartyMember } from '../../../common/interfaces';
+import { PartyPermission } from '../../../common/interfaces';
+import { PartyMember } from '../../../client/interfaces';
 import { PARTY_LIMIT } from '../../../common/constants';
 import { PonyTownGame } from '../../../client/game';
 import { partyLeaderIcon, faCog, faEllipsisV } from '../../../client/icons';
 import { clamp } from '../../../common/utils';
-import { isPartyLeader } from '../../../client/partyUtils';
+import { canParty, isPartyLeader } from '../../../client/partyUtils';
 
 function visibleMembers(members: PartyMember[], max: number, start: number) {
 	return members.length > max ? Math.max(max - (start > 0 ? 2 : 1), 1) : max;
@@ -26,6 +27,15 @@ export class PartyList implements OnInit, OnDestroy {
 	members: PartyMember[] = [];
 	private subscription?: Subscription;
 	constructor(private game: PonyTownGame) {
+	}
+	get details() { return this.game.party && this.game.party.details; }
+	get canRename() { return canParty(this.game, PartyPermission.Rename); }
+	get canNotify() { return canParty(this.game, PartyPermission.Notify); }
+	get canManageInvite() { return canParty(this.game, PartyPermission.ManageInvite); }
+	manage(action: 'rename' | 'invite' | 'revoke' | 'notify', name = '') {
+		if (!this.details) return;
+		const id = this.details.id;
+		this.game.send(server => server.manageParty({ action, id, name }));
 	}
 	get hasParty() {
 		return this.game.party !== undefined;

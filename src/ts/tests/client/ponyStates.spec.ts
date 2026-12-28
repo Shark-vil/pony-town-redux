@@ -6,7 +6,7 @@ import {
 	flyingDown, isFlyingUpOrDown, isFlyingDown
 } from '../../client/ponyStates';
 import { EntityState } from '../../common/interfaces';
-import { flagsToState } from '../../common/pony';
+import { flagsToState } from '../../client/pony';
 
 describe('ponyStates', () => {
 	describe('flagsToState()', () => {

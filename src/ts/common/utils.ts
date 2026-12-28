@@ -1,8 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { Point, Rect, Entity, Dict, Holiday, Season } from './interfaces';
 import { tileWidth, tileHeight, SECOND, MINUTE, HOUR, DAY } from './constants';
-import { ACCESS_ERROR, NOT_FOUND_ERROR, OFFLINE_ERROR, PROTECTION_ERROR } from './errors';
 
 // enum
 
@@ -119,12 +116,6 @@ export function createValidBirthDate(day: number, month: number, year: number) {
 	}
 }
 
-// color
-
-export function parseSpriteColor(str: string): number {
-	return str === '0' ? 0 : (str.length === 6 ? (((parseInt(str, 16) << 8) | 0xff) >>> 0) : (parseInt(str, 16) >>> 0));
-}
-
 // numbers
 
 export function clamp(value: number, min: number, max: number): number {
@@ -234,6 +225,13 @@ export function repeat<T>(count: number, ...values: T[]): T[] {
 	}
 
 	return result;
+}
+
+// Game time can be epoch milliseconds or a negative offset on a frozen map.
+// Keep the full frame number until wrapping it into the animation cycle.
+export function loopingFrame(gameTime: number, fps: number, length: number) {
+	const index = Math.floor((gameTime / 1000) * fps) % length;
+	return index < 0 ? index + length : index;
 }
 
 export function times<T>(count: number, action: (index: number) => T) {
@@ -463,62 +461,9 @@ export function intersect(
 	return ax <= (bx + bw) && (ax + aw) >= bx && ay <= (by + bh) && (ay + ah) >= by;
 }
 
-// requests
-
-export type RequestError = Error & { status?: number; text?: string; };
-
-export function createError(status: number, data: string | { error: string; }): Error {
-	if (status > 500 && status < 600) {
-		return new Error(PROTECTION_ERROR);
-		// } else if (status === 400) {
-		// 	return new Error('Bad Request');
-	} else if (status === 403) {
-		return new Error(ACCESS_ERROR);
-	} else if (status === 404) {
-		return new Error(NOT_FOUND_ERROR);
-	} else if (typeof data === 'string') {
-		return new Error(data || OFFLINE_ERROR);
-	} else {
-		return new Error((data && data.error) || OFFLINE_ERROR);
-	}
-}
-
 export function delay(timeout: number) {
 	return new Promise<void>(resolve => setTimeout(resolve, timeout));
 }
-
-export function observableToPromise<T>(observable: Observable<T>) {
-	return observable.toPromise()
-		.catch(({ status, error }: HttpErrorResponse) => {
-			const text = error && error.text;
-
-			try {
-				error = JSON.parse(error);
-			} catch { }
-
-			const e: RequestError = createError(status || 0, error);
-			e.status = status;
-			e.text = text;
-			throw e;
-		});
-}
-
-// other
-
-function setTransformDefault(element: HTMLElement | undefined, transform: string) {
-	if (element) {
-		element.style.transform = transform;
-	}
-}
-
-function setTransformSafari(element: HTMLElement | undefined, transform: string) {
-	if (element) {
-		(element.style as any).webkitTransform = transform;
-	}
-}
-
-export const setTransform = (typeof document !== 'undefined' && 'transform' in document.body.style) ?
-	setTransformDefault : setTransformSafari;
 
 export class ObjectCache<T> {
 	private cache: T[] = [];
@@ -577,28 +522,4 @@ export function parseHoliday(value?: string): Holiday | undefined {
 		case 'easter': return Holiday.Easter;
 		default: return undefined;
 	}
-}
-
-// events
-
-export type AnyEvent = MouseEvent | PointerEvent | TouchEvent;
-
-export function isTouch(e: AnyEvent): e is TouchEvent {
-	return /^touch/i.test(e.type);
-}
-
-export function getButton(e: AnyEvent): number {
-	return ('button' in e) ? (e.button || 0) : 0;
-}
-
-export function getX(e: AnyEvent): number {
-	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageX : (e as any).pageX;
-}
-
-export function getY(e: AnyEvent): number {
-	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageY : (e as any).pageY;
-}
-
-export function isKeyEventInvalid(e: KeyboardEvent) {
-	return e.target && /^(input|textarea|select)$/i.test((<any>e.target).tagName);
 }

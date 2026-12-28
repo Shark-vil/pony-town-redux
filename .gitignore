@@ -4,6 +4,8 @@ node_modules/
 /build/
 /build-copy/
 /logs/
+*.log
+/temp_replace_superadmin.py
 /settings/
 
 /.vs
@@ -16,3 +18,8 @@ node_modules/
 /assets/images/pony2a.png
 
 /config.json
+/.pony-dev/
+
+PonyTownRedux_Experimental_Graphics_Brief/
+
+references/

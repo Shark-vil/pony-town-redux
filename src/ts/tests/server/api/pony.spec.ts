@@ -12,6 +12,7 @@ import { genId, genObjectId, account } from '../../mocks';
 import { Reporter } from '../../../server/serverInterfaces';
 
 const info = OFFLINE_PONY;
+const savedInfo = 'HAOVlZXapSAvLy8bIEY0pIAT8ABgAMIA4IDBAQAAAAQAHAAYZmeZ4YA=';
 
 describe('api pony', () => {
 	describe('savePony()', () => {
@@ -74,7 +75,7 @@ describe('api pony', () => {
 
 				await expect(savePony(account, { id: characterId, name: 'foo', info }, reporter)).eventually.eql({
 					id: characterId,
-					info,
+					info: savedInfo,
 					lastUsed: '1970-01-01T00:00:00.123Z',
 					name: 'foo',
 					desc: '',
@@ -100,7 +101,7 @@ describe('api pony', () => {
 
 				expect(character.name).equal('foo');
 				expect(character.tag).equal('tag');
-				expect(character.info).equal(info);
+				expect(character.info).equal(savedInfo);
 				expect(character.lastUsed!.toISOString()).equal((new Date()).toISOString());
 			});
 
@@ -164,9 +165,13 @@ describe('api pony', () => {
 				assert.calledWith(reporter.warn, 'Suspicious pony created', '"moderator" (name, look)');
 			});
 
-			it('rejects on decoding error', async () => {
+			it('preserves the original record on decoding error', async () => {
+				character.info = info;
+				const save = stub(character, 'save');
 				await expect(savePony(account, { id: characterId, name: 'foo', info: 'xxyf@hs' }, reporter))
 					.rejectedWith('Error saving character');
+				assert.notCalled(save);
+				expect(character.info).equal(info);
 			});
 
 			it('sets bad CM flag', async () => {
@@ -224,7 +229,7 @@ describe('api pony', () => {
 
 				await expect(savePony(acc, { name: 'foo', info }, reporter)).eventually.eql({
 					id: characterId,
-					info,
+					info: savedInfo,
 					lastUsed: '1970-01-01T00:00:00.123Z',
 					name: 'foo',
 					desc: '',
@@ -250,7 +255,7 @@ describe('api pony', () => {
 
 				expect(character.name).equal('foo');
 				expect(character.tag).equal('tag');
-				expect(character.info).equal(info);
+				expect(character.info).equal(savedInfo);
 				expect(character.lastUsed!.toISOString()).equal((new Date()).toISOString());
 			});
 

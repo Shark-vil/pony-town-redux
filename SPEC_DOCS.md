@@ -52,7 +52,7 @@ For example, the [house commands](src/ts/server/commands.ts) share an editing ch
 - Check the current branch before adding or closing a card. Keep priority and completion in the [index](plans/README.md). Cite a stable symbol alongside a source link when line numbers may drift.
 - Describe only confirmed missing behavior in feature cards. For upstream comparisons, include the release and enough context to understand the gap without a local copy of `pony.town.changelog`.
 - Give audits a reproducible question, environment, steps and expected result. Record the tested revision, observations and outcome. Link a fix only after reproducing the issue locally.
-- Preserve historical entries. For a new release, use the heading pattern `## Season 1 — Patch 6 | Stable` with the actual approved numbers and status. The [version parser](src/ts/common/changelogUtils.ts) recognizes `Patch`. Check the [Gulp extraction step](gulpfile.js) when changing Markdown structure.
+- Preserve historical entries. For a new release, use the heading pattern `## Season 1 — Patch 6 | Stable` with the actual approved numbers and status. The [version parser](src/ts/client/changelogUtils.ts) recognizes `Patch`. Check the [Gulp extraction step](gulpfile.js) when changing Markdown structure.
 - Keep release notes safe to distribute. Use the public file for player-visible changes and the developer file for technical details. Edit the Markdown sources and regenerate through the normal build.
 
 ## Completion checks

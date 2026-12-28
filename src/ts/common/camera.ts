@@ -2,7 +2,6 @@ import { Entity, Rect, Point, Size, Camera } from './interfaces';
 import { CAMERA_WIDTH_MAX, CAMERA_WIDTH_MIN, CAMERA_HEIGHT_MAX, CAMERA_HEIGHT_MIN } from './constants';
 import { clamp, intersect, pointInXYWH, pointInRect, lerp } from './utils';
 import { toScreenX, toScreenY, toWorldX, toWorldY } from './positionUtils';
-import { getChatBallonXY } from '../graphics/graphicsUtils';
 
 const cameraPadding = 0.3;
 export const characterHeight = 25;
@@ -102,15 +101,6 @@ export function isBoundsVisible(camera: Camera, bounds: Rect | undefined, x: num
 
 export function isEntityVisible(camera: Camera, entity: Entity): boolean {
 	return isBoundsVisible(camera, entity.bounds, entity.x, entity.y);
-}
-
-function isChatBaloonAboveScreenTop(camera: Camera, entity: Entity) {
-	return getChatBallonXY(entity, camera).y <= -5;
-}
-
-export function isChatVisible(camera: Camera, entity: Entity): boolean {
-	return isBoundsVisible(camera, entity.bounds, entity.x, entity.y)
-		&& !isChatBaloonAboveScreenTop(camera, entity);
 }
 
 export function screenToWorld(camera: Camera, point: Point): Point {

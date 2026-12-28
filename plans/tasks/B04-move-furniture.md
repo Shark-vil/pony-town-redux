@@ -4,9 +4,7 @@
 
 ## Current behavior
 
-Players can place and remove furniture. Moving a selected entity is restricted to the moderator editor.
-
-[game.ts#L1023](../../src/ts/client/game.ts#L1023) · [serverActions.ts#L339](../../src/ts/server/serverActions.ts#L339) · [serverActions.ts#L712](../../src/ts/server/serverActions.ts#L712)
+Choose Move or press V. The [client](../../src/ts/client/game.ts) previews the selected object with its current direction and season. The [server](../../src/ts/server/serverActions.ts) keeps the source until the destination passes placement checks. See [shared editing](../audits/D04-local-verification.md#shared-editing) and [fence verification](../audits/A11-island-gaps.md#local-verification).
 
 ## Acceptance checks
 

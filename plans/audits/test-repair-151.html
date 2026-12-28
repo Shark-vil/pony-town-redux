@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pony Town Redux · Test repair report</title>
+<style>
+:root{color-scheme:dark;--bg:#10151c;--panel:#19222d;--rule:#384652;--ink:#edf3f7;--soft:#b3c2d3;--green:#80e4bf;--gold:#ffcc83}
+*{box-sizing:border-box}body{margin:0 auto;padding:32px clamp(18px,5vw,68px) 60px;max-width:1100px;background:var(--bg);color:var(--ink);font:16px/1.62 system-ui,sans-serif}
+header,footer,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:var(--soft)}
+header,section,footer{border-top:1px solid var(--rule);padding-top:24px}section,footer{margin-top:42px}
+h1,h2,h3{line-height:1.15;letter-spacing:-.03em}h1{font-size:clamp(36px,6vw,67px);margin:42px 0 18px}h2{font-size:29px;margin:0 0 20px}h3{font-size:20px;margin:0 0 8px}p{max-width:78ch;margin:8px 0 15px;color:var(--soft)}strong{color:var(--ink)}
+a{color:var(--green);text-underline-offset:4px}a:hover{color:white}code,header,footer,small{font:14px/1.55 Consolas,monospace;overflow-wrap:anywhere}code{color:var(--ink)}nav{justify-content:flex-start;gap:12px 26px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:12px 9px;border-bottom:1px solid var(--rule);text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--soft)}td:last-child{color:var(--green);font-weight:bold}tr:last-child td:last-child{color:var(--gold)}
+article{display:grid;grid-template-columns:145px 1fr;gap:15px;padding:20px 0;border-top:1px solid var(--rule)}small{color:var(--green)}article p{margin-bottom:0}
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}figure{margin:0;text-align:center;background:var(--panel);padding:14px 6px}img{image-rendering:pixelated;width:100%;height:145px;object-fit:contain}figcaption{font-size:14px;color:var(--soft)}
+aside{background:var(--panel);border-left:4px solid var(--gold);padding:22px;margin-top:36px}aside h2{color:var(--gold)}li{margin:9px 0}footer{font-size:13px}
+@media(max-width:680px){article{grid-template-columns:1fr;gap:6px}.gallery{grid-template-columns:1fr 1fr}img{height:110px}td,th{padding:9px 5px}body{font-size:15px}}
+</style>
+<header><strong>Pony Town Redux</strong><span>dev / 28 Dec 2026</span></header>
+<main>
+<h1>151 failures resolved</h1>
+<p>The original run failed in game logic, image comparisons and test setup. The final run passed <strong>3,092 tests</strong>. Restoring isolation let Mocha reach tests that previously stopped in setup.</p>
+<nav><a href="#results">Results</a><a href="#changes">Code changes</a><a href="#frames">Frames</a><a href="#review">Open questions</a></nav>
+<section id="results"><h2>Local verification</h2>
+<table><thead><tr><th>Check</th><th>Baseline</th><th>Final</th></tr></thead><tbody>
+<tr><td>Lint findings in source files</td><td>171</td><td>0</td></tr>
+<tr><td>Mocha failures</td><td>151</td><td>0</td></tr>
+<tr><td>Passing</td><td>2,694</td><td>3,092</td></tr>
+<tr><td>Pending</td><td>23</td><td>25</td></tr></tbody></table>
+<p>Baseline <code>b38c38f</code>. The original Linux job reported 84 findings because the shell expanded an unquoted glob. Windows also reported line endings. The 171 count excludes those line endings. Two previously unreachable pending tests became visible. No skip was added.</p>
+<p>Node.js 24 · <code>npm run lint</code> · <code>tsc --noEmit</code> · <code>npm test</code> · local production build · <code>git diff --check</code>. GitHub Actions has not run on these local commits.</p></section>
+<section id="changes"><h2>What changed</h2>
+<article><small>963eab1</small><div><h3>One lint scope on both platforms</h3><p><a href="../../package.json">package.json</a> passes the quoted pattern <code>"src/ts/**/*.ts"</code> to TSLint. Git checks out TypeScript with LF. The sprite generator now emits LF. After newline normalization, regenerated sprite code matched the previous file byte for byte.</p></div></article>
+<article><small>180ad6a<br>94ac990</small><div><h3>Independent tests and repeatable inputs</h3><p><a href="../../src/ts/tests/server/localDebug.spec.ts">Local debug</a> and the leaderboard now restore their own Sinon sandboxes. Global cleanup had removed other suites’ stubs. The leaderboard uses <code>state.gifts</code>. Client mocks set <code>lastBoopOrKissAction</code>. Account tests freeze the birthday reference date. Placement tests use a point inside the allowed area. Client tests check local position and server velocity separately.</p></div></article>
+<article><small>b41c12f<br>d37cf93</small><div><h3>Read old ponies without shifting their fields</h3><p><a href="../../src/ts/common/compressPony.ts">readPonyFromBuffer</a> maps legacy flags, freckles and colors. Before v6 the flag count occupied four bits. Both four- and five-bit v6 records exist. The reader first tries the usual layout, checks the padding, then retries a known legacy layout on failure.</p><p>Five bits hold a maximum count of 31. The old writer could emit 37 flags and wrap the count. The reader can recover a wrapped v7 record when normal decoding fails. Ordinary saves still use v7. Longer flag lists use six bits in v8. <strong>Deploy client and server together.</strong> Older clients cannot read v8. No database rewrite ran.</p><p><a href="../../src/ts/server/api/pony.ts">createSavePony</a> uses strict decoding. Editable reads propagate failures so a display fallback cannot replace the record. Keep a copy of the original bytes if decoding fails. Ambiguous data that fits two layouts cannot always be distinguished.</p></div></article>
+<article><small>a01c5c8<br>e77314d</small><div><h3>Commands and player actions</h3><p><a href="../../src/ts/server/commands.ts">createRunCommand</a> returns only user-facing errors to chat. <code>/unstuck</code> resets the sender to spawn and disconnects them, except during a map switch. <code>/time</code> validates hours and minutes before touching the freeze timer. Tests check chat routing, collection counts and message types.</p><p>The independent reviewer caught a conflict between a proposed head-turn cooldown and client prediction. The final server keeps head turns available during a boop cooldown.</p></div></article>
+<article><small>05aba8b<br>1055817</small><div><h3>Locked colors and reference frames</h3><p><a href="../../src/ts/common/ponyInfo.ts">syncLockedBasePonyInfo</a> inherits the corresponding front hoof color for a locked rear fill. Separate rear patterns survive. This removed black feet on older characters. The <a href="../../src/ts/tests/client/ponyDraw.spec.ts">drawing test</a> now honors the requested head pose. Sprite counts reflect the current wing and ear sets.</p></div></article>
+<article><small>a6cf743</small><div><h3>Use values that expose data loss</h3><p>The <a href="../../src/ts/tests/common/compressPony.spec.ts">codec tests</a> now use a non-default preview background. The two-color mane case uses pattern 4 with unlocked colors. Pattern 0 stores one color, and the old test locked both slots, so it could never verify that two independent values survived.</p></div></article>
+</section>
+<section id="frames"><h2>Reviewed reference frames</h2>
+<div class="gallery">
+<figure><img src="../../src/tests/pony/selected.png" alt="Selected white pony with a filled white base"><figcaption>Selection</figcaption></figure>
+<figure><img src="../../src/tests/pony/head-turned.png" alt="Brown pony looking back"><figcaption>Head turned</figcaption></figure>
+<figure><img src="../../src/tests/pony/trot.png" alt="Pony at frame 10 of the trot"><figcaption>Trot, frame 10</figcaption></figure>
+<figure><img src="../../src/tests/pony/no-body.png" alt="Only leg and tail layers visible"><figcaption>Body hidden</figcaption></figure>
+</div>
+<p>Three snapshots were missing. Added the turned head and the Supporter 4 <a href="../../src/tests/graphics/name-sup4.png">nameplate</a> and <a href="../../src/tests/graphics/sup4.png">speech bubble</a>. Updated three existing snapshots after comparison. The trot changed by one pixel and the hidden-body frame by three. Selection follows the current silhouette and solid white base. The independent reviewer inspected all six images.</p>
+<h3>Two local clients</h3><p>In Chrome through BrowserMCP, a disposable character retained coat <code>#67aaca</code> and all three outline switches after saving and reloading. A separate Chrome session saw the blue pony in the world, then saw it disappear after <code>/unstuck</code>. The sender returned to character selection. The server test checks the spawn reset. Status polling logged refused connections while the local server was stopped for rebuilding.</p>
+<p>The minimap test exceeded the two-second limit while a production build ran in parallel. The final standalone suite passed with the original timeout. Run the build and tests sequentially on a busy machine.</p></section>
+<aside id="review"><h2>Questions for review</h2>
+<p>All 151 original failures have a passing check. These older pending cases still need a decision.</p>
+<ul>
+<li><strong>Which failure should the codec reproduce?</strong> The skipped <a href="../../src/ts/tests/common/compressPony.spec.ts">error test</a> loads a missing <code>error-1504869659641.json</code> and only prints values. Specify the expected outcome and provide a synthetic input before enabling it.</li>
+<li><strong>Should moderation override building permissions?</strong> Two skipped <a href="../../src/ts/tests/server/serverActions.spec.ts">tile and wall tests</a> assume a moderator can modify terrain. Confirm map ownership and role requirements before changing access.</li>
+<li><strong>Is the filled selection base intended?</strong> The active test records what the renderer draws. The earlier reference showed a thin ring. No selection artwork was changed.</li>
+</ul>
+<p>The other pending groups cover the account model, origin tracking and reporting. Their skip markers predate this work. No privileged permissions were changed to make them run.</p></aside>
+</main><footer><span>Pony Town Redux · Local verification</span><a href="#results">Back to results ↑</a></footer>
+</html>

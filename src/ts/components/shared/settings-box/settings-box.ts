@@ -1,15 +1,17 @@
-import { Component, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { isGameShortcut } from '../../../client/htmlUtils';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
 import { Subscription, interval } from 'rxjs';
 import { Action } from '../../../common/interfaces';
+import { MIN_SCALE, MAX_SCALE } from '../../../client/constants';
 import { GameService } from '../../services/gameService';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
 import { isMobile } from '../../../client/data';
 import { Dropdown } from '../directives/dropdown';
 import {
-	emptyIcon, faCog, faSearch, faSignOutAlt, faVolumeOff, faVolumeUp, faVolumeDown, faPlus, faMinus,
+	faCog, faSignOutAlt, faVolumeOff, faVolumeUp, faVolumeDown, faPlus, faMinus,
 	faStepForward, faPause, faPlay, faChevronUp, faChevronDown
 } from '../../../client/icons';
 import { SettingsService } from '../../services/settingsService';
@@ -22,12 +24,10 @@ import { Audio } from '../../services/audio';
 })
 export class SettingsBox implements OnInit, OnDestroy {
 	readonly cogIcon = faCog;
-	readonly searchIcon = faSearch;
 	readonly signOutIcon = faSignOutAlt;
 	readonly volumeOffIcon = faVolumeOff;
 	readonly volumeDownIcon = faVolumeDown;
 	readonly volumeUpIcon = faVolumeUp;
-	readonly emptyIcon = emptyIcon;
 	readonly plusIcon = faPlus;
 	readonly minusIcon = faMinus;
 	readonly backwardIcon = faStepForward;
@@ -36,16 +36,16 @@ export class SettingsBox implements OnInit, OnDestroy {
 	readonly forwardIcon = faStepForward;
 	readonly chevronUpIcon = faChevronUp;
 	readonly chevronDownIcon = faChevronDown;
-	
+
 	modalRef?: BsModalRef;
 	time?: string;
-	scaleOptions = { min: 1, max: 4 };
+	readonly scaleOptions = { min: MIN_SCALE, max: MAX_SCALE };
 	musicExpanded = false;
 	visualizerBars = [0, 0, 0, 0, 0];
 	private updateSubscription?: Subscription;
 	private modalLifecycleSubscription?: Subscription;
 	private lastModalState?: boolean;
-	
+
 	@ViewChild('dropdown', { static: true }) dropdown!: Dropdown;
 	@ViewChild('actionsModal', { static: true }) actionsModal!: TemplateRef<any>;
 	@ViewChild('settingsModal', { static: true }) settingsModal!: TemplateRef<any>;
@@ -112,8 +112,17 @@ export class SettingsBox implements OnInit, OnDestroy {
 	get volumeIcon() {
 		return this.volume === 0 ? this.volumeOffIcon : (this.volume < 50 ? this.volumeDownIcon : this.volumeUpIcon);
 	}
+	get volumeLabel() {
+		return this.volume === 0 ? 'Unmute music' : 'Mute music';
+	}
 	get isMod() {
 		return this.model.isMod;
+	}
+	get tools() {
+		return this.game.ownerTools;
+	}
+	restoreAdmin() {
+		if (this.tools && this.tools.player) this.tools.run({ action: 'mode', mode: 'admin' });
 	}
 	get hasInvites() {
 		return this.isMod; // TEMP
@@ -125,7 +134,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 			}
 		});
 
-		this.game.onClock
+		this.subscription.add(this.game.onClock
 			.pipe(
 				distinctUntilChanged(),
 			)
@@ -133,7 +142,8 @@ export class SettingsBox implements OnInit, OnDestroy {
 				const worldState = this.game.worldState;
 				let displayTime = text;
 
-				if (worldState) {
+				const env = this.game.map.state.environment;
+				if (worldState && !(env && env.time)) {
 					if (worldState.timeFrozen) {
 						if (worldState.frozenHour !== undefined) {
 							const dayStart = 4.75;
@@ -157,7 +167,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 				} else {
 					this.time = displayTime;
 				}
-			});
+			}));
 
 		this.updateSubscription = interval(100).subscribe(() => {
 			this.updateVisualizerBars();
@@ -280,7 +290,9 @@ export class SettingsBox implements OnInit, OnDestroy {
 	private syncModalStateFromDom() {
 		this.setPlayerModalState(document.body.classList.contains('modal-open'));
 	}
-	openSettings() {
+	settingsTab = 0;
+	openSettings(page?: 'chat') {
+		this.settingsTab = page === 'chat' ? 2 : 0;
 		this.openModal(this.settingsModal);
 		this.dropdown.close();
 	}
@@ -301,6 +313,17 @@ export class SettingsBox implements OnInit, OnDestroy {
 	openTestModal() {
 		this.openModal(this.testModal);
 		this.dropdown.close();
+	}
+	@HostListener('document:keydown', ['$event'])
+	editorShortcut(event: KeyboardEvent, gear = false) {
+		if (event.code === 'Backquote' && this.tools && this.tools.player && !event.repeat && (gear || isGameShortcut(event))) {
+			event.preventDefault();
+			this.restoreAdmin();
+		}
+		if (event.code === 'KeyJ' && !event.repeat && this.gameService.playing && !this.game.editingActions && isGameShortcut(event)) {
+			event.preventDefault();
+			this.openGameCharacter();
+		}
 	}
 	openGameCharacter() {
 		this.game.onOpenGameCharacter.next();

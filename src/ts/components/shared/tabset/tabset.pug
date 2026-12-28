@@ -8,6 +8,7 @@
 		[id]="tab.id"
 		[class.active]="i === activeIndex"
 		[class.disabled]="tab.disabled"
+		[attr.aria-label]="tab.title || null"
 		[tabindex]="i === activeIndex ? 0 : -1"
 		[attr.aria-controls]="(!destroyOnHide || i === activeIndex ? tab.id + '-panel' : null)"
 		[attr.aria-selected]="i === activeIndex"

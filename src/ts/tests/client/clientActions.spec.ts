@@ -1,26 +1,29 @@
 import { stubClass, resetStubMethods } from '../lib';
 import { NgZone } from '@angular/core';
 import { encodeString } from 'ag-sockets/dist/utf8';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonStub } from 'sinon';
 import {
-	MessageType, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather, InfoFlags, Pony
+	MessageType, FriendStatusFlags, PlayerStatus, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather,
+	InfoFlags
 } from '../../common/interfaces';
+import { Pony } from '../../client/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
 import { GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
 import { mock, entity, mockSubject, MockSubject } from '../mocks';
-import { encodeUpdateSimple } from '../../common/encoders/updateEncoder';
+import { encodeUpdateSimple } from '../updatePackets';
 import { ServerActions } from '../../server/serverActions';
 import { PaletteManager } from '../../graphics/paletteManager';
 import { createCamera } from '../../common/camera';
 import { commonPalettes } from '../../graphics/graphicsUtils';
 import { Model } from '../../components/services/model';
 import { createRegion } from '../../common/region';
-import { getTile, addEntity, setRegion, createWorldMap } from '../../common/worldMap';
+import { addEntity, setRegion, createWorldMap } from '../../client/worldMap';
+import { getTile } from '../../common/worldMap';
 import { createServerRegion } from '../../server/serverRegion';
 import { ServerRegion } from '../../server/serverInterfaces';
 
@@ -36,8 +39,8 @@ describe('ClientActions', () => {
 
 	beforeEach(() => {
 		zone = { run: (f: any) => f() } as any;
-		resetStubMethods(gameService, 'left', 'joined', 'disconnected');
-		resetStubMethods(server, 'action', 'getPonies', 'fixedPosition');
+		resetStubMethods(gameService, 'left', 'joined', 'disconnected', 'invalidVersion');
+		resetStubMethods(server, 'action', 'getPonies', 'fixedPosition', 'actionParam2');
 		resetStubMethods(model);
 		onMessage = mockSubject();
 		onPonyAddOrUpdate = mockSubject();
@@ -52,6 +55,7 @@ describe('ClientActions', () => {
 		game.onMessage = onMessage as any;
 		game.onPonyAddOrUpdate = onPonyAddOrUpdate as any;
 		game.onPartyUpdate = new Subject();
+		game.chatCommands = new BehaviorSubject<string[]>([]);
 		game.paletteManager = new PaletteManager();
 		game.onActionsUpdate = new Subject();
 		game.webgl = { palettes: commonPalettes } as any;
@@ -62,8 +66,39 @@ describe('ClientActions', () => {
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
 	});
 
+	it('clears command access on disconnect', () => {
+		clientActions.chatCommands(['help', 'map']);
+		expect(game.chatCommands.value).eql(['help', 'map']);
+		clientActions.disconnected();
+		expect(game.chatCommands.value).eql([]);
+	});
+
 	it('can be created with defaults', () => {
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
+	});
+
+	it('clears remote profiles on invisible presence and never reassigns zero chat IDs', () => {
+		const changes = stub();
+		game.onEntityIdUpdate = new Subject();
+		game.onEntityIdUpdate.subscribe(changes);
+		game.model = { friends: [], friends$: new Subject() } as any;
+		game.select = stub();
+		const online = {
+			accountId: 'someone', status: FriendStatusFlags.Online, entityId: 3,
+			location: 'House', presence: PlayerStatus.Busy,
+		};
+		clientActions.updateFriends([online], false);
+		assert.notCalled(changes);
+		game.selected = { fake: true, id: 3 } as Pony;
+		clientActions.updateFriends([{
+			accountId: online.accountId, status: FriendStatusFlags.None, entityId: 0,
+			lastSeenAt: 1234, lastServer: 'Test',
+		}], false);
+		assert.calledWith(game.select as SinonStub, undefined);
+		assert.calledWith(changes, { old: 3, new: 0 });
+		expect(game.model.friends![0]).include({ location: undefined, presence: undefined, lastSeenAt: 1234, lastServer: 'Test' });
+		clientActions.updateFriends([{ ...online, entityId: 5 }], false);
+		assert.calledOnce(changes);
 	});
 
 	describe('connected()', () => {
@@ -105,6 +140,13 @@ describe('ClientActions', () => {
 		});
 	});
 
+	it('reports a socket version mismatch without entering the world', () => {
+		clientActions.invalidVersion();
+		assert.calledOnce(gameService.invalidVersion);
+		assert.notCalled(gameService.joined);
+		assert.notCalled(server.actionParam2);
+	});
+
 	describe('disconnected()', () => {
 		it('notifies game service', () => {
 			clientActions.disconnected();
@@ -137,6 +179,25 @@ describe('ClientActions', () => {
 			expect(game.map.regionsY).equal(2);
 			expect(game.map.defaultTile).equal(TileType.Water);
 		});
+	});
+
+	it('accepts only complete minimaps of the current size and clears them on transition', () => {
+		const { width, height } = game.map;
+		const data = new Uint8Array(width * height * 4);
+		clientActions.mapTest(width / 2, height * 2, data);
+		clientActions.mapTest(width, height, data.subarray(1));
+		expect(game.minimap).undefined;
+
+		clientActions.mapTest(width, height, data);
+		expect(game.minimap!.visible).false;
+		game.minimap!.visible = true;
+		clientActions.mapTest(width, height, data);
+		expect(game.minimap!.visible).true;
+		clientActions.mapSwitching();
+		expect(game.minimap).undefined;
+		clientActions.mapTest(width, height, data);
+		clientActions.disconnected();
+		expect(game.minimap).undefined;
 	});
 
 	describe('myEntity()', () => {
@@ -185,6 +246,31 @@ describe('ClientActions', () => {
 			const emptyUpdate = encodeUpdateSimple(region);
 
 			clientActions.update([], [], null, [emptyUpdate], []);
+		});
+
+		it('dispatches a region delta in wire order and rejects truncation before applying it', () => {
+			// The 7d7ced4 update fixture addressed to the loaded region at (0, 0).
+			const data = Buffer.from('000000000c87102030400164021c0800ec00300504000002fedcba98000002fd0101020a8000', 'hex');
+			const remove = stub(handlers, 'handleRemoveEntity');
+			try {
+				expect(() => clientActions.update([], [], null, [data.slice(0, 26)], [])).to.throw();
+				assert.notCalled(handleUpdateEntity);
+				assert.notCalled(remove);
+				expect(getTile(game.map, 1, 2)).equal(TileType.Dirt);
+
+				clientActions.update([], [], null, [data], [[765, 'OK', MessageType.Chat]]);
+				assert.calledOnce(handleUpdateEntity);
+				expect(handleUpdateEntity.firstCall.args[1]).include({
+					id: 0x10203040, x: 11.125, y: 22.5, vx: 1, vy: -2.5, switchRegion: true, playerState: 4,
+				});
+				assert.calledTwice(remove);
+				expect(remove.firstCall.args[1]).equal(0xfedcba98);
+				expect(remove.secondCall.args[1]).equal(765);
+				expect(getTile(game.map, 1, 2)).equal(TileType.Stone);
+				assert.callOrder(handleUpdateEntity, remove, handleSays);
+			} finally {
+				remove.restore();
+			}
 		});
 
 		it('updates map tiles', () => {
@@ -262,7 +348,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 456, 'name', 'test', 'note', NotificationFlags.Ok);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, open: false, fresh: true, pony: e }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, entityId: 456, pony: e }
 			]);
 		});
 
@@ -272,7 +358,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 0, 'name', 'test', 'note', NotificationFlags.Ok);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, open: false, fresh: true, pony }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, entityId: 0, pony }
 			]);
 		});
 
@@ -282,7 +368,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 0, 'name', 'test', 'note', NotificationFlags.Supporter);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Supporter, open: false, fresh: true, pony }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Supporter, entityId: 0, pony }
 			]);
 		});
 	});

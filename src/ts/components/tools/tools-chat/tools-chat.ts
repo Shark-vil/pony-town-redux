@@ -3,16 +3,18 @@ import {
 	drawSpeechBaloon, drawNamePlate, createCommonPalettes, drawBaloon, DrawNameFlags
 } from '../../../graphics/graphicsUtils';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
+import { PATREON_COLOR, WHITE, BLACK, TRANSPARENT } from '../../../common/colors';
 import {
-	GRASS_COLOR, getMessageColor, OUTLINE_COLOR, MOD_COLOR, ADMIN_COLOR, PATREON_COLOR, ANNOUNCEMENT_COLOR,
-	WHITE, PARTY_COLOR, RED, ORANGE, PURPLE, GREEN, YELLOW, BLUE, BLACK, CYAN, TRANSPARENT, WHISPER_COLOR
-} from '../../../common/colors';
+	GRASS_COLOR, getMessageColor, OUTLINE_COLOR, MOD_COLOR, ADMIN_COLOR, ANNOUNCEMENT_COLOR, PARTY_COLOR, RED, ORANGE,
+	PURPLE, GREEN, YELLOW, BLUE, CYAN, WHISPER_COLOR
+} from '../../../client/colors';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
-import { MessageType, FontPalettes, Palette } from '../../../common/interfaces';
+import { MessageType } from '../../../common/interfaces';
+import { FontPalettes, Palette } from '../../../graphics/interfaces';
 import { faHome, faStar } from '../../../client/icons';
 import * as sprites from '../../../generated/sprites';
 import { disableImageSmoothing } from '../../../client/canvasUtils';
-import { mockPaletteManager } from '../../../common/ponyInfo';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { fontPal, fontSmallPal } from '../../../client/fonts';
 import { measureText, drawText, drawOutlinedText, lineBreak, drawTextAligned, HAlign } from '../../../graphics/spriteFont';
 import { rect } from '../../../common/rect';
@@ -88,7 +90,7 @@ export class ToolsChat implements AfterViewInit {
 		{ label: 'РАЗРАБОТЧИК tag', color: ADMIN_COLOR, font: () => fontSmallPal },
 		{ label: 'САППОРТЕР tag', color: PATREON_COLOR, font: () => fontSmallPal },
 		{ label: 'СКРЫТЫЙ tag', color: ANNOUNCEMENT_COLOR, font: () => fontSmallPal },
-		
+
 	];
 	private bg = GRASS_COLOR;
 	private initialized = false;

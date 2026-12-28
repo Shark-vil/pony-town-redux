@@ -4,7 +4,9 @@
 
 ## Current behavior
 
-For private maps findOrCreateMapForClient always selects the party ID when the client has a party. The personal account ID is selected only when playing solo.
+In a party, open Build → Settings → Use own map. Switching takes you to your own copy of the current house or island. The choice applies to both destinations for this connection. Switch it off to return to the party's copy. Save edits before leaving an instance. Empty instances expire. Inviting another player creates a separate shared instance. If the invitation expires or is declined, the original personal layout remains available until it expires.
+
+The [server](../../src/ts/server/world.ts) chooses the instance again if membership changes during travel. Personal maps use the player's own permissions and default house save. The shared map keeps its leader, locks and settings. [Queue checks](../../src/ts/tests/server/world.spec.ts) change the party during travel and block the arrival region. The server resolves the new destination and uses a nearby free tile or the spawn area. [Travel checks](../../src/ts/tests/server/building.spec.ts) cover a guest switching parties. [Slot tests](../../src/ts/tests/server/mapSlots.spec.ts) cover restoring a guest's personal layout.
 
 [world.ts#L1037](../../src/ts/server/world.ts#L1037) · [party.ts#L51](../../src/ts/server/services/party.ts#L51)
 

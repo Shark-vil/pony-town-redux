@@ -1,6 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
-import { Palette } from '../../common/interfaces';
+import { Palette } from '../../graphics/interfaces';
 import { releasePalette, PaletteManager } from '../../graphics/paletteManager';
 
 describe('PaletteManager', () => {

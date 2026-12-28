@@ -1,10 +1,10 @@
 import { groupBy, uniq, compact } from 'lodash';
 import {
 	duplicatesCollector, emailName, compareDuplicates, getIdsFromNote, createDuplicateResult
-} from '../../common/adminUtils';
-import { Account, Origin, DuplicatesInfo, DuplicateResult } from '../../common/adminInterfaces';
+} from '../adminUtils';
+import { DuplicatesInfo, DuplicateResult } from '../../common/adminInterfaces';
+import { LiveAccount, LiveOrigin } from '../adminInterfaces';
 import { HOUR } from '../../common/constants';
-import { DuplicateInfoEntry } from '../../common/adminInterfaces';
 import { Account as DBAccount, Character, ICharacter, IAccount } from '../db';
 import { removeItem, includes, flatten } from '../../common/utils';
 import { AdminService } from '../services/adminService';
@@ -16,7 +16,7 @@ const DUPLICATE_TIMEOUT = 1 * HOUR;
 let duplicateEntries: string[] | undefined = undefined;
 let duplicateTimestamp = 0;
 
-export async function getDuplicateEntries(accounts: Account[], force: boolean) {
+export async function getDuplicateEntries(accounts: LiveAccount[], force: boolean) {
 	if (!duplicateEntries || force || (Date.now() - duplicateTimestamp) > DUPLICATE_TIMEOUT) {
 		duplicateTimestamp = Date.now();
 		duplicateEntries = [
@@ -28,14 +28,14 @@ export async function getDuplicateEntries(accounts: Account[], force: boolean) {
 	return duplicateEntries;
 }
 
-export function getDuplicateEmails(accounts: Account[]) {
+export function getDuplicateEmails(accounts: LiveAccount[]) {
 	const duplicates: string[] = [];
 	const collect = duplicatesCollector(duplicates);
 	accounts.forEach(a => a.emails !== undefined && a.emails.forEach(collect));
 	return duplicates;
 }
 
-export function getDuplicateAuths(accounts: Account[]) {
+export function getDuplicateAuths(accounts: LiveAccount[]) {
 	const duplicates: string[] = [];
 	const collect = duplicatesCollector(duplicates);
 	accounts.forEach(a => a.auths !== undefined && a.auths.forEach(a => a.url && collect(a.url)));
@@ -43,6 +43,12 @@ export function getDuplicateAuths(accounts: Account[]) {
 }
 
 // get duplicate info
+
+interface DuplicateInfoEntry {
+	account: string;
+	userAgent: string;
+	ponies: string[];
+}
 
 export async function getDuplicateInfo(accountId: string, otherAccounts: string[]): Promise<DuplicateInfoEntry[]> {
 	const ids = [accountId, ...otherAccounts];
@@ -124,38 +130,38 @@ async function getAllDuplicates(service: AdminService, accountId: string): Promi
 	}
 }
 
-function getDuplicates(account: Account) {
-	const accounts: Account[] = [];
-	const origins: Origin[] = [];
+function getDuplicates(account: LiveAccount) {
+	const accounts: LiveAccount[] = [];
+	const origins: LiveOrigin[] = [];
 	removeItem(accounts, account);
 	collectDuplicates(accounts, origins, account, 3);
 	return accounts;
 }
 
-function getDuplicatesByNote(service: AdminService, account: Account) {
+function getDuplicatesByNote(service: AdminService, account: LiveAccount) {
 	const linkedTo = compact(getIdsFromNote(account.note).map(id => service.accounts.get(id)));
 	const linkedFrom = service.getAccountsByNoteRef(account._id);
 	return uniqueOtherAccounts([...linkedTo, ...linkedFrom], account);
 }
 
-function getDuplicatesByEmail(service: AdminService, account: Account) {
+function getDuplicatesByEmail(service: AdminService, account: LiveAccount) {
 	const accounts = (account.emails || [])
 		.map(emailName)
 		.map(name => service.getAccountsByEmailName(name));
 	return uniqueOtherAccounts(flatten(accounts), account);
 }
 
-function getDuplicatesByBrowserId(service: AdminService, account: Account) {
+function getDuplicatesByBrowserId(service: AdminService, account: LiveAccount) {
 	const browserId = account.lastBrowserId;
 	const accounts = browserId && service.getAccountsByBrowserId(browserId) || [];
 	return uniqueOtherAccounts(accounts, account);
 }
 
-function uniqueOtherAccounts(accounts: Account[], exclude: Account) {
+function uniqueOtherAccounts(accounts: LiveAccount[], exclude: LiveAccount) {
 	return uniq(accounts.filter(a => a !== exclude));
 }
 
-function collectDuplicates(accounts: Account[], origins: Origin[], account: Account, level: number) {
+function collectDuplicates(accounts: LiveAccount[], origins: LiveOrigin[], account: LiveAccount, level: number) {
 	if (level > 0 && !includes(accounts, account)) {
 		accounts.push(account);
 		account.originsRefs!.forEach(o => {
@@ -172,7 +178,7 @@ function collectDuplicates(accounts: Account[], origins: Origin[], account: Acco
 
 // unused
 
-export function getDuplicateEmailNames(accounts: Account[]) {
+export function getDuplicateEmailNames(accounts: LiveAccount[]) {
 	const set = new Set();
 
 	return uniq(accounts.reduce<string[]>((duplicates, a) => {

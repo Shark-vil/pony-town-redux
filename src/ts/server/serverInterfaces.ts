@@ -1,14 +1,15 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
-import { ClientActions } from '../client/clientActions';
+import { GameClient } from '../common/clientContracts';
 import {
-	Entity, ServerFlags, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
-	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags
+	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
+	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
-import { AccountUpdate, CharacterState, GameServerSettings, Suspicious } from '../common/adminInterfaces';
+import { AccountUpdate, CharacterState, GameServerSettings } from '../common/adminInterfaces';
+import { Suspicious } from './security';
 
 export interface EntityUpdate {
-	entity: Entity;
+	entity: ServerEntity;
 	flags: UpdateFlags;
 
 	// NOTE: need to use different position than current entity.x/y
@@ -38,6 +39,7 @@ export interface Reporter {
 }
 
 export interface ServerNotification {
+	targetAccountId?: string;
 	id: number;
 	name: string;
 	message: string;
@@ -50,11 +52,14 @@ export interface ServerNotification {
 }
 
 export interface ServerParty {
+	name?: string;
+	invite?: { code: string; expires: number };
+	lastNotification?: number;
 	id: string;
 	leader: IClient;
 	leaderTimeout?: any;
 	clients: IClient[];
-	pending: { client: IClient; notificationId: number; }[];
+	pending: { client: IClient; notificationId: number; sender?: string; }[];
 	cleanup?: number;
 }
 
@@ -130,9 +135,14 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editableEntityLimit: number;
 	editableArea?: Rect;
 	editingLocked: boolean;
+	islandScenery?: {
+		groups: Map<string, { entities: ServerEntity[]; season?: Season; }>;
+		removed: Set<string>;
+	};
+	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
-export interface IClient extends ClientActions, ClientExtensions {
+export interface IClient extends GameClient, ClientExtensions {
 	// origin info
 	ip: string;
 	country: string;
@@ -158,6 +168,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 
 	isMobile: boolean;
 	isMod: boolean;
+	playerView?: boolean;
 	shadowed: boolean;
 	supporterLevel: number;
 	pony: ServerEntity;
@@ -171,7 +182,10 @@ export interface IClient extends ClientActions, ClientExtensions {
 	selected?: ServerEntity;
 	reporter: Reporter;
 	notifications: ServerNotification[];
+	lastNotificationId?: number;
 	party?: ServerParty;
+	partyPermissions?: number;
+	useOwnMap?: boolean;
 	ignores: Set<string>;
 	hides: Set<string>;
 	permaHides: Set<string>;
@@ -238,14 +252,15 @@ export interface IClient extends ClientActions, ClientExtensions {
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
 export interface ServerEntity extends Entity {
+	islandSceneryKey?: string;
 	// flags
-	serverFlags?: ServerFlags;
 	canFly?: boolean;
 	canMagic?: boolean;
 
 	// state
 	region?: ServerRegion;
 	client?: IClient;
+	extraOptions?: Record<string, unknown>;
 
 	// interaction
 	interact?: Interact;

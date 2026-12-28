@@ -26,25 +26,29 @@
 	padding: 0 8px;
 }
 
-.chat-input {
-	opacity: 0.6;
-	background: black;
-	color: white;
-	border: none;
-	z-index: 1;
-	padding: 8px;
-	font-size: 14px;
-	padding-right: 73px;
-	padding-left: 90px;
+.chat-composer {
+	display: flex;
+	align-items: center;
+	height: 100%;
+	padding: 0 73px 0 42px;
+	background: rgba(0, 0, 0, .6);
 	border-radius: $border-radius-base;
+}
+
+.chat-input {
+	flex: 1;
+	min-width: 0;
+	background: transparent;
+	color: white;
+	border: 0;
+	padding: 8px 0 8px 6px;
+	font-size: 14px;
 	outline: none;
-	width: 100%;
 }
 
 .chat-box-type {
-	position: absolute;
-	left: 42px;
-	top: 8px;
+	position: relative;
+	max-width: 58%;
 	font-size: 14px;
 	user-select: none;
 	cursor: pointer;
@@ -99,6 +103,12 @@
 	}
 }
 
+.chat-box-type-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .chat-type-tooltip {
 	position: absolute;
 	left: -6px;
@@ -116,7 +126,7 @@
 	cursor: default;
 }
 
-.chat-type-menu {
+.chat-type-menu, .command-menu {
 	position: absolute;
 	left: -6px;
 	bottom: calc(100% + 8px);
@@ -207,12 +217,53 @@
 }
 
 .chat-box-type-name {
-	display: inline-block;
-	max-width: 120px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	vertical-align: bottom;
+	display: inline;
+}
+
+.command-menu {
+	left: 36px;
+	bottom: calc(100% + 4px);
+	z-index: 4;
+	// Leave the world zoom buttons clear on narrow screens.
+	max-width: calc(100% - 76px);
+	overflow-wrap: anywhere;
+	font-size: 13px;
+}
+
+.command-options {
+	max-height: 35vh;
+	@media (min-height: 620px) { max-height: 216px; }
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.command-option {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 30px;
+
+	&.active {
+		color: $gold;
+		box-shadow: inset 3px 0 $gold;
+	}
+
+	@media (pointer: coarse) {
+		min-height: 40px;
+	}
+}
+
+.command-usage, .command-hint {
+	color: rgba(white, 0.76);
+}
+
+.command-usage {
+	margin-left: 14px;
+	text-align: right;
+}
+
+.command-hint {
+	padding: 4px 10px;
 }
 
 .chat-char-count {

@@ -1,6 +1,6 @@
 import { uniq } from 'lodash';
 import { Types } from 'mongoose';
-import { Profile } from '../common/interfaces';
+import { Profile } from './oauth';
 import { arraysEqual } from '../common/utils';
 import { IAccount, IAuth, Auth, findAuthByOpenId, updateAuth, UpdateAuth, Account } from './db';
 import { system } from './logger';

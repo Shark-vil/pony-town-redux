@@ -3,21 +3,22 @@ import { useFakeTimers, SinonFakeTimers, SinonStub, stub, assert } from 'sinon';
 import {
 	createClient, createIgnorePlayer, findClientByEntityId, setEntityExpression, interactWith,
 	cancelEntityExpression, canPerformAction, createClientAndPony, addIgnore, turnHead, boop, stand,
-	sit, lie, fly, expressionAction, isIgnored, resetClientUpdates, holdItem, unholdItem, holdToy, unholdToy
+	sit, lie, fly, expressionAction, resetClientUpdates, holdItem, unholdItem, holdToy, unholdToy
 } from '../../server/playerUtils';
+import { isIgnored } from '../../server/playerVisibility';
 import { mockClient, clientPony, serverEntity, genObjectId, setupCollider } from '../mocks';
 import { IClient } from '../../server/serverInterfaces';
 import { createFunctionWithPromiseHandler } from '../lib';
 import { parseExpression } from '../../common/expressionUtils';
 import { encodeExpression, decodeExpression, EMPTY_EXPRESSION } from '../../common/encoders/expressionEncoder';
-import { EXPRESSION_TIMEOUT } from '../../common/constants';
+import { EXPRESSION_TIMEOUT } from '../../server/constants';
 import { CharacterState } from '../../common/adminInterfaces';
 import { Action, PonyOptions, EntityState, UpdateFlags } from '../../common/interfaces';
 import { createServerRegion } from '../../server/serverRegion';
 import { rect } from '../../common/rect';
 import { CounterService } from '../../server/services/counter';
 import { createCamera } from '../../common/camera';
-import { getRegion } from '../../common/worldMap';
+import { getRegion } from '../../common/region';
 import { createServerMap } from '../../server/serverMap';
 import { createBinaryWriter, getWriterBuffer } from 'ag-sockets';
 import { sendAction } from '../../server/entityUtils';
@@ -134,6 +135,10 @@ describe('playerUtils', () => {
 				safeY: 20,
 				lastPacket: 123,
 				lastBoopOrKissAction: 0,
+				afk: false,
+				autoAfkSleeping: false,
+				speedMultiplier: 1,
+				lastToysCommandTime: 0,
 				lastExpressionAction: 0,
 				lastX: 10,
 				lastY: 20,
@@ -613,7 +618,7 @@ describe('playerUtils', () => {
 			client.shadowed = true;
 			getRegion(client.map, 0, 0).entities.push(serverEntity(0, 4.2, 5, 0, { boop: stubBoop }));
 
-			boop(client, 0);
+			boop(client, 100);
 
 			assert.notCalled(stubBoop);
 			expect(client.pony.region!.entityUpdates.length).eql(0);
@@ -622,7 +627,7 @@ describe('playerUtils', () => {
 		it('does nothing if cannot perform action', () => {
 			client.lastBoopOrKissAction = 1000;
 
-			boop(client, 0);
+			boop(client, 100);
 
 			expect(client.pony.region!.entityUpdates.length).eql(0);
 		});
@@ -630,7 +635,7 @@ describe('playerUtils', () => {
 		it('does nothing if moving', () => {
 			client.pony.vx = 1;
 
-			boop(client, 0);
+			boop(client, 100);
 
 			expect(client.pony.region!.entityUpdates.length).eql(0);
 		});
@@ -646,14 +651,14 @@ describe('playerUtils', () => {
 			expect(client.pony.state).equal(EntityState.HeadTurned);
 		});
 
-		it('does not update flags if cannot perform action', () => {
+		it('matches the client head turn during a boop cooldown', () => {
 			const client = mockClient();
 			client.lastBoopOrKissAction = Date.now() + 1000;
-			client.pony.state = 0;
+			client.pony.state = EntityState.PonySitting;
 
 			turnHead(client);
 
-			expect(client.pony.state).equal(0);
+			expect(client.pony.state).equal(EntityState.PonySitting | EntityState.HeadTurned);
 		});
 	});
 

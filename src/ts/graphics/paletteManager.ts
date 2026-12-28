@@ -1,4 +1,4 @@
-import { Palette, PaletteManager as IPaletteManager } from '../common/interfaces';
+import { Palette, PaletteManager as IPaletteManager } from './interfaces';
 import { Texture2D, resizeTexture, disposeTexture, createEmptyTexture } from './webgl/texture2d';
 import { times, flatten, computeCRC } from '../common/utils';
 
@@ -8,6 +8,17 @@ const MAX_SIZE = 2048;
 export function createPalette(colors: Uint32Array): Palette {
 	return { x: 0, y: 0, u: 0, v: 0, refs: 1, colors };
 }
+
+export const mockPaletteManager: IPaletteManager = {
+	add(colors: number[]): Palette {
+		return this.addArray(new Uint32Array(colors));
+	},
+	addArray(colors: Uint32Array): Palette {
+		return createPalette(colors);
+	},
+	init() {
+	}
+};
 
 export function releasePalette(palette: Palette | undefined) {
 	if (palette && palette.refs) {

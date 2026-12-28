@@ -5,14 +5,16 @@ import { range } from 'lodash';
 import { getWriterBuffer } from 'ag-sockets';
 import { encodeString } from 'ag-sockets/dist/utf8';
 import {
-	ChatType, TileType, Action, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
-	typingIndicatorMessage, MessageType
+	ChatType, TileType, Action, FriendStatusFlags, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
+	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
-import { CharacterState, ServerConfig, GameServerSettings } from '../../common/adminInterfaces';
-import { IClient, AccountService } from '../../server/serverInterfaces';
+import { hammer, placeableEntities } from '../../common/entities';
+import { CharacterState, GameServerSettings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../../server/adminInterfaces';
+import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
 import { ServerActions } from '../../server/serverActions';
 import { World } from '../../server/world';
-import { setTile, createServerMap } from '../../server/serverMap';
+import { setTile, createServerMap, refreshBuilding } from '../../server/serverMap';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
 import { HidingService } from '../../server/services/hiding';
@@ -24,6 +26,8 @@ import { encodeExpression } from '../../common/encoders/expressionEncoder';
 import { SupporterInvitesService } from '../../server/services/supporterInvites';
 import { createCamera } from '../../common/camera';
 import { FriendsService } from '../../server/services/friends';
+import * as db from '../../server/db';
+import { computeFriendsCRC } from '../../common/utils';
 import * as playerUtils from '../../server/playerUtils';
 
 describe('ServerActions', () => {
@@ -92,6 +96,7 @@ describe('ServerActions', () => {
 		let clock: SinonFakeTimers;
 
 		beforeEach(() => {
+			resetStubMethods(accountService, 'updateAccount');
 			clock = useFakeTimers();
 		});
 
@@ -119,12 +124,20 @@ describe('ServerActions', () => {
 			assert.calledWith(partyService.clientDisconnected, client);
 		});
 
+		it('keeps the previous public timestamp and server on a hidden disconnect', () => {
+			client.accountSettings.hidden = true;
+			serverActions.disconnected();
+			assert.calledWith(accountService.updateAccount, client.accountId, { lastVisit: new Date(0), state: undefined });
+		});
+
 		it('updates last visit', () => {
 			clock.setSystemTime(1234);
 
 			serverActions.disconnected();
 
-			assert.calledWith(accountService.updateAccount, client.accountId, { lastVisit: new Date(1234), state: undefined });
+			assert.calledWith(accountService.updateAccount, client.accountId, {
+				lastVisit: new Date(1234), state: undefined, lastOnline: new Date(1234), lastVisibleServer: server.name,
+			});
 		});
 
 		it('updates character state', () => {
@@ -317,6 +330,71 @@ describe('ServerActions', () => {
 	});
 
 	describe('actionParam()', () => {
+		it('refreshes offline history on rejoin without revealing a hidden connection with the same roster', async () => {
+			const friend = mockClient({ accountSettings: { hidden: true } });
+			const accountId = friend.accountId;
+			const record = {
+				accountId, accountName: 'Friend', name: 'Last visible', nameBad: false, pony: undefined,
+				lastSeenAt: 1234, lastServer: 'Test',
+			};
+			client.friends.add(accountId);
+			world.clientsByAccount.set(accountId, friend);
+			const first = stub(db, 'findFriends').resolves([record]);
+			const update = stub(client, 'updateFriends');
+			try {
+				const crc = computeFriendsCRC([accountId]);
+				serverActions.actionParam(Action.FriendsCRC, crc);
+				await Promise.resolve();
+				assert.calledOnce(update);
+				expect(update.args[0][0][0]).include({
+					accountId, entityId: 0, status: FriendStatusFlags.None, lastSeenAt: 1234, lastServer: 'Test',
+				});
+				expect(update.args[0][0][0]).not.have.property('location');
+				serverActions.actionParam(Action.FriendsCRC, crc);
+				assert.calledOnce(first);
+			} finally {
+				first.restore();
+			}
+		});
+
+		it('equips only the requested unlocked toy, including the high bit', () => {
+			client.account.state = { toys: 1 << 31 };
+			client.pony.options = {};
+			for (const id of [0, 1, 32.5, 64]) serverActions.actionParam(Action.DropToy, id);
+			expect(client.pony.options.toy).undefined;
+			serverActions.actionParam(Action.DropToy, 32);
+			expect(client.pony.options.toy).equal(32);
+		});
+
+		it('places the selected furniture only with a hammer in the editable area', () => {
+			const add = stub(world, 'addEntity');
+			const item = { x: 2, y: 5, type: placeableEntities[3].type };
+			const place = (params = item) => serverActions.actionParam(Action.PlaceEntity, params);
+			client.map.editableArea = { x: 0, y: 3, w: 6, h: 4 };
+			client.map.editableEntityLimit = 1;
+			client.pony.options!.hold = hammer.type;
+			place();
+			client.map.flags = MapFlags.EditableEntities;
+			client.map.usage = MapUsage.Party;
+			client.map.instance = client.accountId;
+			refreshBuilding(client.map);
+			client.pony.options!.hold = 0;
+			place();
+			client.pony.options!.hold = hammer.type;
+			place({ ...item, type: hammer.type });
+			place({ ...item, x: NaN });
+			place({ ...item, y: 2 });
+			client.isSwitchingMap = true;
+			place();
+			assert.notCalled(add);
+
+			client.isSwitchingMap = false;
+			place();
+			assert.calledOnce(add);
+			expect(add.firstCall.args[0]).to.include(item);
+			expect(add.firstCall.args[0].state & EntityState.Editable).to.equal(EntityState.Editable);
+		});
+
 		it('on RemoveFriend: calls friends.remove()', () => {
 			const friend = mockClient();
 			world.clientsByAccount.set('some_account_id', friend);
@@ -421,6 +499,16 @@ describe('ServerActions', () => {
 			serverActions.playerAction(123, PlayerAction.PromotePartyLeader, undefined);
 
 			assert.calledWith(partyService.promoteLeader, client, target);
+		});
+
+		it('accepts a 15 minute hide and never treats malformed durations as permanent', () => {
+			const target = mockClient();
+			stub(world, 'getClientByEntityId').withArgs(123).returns(target);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, undefined);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, -1);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, 900000);
+			assert.calledOnce(hiding.requestHide);
+			assert.calledWith(hiding.requestHide, client, target, 900000);
 		});
 
 		it('hides player', () => {
@@ -771,9 +859,9 @@ describe('ServerActions', () => {
 			const info3 = new Uint8Array([7, 8, 9]);
 			client.party = {
 				clients: [
-					{ pony: { id: 1, options: {}, encodedName: name1, encryptedInfoSafe: info1 } },
-					{ pony: { id: 2, options: {}, encodedName: name2, encryptedInfoSafe: info2 } },
-					{ pony: { id: 3, options: {}, encodedName: name3, encryptedInfoSafe: info3 } },
+					mockClient({ pony: { id: 1, options: {}, encodedName: name1, encryptedInfoSafe: info1 } }),
+					mockClient({ pony: { id: 2, options: {}, encodedName: name2, encryptedInfoSafe: info2 } }),
+					mockClient({ pony: { id: 3, options: {}, encodedName: name3, encryptedInfoSafe: info3 } }),
 				],
 			} as any;
 
@@ -831,6 +919,18 @@ describe('ServerActions', () => {
 		});
 	});
 
+	it('denies owner teleport from an ordinary account before changing the world', async () => {
+		world.featureFlags.localDebug = true;
+		Object.assign(client, { isConnected: true, isMod: false });
+		client.account.roles = [];
+		const { map, pony: { x, y } } = client;
+		const result = await serverActions.localDebug({ action: 'tp', x: 6, y: 4 });
+		expect(result).include({ ok: false, code: 'denied' });
+		expect(client.map).equal(map);
+		expect(client.pony).include({ x, y });
+		assert.notCalled(move);
+	});
+
 	describe('updateCamera()', () => {
 		let clock: SinonFakeTimers;
 
@@ -883,6 +983,15 @@ describe('ServerActions', () => {
 
 		afterEach(() => {
 			clock.restore();
+		});
+
+		it('rejects non-finite motion fields before changing the client or moving the pony', () => {
+			client.lastPacket = 77;
+			for (const value of [NaN, Infinity, -Infinity]) {
+				expect(() => serverActions.move(1, 2, 3, 4, value)).throw('Not a number (e)');
+			}
+			assert.notCalled(move);
+			expect(client.lastPacket).equal(77);
 		});
 
 		it('calls move', () => {

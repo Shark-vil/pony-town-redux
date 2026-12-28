@@ -1,22 +1,31 @@
 const { randomBytes } = require('node:crypto');
 const { writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const config = require('../config-template.json');
+const template = require('../config-template.json');
 
 const randomSecret = () => randomBytes(32).toString('hex');
-Object.assign(config, {
-	secret: randomSecret(),
-	token: randomSecret(),
-	db: `mongodb://pony:${randomSecret()}@mongo:27017/ponytown`,
-	oauth: {},
-	passwordAuth: true,
-});
-
-const file = resolve(__dirname, '../config.json');
-try {
-	writeFileSync(file, JSON.stringify(config, null, 2) + '\n', { flag: 'wx' });
-	console.log('Created config.json');
-} catch (error) {
-	if (error.code !== 'EEXIST') throw error;
-	console.log('Found config.json');
+function createConfig(file, overrides) {
+	const config = {
+		...template,
+		secret: randomSecret(),
+		token: randomSecret(),
+		db: `mongodb://pony:${randomSecret()}@mongo:27017/ponytown`,
+		oauth: {},
+		passwordAuth: true,
+		...overrides,
+	};
+	try {
+		writeFileSync(file, JSON.stringify(config, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+	} catch (error) {
+		if (error.code !== 'EEXIST') throw error;
+		return false;
+	}
+	return true;
 }
+
+if (require.main === module) {
+	const created = createConfig(resolve(__dirname, '../config.json'));
+	console.log(created ? 'Created config.json' : 'Found config.json');
+}
+
+module.exports = createConfig;

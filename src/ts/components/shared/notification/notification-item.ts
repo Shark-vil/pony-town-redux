@@ -1,29 +1,20 @@
-import { Component, Input, OnDestroy } from '@angular/core';
-import { PlayerAction, Notification, NotificationFlags, EntityPlayerState } from '../../../common/interfaces';
+import { Component, Input } from '@angular/core';
+import { PlayerAction, NotificationFlags, EntityPlayerState } from '../../../common/interfaces';
+import { Notification } from '../../../client/interfaces';
 import { PonyTownGame } from '../../../client/game';
 import { hasFlag, setFlag } from '../../../common/utils';
 import { faBan } from '../../../client/icons';
-import { getPaletteInfo } from '../../../common/pony';
+import { getPaletteInfo } from '../../../client/pony';
 
 @Component({
 	selector: 'notification-item',
 	templateUrl: 'notification-item.pug',
 	styleUrls: ['notification-item.scss'],
 })
-export class NotificationItem implements OnDestroy {
+export class NotificationItem {
 	readonly banIcon = faBan;
 	@Input() notification!: Notification;
 	constructor(private game: PonyTownGame) {
-	}
-	get isOpen() {
-		return this.notification.open;
-	}
-	set isOpen(value: boolean) {
-		if (value) {
-			this.game.notifications.forEach(n => n.open = false);
-		}
-
-		this.notification.open = value;
 	}
 	get okButton() {
 		return hasFlag(this.notification.flags, NotificationFlags.Ok);
@@ -46,9 +37,6 @@ export class NotificationItem implements OnDestroy {
 	get paletteInfo() {
 		return getPaletteInfo(this.notification.pony);
 	}
-	ngOnDestroy() {
-		this.isOpen = false;
-	}
 	accept() {
 		this.game.send(server => server.acceptNotification(this.notification.id));
 	}
@@ -60,9 +48,9 @@ export class NotificationItem implements OnDestroy {
 
 		const pony = this.notification.pony;
 
-		if (pony !== this.game.player) {
-			this.game.send(server => server.playerAction(pony.id, PlayerAction.Ignore, undefined));
-			pony.playerState = setFlag(pony.playerState, EntityPlayerState.Ignored, true);
+		if (this.notification.entityId && pony !== this.game.player) {
+			this.game.send(server => server.playerAction(this.notification.entityId, PlayerAction.Ignore, undefined));
+			if (pony.id === this.notification.entityId) pony.playerState = setFlag(pony.playerState, EntityPlayerState.Ignored, true);
 		}
 	}
 }

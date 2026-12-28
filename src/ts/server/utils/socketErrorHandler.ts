@@ -6,9 +6,9 @@ import { logger } from '../logger';
 import { isUserError, reportUserError2 } from '../userError';
 import { includes } from '../../common/utils';
 import { create } from '../reporter';
-import { ServerConfig } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { getOriginFromHTTP } from '../originUtils';
-import { ServerActions } from '../serverActions';
+import { GameServer } from '../../common/serverContracts';
 
 const reporterIgnore = /^rate limit exceeded/i;
 const ignoreErrors = [
@@ -75,7 +75,7 @@ function reportError(rollbar: Rollbar | undefined, e: Error, client: IClient | u
 	}
 }
 
-const serverMethods = getMethods(ServerActions);
+const serverMethods = getMethods(GameServer);
 
 function getMethodNameFromPacket(packet: string | Uint8Array) {
 	try {

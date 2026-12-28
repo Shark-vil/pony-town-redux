@@ -19,6 +19,8 @@
 		.pony-box-name-row
 			.pony-box-name(title="{{pony.name}}") {{pony.name}}
 			.pony-box-statuses
+				fa-icon.pony-box-status-icon(*ngIf="presence as status" [icon]="status.icon" [style.color]="status.color"
+					[tooltip]="status.name" [attr.aria-label]="status.name" placement="top" container="body")
 				span.pony-box-status-badge(*ngIf="isAfk") AFK
 				fa-icon.pony-box-status-icon.pony-box-status-icon-afk(*ngIf="isAfk" [icon]="afkIcon")
 				fa-icon.pony-box-status-icon.pony-box-status-icon-modal(*ngIf="isInModal" [icon]="modalIcon" [tooltip]="'In modal window'" placement="top" container="body")
@@ -28,11 +30,11 @@
 		.pony-box-resizer(*ngIf="canUseWideRect" agDragRelative="self" (agDrag)="resizeRect($event)")
 
 		.pony-box-buttons-box
-			.btn-group.btn-group-shadow.dropdown(dropdown (isOpenChange)="removingFriend = false")
-				button.btn.btn-xs.dropdown-toggle(dropdownToggle [ngClass]="ignoredOrHidden ? 'btn-danger' : 'btn-default'")
+			.btn-group.btn-group-shadow.dropdown(dropdown [useOutlet]="true" (isOpenChange)="removingFriend = false")
+				button.btn.btn-xs.dropdown-toggle(dropdownToggle aria-label="Player options" title="Player options" [ngClass]="ignoredOrHidden ? 'btn-danger' : 'btn-default'")
 					fa-icon([icon]="cogIcon")
 
-				.dropdown-menu(*dropdownMenu)
+				.dropdown-menu.player-options(*dropdownMenu)
 					button.dropdown-item(*ngIf="canUseWideRect && isRectResized" (click)="resetRectWidth()")
 						fa-icon.mr-2([icon]="resetWidthIcon" [fixedWidth]="true")
 						| Reset width
@@ -41,12 +43,15 @@
 						fa-icon.mr-2([icon]="ignoreIcon" [fixedWidth]="true")
 						| {{isIgnored(pony) ? 'Unignore player' : 'Ignore player'}}
 						fa-icon.ml-1(*ngIf="isIgnored(pony)" [icon]="checkIcon")
-					button.dropdown-item((click)="hidePlayer(1)")
+					button.dropdown-item((click)="hidePlayer(shortHide)")
 						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
-						| Hide player #[span.text-muted (24 hours)]
+						| Hide for 15 minutes
+					button.dropdown-item((click)="hidePlayer(day)")
+						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
+						| Hide for 24 hours
 					button.dropdown-item((click)="hidePlayer(0)")
 						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
-						| Hide player #[span.text-muted (permanent)]
+						| Block…
 
 					.dropdown-divider
 					button.dropdown-item((click)="sendMessageTo()")
@@ -80,6 +85,28 @@
 							fa-icon.mr-2.text-success([icon]="starIcon" [fixedWidth]="true")
 							| Invite to supporter servers
 							fa-icon.ml-1(*ngIf="isInvitedToSupporterServers" [icon]="checkIcon")
+			.btn-group.btn-group-shadow.dropdown.ml-1(*ngIf="canManagePermissions" dropdown autoClose="outsideClick" [useOutlet]="true")
+				button.btn.btn-xs.btn-default.dropdown-toggle(dropdownToggle title="Party permissions" aria-label="Party permissions")
+					fa-icon([icon]="keyIcon")
+				.dropdown-menu.party-permissions(*dropdownMenu)
+					button.dropdown-item(*ngFor="let item of permissions" type="button" role="menuitemcheckbox"
+						[attr.aria-checked]="hasPermission(item.value)" [disabled]="!canGrant(item.value)" (click)="changePermission(item.value)")
+						fa-icon.mr-2([icon]="checkIcon" [fixedWidth]="true" [class.invisible]="!hasPermission(item.value)")
+						| {{item.label}}
+					.dropdown-divider
+					button.dropdown-item(type="button" (click)="changePermission(undefined, true)" title="Give every permission you can manage. Leadership stays with the leader.")
+						fa-icon.mr-2([icon]="plusIcon" [fixedWidth]="true")
+						| Give all permissions
+					button.dropdown-item(type="button" (click)="changePermission()" title="Remove every permission you can manage.")
+						fa-icon.mr-2([icon]="minusIcon" [fixedWidth]="true")
+						| Revoke all permissions
+			.btn-group.btn-group-shadow.dropdown.ml-1(*ngIf="canPromoteToLeader" dropdown [useOutlet]="true")
+				button.btn.btn-xs.btn-default.dropdown-toggle(dropdownToggle title="Transfer party and island" aria-label="Transfer party and island")
+					fa-icon([icon]="leaderIcon")
+				.dropdown-menu.p-2.transfer-party(*dropdownMenu)
+					p Transfer the party and current island to {{pony.name}}? Each player keeps their own saves.
+					button.btn.btn-sm.btn-default(type="button") Cancel
+					button.btn.btn-sm.btn-primary.ml-1(type="button" (click)="promoteToLeader()") Transfer
 			mod-box(*ngIf="isMod" [pony]="pony")
 
 	portrait-box.pony-box-avatar(

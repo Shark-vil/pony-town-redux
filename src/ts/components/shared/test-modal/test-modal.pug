@@ -27,7 +27,7 @@
 		tab(title="Beta debug" *ngIf="isBetaMode")
 			div(*tabContent)
 				.form-group
-					button.btn.btn-outline-secondary.me-2(type="button" (click)="toggleMinimap()") Toggle minimap (M)
+					button.btn.btn-outline-secondary.me-2(*ngIf="game.minimap" type="button" (click)="game.toggleMinimap()") Toggle minimap (N)
 					button.btn.btn-outline-secondary.me-2(type="button" (click)="runHeadTurn()") Head turn test (G)
 					button.btn.btn-outline-secondary(type="button" (click)="runHeadTurnShift()") Head turn test shift (Shift+G)
 				.form-group

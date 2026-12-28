@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { auth } from '../requestUtils';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { RemovedDocument } from '../internal';
 import { Config } from '../api/game';
 import apiAccount from './api-account';
@@ -13,7 +14,7 @@ export default function (server: ServerConfig, settings: Settings, config: Confi
 	app.use(auth);
 
 	app.use(apiAccount(server, settings));
-	app.use(apiPony(server, settings, removedDocument));
+	app.use(apiPony(server, settings, removedDocument, config.version));
 	app.use(apiGame(server, settings, config));
 
 	return app;

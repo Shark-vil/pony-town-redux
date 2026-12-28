@@ -1,5 +1,15 @@
-import { SpriteSheet } from '../common/interfaces';
-import { createTexture, disposeTexture } from './webgl/texture2d';
+import { Sprite } from './interfaces';
+import { Texture2D, createTexture, disposeTexture } from './webgl/texture2d';
+
+export interface SpriteSheet {
+	src?: string;
+	srcA?: string;
+	data?: ImageData;
+	texture: Texture2D | undefined;
+	sprites: (Sprite | undefined)[];
+	palette: boolean;
+	isSingleChannel: boolean;
+}
 
 export function createTexturesForSpriteSheets(gl: WebGLRenderingContext, sheets: SpriteSheet[], texture = createTexture) {
 	sheets.forEach(sheet => {

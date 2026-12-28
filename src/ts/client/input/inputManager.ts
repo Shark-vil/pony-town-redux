@@ -15,13 +15,13 @@ export class InputManager {
 	disabledKeyboard = false;
 	disableArrows = false;
 	usingTouch = false;
+	dragToBuild = false;
 	private state: number[];
-	private prevState: number[];
+	private pressed = new Set<Key>();
 	private actions: Handler[][];
 	private controllers: InputController[] = [];
 	constructor() {
 		this.state = array(KEYS, 0);
-		this.prevState = array(KEYS, 0);
 		this.actions = times(KEYS, () => []);
 	}
 	get axisX() {
@@ -85,10 +85,7 @@ export class InputManager {
 		}
 	}
 	end() {
-		for (let i = 0; i < KEYS; i++) {
-			this.prevState[i] = this.state[i];
-		}
-
+		this.pressed.clear();
 		this.setValue(Key.TOUCH_CLICK, 0);
 		this.setValue(Key.TOUCH_SECOND_CLICK, 0);
 		this.setValue(Key.MOUSE_WHEEL_X, 0);
@@ -97,8 +94,8 @@ export class InputManager {
 	clear() {
 		for (let i = 0; i < KEYS; i++) {
 			this.state[i] = 0;
-			this.prevState[i] = 0;
 		}
+		this.pressed.clear();
 
 		for (const controller of this.controllers) {
 			controller.clear();
@@ -122,7 +119,7 @@ export class InputManager {
 		return this.state[key] !== 0;
 	}
 	wasPressed(key: Key): boolean {
-		return this.state[key] === 1 && this.prevState[key] === 0;
+		return this.pressed.has(key);
 	}
 	private onAction(inputs: Key[] | Key, handler: Handler) {
 		const inputsArray = Array.isArray(inputs) ? inputs : [inputs];
@@ -147,6 +144,8 @@ export class InputManager {
 		if (input < 0 || input >= KEYS) {
 			console.warn(`Input out of range: ${input}`);
 		} else if (this.state[input] !== value) {
+			// A complete click can occur between two game frames.
+			if (value === 1 && this.state[input] === 0) this.pressed.add(input);
 			this.state[input] = value;
 
 			if (this.actions[input] && this.actions[input].length) {

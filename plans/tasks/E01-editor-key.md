@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#characters) · Pony Town v0.84.0 (line 4751)
 
-## Current behavior
+## Baseline
 
 Edit Character already opens the modal through settings. The game declares KEY_J but has no binding to that existing action.
 
@@ -12,3 +12,7 @@ Edit Character already opens the modal through settings. The game declares KEY_J
 
 - Press J during play to open the existing editor once. Use the same eligibility checks as the menu action.
 - Typing J in chat, a search field or another modal must not open the editor. Verify that the original menu still works.
+
+## Verification
+
+On Test server in Chrome, J opened one editor. A second J in the dialog left one editor open. Closing it and choosing Settings → Edit Character (J) opened the same modal. Typing `jmn` in chat kept the letters in the input. Typing in toy search filtered the grid without triggering game shortcuts.

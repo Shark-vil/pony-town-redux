@@ -1,5 +1,6 @@
 import { argv } from 'yargs';
-import { ServerConfig } from '../common/adminInterfaces';
+import { resolve } from 'path';
+import { ServerConfig } from './adminInterfaces';
 
 export interface AppConfig {
 	title: string;
@@ -33,9 +34,10 @@ export interface AppConfig {
 	assetsPath?: string;
 	season?: string;
 	holiday?: string;
-	displayVersion?: string;
 	oauth: { [key: string]: any };
 	passwordAuth?: boolean;
+	passwordCaptcha?: false | { provider: 'turnstile' | 'hcaptcha' | 'recaptcha'; siteKey: string; secret: string; };
+	firstAccountOwner?: boolean;
 	servers: ServerConfig[];
 	facebookAppId?: string;
 }
@@ -61,11 +63,10 @@ export interface AppArgs {
 }
 
 export const args = argv as AppArgs;
-export const { version: packageVersion, description }: AppPackage = require('../../../package.json');
-export const config: AppConfig = require('../../../config.json');
-
-// Use displayVersion for UI display, fallback to package version
-export const version = config.displayVersion || packageVersion;
+export const { version, description }: AppPackage = require('../../../package.json');
+export const config: AppConfig = require(resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json'));
+if (process.env.PONY_DEV_DB) config.db = process.env.PONY_DEV_DB;
+export const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(config.host).hostname) && !config.proxy;
 
 // append / to host if the server op forgot it
 if (!config.host.endsWith('/')) {
@@ -113,7 +114,10 @@ const adminServer: ServerConfig = { id: 'admin', filter: false, port: config.adm
 export const gameServers = config.servers.filter(s => !s.hidden);
 
 const allServers = [...gameServers, loginServer, adminServer];
-allServers.forEach(s => s.flags = s.flags || {});
+allServers.forEach(s => {
+	s.flags = s.flags || {};
+	if (!localHost) delete s.flags.localDebug;
+});
 const serverId = args.game || (args.login ? 'login' : (args.admin ? 'admin' : allServers[0].id));
 
 export const server = allServers.find(s => s.id === serverId) || allServers[0];

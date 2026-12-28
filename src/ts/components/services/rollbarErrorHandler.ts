@@ -1,3 +1,4 @@
+import { CookieChoices } from './cookieChoices';
 import { ErrorHandler, Injectable, Injector, InjectionToken } from '@angular/core';
 import * as Rollbar from 'rollbar';
 import { version } from '../../client/data';
@@ -31,11 +32,12 @@ const rollbarConfig = {
 
 export const RollbarService = new InjectionToken<Rollbar>('rollbar');
 
-export function rollbarFactory() {
-	if (DEVELOPMENT) {
+export function rollbarFactory(choices: CookieChoices) {
+	if (!choices.diagnosticsAvailable) {
 		return undefined;
 	} else {
-		const rollbar = Rollbar.init(rollbarConfig);
+		const rollbar = Rollbar.init({ ...rollbarConfig, enabled: choices.reportErrors, autoInstrument: false });
+		choices.onDiagnostics = enabled => rollbar.configure({ enabled });
 		rollbar.configure({ checkIgnore: rollbarCheckIgnore });
 		return rollbar;
 	}
@@ -53,7 +55,7 @@ export class RollbarErrorHandler extends ErrorHandler {
 			const rollbar = this.injector.get(RollbarService);
 			const err = error.originalError || error || {};
 
-			if (!isIgnoredError(err)) {
+			if (rollbar && !isIgnoredError(err)) {
 				rollbar.error(err);
 			}
 		}

@@ -8,9 +8,9 @@
 	height: $input-height;
 	width: $input-height;
 	margin: 0;
-	color: $input-color;
-	background-color: $input-bg;
-	border: 1px solid $border-color;
+	color: var(--ui-text, #{$input-color});
+	background-color: var(--ui-field, #{$input-bg});
+	border: 1px solid var(--ui-border, #{$border-color});
 	border-radius: $input-border-radius;
 	appearance: none;
 
@@ -20,8 +20,8 @@
 	}
 
 	&.disabled {
-		background: $input-disabled-bg;
-		color: $input-disabled-color;
+		background: var(--ui-control, #{$input-disabled-bg});
+		color: var(--ui-muted, #{$input-disabled-color});
 	}
 	
 	> fa-icon {

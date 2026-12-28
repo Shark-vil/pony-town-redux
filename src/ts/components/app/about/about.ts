@@ -1,10 +1,8 @@
 import { Component, OnInit } from '@angular/core';
-import { emojis } from '../../../client/emoji';
 import { getUrl } from '../../../client/rev';
-import { CREDITS, CONTRIBUTORS, Credit } from '../../../client/credits';
-import { isPrivilegedAccount } from '../../../common/changelogUtils';
-import { SUPPORTER_REWARDS_LIST } from '../../../common/constants';
-import { discordLink, contactEmail, contactDiscord, version, shortVersion } from '../../../client/data';
+import { BASE_REPOSITORY_CREDITS, CONTRIBUTORS, Credit } from '../../../client/credits';
+import { ChangelogResponse } from '../../../common/interfaces';
+import { telegramLink, contactEmail, contactDiscord, version } from '../../../client/data';
 import { Model } from '../../services/model';
 
 function toCredit(credit: Credit) {
@@ -23,22 +21,14 @@ function toCredit(credit: Credit) {
 export class About implements OnInit {
 	constructor(public model: Model) {}
 
-	readonly title = document.title;
-	readonly emotes = emojis;
-	readonly credits = CREDITS.map(toCredit);
+	readonly baseRepositoryCredits = BASE_REPOSITORY_CREDITS.map(toCredit);
 	readonly contributors = CONTRIBUTORS;
-	readonly rewards = SUPPORTER_REWARDS_LIST;
-	readonly discordLink = discordLink;
+	readonly telegramLink = telegramLink;
 	readonly contactEmail = contactEmail;
 	readonly contactDiscord = contactDiscord;
 	readonly version = version;
-	readonly shortVersion = shortVersion;
 
-	changelogResponse: any = null;
-
-	get isPrivileged() {
-		return isPrivilegedAccount(this.model.account);
-	}
+	changelogResponse?: ChangelogResponse;
 
 	ngOnInit() {
 		// Fetch changelog from server

@@ -14,6 +14,7 @@ RUN apt-get -o Acquire::Retries=4 update && apt-get -o Acquire::Retries=4 instal
     build-essential python3 pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json .npmrc ./
+COPY tools/patch-ag-sockets.cjs ./tools/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
 RUN cp config-template.json config.json && mkdir -p tools/output/images \
@@ -23,10 +24,11 @@ FROM base
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/pony-town.js /app/cli.js ./
+COPY LICENSE_*.txt ./
 COPY --from=build /app/build ./build
 COPY --from=build /app/src/scripts ./src/scripts
 COPY --from=build /app/src/maps ./src/maps
-COPY --from=build /app/src/ts/generated/pony.bin ./src/ts/generated/pony.bin
+COPY --from=build /app/src/ts/generated/terrain.bin ./src/ts/generated/terrain.bin
 COPY --from=build /app/views ./views
 COPY --from=build /app/public ./public
 COPY --from=build /app/favicons ./favicons

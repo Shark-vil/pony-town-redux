@@ -15,8 +15,8 @@
 .btn-about {
 	padding: 1rem;
 	font-weight: 500;
-	color: #6c757d;
-	border-color: #6c757d;
+	color: var(--ui-muted, #6c757d);
+	border-color: var(--ui-border, #6c757d);
 
 	.about-logo .about-logo-mark {
 		will-change: transform, box-shadow;

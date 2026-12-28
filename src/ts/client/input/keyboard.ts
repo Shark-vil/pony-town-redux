@@ -5,7 +5,7 @@ import { removeItem, includes } from '../../common/utils';
 const firefox = !SERVER && /firefox/i.test(navigator.userAgent);
 const NUMPAD_ENTER_KEY = 108;
 
-function isKeyEventInvalid(e: KeyboardEvent) {
+export function isKeyEventInvalid(e: KeyboardEvent) {
 	return e.target && /^(input|textarea|select)$/i.test((e.target as HTMLElement).tagName);
 }
 

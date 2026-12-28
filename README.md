@@ -6,7 +6,7 @@
 ![Pug](https://img.shields.io/badge/Pug-FFF?style=for-the-badge&logo=pug&logoColor=A86454)
 ![SASS](https://img.shields.io/badge/SASS-hotpink.svg?style=for-the-badge&logo=SASS&logoColor=white)
 
-A [Pony Town](https://pony.town) custom server
+Pony Town Redux is an independent [Pony Town](https://pony.town) custom server project based on [Pony Town Next Gen](https://github.com/kurobaaka/pony-town-next-gen).
 
 ## Licensing
 
@@ -17,7 +17,7 @@ To discuss licensing, contact `ponytownhelp@gmail.com`.
 
 ## Run with Docker Compose
 
-Install Docker with Compose and download the repository's assets with `git lfs pull`. Generate an editable `config.json` once from the repository root. The generator creates the server secrets and MongoDB credentials, and leaves an existing file alone.
+Install Docker with Compose. From the repository root, generate an editable `config.json` once. The generator creates the server secrets and MongoDB credentials, and leaves an existing file alone.
 
 ```bash
 node docker/init-config.cjs
@@ -35,18 +35,48 @@ On Linux or macOS, use your host UID and GID so you can edit the generated file.
 docker run --rm --user "$(id -u):$(id -g)" --mount "type=bind,source=$PWD,target=/project" node:24-bookworm-slim node /project/docker/init-config.cjs
 ```
 
+On rootful Docker Engine on Linux, grant the server and MongoDB container users read access to the config file with `setfacl -m u:1000:r,u:999:r config.json`. Apply the same permissions to any replacement config file.
+
+### Run the GitHub Packages image
+
+Use [`compose.ghcr.yaml`](compose.ghcr.yaml) with the base Compose file. This mode uses the prebuilt Linux x86-64 image and needs no Git LFS checkout. Run the same command again to update the containers.
+
+```bash
+docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
+```
+
+The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
+
+[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB. Publishing runs only on `master`, where each successful build gets `latest` and `sha-<full-sha>`. Pushes to `dev` and pull requests run the build and smoke test. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+
+### Build from source
+
+For a Git checkout, download the repository's assets with `git lfs pull`. Then build and start the server.
+
 ```bash
 docker compose up -d --build
 docker compose logs -f server
 ```
 
-Open `http://localhost:8090/`. The initial build generates the sprites and browser bundles. The generated configuration enables nickname and password registration. Compose publishes the game and admin routes on the loopback interface and keeps MongoDB on its private network.
+The initial build generates the sprites and browser bundles.
 
-Edit `config.json` on the host to change runtime settings such as the title, hostname, or OAuth providers. Apply those changes with `docker compose up -d --no-deps --force-recreate server`. Set `PONY_CONFIG` in the shell or in Compose's `.env` to use a different config file. For build-time options such as analytics, client Rollbar settings and the source assets path, edit `config-template.json` and run `docker compose up -d --build`.
+### Server configuration and data
+
+Open `http://localhost:8090/` in either mode. The generated configuration enables nickname and password registration. Compose publishes the game and admin routes on the loopback interface and keeps MongoDB on its private network.
+
+Edit `config.json` on the host to change runtime settings such as the title, hostname, or OAuth providers. Apply those changes with `up -d --no-deps --force-recreate server` using the Compose file flags for your installation. Set `PONY_CONFIG` in the shell or in Compose's `.env` to use a different config file. For build-time options such as analytics, client Rollbar settings and the source assets path, edit `config-template.json` and build from source.
 
 Use `mongo` as the host in `db` to connect to the Compose database. MongoDB initializes its application user from that URL on the first start. Keep those credentials in `config.json` when reusing the database volume. MongoDB data, server settings, saved maps and logs persist in named volumes across `docker compose down` and subsequent starts.
 
 For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS origin and configure `proxy` for the trusted proxy. Keep the loopback publishing rule when the proxy runs on the Docker host.
+
+## Publish a release
+
+Pony Town Redux reads its release version from `package.json`. The server and About display that version, and the About changelog groups changes by season and patch. [Package metadata](package.json)
+
+To publish a Redux release, run `npm version <version> --no-git-tag-version` with a `MAJOR.MINOR.PATCH` version. This updates `package.json` and `package-lock.json` together. Update the public changelog and merge these changes into `master`. The workflow validates the package metadata before building the image. After the smoke test passes, it uses the version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
+
+Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 
 ## Prerequisites
 
@@ -66,6 +96,8 @@ Once you have the project cloned, open your terminal of choice (Command Prompt, 
 ```bash
 npm ci
 ```
+
+Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake in ag-sockets 4.7.0. If install scripts are disabled, run `npm run postinstall` before building.
 
 ## Setting up Database
 
@@ -91,6 +123,30 @@ npm ci
 Set `"passwordAuth": true` in `config.json` to show the nickname and password form. You can use `"oauth": {}` for a server that only uses password accounts. Use HTTPS for a public server. If a reverse proxy terminates HTTPS, set `proxy` to trust that proxy so the app recognizes HTTPS. HTTP is accepted on loopback for local testing.
 
 Login nicknames are unique within password accounts, ignore letter case, and use 3–24 Latin or Russian letters, digits, or underscores. Passwords must be 15–128 characters. Registration creates an account with a permanent MongoDB ID. Changing the display name in account settings leaves the login nickname and characters tied to that ID.
+
+Registration requires the same password twice. The form keeps the fields on errors. Three failed password sign-ins across nicknames from one IP in a rolling 15-minute window block password sign-in for five minutes. CAPTCHA failures and service errors do not count. Registration and OAuth use their own checks. The existing request throttles also apply. MongoDB stores a keyed digest of the IP and timestamps in `passwordFailures`. Share the database and server secret across login instances. Allow creation of the TTL index. Expiry checks run at request time.
+
+Leave `proxy` disabled for direct connections. Behind a reverse proxy configure the trusted hop count only if every path has the same length and the edge overwrites forwarded headers. Verify the client IP from two different networks. A shared public IP means a shared lockout. See [Express proxy configuration](https://expressjs.com/guide/behind-proxies/).
+
+### Password CAPTCHA
+
+Leave `passwordCaptcha` set to `false` to disable it. With `passwordAuth` enabled, replace that value in the private server configuration and restart the login service.
+
+```json
+{
+  "passwordCaptcha": {
+    "provider": "turnstile",
+    "siteKey": "<public site key>",
+    "secret": "<server verification secret>"
+  }
+}
+```
+
+Choose [Turnstile](https://developers.cloudflare.com/turnstile/get-started/) (`turnstile`, managed mode), [hCaptcha](https://docs.hcaptcha.com/) (`hcaptcha`) or [Google reCAPTCHA v2 Checkbox](https://developers.google.com/recaptcha/docs/display) (`recaptcha`, Siteverify-compatible secret). Register the hostname from `host` and allow the provider's scripts and frames through any additional CSP. Both password forms require server verification. A timeout or rejected challenge requires a retry. OAuth is independent. Check accessibility, local consent rules, vendor data use and alternative access before enabling a provider.
+
+### Browser storage
+
+Players can reopen Cookie settings in the footer. Optional tab memory, configured legacy Analytics and client Rollbar reporting start disabled. The choice is local to each browser until cleared or changed. Server logs and server Rollbar are separate. Before publishing, adapt [the privacy notice](public/privacypolicy.html) for your operator, contact, actual services, legal bases, data retention, transfers and local requirements. Include any additional proxy or hosting cookies.
 
 ## Setting up OAuth keys
 
@@ -192,6 +248,7 @@ Add `config.json` file in root directory with following content. You can use `co
 {
   "title": "Pony Town",
   "discordLink": "https://discordapp.com/invite/<invite_code>", // optional
+  "telegramLink": "https://t.me/<channel>", // optional
   "contactDiscord": "your_contact_discord#0000", // optional
   "twitterLink": "https://twitter.com/<twitter_name>", // optional
   "contactEmail": "<your_contact_email>",
@@ -239,6 +296,8 @@ Add `config.json` file in root directory with following content. You can use `co
 }
 ```
 
+`telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
+
 ### NOTE!
 
 You **MUST** provide **unique**, **random** values for the `secret` and `token` fields of your config. It is **extremely dangerous** to leave these as default, as these values serve as authentication tokens for internal APIs and session cookies.
@@ -250,6 +309,42 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 ```
 
 ## Running
+
+### Manage a local test server
+
+Install Node.js 24, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+
+```powershell
+.\server.cmd start
+.\server.cmd status
+.\server.cmd logs
+.\server.cmd stop
+```
+
+```bash
+./server.sh start
+./server.sh status
+./server.sh logs
+./server.sh stop
+```
+
+`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
+
+By default, the manager uses Docker when both the daemon and Compose are available. It creates `.pony-dev/config.json` on first use and starts or reuses a dedicated MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for this configuration. MongoDB keeps its data in a named volume and stays running when the game stops. Keep the generated config with that volume because it contains the database credentials. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start. Compose reuses the container's original port on subsequent starts.
+
+When Docker or Compose is unavailable, the manager uses a running MongoDB instance from the root `config.json`. Follow [Setting up Database](#setting-up-database) and [Configuration](#configuration), then use `start --db=local` to select this path even when Docker is available. Use a database dedicated to testing. `PONY_DEV_CONFIG` selects another config file in either mode. The config must use a loopback HTTP origin whose port matches `port`, with proxying disabled. A custom Docker-mode config needs an authenticated `db` URI with host `mongo:27017`.
+
+| Command | Effect |
+| --- | --- |
+| `start --watch` or `restart -w` | Stream output from startup. Press Ctrl+C to detach and leave the server running. |
+| `console`, `c` or `watch` | Show recent background output and follow new messages across restarts. The console is read-only. |
+| `logs` | Print the last 60 lines within the most recent 64 KiB. Add `-w` to follow live. |
+| `restart [--db=auto\|docker\|local]` | Restart the game using the current database mode unless overridden. |
+| `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
+| `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |
+| `test` | Run the compiled test suite on the host. Run `build` first on a fresh checkout. |
+| `db [--db=auto\|docker\|local]` | Ensure the selected MongoDB is reachable. |
+| `help` | List commands and options. |
 
 ### Your first build
 
@@ -266,6 +361,8 @@ npm start
 npx gulp sprites
 ```
 
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+
 ### Production environment
 
 After your initial build (see above), you can use the following commands to generate a fresh production build of the site.
@@ -275,7 +372,9 @@ npm run build
 npm start
 ```
 
-**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run a [development build](#running-in-development) with the `--sprites` flag.
+**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
+
+To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
 
 ### Beta environment (with dev tools and in-development features)
 
@@ -293,7 +392,7 @@ node pony-town.js --game safe                # game server 2 ('safe' has to matc
 node pony-town.js --admin --standaloneadmin  # admin server
 ```
 
-For these to work on the same URL, paths to game servers and admin server need to be bound to correct ports, using http proxy.
+Use an HTTP proxy to route game and admin paths to their respective ports on the same origin. Route `/api1/account` to the login server. Opening the standalone admin port directly without a login route returns HTTP 404 for that request.
 
 It is recommended to run processes with larger memory pool for large user bases (especially admin and game processes), example:
 
@@ -312,24 +411,17 @@ node --max_old_space_size=8192 pony-town.js --game main
 
 You do not need to shut down the server to build.
 
+Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. If players keep seeing **Reload to update**, check that all running processes and the files served by the proxy come from that build. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
+
 ### Running in development (compiles faster and has extra tools)
 
-Run the first build before starting the development watchers.
-
-```bash
-npm run ts-watch    # terminal 1
-npm run wds         # terminal 2
-npm run dev         # terminal 3
-npx gulp test       # terminal 4 (optional)
-```
-
-```bash
-npm run dev-sprites  # run with generation of sprite sheets (use src/ts/tools/trigger.txt to trigger sprite generation without restarting gulp)
-npm run dev -- --tests    # run with tests
-npm run dev -- --coverage # run with tests and code coverage
-```
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 ### Adding/removing roles
+
+On a local installation, the first successful password or OAuth registration in an empty accounts collection receives `owner`. This default requires a loopback `host` and no proxy. Keep the listener private during setup. Set `firstAccountOwner` to `false` before starting the login service to disable it. Public deployments use the CLI. Existing accounts and later sign-ins keep their roles, including explicit revocations.
+
+The first registration sets a sparse unique marker on the new account so concurrent registrations cannot both win. Removing the last account makes the collection empty again. Back up the database before clearing accounts.
 
 ```bash
 node cli.js --addrole <account_id> <role>   # roles: owner, admin, mod, dev
@@ -342,7 +434,22 @@ To setup owner role use following command
 node cli.js --addrole <your_account_id> owner
 ```
 
+With Compose, run the command inside the server container using `docker compose exec server node cli.js --addrole <account_id> owner`. Replace `--addrole` with `--removerole` to undo that grant. Check the account ID first. The CLI can print `done` even if the ID did not match. Reload the page, rejoin and verify access to `/admin/` and the in-game `/map` command.
+
+| Permission | Effective access |
+| --- | --- |
+| `owner` | Owner commands plus admin and moderator privileges |
+| `admin` | Admin site, admin commands and moderator privileges |
+| `mod` | Moderator commands and actions. The editor also requires the server editor flag. Editor data and some painting actions require a beta build. |
+| `dev` | Separate developer checks. Roles do not enable beta or development builds. |
+
 ### Additional tools
+
+The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.
+
+The [graphics guide](plans/graphics-guide.md) explains the optional Enhanced lighting setting, seasonal surfaces and how to inspect rendering costs. Both modes use the same server settings and map format.
+
+For local testing only, set `servers[].flags.localDebug` to `true` on the intended server in `config.json` and restart it. The default is off. The server requires a loopback host, no proxy and an owner account. Keep the Compose loopback binding. Rebuild the client and server together for the appended `localDebug` socket method.
 
 Admin panel is accessible at `<base_url>/admin/` (requires admin or owner role to access)
 Tools are accessible at `<base_url>/tools/` (only available in dev mode or when started with --tools flag)
@@ -364,7 +471,8 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ### Custom map introduction
 
-- `src/ts/common/entities.ts` - adding entities
+- [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
+- [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
 - `src/ts/server/start.ts:35` - adding custom map to the world
 - `src/ts/server/map/customMap.ts` - commented introduction to customizing maps
 
@@ -374,62 +482,3 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 2. Compile sprites (`npm run dev-sprites`)
 3. Add relevant code
 4. (In some cases) compile sprites again
-
-## Changelog
-
-#### Pony.Town v0.55.2
-- Optimized server performance
-- Fixed various animation issues
-- Fixed issues with kiss animation while turning head
-- Added additional server performance stats to the admin panel
-- Changed the button on admin panel that removes old events from 10min to 1day
-
-### Pony.Town v0.55.0
-- Added Kiss action
-- Added being able to extinguish torches by sneezing
-- Fixed house tool instructions saying "use mouse wheel" on mobile
-- Fixed being able to open two actions menus in some cases
-- Fixed actions menu button getting disabled by closing actions menu with the Escape key
-- Fixed Yawn and Sneeze animations glitching with some eye styles
-- Fixed :thinking: expression being inconsistent with /thinking command
-- Fixed flying entities slowing down when flying over water
-- Fixed jack-o'-lantern not turning off during the day
-- Fixed some UI issues
-
-- Added combining of head and body animations in the Animation tool
-- Added flag to not allow closing mouths in Animation tool
-- Fixed issue with gif preview in Animation tool
-- Added a front leg frame
-- Added Save button in account settings automatically redirecting to Home for new accounts
-- Updated Help page to provide more workarounds for users who experience game showing black screen
-- Updated contributor list
-
-### Pony.Town v0.54.0
-- Added a separate logo file for Visit Pony Town button
-- Fixed users not being able to close actions menu in some cases
-- Fixed torch flames having wrong outlines in some cases
-- Fixed lights sometimes popping up through ponies
-- Fixed lights being visible through pony eyeshadows
-- Fixed lights of held items flickering for some users
-- Updated credits
-
-### Pony.Town v0.53.2
-- Added changes from Pony.Town update v0.53.2 (https://pony.town/about)
-- Updated readme with further instructions on updating server and adding assets
-- Updated pony compression to handle up to 63 items per slot instead of 31
-- Added Visit PT button
-- Added disclaimer notice to Home and About
-- Updated licenses
-- Removed some unused assets
-- Updated Contributor list
-- Removed "Pony Town" from public pages
-
-### Pony.Town v0.53.1
-- Added option to import and export settings and actions on action bar
-- Added different colors of cushions for house customization
-- Fixed scroll wheel not working on Firefox
-- Fixed not being able to place items behind interactive items like boxes or barrels
-- Fixed issue with crystal light
-
-### Initial release - Pony.Town v0.53.0
-- Added custom servers

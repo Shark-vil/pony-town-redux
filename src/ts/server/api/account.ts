@@ -1,10 +1,10 @@
 import * as moment from 'moment';
 import { ACCOUNT_NAME_MAX_LENGTH, ACCOUNT_NAME_MIN_LENGTH, MIN_CHATLOG_RANGE, MAX_CHATLOG_RANGE, HIDES_PER_PAGE } from '../../common/constants';
 import {
-	UpdateAccountData, AccountSettings, AccountData, ModAction, EntitiesEditorInfo, EntityNameTypes
+	isPlayerStatus, UpdateAccountData, AccountSettings, AccountData, ModAction, EntitiesEditorInfo, EntityNameTypes
 } from '../../common/interfaces';
 import { isMod } from '../../common/accountUtils';
-import { cleanName } from '../../client/clientUtils';
+import { cleanName } from '../../common/text';
 import { toAccountData, toPonyObject, toSocialSite, toPonyObjectFields, toSocialSiteFields } from '../serverUtils';
 import {
 	IAccount, FindAccountSafe, FindAuth, FindAuths, FindCharacters, CountAuths, Auth,
@@ -25,7 +25,7 @@ export type GetAccountData = ReturnType<typeof createGetAccountData>;
 type LogAccount = (accountId: ID, message: string) => void;
 
 const exclude = [
-	'getEntityType', 'getEntityTypeName', 'createAnEntity', 'createEntity', 'pony',
+	'getEntityType', 'getEntityTypeName', 'getEntityKeys', 'createEntity', 'pony',
 	'createBaseEntity', 'getEntityTypesAndNames',
 ];
 
@@ -159,6 +159,11 @@ function fixAccountSettings(settings: AccountSettings | undefined, level: number
 		if (settings.actions !== undefined) {
 			fixed.actions = `${settings.actions}`;
 		}
+
+		const status = settings.status;
+		if (isPlayerStatus(status)) fixed.status = status;
+		if (typeof settings.highlightChat === 'boolean') fixed.highlightChat = settings.highlightChat;
+		if (typeof settings.highlightRoleplay === 'boolean') fixed.highlightRoleplay = settings.highlightRoleplay;
 
 		if (settings.hidden !== undefined) {
 			fixed.hidden = !!settings.hidden;

@@ -1,11 +1,11 @@
-import { Sprite, Batch, SpriteBatchBase } from '../common/interfaces';
+import { Sprite, Batch, SpriteBatchBase } from './interfaces';
 import { WHITE } from '../common/colors';
 import { colorToFloat, colorToFloatAlpha } from '../common/color';
 import { BaseStateBatch } from './baseStateBatch';
 import { VAO, createVAO } from './webgl/glVao';
 import { VAOAttributeDefinition, getVAOAttributesSize, createVAOAttributes } from './webgl/vaoAttributes';
 import { timeStart, timeEnd } from '../client/timing';
-import { isIdentity } from '../common/mat2d';
+import { isIdentity } from './mat2d';
 
 // const BATCH_BUFFER_SIZE = 2048; // 8kb
 // const BATCH_BUFFER_POOL_SIZE = 5;

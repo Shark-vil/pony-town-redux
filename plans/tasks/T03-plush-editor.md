@@ -6,7 +6,7 @@
 
 The game selects a fixed toy ID. The character editor and account storage have no separately editable plush designs.
 
-[playerUtils.ts#L604](../../src/ts/server/playerUtils.ts#L604) · [select-toy-modal.ts#L71](../../src/ts/components/shared/select-toy-modal/select-toy-modal.ts#L71) · [db.ts#L96](../../src/ts/server/db.ts#L96)
+[playerUtils.ts#L604](../../src/ts/server/playerUtils.ts#L604) · [Toy picker](../../src/ts/components/shared/select-toy-modal/select-toy-modal.ts#L25) · [db.ts#L96](../../src/ts/server/db.ts#L96)
 
 ## Acceptance checks
 

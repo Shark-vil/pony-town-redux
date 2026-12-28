@@ -38,6 +38,7 @@ import { PartyBox } from './party-box/party-box';
 import { PartyList } from './party-list/party-list';
 import { SiteInfo } from './site-info/site-info';
 import { SettingsBox } from './settings-box/settings-box';
+import { ThemeSwitch } from './theme-switch/theme-switch';
 import { SettingsModal } from './settings-modal/settings-modal';
 import { InvitesModal } from './invites-modal/invites-modal';
 import { DeleteModal } from './delete-modal/delete-modal';
@@ -52,7 +53,8 @@ import { InstallButton } from './install-button/install-button';
 import { KbdKey } from './kbd-key/kbd-key';
 import { PlayBox } from './play-box/play-box';
 import { ChatBox } from './chat-box/chat-box';
-import { BuildBox } from './build-box/build-box';
+import { BuildBox, FurniturePreview } from './build-box/build-box';
+import { MinimapBox } from './minimap-box/minimap-box';
 import { ChatLog } from './chat-log/chat-log';
 import { SwapBox } from './swap-box/swap-box';
 import { SiteLinks } from './site-links/site-links';
@@ -60,6 +62,7 @@ import { NotificationItem } from './notification/notification-item';
 import { NotificationList } from './notification/notification-list';
 import { tabsetComponents } from './tabset/tabset';
 import { PlayNotice } from './play-notice/play-notice';
+import { VersionNotice } from './version-notice/version-notice';
 import { PageLoader } from './page-loader/page-loader';
 import { virtualListDirectives, VirtualList } from './virtual-list/virtual-list';
 import { EmojiPickerComponent } from './emoji-picker/emoji-picker';
@@ -129,6 +132,7 @@ const declarations = [
 	PartyList,
 	SiteInfo,
 	SettingsBox,
+	ThemeSwitch,
 	SettingsModal,
 	FillOutline,
 	FriendsBox,
@@ -144,9 +148,12 @@ const declarations = [
 	KbdKey,
 	PlayBox,
 	PlayNotice,
+	VersionNotice,
 	PageLoader,
 	ChatBox,
 	BuildBox,
+	FurniturePreview,
+	MinimapBox,
 	ChatLog,
 	SiteLinks,
 	NotificationItem,

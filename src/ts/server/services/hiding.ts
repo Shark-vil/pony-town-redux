@@ -1,14 +1,16 @@
 import * as fs from 'fs';
 import { Subject } from 'rxjs';
-import { HIDE_LIMIT, MINUTE } from '../../common/constants';
-import { NotificationFlags } from '../../common/interfaces';
+import { MINUTE } from '../../common/constants';
+import { HIDE_LIMIT } from '../constants';
+import { FriendStatusFlags, NotificationFlags } from '../../common/interfaces';
 import { IClient, ServerNotification } from '../serverInterfaces';
 import { systemMessage, logger } from '../logger';
 import { NotificationService } from './notification';
-import { includes } from '../../common/utils';
+import { includes, formatDuration } from '../../common/utils';
 import { isFriend } from './friends';
 import { pathTo } from '../paths';
-import { addHide } from '../db';
+import { removeFriend } from '../accountUtils';
+import { addHide, findAccount } from '../db';
 import { HidingStats } from '../../common/adminInterfaces';
 import { getEntityName } from '../entityUtils';
 import { saySystem } from '../chat';
@@ -57,6 +59,7 @@ export class HidingService {
 	private hides = new Map<string, Map<string, number>>();
 	private unhides = new Map<string, number>();
 	private interval: any;
+	private nextCleanup = 0;
 	constructor(
 		private clearUnhides: number,
 		private notifications: NotificationService,
@@ -118,15 +121,61 @@ export class HidingService {
 		const hides = this.hides.get(client.accountId);
 
 		if (hides) {
-			for (const id of Array.from(hides.keys())) {
-				client.hides.add(id);
+			for (const [id, until] of Array.from(hides.entries())) {
+				if (until > Date.now()) client.hides.add(id);
 			}
+		}
+	}
+	private canBlock(requester: IClient, accountId: string) {
+		if (requester.offline || requester.accountId === accountId) return false;
+		if (requester.party && requester.party.clients.some(c => c.accountId === accountId)) {
+			this.notifications.addNotification(requester, simpleNotification('Leave the shared party before blocking this player.'));
+			return false;
+		}
+		if (requester.permaHides.size >= HIDE_LIMIT) {
+			this.notifications.addNotification(requester, simpleNotification(hidePlayerLimit));
+			return false;
+		}
+		return true;
+	}
+	async requestFriendBlock(requester: IClient, accountId: string) {
+		if (!requester.friends.has(accountId) || !this.canBlock(requester, accountId)) return;
+		const account = await findAccount(accountId, 'name');
+		if (!account || requester.offline || !requester.friends.has(accountId)) return;
+		this.notifications.addNotification(requester, {
+			id: 0, targetAccountId: accountId, name: account.name, message: 'Block <b>#NAME#</b> and remove them from friends?',
+			note: 'You will be hidden from each other. Unblock in Account settings. Friendship requires a new request.',
+			flags: NotificationFlags.Yes | NotificationFlags.No,
+			accept: () => this.blockFriend(requester, accountId, account.name),
+		});
+	}
+	private async blockFriend(requester: IClient, accountId: string, name: string) {
+		if (!requester.friends.has(accountId) || !this.canBlock(requester, accountId)) return;
+		try {
+			await addHide(requester.accountId, accountId, name);
+			requester.permaHides.add(accountId);
+			this.notify([{ by: requester.accountId, who: accountId }]);
+			await removeFriend(requester.accountId, accountId);
+			const forget = (client: IClient, id: string) => {
+				client.friends.delete(id);
+				client.friendsCRC = undefined;
+				client.updateFriends([{ accountId: id, status: FriendStatusFlags.Remove }], false);
+			};
+			forget(this.findClient(requester.accountId) || requester, accountId);
+			const other = this.findClient(accountId);
+			if (other) forget(other, requester.accountId);
+			saySystem(requester, 'Player blocked.');
+		} catch (e) {
+			logger.error(e);
+			saySystem(requester, requester.permaHides.has(accountId) ?
+				'Player blocked. Could not remove friendship. Try removing the friend again.' : 'Could not block this player.');
 		}
 	}
 	requestHide(requester: IClient, target: IClient, timeout: number) {
 		const hides = this.hides.get(requester.accountId);
 		const count = hides && hides.size || 0;
 
+		if (!timeout && !this.canBlock(requester, target.accountId)) return;
 		if (requester.accountId === target.accountId) {
 			saySystem(requester, `Cannot hide yourself`);
 		} else if (requester.party && includes(requester.party.clients, target)) {
@@ -140,7 +189,8 @@ export class HidingService {
 				id: 0,
 				name: target.pony.name || '',
 				entityId: target.pony.id,
-				message: `Are you sure you want to hide <b>#NAME#</b> ?`,
+				message: timeout ? 'Are you sure you want to hide <b>#NAME#</b> ?' : 'Block <b>#NAME#</b>?',
+				note: timeout ? `Hide for ${formatDuration(timeout)}.` : 'You will be hidden from each other. Unblock in Account settings.',
 				flags: NotificationFlags.Yes | NotificationFlags.No | (target.pony.nameBad ? NotificationFlags.NameBad : 0),
 				accept: () => this.confirmHide(requester, target, timeout),
 			});
@@ -163,6 +213,10 @@ export class HidingService {
 		}
 	}
 	confirmHide(requester: IClient, target: IClient, timeout: number) {
+		const hides = this.hides.get(requester.accountId);
+		if (requester.offline || target.offline || isFriend(requester, target) ||
+			(requester.party && requester.party.clients.some(c => c.accountId === target.accountId)) ||
+			(hides && hides.size >= HIDE_LIMIT) || (!timeout && !this.canBlock(requester, target.accountId))) return;
 		if (this.hide(requester, target, timeout)) {
 			let message = `${requester.characterName} (${requester.account.name}) hides ${clientInfo(target)}`;
 
@@ -204,7 +258,9 @@ export class HidingService {
 				return false;
 
 			const hides = this.hides.get(by) || new Map<string, number>();
-			hides.set(who, Date.now() + timeout);
+			const until = Date.now() + timeout;
+			hides.set(who, until);
+			if (this.interval && until < this.nextCleanup) this.schedule(until);
 			this.hides.set(by, hides);
 			byClient.hides.add(who);
 			this.notify([{ by, who }]);
@@ -322,17 +378,20 @@ export class HidingService {
 	}
 	cleanup() {
 		const now = Date.now();
+		let next = now + 10 * MINUTE;
 		const notify: Hide[] = [];
 
 		for (const by of Array.from(this.hides.keys())) {
 			const hides = this.hides.get(by)!;
 
 			for (const who of Array.from(hides.keys())) {
-				if (hides.get(who)! < now) {
+				if (hides.get(who)! <= now) {
 					hides.delete(who);
 					const client = this.findClient(by);
 					client && client.hides.delete(who);
 					notify.push({ by, who });
+				} else {
+					next = Math.min(next, hides.get(who)!);
 				}
 			}
 
@@ -344,16 +403,25 @@ export class HidingService {
 		this.notify(notify);
 
 		for (const key of Array.from(this.unhides.keys())) {
-			if (this.unhides.get(key)! < now) {
+			if (this.unhides.get(key)! <= now) {
 				this.unhides.delete(key);
+			} else {
+				next = Math.min(next, this.unhides.get(key)!);
 			}
 		}
+		this.nextCleanup = next;
+		if (this.interval) this.schedule(next);
+	}
+	private schedule(until: number) {
+		clearTimeout(this.interval);
+		this.nextCleanup = until;
+		this.interval = setTimeout(() => this.cleanup(), Math.max(0, until - Date.now()));
 	}
 	start() {
-		this.interval = this.interval || setInterval(() => this.cleanup(), 10 * MINUTE);
+		if (!this.interval) this.schedule(this.nextCleanup || Date.now() + 10 * MINUTE);
 	}
 	stop() {
-		clearInterval(this.interval);
+		clearTimeout(this.interval);
 		this.interval = undefined;
 	}
 	private notify(hides: Hide[]) {

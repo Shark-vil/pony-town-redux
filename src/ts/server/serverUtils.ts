@@ -1,14 +1,28 @@
 import * as fs from 'fs';
 import { exec, ExecOptions } from 'child_process';
 import { noop } from 'lodash';
-import { Server } from 'ag-sockets';
+import { Server, ClientExtensions } from 'ag-sockets';
+import { getQuery } from 'ag-sockets/dist/serverUtils';
+import { STAMP } from '../generated/hash';
 import { AccountData, SocialSite, PonyObject, AccountDataFlags } from '../common/interfaces';
 import { IAccount, ICharacter, IAuth } from './db';
 import { TokenService, TokenData } from './serverInterfaces';
-import { AccountFlags, CharacterFlags, InternalGameServerState } from '../common/adminInterfaces';
+import { AccountFlags, CharacterFlags } from '../common/adminInterfaces';
+import { InternalGameServerState } from './adminInterfaces';
 import { supporterLevel, isPastSupporter } from '../common/adminUtils';
 import { hasFlag, cloneDeep, formatISODate } from '../common/utils';
 import * as paths from './paths';
+
+export function rejectStaleSocket(client: ClientExtensions) {
+	const request = client.originalRequest;
+
+	if (request && getQuery(request.url).stamp === String(STAMP)) {
+		return undefined;
+	}
+
+	// ag-sockets sends *version just before connected(). Let the client see it without creating any game or admin actions.
+	return { connected: () => client.disconnect(false, true) };
+}
 
 export function tokenService(socket: Server): TokenService {
 	return {

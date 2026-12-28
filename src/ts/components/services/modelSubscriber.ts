@@ -1,7 +1,8 @@
 // import { Observable } from 'rxjs';
 import { SocketService } from 'ag-sockets/dist/browser';
 import { ClientAdminActions } from '../../client/clientAdminActions';
-import { IAdminServerActions, ModelTypes } from '../../common/adminInterfaces';
+import { ModelTypes } from '../../common/adminInterfaces';
+import { AdminServer } from '../../common/serverContracts';
 import { removeItem } from '../../common/utils';
 import { Subscription } from '../../common/interfaces';
 import { MINUTE } from '../../common/constants';
@@ -25,7 +26,7 @@ export class ModelSubscriber<T> {
 	// private observables = new Map<string, ModelSubscription<T>>();
 	constructor(
 		private type: ModelTypes,
-		private socket: SocketService<ClientAdminActions, IAdminServerActions>,
+		private socket: SocketService<ClientAdminActions, AdminServer>,
 		private config: ModelSubscriberConfig<T> = {},
 		private defaultValue: T | undefined = undefined,
 	) {

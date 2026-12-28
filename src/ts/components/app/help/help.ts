@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { Model } from '../../services/model';
-import { emojis } from '../../../client/emoji';
+import { emojis } from '../../../common/emoji';
 import { faArrowLeft, faArrowRight, faArrowUp, faArrowDown } from '../../../client/icons';
 import { contactEmail, contactDiscord } from '../../../client/data';
 import { ActivatedRoute } from '@angular/router';
@@ -46,8 +46,8 @@ export class Help {
 
 	ngAfterViewInit() {
 		this.route.fragment.subscribe(f => {
-		  const element = document.querySelector("#" + f);
-		  if (element) setTimeout(() => element.scrollIntoView(), 10);
-		})
+			const element = document.querySelector('#' + f);
+			if (element) setTimeout(() => element.scrollIntoView(), 10);
+		});
 	}
 }

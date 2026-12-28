@@ -57,19 +57,14 @@
 	> .form-control {
 		position: relative;
 		z-index: 1;
-		background: white;
-		color: #222;
-		border-color: #eee !important;
 		border-radius: 3px !important;
-		box-shadow: none !important;
-
-		&:active, &:focus {
-			border-color: #ddd !important;
-		}
 	}
 }
 
 .options-dropdown-menu {
+	max-height: calc(100vh - 24px);
+	margin-top: 0;
+	overflow-y: auto;
 	@include nippleLeft(11px);
 	min-width: 240px;
 	max-width: 280px;
@@ -87,7 +82,7 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding: 0.75rem 1rem;
-		border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+		border-bottom: 1px solid var(--ui-divider, rgba(0, 0, 0, .08));
 
 		.name-text {
 			font-weight: 600;
@@ -168,7 +163,7 @@
 
 .friends-item {
 	height: 42px;
-	color: $dropdown-link-color;
+	color: var(--ui-text, #{$dropdown-link-color});
 	padding: 0 8px;
 	cursor: pointer;
 	position: relative;
@@ -191,18 +186,26 @@
 	}
 
 	&:hover {
-		background: $dropdown-link-hover-bg;
-		color: $dropdown-link-hover-color;
+		background: var(--ui-hover, #{$dropdown-link-hover-bg});
+		color: var(--ui-text, #{$dropdown-link-hover-color});
 	}
 }
 
 .friends-item-delete {
 	position: absolute;
-	background: white;
+	background: var(--ui-surface, #fff);
 	left: 0;
 	top: 0;
 	right: 0;
 	bottom: 0;
+}
+
+.friends-presence {
+	flex: 0 0 auto;
+	max-width: 54%;
+	font-size: 12px;
+	line-height: 19px;
+	text-align: right;
 }
 
 .friends-item-details {
@@ -240,34 +243,8 @@
 }
 
 .friend-profile {
-	border-top: 1px solid rgba(0, 0, 0, 0.1);
+	border-top: 1px solid var(--ui-divider, rgba(0, 0, 0, .1));
 	padding: 0.5rem;
-}
-
-.note-editor {
-	textarea.form-control {
-		background: white !important;
-		color: #222 !important;
-		border-color: #eee !important;
-		border-radius: 3px !important;
-		box-shadow: none !important;
-
-		&:active, &:focus {
-			border-color: #ddd !important;
-		}
-	}
-}
-
-textarea.form-control.rounded-0.mb-2 {
-	background: white !important;
-	color: #222 !important;
-	border-color: #eee !important;
-	border-radius: 3px !important;
-	box-shadow: none !important;
-
-	&:active, &:focus {
-		border-color: #ddd !important;
-	}
 }
 
 .profile-header {

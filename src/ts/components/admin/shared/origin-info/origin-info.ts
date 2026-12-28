@@ -1,7 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { Origin, BannedMuted } from '../../../../common/adminInterfaces';
 import { AdminModel } from '../../../services/adminModel';
-import { countryCodeToName } from '../../../../common/countries';
+import { countryCodeToName } from './countries';
 
 @Component({
 	selector: 'origin-info',

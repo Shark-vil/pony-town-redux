@@ -1,25 +1,26 @@
 import { getWriterBuffer } from 'ag-sockets';
-import { remove, compact } from 'lodash';
+import { remove, compact, isEqual } from 'lodash';
 import {
-	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, counterNow,
+	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState, MapFlags
 } from '../common/interfaces';
+import { counterNow, timingStart, timingEnd, timingUpdate } from './timing';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
 import { HOUR_LENGTH, DAY_LENGTH } from '../common/timeUtils';
-import {
-	MAP_DISCARD_TIMEOUT, JOINS_PER_UPDATE, REMOVE_INTERVAL, REMOVE_TIMEOUT,
-	MAP_SWITCHES_PER_UPDATE, MINUTE, SERVER_FPS, HOUR
-} from '../common/constants';
+import { MINUTE, SERVER_FPS, HOUR } from '../common/constants';
+import { MAP_DISCARD_TIMEOUT, JOINS_PER_UPDATE, REMOVE_INTERVAL, REMOVE_TIMEOUT, MAP_SWITCHES_PER_UPDATE } from './constants';
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';
-import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap } from './serverMap';
+import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding, parseSavedMap, loadMap } from './serverMap';
+import { hasRole, isMod } from '../common/accountUtils';
 import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
 import { PartyService } from './services/party';
 import { NotificationService } from './services/notification';
-import { AroundEntry, ServerLiveSettings, ServerConfig } from '../common/adminInterfaces';
+import { AroundEntry } from '../common/adminInterfaces';
+import { ServerLiveSettings, ServerConfig } from './adminInterfaces';
 import { fixPosition, updateEntity, pushRemoveEntityToClient, pushUpdateEntityToClient } from './entityUtils';
-import { isBanned, isShadowed } from '../common/adminUtils';
+import { isBanned, isShadowed } from './adminUtils';
 import {
 	createAndUpdateCharacterState, setEntityExpression, reloadFriends, updateEntityPlayerState, resetClientUpdates,
 	isMutedOrShadowed, playerSleep
@@ -32,22 +33,30 @@ import {
 import { roundPosition, roundPositionXMidPixel, roundPositionYMidPixel } from '../common/positionUtils';
 import { logger } from './logger';
 import { updateCamera, centerCameraOn } from '../common/camera';
-import { timingStart, timingEnd, timingUpdate } from './timing';
-import { getRegionGlobal, getTile } from '../common/worldMap';
+import { getTile } from '../common/worldMap';
+import { getRegionGlobal, generateRegionCollider } from '../common/region';
 import { getEntityTypeName } from '../common/entities';
-import { toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
+import { friendPresence, toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
 // import { Pool, createPool } from './pool';
 import { isStaticCollision, fixCollision, updatePosition } from '../common/collision';
 import { HidingService } from './services/hiding';
-import { generateRegionCollider } from '../common/region';
-import { updateTileIndices } from '../client/tileUtils';
+import { updateTileIndices } from '../common/terrain';
 import { removeEntityFromRegion } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
 import { updateMainMapSeason } from './maps/mainMap';
 import { updateWorldPerfStats } from './worldPerfStats';
 
-interface MapSwitch {
+interface MapSwitchOptions {
+	localDebug?: boolean;
+	playerTeleport?: {
+		destination: IClient;
+		allowed: () => boolean;
+		complete: (arrived: boolean) => void;
+	};
+}
+
+interface MapSwitch extends MapSwitchOptions {
 	map: ServerMap;
 	x: number;
 	y: number;
@@ -89,6 +98,7 @@ export class World {
 		restoreTerrain: !DEVELOPMENT,
 	};
 	clients: IClient[] = [];
+	sendChatCommands: (client: IClient, map: ServerMap) => void = () => { };
 	clientsByAccount = new Map<string, IClient>();
 	joinQueue: IClient[] = [];
 	mapSwitchQueue: MapSwitch[] = [];
@@ -96,6 +106,7 @@ export class World {
 	start = 0;
 	// mapPools = new Map<string, Pool<ServerMap>>();
 	private maxId = 0 >>> 0;
+	private mainMinimap?: Uint8Array;
 	private offlineClients: IClient[] = [];
 	private baseTime = 0;
 	private timeFrozen = false;
@@ -118,16 +129,9 @@ export class World {
 		// this.mapPools.set('house', createPool(10, () => createHouseMap(this, true), resetHouseMap));
 
 		partyService.partyChanged.subscribe(client => {
-			if (client.isConnected && client.map.usage === MapUsage.Party) {
-				if (
-					client.party && client.party.leader === client && client.map.instance === client.accountId &&
-					!this.maps.some(m => m.id === client.map.id && m.instance === client.party!.id)
-				) {
-					client.map.instance = client.party.id;
-				} else {
-					refreshMap(this, client);
-				}
-			}
+			// A pending invite creates a party. Keep the personal layout intact even if the invite is declined.
+			if (client.isConnected && !client.isSwitchingMap && client.map.usage === MapUsage.Party &&
+				!ownsMapInstance(client.map, client)) refreshMap(this, client);
 		});
 	}
 	get featureFlags() {
@@ -195,6 +199,7 @@ export class World {
 
 		if (x >= 0 && y >= 0 && x < map.width && y < map.height && !isTileLocked(map, x, y) && type !== getTile(map, x, y)) {
 			setTile(map, x, y, type);
+			if (map === this.getMainMap()) this.mainMinimap = undefined;
 		}
 	}
 	toggleWall(map: ServerMap, x: number, y: number, type: TileType) {
@@ -228,6 +233,10 @@ export class World {
 		this.holiday = holiday;
 		this.updateWorldState();
 		updateMainMapSeason(this, this.getMainMap(), season, holiday);
+		this.mainMinimap = undefined;
+		for (const client of this.clients) {
+			if (client.map === this.getMainMap() && !client.isSwitchingMap) this.sendMinimap(client);
+		}
 	}
 	private updateWorldState() {
 		const state = this.getState();
@@ -280,6 +289,10 @@ export class World {
 
 		if (map) {
 			this.removeEntity(entity, map);
+			if (entity.state & EntityState.Editable) {
+				map.buildHistory = undefined;
+				refreshBuilding(map);
+			}
 		} else {
 			DEVELOPMENT && logger.error(`Missing map for entity`);
 		}
@@ -288,24 +301,40 @@ export class World {
 	getMainMap() {
 		return this.maps[0];
 	}
-	switchToMap(client: IClient, map: ServerMap, x: number, y: number) {
+	private sendMinimap(client: IClient) {
+		const map = this.getMainMap();
+		if (!this.mainMinimap) this.mainMinimap = createMinimap(this, map);
+		client.mapTest(map.width, map.height, this.mainMinimap);
+	}
+	private sendMapState(client: IClient, map: ServerMap) {
+		const info = getMapInfo(map);
+		if (client.useOwnMap) info.useOwnMap = true;
+		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
+			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
+		}
+		client.mapState(info, map.state);
+		this.sendChatCommands(client, map);
+		if (map === this.getMainMap()) this.sendMinimap(client);
+	}
+	switchToMap(client: IClient, map: ServerMap, x: number, y: number, options?: MapSwitchOptions) {
 		if (client.map === map) {
 			DEVELOPMENT && logger.error(`Switching to the same map`);
-			return;
+			return false;
 		}
 
 		if (this.mapSwitchQueue.some(x => x.client === client)) {
 			DEVELOPMENT && logger.error(`Already in map switch queue`);
-			return;
+			return false;
 		}
 
-		this.mapSwitchQueue.push({ client, map, x, y });
+		this.mapSwitchQueue.push({ client, map, x, y, ...options });
 
 		client.isSwitchingMap = true;
 		client.pony.vx = 0;
 		client.pony.vy = 0;
 		updateEntity(client.pony, false);
 		client.mapSwitching();
+		return true;
 	}
 	actualSwitchToMap(client: IClient, map: ServerMap, x: number, y: number) {
 		unsubscribeFromAllRegions(client, false);
@@ -319,12 +348,17 @@ export class World {
 
 		resetClientUpdates(client);
 
-		client.mapState(getMapInfo(map), map.state);
+		this.sendMapState(client, map);
 		client.map = map;
 		client.pony.x = x;
 		client.pony.y = y;
-		client.safeX = x;
-		client.safeY = y;
+		if (map.usage === MapUsage.Party && isStaticCollision(client.pony, map) && !fixCollision(client.pony, map)) {
+			const spawn = randomPoint(map.spawnArea);
+			client.pony.x = spawn.x;
+			client.pony.y = spawn.y;
+		}
+		x = client.safeX = client.pony.x;
+		y = client.safeY = client.pony.y;
 		client.lastTime = 0;
 		client.lastMapSwitch = Date.now();
 		client.loading = true;
@@ -337,6 +371,7 @@ export class World {
 		addToRegion(client.pony, getRegionGlobal(map, x, y), map);
 		fixPosition(client.pony, map, x, y, true);
 
+		publishFriendPresence(this, client);
 		client.reporter.systemLog(`Switched map to [${client.map.id || 'main'}]`);
 	}
 	// main
@@ -438,8 +473,25 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingStart('actualSwitchToMap');
 		for (let i = 0; i < MAP_SWITCHES_PER_UPDATE && this.mapSwitchQueue.length; i++) {
-			const { client, map, x, y } = this.mapSwitchQueue.shift()!;
-			this.actualSwitchToMap(client, map, x, y);
+			const { client, map, x, y, localDebug, playerTeleport } = this.mapSwitchQueue.shift()!;
+			if (localDebug && (!client.isConnected || !this.featureFlags.localDebug || client.playerView ||
+				!hasRole(client.account, 'owner') || (map.instance && !ownsMapInstance(map, client)))) {
+				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
+				continue;
+			}
+			if (playerTeleport) {
+				const { destination, allowed, complete } = playerTeleport;
+				const arrived = destination.map === map && allowed();
+				// Resume the source map if a queued teleport is cancelled after mapSwitching.
+				const anchor = arrived ? destination : client;
+				this.actualSwitchToMap(client, arrived ? map : client.map, anchor.pony.x, anchor.pony.y);
+				complete(arrived);
+				continue;
+			}
+			// Membership can change while travel to a private map is queued.
+			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
+				findOrCreateMapForClient(this, map.id, client) : map;
+			this.actualSwitchToMap(client, target, x, y);
 		}
 		timingEnd();
 
@@ -552,6 +604,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 			if (!!client.afk !== afk) {
 				client.afk = afk;
+				publishFriendPresence(this, client);
 				for (const other of this.clients) {
 					updateEntityPlayerState(other, client.pony);
 				}
@@ -740,13 +793,7 @@ timingStart('updateCamera + updateSubscriptions');
 		centerCameraOn(client.camera, client.pony);
 
 		client.worldState(this.getState(), true);
-		client.mapState(getMapInfo(client.map), client.map.state);
-
-		if (BETA) {
-			timingStart('minimap');
-			client.mapTest(client.map.width, client.map.height, createMinimap(this, client.map));
-			timingEnd();
-		}
+		this.sendMapState(client, map);
 
 		updateCamera(client.camera, client.pony, map);
 
@@ -755,7 +802,7 @@ timingStart('updateCamera + updateSubscriptions');
 		const visibleOnlineFriends: IClient[] = [];
 
 		for (const c of this.clients) {
-			if (c.selected && c.selected.client && c.selected.client.accountId === client.accountId) {
+			if (!client.accountSettings.hidden && !client.shadowed && c.selected && c.selected.client && c.selected.client.accountId === client.accountId) {
 				c.updateSelection(c.selected.id, client.pony.id);
 			}
 
@@ -764,7 +811,7 @@ timingStart('updateCamera + updateSubscriptions');
 					visibleOnlineFriends.push(c);
 				}
 
-				if (!client.accountSettings.hidden) {
+				if (!client.accountSettings.hidden && !client.shadowed) {
 					c.updateFriends([toFriendOnline(client)], false);
 				}
 
@@ -825,7 +872,7 @@ timingStart('updateCamera + updateSubscriptions');
 	leaveClient(client: IClient) {
 		const friends = findAllOnlineFriends(this, client);
 
-		if (!client.accountSettings.hidden) {
+		if (!client.accountSettings.hidden && !client.shadowed) {
 			for (const friend of friends) {
 				friend.updateFriends([toFriendOffline(client)], false);
 			}
@@ -850,7 +897,8 @@ timingStart('updateCamera + updateSubscriptions');
 		const index = this.mapSwitchQueue.findIndex(x => x.client === client);
 
 		if (index !== -1) {
-			this.mapSwitchQueue.splice(index, 1);
+			const [removed] = this.mapSwitchQueue.splice(index, 1);
+			if (removed.playerTeleport) removed.playerTeleport.complete(false);
 		}
 	}
 	notifyHidden(by: string, who: string) {
@@ -914,6 +962,13 @@ timingStart('updateCamera + updateSubscriptions');
 	private updateClientAccount(client: IClient, newAccount: IAccount) {
 		const oldAccount = client.account;
 		client.account = newAccount;
+		client.isMod = !client.playerView && isMod(newAccount);
+		if (hasRole(oldAccount, 'owner') && !hasRole(newAccount, 'owner')) {
+			this.kick(client, 'owner role removed', LeaveReason.None, true);
+			return;
+		}
+
+		if (!isEqual(oldAccount.roles, newAccount.roles)) this.sendChatCommands(client, client.map);
 
 		if (oldAccount.ban !== newAccount.ban && isBanned(newAccount)) {
 			sendAcl(client);
@@ -941,6 +996,9 @@ timingStart('updateCamera + updateSubscriptions');
 	}
 	private shadow(client: IClient) {
 		client.shadowed = true;
+		for (const friend of findAllOnlineFriends(this, client)) {
+			friend.updateFriends([toFriendOffline(client)], false);
+		}
 		this.partyService.clientDisconnected(client);
 		this.friendsService.clientDisconnected(client);
 		this.notifications.dismissAll(client);
@@ -1003,7 +1061,7 @@ export function goToMap(world: World, client: IClient, id: string, spawn?: strin
 	}
 }
 
-function findOrCreateMapInstance(world: World, id: string, instance: string) {
+function findOrCreateMapInstance(world: World, id: string, instance: string, owner: IClient) {
 	let map = world.maps.find(m => m.id === id && m.instance === instance);
 
 	if (!map) {
@@ -1016,6 +1074,9 @@ function findOrCreateMapInstance(world: World, id: string, instance: string) {
 		switch (id) {
 			case 'house':
 				map = createHouseMap(world, true);
+				const saved = owner.account.savedMap;
+				const data = saved && parseSavedMap(map, saved);
+				if (data) loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 				break;
 			case 'island':
 				map = createIslandMap(world, true);
@@ -1034,16 +1095,16 @@ function findOrCreateMapInstance(world: World, id: string, instance: string) {
 	return map;
 }
 
-function findOrCreateMapForClient(world: World, id: string, client: IClient) {
+export function findOrCreateMapForClient(world: World, id: string, client: IClient) {
 	const map = world.maps.find(m => !m.instance && m.id === id);
 
 	if (map) {
 		return map;
 	} else {
-		if (client.party) {
-			return findOrCreateMapInstance(world, id, client.party.id);
+		if (client.party && !client.useOwnMap) {
+			return findOrCreateMapInstance(world, id, client.party.id, client.party.leader);
 		} else {
-			return findOrCreateMapInstance(world, id, client.accountId);
+			return findOrCreateMapInstance(world, id, client.accountId, client);
 		}
 	}
 }
@@ -1064,6 +1125,14 @@ function updateClientCamera(client: IClient) {
 		return true;
 	} else {
 		return false;
+	}
+}
+
+export function publishFriendPresence(world: World, client: IClient, characterChanged = false) {
+	if (client.accountSettings.hidden || client.shadowed || !client.friends.size) return;
+	const data = characterChanged ? toFriendOnline(client) : friendPresence(client);
+	for (const friend of findAllOnlineFriends(world, client)) {
+		friend.updateFriends([data], false);
 	}
 }
 

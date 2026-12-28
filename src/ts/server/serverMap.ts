@@ -1,24 +1,24 @@
 import { writeFileAsync, readFileAsync, writeFileSync } from 'fs';
-import { fromByteArray } from 'base64-js';
+import { fromByteArray, toByteArray } from 'base64-js';
 import {
-	TileType, MapInfo, MapState, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
+	TileType, MapInfo, MapState, MapEnvironment, Season, mapSeasons, mapTimes, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
 } from '../common/interfaces';
-import { getRegionGlobal, getTile, getRegion } from '../common/worldMap';
+import { getTile } from '../common/worldMap';
+import { getRegionGlobal, getRegion } from '../common/region';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
 import { POSITION_MAX } from '../common/movementUtils';
-import { getEntityTypeName, getEntityType, createAnEntity } from '../common/entities';
+import { getEntityTypeName, getEntityType, placeableEntities, createEntity } from '../common/entities';
 import { deserializeTiles } from '../common/compress';
 import { rect } from '../common/rect';
 import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion, cloneServerRegion } from './serverRegion';
-import { ServerEntity, ServerRegion, ServerMap, MapUsage } from './serverInterfaces';
-import { getTileColor } from '../common/colors';
+import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serverInterfaces';
 import { World } from './world';
-import { REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
+import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
+import { BUILD_WALL_LIMIT } from './constants';
 import { pathTo } from './paths';
-import { createCanvas } from './canvasUtilsNode';
-import { mockPaletteManager } from '../common/ponyInfo';
 import { setEntityName } from './entityUtils';
-import { WallController } from './controllers/wallController';
+import { validFinish, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
+import { WallController, WallStyles } from './controllers/wallController';
 
 export interface EntityData {
 	type: string;
@@ -34,6 +34,9 @@ export interface MapData {
 	tiles?: string;
 	entities?: EntityData[];
 	walls?: string;
+	wallStyles?: WallStyles;
+	environment?: MapEnvironment;
+	removedIslandScenery?: string[];
 }
 
 export interface MapLoadOptions {
@@ -109,8 +112,20 @@ export function copyMapTiles(target: ServerMap, source: ServerMap) {
 	}
 }
 
+export function privateInstance(client: IClient) {
+	return client.party && !client.useOwnMap ? client.party.id : client.accountId;
+}
+
+export function isMapGuest(client: IClient) {
+	return !!client.party && !client.useOwnMap && client.party.leader !== client;
+}
+
+export function ownsMapInstance(map: ServerMap, client: IClient) {
+	return map.usage === MapUsage.Party && map.instance === privateInstance(client);
+}
+
 export function getMapInfo(map: ServerMap): MapInfo {
-	return {
+	const info: MapInfo = {
 		type: map.type,
 		flags: map.flags,
 		regionsX: map.regionsX,
@@ -118,6 +133,8 @@ export function getMapInfo(map: ServerMap): MapInfo {
 		defaultTile: map.defaultTile,
 		editableArea: map.editableArea,
 	};
+	if (map.lockedTiles.size && map.editableArea) info.lockedTiles = Array.from(map.lockedTiles);
+	return info;
 }
 
 export function getSizeOfMap(map: ServerMap) {
@@ -211,11 +228,13 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 
 	if (saveOptions.saveEntities) {
 		data.entities = [];
+		if (saveOptions.saveOnlyEditableEntities && map.islandScenery)
+			data.removedIslandScenery = [...map.islandScenery.removed];
 
 		for (const region of map.regions) {
 			for (const entity of region.entities) {
 				if (!hasFlag(entity.serverFlags, ServerFlags.DoNotSave) && !hasFlag(entity.flags, EntityFlags.Debug)) {
-					if (saveOptions.saveOnlyEditableEntities && !hasFlag(entity.state, EntityState.Editable))
+					if (saveOptions.saveOnlyEditableEntities && (!hasFlag(entity.state, EntityState.Editable) || entity.islandSceneryKey))
 						continue;
 
 					const options = entity.options && Object.keys(entity.options).length > 0 ? entity.options : undefined;
@@ -226,11 +245,14 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 		}
 	}
 
+	if (map.state.environment) data.environment = { ...map.state.environment };
+
 	if (saveOptions.saveWalls) {
 		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
 
 		if (controller) {
 			data.walls = controller.serialize();
+			data.wallStyles = controller.serializeStyles();
 		}
 	}
 
@@ -279,7 +301,82 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, lines.join('\n'), 'utf8');
 }
 
+// Validate both encoded layers before replacing any live furniture.
+export function parseSavedMap(map: ServerMap, saved: string): MapData | undefined {
+	try {
+		const data: MapData = JSON.parse(saved);
+		const env = data.environment;
+		if (env !== undefined && (!env || !mapSeasons.includes(env.season) ||
+			!Number.isInteger(env.time) || env.time < 0 || env.time >= mapTimes.length ||
+			typeof env.tall !== 'boolean' || !Number.isFinite(env.pausedAt) || env.pausedAt < 0 || env.pausedAt >= 24)) return;
+		if (data.width !== map.width || data.height !== map.height ||
+			!Array.isArray(data.entities) || data.entities.length > map.editableEntityLimit ||
+			!data.tiles || data.tiles.length > 4 * map.width * map.height ||
+			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
+			return;
+		const removed = data.removedIslandScenery;
+		if (removed !== undefined && (!map.islandScenery || !Array.isArray(removed) ||
+			removed.length > map.islandScenery.groups.size || removed.some(key => !map.islandScenery!.groups.has(key)))) return;
+
+		const size = (map.width + 1) * (map.height + 1);
+		const tiles = deserializeTiles(data.tiles);
+		if (tiles.length !== map.width * map.height || tiles.some(tile => !Number.isInteger(tile) ||
+			(tile > TileType.ElevatedDirt && !floorFinishes[tile]))) return;
+		const walls = toByteArray(data.walls);
+		let count = 0;
+		for (let mask of walls) {
+			while (mask) {
+				mask &= mask - 1;
+				if (++count > BUILD_WALL_LIMIT) return;
+			}
+		}
+		if (data.wallStyles !== undefined) {
+			if (!data.wallStyles || typeof data.wallStyles !== 'object' || Array.isArray(data.wallStyles)) return;
+			for (const key of Object.keys(data.wallStyles)) {
+				const id = Number(key);
+				if (!Number.isInteger(id) || id < 0 || id >= 2 * size || String(id) !== key || !validWall(data.wallStyles[id])) return;
+				const index = id % size;
+				const offset = id >= size ? Math.ceil(size / 8) : 0;
+				if (!(walls[offset + (index >> 3)] & (1 << (index & 7)))) return;
+			}
+		}
+		for (const { x, y, type, options, name } of data.entities) {
+			if (name !== undefined && typeof name !== 'string') return;
+			const id = getEntityType(type);
+			if (options !== undefined) {
+				if (!options || typeof options !== 'object' || Array.isArray(options)) return;
+				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
+				const item = placeableEntities.find(item => item.type === id);
+				if (!validFinish(item, buildColor, buildDirection)) return;
+				if (buildSeason !== undefined && (!item || !item.seasonal ||
+					(buildSeason !== Season.Summer && buildSeason !== Season.Winter && !(item.autumn && buildSeason === Season.Autumn)))) return;
+			}
+			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
+				!id) return;
+		}
+		return data;
+	} catch {
+		return undefined;
+	}
+}
+
+export function refreshIslandScenery(world: World, map: ServerMap) {
+	const scenery = map.islandScenery;
+	if (!scenery) return;
+	const season = map.state.environment && map.state.environment.season || world.season;
+	for (const [key, group] of scenery.groups) {
+		const visible = !scenery.removed.has(key) && (!group.season || group.season === season ||
+			(group.season === Season.Summer && season === Season.Spring));
+		for (const entity of group.entities) {
+			const present = world.getEntityById(entity.id) === entity;
+			if (visible && !present) world.addEntity(entity, map);
+			if (!visible && present) world.removeEntity(entity, map);
+		}
+	}
+}
+
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
+	map.buildHistory = undefined;
 	if (data.tiles) {
 		deserializeMap(map, data, loadOptions);
 	}
@@ -292,7 +389,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 
 		for (const region of map.regions) {
 			for (const entity of region.entities) {
-				if (hasFlag(entity.state, EntityState.Editable)) {
+				if (hasFlag(entity.state, EntityState.Editable) && !entity.islandSceneryKey) {
 					entitiesToRemove.push(entity);
 				}
 			}
@@ -306,7 +403,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	if (loadOptions.loadEntities && data.entities) {
 		for (const { x, y, type, name, options } of data.entities) {
 			const typeNumber = getEntityType(type);
-			const entity = createAnEntity(typeNumber, 0, x, y, options, mockPaletteManager, world);
+			const entity = createEntity(typeNumber, 0, x, y, options, world);
 
 			if (name) {
 				setEntityName(entity, name);
@@ -324,9 +421,16 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 		const controller = map.controllers.find(c => c.toggleWall) as WallController | undefined;
 
 		if (controller) {
-			controller.deserialize(data.width, data.height, data.walls);
+			controller.deserialize(data.width, data.height, data.walls, data.wallStyles);
 		}
 	}
+	if (loadOptions.loadEntitiesAsEditable && (map.state.environment || data.environment))
+		updateMapState(map, { environment: data.environment });
+	if (loadOptions.loadEntitiesAsEditable && map.islandScenery) {
+		map.islandScenery.removed = new Set(data.removedIslandScenery);
+		refreshIslandScenery(world, map);
+	}
+	refreshBuilding(map);
 }
 
 export async function loadMapFromFile(world: World, map: ServerMap, fileName: string, options: MapLoadOptions) {
@@ -336,6 +440,7 @@ export async function loadMapFromFile(world: World, map: ServerMap, fileName: st
 }
 
 export function saveRegionCollider(region: ServerRegion) {
+	const { createCanvas } = require('canvas') as typeof import('canvas');
 	const canvas = createCanvas(REGION_WIDTH, REGION_HEIGHT);
 	const context = canvas.getContext('2d')!;
 	context.fillStyle = 'white';
@@ -468,11 +573,32 @@ export function findEntitiesInBounds(map: ServerMap, bounds: Rect) {
 	return result;
 }
 
+export function refreshBuilding(map: ServerMap) {
+	if (!hasFlag(map.flags, MapFlags.EditableEntities)) return;
+	let objects = 0;
+	for (const region of map.regions) {
+		for (const entity of region.entities) {
+			if (hasFlag(entity.state, EntityState.Editable) && (!entity.islandSceneryKey ||
+				map.islandScenery!.groups.get(entity.islandSceneryKey)!.entities[0] === entity)) objects++;
+		}
+	}
+	const controller = map.controllers.find(c => c instanceof WallController) as WallController | undefined;
+	const walls = controller ? controller.count : 0;
+	const current = map.state.building;
+	const objectLimit = map.editableEntityLimit;
+	if (!current || current.objects !== objects || current.walls !== walls || current.objectLimit !== objectLimit) {
+		updateMapState(map, { building: { objects, objectLimit, walls, wallLimit: BUILD_WALL_LIMIT } });
+	}
+}
+
 export function updateMapState(map: ServerMap, update: Partial<MapState>) {
 	Object.assign(map.state, update);
 
+	const sent = new Set<IClient>();
 	for (const region of map.regions) {
 		for (const client of region.clients) {
+			if (sent.has(client)) continue;
+			sent.add(client);
 			client.mapUpdate(map.state);
 		}
 	}
@@ -495,35 +621,24 @@ export function createMinimap(world: World, map: ServerMap) {
 	for (let y = 0; y < map.height; y++) {
 		for (let x = 0; x < map.width; x++) {
 			const tile = getTile(map, x, y);
-			buffer[x + y * width] = getTileColor(tile, world.season);
+			buffer[x + y * width] = getFloorColor(tile, map.state.environment && map.state.environment.season || world.season);
 		}
 	}
 
-	// map.entities = info.entities
-	// 	.map(({ type, id, x, y }) => createAnEntity(type, id, x, y, {}, mockPaletteManager));
-
-	// for (let i = 1; i <= 2; i++) {
-	// 	for (const e of map.entities) {
-	// 		if (e.minimap && e.minimap.order === i) {
-	// 			const { color, rect } = e.minimap;
-	// 			mapContext.fillStyle = colorToCSS(color);
-	// 			mapContext.fillRect(Math.round(e.x + rect.x), Math.round(e.y + rect.y), rect.w, rect.h);
-	// 		}
-	// 	}
-	// }
-
-	// canvas.width = mapCanvas.width * scale;
-	// canvas.height = mapCanvas.height * scale;
-	// const context = canvas.getContext('2d')!;
-	// context.save();
-
-	// if (scale >= 1) {
-	// 	disableImageSmoothing(context);
-	// }
-
-	// context.scale(scale, scale);
-	// context.drawImage(mapCanvas, 0, 0);
-	// context.restore();
+	const landmarks = findEntities(map, e => e.type !== PONY_TYPE && !!e.minimap);
+	for (const order of [1, 2]) {
+		for (const entity of landmarks) {
+			const { color, rect, order: layer } = entity.minimap!;
+			if (layer !== order) continue;
+			const left = Math.round(entity.x + rect.x);
+			const top = Math.round(entity.y + rect.y);
+			for (let y = Math.max(0, top); y < Math.min(height, top + rect.h); y++) {
+				for (let x = Math.max(0, left); x < Math.min(width, left + rect.w); x++) {
+					buffer[y * width + x] = color;
+				}
+			}
+		}
+	}
 
 	return new Uint8Array(buffer.buffer);
 }

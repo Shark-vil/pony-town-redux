@@ -1,9 +1,9 @@
-import { SocketClient, ClientExtensions } from 'ag-sockets';
 import * as fs from 'fs';
 import { noop, random } from 'lodash';
-import { HOUR, SECOND, SEASON, HOLIDAY, UNHIDE_TIMEOUT, MINUTE } from '../common/constants';
-import { CharacterState, ServerConfig, Settings } from '../common/adminInterfaces';
-import { ClientActions } from '../client/clientActions';
+import { HOUR, SECOND, MINUTE } from '../common/constants';
+import { SEASON, HOLIDAY, UNHIDE_TIMEOUT } from './constants';
+import { CharacterState, Settings } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import {
 	updateAccountSafe, timeoutAccount, reportInviteLimitAccount, reportSwearingAccount, reportSpammingAccount,
 	reportFriendLimitAccount
@@ -19,14 +19,14 @@ import { PartyService } from './services/party';
 import { World, findClientByAccountId } from './world';
 import { log, chat } from './logger';
 import { createSay, LogChat } from './chat';
-import { createRunCommand, createCommands, getSpamCommandNames } from './commands';
+import { createRunCommand, createCommands, getChatCommands, getSpamCommandNames } from './commands';
 import { createIgnorePlayer, findClientByEntityId, createClientAndPony } from './playerUtils';
 import { createUpdateSettings } from './api/account';
 import { findAccountSafe, updateAccount, SupporterInvite, Account, IAccount, findFriendIds, findHideIds } from './db';
 import { SupporterInvitesService } from './services/supporterInvites';
 import { createMove } from './move';
 import { liveSettings } from './liveSettings';
-import { createIsSuspiciousMessage } from '../common/security';
+import { createIsSuspiciousMessage } from './security';
 import { updateCharacterState } from './characterUtils';
 import { FriendsService } from './services/friends';
 import { config } from './config';
@@ -84,6 +84,7 @@ export function createServerActionsFactory(
 	suspiciousCounter.start();
 
 	const commands = createCommands(world);
+	world.sendChatCommands = (client, map) => client.chatCommands(getChatCommands(commands, client, map));
 	const spamCommands = getSpamCommandNames(commands);
 	const runCommand = createRunCommand({ world, notifications, random, liveSettings, party }, commands);
 	const updateSettings = createUpdateSettings(findAccountSafe);
@@ -105,7 +106,7 @@ export function createServerActionsFactory(
 	const move = createMove(teleportCounter);
 	const ignorePlayer = createIgnorePlayer(updateAccount);
 
-	async function createServerActions(client: ClientActions & SocketClient & ClientExtensions & IClient) {
+	async function createServerActions(client: IClient) {
 		const { account } = client.tokenData as TokenData;
 		const [friendIds, hideIds] = await Promise.all([findFriendIds(account._id), findHideIds(account._id)]);
 		createClientAndPony(client, friendIds, hideIds, server, world, statesCounter);

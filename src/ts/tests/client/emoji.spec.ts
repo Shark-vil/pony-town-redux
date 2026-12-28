@@ -1,6 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import { splitEmojis, findEmoji, replaceEmojis, emojis, hasEmojis, autocompleteMesssage } from '../../client/emoji';
+import { splitEmojis, findEmoji, hasEmojis, autocompleteMesssage } from '../../client/emoji';
+import { replaceEmojis, emojis } from '../../common/emoji';
 
 describe('emotes', () => {
 	describe('findEmote()', () => {

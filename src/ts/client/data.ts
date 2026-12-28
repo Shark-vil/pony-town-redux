@@ -1,8 +1,7 @@
 import { toByteArray } from 'base64-js';
-import { ClientOptions, createBinaryReader, readObject } from 'ag-sockets/dist/browser';
+import { decodeSocketOptions } from '../common/binaryUtils';
 import { OAuthProvider } from '../common/interfaces';
-import { normalizeVersion, VersionInfo, parseVersion, formatVersion } from '../common/version';
-import { parseChangelogVersion } from '../common/changelogUtils';
+import { normalizeVersion } from './version';
 
 /* istanbul ignore next */
 function attr(name: string): string | undefined {
@@ -23,12 +22,12 @@ export let isMobile = false;
 export const sw = attr('data-sw') === 'true';
 export const host = attr('data-host')!;
 export const local = attr('data-local') === 'true';
+export const captchaProvider = attr('data-captcha-provider');
+export const captchaKey = attr('data-captcha-key');
 export const passwordAuth = attr('data-password-auth') === 'true';
 export const token = attr('data-token');
 export const rawVersion = attr('data-version') || '';
 export const version = normalizeVersion(rawVersion);
-const changelogParsed = parseChangelogVersion(version);
-export const shortVersion = changelogParsed ? changelogParsed.shortVersion : (parseVersion(version) ? formatVersion(parseVersion(version) as VersionInfo) : version);
 export const isPublic = attr('data-public') === 'true';
 export const discordLink = attr('data-discord-link');
 export const twitterLink = attr('data-twitter-link');
@@ -36,7 +35,7 @@ export const vkLink = attr('data-vk-link');
 export const contactEmail = attr('data-email');
 export const copyrightName = attr('data-copyright');
 export const contactDiscord = attr('data-contact-discord');
-export const telegramLink = attr('data-telegram-link');
+export const telegramLink = (attr('data-telegram-link') || '').trim();
 
 /* istanbul ignore next */
 export const oauthProviders = json<OAuthProvider[]>('oauth-providers', '[]')
@@ -46,14 +45,14 @@ export const signUpProviders = oauthProviders.filter(i => !i.connectOnly);
 /* istanbul ignore next */
 export const signInProviders = oauthProviders.filter(i => i.connectOnly);
 
+export const SOCKET_CONNECT_TIMEOUT = 10000;
+
 /* istanbul ignore next */
-export function socketOptions(): ClientOptions {
+export function socketOptions() {
 	const options = data('socket-options');
 
 	if (options) {
-		const buffer = toByteArray(options);
-		const reader = createBinaryReader(buffer);
-		return readObject(reader);
+		return decodeSocketOptions(toByteArray(options));
 	} else {
 		throw new Error('Missing socket options');
 	}

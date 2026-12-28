@@ -4,24 +4,25 @@ import { Strategy as LocalStrategy } from 'passport-local';
 import { remove } from 'lodash';
 import { MINUTE } from '../../common/constants';
 import { fromNow, hasFlag, includes } from '../../common/utils';
-import { BannedMuted, Settings, ServerConfig, AccountFlags, ServerLiveSettings } from '../../common/adminInterfaces';
+import { BannedMuted, Settings, AccountFlags } from '../../common/adminInterfaces';
+import { ServerConfig, ServerLiveSettings } from '../adminInterfaces';
 import { Account, IAccount, Origin, IOrigin } from '../db';
 import { limit, auth as authRequest, wrap } from '../requestUtils';
 import { CreateAccountOptions, findOrCreateAccount, SuspiciousCheckers, getAccountAlertMessage } from '../accountUtils';
 import { create, createFromRequest } from '../reporter';
 import { logger, logServer, system } from '../logger';
-import { providers, getProfile } from '../oauth';
+import { providers, getProfile, Profile } from '../oauth';
 import { accountChanged, RemovedDocument } from '../internal';
 import { UserError, isUserError, reportUserError } from '../userError';
 import { kickFromAllServers } from '../api/admin';
-import { createIsSuspiciousName, createIsSuspiciousAuth } from '../../common/security';
-import { isBanned, isActive } from '../../common/adminUtils';
+import { createIsSuspiciousName, createIsSuspiciousAuth } from '../security';
+import { isBanned, isActive } from '../adminUtils';
 import { mergeAccounts } from '../api/merge';
 import { findOrCreateAuth } from '../authUtils';
 import { getOriginFromHTTP, getOrigin, addOrigin } from '../originUtils';
-import { Profile } from '../../common/interfaces';
 import { config } from '../config';
-import { findPasswordAccount, normalizeLoginName, registerPasswordAccount } from '../passwordAuth';
+import { checkConfirmation, lockSeconds, verifyCaptcha } from '../passwordProtection';
+import { InvalidCredentials, findPasswordAccount, normalizeLoginName, registerPasswordAccount } from '../passwordAuth';
 
 interface MergeRequest {
 	accountId: string;
@@ -154,7 +155,12 @@ async function loginUser(server: ServerConfig, req: Request, res: Response, acco
 	await accountChanged(account._id.toString());
 
 	const isFresh = account.createdAt && account.createdAt.getTime() > fromNow(-FRESH_ACCOUNT_TIME).getTime();
-	res.redirect(isFresh ? '/account' : '/');
+	const redirect = isFresh ? '/account' : '/';
+	if (passwordLogin && req.get('Accept') === 'application/json') {
+		res.json({ redirect });
+	} else {
+		res.redirect(redirect);
+	}
 }
 
 async function mergeUser(req: Request, res: Response, account: IAccount, removedDocument: RemovedDocument) {
@@ -314,7 +320,7 @@ export function authRoutes(
 				return res.sendStatus(403);
 			}
 			if (req.user) {
-				return res.redirect(303, '/');
+				return req.get('Accept') === 'application/json' ? res.json({ redirect: '/' }) : res.redirect(303, '/');
 			}
 			return next();
 		}, limit(8, 900));
@@ -325,12 +331,41 @@ export function authRoutes(
 				if (typeof nickname !== 'string' || typeof password !== 'string') {
 					throw new UserError('Enter your nickname and password.');
 				}
+				if (register) checkConfirmation(password, req.body.confirmation);
+				const ip = getIP(req);
+				const retry = (seconds: number) => {
+					res.set('Retry-After', String(seconds)).status(429).json({
+						error: 'Too many failed sign-ins. Try again in ' + seconds + ' seconds.',
+					});
+				};
+				if (!register) {
+					const seconds = await lockSeconds(ip);
+					if (seconds) return retry(seconds);
+				}
+				await verifyCaptcha(req.body.captcha, hostname);
 				const options = createOptions(req, false, server, settings, checkers);
 				const account = register
 					? await registerPasswordAccount(nickname, password, options)
-					: await findPasswordAccount(nickname, password);
+					: await findPasswordAccount(nickname, password).catch(async error => {
+						if (error instanceof InvalidCredentials) {
+							const seconds = await lockSeconds(ip, true);
+							if (seconds) return retry(seconds);
+						}
+						throw error;
+					});
+				if (!account) return;
 				await loginUser(server, req, res, account, true);
 			} catch (e) {
+				if (req.get('Accept') === 'application/json') {
+					if (isUserError(e)) {
+						reportUserError(e, server, req);
+						res.status(422).json({ error: e.userInfo || e.message });
+					} else {
+						reportError(server, 'Password authentication failed', e, req);
+						res.status(500).json({ error: 'Password authentication failed. Please try again.' });
+					}
+					return;
+				}
 				handleErrorAndRedirect(server, '/', 'Password authentication failed', e, req, res);
 			}
 		};

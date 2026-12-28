@@ -1,16 +1,15 @@
 /// <reference path="../../typings/my.d.ts" />
 
 import { range, dropRight, compact, max, zip } from 'lodash';
-import {
-	Eye, Iris, Muzzle, ExpressionExtra, Sprite, ColorExtraSets, PonyInfoBase, SpriteSetBase, ColorExtra, ColorExtraSet
-} from '../common/interfaces';
+import { Eye, Iris, Muzzle, ExpressionExtra } from '../common/interfaces';
+import { Sprite, ColorExtraSets, ColorExtra, ColorExtraSet } from '../graphics/interfaces';
+import { EXTRA_ACCESSORY_LIMIT } from '../common/characterRules';
 import * as sprites from '../generated/sprites';
-import { HEAD_ACCESSORY_OFFSETS, EXTRA_ACCESSORY_OFFSETS, EAR_ACCESSORY_OFFSETS } from '../common/offsets';
+import { HEAD_ACCESSORY_OFFSETS, EXTRA_ACCESSORY_OFFSETS, EAR_ACCESSORY_OFFSETS } from './offsets';
 
 export const PONY_WIDTH = 80;
 export const PONY_HEIGHT = 70;
 export const BLINK_FRAMES = [2, 6, 6, 4, 2];
-export const SLEEVED_ACCESSORIES = [2, 3, 4];
 export const SLEEVED_BACK_ACCESSORIES = [5, 6];
 export const CHEST_ACCESSORIES_IN_FRONT = [1];
 export const NO_MANE_HEAD_ACCESSORIES = [0, 16];
@@ -57,16 +56,6 @@ function createCompleteSets(sets: Sets, frameCount: number): Sets {
 	}
 
 	return result;
-}
-
-export function canFly(info: PonyInfoBase<any, SpriteSetBase>) {
-	const type = info.wings && info.wings.type || 0;
-	return type > 0;
-}
-
-export function canMagic(info: PonyInfoBase<any, SpriteSetBase>) {
-	const type = info.horn && info.horn.type || 0;
-	return type === 1 || type === 2 || type === 3 || type === 14;
 }
 
 export function flipIris(iris: Iris): Iris {
@@ -135,6 +124,10 @@ setupBlinkFrames([Eye.Angry, Eye.Angry2, Eye.Neutral4, Eye.Neutral5, Eye.Closed]
 
 // sets
 
+export function getColorCount(sprite: ColorExtra | undefined): number {
+	return sprite && sprite.colors ? Math.floor((sprite.colors - 1) / 2) : 0;
+}
+
 function mergeColorExtras(sprites: (ColorExtra | undefined)[]): ColorExtra | undefined {
 	const filtered = compact(sprites);
 
@@ -165,8 +158,8 @@ export const mergedFaceAccessories = mergeSpriteSets(sprites.faceAccessories, sp
 export const mergedChestAccessories = mergeSpriteSets(sprites.chestAccessoriesBehind[1], sprites.chestAccessories[1])!;
 export const mergedBackAccessories = mergeSpriteSets(
 	backAccessories[1], [undefined, undefined, undefined, undefined, undefined, ...sprites.backLegSleeves[1]!])!;
-export const mergedExtraAccessories = mergeSpriteSets(sprites.extraAccessoriesBehind, sprites.extraAccessories)!
-	.slice(0, DEVELOPMENT ? 100 : 2);
+export const toyAccessories = mergeSpriteSets(sprites.extraAccessoriesBehind, sprites.extraAccessories)!;
+export const mergedExtraAccessories = toyAccessories.slice(0, EXTRA_ACCESSORY_LIMIT);
 
 if (DEVELOPMENT) {
 	assertSizes('HEAD_ACCESSORY_OFFSETS', HEAD_ACCESSORY_OFFSETS, mergedManes);

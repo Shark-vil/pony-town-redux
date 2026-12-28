@@ -20,7 +20,7 @@ const remapIstanbul = require('remap-istanbul/lib/gulpRemapIstanbul');
 const spawn = require('child_process').spawn;
 const { pipeline } = require('stream/promises');
 const argv = require('yargs').argv;
-const config = require('./config.json');
+const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 const stamp = Math.floor(Math.random() * 0xffffffff);
 const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 const HASH = _.range(0, 10).map(() => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -117,9 +117,11 @@ const changelog = cb => {
 
 		const text = readFile(path);
 		const tree = markdownTree(text);
-		return tree.children.map(c => ({
+		const releases = tree.children.flatMap(c => /^(Dev )?Changelog$/i.test(c.text) ? c.children : [c]);
+		const tokens = section => section.tokens.concat(section.children.flatMap(tokens));
+		return releases.map(c => ({
 			version: (c.text || '').trim(),
-			changes: c.tokens
+			changes: tokens(c)
 				.map(t => t.text)
 				.filter(x => x)
 				.map(x => x.replace(/^\[test\]/, '<span class="badge badge-secondary">test</span>')),
@@ -166,7 +168,7 @@ const shaders = cb => {
 const hash = cb => {
 	const code = `export const HASH = '${HASH}';\nexport const STAMP = ${stamp};`;
 	fs.writeFileSync('src/ts/generated/hash.ts', lintCode(code), 'utf8');
-	fs.writeFile('src/ts/generated/hash.json', JSON.stringify({ hash: HASH, stamp }), 'utf8', cb);
+	fs.writeFile('src/ts/generated/hash.json', JSON.stringify({ HASH, STAMP: stamp }), 'utf8', cb);
 };
 
 const rollbar = cb => {
@@ -257,6 +259,7 @@ const serverDev = cb => {
 		const serverPath = path.join('src', 'scripts', 'server', 'server.js');
 		const options = { env: { NODE_OPTIONS: '--inspect' } };
 		const commonArgs = [serverPath, '--inspect', '--color', '--beta', '--admin'];
+		if (argv.port) commonArgs.push('--port', String(argv.port));
 		const server = argv.adm ?
 			liveServer([...commonArgs, '--adm'], options) :
 			liveServer([...commonArgs, '--login', '--game', '--tools'], options);
@@ -313,7 +316,7 @@ const common = gulp.series(manifest, hash, rollbar, changelog, icons, shaders, a
 const covRemap = gulp.series(coverage, remap);
 
 const watch = cb => {
-	gulp.watch(['CHANGELOG.md'], changelog);
+	gulp.watch(['CHANGELOG.md', 'DEVCHANGELOG.md'], changelog);
 	gulp.watch(['src/ts/client/icons.ts'], icons);
 	gulp.watch(['src/styles/**/*.scss'], sassTasks);
 	gulp.watch(['src/ts/graphics/shaders/*.glsl'], shaders);

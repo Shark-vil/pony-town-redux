@@ -5,14 +5,8 @@
 			span(aria-hidden='true') ×
 
 .modal-body.text-large
-	-// About section with update PNG
-	.update-about
-		.image-box(style="background: url('/assets/images/update_previews/season1.png') 0% 0% / cover;")
-		.about-text
-			p Welcome to a new update!
-
 	.changelog-container
-		changelog-view(*ngIf="changelogResponse" [changelogResponse]="changelogResponse")
+		changelog-view(*ngIf="entries.length" [rawEntries]="entries")
 
 	//- Debug option: always show after loading
 	.mt-4(*ngIf="debug")
@@ -21,7 +15,7 @@
 
 	//- Link to about page for full changelog
 	p.mb-0.mt-3
-		| See the #[a(routerLink='/about' fragment='changelog') about page] for the full changelog.
+		| See the #[a(routerLink='/about' fragment='changelog', (click)='closeModal()') about page] for the full changelog.
 
 .modal-footer.d-flex
 	.div(class='flex-grow-1')

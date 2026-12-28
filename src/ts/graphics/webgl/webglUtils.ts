@@ -1,5 +1,5 @@
 import { makeDebugContext } from 'webgl-debug';
-import { WEBGL_CREATION_ERROR } from '../../common/errors';
+import { WEBGL_CREATION_ERROR } from '../../client/constants';
 
 export function getWebGLContext(canvas: HTMLCanvasElement): WebGLRenderingContext {
 	const options: WebGLContextAttributes = {

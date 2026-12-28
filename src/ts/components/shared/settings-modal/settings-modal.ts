@@ -1,11 +1,12 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
-import { AccountSettings, BrowserSettings, GraphicsQuality } from '../../../common/interfaces';
+import { AccountSettings, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
+import { BrowserSettings, GraphicsQuality } from '../../../client/interfaces';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
-import {
-	DEFAULT_CHATLOG_OPACITY, MAX_CHATLOG_RANGE, MIN_CHATLOG_RANGE, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH
-} from '../../../common/constants';
+import { MAX_CHATLOG_RANGE, MIN_CHATLOG_RANGE } from '../../../common/constants';
+import { DEFAULT_CHATLOG_OPACITY, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH } from '../../../client/constants';
 import { StorageService } from '../../services/storageService';
 import { cloneDeep, clamp } from '../../../common/utils';
 import { PonyTownGame } from '../../../client/game';
@@ -67,6 +68,8 @@ export class SettingsModal implements OnInit, OnDestroy {
 		{ value: 45, label: '45', requiredTier: 3 },
 	];
 	@Output() close = new EventEmitter();
+	@Input() initialTab = 0;
+	@ViewChildren(Dropdown) private dropdowns!: QueryList<Dropdown>;
 	account: AccountSettings = {};
 	browser: BrowserSettings = {};
 	accountBackup: AccountSettings = {};
@@ -107,6 +110,9 @@ export class SettingsModal implements OnInit, OnDestroy {
 	get chatlogRangeText() {
 		const range = this.account.chatlogRange;
 		return isChatlogRangeUnlimited(range) ? 'entire screen' : `${range} tiles`;
+	}
+	get lightingUnavailable() {
+		return this.game.disableLighting || !!(this.game.webgl && this.game.webgl.failedEnhanced);
 	}
 	get graphicsQualityText() {
 		if (!this.game.webgl || (this.browser.graphicsQuality === undefined)) {
@@ -280,10 +286,22 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.subscription && this.subscription.unsubscribe();
 	}
 	reset() {
-		this.account = this.settingsService.account = {};
+		this.account = this.settingsService.account = {
+			hidden: this.account.hidden,
+			status: PlayerStatus.Online,
+			highlightChat: false,
+			highlightRoleplay: false,
+		};
 		this.browser = this.settingsService.browser = {};
 		this.setupDefaults();
 		this.applyBackgroundModeClass();
+	}
+	dismiss(event: KeyboardEvent & { isComposing?: boolean }) {
+		if (event.defaultPrevented || event.repeat || event.isComposing) return;
+		event.preventDefault();
+		const menu = this.dropdowns.find(d => d.isOpen);
+		if (menu) menu.close();
+		else this.cancel();
 	}
 	cancel() {
 		this.done = true;
@@ -310,13 +328,16 @@ export class SettingsModal implements OnInit, OnDestroy {
 		}
 
 		this.done = true;
-		this.settingsService.saveAccountSettings(this.account);
+		this.settingsService.saveAccountSettings(this.account, true);
 		this.settingsService.saveBrowserSettings(this.browser);
 		this.applyBackgroundModeClass();
 		this.close.emit();
 	}
 	onPowerSaveModeInBackgroundChanged() {
 		this.applyBackgroundModeClass();
+	}
+	prepareSoundEffects() {
+		if (this.game.soundEffectsEnabled) this.game.audio.prepareEffects();
 	}
 	switchTimestamp(state?: string) {
 		if (!state) this.browser.timestamp = undefined;
@@ -392,8 +413,14 @@ export class SettingsModal implements OnInit, OnDestroy {
 			const text = await readFileAsText(file);
 			const { account, browser } = JSON.parse(text);
 			const actions = this.account.actions;
-			Object.assign(this.account, { ...account, actions });
+			const { status, highlightChat, highlightRoleplay, ...rest }: AccountSettings = account || {};
+			Object.assign(this.account, { ...rest, actions });
+			if (isPlayerStatus(status)) this.account.status = status;
+			if (typeof highlightChat === 'boolean') this.account.highlightChat = highlightChat;
+			if (typeof highlightRoleplay === 'boolean') this.account.highlightRoleplay = highlightRoleplay;
 			Object.assign(this.browser, browser);
+			this.settingsService.applyInterfaceTheme();
+			this.prepareSoundEffects();
 		}
 	}
 }

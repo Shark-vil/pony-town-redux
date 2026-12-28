@@ -1,0 +1,155 @@
+group,baseline,final
+"Minimap projection / draws only visible nearby ponies and keeps the local marker when disabled:",1,0
+"ponyUtils / drawPony() / correct for base.png:",1,1
+"ponyUtils / drawPony() / correct for selected.png:",1,1
+"ponyUtils / drawPony() / correct for offline.png:",1,1
+"ponyUtils / drawPony() / correct for deer.png:",1,1
+"ponyUtils / drawPony() / correct for all.png:",1,1
+"ponyUtils / drawPony() / correct for dragon.png:",1,1
+"ponyUtils / drawPony() / correct for paws.png:",1,1
+"ponyUtils / drawPony() / correct for paws-socks.png:",1,1
+"ponyUtils / drawPony() / correct for glasses.png:",1,1
+"ponyUtils / drawPony() / correct for griffon.png:",1,1
+"ponyUtils / drawPony() / correct for griffon-lantern.png:",1,1
+"ponyUtils / drawPony() / correct for griffon-socks.png:",1,1
+"ponyUtils / drawPony() / correct for sit.png:",1,1
+"ponyUtils / drawPony() / correct for sit-wing.png:",1,1
+"ponyUtils / drawPony() / correct for sit-socks.png:",1,1
+"ponyUtils / drawPony() / correct for sit-socks-cm.png:",1,1
+"ponyUtils / drawPony() / correct for sit-fetlocks.png:",1,1
+"ponyUtils / drawPony() / correct for sit-paws.png:",1,1
+"ponyUtils / drawPony() / correct for sit-sword.png:",1,1
+"ponyUtils / drawPony() / correct for sit-neck-accessory.png:",1,1
+"ponyUtils / drawPony() / correct for trot.png:",1,1
+"ponyUtils / drawPony() / correct for holding.png:",1,1
+"ponyUtils / drawPony() / correct for laughing.png:",1,1
+"ponyUtils / drawPony() / correct for blinking.png:",1,1
+"ponyUtils / drawPony() / correct for blinking-angry.png:",1,1
+"ponyUtils / drawPony() / correct for blinking-skip.png:",1,1
+"ponyUtils / drawPony() / correct for face-extra.png:",1,1
+"ponyUtils / drawPony() / correct for face-extra-holding-letter.png:",1,1
+"ponyUtils / drawPony() / correct for cm-flip.png:",1,1
+"ponyUtils / drawPony() / correct for freckles-flip.png:",1,1
+"ponyUtils / drawPony() / correct for head-turned.png:",1,1
+"ponyUtils / drawPony() / correct for extra.png:",1,1
+"ponyUtils / drawPony() / correct for blush.png:",1,1
+"ponyUtils / drawPony() / correct for hat-horns.png:",1,1
+"ponyUtils / drawPony() / correct for hat-bald.png:",1,1
+"ponyUtils / drawPony() / correct for holding-letter.png:",1,1
+"ponyUtils / drawPony() / correct for mustache.png:",1,1
+"ponyUtils / drawPony() / correct for hair-in-front-of-wing.png:",1,1
+"ponyUtils / drawPony() / correct for hair-behind-neck-accessory.png:",1,1
+"ponyUtils / drawPony() / correct for no-body.png:",1,1
+"ponyUtils / drawPony() / correct for wing-open.png:",1,1
+"ponyUtils / drawPony() / correct for sitting-with-skirt-and-socks.png:",1,1
+"ponyUtils / drawPony() / correct for cape.png:",1,1
+"worldMap / updateEntityInternal() / does not update x, y, vx, vy for player:",1,1
+"worldMap / handleSays() / adds says object to entity:",1,1
+"changelogUtils / returns dev changelog entries for dev account:",1,0
+"compressPony / precompressPony() + postdecompressPony() / empty:",1,1
+"compressPony / precompressPony() + postdecompressPony() / colors:",1,1
+"compressPony / precompressPony() + postdecompressPony() / booleans:",1,1
+"compressPony / precompressPony() + postdecompressPony() / removes lockBackLegAccessory:",1,1
+"compressPony / precompressPony() + postdecompressPony() / set:",1,1
+"compressPony / precompressPony() + postdecompressPony() / missing set fields:",1,1
+"compressPony / precompressPony() + postdecompressPony() / missing set color:",1,1
+"compressPony / precompressPony() + postdecompressPony() / cm:",1,1
+"compressPony / decompressPony() / works for empty string:",1,1
+"compressPony / decompressPony() / decompresses a pony:",1,1
+"compressPony / decompressPony() / decompresses a pony from buffer:",1,1
+"compressPony / decompressPonyString() / works for empty string:",1,1
+"compressPony / compressPony() + decompressPony() / empty:",1,1
+"compressPony / compressPony() + decompressPony() / head/flip:",1,1
+"compressPony / compressPony() + decompressPony() / coatFill:",1,1
+"compressPony / compressPony() + decompressPony() / eyeColorLeft:",1,1
+"compressPony / compressPony() + decompressPony() / eyeColorLeft + eyeColorRight:",1,1
+"compressPony / compressPony() + decompressPony() / eyeColorLeft + eyeColorRight (locked):",1,1
+"compressPony / compressPony() + decompressPony() / eyeshadow:",1,1
+"compressPony / compressPony() + decompressPony() / cm:",1,1
+"compressPony / compressPony() + decompressPony() / cm (flip):",1,1
+"compressPony / compressPony() + decompressPony() / all locked:",1,1
+"compressPony / compressPony() + decompressPony() / set:",1,1
+"compressPony / compressPony() + decompressPony() / 0 colors:",1,1
+"compressPony / compressPony() + decompressPony() / extraAccessory:",1,1
+"compressPony / compressPony() + decompressPony() / neckAccessory:",1,1
+"compressPony / compressPony() + decompressPony() / locked fills:",1,1
+"compressPony / compressPony() + decompressPony() / locked back hooves:",1,1
+"compressPony / compressPony() + decompressPony() / back mane:",1,1
+"compressPony / compressPony() + decompressPony() / chest accessory (adds default sleeve if missing):",1,1
+"compressPony / compressPony() + decompressPony() / back leg accessory:",1,1
+"compressPony / compressPony() + decompressPony() / cm (with undefined):",1,1
+"compressPony / compressPony() + decompressPony() / decompressPonyString(editable) should preserve full set arrays instead of inheriting leftover base values:",1,1
+"sprites / pony / wings:",1,1
+"sprites / pony / earAccessories:",1,1
+"sprites / pony / earAccessoriesBehind:",1,1
+"graphicsUtils / drawBaloon() / draws supporter4 message:",1,1
+"graphicsUtils / drawNamePlate() / draws name with sup4 tag:",1,1
+"api account / getAccountData() / returns account data:",1,1
+"api account / updateAccount() / resolves to account data:",1,1
+"api account / updateAccount() / logs birthday change:",1,1
+"api account / updateSettings() / returns account data:",1,1
+"api pony / savePony() / for existing character / returns pony object:",1,1
+"api pony / savePony() / for existing character / updates character fields:",1,1
+"api pony / savePony() / for existing character / rejects on decoding error:",1,1
+"api pony / savePony() / for existing character / sets bad CM flag:",1,1
+"api pony / savePony() / for new character / returns pony object:",1,1
+"api pony / savePony() / for new character / sets character fields:",1,1
+"characterUtils / createPony() / sets canFly flag to true for ponies with wings:",1,1
+"characterUtils / updatePony() / sets canFly flag:",1,1
+"characterUtils / updatePony() / sets info safe fields to info with removed CM if bad CM flag is true:",1,1
+"commands / runCommand() / rethrows non-user error:",1,1
+"commands / individual commands / collectable announcements / announces gift milestone at 100:",1,1
+"commands / individual commands / collectable announcements / announces first toy and opened toy when opening first toy:",1,1
+"commands / individual commands / /collect / modifies counters and notifies admin:",1,1
+"commands / individual commands / /collect / modifies candies and notifies admin:",1,1
+"commands / individual commands / /collect / grants toys 1..N when using /collect toy N:",1,1
+"commands / individual commands / /unstuck / resets client to spawn:",1,1
+"commands / individual commands / /unstuck / kicks client:",1,1
+"commands / individual commands / /time / sets world time:",1,1
+"commands / individual commands / /time / does modulo 24 on hour:",1,1
+"commands / individual commands / /time / prints error if args are invalid:",1,1
+"commands / individual commands / /s / throws:",1,1
+"commands / individual commands / /say / throws:",1,1
+"commands / individual commands / /p / throws:",1,1
+"commands / individual commands / /party / throws:",1,1
+"commands / individual commands / /t / throws:",1,1
+"commands / individual commands / /think / throws:",1,1
+"commands / individual commands / /ss / throws:",1,1
+"commands / individual commands / /s1 / throws:",1,1
+"commands / individual commands / /s2 / throws:",1,1
+"commands / individual commands / /s3 / throws:",1,1
+"commands / individual commands / /sit / throws:",1,1
+"commands / individual commands / /stand / throws:",1,1
+"commands / individual commands / /lie / throws:",1,1
+"commands / individual commands / /lay / throws:",1,1
+"commands / individual commands / /fly / throws:",1,1
+"commands / individual commands / /w / throws:",1,1
+"commands / individual commands / /whisper / throws:",1,1
+"commands / individual commands / /r / throws:",1,1
+"commands / individual commands / /reply / throws:",1,1
+"mainMap seasonal leaderboard / builds leaderboard message with top 3 accounts:",1,1
+"move / move() / ""before each"" hook for ""does nothing if loading flag is true"":",1,1
+"move / move() / ""after each"" hook for ""does nothing if loading flag is true"":",1,1
+"other / package version is the same as latest public changelog version entry:",1,1
+"playerUtils / createClient() / initializes client fields:",1,1
+"playerUtils / boop() / does nothing if cannot perform action:",1,1
+"playerUtils / turnHead() / does not update flags if cannot perform action:",1,1
+"playerUtils / stand() / does not change other entity flags:",1,1
+"playerUtils / stand() / cancels expression:",1,1
+"playerUtils / sit() / updates entity flag to sitting:",1,1
+"playerUtils / sit() / does not change other entity flags:",1,1
+"playerUtils / lie() / updates entity flag to lying:",1,1
+"playerUtils / lie() / does not change other entity flags:",1,1
+"playerUtils / fly() / updates entity flag to flying:",1,1
+"playerUtils / fly() / does not change other entity flags:",1,1
+"playerUtils / fly() / cancels expression:",1,1
+"playerUtils / expressionAction() / cancels expression:",1,1
+"ServerActions / ""before each"" hook for ""sets client offline flag to true"":",1,1
+"ServerActions / ""after each"" hook for ""sets client offline flag to true"":",1,1
+"HidingService / ""before each"" hook for ""adds hide notification"":",1,1
+"HidingService / ""after each"" hook for ""adds hide notification"":",1,1
+"SupporterInvitesService / ""before each"" hook for ""returns all invites from given client"":",1,1
+"SupporterInvitesService / ""after each"" hook for ""returns all invites from given client"":",1,1
+"World / ""before each"" hook for ""sends world state"":",1,1
+"GameService / ""before each"" hook for ""calls left()"":",1,1
+"SettingsService / ""before each"" hook for ""loads browser settings from storage"":",1,1

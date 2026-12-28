@@ -1,6 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
-import { PartyInfo, PartyMember } from '../../common/interfaces';
+import { PartyInfo, PartyMember } from '../../client/interfaces';
 import { updateParty, isPonyInParty, isPartyLeader, isInParty } from '../../client/partyUtils';
 import { PonyTownGame } from '../../client/game';
 

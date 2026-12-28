@@ -4,7 +4,8 @@ import { createJoinGame, Config } from '../api/game';
 import { findServer } from '../internal';
 import { findCharacter, hasActiveSupporterInvites, IAccount } from '../db';
 import { createJoin } from '../internal';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { getOrigin, addOrigin } from '../originUtils';
 
 export default function (server: ServerConfig, settings: Settings, config: Config) {
@@ -23,8 +24,7 @@ export default function (server: ServerConfig, settings: Settings, config: Confi
 		} else {
 			try {
 				inQueue++;
-				const { ponyId, serverId, version, url, alert } = req.body;
-				return await joinGame(req.user as IAccount, ponyId, serverId, version, url, alert, getOrigin(req));
+				return await joinGame(req.user as IAccount, req.body, getOrigin(req));
 			} finally {
 				inQueue--;
 			}

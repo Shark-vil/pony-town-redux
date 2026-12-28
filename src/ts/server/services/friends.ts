@@ -1,4 +1,4 @@
-import { NotificationFlags, FriendStatusFlags, FriendStatusData } from '../../common/interfaces';
+import { NotificationFlags, PlayerStatus, FriendStatusFlags, FriendStatusData } from '../../common/interfaces';
 import { HOUR, FRIENDS_LIMIT } from '../../common/constants';
 import { AccountFlags } from '../../common/adminInterfaces';
 import { hasFlag } from '../../common/utils';
@@ -9,6 +9,7 @@ import { logger } from '../logger';
 import { NotificationService } from './notification';
 import { ActionLimiter, LimiterResult } from './actionLimiter';
 import { updateEntityPlayerState } from '../playerUtils';
+import { isHiddenBy } from '../playerVisibility';
 import { getEntityName } from '../entityUtils';
 
 export const PENDING_LIMIT = 2;
@@ -19,15 +20,31 @@ export function isFriend(client: IClient, friend: IClient) {
 	return client.friends.has(friend.accountId);
 }
 
-export function isOnlineFriend(client: IClient, friend: IClient) {
-	return client.friends.has(friend.accountId) && !friend.accountSettings.hidden;
+function mapLabel(id: string) {
+	switch (id) {
+		case '':
+		case 'main': return 'Main map';
+		case 'island': return 'Island';
+		case 'house': return 'House';
+		case 'cave': return 'Cave';
+		default: return 'Other map';
+	}
+}
+
+export function friendPresence(client: IClient): FriendStatusData {
+	const id = client.map.id;
+	return {
+		accountId: client.accountId,
+		status: FriendStatusFlags.Online,
+		presence: client.afk ? PlayerStatus.Away : client.accountSettings.status || PlayerStatus.Online,
+		location: mapLabel(id),
+	};
 }
 
 export function toFriendOnline(client: IClient): FriendStatusData {
 	return {
-		accountId: client.accountId,
+		...friendPresence(client),
 		accountName: client.accountName,
-		status: FriendStatusFlags.Online,
 		entityId: client.pony.id,
 		crc: client.pony.crc,
 		name: client.pony.name,
@@ -40,6 +57,8 @@ export function toFriendOffline(client: IClient): FriendStatusData {
 	return {
 		accountId: client.accountId,
 		accountName: client.accountName,
+		lastSeenAt: client.account.lastOnline && client.account.lastOnline.getTime(),
+		lastServer: client.account.lastVisibleServer,
 		status: FriendStatusFlags.None,
 		entityId: 0,
 	};
@@ -53,7 +72,7 @@ export function toFriendRemove(client: IClient): FriendStatusData {
 }
 
 export function toFriend(client: IClient): FriendStatusData {
-	if (client.isConnected) {
+	if (client.isConnected && !client.accountSettings.hidden && !client.shadowed) {
 		return toFriendOnline(client);
 	} else {
 		return toFriendOffline(client);
@@ -62,7 +81,8 @@ export function toFriend(client: IClient): FriendStatusData {
 
 export class FriendsService {
 	private limiter = new ActionLimiter(REJECTED_TIMEOUT, REJECTED_LIMIT);
-	private pending = new Map<string, Set<string>>();
+	private pending = new Map<string, Map<string, { target: IClient; id: number }>>();
+	private accepting = new Set<string>();
 	constructor(
 		private notificationService: NotificationService,
 		private reportInviteLimit: (client: IClient) => void
@@ -72,6 +92,11 @@ export class FriendsService {
 		this.limiter.dispose();
 	}
 	clientDisconnected(client: IClient) {
+		const outgoing = this.pending.get(client.accountId);
+		if (outgoing) {
+			outgoing.forEach(({ target, id }) => this.notificationService.removeNotification(target, id));
+			this.pending.delete(client.accountId);
+		}
 		for (const key of Array.from(this.pending.keys())) {
 			const pending = this.pending.get(key)!;
 			pending.delete(client.accountId);
@@ -109,7 +134,7 @@ export class FriendsService {
 			return saySystem(client, 'Cannot send request');
 		}
 
-		const pending = this.pending.get(client.accountId) || new Set();
+		const pending = this.pending.get(client.accountId) || new Map<string, { target: IClient; id: number }>();
 
 		if (pending.has(target.accountId))
 			return saySystem(client, 'Already sent request');
@@ -126,7 +151,7 @@ export class FriendsService {
 		if (hasFlag(client.account.flags, AccountFlags.BlockFriendRequests))
 			return saySystem(client, 'Cannot send request');
 
-		if (target.accountSettings.ignoreFriendInvites)
+		if (target.accountSettings.ignoreFriendInvites || isHiddenBy(client, target))
 			return saySystem(client, 'Cannot send request');
 
 		if (pending.size >= PENDING_LIMIT)
@@ -138,29 +163,51 @@ export class FriendsService {
 			return saySystem(client, 'Cannot send request');
 		}
 
-		pending.add(target.accountId);
+		pending.set(target.accountId, { target, id: notificationId });
 		this.pending.set(client.accountId, pending);
 		client.reporter.systemLog(`Friend request [${target.accountId}]`);
 
 		saySystem(client, `Friend request sent to ${getEntityName(target.pony, client)}`);
 	}
-	private acceptInvitation(client: IClient, friend: IClient, notificationId: number) {
+	private async acceptInvitation(client: IClient, friend: IClient, notificationId: number) {
+		const pending = this.pending.get(client.accountId);
+		const request = pending && pending.get(friend.accountId);
+		if (!request || request.id !== notificationId || request.target !== friend) return;
+		this.removePending(client, friend);
+		this.notificationService.removeNotification(friend, notificationId);
+		if (client.offline || friend.offline || isFriend(client, friend) || isHiddenBy(client, friend) ||
+			client.friends.size >= FRIENDS_LIMIT || friend.friends.size >= FRIENDS_LIMIT ||
+			friend.accountSettings.ignoreFriendInvites || hasFlag(client.account.flags, AccountFlags.BlockFriendRequests) ||
+			this.limiter.canExecute(client, friend) !== LimiterResult.Yes) {
+			return saySystem(friend, 'This friend request is no longer available.');
+		}
+		const pair = [client.accountId, friend.accountId].sort().join(':');
+		if (this.accepting.has(pair)) return;
+		this.accepting.add(pair);
+		try {
+			await addFriend(client.accountId, friend.accountId);
+		} catch (e) {
+			if (e.message !== 'Friend request already exists') {
+				logger.error(e);
+				return saySystem(friend, 'Could not add friend. Try again.');
+			}
+		} finally {
+			this.accepting.delete(pair);
+		}
+		const incoming = this.pending.get(friend.accountId);
+		const reverse = incoming && incoming.get(client.accountId);
+		if (reverse) {
+			this.removePending(friend, client);
+			this.notificationService.removeNotification(client, reverse.id);
+		}
+		if (isFriend(client, friend)) return;
 		client.reporter.systemLog(`Friend request accepted by [${friend.accountId}]`);
 		saySystem(client, `Friend request accepted by ${getEntityName(friend.pony, client)}`);
-
-		addFriend(client.accountId, friend.accountId)
-			.catch(e => {
-				if (e.message !== `Friend request already exists`) {
-					logger.error(e);
-				}
-			});
-
+		saySystem(friend, `Added ${getEntityName(client.pony, friend)} to friends`);
 		client.friends.add(friend.accountId);
 		client.friendsCRC = undefined;
 		friend.friends.add(client.accountId);
 		friend.friendsCRC = undefined;
-		this.removePending(client, friend);
-		this.notificationService.removeNotification(friend, notificationId);
 		client.updateFriends([toFriend(friend)], false);
 		friend.updateFriends([toFriend(client)], false);
 		updateEntityPlayerState(client, friend.pony);

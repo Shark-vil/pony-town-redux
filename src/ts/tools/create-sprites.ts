@@ -3,6 +3,7 @@
 require('source-map-support').install();
 
 (global as any).BETA = false;
+(global as any).DEVELOPMENT = false;
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,7 +21,7 @@ import {
 	TEETH_COLOR, TEETH_SHADE_COLOR, LIGHT_SHADE_COLOR, compareLayers, addImage,
 	addSpriteWithColors, createPixelSprites, nameMatches, getPatternCanvases, clipPattern
 } from './common';
-import { createSpriteSheet, imageToSprite, saveSpriteSheet, saveCanvasAsRaw, saveSpriteSheetAsBinary } from './sprite-sheet';
+import { createSpriteSheet, imageToSprite, saveSpriteSheet, saveCanvasAsRaw } from './sprite-sheet';
 import { tilesToSprites } from './convert-tiles';
 import { createFont, FontSprite, createEmojis } from './create-font';
 import {
@@ -29,7 +30,7 @@ import {
 	cropAndPadByColRow, cropByIndex, ByIndexGetter, reverseMaskCanvas, loadImage, mirrorCanvas,
 } from './canvas-utils';
 import { openPsd, openPsdFiles } from './psd-utils';
-import { sheets, Sheet } from '../common/sheets';
+import { sheets, Sheet } from '../client/sheets';
 import { colorToCSS } from '../common/color';
 import { bitWriter } from '../common/bitUtils';
 
@@ -38,9 +39,9 @@ const head0Indices = [0, 1, 2, 4, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19]; // regul
 const head1Indices = [0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 15, 17, 18, 19]; // clipped (left facing, displayed in char creator)
 
 const MAX_PALETTE_SIZE = 128;
-const { assetsPath } = require('../../../config.json');
 const rootPath = path.join(__dirname, '..', '..', '..');
-const sourcePath = path.join(assetsPath);
+const configPath = path.resolve(rootPath, process.env.PONY_DEV_CONFIG || 'config.json');
+const sourcePath = path.join(JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '')).assetsPath);
 const generatedPath = path.join(rootPath, 'src', 'ts', 'generated');
 const outputPath = path.join(rootPath, 'tools', 'output');
 const destPath = path.join(rootPath, 'tools', 'output', 'images');
@@ -958,7 +959,7 @@ function createSpritesTS(dest: string, config: SpriteTSConfig) {
 	const { objects, objects2 } = config.result;
 
 	let ts = fs.readFileSync(path.join(rootPath, 'src', 'ts', 'tools', 'sprites-template.ts'), 'utf8');
-	ts = ts.replace(/export \{.+?\r\n/, '');
+	ts = ts.replace(/export \{.+?\r?\n/, '');
 	ts = ts.replace('/*SPRITE_SHEET*/', `images/${config.spriteFileName}`);
 	ts = ts.replace('/*SPRITE_SHEET_PALETTE*/', `images/${config.paletteFileName}`);
 	ts = ts.replace('/*SPRITE_SHEET_PALETTE_ALPHA*/', `images/${config.paletteAlphaFileName}`);
@@ -1002,7 +1003,7 @@ export const head1 = [
 ];
 	`;
 
-	fs.writeFileSync(dest, ts.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'), 'utf8');
+	fs.writeFileSync(dest, ts.replace(/\r\n/g, '\n'), 'utf8');
 }
 
 function fixPixelRect(sprites: (Sprite | null)[], objects: any, srcName: string, dstName: string) {
@@ -1374,8 +1375,6 @@ export function createSprites(log: boolean) {
 		}
 	});
 
-	saveSpriteSheetAsBinary(path.join(generatedPath, 'pony.bin'), ponySheet.image);
-
 	const spritesConfig: SpriteTSConfig = {
 		spriteFileName: saveSpriteSheet(path.join(destPath, 'pony.png'), ponySheet.image),
 		spriteWidth: ponySheet.image.width,
@@ -1419,6 +1418,9 @@ export function createSprites(log: boolean) {
 	};
 
 	createSpritesTS(path.join(generatedPath, 'sprites.ts'), spritesConfig);
+
+	// The extractor imports the sprite module generated above.
+	require('./game-data').generateGameData(generatedPath, ponySheet.image);
 
 	// Other exports
 	saveCanvasAsRaw(path.join(outputPath, 'pony2.raw'), ponySheet2.image);

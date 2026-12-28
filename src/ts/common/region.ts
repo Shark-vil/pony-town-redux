@@ -1,9 +1,8 @@
 import { TileType, Region, IMap } from './interfaces';
 import { clamp } from './utils';
 import { tileWidth, tileHeight, REGION_SIZE, REGION_WIDTH, REGION_HEIGHT } from './constants';
-import { getRegion } from './worldMap';
 import { toScreenX, toScreenY } from './positionUtils';
-import { ponyColliders, ponyCollidersBounds } from './mixins';
+import { ponyColliders, ponyCollidersBounds } from './colliders';
 import { decompressTiles } from './compress';
 
 const { min, max, floor } = Math;
@@ -69,6 +68,28 @@ export function worldToRegionX<T>(x: number, map: IMap<T>) {
 
 export function worldToRegionY<T>(y: number, map: IMap<T>) {
 	return clamp(floor(y / REGION_SIZE), 0, map.regionsY - 1);
+}
+
+export function getRegionGlobal<T>(map: IMap<T>, x: number, y: number): T {
+	const rx = worldToRegionX(x, map);
+	const ry = worldToRegionY(y, map);
+	return getRegion(map, rx, ry);
+}
+
+export function getRegion<T>(map: IMap<T>, x: number, y: number): T {
+	if (x < 0 || y < 0 || x >= map.regionsX || y >= map.regionsY) {
+		throw new Error(`Invalid region coords (${x}, ${y})`);
+	} else {
+		return map.regions[((x | 0) + (y | 0) * map.regionsX) | 0];
+	}
+}
+
+export function getRegionUnsafe<T>(map: IMap<T>, x: number, y: number): T | undefined {
+	if (x < 0 || y < 0 || x >= map.regionsX || y >= map.regionsY) {
+		return undefined;
+	} else {
+		return map.regions[((x | 0) + (y | 0) * map.regionsX) | 0];
+	}
 }
 
 export function invalidateRegionsCollider<T extends Region | undefined>(region: Region, map: IMap<T>) {

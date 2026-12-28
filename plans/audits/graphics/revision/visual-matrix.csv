@@ -1,0 +1,129 @@
+case_id,map,graphics_mode,season,time_checkpoint,status,screenshot_or_evidence,observations
+V01,Main world,Classic,Spring,Morning,PASS,r5mainC.jpg row 1 column 1,Spring grass and liquid water / Classic pass
+V02,Main world,Classic,Spring,Day,PASS,r5mainC.jpg row 1 column 2,Spring grass and liquid water / Classic pass
+V03,Main world,Classic,Spring,Evening,PASS,r5mainC.jpg row 1 column 3,Spring grass and liquid water / Classic pass
+V04,Main world,Classic,Spring,Night,PASS,r5mainC.jpg row 1 column 4,Spring grass and liquid water / Classic pass
+V05,Main world,Classic,Summer,Morning,PASS,r5mainC.jpg row 2 column 1,Deeper greens and liquid water / Classic pass
+V06,Main world,Classic,Summer,Day,PASS,r5mainC.jpg row 2 column 2,Deeper greens and liquid water / Classic pass
+V07,Main world,Classic,Summer,Evening,PASS,r5mainC.jpg row 2 column 3,Deeper greens and liquid water / Classic pass
+V08,Main world,Classic,Summer,Night,PASS,r5mainC.jpg row 2 column 4,Deeper greens and liquid water / Classic pass
+V09,Main world,Classic,Autumn,Morning,PASS,r5mainC.jpg row 3 column 1,Ochre grass and copper leaves / Classic pass
+V10,Main world,Classic,Autumn,Day,PASS,r5mainC.jpg row 3 column 2,Ochre grass and copper leaves / Classic pass
+V11,Main world,Classic,Autumn,Evening,PASS,r5mainC.jpg row 3 column 3,Ochre grass and copper leaves / Classic pass
+V12,Main world,Classic,Autumn,Night,PASS,r5mainC.jpg row 3 column 4,Ochre grass and copper leaves / Classic pass
+V13,Main world,Classic,Winter,Morning,PASS,r5mainC.jpg row 4 column 1,Snow and frozen shoreline / Classic pass
+V14,Main world,Classic,Winter,Day,PASS,r5mainC.jpg row 4 column 2,Snow and frozen shoreline / Classic pass
+V15,Main world,Classic,Winter,Evening,PASS,r5mainC.jpg row 4 column 3,Snow and frozen shoreline / Classic pass
+V16,Main world,Classic,Winter,Night,PASS,r5mainC.jpg row 4 column 4,Snow and frozen shoreline / Classic pass
+V17,Main world,Experimental Enhanced,Spring,Morning,PASS,r5mainE.jpg row 1 column 1,Spring grass and liquid water / rightward cast
+V18,Main world,Experimental Enhanced,Spring,Day,PASS,r5mainE.jpg row 1 column 2,Spring grass and liquid water / short cast
+V19,Main world,Experimental Enhanced,Spring,Evening,PASS,r5mainE.jpg row 1 column 3,Spring grass and liquid water / leftward cast
+V20,Main world,Experimental Enhanced,Spring,Night,PASS,r5mainE.jpg row 1 column 4,Spring grass and liquid water / moon and local lights
+V21,Main world,Experimental Enhanced,Summer,Morning,PASS,r5mainE.jpg row 2 column 1,Deeper greens and liquid water / rightward cast
+V22,Main world,Experimental Enhanced,Summer,Day,PASS,r5mainE.jpg row 2 column 2,Deeper greens and liquid water / short cast
+V23,Main world,Experimental Enhanced,Summer,Evening,PASS,r5mainE.jpg row 2 column 3,Deeper greens and liquid water / leftward cast
+V24,Main world,Experimental Enhanced,Summer,Night,PASS,r5mainE.jpg row 2 column 4,Deeper greens and liquid water / moon and local lights
+V25,Main world,Experimental Enhanced,Autumn,Morning,PASS,r5mainE.jpg row 3 column 1,Ochre grass and copper leaves / rightward cast
+V26,Main world,Experimental Enhanced,Autumn,Day,PASS,r5mainE.jpg row 3 column 2,Ochre grass and copper leaves / short cast
+V27,Main world,Experimental Enhanced,Autumn,Evening,PASS,r5mainE.jpg row 3 column 3,Ochre grass and copper leaves / leftward cast
+V28,Main world,Experimental Enhanced,Autumn,Night,PASS,r5mainE.jpg row 3 column 4,Ochre grass and copper leaves / moon and local lights
+V29,Main world,Experimental Enhanced,Winter,Morning,PASS,r5mainE.jpg row 4 column 1,Snow and frozen shoreline / rightward cast
+V30,Main world,Experimental Enhanced,Winter,Day,PASS,r5mainE.jpg row 4 column 2,Snow and frozen shoreline / short cast
+V31,Main world,Experimental Enhanced,Winter,Evening,PASS,r5mainE.jpg row 4 column 3,Snow and frozen shoreline / leftward cast
+V32,Main world,Experimental Enhanced,Winter,Night,PASS,r5mainE.jpg row 4 column 4,Snow and frozen shoreline / moon and local lights
+V33,Custom island,Classic,Spring,Morning,PASS,r5isleC.jpg row 1 column 1,Spring grass and liquid water / Classic pass
+V34,Custom island,Classic,Spring,Day,PASS,r5isleC.jpg row 1 column 2,Spring grass and liquid water / Classic pass
+V35,Custom island,Classic,Spring,Evening,PASS,r5isleC.jpg row 1 column 3,Spring grass and liquid water / Classic pass
+V36,Custom island,Classic,Spring,Night,PASS,r5isleC.jpg row 1 column 4,Spring grass and liquid water / Classic pass
+V37,Custom island,Classic,Summer,Morning,PASS,r5isleC.jpg row 2 column 1,Deeper greens and liquid water / Classic pass
+V38,Custom island,Classic,Summer,Day,PASS,r5isleC.jpg row 2 column 2,Deeper greens and liquid water / Classic pass
+V39,Custom island,Classic,Summer,Evening,PASS,r5isleC.jpg row 2 column 3,Deeper greens and liquid water / Classic pass
+V40,Custom island,Classic,Summer,Night,PASS,r5isleC.jpg row 2 column 4,Deeper greens and liquid water / Classic pass
+V41,Custom island,Classic,Autumn,Morning,PASS,r5isleC.jpg row 3 column 1,Ochre grass and copper leaves / Classic pass
+V42,Custom island,Classic,Autumn,Day,PASS,r5isleC.jpg row 3 column 2,Ochre grass and copper leaves / Classic pass
+V43,Custom island,Classic,Autumn,Evening,PASS,r5isleC.jpg row 3 column 3,Ochre grass and copper leaves / Classic pass
+V44,Custom island,Classic,Autumn,Night,PASS,r5isleC.jpg row 3 column 4,Ochre grass and copper leaves / Classic pass
+V45,Custom island,Classic,Winter,Morning,PASS,r5isleC.jpg row 4 column 1,Snow and frozen shoreline / Classic pass
+V46,Custom island,Classic,Winter,Day,PASS,r5isleC.jpg row 4 column 2,Snow and frozen shoreline / Classic pass
+V47,Custom island,Classic,Winter,Evening,PASS,r5isleC.jpg row 4 column 3,Snow and frozen shoreline / Classic pass
+V48,Custom island,Classic,Winter,Night,PASS,r5isleC.jpg row 4 column 4,Snow and frozen shoreline / Classic pass
+V49,Custom island,Experimental Enhanced,Spring,Morning,PASS,r5isleE.jpg row 1 column 1,Spring grass and liquid water / rightward cast
+V50,Custom island,Experimental Enhanced,Spring,Day,PASS,r5isleE.jpg row 1 column 2,Spring grass and liquid water / short cast
+V51,Custom island,Experimental Enhanced,Spring,Evening,PASS,r5isleE.jpg row 1 column 3,Spring grass and liquid water / leftward cast
+V52,Custom island,Experimental Enhanced,Spring,Night,PASS,r5isleE.jpg row 1 column 4,Spring grass and liquid water / moon and local lights
+V53,Custom island,Experimental Enhanced,Summer,Morning,PASS,r5isleE.jpg row 2 column 1,Deeper greens and liquid water / rightward cast
+V54,Custom island,Experimental Enhanced,Summer,Day,PASS,r5isleE.jpg row 2 column 2,Deeper greens and liquid water / short cast
+V55,Custom island,Experimental Enhanced,Summer,Evening,PASS,r5isleE.jpg row 2 column 3,Deeper greens and liquid water / leftward cast
+V56,Custom island,Experimental Enhanced,Summer,Night,PASS,r5isleE.jpg row 2 column 4,Deeper greens and liquid water / moon and local lights
+V57,Custom island,Experimental Enhanced,Autumn,Morning,PASS,r5isleE.jpg row 3 column 1,Ochre grass and copper leaves / rightward cast
+V58,Custom island,Experimental Enhanced,Autumn,Day,PASS,r5isleE.jpg row 3 column 2,Ochre grass and copper leaves / short cast
+V59,Custom island,Experimental Enhanced,Autumn,Evening,PASS,r5isleE.jpg row 3 column 3,Ochre grass and copper leaves / leftward cast
+V60,Custom island,Experimental Enhanced,Autumn,Night,PASS,r5isleE.jpg row 3 column 4,Ochre grass and copper leaves / moon and local lights
+V61,Custom island,Experimental Enhanced,Winter,Morning,PASS,r5isleE.jpg row 4 column 1,Snow and frozen shoreline / rightward cast
+V62,Custom island,Experimental Enhanced,Winter,Day,PASS,r5isleE.jpg row 4 column 2,Snow and frozen shoreline / short cast
+V63,Custom island,Experimental Enhanced,Winter,Evening,PASS,r5isleE.jpg row 4 column 3,Snow and frozen shoreline / leftward cast
+V64,Custom island,Experimental Enhanced,Winter,Night,PASS,r5isleE.jpg row 4 column 4,Snow and frozen shoreline / moon and local lights
+I01,Interior,Classic,Spring,Morning,PASS,r5roomC.jpg row 1 column 1,Dry wood floors and Classic interior lighting
+I02,Interior,Classic,Spring,Day,PASS,r5roomC.jpg row 1 column 2,Dry wood floors and Classic interior lighting
+I03,Interior,Classic,Spring,Evening,PASS,r5roomC.jpg row 1 column 3,Dry wood floors and Classic interior lighting
+I04,Interior,Classic,Spring,Night,PASS,r5roomC.jpg row 1 column 4,Dry wood floors and Classic interior lighting
+I05,Interior,Classic,Summer,Morning,PASS,r5roomC.jpg row 2 column 1,Dry wood floors and Classic interior lighting
+I06,Interior,Classic,Summer,Day,PASS,r5roomC.jpg row 2 column 2,Dry wood floors and Classic interior lighting
+I07,Interior,Classic,Summer,Evening,PASS,r5roomC.jpg row 2 column 3,Dry wood floors and Classic interior lighting
+I08,Interior,Classic,Summer,Night,PASS,r5roomC.jpg row 2 column 4,Dry wood floors and Classic interior lighting
+I09,Interior,Classic,Autumn,Morning,PASS,r5roomC.jpg row 3 column 1,Dry wood floors and Classic interior lighting
+I10,Interior,Classic,Autumn,Day,PASS,r5roomC.jpg row 3 column 2,Dry wood floors and Classic interior lighting
+I11,Interior,Classic,Autumn,Evening,PASS,r5roomC.jpg row 3 column 3,Dry wood floors and Classic interior lighting
+I12,Interior,Classic,Autumn,Night,PASS,r5roomC.jpg row 3 column 4,Dry wood floors and Classic interior lighting
+I13,Interior,Classic,Winter,Morning,PASS,r5roomC.jpg row 4 column 1,Dry wood floors and Classic interior lighting
+I14,Interior,Classic,Winter,Day,PASS,r5roomC.jpg row 4 column 2,Dry wood floors and Classic interior lighting
+I15,Interior,Classic,Winter,Evening,PASS,r5roomC.jpg row 4 column 3,Dry wood floors and Classic interior lighting
+I16,Interior,Classic,Winter,Night,PASS,r5roomC.jpg row 4 column 4,Dry wood floors and Classic interior lighting
+I17,Interior,Experimental Enhanced,Spring,Morning,PASS,r5roomE.jpg row 1 column 1,Rightward morning rays / dry room
+I18,Interior,Experimental Enhanced,Spring,Day,PASS,r5roomE.jpg row 1 column 2,Short midday sill light / dry room
+I19,Interior,Experimental Enhanced,Spring,Evening,PASS,r5roomE.jpg row 1 column 3,Leftward amber rays / dry room
+I20,Interior,Experimental Enhanced,Spring,Night,PASS,r5roomE.jpg row 1 column 4,Cool moon shafts and separate warm pools / dry room
+I21,Interior,Experimental Enhanced,Summer,Morning,PASS,r5roomE.jpg row 2 column 1,Rightward morning rays / dry room
+I22,Interior,Experimental Enhanced,Summer,Day,PASS,r5roomE.jpg row 2 column 2,Short midday sill light / dry room
+I23,Interior,Experimental Enhanced,Summer,Evening,PASS,r5roomE.jpg row 2 column 3,Leftward amber rays / dry room
+I24,Interior,Experimental Enhanced,Summer,Night,PASS,r5roomE.jpg row 2 column 4,Cool moon shafts and separate warm pools / dry room
+I25,Interior,Experimental Enhanced,Autumn,Morning,PASS,r5roomE.jpg row 3 column 1,Rightward morning rays / dry room
+I26,Interior,Experimental Enhanced,Autumn,Day,PASS,r5roomE.jpg row 3 column 2,Short midday sill light / dry room
+I27,Interior,Experimental Enhanced,Autumn,Evening,PASS,r5roomE.jpg row 3 column 3,Leftward amber rays / dry room
+I28,Interior,Experimental Enhanced,Autumn,Night,PASS,r5roomE.jpg row 3 column 4,Cool moon shafts and separate warm pools / dry room
+I29,Interior,Experimental Enhanced,Winter,Morning,PASS,r5roomE.jpg row 4 column 1,Rightward morning rays / dry room
+I30,Interior,Experimental Enhanced,Winter,Day,PASS,r5roomE.jpg row 4 column 2,Short midday sill light / dry room
+I31,Interior,Experimental Enhanced,Winter,Evening,PASS,r5roomE.jpg row 4 column 3,Leftward amber rays / dry room
+I32,Interior,Experimental Enhanced,Winter,Night,PASS,r5roomE.jpg row 4 column 4,Cool moon shafts and separate warm pools / dry room
+K01,Cave,Classic,Spring,Morning,PASS,r5caveC.jpg row 1 column 1,Fixed cave ambient and no exterior projections
+K02,Cave,Classic,Spring,Day,PASS,r5caveC.jpg row 1 column 2,Fixed cave ambient and no exterior projections
+K03,Cave,Classic,Spring,Evening,PASS,r5caveC.jpg row 1 column 3,Fixed cave ambient and no exterior projections
+K04,Cave,Classic,Spring,Night,PASS,r5caveC.jpg row 1 column 4,Fixed cave ambient and no exterior projections
+K05,Cave,Classic,Summer,Morning,PASS,r5caveC.jpg row 2 column 1,Fixed cave ambient and no exterior projections
+K06,Cave,Classic,Summer,Day,PASS,r5caveC.jpg row 2 column 2,Fixed cave ambient and no exterior projections
+K07,Cave,Classic,Summer,Evening,PASS,r5caveC.jpg row 2 column 3,Fixed cave ambient and no exterior projections
+K08,Cave,Classic,Summer,Night,PASS,r5caveC.jpg row 2 column 4,Fixed cave ambient and no exterior projections
+K09,Cave,Classic,Autumn,Morning,PASS,r5caveC.jpg row 3 column 1,Fixed cave ambient and no exterior projections
+K10,Cave,Classic,Autumn,Day,PASS,r5caveC.jpg row 3 column 2,Fixed cave ambient and no exterior projections
+K11,Cave,Classic,Autumn,Evening,PASS,r5caveC.jpg row 3 column 3,Fixed cave ambient and no exterior projections
+K12,Cave,Classic,Autumn,Night,PASS,r5caveC.jpg row 3 column 4,Fixed cave ambient and no exterior projections
+K13,Cave,Classic,Winter,Morning,PASS,r5caveC.jpg row 4 column 1,Fixed cave ambient and no exterior projections
+K14,Cave,Classic,Winter,Day,PASS,r5caveC.jpg row 4 column 2,Fixed cave ambient and no exterior projections
+K15,Cave,Classic,Winter,Evening,PASS,r5caveC.jpg row 4 column 3,Fixed cave ambient and no exterior projections
+K16,Cave,Classic,Winter,Night,PASS,r5caveC.jpg row 4 column 4,Fixed cave ambient and no exterior projections
+K17,Cave,Experimental Enhanced,Spring,Morning,PASS,r5caveE.jpg row 1 column 1,Fixed cave ambient and no exterior projections
+K18,Cave,Experimental Enhanced,Spring,Day,PASS,r5caveE.jpg row 1 column 2,Fixed cave ambient and no exterior projections
+K19,Cave,Experimental Enhanced,Spring,Evening,PASS,r5caveE.jpg row 1 column 3,Fixed cave ambient and no exterior projections
+K20,Cave,Experimental Enhanced,Spring,Night,PASS,r5caveE.jpg row 1 column 4,Fixed cave ambient and no exterior projections
+K21,Cave,Experimental Enhanced,Summer,Morning,PASS,r5caveE.jpg row 2 column 1,Fixed cave ambient and no exterior projections
+K22,Cave,Experimental Enhanced,Summer,Day,PASS,r5caveE.jpg row 2 column 2,Fixed cave ambient and no exterior projections
+K23,Cave,Experimental Enhanced,Summer,Evening,PASS,r5caveE.jpg row 2 column 3,Fixed cave ambient and no exterior projections
+K24,Cave,Experimental Enhanced,Summer,Night,PASS,r5caveE.jpg row 2 column 4,Fixed cave ambient and no exterior projections
+K25,Cave,Experimental Enhanced,Autumn,Morning,PASS,r5caveE.jpg row 3 column 1,Fixed cave ambient and no exterior projections
+K26,Cave,Experimental Enhanced,Autumn,Day,PASS,r5caveE.jpg row 3 column 2,Fixed cave ambient and no exterior projections
+K27,Cave,Experimental Enhanced,Autumn,Evening,PASS,r5caveE.jpg row 3 column 3,Fixed cave ambient and no exterior projections
+K28,Cave,Experimental Enhanced,Autumn,Night,PASS,r5caveE.jpg row 3 column 4,Fixed cave ambient and no exterior projections
+K29,Cave,Experimental Enhanced,Winter,Morning,PASS,r5caveE.jpg row 4 column 1,Fixed cave ambient and no exterior projections
+K30,Cave,Experimental Enhanced,Winter,Day,PASS,r5caveE.jpg row 4 column 2,Fixed cave ambient and no exterior projections
+K31,Cave,Experimental Enhanced,Winter,Evening,PASS,r5caveE.jpg row 4 column 3,Fixed cave ambient and no exterior projections
+K32,Cave,Experimental Enhanced,Winter,Night,PASS,r5caveE.jpg row 4 column 4,Fixed cave ambient and no exterior projections

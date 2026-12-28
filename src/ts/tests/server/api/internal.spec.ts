@@ -6,11 +6,12 @@ import {
 	createGetServerStats, createAccountMerged, createAccountAround, createAction, createShutdownServer,
 	createNotifyUpdate, createCancelUpdate, createHiddenStats
 } from '../../../server/api/internal';
+import { STAMP } from '../../../generated/hash';
+import { VERSION_ERROR } from '../../../common/errors';
 import { World } from '../../../server/world';
 import { mock, mockClient, genObjectId } from '../../mocks';
-import {
-	PatreonFlags, ServerConfig, GameServerSettings, ServerLiveSettings, ServerStats, HidingStats
-} from '../../../common/adminInterfaces';
+import { PatreonFlags, GameServerSettings, ServerStats, HidingStats } from '../../../common/adminInterfaces';
+import { ServerConfig, ServerLiveSettings } from '../../../server/adminInterfaces';
 import { ICharacter, IAccount } from '../../../server/db';
 import { Types } from 'mongoose';
 import { HidingService } from '../../../server/services/hiding';
@@ -144,7 +145,7 @@ describe('api internal', () => {
 	});
 
 	describe('join()', () => {
-		let func: (accountId: string, ponyId: string) => Promise<string>;
+		let func: ReturnType<typeof createJoin>;
 		let world: World;
 		let server: ServerConfig;
 		let settings: GameServerSettings;
@@ -180,14 +181,28 @@ describe('api internal', () => {
 
 		afterEach(() => clock.restore());
 
+		it('rejects an older login process without saving, evicting players or issuing tokens', async () => {
+			const kick = stub(world, 'kickByAccount');
+			const saveAccount = stub(account, 'save');
+			const saveCharacter = stub(character, 'save');
+
+			for (const stamp of [undefined as any, STAMP + 1]) {
+				await expect(func('foo', 'bar', stamp)).rejectedWith(VERSION_ERROR);
+			}
+
+			for (const action of [findAccount, findCharacter, hasInvite, saveAccount, saveCharacter, kick, clearTokensForAccount, createToken]) {
+				assert.notCalled(action);
+			}
+		});
+
 		it('returns new token id', () => {
 			createToken.returns('lalala');
 
-			return expect(func('foo', 'bar')).eventually.equal('lalala');
+			return expect(func('foo', 'bar', STAMP)).eventually.equal('lalala');
 		});
 
 		it('creates token using fetched account and character', () => {
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					expect(createToken.args[0][0].account).equal(account);
 					expect(createToken.args[0][0].character).equal(character);
@@ -197,7 +212,7 @@ describe('api internal', () => {
 		it('kicks all other clients with the same account', () => {
 			const kickByAccount = stub(world, 'kickByAccount');
 
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					assert.calledWith(kickByAccount, 'foo');
 					assert.calledWith(clearTokensForAccount, 'foo');
@@ -208,7 +223,7 @@ describe('api internal', () => {
 			const save = stub(account, 'save');
 			server.id = 'someidhere';
 
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					expect(account.settings).eql({ defaultServer: 'someidhere' });
 					assert.calledOnce(save);
@@ -220,7 +235,7 @@ describe('api internal', () => {
 			server.id = 'someidhere';
 			account.settings = { ignorePartyInvites: true };
 
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					expect(account.settings).eql({ ignorePartyInvites: true, defaultServer: 'someidhere' });
 					assert.calledOnce(save);
@@ -231,7 +246,7 @@ describe('api internal', () => {
 			const save = stub(account, 'save');
 			clock.setSystemTime(123);
 
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					expect(account.lastVisit.toISOString()).equal(new Date(123).toISOString());
 					assert.calledOnce(save);
@@ -242,7 +257,7 @@ describe('api internal', () => {
 			const save = stub(character, 'save');
 			clock.setSystemTime(123);
 
-			return func('foo', 'bar')
+			return func('foo', 'bar', STAMP)
 				.then(() => {
 					expect(character.lastUsed!.toISOString()).equal(new Date(123).toISOString());
 					assert.calledOnce(save);
@@ -252,41 +267,41 @@ describe('api internal', () => {
 		it('rejects if server is offline', () => {
 			settings.isServerOffline = true;
 
-			return expect(func('foo', 'bar')).rejectedWith('Server is offline');
+			return expect(func('foo', 'bar', STAMP)).rejectedWith('Server is offline');
 		});
 
 		it('rejects if server is restricted from user', () => {
 			server.require = 'mod';
 
-			return expect(func('foo', 'bar')).rejectedWith('Server is restricted');
+			return expect(func('foo', 'bar', STAMP)).rejectedWith('Server is restricted');
 		});
 
 		it('resolves if user meets server restrictions', () => {
 			server.require = 'mod';
 			account.roles = ['mod'];
 
-			return func('foo', 'bar');
+			return func('foo', 'bar', STAMP);
 		});
 
 		it('resolves if user meets server restrictions (supporter)', () => {
 			server.require = 'sup1';
 			account.patreon = PatreonFlags.Supporter2;
 
-			return func('foo', 'bar');
+			return func('foo', 'bar', STAMP);
 		});
 
 		it('resolves if user meets server restrictions (supporter 4)', () => {
 			server.require = 'sup4';
 			account.patreon = PatreonFlags.Supporter4;
 
-			return func('foo', 'bar');
+			return func('foo', 'bar', STAMP);
 		});
 
 		it('resolves if user meets server restrictions (invited)', () => {
 			server.require = 'inv';
 			hasInvite.resolves(true);
 
-			return func('foo', 'bar');
+			return func('foo', 'bar', STAMP);
 		});
 
 		it('sets up character social site', async () => {
@@ -295,7 +310,7 @@ describe('api internal', () => {
 			findAuth.withArgs(siteId, account._id).resolves(site);
 			character.site = siteId;
 
-			await func('foo', 'bar');
+			await func('foo', 'bar', STAMP);
 
 			expect(character.auth).equal(site);
 		});
@@ -305,7 +320,7 @@ describe('api internal', () => {
 			findAuth.withArgs(siteId, account._id).resolves(undefined);
 			character.site = siteId;
 
-			await func('foo', 'bar');
+			await func('foo', 'bar', STAMP);
 
 			expect(character.auth).undefined;
 		});
@@ -316,7 +331,7 @@ describe('api internal', () => {
 			findAuth.withArgs(siteId, account._id).resolves(site);
 			character.site = siteId;
 
-			await func('foo', 'bar');
+			await func('foo', 'bar', STAMP);
 
 			expect(character.auth).undefined;
 		});
@@ -327,7 +342,7 @@ describe('api internal', () => {
 			findAuth.withArgs(siteId, account._id).resolves(site);
 			character.site = siteId;
 
-			await func('foo', 'bar');
+			await func('foo', 'bar', STAMP);
 
 			expect(character.auth).undefined;
 		});
@@ -360,6 +375,7 @@ describe('api internal', () => {
 
 			expect(result).eql({
 				id: 'aaa',
+				stamp: STAMP,
 				name: 'bbb',
 				path: 'ccc',
 				desc: 'ddd',
@@ -388,6 +404,7 @@ describe('api internal', () => {
 
 			expect(result).eql({
 				id: 'aaa',
+				stamp: STAMP,
 				name: 'bbb',
 				path: 'ccc',
 				desc: 'ddd',

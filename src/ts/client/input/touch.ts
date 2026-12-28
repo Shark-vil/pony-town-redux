@@ -1,6 +1,6 @@
 import { Key, InputController } from './input';
 import { Point } from '../../common/interfaces';
-import { setTransform } from '../../common/utils';
+import { setTransform } from '../transform';
 import { InputManager } from './inputManager';
 
 function getTouch(e: TouchEvent, id: number) {
@@ -27,6 +27,7 @@ export class TouchController implements InputController {
 	private touchStart: Point = { x: 0, y: 0 };
 	private touchCurrent: Point = { x: 0, y: 0 };
 	private touchIsDrag = false;
+	private building = false;
 	private tapInvalidated = false;
 	private origin?: HTMLElement;
 	private position?: HTMLElement;
@@ -47,6 +48,7 @@ export class TouchController implements InputController {
 			element.addEventListener('touchstart', this.touchstart);
 			element.addEventListener('touchmove', this.touchmove);
 			element.addEventListener('touchend', this.touchend);
+			element.addEventListener('touchcancel', this.blur);
 			window.addEventListener('touchend', this.blur);
 			window.addEventListener('blur', this.blur);
 		}
@@ -58,6 +60,7 @@ export class TouchController implements InputController {
 			this.element.removeEventListener('touchstart', this.touchstart);
 			this.element.removeEventListener('touchmove', this.touchmove);
 			this.element.removeEventListener('touchend', this.touchend);
+			this.element.removeEventListener('touchcancel', this.blur);
 			this.element = undefined;
 		}
 
@@ -108,6 +111,7 @@ export class TouchController implements InputController {
 		this.touchId = -1;
 		this.touchStart = this.touchCurrent = { x: 0, y: 0 };
 		this.touchIsDrag = false;
+		this.building = false;
 		this.manager.setValue(Key.TOUCH, 0);
 		this.updateInput();
 	}
@@ -138,6 +142,7 @@ export class TouchController implements InputController {
 
 			if (touch) {
 				this.tapInvalidated = false;
+				this.building = this.manager.dragToBuild;
 				this.touchId = touch.identifier;
 				this.touchStart = this.touchCurrent = this.getTouchXY(touch);
 				this.manager.setValue(Key.MOUSE_X, this.touchStart.x);
@@ -163,7 +168,7 @@ export class TouchController implements InputController {
 			this.touchCurrent = this.getTouchXY(touch);
 			this.manager.setValue(Key.MOUSE_X, this.touchCurrent.x);
 			this.manager.setValue(Key.MOUSE_Y, this.touchCurrent.y);
-			this.updateInput();
+			if (!this.building) this.updateInput();
 		}
 	}
 	private touchend = (e: any) => {
@@ -174,8 +179,9 @@ export class TouchController implements InputController {
 
 		if (touch) {
 			if (!this.touchIsDrag && !this.tapInvalidated) {
-				this.manager.setValue(Key.MOUSE_X, this.touchStart.x);
-				this.manager.setValue(Key.MOUSE_Y, this.touchStart.y);
+				const end = this.building ? this.getTouchXY(touch) : this.touchStart;
+				this.manager.setValue(Key.MOUSE_X, end.x);
+				this.manager.setValue(Key.MOUSE_Y, end.y);
 				this.manager.setValue(Key.TOUCH_CLICK, 1);
 			}
 

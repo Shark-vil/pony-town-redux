@@ -1,10 +1,8 @@
 .chat-box(#chatBox)
-	div(#chatBoxInput)
-		input.chat-input#chat-input(
-			#inputElement [(ngModel)]="message" (keydown)="keydown($event)" (input)="onMessageChange()" [maxlength]="maxSayLength"
-			aria-label="Chat message")
+	.chat-composer(#chatBoxInput)
 		.chat-box-type(#typeBox (click)="toggleChatType($event)" (contextmenu)="openChatTypeMenu($event)" (touchstart)="onChatTypeTouchStart($event)" (touchend)="onChatTypeTouchEnd($event)" (touchcancel)="onChatTypeTouchEnd($event)" (touchmove)="onChatTypeTouchEnd($event)")
-			| #[span(#typePrefix)][#[span.chat-box-type-name(#typeName)]]:
+			.chat-box-type-label
+				| #[span(#typePrefix)][#[span.chat-box-type-name(#typeName)]]:
 			.chat-type-tooltip(*ngIf="chatTypeTooltipVisible && !chatTypeMenuOpen") {{ chatTypeTooltipText }}
 			.chat-type-menu(*ngIf="chatTypeMenuOpen" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (touchstart)="$event.stopPropagation()" (click)="$event.stopPropagation()" (contextmenu)="$event.preventDefault()")
 				div.chat-type-menu-section(*ngFor="let section of chatTypeSections; let last = last")
@@ -12,6 +10,21 @@
 					button.chat-type-option(*ngFor="let item of section.items" type="button" [class.active]="currentChatMode === item.id" [ngClass]="item.className" (mousedown)="selectChatType(item.id, $event)" (touchstart)="selectChatType(item.id, $event)" (click)="$event.preventDefault(); $event.stopPropagation()")
 						| {{ item.label }}
 					hr(*ngIf="!last")
+		input.chat-input#chat-input(
+			#inputElement [(ngModel)]="message" (keydown)="keydown($event)" (ngModelChange)="onMessageChange()" [maxlength]="maxSayLength"
+			(blur)="dismissCommands()" (focus)="updateCommands()"
+			aria-label="Chat message" role="combobox" aria-autocomplete="list" autocomplete="off"
+			[attr.aria-describedby]="commandMenu?.hint ? 'chat-command-hint' : null"
+			[attr.aria-expanded]="!!commandMenu?.options.length" [attr.aria-controls]="commandMenu?.options.length ? 'chat-commands' : null"
+			[attr.aria-activedescendant]="commandMenu?.options.length ? 'chat-command-' + commandIndex : null")
+		.command-menu(*ngIf="commandMenu" (mousedown)="$event.preventDefault()" (touchstart)="$event.stopPropagation()" (wheel)="$event.stopPropagation()")
+			.command-options#chat-commands(*ngIf="commandMenu.options.length" #commandList role="listbox" aria-label="Suggestions")
+				button.chat-type-option.command-option(*ngFor="let option of commandMenu.options; let i = index"
+					type="button" role="option" tabindex="-1" [id]="'chat-command-' + i" [attr.aria-selected]="i === commandIndex"
+					[class.active]="i === commandIndex" (click)="chooseCommand(option, $event)")
+					span {{ option.label }}
+					span.command-usage(*ngIf="option.hint") {{ option.hint }}
+			.command-hint#chat-command-hint(*ngIf="commandMenu.hint" role="status") {{ commandMenu.hint }}
 		.chat-char-count(*ngIf="showRemainingCharacters" [class.danger]="remainingCharactersDanger") {{ remainingCharacters }}
 
 		emoji-picker(

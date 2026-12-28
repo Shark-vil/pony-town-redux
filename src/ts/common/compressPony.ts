@@ -1,24 +1,22 @@
 import { findLastIndex, isString, isBoolean, isNumber, mergeWith } from 'lodash';
 import { fromByteArray, toByteArray } from 'base64-js';
-import { PonyInfoNumber, SpriteSet, PonyInfo, PonyInfoBase, PaletteManager, PalettePonyInfo, ColorExtraSet } from './interfaces';
-import { syncLockedPonyInfoNumber, syncLockedPonyInfo, createBasePony, toPaletteNumber } from './ponyInfo';
+import { PonyInfoNumber, SpriteSet, PonyInfo, PonyInfoBase } from './interfaces';
+import { syncLockedPonyInfoNumber, syncLockedPonyInfo, createBasePony } from './ponyInfo';
 import { bitWriter, bitReader, ReadBits, WriteBits, countBits, numberToBitCount } from './bitUtils';
 import { BLACK, WHITE, TRANSPARENT } from './colors';
-import { at, toInt, pushUniq, array, clamp, includes, att } from './utils';
-import { getColorCount } from '../client/spriteUtils';
-import * as sprites from '../generated/sprites';
+import { at, toInt, pushUniq, array, clamp, includes } from './utils';
+import { characterColors } from '../generated/gameplay';
 import { parseColorFast, colorToHexRGB } from './color';
-import {
-	SLEEVED_ACCESSORIES, frontHooves, mergedFacialHair, mergedBackAccessories, mergedManes,
-	mergedBackManes, mergedExtraAccessories, mergedHeadAccessories
-} from '../client/ponyUtils';
+import { EXTRA_ACCESSORY_LIMIT, SLEEVED_ACCESSORIES } from './characterRules';
 import { CM_SIZE } from './constants';
 
-export const VERSION = 7; // previous: 6
+export const VERSION = 8;
 
 const VERSION_BITS = 6; // max 63
 const COLORS_LENGTH_BITS = 10; // max 1024
-const BOOLEAN_FIELDS_LENGTH_BITS = 5; // max 31
+function flagCountBits(version: number) {
+	return version < 6 ? 4 : version < 8 ? 5 : 6;
+}
 const NUMBER_FIELDS_LENGTH_BITS = 4; // max 15
 const COLOR_FIELDS_LENGTH_BITS = 4; // max 15
 const SET_FIELDS_LENGTH_BITS = 6; // max 63
@@ -38,7 +36,7 @@ interface FieldDefinition<T> {
 
 interface SetDefinition extends FieldDefinition<PrecompressedSet> {
 	preserveOnZero?: boolean;
-	sets: ColorExtraSet[];
+	sets: (number[] | null)[];
 	minColors?: number;
 	// defaultLockFills?: boolean[];
 	// defaultLockOutlines?: boolean[];
@@ -118,122 +116,122 @@ function readTimes(read: ReadBits, count: number, bitsPerItem: number): number[]
 
 // NOTE: do not reorder or remove
 const setFields: SetDefinition[] = [
-	{ name: 'extraAccessory', sets: mergedExtraAccessories!, preserveOnZero: true },
-	{ name: 'nose', sets: sprites.noses[0]!, preserveOnZero: true },
-	{ name: 'ears', sets: sprites.ears!, preserveOnZero: true },
-	{ name: 'mane', sets: mergedManes!, preserveOnZero: true, minColors: 1, omit: omitMane },
-	{ name: 'backMane', sets: mergedBackManes! },
-	{ name: 'tail', sets: sprites.tails[0]! },
-	{ name: 'horn', sets: sprites.horns! },
-	{ name: 'wings', sets: sprites.wings[0]! },
-	{ name: 'frontHooves', sets: frontHooves[1]!, preserveOnZero: true, minColors: 1, omit: omitFrontHooves },
-	{ name: 'backHooves', sets: sprites.backLegHooves[1]! },
-	{ name: 'facialHair', sets: mergedFacialHair! },
-	{ name: 'headAccessory', sets: mergedHeadAccessories },
-	{ name: 'earAccessory', sets: sprites.earAccessories! },
-	{ name: 'faceAccessory', sets: sprites.faceAccessories! },
-	{ name: 'neckAccessory', sets: sprites.neckAccessories[1]! },
-	{ name: 'frontLegAccessory', sets: sprites.frontLegAccessories[1]! },
-	{ name: 'backLegAccessory', sets: sprites.backLegAccessories[1]!, omit: info => !!info.lockBackLegAccessory },
-	{ name: 'backAccessory', sets: mergedBackAccessories! },
-	{ name: 'waistAccessory', sets: sprites.waistAccessories[1]! },
-	{ name: 'chestAccessory', sets: sprites.chestAccessories[1]! },
-	{ name: 'sleeveAccessory', sets: sprites.frontLegSleeves[1]!, preserveOnZero: true, omit: omitSleeves },
-	{ name: 'head', sets: sprites.head0[1]!, preserveOnZero: true, omit: omitHead },
+	{ name: 'extraAccessory', sets: characterColors.mergedExtraAccessories.slice(0, EXTRA_ACCESSORY_LIMIT), preserveOnZero: true },
+	{ name: 'nose', sets: characterColors.noses, preserveOnZero: true },
+	{ name: 'ears', sets: characterColors.ears, preserveOnZero: true },
+	{ name: 'mane', sets: characterColors.mergedManes, preserveOnZero: true, minColors: 1, omit: omitMane },
+	{ name: 'backMane', sets: characterColors.mergedBackManes },
+	{ name: 'tail', sets: characterColors.tails },
+	{ name: 'horn', sets: characterColors.horns },
+	{ name: 'wings', sets: characterColors.wings },
+	{ name: 'frontHooves', sets: characterColors.frontHooves, preserveOnZero: true, minColors: 1, omit: omitFrontHooves },
+	{ name: 'backHooves', sets: characterColors.backLegHooves },
+	{ name: 'facialHair', sets: characterColors.mergedFacialHair },
+	{ name: 'headAccessory', sets: characterColors.mergedHeadAccessories },
+	{ name: 'earAccessory', sets: characterColors.earAccessories },
+	{ name: 'faceAccessory', sets: characterColors.faceAccessories },
+	{ name: 'neckAccessory', sets: characterColors.neckAccessories },
+	{ name: 'frontLegAccessory', sets: characterColors.frontLegAccessories },
+	{ name: 'backLegAccessory', sets: characterColors.backLegAccessories, omit: info => !!info.lockBackLegAccessory },
+	{ name: 'backAccessory', sets: characterColors.mergedBackAccessories },
+	{ name: 'waistAccessory', sets: characterColors.waistAccessories },
+	{ name: 'chestAccessory', sets: characterColors.chestAccessories },
+	{ name: 'sleeveAccessory', sets: characterColors.frontLegSleeves, preserveOnZero: true, omit: omitSleeves },
+	{ name: 'head', sets: characterColors.head0, preserveOnZero: true, omit: omitHead },
 	{
 		name: 'frontLegAccessoryRight',
-		sets: sprites.frontLegAccessories[1]!,
+		sets: characterColors.frontLegAccessories,
 		omit: info => !info.unlockFrontLegAccessory,
 	},
 	{
 		name: 'backLegAccessoryRight',
-		sets: sprites.backLegAccessories[1]!,
+		sets: characterColors.backLegAccessories,
 		omit: info => !info.unlockBackLegAccessory || !!info.lockBackLegAccessory,
 	},
 	{
 		name: 'earsRight',
-		sets: sprites.ears!,
+		sets: characterColors.ears,
 		omit: info => !info.unlockEars,
 	},
 	{
 		name: 'wingsRight',
-		sets: sprites.wings[0]!,
+		sets: characterColors.wings,
 		omit: info => !info.unlockWings,
 	},
 	{
 		name: 'frontHoovesRight',
-		sets: frontHooves[1]!,
+		sets: characterColors.frontHooves,
 		preserveOnZero: true,
 		minColors: 1,
 		omit: info => !info.unlockFrontHooves,
 	},
 	{
 		name: 'backHoovesRight',
-		sets: sprites.backLegHooves[1]!,
+		sets: characterColors.backLegHooves,
 		omit: info => !info.unlockBackHooves || !!info.lockBackHooves,
 	},
 	{
 		name: 'sleeveAccessoryRight',
-		sets: sprites.frontLegSleeves[1]!,
+		sets: characterColors.frontLegSleeves,
 		preserveOnZero: true,
 		omit: info => !info.unlockSleeveAccessory || omitSleeves(info),
 	},
 	{
 		name: 'waistAccessoryRight',
-		sets: sprites.waistAccessories[1]!,
+		sets: characterColors.waistAccessories,
 		omit: info => !info.unlockWaistAccessory,
 	},
 	{
 		name: 'waistAccessoryExtra',
-		sets: sprites.waistAccessories[1]!,
+		sets: characterColors.waistAccessories,
 		omit: info => !info.useExtraWaistAccessory,
 	},
 	{
 		name: 'neckAccessoryExtra',
-		sets: sprites.neckAccessories[1]!,
+		sets: characterColors.neckAccessories,
 		omit: info => !info.useExtraNeckAccessory,
 	},
 	{
 		name: 'facePatternExtra',
-		sets: sprites.head0[1]!,
+		sets: characterColors.head0,
 		preserveOnZero: true,
 		omit: info => !info.useExtraFacePattern,
 	},
 	{
 		name: 'earAccessoryExtra',
-		sets: sprites.earAccessories!,
+		sets: characterColors.earAccessories,
 		omit: info => !info.earAccessoryExtra || !info.earAccessoryExtra.type,
 	},
 	{
 		name: 'faceAccessoryExtra',
-		sets: sprites.faceAccessories!,
+		sets: characterColors.faceAccessories,
 		omit: info => !info.faceAccessoryExtra || !info.faceAccessoryExtra.type,
 	},
-	{ name: 'body', sets: sprites.body[1]!, preserveOnZero: true },
-	{ name: 'frontLegs', sets: sprites.frontLegs[1]!, preserveOnZero: true, minColors: 1, omit: omitFrontLegs },
-	{ name: 'backLegs', sets: sprites.backLegs[1]!, omit: info => info.lockBackLegs !== false },
+	{ name: 'body', sets: characterColors.body, preserveOnZero: true },
+	{ name: 'frontLegs', sets: characterColors.frontLegs, preserveOnZero: true, minColors: 1, omit: omitFrontLegs },
+	{ name: 'backLegs', sets: characterColors.backLegs, omit: info => info.lockBackLegs !== false },
 	{
 		name: 'bodyRight',
-		sets: sprites.body[1]!,
+		sets: characterColors.body,
 		preserveOnZero: true,
 		omit: info => !info.unlockBody,
 	},
 	{
 		name: 'bodyExtra',
-		sets: sprites.body[1]!,
+		sets: characterColors.body,
 		preserveOnZero: true,
 		omit: info => !info.useExtraBody,
 	},
 	{
 		name: 'frontLegsRight',
-		sets: sprites.frontLegs[1]!,
+		sets: characterColors.frontLegs,
 		preserveOnZero: true,
 		minColors: 1,
 		omit: info => !info.unlockFrontLegs,
 	},
 	{
 		name: 'backLegsRight',
-		sets: sprites.backLegs[1]!,
+		sets: characterColors.backLegs,
 		omit: info => !info.unlockBackLegs || info.lockBackLegs !== false,
 	},
 ];
@@ -343,7 +341,7 @@ if (DEVELOPMENT) {
 		verifyFields(defaultPony, SET_FIELDS_LENGTH_BITS, setFields, f => f.type !== undefined);
 		verifyFields(defaultPony, COLOR_FIELDS_LENGTH_BITS, colorFields, isString);
 		verifyFields(defaultPony, NUMBER_FIELDS_LENGTH_BITS, numberFields, isNumber);
-		verifyFields(defaultPony, BOOLEAN_FIELDS_LENGTH_BITS, booleanFields, isBoolean);
+		verifyFields(defaultPony, flagCountBits(VERSION), booleanFields, isBoolean);
 
 		if (setFields.some(f => !f.sets)) {
 			throw new Error(`Undefined set in set field (${setFields.find(f => !f.sets)!.name})`);
@@ -442,8 +440,8 @@ export function precompressSet<T>(
 
 	const patterns = at(def.sets, type);
 	const pattern = clamp(toInt(set.pattern), 0, patterns ? patterns.length - 1 : 0);
-	const sprite = att(patterns, pattern);
-	const colors = Math.max(getColorCount(sprite), def.minColors || 0);
+	const count = patterns && patterns[pattern];
+	const colors = Math.max(count || 0, def.minColors || 0);
 
 	/* istanbul ignore next */
 	if (type === 0 && pattern === 0 && colors === 0)
@@ -508,10 +506,12 @@ export function precompressPony<T>(info: Info<T>, defaultColor: T, parseColor: (
 		return c === 0 ? 0 : pushUniq(colors, c);
 	};
 
+	const flags = precompressFields(info, booleanFields, false as boolean, x => !!x);
 	return {
-		version: VERSION,
+		// Keep ordinary saves readable by v7 clients. Five bits cannot store counts above 31.
+		version: flags.length > 31 ? VERSION : 7,
 		colors,
-		booleanFields: precompressFields(info, booleanFields, false as boolean, x => !!x),
+		booleanFields: flags,
 		numberFields: precompressFields(info, numberFields, 0, toInt),
 		colorFields: precompressFields(info, colorFields, 0,
 			(x: T | undefined, def) => (x === undefined || parseColor(x) === (def.default || BLACK)) ? 0 : addColor(x)),
@@ -668,7 +668,7 @@ export function writePony(write: WriteBits, data: Precompressed) {
 	const typeBits = data.version < 5 ? 5 : SET_TYPE_BITS;
 	write(data.version, VERSION_BITS);
 	writeFields(write, COLORS_LENGTH_BITS, data.colors, x => write(x >> 8, 24));
-	writeFields(write, BOOLEAN_FIELDS_LENGTH_BITS, data.booleanFields, x => write(x ? 1 : 0, 1));
+	writeFields(write, flagCountBits(data.version), data.booleanFields, x => write(x ? 1 : 0, 1));
 	writeFields(write, NUMBER_FIELDS_LENGTH_BITS, data.numberFields, x => write(x, NUMBERS_BITS));
 	writeFields(write, COLOR_FIELDS_LENGTH_BITS, data.colorFields, x => write(x, colorBits));
 	writeFields(write, data.version < 4 ? 5 : SET_FIELDS_LENGTH_BITS, data.setFields,
@@ -681,7 +681,7 @@ const readBoolean = (read: ReadBits) => !!read(1);
 const readBits = (bits: number) => (read: ReadBits) => read(bits);
 const readNumber = readBits(NUMBERS_BITS);
 
-export function readPony(read: ReadBits): Precompressed {
+export function readPony(read: ReadBits, legacyLayout = false): Precompressed {
 	const version = read(VERSION_BITS);
 
 	if (version > VERSION) {
@@ -692,14 +692,21 @@ export function readPony(read: ReadBits): Precompressed {
 	const colors = readFields(read, COLORS_LENGTH_BITS, readColorValue);
 	const colorBits = Math.max(numberToBitCount(colors.length), 1);
 	const readColor = readBits(colorBits);
-	const booleanFields = readFields(read, BOOLEAN_FIELDS_LENGTH_BITS, readBoolean);
-	const customOutlines = !!booleanFields[0];
+	const width = legacyLayout && version === 6 ? 4 : flagCountBits(version);
+	const flags = readFields(read, width, readBoolean);
+	if (legacyLayout && version === 7) {
+		// The old writer truncated the count to five bits but still wrote all flags.
+		if (flags.length + 32 > booleanFields.length) throw new Error('Invalid flag count');
+		for (let i = 0; i < 32; i++) flags.push(readBoolean(read));
+		if (!flags[flags.length - 1]) throw new Error('Invalid trailing flag');
+	}
+	const customOutlines = !!flags[0];
 	const numberFields = readFields(read, NUMBER_FIELDS_LENGTH_BITS, readNumber);
 	const colorFields = readFields(read, COLOR_FIELDS_LENGTH_BITS, readColor);
 	const setFields = readFields(read, version < 4 ? 5 : SET_FIELDS_LENGTH_BITS,
 		read => readSet(read, typeBits, colorBits, customOutlines));
 	const cm = readFields(read, CM_LENGTH_BITS, readColor);
-	return { version, colors, booleanFields, numberFields, colorFields, setFields, cm };
+	return { version, colors, booleanFields: flags, numberFields, colorFields, setFields, cm };
 }
 
 function writePonyToString(data: Precompressed): string {
@@ -707,10 +714,43 @@ function writePonyToString(data: Precompressed): string {
 }
 
 function readPonyFromBuffer(info: Uint8Array): Precompressed {
-	return readPony(bitReader(info));
+	function decode(legacyLayout: boolean) {
+		const read = bitReader(info);
+		let remaining = info.length * 8;
+		const result = readPony(bits => {
+			remaining -= bits;
+			return read(bits);
+		}, legacyLayout);
+		if (remaining > 7 || read(remaining) !== 0) throw new Error('Unexpected trailing pony data');
+		return result;
+	}
+
+	let data: Precompressed;
+	try {
+		data = decode(false);
+	} catch (error) {
+		const version = info[0] >>> (8 - VERSION_BITS);
+		if (version !== 6 && version !== 7) throw error;
+		data = decode(true);
+	}
+	// The v6 writer added expressions before cmFlip. V7 inserted side-specific fields.
+	if (data.version < 7) {
+		const legacy = [
+			'customOutlines', 'lockEyes', 'lockEyeColor', 'lockCoatOutline', 'lockBackLegAccessory', 'eyeshadow',
+			...(data.version === 6 ? ['blush', 'sleeping', 'tears', 'crying', 'hearts'] : []),
+			'cmFlip', ...(data.version === 6 ? ['flip', 'headTurned'] : []),
+			'unlockEyeWhites', 'freeOutlines', 'unlockFrontLegAccessory', 'unlockBackLegAccessory',
+			'unlockEyelashColor', 'darkenLockedOutlines',
+		];
+		data.booleanFields = booleanFields.map(field => !!data.booleanFields[legacy.indexOf(field.name)]);
+		if (data.version < 6 && data.numberFields.length > 5) data.numberFields.splice(5, 0, 0);
+		if (data.colorFields.length > 6) data.colorFields.splice(6, 0, 0, 0);
+	}
+	return data;
 }
 
 function readPonyFromString(info: string): Precompressed {
+	if (!/^[A-Za-z0-9+/]*={0,2}$/.test(info)) throw new Error('Invalid base64');
 	return info ? readPonyFromBuffer(toByteArray(info)) : {
 		version: VERSION,
 		colors: [],
@@ -728,17 +768,20 @@ export function compressPony(info: PonyInfoNumber): string {
 	return writePonyToString(precompressPony(info, BLACK, identity));
 }
 
-function createFallbackPonyNumber(): PonyInfoNumber {
+export function createFallbackPonyNumber(): PonyInfoNumber {
 	const fallbackData = readPonyFromString(compressPonyString(createBasePony()));
 	const fallbackPony = fastPostdecompressPony(fallbackData);
 	return syncLockedPonyInfoNumber(fallbackPony);
 }
 
+export function decodePonyStrict(info: string | Uint8Array): PonyInfoNumber {
+	const data = typeof info === 'string' ? readPonyFromString(info) : readPonyFromBuffer(info);
+	return syncLockedPonyInfoNumber(fastPostdecompressPony(data));
+}
+
 export function decompressPony(info: string | Uint8Array): PonyInfoNumber {
 	try {
-		const data = typeof info === 'string' ? readPonyFromString(info) : readPonyFromBuffer(info);
-		const pony = fastPostdecompressPony(data); // postdecompressPony(data, identity);
-		return syncLockedPonyInfoNumber(pony);
+		return decodePonyStrict(info);
 	} catch (error) {
 		if (typeof console !== 'undefined' && console.warn) {
 			console.warn('Failed to decompress pony data, using default pony. Original error:', error);
@@ -765,7 +808,7 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 	try {
 		const data = readPonyFromString(info);
 		const pony = postdecompressPony(data, colorToString);
-		
+
 		if (editable) {
 			const base = createBasePony();
 			// Merge but preserve locked fill values from base (which may have been BLACK from decompression)
@@ -776,7 +819,7 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 				}
 				return undefined;
 			});
-			
+
 			// Restore locked fills in extraAccessory from base, as they're used for dynamic synchronization
 			if (result.extraAccessory && base.extraAccessory && result.extraAccessory.lockFills && result.extraAccessory.fills && base.extraAccessory.fills) {
 				for (let i = 0; i < result.extraAccessory.lockFills.length; i++) {
@@ -785,30 +828,18 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 					}
 				}
 			}
-			
+
 			return syncLockedPonyInfo(result);
 		}
 
 		return syncLockedPonyInfo(pony);
 	} catch (error) {
-		// Safe fallback for corrupted or unsupported pony info strings.
+		// An editor must never save a display fallback over an unreadable record.
+		if (editable) throw error;
 		if (typeof console !== 'undefined' && console.warn) {
 			console.warn('Failed to decompress pony info, using default pony. Original exception:', error);
 		}
 		const fallback = createBasePony();
 		return syncLockedPonyInfo(fallback);
-	}
-}
-
-// decode
-
-export function decodePonyInfo(info: string | Uint8Array, paletteManager: PaletteManager): PalettePonyInfo {
-	try {
-		return toPaletteNumber(decompressPony(info), paletteManager);
-	} catch (error) {
-		if (typeof console !== 'undefined' && console.warn) {
-			console.warn('Failed to decode pony info, using default pony. Original error:', error);
-		}
-		return toPaletteNumber(createFallbackPonyNumber(), paletteManager);
 	}
 }

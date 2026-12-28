@@ -1,29 +1,23 @@
-.modal-header.text-center
-	h4.modal-title Toys
-
+.modal-header
+	h4.modal-title Select a toy
 .modal-body
-	-// Preview pony using portrait-box (properly renders toys)
-	.preview-section.mb-3.text-center
-		portrait-box([pony]="previewPony" size="large" noBorder="true")
-
-	-// Toy collection stats
-	.stats.mb-3.text-center
-		div.stat-line {{getCollectedCount()}} / {{toys.length}} toys collected
-
-	-// Toy selection using set-selection pattern
+	.preview-section
+		portrait-box([pony]="previewPony" [toy]="selectedToy" size="large" noBorder="true")
+	.stats.mb-2.text-center
+		.stat-line {{getCollectedCount()}} / {{toys.length}} toys collected
+	.input-group.mb-2
+		input.form-control(#search type="search" placeholder="Search by name or number" aria-label="Search toys"
+			autocomplete="off" (input)="filter(search.value)")
+		.input-group-append
+			button.btn.btn-default(type="button" [disabled]="!search.value" (click)="search.value = ''; filter(''); search.focus()") Clear
 	.toys-container
-		.row.form-group
-			label.col-sm-12.text-center.col-form-label.text-muted Select a toy
-		.row.form-group
-			.col-sm-12
-				set-selection(
-					[set]="toySet"
-					[sets]="toySets"
-					[darken]="false"
-					(change)="onToySetChanged()"
-				)
-
+		.text-center(*ngIf="!results.length" role="status") No toys found
+		.toys-grid
+			button.btn.btn-sm(type="button" *ngFor="let toy of results" [disabled]="!isCollected(toy.id)"
+				[class.btn-primary]="selectedToy === toy.id" [class.btn-default]="selectedToy !== toy.id"
+				[attr.aria-pressed]="selectedToy === toy.id" (click)="selectedToy = toy.id")
+				sprite-box([sprite]="toy.icon" [palette]="toy.palette" [size]="42")
+				| {{toy.label}} {{'#' + toy.id}}
 .modal-footer
-	button.btn.btn-outline-secondary(type='button' (click)='closeModal()') Close
-	button.btn.btn-outline-primary(type='button' (click)='confirmSelection()') Confirm
-
+	button.btn.btn-outline-secondary(type="button" (click)="close.emit()") Close
+	button.btn.btn-outline-primary(type="button" [disabled]="!isCollected(selectedToy)" (click)="confirmSelection()") Confirm

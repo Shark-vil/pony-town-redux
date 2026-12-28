@@ -44,10 +44,18 @@ export class Shader {
 		let shaderDefines = defines.reduce((prev, cur) => prev + '#define ' + cur + '\n', '');
 
 		const vertexShader = createWebGLShader(gl, gl.VERTEX_SHADER, shaderDefines + vertexCode);
-		const fragmentShader = createWebGLShader(gl, gl.FRAGMENT_SHADER, shaderDefines + fragmentCode);
+		let fragmentShader: WebGLShader;
+		try {
+			fragmentShader = createWebGLShader(gl, gl.FRAGMENT_SHADER, shaderDefines + fragmentCode);
+		} catch (error) {
+			gl.deleteShader(vertexShader);
+			throw error;
+		}
 		const program = gl.createProgram();
 
 		if (!program) {
+			gl.deleteShader(vertexShader);
+			gl.deleteShader(fragmentShader);
 			throw new Error('Failed to create shader program');
 		}
 
@@ -66,6 +74,7 @@ export class Shader {
 		gl.deleteShader(fragmentShader);
 
 		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+			gl.deleteProgram(program);
 			throw new Error('Failed to link shader program');
 		}
 
@@ -79,6 +88,8 @@ export class Shader {
 			uniforms[info.name] = gl.getUniformLocation(program, info.name);
 
 			if (!uniforms[info.name]) {
+				gl.useProgram(null);
+				gl.deleteProgram(program);
 				throw new Error(`Failed to get uniform location (${info.name})`);
 			}
 
@@ -106,7 +117,9 @@ function createWebGLShader(gl: WebGLRenderingContext, type: number, source: stri
 	gl.compileShader(shader);
 
 	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-		throw new Error(gl.getShaderInfoLog(shader) || 'Shader error');
+		const message = gl.getShaderInfoLog(shader);
+		gl.deleteShader(shader);
+		throw new Error(message || 'Shader error');
 	}
 
 	return shader;

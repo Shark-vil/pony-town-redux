@@ -1,0 +1,18 @@
+action,quality,active,saved,modal,fallback,lights,sprites,masks,spans,WebGL_error,heapMiB,createProgram,deleteProgram,createTexture,deleteTexture,createFramebuffer,deleteFramebuffer,createRenderbuffer,deleteRenderbuffer,createShader,deleteShader
+Classic start,2,0,0,0,0,13,13,,,0,69,0,0,0,0,0,0,0,0,0,0
+cancel preview,2,1,0,1,0,13,13,13,83,0,86,3,0,0,0,0,0,0,0,6,6
+after cancel,2,0,0,0,0,13,13,,,0,66,3,3,0,0,0,0,0,0,6,6
+escape preview,2,1,0,1,0,13,13,13,83,0,74,6,3,0,0,0,0,0,0,12,12
+after escape,2,0,0,0,0,13,13,,,0,83,6,6,0,0,0,0,0,0,12,12
+ok preview,2,1,0,1,0,13,13,13,83,0,71,9,6,0,0,0,0,0,0,18,18
+after ok,2,1,1,0,0,13,13,13,83,0,88,9,6,0,0,0,0,0,0,18,18
+reset,2,0,1,1,0,13,13,,,0,80,9,9,0,0,0,0,0,0,18,18
+reset cancelled,2,1,1,0,0,13,13,13,83,0,68,12,9,0,0,0,0,0,0,24,24
+switch 0,2,0,0,0,0,13,13,,,0,78,12,12,0,0,0,0,0,0,24,24
+switch 1,2,1,1,0,0,13,13,13,83,0,69,15,12,0,0,0,0,0,0,30,30
+switch 2,2,0,0,0,0,13,13,,,0,89,15,15,0,0,0,0,0,0,30,30
+switch 3,2,1,1,0,0,13,13,13,83,0,80,18,15,0,0,0,0,0,0,36,36
+Medium,1,1,1,1,0,13,13,13,83,0,78,21,18,2,2,2,2,0,1,42,42
+Low,0,0,1,1,1,0,0,,,0,73,21,21,2,2,2,2,0,1,42,42
+High restored,2,1,1,0,0,13,13,13,83,0,66,24,21,4,4,4,4,1,1,48,48
+reloaded,2,1,1,0,0,13,13,13,83,0,86,,,,,,,,,,

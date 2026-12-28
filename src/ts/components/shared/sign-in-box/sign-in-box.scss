@@ -10,20 +10,26 @@
 	}
 }
 
+.password-warning {
+	background-color: rgba($alert-warning-bg, .18);
+	border-color: $alert-warning-bg;
+	color: var(--ui-text, #{$body-color});
+}
+
 .sign-in-heading {
-	color: lighten($text-muted, 10%);
+	color: var(--ui-muted, #{lighten($text-muted, 10%)});
 	margin-bottom: 20px;
-	border-bottom: solid 1px darken($text-muted, 20%);
+	border-bottom: solid 1px var(--ui-divider, #{darken($text-muted, 20%)});
 	text-transform: uppercase;
 	text-align: center;
 	line-height: 0;
 
 	> span {
-		background: $body-bg;
+		background: var(--ui-background, #{$body-bg});
 		padding: 0 15px;
 
 		> i {
-			color: darken($text-muted, 10%);
+			color: var(--ui-muted, #{darken($text-muted, 10%)});
 			margin: 0 5px;
 			text-transform: lowercase;
 		}

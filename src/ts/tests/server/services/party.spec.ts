@@ -2,7 +2,7 @@ import '../../lib';
 import { range } from 'lodash';
 import { expect } from 'chai';
 import { stub, assert, SinonStub, SinonFakeTimers, useFakeTimers, match } from 'sinon';
-import { PartyFlags, NotificationFlags } from '../../../common/interfaces';
+import { PartyPermission, PartyFlags, NotificationFlags } from '../../../common/interfaces';
 import { AccountFlags } from '../../../common/adminInterfaces';
 import { PARTY_LIMIT, HOUR } from '../../../common/constants';
 import { NotificationService } from '../../../server/services/notification';
@@ -244,7 +244,7 @@ describe('PartyService', () => {
 			expect(leader.party).not.empty;
 			expect(leader.party!.leader).equal(leader);
 			expect(leader.party!.clients).eql([leader]);
-			expect(leader.party!.pending).eql([{ client, notificationId: 1 }]);
+			expect(leader.party!.pending).eql([{ client, notificationId: 1, sender: leader.accountId }]);
 			expect(partyService.parties).contain(leader.party!);
 		});
 
@@ -806,6 +806,99 @@ describe('PartyService', () => {
 			partyService.leave(client);
 
 			assert.notCalled(remove);
+		});
+	});
+
+	describe('party options', () => {
+		it('limits delegation to held permissions and keeps leadership separate', () => {
+			const third = createClient(3, 'third', 'third');
+			const party = createParty(leader, [client, third]);
+			const change = (actor: IClient, target: IClient, value: number) => partyService.manage(actor, {
+				action: 'permissions', id: party.id, target: target.pony.id, previous: PartyPermission.Save, value,
+			});
+			change(leader, client, PartyPermission.Permissions | PartyPermission.Save);
+			change(client, client, PartyPermission.All);
+			change(client, third, PartyPermission.All);
+			expect(third.partyPermissions).undefined;
+			change(client, third, 0);
+			expect(third.partyPermissions).equal(0);
+			change(client, third, PartyPermission.Save);
+			expect(third.partyPermissions).equal(0);
+			expect(party.leader).equal(leader);
+			partyService.remove(leader, third);
+			expect(third.partyPermissions).undefined;
+		});
+
+		it('keeps permissions on reconnect but denies stale invitations after revocation', () => {
+			const party = createParty(leader, [client]);
+			const next = createClient(3, 'next', client.accountId);
+			client.partyPermissions = PartyPermission.Invite;
+			partyService.clientConnected(next);
+			expect(next.partyPermissions).equal(PartyPermission.Invite);
+			const guest = createClient(4, 'guest', 'guest');
+			partyService.invite(next, guest);
+			partyService.manage(leader, { action: 'permissions', id: party.id, target: 3, previous: PartyPermission.Invite, value: 0 });
+			addNotification.firstCall.args[1].accept();
+			expect(guest.party).undefined;
+			expect(party.pending).empty;
+		});
+
+		it('honors ignore and hide when calling members together', () => {
+			const party = createParty(leader, [client]);
+			leader.ignores.add(client.accountId);
+			partyService.manage(leader, { action: 'notify', id: party.id });
+			assert.notCalled(addNotification);
+			clock.tick(30000);
+			leader.ignores.clear();
+			partyService.manage(leader, { action: 'notify', id: party.id });
+			assert.calledOnce(addNotification);
+			client.hides.add(leader.accountId);
+			clock.tick(30000);
+			partyService.manage(leader, { action: 'notify', id: party.id });
+			assert.calledOnce(addNotification);
+		});
+
+		it('honors a pending leader invitation after a transfer and consumes reserved seats only once', () => {
+			const party = createParty(leader, [client]);
+			const guest = createClient(4, 'guest', 'guest');
+			partyService.invite(leader, guest);
+			partyService.promoteLeader(leader, client);
+			addNotification.firstCall.args[1].accept();
+			expect(guest.party).equal(party);
+			const another = createClient(5, 'another', 'another');
+			partyService.invite(client, another);
+			partyService.manage(client, { action: 'invite', id: party.id });
+			partyService.join(another, party.invite!.code);
+			addNotification.lastCall.args[1].accept();
+			expect(party.pending).empty;
+			expect(party.clients.filter(c => c === another)).length(1);
+		});
+
+		it('renames the party and rotates, expires and revokes invitation codes', () => {
+			const party = createParty(leader, [client]);
+			const id = party.id;
+			partyService.manage(client, { action: 'rename', id, name: 'Denied' });
+			expect(party.name).undefined;
+			partyService.manage(leader, { action: 'rename', id, name: ' Test lobby ' });
+			expect(party.name).equal('Test lobby');
+			const guest = createClient(4, 'guest', 'guest');
+			const code = () => {
+				partyService.manage(leader, { action: 'invite', id });
+				return party.invite!.code;
+			};
+			const first = code();
+			const second = code();
+			partyService.join(guest, first);
+			expect(guest.party).undefined;
+			clock.tick(HOUR);
+			partyService.join(guest, second);
+			expect(guest.party).undefined;
+			const third = code();
+			partyService.manage(leader, { action: 'revoke', id });
+			partyService.join(guest, third);
+			expect(guest.party).undefined;
+			partyService.join(guest, code());
+			expect(guest.party).equal(party);
 		});
 	});
 

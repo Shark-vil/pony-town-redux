@@ -6,12 +6,14 @@ import { findAuth, findCharacter, characterCount, createCharacter, removeCharact
 import { updateCharacterCount } from '../accountUtils';
 import { system } from '../logger';
 import { kickFromAllServersByCharacter } from '../api/admin';
-import { createIsSuspiciousName, createIsSuspiciousPony } from '../../common/security';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
-import { RemovedDocument } from '../internal';
+import { createIsSuspiciousName, createIsSuspiciousPony } from '../security';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
+import { RemovedDocument, findServer } from '../internal';
+import { getJoinServer } from '../api/game';
 import { logRemovedCharacter } from '../characterUtils';
 
-export default function (server: ServerConfig, settings: Settings, removedDocument: RemovedDocument) {
+export default function (server: ServerConfig, settings: Settings, removedDocument: RemovedDocument, version: string) {
 	const offline = createOffline(settings);
 	const validAccount = createValidAccount(server);
 	const app = Router();
@@ -27,8 +29,10 @@ export default function (server: ServerConfig, settings: Settings, removedDocume
 		kickFromAllServersByCharacter, removeCharacter, updateCharacterCount,
 		id => removedDocument('ponies', id), logRemovedCharacter);
 
-	app.post('/pony/save', offline, hash, validAccount, wrap(server, req =>
-		savePonyHandler(req.user as IAccount, req.body.pony, createFromRequest(server, req))));
+	app.post('/pony/save', offline, hash, validAccount, wrap(server, async req => {
+		if (req.body.play !== undefined) await getJoinServer(req.body.play, version, findServer);
+		return savePonyHandler(req.user as IAccount, req.body.pony, createFromRequest(server, req));
+	}));
 
 	app.post('/pony/remove', offline, hash, validAccount, wrap(server, req =>
 		removePonyHandler(req.body.id, (req.user as IAccount).id)));

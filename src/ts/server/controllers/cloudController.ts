@@ -2,13 +2,13 @@ import { tileWidth } from '../../common/constants';
 import { Entity } from '../../common/interfaces';
 import { entitiesIntersect } from '../../common/utils';
 import { cloud } from '../../common/entities';
-import * as sprites from '../../generated/sprites';
+import { cloudWidth } from '../../generated/gameplay';
 import { Controller, ServerMap, ServerEntity } from '../serverInterfaces';
 import { World } from '../world';
 import { updateEntityVelocity } from '../entityUtils';
 import { timingEnd, timingStart } from '../timing';
 
-const spriteWidth = sprites.cloud.shadow!.w / tileWidth;
+const spriteWidth = cloudWidth / tileWidth;
 const cloudVX = -0.5;
 
 export class CloudController implements Controller {

@@ -1,8 +1,6 @@
 import { Component } from '@angular/core';
-import {
-	GameServerState, SERVER_SETTINGS, LOGIN_SERVER_SETTINGS, ServerStats, RequestStats,
-	UserCountStats, Stats, StatsTable
-} from '../../../common/adminInterfaces';
+import { GameServerState, ServerStats, RequestStats, UserCountStats, Stats, StatsTable } from '../../../common/adminInterfaces';
+import { SERVER_SETTINGS, LOGIN_SERVER_SETTINGS } from '../adminSettings';
 import { hasRole } from '../../../common/accountUtils';
 import { AdminModel } from '../../services/adminModel';
 import { faCog, faSlidersH } from '../../../client/icons';

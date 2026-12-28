@@ -1,6 +1,6 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { PonyObject } from '../../../common/interfaces';
-import { getPonyTag } from '../../services/model';
+import { EditablePony, getPonyTag } from '../../services/model';
 
 @Component({
 	selector: 'imported-modal',
@@ -8,19 +8,19 @@ import { getPonyTag } from '../../services/model';
 	styleUrls: ['imported-modal.scss'],
 })
 export class ImportedModal {
-	@Input() ponies: PonyObject[] = [];
+	@Input() ponies: EditablePony[] = [];
 	@Input() account?: any;
 	@Output() close = new EventEmitter<void>();
 	@Output() keep = new EventEmitter<void>();
 	@Output() remove = new EventEmitter<void>();
-	
+
 	showAllPreviews = false;
 
 	get shouldShowPreviews(): boolean {
 		return this.ponies.length <= 3;
 	}
 
-	get displayPonies(): PonyObject[] {
+	get displayPonies(): EditablePony[] {
 		if (this.shouldShowPreviews || this.showAllPreviews) {
 			return this.ponies;
 		}

@@ -1,4 +1,4 @@
-import { Sprite, SpriteBatch as ISpriteBatch, Matrix2D } from '../common/interfaces';
+import { Sprite, SpriteBatch as ISpriteBatch, Matrix2D } from './interfaces';
 import { BaseSpriteBatch, getColorFloat } from './baseSpriteBatch';
 
 function vertex(
@@ -19,6 +19,7 @@ function vertex(
 
 export class SpriteBatch extends BaseSpriteBatch implements ISpriteBatch {
 	palette = false;
+	lightFilter?: ISpriteBatch['lightFilter'];
 	constructor(gl: WebGLRenderingContext, vertexCapacityMax: number, indexBuffer: WebGLBuffer) {
 		super(gl, vertexCapacityMax, indexBuffer, [
 			{ name: 'position', size: 3 },
@@ -30,6 +31,21 @@ export class SpriteBatch extends BaseSpriteBatch implements ISpriteBatch {
 		color: number, sx: number, sy: number, sw: number, sh: number,
 		dx: number, dy: number, dw: number, dh: number
 	) {
+		if (this.lightFilter && sx === -1 && sy === -1) {
+			// Held lights arrive in the animated head transform. Clip in world space.
+			const t = this.transform;
+			const x = dx + dw / 2, y = dy + dh / 2;
+			const cx = t[0] * x + t[2] * y + t[4], cy = t[1] * x + t[3] * y + t[5];
+			this.save();
+			const filter = this.lightFilter;
+			this.lightFilter = undefined;
+			t[0] = t[3] = 1;
+			t[1] = t[2] = t[4] = t[5] = 0;
+			filter(this, color, cx, cy, dw, dh);
+			this.lightFilter = filter;
+			this.restore();
+			return;
+		}
 		if (this.spritesCapacity <= this.spritesCount) {
 			this.flush();
 		}

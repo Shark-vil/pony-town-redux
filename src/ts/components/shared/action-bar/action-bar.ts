@@ -1,11 +1,12 @@
 import { Component, Input, ViewChild, ElementRef } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
-import { ButtonAction, Action } from '../../../common/interfaces';
+import { Action } from '../../../common/interfaces';
+import { ButtonAction } from '../../../client/interfaces';
 import { PonyTownGame } from '../../../client/game';
 import { isMobile } from '../../../client/data';
 import { useAction, serializeActions } from '../../../client/buttonActions';
 import { SettingsService } from '../../services/settingsService';
-import { ACTIONS_LIMIT } from '../../../common/constants';
+import { ACTIONS_LIMIT } from '../../../client/constants';
 import { last } from '../../../common/utils';
 import { faCog } from '../../../client/icons';
 

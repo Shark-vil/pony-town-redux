@@ -4,7 +4,6 @@ import { PonyObject, Action } from '../../../common/interfaces';
 import { Dropdown } from '../directives/dropdown';
 import { faClock, faExchangeAlt } from '../../../client/icons';
 import { Model } from '../../services/model';
-// import { SWAP_TIMEOUT, SECOND } from '../../../common/constants';
 
 @Component({
 	selector: 'swap-box',
@@ -28,10 +27,5 @@ export class SwapBox {
 			pony.lastUsed = (new Date()).toISOString();
 			this.model.sortPonies();
 		});
-
-		// if (!this.timeout) {
-		// 	this.timeout = true;
-		// 	setTimeout(() => this.timeout = false, SWAP_TIMEOUT + SECOND);
-		// }
 	}
 }

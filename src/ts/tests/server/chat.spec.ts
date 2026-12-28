@@ -64,6 +64,15 @@ describe('chat', () => {
 			assert.notCalled(log);
 		});
 
+		it('accepts only the dismiss marker for dismiss chat', () => {
+			say(client, 'this is not a whisper', ChatType.Dismiss, undefined, {});
+			expect(client.saysQueue).empty;
+			assert.notCalled(log);
+
+			say(client, '.', ChatType.Dismiss, undefined, {});
+			expect(client.saysQueue).eql([[client.pony.id, '.', MessageType.Dismiss]]);
+		});
+
 		it('sends back error message if whispering to missing client', () => {
 			say(client, 'hey no one', ChatType.Whisper, undefined, {});
 

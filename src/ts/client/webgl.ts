@@ -1,6 +1,7 @@
 import { mergeShader, spriteShader, paletteLayersShader, lightShader } from '../generated/shaders';
 import { FrameBuffer, disposeFrameBuffer, createFrameBuffer } from '../graphics/webgl/frameBuffer';
-import { CommonPalettes, PaletteManager, Camera } from '../common/interfaces';
+import { Camera } from '../common/interfaces';
+import { CommonPalettes, PaletteManager } from '../graphics/interfaces';
 import { Shader, ShaderProgramData, disposeShaderProgramData } from '../graphics/webgl/shader';
 import { PaletteSpriteBatch } from '../graphics/paletteSpriteBatch';
 import { getWebGLContext, unbindAllTexturesAndBuffers } from '../graphics/webgl/webglUtils';
@@ -8,18 +9,20 @@ import { createCommonPalettes } from '../graphics/graphicsUtils';
 import { createTexturesForSpriteSheets, disposeTexturesForSpriteSheets } from '../graphics/spriteSheetUtils';
 import * as sprites from '../generated/sprites';
 import { SpriteBatch } from '../graphics/spriteBatch';
-import { BATCH_VERTEX_CAPACITY_MAX } from '../common/constants';
+import { BATCH_VERTEX_CAPACITY_MAX } from './constants';
 
 export interface WebGL {
 	gl: WebGLRenderingContext;
 	frameBuffer?: FrameBuffer;
 	frameBuffer2?: FrameBuffer;
-	mergeShader: ShaderProgramData;
+	mergeShader?: ShaderProgramData;
 	paletteShader: ShaderProgramData;
 	paletteShaderWithDepth: ShaderProgramData;
 	spriteShader: ShaderProgramData;
 	spriteShaderWithColor: ShaderProgramData;
-	lightShader: ShaderProgramData;
+	lightShader?: ShaderProgramData;
+	enhanced?: { light: ShaderProgramData; merge: ShaderProgramData; palette: ShaderProgramData; depth: boolean };
+	failedEnhanced?: boolean;
 	spriteBatch: SpriteBatch;
 	paletteBatch: PaletteSpriteBatch;
 	palettes: CommonPalettes;
@@ -70,6 +73,9 @@ export function initWebGLResources(gl: WebGLRenderingContext, paletteManager: Pa
 		createFrameBuffer(gl, frameBuffer2, camera.w, camera.h, false, frameBuffer.depthStencilRenderbuffer);
 	} catch (e) {
 		DEVELOPMENT && console.warn(e);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		disposeFrameBuffer(gl, frameBuffer2);
+		disposeFrameBuffer(gl, frameBuffer);
 		failedFBO = true;
 		failedDepthBuffer = true;
 	}
@@ -108,12 +114,25 @@ export function initWebGLResources(gl: WebGLRenderingContext, paletteManager: Pa
 		renderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
 	}
 
-	const mergeShader = mergeShaderRaw.compile(gl, []);
+	let mergeShader: ShaderProgramData | undefined;
+	let lightShader: ShaderProgramData | undefined;
+	if (!failedFBO) {
+		try {
+			mergeShader = mergeShaderRaw.compile(gl, []);
+			lightShader = lightShaderRaw.compile(gl, []);
+		} catch (error) {
+			DEVELOPMENT && console.warn(error);
+			if (mergeShader) disposeShaderProgramData(gl, mergeShader);
+			mergeShader = undefined;
+			disposeFrameBuffer(gl, frameBuffer2);
+			disposeFrameBuffer(gl, frameBuffer);
+			failedFBO = failedDepthBuffer = true;
+		}
+	}
 	const paletteShader = paletteShaderRaw.compile(gl, []);
 	const paletteShaderWithDepth = paletteShaderRaw.compile(gl, ['DEPTH_BUFFERED']);
 	const spriteShader = spriteShaderRaw.compile(gl, []);
 	const spriteShaderWithColor = spriteShaderRaw.compile(gl, ['USE_COLOR']);
-	const lightShader = lightShaderRaw.compile(gl, []);
 
 	return {
 		gl, mergeShader: mergeShader, paletteShader: paletteShader, paletteShaderWithDepth: paletteShaderWithDepth,
@@ -122,17 +141,46 @@ export function initWebGLResources(gl: WebGLRenderingContext, paletteManager: Pa
 	};
 }
 
+// Compile on demand. A rejected variant leaves both Classic shaders usable.
+export function setEnhanced(webgl: WebGL, enabled: boolean, depth: boolean) {
+	const { gl, enhanced } = webgl;
+	if (enhanced && (!enabled || depth !== enhanced.depth)) {
+		disposeShaderProgramData(gl, enhanced.palette);
+		disposeShaderProgramData(gl, enhanced.merge);
+		disposeShaderProgramData(gl, enhanced.light);
+		webgl.enhanced = undefined;
+	}
+	if (enabled && !webgl.enhanced && !webgl.failedEnhanced) {
+		let light: ShaderProgramData | undefined, merge: ShaderProgramData | undefined;
+		try {
+			light = new Shader(lightShaderSource).compile(gl, ['ENHANCED']);
+			merge = new Shader(mergeShaderSource).compile(gl, ['ENHANCED']);
+			const palette = new Shader(paletteShaderSource).compile(gl, depth ? ['ENHANCED', 'DEPTH_BUFFERED'] : ['ENHANCED']);
+			webgl.enhanced = { light, merge, palette, depth };
+		} catch (error) {
+			if (merge) disposeShaderProgramData(gl, merge);
+			if (light) disposeShaderProgramData(gl, light);
+			webgl.failedEnhanced = true;
+			DEVELOPMENT && console.warn(error);
+		}
+	}
+	return webgl.enhanced;
+}
+
 export function disposeWebGL(webgl: WebGL) {
 	const { gl } = webgl;
 
 	unbindAllTexturesAndBuffers(gl);
+	setEnhanced(webgl, false, false);
 	disposeTexturesForSpriteSheets(gl, sprites.spriteSheets);
+	disposeFrameBuffer(gl, webgl.frameBuffer2);
+	if (webgl.mergeShader) disposeShaderProgramData(gl, webgl.mergeShader);
 	disposeFrameBuffer(gl, webgl.frameBuffer);
 	disposeShaderProgramData(gl, webgl.paletteShader);
 	disposeShaderProgramData(gl, webgl.paletteShaderWithDepth);
 	disposeShaderProgramData(gl, webgl.spriteShader);
 	disposeShaderProgramData(gl, webgl.spriteShaderWithColor);
-	disposeShaderProgramData(gl, webgl.lightShader);
+	if (webgl.lightShader) disposeShaderProgramData(gl, webgl.lightShader);
 	webgl.spriteBatch.dispose();
 	webgl.paletteBatch.dispose();
 	gl.deleteBuffer(webgl.indexBuffer);

@@ -88,6 +88,12 @@ footer {
 	left: 10px;
 }
 
+@media (max-width: 610px) {
+	#pony-box { top: 50px; }
+	#pony-box ~ #party-list { top: 145px; --party-menu-offset: 190px; }
+	#pony-box ~ #chat-log { --chat-headroom: 240px; --chat-min-height: 80px; }
+}
+
 .pony-box-floating {
 	position: fixed;
 	z-index: 3;
@@ -115,12 +121,65 @@ $chat-pad: 5px;
 	height: 0;
 }
 
+.world-zoom {
+	position: fixed;
+	z-index: 1;
+	right: 0;
+	top: calc(50% - 41px);
+
+	// Clear the compact map and its toolbar. On short screens sit beside them.
+	&.with-map {
+		top: max(318px, calc(50% - 41px));
+
+		@media (max-height: 470px) {
+			top: calc(50% - 41px);
+			right: min(240px, calc(100vw - 41px));
+		}
+	}
+
+	button {
+		display: block;
+		position: relative;
+		width: 41px;
+		height: 41px;
+		border: 0;
+		padding: 0;
+		background: transparent;
+		touch-action: manipulation;
+		cursor: pointer;
+
+		&::before {
+			content: '';
+			position: absolute;
+			inset: 6px;
+			border-radius: 4px;
+			background: #dfa182 linear-gradient(black, black) center / 19px 3px no-repeat;
+			box-shadow: 0 0 4px rgba(0, 0, 0, .75);
+		}
+
+		&.zoom-in::after {
+			content: '';
+			position: absolute;
+			inset: 11px 19px;
+			background: black;
+		}
+
+		&:enabled:hover::before { background-color: #f5b694; }
+		&:enabled:active { transform: translateY(1px); }
+		&:focus-visible::before { outline: 2px solid white; }
+		&:disabled { opacity: .55; cursor: default; }
+	}
+}
+
+#minimap,
 #build-box {
 	position: fixed;
-	left: $chat-pad;
-	bottom: $chat-pad + 122px;
-	right: $chat-pad;
-	height: 0;
+	top: 5px;
+	right: 127px;
+}
+
+#build-box {
+	z-index: 3;
 }
 
 #action-bar {
@@ -147,6 +206,10 @@ $chat-pad: 5px;
 	top: 5px;
 	right: 5px;
 	z-index: 2;
+
+	&.local-tools {
+		z-index: 4;
+	}
 }
 
 #friends-box {
@@ -163,10 +226,31 @@ $chat-pad: 5px;
 	z-index: 2;
 }
 
+// Manage maps occupies the slot immediately left of the hammer.
+#build-box ~ #player-status { right: 209px; }
+#build-box ~ #notifications {
+	right: 250px;
+	--bell-menu-right: -244px;
+}
+
+#player-status {
+	position: fixed;
+	top: 5px;
+	right: 168px;
+	z-index: 5;
+
+	.dropdown-menu {
+		right: -150px;
+		max-height: calc(100vh - 55px);
+		overflow-y: auto;
+	}
+}
+
 #notifications {
 	position: fixed;
-	top: 45px;
-	right: 5px;
+	top: 5px;
+	right: 209px;
+	z-index: 5;
 }
 
 #stats {
@@ -248,6 +332,7 @@ $chat-pad: 5px;
 .app-game.ui-disabled #build-box,
 .app-game.ui-disabled #chat-log,
 .app-game.ui-disabled #action-bar,
+.app-game.ui-disabled #notifications,
 .app-game.ui-disabled #friends-box {
 	display: none !important;
 }

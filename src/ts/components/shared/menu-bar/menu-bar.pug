@@ -43,12 +43,12 @@ nav.navbar.navbar-expand.justify-content-end(role="navigation")
 		.text-muted(*ngIf="loading" style="font-size: 20px; padding: 10px 20px;")
 			fa-icon([icon]="spinnerIcon" [fixedWidth]="true" [spin]="true")
 
-		form.navbar-form.ml-2(*ngIf="!loading && !account")
-			.button-group.dropdown(dropdown)
-				button.btn.btn-default.dropdown-toggle(dropdownToggle [disabled]="!!loadingError")
+		.navbar-form.ml-2(*ngIf="!loading && !account")
+			.button-group.dropdown(#signInDropdown="ag-dropdown" dropdown)
+				button.btn.btn-default.dropdown-toggle(type="button" dropdownToggle [disabled]="!!loadingError")
 					| Sign in
 				.dropdown-menu.dropdown-menu-right(*dropdownMenu)
-				a.dropdown-item(*ngIf="passwordAuth" routerLink="/" fragment="password-login" (click)="dropdown.close()") Nickname and password
+					a.dropdown-item(*ngIf="passwordAuth" routerLink="/" fragment="password-login" (click)="signInDropdown.close()") Nickname and password
 					.dropdown-header(*ngIf="signUpProviders.length")
 						| Sign in or sign up
 					button.dropdown-item(
@@ -61,3 +61,5 @@ nav.navbar.navbar-expand.justify-content-end(role="navigation")
 						*ngFor="let p of signInProviders" (click)="signInTo(p)" title="Sign in using {{p.name}}")
 						fa-icon.mr-1([icon]="icon(p.id)" [fixedWidth]="true")
 						| {{p.name}}
+	.navbar-tools(*ngIf="logo")
+		ng-content(select="theme-switch")

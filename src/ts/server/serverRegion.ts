@@ -3,9 +3,8 @@ import { ServerEntity, ServerRegion, EntityUpdateBase, ServerMap } from './serve
 import { TileType, EntityFlags, UpdateFlags, canWalk } from '../common/interfaces';
 import { compressTiles } from '../common/compress';
 import { rect, withBorder, withPadding } from '../common/rect';
-import {
-	REGION_BORDER, tileHeight, tileWidth, REGION_SIZE, TILES_RESTORE_MIN_SEC, TILES_RESTORE_MAX_SEC
-} from '../common/constants';
+import { tileHeight, tileWidth, REGION_SIZE } from '../common/constants';
+import { REGION_BORDER, TILES_RESTORE_MIN_SEC, TILES_RESTORE_MAX_SEC } from './constants';
 import { rectToScreen } from '../common/positionUtils';
 import { removeItem, hasFlag } from '../common/utils';
 import { canCollideWith } from '../common/collision';

@@ -1,41 +1,13 @@
-import { console, dailyfile } from 'tracer';
-import chalk from 'chalk';
+import { dailyfile } from 'tracer';
 import { ChatType, isPublicChat } from '../common/interfaces';
 import { IClient } from './serverInterfaces';
 import { getChatPrefix } from './commands';
 import { isMutedOrShadowed } from './playerUtils';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { pathTo } from './paths';
 import { ID } from './db';
 
-const { reset, gray, magenta, cyan, green, yellow, red } = chalk;
-
-function format(color: (text: string) => string) {
-	//'[{{timestamp}}] [{{title}}] {{message}} ({{file}}:{{line}})',
-	return [
-		reset('['),
-		gray('{{timestamp}}'),
-		reset('] ['),
-		color('{{title}}'),
-		reset('] {{message}} '),
-		gray('({{file}}:{{line}})'),
-	].join('');
-}
-
-export const logger = console({
-	level: 0,
-	dateformat: 'mmm dd HH:MM:ss',
-	format: [
-		format(reset),
-		{
-			trace: format(cyan),
-			debug: format(magenta),
-			info: format(green),
-			warn: format(yellow),
-			error: format(red),
-		}
-	],
-} as any);
+export { logger } from './consoleLogger';
 
 const daily = dailyfile({
 	root: pathTo('logs'),

@@ -1,32 +1,38 @@
 import { NgZone, Injectable } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { merge, remove, repeat, noop } from 'lodash';
 import { SocketService, createClientSocket } from 'ag-sockets/dist/browser';
 import { fromNow } from '../../common/utils';
 import { DAY, MINUTE } from '../../common/constants';
-import { AccountData, AccountCounters } from '../../common/interfaces';
+import { AccountData, AccountCounters, PonyInfo } from '../../common/interfaces';
 import {
-	Account, Auth, Character, Origin, OriginInfo, Event, AdminState, UpdateOrigin, AccountFlags, IAdminServerActions,
-	FindPonyQuery, AuthUpdate, ItemCounts, SupporterFlags, GameServerSettings, Settings,
-	AccountState, MergeAccountData, FindAccountQuery, ClearOrignsOptions, OriginInfoBase, PonyIdDateName, Stats, BaseValues,
+	Account, Auth, Character, Origin, OriginInfo, Event, AdminState, UpdateOrigin, AccountFlags, FindPonyQuery, AuthUpdate,
+	ItemCounts, SupporterFlags, GameServerSettings, Settings, AccountState, MergeAccountData, FindAccountQuery,
+	ClearOrignsOptions, OriginInfoBase, PonyIdDateName, Stats, BaseValues
 } from '../../common/adminInterfaces';
+import { AdminServer } from '../../common/serverContracts';
 import { ClientAdminActions } from '../../client/clientAdminActions';
 import { LiveCollection } from './liveCollection';
-import { socketOptions, token } from '../../client/data';
+import { socketOptions, token, SOCKET_CONNECT_TIMEOUT } from '../../client/data';
 import { getUrl } from '../../client/rev';
-import {
-	formatChat, formatEventDesc, getId, banMessage, parsePonies
-} from '../../common/adminUtils';
+import { banMessage } from '../../common/adminUtils';
+import { formatChat, formatEventDesc, parsePonies } from '../../client/adminFormatting';
 import { StorageService } from './storageService';
 import { decompressPonyString } from '../../common/compressPony';
 import { ModelSubscriber } from './modelSubscriber';
+
+export interface AdminEvent extends Event {
+	descHTML?: SafeHtml;
+}
+
+export interface AdminCharacter extends Character {
+	ponyInfo?: PonyInfo;
+}
 
 interface FindPoniesResult {
 	items: string[];
 	totalCount: number;
 }
-
-const notification = window.Notification;
 
 function shouldNotify(e: Event) {
 	return !/^(Spam|Suspicious message|Invalid account|Invite limit reached|Timed out for (swearing|spamming))$/i
@@ -43,6 +49,8 @@ export class AdminModel {
 		origins: 0,
 	};
 	initialized = false;
+	versionError = false;
+	connectionFailed = false;
 	state: AdminState = {
 		status: {
 			diskSpace: '',
@@ -69,11 +77,11 @@ export class AdminModel {
 	accounts: ModelSubscriber<Account>;
 	origins: ModelSubscriber<Origin>;
 	auths: ModelSubscriber<Auth>;
-	ponies: ModelSubscriber<Character>;
+	ponies: ModelSubscriber<AdminCharacter>;
 	accountAuths: ModelSubscriber<string[]>;
 	accountPonies: ModelSubscriber<PonyIdDateName[]>;
 	accountOrigins: ModelSubscriber<OriginInfoBase[]>;
-	private liveEvents: LiveCollection<Event>;
+	private liveEvents: LiveCollection<AdminEvent>;
 	private handleError = (error: Error) => {
 		console.error(error);
 		this.error = error.message;
@@ -82,7 +90,11 @@ export class AdminModel {
 	private checkError = <T>(promise: Promise<T>) => promise.catch(this.handleError) as Promise<T | undefined>;
 	private running = true;
 	private initializedLive = false;
-	private socket: SocketService<ClientAdminActions, IAdminServerActions>;
+	private connectionTimeout?: ReturnType<typeof setTimeout>;
+	private liveTimeout?: ReturnType<typeof setTimeout>;
+	private duplicatesInterval?: ReturnType<typeof setInterval>;
+	private countsInterval?: ReturnType<typeof setInterval>;
+	private socket: SocketService<ClientAdminActions, AdminServer>;
 	private resolveAccount!: (account: AccountData) => void;
 	private initAccountPromise() {
 		this.accountPromise = new Promise(resolve => {
@@ -91,15 +103,10 @@ export class AdminModel {
 	}
 	constructor(private sanitizer: DomSanitizer, private storage: StorageService, zone: NgZone) {
 		this.initAccountPromise();
-		this.socket = createClientSocket<ClientAdminActions, IAdminServerActions>(
+		this.socket = createClientSocket<ClientAdminActions, AdminServer>(
 			{ ...socketOptions() }, token, undefined, zone.run.bind(zone));
 
 		(window as any).model = this;
-
-		if (this.socket) {
-			this.socket.client = new ClientAdminActions(this);
-			this.socket.connect();
-		}
 
 		this.accounts = new ModelSubscriber<Account>('accounts', this.socket, {
 			fix: account => {
@@ -120,7 +127,7 @@ export class AdminModel {
 			},
 		});
 
-		this.ponies = new ModelSubscriber<Character>('ponies', this.socket, {
+		this.ponies = new ModelSubscriber<AdminCharacter>('ponies', this.socket, {
 			fix: character => {
 				character.createdAt = new Date(character.createdAt!);
 				character.updatedAt = new Date(character.updatedAt!);
@@ -134,7 +141,7 @@ export class AdminModel {
 		this.accountPonies = new ModelSubscriber<PonyIdDateName[]>('accountPonies', this.socket, {}, []);
 		this.accountOrigins = new ModelSubscriber<OriginInfoBase[]>('accountOrigins', this.socket, {}, []);
 
-		this.liveEvents = new LiveCollection<Event>('events', 1000, getId, {
+		this.liveEvents = new LiveCollection<AdminEvent>('events', 1000, e => e._id, {
 			decode: decodeEvent,
 			onUpdated: (added, all) => {
 				if (all.length) {
@@ -156,9 +163,9 @@ export class AdminModel {
 			onDelete: () => this.updateTitle(),
 		}, this.socket);
 
-		if (!this.socket) {
-			this.initialize(true);
-		}
+		this.socket.client = new ClientAdminActions(this);
+		this.waitForConnection();
+		this.socket.connect();
 	}
 	get server() {
 		return this.socket.server;
@@ -175,31 +182,48 @@ export class AdminModel {
 	get loaded() {
 		return this.liveEvents.finished;
 	}
-	initialize(live: boolean) {
+	private initialize() {
 		if (this.initializedLive)
 			return;
 
-		notification.requestPermission();
+		if (window.Notification) window.Notification.requestPermission();
 
 		this.initializedLive = true;
 		this.server.getSignedAccount()
 			.then(account => {
+				if (!this.running) return;
 				this.account = account;
 				this.updateState();
 				this.resolveAccount(account);
 
-				if (live) {
-					setTimeout(() => this.liveEvents.live(), 100);
-					setInterval(() => this.checkDuplicateEntries(), 60 * MINUTE);
-					setInterval(() => {
-						if (this.connected) {
-							this.getCounts().then(counts => this.counts = counts || this.counts);
-						}
-					}, 5 * 1000);
-				}
+				this.liveTimeout = setTimeout(() => this.liveEvents.live(), 100);
+				this.duplicatesInterval = setInterval(() => this.checkDuplicateEntries(), 60 * MINUTE);
+				this.countsInterval = setInterval(() => {
+					if (this.connected) {
+						this.getCounts().then(counts => this.counts = counts || this.counts);
+					}
+				}, 5 * 1000);
+			}, error => {
+				this.initializedLive = false;
+				if (this.connected) this.handleError(error);
 			});
 	}
+	private waitForConnection() {
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		this.connectionTimeout = setTimeout(() => {
+			this.connectionFailed = true;
+			this.stop();
+		}, SOCKET_CONNECT_TIMEOUT);
+	}
+	disconnectedFromSocket() {
+		if (!this.running) return;
+		this.waitForConnection();
+		this.updateTitle();
+	}
 	connectedToSocket() {
+		if (!this.running) return;
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		this.initialize();
 		this.accounts.connected();
 		this.origins.connected();
 		this.auths.connected();
@@ -215,8 +239,15 @@ export class AdminModel {
 			.catch(noop);
 	}
 	stop() {
+		if (!this.running) return;
 		this.running = false;
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		if (this.liveTimeout) clearTimeout(this.liveTimeout);
+		clearTimeout(this.updateStateTimeout);
+		if (this.duplicatesInterval) clearInterval(this.duplicatesInterval);
+		if (this.countsInterval) clearInterval(this.countsInterval);
 		this.liveEvents.stop();
+		this.socket.disconnect();
 	}
 	toggleNotifications() {
 		this.storage.setItem('admin-notifications', this.notifications ? 'false' : 'true');
@@ -257,7 +288,7 @@ export class AdminModel {
 	getPoniesForAccount(accountId: string) {
 		return this.checkError(this.server.getPoniesForAccount(accountId));
 	}
-	getPonyInfo(pony: Character) {
+	getPonyInfo(pony: AdminCharacter) {
 		return this.server.getPonyInfo(pony._id)
 			.then(data => {
 				if (data) {
@@ -552,7 +583,7 @@ export class AdminModel {
 		this.requestState()
 			.catch((e: Error) => console.error(e.stack))
 			.then(() => {
-				this.updateStateTimeout = setTimeout(() => this.updateState(), 1000);
+				if (this.running) this.updateStateTimeout = setTimeout(() => this.updateState(), 1000);
 			});
 	}
 	private callUpdated(list: string, added: boolean) {
@@ -565,11 +596,11 @@ export class AdminModel {
 		const count = this.events.reduce((sum, e) => sum + (e.deleted ? 0 : 1), 0);
 		const inred = this.events.reduce((sum, e) => sum + ((!e.deleted && e.count > 9) ? 1 : 0), 0);
 		const flag = this.isLowDiskSpace || this.isLowMemory || this.isOldCertificate || this.isOldPatreon;
-		document.title = `${ponies} | ${count}${repeat('!', inred)}${flag ? ' 🚩' : ''}${!this.connected ? ' ⚠' : ''} | The Server`; 
+		document.title = `${ponies} | ${count}${repeat('!', inred)}${flag ? ' 🚩' : ''}${!this.connected ? ' ⚠' : ''} | The Server`;
 	}
 	private notify(title: string, body: string) {
-		if (this.notifications && notification.permission === 'granted') {
-			const n = new notification(title, {
+		if (this.notifications && window.Notification && window.Notification.permission === 'granted') {
+			const n = new window.Notification(title, {
 				body: body || '',
 				icon: getUrl('images/logo-120.png'),
 			});

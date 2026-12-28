@@ -4,7 +4,7 @@
 
 ## Current behavior
 
-Invitations target a specific client and create a pending notification. There is no code lookup, management menu or `/joinparty` handler.
+[Party options](../../src/ts/components/shared/party-list/party-list.pug) lets the leader and delegated members create, replace and revoke a one-hour code. [Friends settings](../../src/ts/components/shared/friends-box/friends-box.pug) and [`/joinparty`](../../src/ts/server/commands.ts) use [PartyService.join](../../src/ts/server/services/party.ts). Check the full flow with [one-person parties](P01-solo-party.md) once available.
 
 [party.ts#L125](../../src/ts/server/services/party.ts#L125) · [party.ts#L269](../../src/ts/server/services/party.ts#L269) · [commands.ts#L174](../../src/ts/server/commands.ts#L174)
 

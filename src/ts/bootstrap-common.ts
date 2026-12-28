@@ -12,6 +12,9 @@ if (document.body.getAttribute('data-debug') !== 'true' || localStorage.producti
 	enableProdMode();
 }
 
+// Webpack supplies the hot module API in development.
+declare const module: { hot?: { accept(): void; }; };
+
 if (typeof module !== 'undefined' && module.hot) {
 	module.hot.accept();
 }

@@ -1,92 +1,82 @@
 h1(focusTitle) About
 
-
 .row.text-large
 	.col-lg-7
-		p.lead A Pony Town custom server
+		section.mb-4
+			h2 The Server
+			p.lead A Pony Town custom server
+			p This is a personal project focused on improving the visuals and making the game more comfortable for players.
+			p.
+				The project is a fork of #[a(href="https://github.com/kurobaaka/pony-town-next-gen") Pony Town Next Gen],
+				which is based on Pony Town 0.55.2 from 2019. The developers of Pony Town are not responsible for this custom server.
+			p(*ngIf="version")
+				strong Game Version
+				|  {{ version }}
 
-		section
-			h4 The Server
-			.text-center.text-muted Project description:
-			p This is a personal project focused on improving the visual side of the game and making it more comfortable for players. The server is based on an older Pony Town build (version 0.55.2 from 2019), enhanced with useful additions that make gameplay more convenient.
-			hr
-
-		p This game is a derivative work based on  #[a(href="https://pony.town") Pony Town]. The developers of Pony Town are not responsible for it in any way.
-
-		h2.text-center#socials Contacts and Community
-		section
-			h4.mb-2#telegram Telegram
-			p Our #[b Telegram channel] is the main place for #[i short updates], spoilers, concepts, and internal development news. Telegram is also where we communicate directly with players.
-			telegram-button.mb-3
-			hr
-		section
-			h4.mb-2#PT Original Pony Town Server
-			p This project is based on the original #[b Pony Town] build. We recommend checking out the official server as well, since it is the foundation of our world.
-			p If you are interested in the classic experience, be sure to visit the official Pony Town server.
-			visit-pt-button.mb-3
-			hr
-
-		h2 Contact
-		p For all inquiries please send an email to #[b {{contactEmail}}]
-			span(*ngIf="contactDiscord")
-				|  or message #[b {{contactDiscord}}] on Discord
-			| .
-
-		h2 Technology
-
-		p.
-			The entire game is written in #[a(href="http://www.typescriptlang.org/") TypeScript],
-			a typed superset of JavaScript that compiles to plain JavaScript.
-			Server side code is running on #[a(href="https://nodejs.org/en/") Node.js]
-			server with WebSockets for communication.
-			User interface is built using #[a(href="https://angular.io/") Angular]
-			framework and the game itself is using WebGL for rendering graphics.
-		p.
-		strong Game Version:
-			| {{ shortVersion || version }}
-		div(*ngIf="credits.length")
+		section.mb-4
 			h2 The Team
+			.team-member.d-flex.align-items-center
+				img.team-avatar.rounded-circle(
+					src="https://avatars.githubusercontent.com/u/13109606?v=4"
+					alt=""
+					width="63"
+					height="63")
+				div
+					b Shark-vil
+					.text-muted Programmer
+					a(href="https://github.com/Shark-vil") GitHub
 
-			.mb-4
-				.row.team-members
-					.col-md-6(*ngFor="let c of credits")
-						.team-member
-							.team-avatar.float-left(
-								[style.background-image]="c.background"
-								[style.background-position]="c.position"
-								style="background-size: 328px 246px")
-							b.text-truncate.sno {{c.name}}
-							.text-muted {{c.title}}
+		section.mb-4
+			h2#socials Contacts and Community
+			p For all inquiries please send an email to #[b {{contactEmail}}]
+				span(*ngIf="contactDiscord")
+					|  or message #[b {{contactDiscord}}] on Discord
+				| .
+			section(*ngIf="telegramLink")
+				h3#telegram Telegram
+				p Follow our Telegram channel for short updates, previews, and development news, or use it to get in touch.
+				telegram-button.mb-3
+			h3#PT Original Pony Town Server
+			visit-pt-button
+
+		section.mb-4
+			h2 Credits
+			h3 Pony Town Next Gen Developers
+			.row.team-members
+				.col-md-6(*ngFor="let c of baseRepositoryCredits")
+					.team-member
+						.team-avatar.sprite-avatar.float-left(
+							[style.background-image]="c.background"
+							[style.background-position]="c.position"
+							style="background-size: 328px 246px")
+						b.text-truncate.sno {{c.name}}
+						.text-muted {{c.title}}
+
+			h3.mt-3 Contributors
+			div(*ngFor="let g of contributors")
+				h4 {{g.group}}
+				ul
+					li(*ngFor="let c of g.contributors")
+						strong {{c.name}}
+						span(*ngIf="c.links")
+							= ' · '
 							site-links([links]="c.links")
 
-				//- small.text-muted
-					em avatars by #[a.text-muted(href="link") Name]
-
-		h2 Contributors
-
-		div(*ngFor="let g of contributors")
-			h3 {{g.group}}
-			p(*ngFor="let c of g.contributors")
-				strong {{c.name}}
-				span(*ngIf="c.links")
-					|  - 
-					site-links([links]="c.links")
+		section.mb-4
+			h2 Technology
+			p.
+				The game is written in #[a(href="https://www.typescriptlang.org/") TypeScript].
+				The server runs on #[a(href="https://nodejs.org/en/") Node.js] and communicates over WebSockets.
+				The interface uses #[a(href="https://angular.io/") Angular], and the game uses WebGL for rendering.
 
 	.col-lg-5
-
-		h2 Changelog
-		-// About section with update PNG
-		.update-about
-			.image-box(style="background: url('/assets/images/update_previews/season1.png') 0% 0% / cover;")
-			.about-text
-				p Welcome to a new update!
-
+		h2#changelog Changelog
 		changelog-view(*ngIf="changelogResponse" [rawEntries]="changelogResponse.public")
 
-		hr
-
-		h2 Dev Changelog
-		changelog-view(*ngIf="changelogResponse" [rawEntries]="changelogResponse.dev")
+		ng-container(*ngIf="changelogResponse?.dev.length")
+			hr
+			h2 Dev Changelog
+			changelog-view([rawEntries]="changelogResponse.dev")
 
 .text-center.text-muted
 	.tinyface

@@ -1,15 +1,21 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub, assert } from 'sinon';
-import { createTexturesForSpriteSheets } from '../../graphics/spriteSheetUtils';
+import { createTexturesForSpriteSheets, SpriteSheet } from '../../graphics/spriteSheetUtils';
+import { createPalettes } from '../../generated/sprites';
 import { createCanvas } from '../../client/canvasUtils';
-import { SpriteSheet } from '../../common/interfaces';
 
 function createImageData() {
 	return createCanvas(10, 10).getContext('2d')!.getImageData(0, 0, 10, 10);
 }
 
 describe('spriteSheetUtils', () => {
+	it('keeps transparent, RGB and RGBA entries in the order given by the generated palette', () => {
+		const [first, second] = createPalettes('0 8fa804 20304050', [[0, 1, 2], [2, 1, 0]]);
+		expect(Array.from(first)).deep.equal([0, 0x8fa804ff, 0x20304050]);
+		expect(Array.from(second)).deep.equal([0x20304050, 0x8fa804ff, 0]);
+	});
+
 	describe('createTexturesForSpriteSheets()', () => {
 		it('creates texture from image', () => {
 			const gl = {} as any;

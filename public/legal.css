@@ -1,0 +1,34 @@
+:root {
+	color-scheme: dark light;
+	background: light-dark(#f2f0ed, #333);
+	color: light-dark(#262423, #eee);
+}
+
+:root[data-interface-theme='dark'] {
+	color-scheme: dark;
+}
+
+:root[data-interface-theme='light'] {
+	color-scheme: light;
+}
+
+body {
+	font: normal 16px sans-serif;
+}
+
+h1, h2 {
+	font-weight: 200;
+}
+
+p {
+	color: light-dark(#5c5752, #b9b5b0);
+}
+
+a {
+	color: light-dark(#884719, #f0a473);
+}
+
+.content {
+	max-width: 800px;
+	margin: auto;
+}

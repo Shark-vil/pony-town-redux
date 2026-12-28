@@ -18,8 +18,8 @@ export function createFrameBuffer(
 		throw new Error('Failed to create frame buffer');
 	}
 
-	const resources = createFrameBufferResources(gl, width, height, createDepthStencil);
 	target.handle = handle;
+	const resources = createFrameBufferResources(gl, width, height, createDepthStencil);
 	target.colorTexture = resources.colorTexture;
 	target.depthStencilRenderbuffer = resources.depthStencilRenderbuffer;
 	target.width = width;

@@ -29,6 +29,23 @@ describe('NotificationService', () => {
 	});
 
 	describe('addNotification()', () => {
+		it('does not accept a replacement notification on a repeated response', () => {
+			const accept = spy();
+			const first = notificationService.addNotification(client, { id: 0, name: '', message: 'first' });
+			notificationService.acceptNotification(client, first);
+			notificationService.addNotification(client, { id: 0, name: '', message: 'next', accept });
+			notificationService.acceptNotification(client, first);
+			assert.notCalled(accept);
+			expect(client.notifications).length(1);
+		});
+
+		it('keeps independent block confirmations for different accounts', () => {
+			for (const targetAccountId of ['A', 'B', 'B']) {
+				notificationService.addNotification(client, { id: 0, name: 'Player', message: 'Block?', targetAccountId });
+			}
+			expect(client.notifications).length(2);
+		});
+
 		it('adds notification to client', () => {
 			const notification = { id: 0, name: 'name', message: 'test' };
 

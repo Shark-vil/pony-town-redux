@@ -1,25 +1,20 @@
-import { Method } from 'ag-sockets/dist/browser';
+import { AdminClient, ClientUpdate } from '../common/clientContracts';
 import { AdminModel } from '../components/services/adminModel';
-import { ModelTypes } from '../common/adminInterfaces';
 import { ModelSubscriber } from '../components/services/modelSubscriber';
 
-export interface ClientUpdate {
-	type: ModelTypes;
-	id: string;
-	update: any;
-}
-
-export class ClientAdminActions {
+export class ClientAdminActions implements AdminClient {
 	constructor(private model: AdminModel) {
 	}
 	connected() {
-		this.model.initialize(true);
 		this.model.connectedToSocket();
 	}
 	disconnected() {
-		this.model.updateTitle();
+		this.model.disconnectedFromSocket();
 	}
-	@Method()
+	invalidVersion() {
+		this.model.versionError = true;
+		this.model.stop();
+	}
 	updates(updates: ClientUpdate[]) {
 		for (const { type, id, update } of updates) {
 			const model = this.model[type] as ModelSubscriber<any>;

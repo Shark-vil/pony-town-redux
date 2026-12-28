@@ -1,13 +1,13 @@
 import { model, Schema, Types, Document, Query } from 'mongoose';
 import {
 	TimestampsBase, EventBase, CharacterBase, AccountBase, AuthBase, OriginBase, OriginInfoBase, CharacterState,
-	SupporterInviteBase, FriendRequestBase, HideRequestBase, MergeHideData
+	SupporterInviteBase, MergeHideData
 } from '../common/adminInterfaces';
-import { logger } from './logger';
+import { logger } from './consoleLogger';
 import { isAdmin } from '../common/accountUtils';
 import { FriendData } from '../common/interfaces';
-import { replaceEmojis } from '../client/emoji';
-import { filterForbidden } from './characterUtils';
+import { replaceEmojis } from '../common/emoji';
+import { filterForbidden } from './security';
 import { filterName } from '../common/swears';
 
 //set('debug', true); // debug mongoose
@@ -22,14 +22,32 @@ export interface IAuth extends AuthBase<Types.ObjectId>, Doc { }
 export interface IOrigin extends OriginBase, Doc { }
 export interface IEvent extends EventBase<Types.ObjectId>, Doc { }
 export interface ISupporterInvite extends SupporterInviteBase<Types.ObjectId>, Doc { }
-export interface IFriendRequest extends FriendRequestBase<Types.ObjectId>, Doc { }
-export interface IHideRequest extends HideRequestBase<Types.ObjectId>, Doc { }
+
+export interface IFriendRequest extends Doc {
+	source: Types.ObjectId;
+	target: Types.ObjectId;
+}
+
+export interface IHideRequest extends Doc {
+	source: Types.ObjectId;
+	target: Types.ObjectId;
+	name: string;
+	date: Date;
+}
 
 export interface ICharacter extends CharacterBase<Types.ObjectId>, Doc {
 	auth?: IAuth;
 }
 
+export interface MapSlots {
+	revision: number;
+	slots: ({ name: string; data: string; } | null)[];
+}
+
 export interface IAccount extends AccountBase<Types.ObjectId>, Doc {
+	houseSlots?: MapSlots;
+	islandSlots?: MapSlots;
+	firstRegistration?: boolean;
 	loginName?: string;
 	passwordHash?: string;
 	auths?: IAuth[];
@@ -105,8 +123,10 @@ const accountSchema = new Schema({
 	lastUserAgent: String,
 	lastBrowserId: String,
 	lastOnline: Date,
+	lastVisibleServer: String,
 	lastCharacter: Schema.Types.ObjectId,
 	roles: [String],
+	firstRegistration: { type: Boolean, unique: true, sparse: true, select: false },
 	origins: [originInfo],
 	note: String,
 	noteUpdated: Date,
@@ -131,6 +151,9 @@ const accountSchema = new Schema({
 	state: Object,
 	alert: Object,
 	savedMap: String,
+	savedIsland: String,
+	houseSlots: { type: Object, select: false },
+	islandSlots: { type: Object, select: false },
 }, { timestamps: true });
 
 accountSchema.virtual('auths', {
@@ -428,7 +451,7 @@ export async function findFriendIds(accountId: ID) {
 
 export async function findFriends(accountId: ID, withCharacters: boolean): Promise<FriendData[]> {
 	const friendIds = await findFriendIds(accountId);
-	const accounts: IAccount[] = await Account.find({ _id: { $in: friendIds } }, '_id name lastOnline lastCharacter').lean().exec();
+	const accounts: IAccount[] = await Account.find({ _id: { $in: friendIds } }, '_id name lastOnline lastVisibleServer lastCharacter').lean().exec();
 	let characters: ICharacter[] = [];
 
 	if (withCharacters) {
@@ -445,6 +468,8 @@ export async function findFriends(accountId: ID, withCharacters: boolean): Promi
 		return {
 			accountId: a._id.toString(),
 			accountName: a.name,
+			lastSeenAt: a.lastOnline && a.lastOnline.getTime(),
+			lastServer: a.lastVisibleServer,
 			name,
 			pony: character && character.info,
 			nameBad: name !== nameFiltered,

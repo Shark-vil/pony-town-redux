@@ -1,16 +1,17 @@
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
 import * as path from 'path';
-import { SpriteBatch, MessageType, PaletteSpriteBatch } from '../../common/interfaces';
+import { MessageType } from '../../common/interfaces';
+import { SpriteBatch, PaletteSpriteBatch } from '../../graphics/interfaces';
 import { rect } from '../../common/rect';
 import {
 	drawBaloon, drawNamePlate, drawPixelText, drawOutline, drawBounds, createCommonPalettes, DrawNameFlags
 } from '../../graphics/graphicsUtils';
 import { drawCanvas } from '../../graphics/contextSpriteBatch';
-import { ORANGE } from '../../common/colors';
+import { ORANGE } from '../../client/colors';
 import { entity } from '../mocks';
 import { pathTo } from '../../server/paths';
 import { paletteSpriteSheet } from '../../generated/sprites';
-import { mockPaletteManager } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 
 const baseFilePath = pathTo('src', 'tests', 'graphics');
 const palettes = createCommonPalettes(mockPaletteManager);

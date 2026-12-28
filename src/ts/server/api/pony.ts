@@ -1,6 +1,6 @@
 import { PonyObject, PonyInfoNumber } from '../../common/interfaces';
 import { CharacterFlags } from '../../common/adminInterfaces';
-import { cleanName, validatePonyName } from '../../client/clientUtils';
+import { cleanName, validatePonyName } from '../../common/text';
 import { Reporter, LogAccountMessage } from '../serverInterfaces';
 import { toPonyObject } from '../serverUtils';
 import { isForbiddenName } from '../../common/security';
@@ -9,8 +9,7 @@ import { IAccount, FindCharacter, FindAuth, CharacterCount, ID, CreateCharacter,
 import { isBadCM } from '../cmUtils';
 import { UserError } from '../userError';
 import { CHARACTER_SAVING_ERROR, CHARACTER_LIMIT_ERROR } from '../../common/errors';
-import { decompressPony, compressPony } from '../../common/compressPony';
-import { syncLockedPonyInfoNumber } from '../../common/ponyInfo';
+import { decodePonyStrict, compressPony } from '../../common/compressPony';
 import { getCharacterLimit } from '../accountUtils';
 import { PLAYER_DESC_MAX_LENGTH } from '../../common/constants';
 
@@ -30,7 +29,7 @@ export const createSavePony =
 		isSuspiciousName: (name: string) => boolean, isSuspiciousPony: (info: PonyInfoNumber) => boolean,
 	) =>
 		async (account: IAccount, data: Partial<PonyObject> | undefined, reporter: Reporter): Promise<PonyObject | null> => {
-			if (!data || !data.info || typeof data.name !== 'string') {
+			if (!data || typeof data.info !== 'string' || !data.info || typeof data.name !== 'string') {
 				throw new UserError('Invalid data', { data });
 			}
 
@@ -60,9 +59,8 @@ export const createSavePony =
 					created = true;
 				}
 
-				const deco = decompressPony(data.info);
-				syncLockedPonyInfoNumber(deco);  // Sync locked fills (esp. extraAccessory) to prevent BLACK values
-				const info = compressPony(deco);  // Re-compress with synchronized values
+				const deco = decodePonyStrict(data.info);
+				const info = compressPony(deco);
 
 				// if (data.info !== info) {
 				// 	reporter.danger(`Pony info does not match after re-compression`, `original: ${data.info}\nre-compressed: ${info}`);

@@ -5,18 +5,20 @@ import * as db from '../db';
 import { LiveList } from './liveList';
 import { removeItem, includes, toInt, fromNow } from '../../common/utils';
 import {
-	Account, Auth, Origin, OriginRef, OriginInfo, Character, ListListener, OriginInfoBase, Event, eventFields, PonyIdDateName
+	Auth, OriginInfo, Character, OriginInfoBase, Event, PonyIdDateName
 } from '../../common/adminInterfaces';
+import { eventFields, LiveAccount, LiveOrigin, OriginRef } from '../adminInterfaces';
+import { compareByName } from '../../common/adminUtils';
 import {
-	addToMap, removeFromMap, emailName, getIdsFromNote, compareAccounts, compareOriginRefs, compareByName,
-	compareAuths, createIdStore, getPotentialDuplicates, createPotentialDuplicatesFilter
-} from '../../common/adminUtils';
+	addToMap, removeFromMap, emailName, getIdsFromNote, compareAccounts, compareOriginRefs, compareAuths, createIdStore,
+	getPotentialDuplicates, createPotentialDuplicatesFilter
+} from '../adminUtils';
 import { logger, logPerformance } from '../logger';
-import { ObservableList } from './observableList';
+import { ListListener, ObservableList } from './observableList';
 import { HOUR } from '../../common/constants';
 import { getLoginServer } from '../internal';
 
-function addAuthToAccount(account: Account, auth: Auth, log: string) {
+function addAuthToAccount(account: LiveAccount, auth: Auth, log: string) {
 	const existingAuth = account.auths!.find(a => a._id === auth._id);
 
 	if (existingAuth) { // TODO: remove
@@ -32,17 +34,17 @@ function pushUnique<T>(list: T[], item: T) {
 	}
 }
 
-function removeAuthFromAccount(account: Account, auth: Auth) {
+function removeAuthFromAccount(account: LiveAccount, auth: Auth) {
 	return account.authsList!.remove(auth);
 }
 
-function addPonyToAccount(account: Account, pony: Character) {
+function addPonyToAccount(account: LiveAccount, pony: Character) {
 	if (account.poniesList) {
 		account.poniesList.pushOrdered(pony, compareByName);
 	}
 }
 
-function removePonyFromAccount(account: Account, pony: Character) {
+function removePonyFromAccount(account: LiveAccount, pony: Character) {
 	if (account.poniesList) {
 		return account.poniesList.remove(pony);
 	} else {
@@ -55,21 +57,21 @@ function getTotalPledged(auths: Auth[] | undefined) {
 }
 
 export class AdminService {
-	readonly accounts: LiveList<Account>;
-	readonly origins: LiveList<Origin>;
+	readonly accounts: LiveList<LiveAccount>;
+	readonly origins: LiveList<LiveOrigin>;
 	readonly auths: LiveList<Auth>;
 	readonly ponies: LiveList<Character>;
 	readonly events: LiveList<Event>;
-	readonly accountDeleted = new Subject<Account>();
-	private emailMap = new Map<string, Account[]>();
-	private noteRefMap = new Map<string, Account[]>();
-	private browserIdMap = new Map<string, Account[]>();
+	readonly accountDeleted = new Subject<LiveAccount>();
+	private emailMap = new Map<string, LiveAccount[]>();
+	private noteRefMap = new Map<string, LiveAccount[]>();
+	private browserIdMap = new Map<string, LiveAccount[]>();
 	private unassignedAuths: Auth[] = [];
 	private unassignedPonies: Character[] = [];
 	constructor() {
 		const accountId = createIdStore();
 
-		this.accounts = new LiveList<Account>(db.Account, {
+		this.accounts = new LiveList<LiveAccount>(db.Account, {
 			fields: [
 				'_id', 'updatedAt', 'createdAt', 'lastVisit', 'name', 'birthdate', 'origins', 'ignores', 'emails', 'note',
 				'counters', 'mute', 'shadow', 'ban', 'flags', 'roles', 'characterCount', 'patreon', 'supporter',
@@ -185,7 +187,7 @@ export class AdminService {
 			},
 		});
 
-		this.origins = new LiveList<Origin>(db.Origin, {
+		this.origins = new LiveList<LiveOrigin>(db.Origin, {
 			fields: ['_id', 'updatedAt', 'ip', 'country', 'mute', 'shadow', 'ban'],
 			clean: ({ _id, updatedAt, ip, country, mute, shadow, ban, accounts }) =>
 				({ _id, updatedAt, ip, country, mute, shadow, ban, accountsCount: accounts ? accounts.length : 0 }),
@@ -313,7 +315,7 @@ export class AdminService {
 
 		if (account) {
 			if (!account.originsList) {
-				account.originsList = new ObservableList(
+				account.originsList = new ObservableList<OriginRef, OriginInfoBase>(
 					account.originsRefs!, ({ origin, last }) => ({ ip: origin.ip, country: origin.country, last }));
 			}
 
@@ -373,7 +375,7 @@ export class AdminService {
 		}
 	}
 	private duplicateFilter = createPotentialDuplicatesFilter(id => this.browserIdMap.get(id));
-	private accountsForPotentialDuplicatesCheck: Account[] = [];
+	private accountsForPotentialDuplicatesCheck: LiveAccount[] = [];
 	async mergePotentialDuplicates() {
 		const start = Date.now();
 		const duplicateFilter = this.duplicateFilter;
@@ -407,40 +409,40 @@ export class AdminService {
 		return undefined;
 	}
 	// helpers
-	private addEmailToMap(email: string, account: Account) {
+	private addEmailToMap(email: string, account: LiveAccount) {
 		addToMap(this.emailMap, emailName(email), account);
 	}
-	private removeEmailFromMap(email: string, account: Account) {
+	private removeEmailFromMap(email: string, account: LiveAccount) {
 		removeFromMap(this.emailMap, emailName(email), account);
 	}
-	private addNoteRefsToMap(note: string, account: Account) {
+	private addNoteRefsToMap(note: string, account: LiveAccount) {
 		for (let id of getIdsFromNote(note)) {
 			if (id !== account._id) {
 				addToMap(this.noteRefMap, id, account);
 			}
 		}
 	}
-	private removeNoteRefsFromMap(note: string, account: Account) {
+	private removeNoteRefsFromMap(note: string, account: LiveAccount) {
 		for (let id of getIdsFromNote(note)) {
 			if (id !== account._id) {
 				removeFromMap(this.noteRefMap, id, account);
 			}
 		}
 	}
-	private addBrowserIdToMap(browserId: string, account: Account) {
+	private addBrowserIdToMap(browserId: string, account: LiveAccount) {
 		addToMap(this.browserIdMap, browserId, account);
 	}
-	private removeBrowserIdFromMap(browserId: string, account: Account) {
+	private removeBrowserIdFromMap(browserId: string, account: LiveAccount) {
 		removeFromMap(this.browserIdMap, browserId, account);
 	}
 	private getAccount(id: string | undefined) {
 		return id ? this.accounts.get(id) : undefined;
 	}
-	private getOrCreateOrigin({ ip, country }: OriginInfo): Origin {
+	private getOrCreateOrigin({ ip, country }: OriginInfo): LiveOrigin {
 		return this.origins.get(ip)
 			|| this.origins.add({ _id: '', ip, country, accounts: [], updatedAt: new Date(0), createdAt: new Date(0) });
 	}
-	private assignAccount<T extends { account?: string; }>(item: T, unassigned: T[], action: (account: Account) => void) {
+	private assignAccount<T extends { account?: string; }>(item: T, unassigned: T[], action: (account: LiveAccount) => void) {
 		const account = this.getAccount(item.account);
 
 		if (account) {
@@ -449,7 +451,7 @@ export class AdminService {
 			pushUnique(unassigned, item);
 		}
 	}
-	private updateOriginRefs(a: Account) {
+	private updateOriginRefs(a: LiveAccount) {
 		if (a.originsRefs) {
 			for (const o of a.originsRefs) {
 				removeById(o.origin.accounts!, a._id);
@@ -481,7 +483,7 @@ export class AdminService {
 			a.originsList.replace(a.originsRefs);
 		}
 	}
-	private assignItems<T extends { account?: string; }>(unassigned: T[], push: (account: Account, item: T) => void) {
+	private assignItems<T extends { account?: string; }>(unassigned: T[], push: (account: LiveAccount, item: T) => void) {
 		remove(unassigned, item => {
 			const account = item.account && this.getAccount(item.account);
 
@@ -495,8 +497,8 @@ export class AdminService {
 	}
 	private createUpdater<T extends { account?: string; }>(
 		{ add, remove }: {
-			remove: (account: Account, item: T) => void;
-			add: (account: Account | undefined, item: T) => void;
+			remove: (account: LiveAccount, item: T) => void;
+			add: (account: LiveAccount | undefined, item: T) => void;
 		}
 	) {
 		return (oldItem: T, newItem: T) => {

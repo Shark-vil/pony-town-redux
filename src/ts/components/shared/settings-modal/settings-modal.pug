@@ -3,7 +3,7 @@
 		| Settings
 
 .modal-body.modal-checkboxes
-	tabset(type="pills")
+	tabset(type="pills" [activeIndex]="initialTab")
 		tab(title="Game" [icon]="gameIcon")
 			div(*tabContent)
 				.form-group.unselectable.ms-4
@@ -104,6 +104,12 @@
 
 				.form-group
 					custom-checkbox(
+						[(checked)]="browser.soundEffects"
+						(checkedChange)="prepareSoundEffects()"
+						help="Play sounds for building and buttons. Stored in this browser.")
+						| Sound effects
+				.form-group
+					custom-checkbox(
 						[(checked)]="account.seeThroughObjects"
 						help="Makes all obstacles transparent")
 						| See through obstacles
@@ -135,6 +141,13 @@
 							[(value)]="browser.graphicsQuality" [min]="0" [max]="maxGraphicsQuality" [step]="1"
 							style="max-width: 300px" labelledBy="graphics-quality-label")
 						| {{graphicsQualityText}}
+				.form-group
+					custom-checkbox(
+						[(checked)]="browser.enhancedLighting"
+						help="Adds directional shadows and window light. Uses more power. Leave off for Classic.")
+						| Enhanced lighting (experimental)
+					small.d-block.text-warning(*ngIf="browser.enhancedLighting && lightingUnavailable" role="status")
+						| Classic is active. Enhanced lighting needs Medium or High quality and working graphics buffers and shaders.
 				.form-group
 					custom-checkbox(
 						[(checked)]="browser.brightNight"

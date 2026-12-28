@@ -4,9 +4,7 @@
 
 ## Current behavior
 
-The hammer takes its type from the catalog. There is no player action to sample a placed object and start a copy.
-
-[game.ts#L1028](../../src/ts/client/game.ts#L1028) · [interfaces.ts#L1150](../../src/ts/common/interfaces.ts#L1150) · [serverActions.ts#L365](../../src/ts/server/serverActions.ts#L365)
+Choose Clone in the [building panel](../../src/ts/components/shared/build-box/build-box.pug) and select a placed object. The [client](../../src/ts/client/game.ts) copies its type and fixed season into the hammer preview. The [server](../../src/ts/server/serverActions.ts) applies normal placement checks to each copy. See [fence verification](../audits/A11-island-gaps.md#local-verification).
 
 ## Acceptance checks
 

@@ -8,7 +8,8 @@ import { World } from '../world';
 import { Character, Account } from '../db';
 import { createClientAndPony } from '../playerUtils';
 import { CounterService } from '../services/counter';
-import { CharacterState, ServerConfig } from '../../common/adminInterfaces';
+import { CharacterState } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { removeItem, times } from '../../common/utils';
 import { timingStart, timingEnd } from '../timing';
 

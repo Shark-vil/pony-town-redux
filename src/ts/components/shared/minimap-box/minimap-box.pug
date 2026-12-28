@@ -1,0 +1,38 @@
+button.game-button(type="button" title="Minimap (N)" aria-label="Minimap" aria-keyshortcuts="N"
+	[attr.aria-pressed]="map.visible" (click)="game.toggleMinimap()" (mousedown)="$event.preventDefault()"
+	(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+	fa-icon([icon]="icons.map" [fixedWidth]="true")
+.map([hidden]="!map.visible && !expanded" [class.full]="expanded" (mousedown)="$event.stopPropagation()"
+	(keydown.escape)="close(); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+	canvas.pixelart(#view role="img" aria-label="Main map with your position and landmarks")
+	.tools((mousedown)="$event.preventDefault()")
+		button.game-button(type="button" title="Zoom in" aria-label="Zoom in" [disabled]="zoom >= 8" (click)="zoom = zoom * 2")
+			fa-icon([icon]="icons.plus")
+		button.game-button(type="button" title="Zoom out" aria-label="Zoom out" [disabled]="zoom <= 1" (click)="zoom = zoom / 2")
+			fa-icon([icon]="icons.minus")
+		button.game-button(type="button" title="Fit map" aria-label="Fit map" (click)="zoom = 1")
+			fa-icon([icon]="icons.fit")
+		button.game-button(type="button" [title]="prefs.nearby ? 'Hide nearby players' : 'Show nearby players'"
+			[attr.aria-pressed]="prefs.nearby" aria-label="Nearby players" (click)="prefs.nearby = !prefs.nearby; save()")
+			fa-icon([icon]="prefs.nearby ? icons.users : icons.hidden")
+		button.game-button(type="button" title="Map settings" aria-label="Map settings" [attr.aria-expanded]="options" (click)="options = !options")
+			fa-icon([icon]="icons.settings")
+		button.game-button(type="button" [title]="expanded ? 'Restore (M)' : 'Expand (M)'" aria-keyshortcuts="M"
+			[attr.aria-label]="expanded ? 'Restore map' : 'Expand map'" (click)="toggleFull()")
+			fa-icon(*ngIf="expanded" [icon]="icons.close")
+			span(*ngIf="!expanded") ⛶
+	.options(*ngIf="options")
+		label Opacity {{prefs.opacity}}%
+			input(type="range" min="20" max="100" [(ngModel)]="prefs.opacity" (change)="save()")
+		label Icon size {{prefs.size}}
+			input(type="range" min="4" max="10" [(ngModel)]="prefs.size" (change)="save()")
+		label Your marker
+			input(type="color" [(ngModel)]="prefs.self" (change)="save()")
+		label Nearby players
+			input(type="color" [(ngModel)]="prefs.other" (change)="save()")
+		button.btn.btn-default.btn-sm(type="button" (click)="save(true)") Reset
+		button.btn.btn-primary.btn-sm.float-right(type="button" (click)="options = false") Done
+	.legend(*ngIf="expanded && !options")
+		span(*ngFor="let place of places")
+			i([style.background]="place.color")
+			| {{place.name}}
