@@ -435,6 +435,11 @@ export function createCommands(world: World): Command[] {
 	}, false, 'Other'),
 		command(['lie', 'lay'], '/lie - lie down or sit up', '', shouldNotBeCalled, false, 'Pony states'),
 		command(['fly'], '/fly - fly up or fly down', '', shouldNotBeCalled, false, 'Pony states'),
+		command(['unstuck'], '/unstuck - return to spawn and leave the game', '', ({ world }, client) => {
+			if (client.isSwitchingMap) return;
+			world.resetToSpawn(client);
+			world.kick(client, 'unstuck');
+		}, false, 'Other'),
 		command(['stand'], '/stand - stand up', '', shouldNotBeCalled, false, 'Pony states'),
 
 		// emotes
@@ -825,6 +830,9 @@ export function createCommands(world: World): Command[] {
 			}
 
 			if (isTimeInput) {
+				if (targetHour > 23 || targetMinute > 59) {
+					throw new UserError('Invalid time. Hours must be 0-23, minutes must be 0-59');
+				}
 				// if user added "stop" as second argument, freeze at that time
 				if (args.length > 1 && args[1].toLowerCase() === 'stop') {
 					if ((world as any).timeIntervalId) {
@@ -844,9 +852,6 @@ export function createCommands(world: World): Command[] {
 					(world as any).timeIntervalId = null;
 				}
 				// Set time to HH:MM
-				if (targetHour < 0 || targetHour > 23 || targetMinute < 0 || targetMinute > 59) {
-					throw new UserError('Invalid time. Hours must be 0-23, minutes must be 0-59');
-				}
 				const targetTimeValue = targetHour + (targetMinute / 60);
 				world.setTime(targetTimeValue);
 				const newTime = world.time;
@@ -1235,9 +1240,8 @@ export const createRunCommand =
 					return false;
 				}
 			} catch (err) {
-				const e: any = err;
-				if (e && typeof e.message === 'string') {
-					saySystem(client, e.message);
+				if (err instanceof UserError) {
+					saySystem(client, err.message);
 				} else {
 					throw err;
 				}

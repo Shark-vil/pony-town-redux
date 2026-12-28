@@ -1,4 +1,5 @@
 import '../lib';
+import { handleActionCommand } from '../../client/playerActions';
 import { expect } from 'chai';
 import { assert, stub, SinonStub } from 'sinon';
 import { mockClient } from '../mocks';
@@ -338,22 +339,22 @@ describe('commands', () => {
 			it('announces gift milestone at 100', () => {
 				client.account.state = { gifts: 99 } as any;
 				mapUtils.pickGift(client);
-				expect(client.saysQueue.some(s => s[1].includes('Поздравляю') && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => s[1].includes('Вы собрали 100🎁!') && s[2] === MessageType.Announcement)).true;
 			});
 
 			it('announces first toy and opened toy when opening first toy', () => {
 				client.account.state = {} as any;
 				client.pony.options = { hold: entities.gift2.type } as any;
 				playerUtils.openGift(client);
-			expect(client.saysQueue.some(s => s[1].includes('вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
-			expect(client.saysQueue.some(s => /открыта игрушка|#\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
+			expect(client.saysQueue.some(s => s[1].includes('Вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
+			expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
 			});
 
 		it('command /open opens gift', () => {
 			client.account.state = {} as any;
 			client.pony.options = { hold: entities.gift2.type } as any;
 			runCommand(client, 'open', '', ChatType.Say, undefined, {});
-			expect(client.saysQueue.some(s => /открыта игрушка|#\d+/.test(s[1]))).true;
+			expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]))).true;
 		});
 
 			it('sends system message for opened non-first toy', () => {
@@ -389,20 +390,20 @@ describe('commands', () => {
 			it('modifies counters and notifies admin', () => {
 				runCommand(client, 'collect', 'gifts 100', ChatType.Say, undefined, {});
 				expect((client.account.state as any).gifts).equal(100);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
 			});
 
 			it('modifies candies and notifies admin', () => {
 				runCommand(client, 'collect', 'candies 50', ChatType.Say, undefined, {});
 				expect((client.account.state as any).candies).equal(50);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
 			});
 
 			it('grants toys 1..N when using /collect toy N', () => {
 				client.account.state = {} as any;
 				runCommand(client, 'collect', 'toy 5', ChatType.Say, undefined, {});
 				expect(playerUtils.getCollectedToysCount(client).collected).equal(5);
-				expect(client.saysQueue.some(s => s[1].includes('Вы выдали') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
 			});
 		});
 
@@ -631,24 +632,25 @@ describe('commands', () => {
 			it('sets world time', () => {
 				const setTime = stub(context.world, 'setTime');
 
-				runCommand(client, 'time', '12', ChatType.Say, undefined, {});
+				runCommand(client, 'time', '12:30', ChatType.Say, undefined, {});
 
-				assert.calledWith(setTime, 12);
+				assert.calledWith(setTime, 12.5);
 			});
 
-			it('does modulo 24 on hour', () => {
+			it('rejects an out-of-range hour without changing time', () => {
 				const setTime = stub(context.world, 'setTime');
 
-				runCommand(client, 'time', '26', ChatType.Say, undefined, {});
+				runCommand(client, 'time', '26:00', ChatType.Say, undefined, {});
 
-				assert.calledWith(setTime, 2);
+				assert.notCalled(setTime);
+				expect(client.saysQueue[0][1]).to.include('Invalid time');
 			});
 
 			it('prints error if args are invalid', () => {
 				runCommand(client, 'time', 'foo', ChatType.Say, undefined, {});
 
 				expect(client.saysQueue).eql([
-					[client.pony.id, 'invalid parameter', MessageType.System],
+					[client.pony.id, 'Usage: /time HH:MM or /time day or /time night', MessageType.System],
 				]);
 			});
 		});
@@ -689,8 +691,19 @@ describe('commands', () => {
 			});
 		});
 
+		['ss', 's1', 's2', 's3', 's4'].forEach((name, i) => {
+			it('routes /' + name + ' to supporter chat before dispatch', () => {
+				const types = [ChatType.Supporter, ChatType.Supporter1, ChatType.Supporter2, ChatType.Supporter3, ChatType.Supporter4];
+				expect(parseCommand('/' + name + ' text', ChatType.Say)).eql({ args: 'text', type: types[i] });
+			});
+		});
+
+		it('handles /sit on the client before server dispatch', () => {
+			expect(handleActionCommand('/sit', {} as any)).true;
+		});
+
 		const placeholderCommands = [
-			's', 'say', 'p', 'party', 't', 'think', 'ss', 's1', 's2', 's3', 'sit', 'stand', 'lie', 'lay', 'fly',
+			's', 'say', 'p', 'party', 't', 'think', 'stand', 'lie', 'lay', 'fly',
 			'w', 'whisper', 'r', 'reply',
 		];
 
