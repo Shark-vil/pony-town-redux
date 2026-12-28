@@ -25,6 +25,7 @@
 
 ### Fixes
 - If your page is out of date, choose Reload to update. If the connection drops while you join, you can try Play again.
+- Cancelling a join or waiting until it times out now closes the connection even when the server has not replied.
 - Z and Y undo and redo building edits again after you close Friends, Settings, Notifications or the status menu.
 - A friend's message appears once in Personal chat.
 - Escape closes an open Settings menu first, then cancels unsaved changes, including the lighting preview.

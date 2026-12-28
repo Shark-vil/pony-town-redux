@@ -1,6 +1,7 @@
 *
 !.npmrc
 !package*.json
+!tools/patch-ag-sockets.cjs
 !config-template.json
 !LICENSE_*.txt
 !CHANGELOG.md

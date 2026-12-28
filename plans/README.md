@@ -165,7 +165,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 - [ ] **P2** [F09 · Drop out-of-range region updates after a same-map teleport](tasks/F09-region-unsubscribe.md) · [Reproduction](audits/client-server-refactor-report.md#movement-after-a-same-map-teleport)
 
-- [ ] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)
+- [x] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)
 
 - [ ] **P2** [F07 · Load development updates from the Webpack server](tasks/F07-dev-updates.md) · [Reproduction](audits/client-server-refactor-report.md#development-module-update)
 
