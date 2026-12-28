@@ -6,7 +6,7 @@ On the main map the reference has two stacked buttons on the right, distinct fro
 
 ## Acceptance checks
 
-- Use the buttons during play, verify the current scale in Settings and stop at 1× and 4×.
+- Use the buttons during play, verify the current scale in Settings and stop at 1× and 8×.
 - Check the keyboard controls, the saved scale after rejoining and hidden UI mode.
 - Keep compact map controls separate. Check the right edge at desktop and short viewport sizes.
 

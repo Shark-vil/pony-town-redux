@@ -23,6 +23,6 @@ describe('World zoom', () => {
 		expect(game.scale).equal(MAX_SCALE);
 		game.zoomOut();
 		expect(game.scale).equal(MAX_SCALE - 1);
-		expect(saved).deep.equal([2, 3, 4, 3]);
+		expect(saved).deep.equal([2, 3, 4, 5, 6, 7, 8, 7]);
 	});
 });
