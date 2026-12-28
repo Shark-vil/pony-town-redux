@@ -10,5 +10,6 @@ The player menu offers social actions. Existing item interactions give objects f
 
 ## Acceptance checks
 
+- In Player options, show Give item with an explanation when unavailable, as in [A13](../audits/A13-social-references.md) at 07:12:32.
 - Offer an eligible held item to a nearby player with empty hands. On acceptance transfer it once and show the result to both players.
 - Decline, walk away, disconnect or change the offered item before accepting. Retain both players’ items on failure and respect locks and interaction restrictions.

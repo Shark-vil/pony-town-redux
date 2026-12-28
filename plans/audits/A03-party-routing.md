@@ -12,3 +12,4 @@ The fork selects private instances using a party ID or an account ID. [Use own m
 
 1. Give two parties distinct layouts on a test server. Enter the island and house, transfer leadership, leave, rejoin and reconnect.
 2. Compare expected and actual instance IDs and visible objects at each step. Record the first incorrect transition. Keep the optional route in [M03](../tasks/M03-personal-map.md) separate.
+3. Use the existing **Promote to party leader** menu action for the baseline. Check the [P06 ownership and save cases](../tasks/P06-party-transfer.md#acceptance-checks) before adding the dedicated button. Record live edits and each account's saved layouts separately.

@@ -10,5 +10,6 @@ There is no two-player item offer in the action list. The hold helpers update on
 
 ## Acceptance checks
 
+- In Player options, show Exchange items with an explanation when unavailable, as in [A13](../audits/A13-social-references.md) at 07:12:32.
 - Show both items before acceptance. Recheck both players and items on the server, then swap both together or leave both untouched.
 - Test decline, a changed item, a lock, different maps and repeated acceptance. Reuse the offer flow from [I02](../tasks/I02-give-item.md) when available.
