@@ -239,11 +239,11 @@ export function drawPony(batch: Batch, info: Info, state: State, ponyX: number, 
 	if (options.selected) {
 		// Draw white offset outlines (1 pixel in cardinal directions) for selection highlight
 		const outlineOffsets: [number, number][] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-		
+
 		for (const [ox, oy] of outlineOffsets) {
 			batch.save();
 			batch.translate(ox, oy);
-			
+
 			// Draw pony outline in white, without shadow and without selection to avoid recursion
 			const outlineOptions: DrawPonyOptions = {
 				...options,

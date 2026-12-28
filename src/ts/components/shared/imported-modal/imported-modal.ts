@@ -13,7 +13,7 @@ export class ImportedModal {
 	@Output() close = new EventEmitter<void>();
 	@Output() keep = new EventEmitter<void>();
 	@Output() remove = new EventEmitter<void>();
-	
+
 	showAllPreviews = false;
 
 	get shouldShowPreviews(): boolean {

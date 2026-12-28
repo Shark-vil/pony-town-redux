@@ -76,7 +76,6 @@ export function createCustomMap(world: World) {
 	createInstantCollectable(20, 15, entities.gift2, (c) => pickGift(c));
 
 
-
 	// sign with name 'test collectable objects' at 20.25,14
 	// show milestones list instead of awarding items; message should be from the sign itself
 	add(createSignWithText(20.25, 14, 'test collectable objects', 'Достижения:\nПодарки: каждые 100\nЯйца: каждые 50\nКлеверы: каждые 25\nКонфеты: каждые 75', entities.sign));

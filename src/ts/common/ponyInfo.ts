@@ -472,8 +472,8 @@ function syncLockedBasePonyInfo<T>(
 	syncLockedSpriteSet<T>(info.waistAccessoryRight, customOutlines, fillToOutline);
 	syncLockedSpriteSet<T>(info.waistAccessoryExtra, customOutlines, fillToOutline);
 	syncLockedSpriteSet<T>(info.chestAccessory, customOutlines, fillToOutline);
- 	syncLockedSpriteSet<T>(info.neckAccessoryExtra, customOutlines, fillToOutline);
- 	syncLockedSpriteSet<T>(info.facePatternExtra, customOutlines, fillToOutline, info.coatFill, info.coatOutline);
+	syncLockedSpriteSet<T>(info.neckAccessoryExtra, customOutlines, fillToOutline);
+	syncLockedSpriteSet<T>(info.facePatternExtra, customOutlines, fillToOutline, info.coatFill, info.coatOutline);
 
 	if (info.chestAccessory && !info.sleeveAccessory && includes(SLEEVED_ACCESSORIES, info.chestAccessory.type)) {
 		info.sleeveAccessory = {

@@ -141,7 +141,7 @@ export class Dropdown {
 
 		this.applySelectedMarker();
 		setTimeout(() => this.applySelectedMarker());
-	};
+	}
 	get menuId() {
 		return this.isOpen ? this.menu.id : '';
 	}

@@ -906,7 +906,7 @@ function getChatTypeSections(game: PonyTownGame): ChatTypeSection[] {
 				ChatType.Say,
 				isInParty(game) ? ChatType.Party : undefined,
 				game.whisperTo ? ChatType.Whisper : undefined,
-			] as Array<ChatModeId | undefined>).filter(isDefined).map(createItem),
+			] as (ChatModeId | undefined)[]).filter(isDefined).map(createItem),
 		},
 		{
 			title: 'Other',
@@ -918,14 +918,14 @@ function getChatTypeSections(game: PonyTownGame): ChatTypeSection[] {
 				supporter >= 2 ? ChatType.Supporter2 : undefined,
 				supporter >= 3 ? ChatType.Supporter3 : undefined,
 				supporter >= 4 ? ChatType.Supporter4 : undefined,
-			] as Array<ChatModeId | undefined>).filter(isDefined).map(createItem),
+			] as (ChatModeId | undefined)[]).filter(isDefined).map(createItem),
 		},
 		{
 			title: 'Moderation / Admin',
 			items: ([
 				account && isMod(account) ? 'mod' : undefined,
 				account && isAdmin(account) ? 'admin' : undefined,
-			] as Array<ChatModeId | undefined>).filter(isDefined).map(createItem),
+			] as (ChatModeId | undefined)[]).filter(isDefined).map(createItem),
 		},
 	];
 

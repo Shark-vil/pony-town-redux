@@ -36,7 +36,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 	readonly forwardIcon = faStepForward;
 	readonly chevronUpIcon = faChevronUp;
 	readonly chevronDownIcon = faChevronDown;
-	
+
 	modalRef?: BsModalRef;
 	time?: string;
 	readonly scaleOptions = { min: MIN_SCALE, max: MAX_SCALE };
@@ -45,7 +45,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 	private updateSubscription?: Subscription;
 	private modalLifecycleSubscription?: Subscription;
 	private lastModalState?: boolean;
-	
+
 	@ViewChild('dropdown', { static: true }) dropdown!: Dropdown;
 	@ViewChild('actionsModal', { static: true }) actionsModal!: TemplateRef<any>;
 	@ViewChild('settingsModal', { static: true }) settingsModal!: TemplateRef<any>;

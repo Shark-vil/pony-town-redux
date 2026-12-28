@@ -213,7 +213,7 @@ function createCropFilter(width: number, height: number, fps: number, cols: numb
 	return `fps=${fps},crop=${width}:${height}:mod(n\\,${cols})*${width}:floor(n/${cols})*${height}`;
 }
 
-function uniqueDefined(values: Array<string | undefined>) {
+function uniqueDefined(values: (string | undefined)[]) {
 	const filtered = values.filter((value): value is string => !!value);
 	return filtered.filter((value, index) => filtered.indexOf(value) === index);
 }

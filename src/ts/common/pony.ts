@@ -222,7 +222,7 @@ export function ensurePonyInfoDecoded(pony: Pony) {
 	}
 
 	return pony.palettePonyInfo!;
-} 
+}
 
 export function invalidatePalettesForPony(pony: Pony) {
 	pony.discardBatch = true;

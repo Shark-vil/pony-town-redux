@@ -129,7 +129,7 @@ export class SpriteBox implements AfterViewInit, OnChanges, DoCheck {
 				const color = rgbaArray[0] || 0xFFFFFFFF; // Use first color in palette
 				const x = Math.round((bufferSize - 32) / 2);
 				const y = Math.round((bufferSize - 32) / 2);
-				
+
 				context.globalAlpha = 0.7;
 				context.fillStyle = '#' + ((color >>> 8) & 0xFFFFFF).toString(16).padStart(6, '0');
 				context.fillRect(x, y, 32, 32);

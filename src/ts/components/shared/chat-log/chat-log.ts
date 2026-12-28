@@ -192,7 +192,6 @@ export function updateChatLogLine(line: ChatLogLineDOM, entry: ChatLogMessage, h
 		}
 
 
-
 		removeAllNodes(line.labelIcon);
 		if (icons.length > 0) {
 			let created = false;

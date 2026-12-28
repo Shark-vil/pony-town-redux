@@ -181,7 +181,7 @@ export function createCommands(world: World): Command[] {
 		command(['help', 'h', '?'], '/help - show help', '', ({ }, client) => {
 			const filtered = commands
 				.filter((c: Command) => c.help && hasRoleNull(client, c.role));
-			
+
 			// Group commands by category
 			const grouped: { [key: string]: Command[] } = {};
 			filtered.forEach((cmd: Command) => {
@@ -189,20 +189,20 @@ export function createCommands(world: World): Command[] {
 				if (!grouped[cat]) grouped[cat] = [];
 				grouped[cat].push(cmd);
 			});
-			
+
 			// Build help text with categories
 			const helpLines: string[] = [];
 			const categoryOrder = ['Chat', 'Actions', 'Pony states', 'Emotes', 'Expressions', 'House', 'Supporters', 'Debug', 'Other', 'Mod', 'Admin', 'Owner'];
 // moved Other above Mod so generic commands show earlier
 
-			
+
 			for (const cat of categoryOrder) {
 				if (grouped[cat]) {
 					helpLines.push('\n' + cat);
 					helpLines.push(grouped[cat].map((c: Command) => c.help).join('\n'));
 				}
 			}
-			
+
 			saySystem(client, helpLines.join('\n'));
 		}, false, 'Chat'),
 		command(['roll', 'rand', 'random'], '/roll [[min-]max] - randomize a number', '',
@@ -313,13 +313,13 @@ export function createCommands(world: World): Command[] {
 
 			// helpers for formatting
 			function ordinal(n: number) {
-				const s = ['th','st','nd','rd'];
+				const s = ['th', 'st', 'nd', 'rd'];
 				const v = n % 100;
-				return n + (s[(v-20)%10] || s[v] || s[0]);
+				return n + (s[(v - 20) % 10] || s[v] || s[0]);
 			}
 
 			function formatDate(d: Date) {
-				const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+				const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 				return `${ordinal(d.getDate())} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
 			}
 
@@ -330,10 +330,10 @@ export function createCommands(world: World): Command[] {
 				const mins = Math.floor(s / 60);
 				const secs = s % 60;
 				const parts: string[] = [];
-				if (days) parts.push(`${days}day${days>1?'s':''}`);
-				if (hours) parts.push(`${hours}hour${hours>1?'s':''}`);
-				if (mins) parts.push(`${mins}min${mins>1?'s':''}`);
-				if (secs || parts.length===0) parts.push(`${secs}sec${secs>1?'s':''}`);
+				if (days) parts.push(`${days}day${days > 1 ? 's' : ''}`);
+				if (hours) parts.push(`${hours}hour${hours > 1 ? 's' : ''}`);
+				if (mins) parts.push(`${mins}min${mins > 1 ? 's' : ''}`);
+				if (secs || parts.length === 0) parts.push(`${secs}sec${secs > 1 ? 's' : ''}`);
 				return parts.join(' ');
 			}
 
@@ -405,14 +405,14 @@ export function createCommands(world: World): Command[] {
 		}, false, 'Chat'),
 
 // account-related info commands moved out of the generic /account
-	command(['accountdate','accdate','creation','created'], '/accountdate - show date when your account was created', '', ({ }, client, _message, type, target, settings) => {
+	command(['accountdate', 'accdate', 'creation', 'created'], '/accountdate - show date when your account was created', '', ({ }, client, _message, type, target, settings) => {
 		const created = client.account.createdAt ? formatISODate(client.account.createdAt).replace(/-/g, '.') : 'unknown';
 		sayToOthers(client, `Creation Date: ${created}`, toAnnouncementMessageType(type), target, settings);
 	}, false, 'Other'),
-	command(['accountid','accid','id','whoami'], '/accountid - show your account ID', '', ({ }, client, _message, type, target, settings) => {
+	command(['accountid', 'accid', 'id', 'whoami'], '/accountid - show your account ID', '', ({ }, client, _message, type, target, settings) => {
 		sayToOthers(client, `Your ID: ${client.accountId}`, toAnnouncementMessageType(type), target, settings);
 	}, false, 'Other'),
-	command(['playtime','ptime','timeplayed'], '/playtime - show total playtime', '', ({ }, client, _message, type, target, settings) => {
+	command(['playtime', 'ptime', 'timeplayed'], '/playtime - show total playtime', '', ({ }, client, _message, type, target, settings) => {
 		const stored = (client.account.counters && (client.account.counters as any).playtime) ? (client.account.counters as any).playtime : 0;
 		const session = Math.round((Date.now() - client.connectedTime) / 1000);
 		const totalSeconds = stored + session;
@@ -420,7 +420,7 @@ export function createCommands(world: World): Command[] {
 		sayToOthers(client, text, toAnnouncementMessageType(type), target, settings);
 	}, false, 'Other'),
 
-	command(['age','birthage'], '/age - show your age based on birthdate in settings', '', ({ }, client, _message, type, target, settings) => {
+	command(['age', 'birthage'], '/age - show your age based on birthdate in settings', '', ({ }, client, _message, type, target, settings) => {
 		if (!client.account.birthdate) {
 			throw new UserError('birthdate not set');
 		}
@@ -587,7 +587,7 @@ export function createCommands(world: World): Command[] {
 		}, false, 'Mod'),
 		command(['goto'], '/goto <map_id> [instance] - teleport to map spawn', 'mod', ({ world }, client, message) => {
 			const parts = message.trim().split(/\s+/);
-			
+
 			if (parts.length === 0 || !parts[0]) {
 				const mapsList = new Map<string, Set<string>>();
 				for (const map of world.maps) {
@@ -611,7 +611,7 @@ export function createCommands(world: World): Command[] {
 				saySystem(client, lines.join('\n'));
 				return;
 			}
-			
+
 			const [id, instance] = parts;
 			const map = world.maps.find(map => map.id === id && (!instance || map.instance === instance));
 
@@ -667,7 +667,7 @@ export function createCommands(world: World): Command[] {
 			saySystem(client, lines.join('\n'));
 			return;
 		}
-		
+
 		// handle to/here subcommands
 		const parts = input.split(/\s+/);
 		if (parts[0].toLowerCase() === 'to' && parts[1]) {
@@ -694,7 +694,7 @@ export function createCommands(world: World): Command[] {
 			saySystem(client, `${target.accountName} has been teleported to you`);
 			return;
 		}
-		
+
 		const { x, y } = getSpawnTarget(client.map, input);
 		teleportTo(client, x, y);
 		saySystem(client, `Teleported to (${x.toFixed(1)}, ${y.toFixed(1)})`);
@@ -703,7 +703,7 @@ export function createCommands(world: World): Command[] {
 		command(['locations'], '/locations - show list all spawn locations on current map', 'mod', ({ }, client) => {
 			const map = client.map;
 			const locations = Array.from(map.spawns.keys());
-			
+
 			if (locations.length === 0) {
 				saySystem(client, 'No named locations on this map');
 			} else {
@@ -737,7 +737,7 @@ export function createCommands(world: World): Command[] {
 		command(['maps'], '/maps - list all maps on the server', 'mod', ({ world }, client) => {
 			// Count unique maps and their players
 			const mapData = new Map<string, { instances: number; players: number }>();
-			
+
 			for (const map of world.maps) {
 				const key = map.id;
 				const mapPlayers = world.clients.filter(c => c.map === map).length;
@@ -748,12 +748,12 @@ export function createCommands(world: World): Command[] {
 				data.instances++;
 				data.players += mapPlayers;
 			}
-			
+
 			const lines = [
 				`Server Maps (${mapData.size} total)`,
 				'---------------------',
 			];
-			
+
 			let index = 1;
 			mapData.forEach((data, id) => {
 				const playerText = data.players === 1 ? 'pony' : 'ponies';
@@ -764,7 +764,7 @@ export function createCommands(world: World): Command[] {
 				}
 				index++;
 			});
-			
+
 			saySystem(client, lines.join('\n'));
 		}, false, 'Mod'),
 		command(['map'], '/map - show current map info', 'mod', ({ world }, client) => {
@@ -772,7 +772,7 @@ export function createCommands(world: World): Command[] {
 			const { memory, entities } = getSizeOfMap(map);
 			const players = world.clients.filter(c => c.map === map).length;
 			const mapName = map.id || 'unknown';
-			
+
 			const lines = [
 				'Map info',
 				'-----------------',
@@ -784,7 +784,7 @@ export function createCommands(world: World): Command[] {
 				`Entities:    ${entities}`,
 				`Memory:      ${(memory / 1024).toFixed(2)} KB`,
 			];
-			
+
 			saySystem(client, lines.join('\n'));
 		}, false, 'Mod'),
 
@@ -860,15 +860,15 @@ export function createCommands(world: World): Command[] {
 				if ((world as any).timeIntervalId) {
 					clearInterval((world as any).timeIntervalId);
 				}
-				
+
 				// Immediately set time to day
 				world.setTime(12);
-				
+
 // Periodically re-set time every 1 seconds to maintain eternal day
 			(world as any).timeIntervalId = setInterval(() => {
 				world.setTime(12);
 			}, 1000);
-				
+
 				saySystem(client, 'Time set to eternal day (12:00) - continuously enforced');
 				return;
 			}
@@ -878,22 +878,22 @@ export function createCommands(world: World): Command[] {
 				if ((world as any).timeIntervalId) {
 					clearInterval((world as any).timeIntervalId);
 				}
-				
+
 				// Immediately set time to night
 				world.setTime(0);
-				
+
 // Periodically re-set time every 1 seconds to maintain eternal night
 			(world as any).timeIntervalId = setInterval(() => {
 				world.setTime(0);
 			}, 1000);
-				
+
 				saySystem(client, 'Time set to eternal night (00:00) - continuously enforced');
 				return;
 			}
 
 			throw new UserError('Usage: /time HH:MM or /time day or /time night');
 		}, false, 'Admin'),
-	
+
 	// admin counter modification
 	command(['collect'], '/collect <kind> [amount|clear] - give/remove counters. Syntax: /collect gift 100 or /collect 100 gift', 'admin', ({ }, client, message) => {
 		const parts = message.trim().split(/\s+/).filter(p => p);
@@ -1079,7 +1079,7 @@ export function createCommands(world: World): Command[] {
 			}
 			client.account.createdAt = d;
 			Account.updateOne({ _id: client.accountId }, { createdAt: d }).exec();
-			saySystem(client, `creation date set to ${d.toISOString().replace(/T.*$/,'')}`);
+			saySystem(client, `creation date set to ${d.toISOString().replace(/T.*$/, '')}`);
 		}, false, 'Admin'),
 
 		command(['togglerestore'], '/togglerestore - toggle terrain restoration', 'admin', ({ world: { options } }, client) => {

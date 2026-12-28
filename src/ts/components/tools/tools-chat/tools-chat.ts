@@ -88,7 +88,7 @@ export class ToolsChat implements AfterViewInit {
 		{ label: 'РАЗРАБОТЧИК tag', color: ADMIN_COLOR, font: () => fontSmallPal },
 		{ label: 'САППОРТЕР tag', color: PATREON_COLOR, font: () => fontSmallPal },
 		{ label: 'СКРЫТЫЙ tag', color: ANNOUNCEMENT_COLOR, font: () => fontSmallPal },
-		
+
 	];
 	private bg = GRASS_COLOR;
 	private initialized = false;

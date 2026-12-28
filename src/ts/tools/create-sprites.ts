@@ -958,7 +958,7 @@ function createSpritesTS(dest: string, config: SpriteTSConfig) {
 	const { objects, objects2 } = config.result;
 
 	let ts = fs.readFileSync(path.join(rootPath, 'src', 'ts', 'tools', 'sprites-template.ts'), 'utf8');
-	ts = ts.replace(/export \{.+?\r\n/, '');
+	ts = ts.replace(/export \{.+?\r?\n/, '');
 	ts = ts.replace('/*SPRITE_SHEET*/', `images/${config.spriteFileName}`);
 	ts = ts.replace('/*SPRITE_SHEET_PALETTE*/', `images/${config.paletteFileName}`);
 	ts = ts.replace('/*SPRITE_SHEET_PALETTE_ALPHA*/', `images/${config.paletteAlphaFileName}`);
@@ -1002,7 +1002,7 @@ export const head1 = [
 ];
 	`;
 
-	fs.writeFileSync(dest, ts.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'), 'utf8');
+	fs.writeFileSync(dest, ts.replace(/\r\n/g, '\n'), 'utf8');
 }
 
 function fixPixelRect(sprites: (Sprite | null)[], objects: any, srcName: string, dstName: string) {

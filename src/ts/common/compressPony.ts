@@ -765,7 +765,7 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 	try {
 		const data = readPonyFromString(info);
 		const pony = postdecompressPony(data, colorToString);
-		
+
 		if (editable) {
 			const base = createBasePony();
 			// Merge but preserve locked fill values from base (which may have been BLACK from decompression)
@@ -776,7 +776,7 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 				}
 				return undefined;
 			});
-			
+
 			// Restore locked fills in extraAccessory from base, as they're used for dynamic synchronization
 			if (result.extraAccessory && base.extraAccessory && result.extraAccessory.lockFills && result.extraAccessory.fills && base.extraAccessory.fills) {
 				for (let i = 0; i < result.extraAccessory.lockFills.length; i++) {
@@ -785,7 +785,7 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 					}
 				}
 			}
-			
+
 			return syncLockedPonyInfo(result);
 		}
 
