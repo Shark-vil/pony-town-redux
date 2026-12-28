@@ -4,7 +4,7 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 ## Next work in order
 
-The following local tooling and comparison work is tracked separately from the upstream feature count. The [execution plan](local-debug-and-island.md) defines the order, tools and acceptance checks.
+Local work is tracked separately from the upstream feature count. See the [debug and island plan](local-debug-and-island.md) for D01–D04 and A10–A11.
 
 - [x] **P1** [D01 · Verify local ownership and map the existing permissions](local-debug-and-island.md#d01-local-ownership) · [Role setup](../README.md#addingremoving-roles) · [Registration](../src/ts/server/accountUtils.ts) · Owner used /map and admin. Second account received HTTP 403.
 - [x] **P1** [D02 · Add fast navigation and a server-enforced player view](local-debug-and-island.md#d02-actions-and-player-view) · [Server actions](../src/ts/server/localDebug.ts) · [Tests](../src/ts/tests/server/localDebug.spec.ts)
@@ -15,6 +15,19 @@ The following local tooling and comparison work is tracked separately from the u
 
 - [x] **P1** [Experimental graphics and shared environment](experimental-graphics.md) · **G4 passed 2026-12-27** · [Measurements and review decisions](audits/experimental-graphics.md) · [Graphics guide](graphics-guide.md) · [Acceptance report](audits/graphics-revision.md)
 - [ ] **P1** [Password sign-in protection and cookie preferences](password-sign-in-and-cookies.md) · **In progress** · Production-key verification pending
+
+### Client and server architecture
+
+Keep TypeScript and Node.js. Follow the [execution order and verification rules](client-server.md#execution-order) and capture the baseline before refactoring.
+
+- [ ] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop)
+- [ ] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load)
+- [ ] **P1** [ARCH01 · Define and enforce client, server and shared imports](client-server.md#arch01-enforce-module-boundaries)
+- [ ] **P1** [ARCH02 · Isolate shared rules and generate server game data](client-server.md#arch02-isolate-shared-rules-and-game-data)
+- [ ] **P1** [ARCH03 · Separate socket contracts and verify compatibility](client-server.md#arch03-preserve-the-network-contract)
+- [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
+- [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
+- [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)
 - [ ] **P2** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
 
 ## Using the index
