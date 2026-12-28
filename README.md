@@ -47,11 +47,11 @@ docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
 
 The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
 
-[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB. Publishing uses `latest` for `master`, `dev` for `dev`, the Git tag for pushes of `v*` tags, and `sha-<full-sha>` for each published build. After the first successful push, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB. Publishing runs only on `master`, where each successful build gets `latest` and `sha-<full-sha>`. Pushes to `dev` and pull requests run the build and smoke test. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
 ### Build from source
 
-Download the repository's assets with `git lfs pull`, then build and start the server.
+For a Git checkout, download the repository's assets with `git lfs pull`. Then build and start the server.
 
 ```bash
 docker compose up -d --build
@@ -69,6 +69,14 @@ Edit `config.json` on the host to change runtime settings such as the title, hos
 Use `mongo` as the host in `db` to connect to the Compose database. MongoDB initializes its application user from that URL on the first start. Keep those credentials in `config.json` when reusing the database volume. MongoDB data, server settings, saved maps and logs persist in named volumes across `docker compose down` and subsequent starts.
 
 For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS origin and configure `proxy` for the trusted proxy. Keep the loopback publishing rule when the proxy runs on the Docker host.
+
+## Publish a release
+
+Pony Town Redux stores its release version in `VERSION.txt` as a single `MAJOR.MINOR.PATCH` value, starting at `1.0.0`. Pony Town `0.55.2` identifies the upstream base, and `1.4.0` is the existing npm package version. The public changelog groups changes by season and patch. The server displays the configured `displayVersion` when present and uses the npm package version as a fallback. [Redux release version](VERSION.txt) · [Upstream base](#ponytown-v0552) · [Package metadata](package.json) · [Config template](config-template.json)
+
+To publish a Redux release, set the new version in `VERSION.txt`, update the public changelog and merge both changes into `master`. After the image build and smoke test pass, the workflow uses the file's version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
+
+Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 
 ## Prerequisites
 
