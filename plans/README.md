@@ -40,6 +40,8 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P2** [ARCH03.1 · Separate socket contracts, handlers and codecs](client-server.md#arch03-preserve-the-network-contract) · [Recipient and packet checks](audits/client-server-refactor-report.md#arch031)
 - [x] **P2** [ARCH03.2 · Verify protocol, save and gameplay compatibility](client-server.md#arch03-preserve-the-network-contract) · [Version and persistence checks](audits/client-server-refactor-report.md#arch032)
 - [x] **P2** [Closure.1 · Separate browser state, drawing and input from shared declarations](client-server.md#implementation-checkpoints) · [Ownership and rendering checks](audits/client-server-refactor-report.md#closure1)
+- [x] **P2** [Closure.2 · Enforce source, platform and compiled boundaries without exceptions](client-server.md#arch01-enforce-module-boundaries) · [CI and runtime checks](audits/client-server-refactor-report.md#closure2)
+- [ ] **P2** [Closure.3 · Separate admin and presentation responsibilities](client-server.md#implementation-checkpoints)
 - [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
@@ -160,6 +162,8 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [ ] **P2** [F07 · Load development updates from the Webpack server](tasks/F07-dev-updates.md) · [Reproduction](audits/client-server-refactor-report.md#development-module-update)
 
 - [ ] **P2** [F05 · Open the first available map in Tools](tasks/F05-tools-map.md) · [Reproduction](audits/client-server-refactor-report.md#tools-map-on-first-open)
 

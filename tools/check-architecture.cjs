@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { isBuiltin } = require('node:module');
+const { createRequire, isBuiltin } = require('node:module');
 const ts = require('typescript');
 
 const configPath = "resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json')";
@@ -12,7 +12,8 @@ const browser = new Set([
 function packageTarget(id) {
 	if (isBuiltin(id)) return 'server/package:' + id;
 	const pkg = id.split('/')[0];
-	if (id === 'ag-sockets/dist/browser') return 'client/package:' + id;
+	if (pkg === 'ag-sockets') id = path.posix.normalize(id).replace(/\.js$/, '');
+	if (id === 'ag-sockets/dist/browser' || id === 'ag-sockets/dist/clientSocket') return 'client/package:' + id;
 	if (portable.has(pkg) || /^ag-sockets\/dist\/(utf8|method|interfaces|packet\/binary(Reader|Writer))$/.test(id)) return;
 	// New dependencies stay server-only until classified for the browser or both applications.
 	return (browser.has(pkg) ? 'client/package:' : 'server/package:') + id;
@@ -30,22 +31,74 @@ function owner(name) {
 	throw new Error('Unclassified module ' + name);
 }
 
-function isLoader(expression) {
-	if (expression.kind === ts.SyntaxKind.ImportKeyword || ts.isIdentifier(expression) && expression.text === 'require') {
-		return true;
+function unwrap(node) {
+	while (ts.isParenthesizedExpression(node) || ts.isAssertionExpression(node) || ts.isNonNullExpression(node)) {
+		node = node.expression;
 	}
-	if (expression.expression?.text !== 'module') return false;
-	return ts.isPropertyAccessExpression(expression) && expression.name.text === 'require' ||
-		ts.isElementAccessExpression(expression) && expression.argumentExpression?.text === 'require';
+	return node;
 }
 
-function dependencies(file, name, resolve) {
+function property(node) {
+	if (ts.isPropertyAccessExpression(node)) return node.name.text;
+	if (ts.isElementAccessExpression(node)) return node.argumentExpression?.text;
+}
+
+function isLoader(expression) {
+	const node = unwrap(expression);
+	if (node.kind === ts.SyntaxKind.ImportKeyword || ts.isIdentifier(node) && node.text === 'require') return true;
+	const key = property(node);
+	if (!key) return false;
+	const object = unwrap(node.expression).text;
+	return object === 'module' && key === 'require' || object === 'require' && key === 'resolve';
+}
+
+function aliasesLoader(node) {
+	if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+		return ['bind', 'call', 'apply'].includes(property(node)) && isLoader(node.expression);
+	}
+	const value = ts.isVariableDeclaration(node) ? node.initializer :
+		ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken ? node.right : undefined;
+	if (!value) return false;
+	const target = unwrap(value);
+	// Destructuring module or assigning it to another identifier hides module.require calls.
+	return isLoader(target) || ts.isIdentifier(target) && target.text === 'module';
+}
+
+// TypeScript declares these cross-platform globals in the DOM library or @types/node.
+const portableGlobals = new Set([
+	'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+	'URL', 'URLSearchParams', 'AbortController', 'AbortSignal', 'fetch',
+]);
+
+function checkGlobal(node, checker, name) {
+	if (!ts.isIdentifier(node) && !(ts.isStringLiteralLike(node) && ts.isElementAccessExpression(node.parent))) return;
+	if (node.text === 'require' || portableGlobals.has(node.text)) return;
+	const symbol = ts.isShorthandPropertyAssignment(node.parent) ?
+		checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
+	const declarations = symbol?.declarations;
+	// A local augmentation does not make a platform type portable. Standard ES globals can be augmented too.
+	if (!declarations || declarations.some(d => /\/lib\.es\d/.test(d.getSourceFile().fileName))) return;
+	for (const d of declarations) {
+		if (ts.isMethodSignature(d) || ts.isPropertySignature(d)) continue;
+		const file = d.getSourceFile().fileName;
+		if (/\/lib\.(dom|webworker)(\.iterable)?\.d\.ts$/.test(file) && owner(name) !== 'browser' ||
+			/\/@types\/node\/.+\.d\.ts$/.test(file) && owner(name) !== 'server') {
+			throw new Error(name + ': platform global outside its layer: ' + node.text);
+		}
+	}
+}
+
+function dependencies(file, name, resolve, checker) {
 	const targets = new Set();
 	function visit(node) {
+		if (checker) checkGlobal(node, checker, name);
 		let spec;
 		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) spec = node.moduleSpecifier;
 		if (ts.isExternalModuleReference(node)) spec = node.expression;
 		if (ts.isImportTypeNode(node)) spec = node.argument.literal;
+		if (aliasesLoader(node)) {
+			throw new Error(name + ': cannot verify aliased loader ' + node.getText(file));
+		}
 		if (ts.isCallExpression(node) && isLoader(node.expression)) {
 			spec = node.arguments[0];
 			if (!spec || !ts.isStringLiteralLike(spec)) {
@@ -64,7 +117,20 @@ function dependencies(file, name, resolve) {
 	return [...targets].sort();
 }
 
-function scan(project) {
+function compiledDependencies(dir, name, resolve) {
+	const output = path.join(dir, name.replace(/\.ts$/, '.js'));
+	const code = ts.sys.readFile(output);
+	if (code === undefined) throw new Error('Missing compiled file: ' + output);
+	const load = createRequire(output);
+	const js = ts.createSourceFile(output, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+	return dependencies(js, name, id => {
+		if (!id.startsWith('.') || id === '../../../package.json' && name === 'server/config.ts') return resolve(id);
+		// Use Node resolution so a stale sibling.js cannot silently shadow sibling/index.js.
+		return path.relative(dir, load.resolve(id)).replace(/\\/g, '/').replace(/\.js$/, '.ts');
+	});
+}
+
+function scan(project, compiled = false) {
 	const dir = path.dirname(project);
 	const root = path.join(dir, 'src/ts');
 	const relative = file => path.relative(root, file).replace(/\\/g, '/');
@@ -75,10 +141,11 @@ function scan(project) {
 	const program = ts.createProgram(fileNames.filter(f => !relative(f).startsWith('tests/')), options);
 	const cache = ts.createModuleResolutionCache(dir, f => f, options);
 	const source = {}, runtime = {};
+	const checker = program.getTypeChecker();
 	for (const file of program.getSourceFiles()) {
 		const name = relative(file.fileName);
 		if (file.isDeclarationFile && name.startsWith('../')) continue;
-		owner(name);
+		const layer = owner(name);
 		function resolve(id) {
 			if (id === '../../../package.json' && name === 'server/config.ts') return;
 			const result = ts.resolveModuleName(id, file.fileName, options, ts.sys, cache).resolvedModule;
@@ -87,7 +154,7 @@ function scan(project) {
 			if (id.startsWith('.') || path.isAbsolute(id)) throw new Error(name + ': unresolved ' + id);
 			return packageTarget(id);
 		}
-		source[name] = dependencies(file, name, resolve);
+		source[name] = dependencies(file, name, resolve, layer === 'tools' || layer === 'tests' ? undefined : checker);
 		if (file.isDeclarationFile) {
 			runtime[name] = [];
 			continue;
@@ -99,6 +166,13 @@ function scan(project) {
 			runtime[name] = dependencies(js, name, resolve);
 		});
 		if (!runtime[name]) throw new Error('No JavaScript emitted for ' + name);
+		if (compiled) {
+			const actual = compiledDependencies(path.join(dir, 'src/scripts'), name, resolve);
+			if (actual.join('\n') !== runtime[name].join('\n')) {
+				throw new Error(name + ': compiled dependencies differ. Expected ' + runtime[name] + '. Found ' + actual);
+			}
+			runtime[name] = actual;
+		}
 	}
 	return { source, runtime };
 }
@@ -135,9 +209,8 @@ function inventory(graph) {
 	return { graph, entries, cycles, paths };
 }
 
-function check(graphs, exceptions) {
+function check(graphs) {
 	const source = inventory(graphs.source), runtime = inventory(graphs.runtime);
-	const remaining = new Set(exceptions);
 	const violations = {}, errors = [];
 	for (const [name, targets] of Object.entries(source.graph)) {
 		const from = owner(name);
@@ -148,25 +221,25 @@ function check(graphs, exceptions) {
 			const key = (emitted ? 'runtime ' : 'source ') + name + ' -> ' + target;
 			const routes = (emitted ? runtime : source).paths.get(name) || [[name]];
 			violations[key] = routes.map(route => [...route, target].join(' -> '));
-			if (!remaining.delete(key)) errors.push(key + '\n  ' + violations[key].join('\n  '));
+			errors.push(key + '\n  ' + violations[key].join('\n  '));
 		}
 	}
-	for (const key of remaining) errors.push('Remove stale exception: ' + key);
 	return { source, runtime, violations, errors };
 }
 
 module.exports = { scan, check };
 
 if (require.main === module) {
-	const exceptions = require('./architecture-exceptions.json');
-	const result = check(scan(path.resolve(__dirname, '../tsconfig.json')), Object.values(exceptions).flat());
+	const compiled = process.argv.includes('--compiled');
+	const result = check(scan(path.resolve(__dirname, '../tsconfig.json'), compiled));
 	if (process.argv.includes('--map')) {
 		console.log(JSON.stringify(result, (key, value) => key === 'paths' ? undefined : value, 2));
 	} else {
 		for (const [kind, { graph, cycles }] of [['source', result.source], ['runtime', result.runtime]]) {
 			console.log(kind, Object.keys(graph).length, 'modules,', cycles.length, 'cycle paths');
 		}
-		console.log(Object.keys(result.violations).length, 'boundary exceptions');
+		if (compiled) console.log('Verified compiled dependencies in src/scripts');
+		console.log(Object.keys(result.violations).length, 'boundary violations');
 	}
 	if (result.errors.length) {
 		console.error(result.errors.join('\n'));

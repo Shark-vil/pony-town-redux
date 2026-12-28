@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Check browser and Node globals and resolve compiled imports from disk in CI. Removed the temporary dependency exceptions. Push checks also run the compiled Mocha suite.
 - Keep animation, graphics types, drag events and seasonal light colors in the browser. The server owns queue limits and cleanup timers. Both sides still share the same clock and game rules.
 - Check the build before saving for Play, issuing a token or starting game and admin handlers. Stop failed socket handshakes after ten seconds. Gulp, Workbox and TypeScript now use the same generated version keys.
 - Register game and admin requests from shared contracts. Filter each recipient’s updates on the server before writing the same binary packets with the shared codec.

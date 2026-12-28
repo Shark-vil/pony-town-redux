@@ -18,8 +18,10 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | ARCH02.3 | COMPLETED | Finish entity separation and start without any browser runtime | APPROVED | `e73e91f` |
 | ARCH03.1 | COMPLETED | Shared socket contracts, unchanged packets and server authority | APPROVED | `7145178` |
 | ARCH03.2 | COMPLETED | Network, persistence, gameplay and mismatch recovery | APPROVED | `a0547f7` |
-| Closure.1 | COMPLETED | Move browser state, input and graphics types out of shared code | APPROVED | Recorded in the next update |
-| Closure | PENDING | No exceptions, complete regression checks and cumulative audit | Pending | Pending |
+| Closure.1 | COMPLETED | Move browser state, input and graphics types out of shared code | APPROVED | `1e82caa` |
+| Closure.2 | COMPLETED | Strict source, platform and compiled checks in CI | APPROVED | Recorded in the next update |
+| Closure.3 | PENDING | Separate remaining admin and presentation responsibilities | Pending | Pending |
+| Closure | PENDING | Complete regression checks, baseline comparison and final review | Pending | Pending |
 
 ## Dependency analysis
 
@@ -37,10 +39,11 @@ The provisional scan in the plan counted local application imports. The first fu
 | ARCH03.1 | 0 | 0 | 0 / 0 |
 | ARCH03.2 | 0 | 0 | 0 / 0 |
 | Closure.1 | 0 | 0 | 0 / 0 |
+| Closure.2 | 0 | 0 | 0 / 0 |
 
 ### Entry points at ARCH01
 
-Run `node tools/check-architecture.cjs --map` for the complete adjacency lists, reachable files, cycle paths and the route from each applicable entry to every exception. Counts include the entry itself. The checker treats the shared hash as portable, the changelog as server data and sprite metadata as browser data. The fixtures and build tools may exercise both applications. Application code cannot import those tools or tests.
+After building, run `node tools/check-architecture.cjs --compiled --map` for the complete adjacency lists, reachable files, cycle paths and routes to violations. Counts include the entry itself. The checker treats the shared hash as portable, the changelog as server data and sprite metadata as browser data. The fixtures and build tools may exercise both applications. Application code cannot import those tools or tests.
 
 | Entry under src/ts | Source files | Emitted files |
 | --- | ---: | ---: |
@@ -52,7 +55,7 @@ Run `node tools/check-architecture.cjs --map` for the complete adjacency lists, 
 | tools/perf-simulation.ts | 167 | 130 |
 | tools/perf-workload.ts | 108 | 14 |
 
-At ARCH01 the temporary list assigns 16 edges to ARCH02.1, 22 to ARCH02.2, 14 to ARCH02.3 and 10 to ARCH03.1. A type-only exception cannot cover a new runtime dependency. New and stale entries fail the check.
+At ARCH01 the temporary list assigned 16 edges to ARCH02.1, 22 to ARCH02.2, 14 to ARCH02.3 and 10 to ARCH03.1. A type-only exception cannot cover a new runtime dependency. New and stale entries fail the check.
 
 ## Testing and compatibility evidence
 
@@ -174,6 +177,23 @@ The unseeded cave image differed even across two baseline loads. [Region creatio
 
 In a Node event fixture, dispatch `mousedown` on an element, unsubscribe from `handleDrag`, then dispatch `mousemove` and `blur` on the window. The expected callback list after disposal remains at `start`. On both `7d7ced4` and this change it advances through `drag` and `end`. The original directive removes the remaining listeners on release or blur. This issue predates the module moves. [F06](../tasks/F06-drag-disposal.md) covers disposal during a drag and browser reproduction.
 
+### Closure.2
+
+The first audit returned CHANGES_REQUIRED. Parenthesized and bound loaders and shorthand and bracket access to DOM globals escaped detection. The browser transport also passed when imported with a `.js` extension. The new fixtures reproduced four failing cases. The checker now unwraps direct loaders, rejects indirect aliases, resolves shorthand and literal keys through TypeScript and classifies both socket entry spellings alike. Repeated the Windows and Linux tests and the disk check. The full dependency map remained identical to Closure.1. Independent re-review returned APPROVED. The auditor confirmed all three corrections and verified 2,163 local loads across 443 compiled files.
+
+Removed the temporary exception file and approval path. The [boundary check](../../tools/check-architecture.cjs) now resolves platform symbols against the TypeScript declarations, including augmented WebGL types, and checks aliased loaders and `require.resolve`. The [browser entry](../../src/ts/bootstrap-common.ts) declares Webpack's optional hot API locally. The [UTF-8 benchmark](../../src/ts/components/tools/tools-perf/methods.ts) takes the `Uint8Array` its caller supplies. No executable JavaScript changed. Against `1e82caa`, the bootstrap output matched byte for byte and the benchmark output lost only a commented import. All 17 encoding controls matched.
+
+- The [new fixtures](../../tools/check-architecture.test.cjs) first reproduced missing checks for a DOM type, a Node global and a missing compiled file. Extending these to server and browser globals caught the two type dependencies. The final cases exercise declaration merging, local shadowing, an erased import, indirect generated sprites, a stale file shadowing a directory index and a changed runtime load.
+- [Push checks](../../.github/workflows/push.yml) now run `npm run check-architecture -- --compiled` and `npm run test-js` after the sprite build. The first command ran 13 tests and compared Node resolution on disk with whole-program emission. The graph matched Closure.1 exactly with 443 files, 3,138 source pairs and 2,548 emitted pairs, including classified external dependencies. The server reaches 153 source and 152 emitted files including itself. No forbidden edge appeared.
+- On Windows, copied only tracked working files including 853 materialized Git LFS assets and used the CI configuration. `npm ci --no-audit --no-fund --prefer-offline`, lint, `npm run build-sprites`, the compiled graph check, `npm run test-js`, both TypeScript checks and the Node tests passed. After extending the platform checks, reran `npm run build`, lint, both type checks, `npm run sw`, both graph modes, 14 Node tests and 44 focused suites in development and production (1,997 passing, 22 pending each).
+- During concurrent Windows and Docker builds, the synchronous nearby-player test in [minimap.spec.ts](../../src/ts/tests/client/minimap.spec.ts) exceeded 2,000 ms once (3,186 passing, 25 pending, one timeout). Ran the compiled minimap suite alone three times with all four tests passing. The same test took 97, 84 and 87 ms. Without a concurrent build, `npm test` and `npm run test-js` each passed with 3,187 passing and 25 pending. No timeout or assertion was changed.
+- Built the Linux [Dockerfile](../../Dockerfile) build stage with `docker build --target build`. Mounted the final two TypeScript modules, declaration file and two checker files read-only over that build. With networking disabled, `npm run ts`, the compiled graph check and `npm run test-js` passed with the same counts and no violations.
+- BrowserMCP verified Play and Leave with Gulp, the TypeScript build and Webpack on loopback. In the isolated tools page at `/tools/perf`, **utf** ran all three encoders on synthetic data. The development SockJS client logged its existing unload policy warning.
+
+#### Development module update
+
+In the [development setup](../../README.md#running-in-development-compiles-faster-and-has-extra-tools), load the tools page and change the [browser bootstrap](../../src/ts/bootstrap-common.ts) in a disposable copy. The dev server recompiles but the tab reloads the entire page. Repeated with the original modules from `1e82caa` and with this change. BrowserMCP observed the same HTTP 404 for the hot update manifest at the site origin followed by a new page time origin. The same manifest on port 8091 returned HTTP 200. The edited code took effect after the reload. The isolated probe was removed. [F07](../tasks/F07-dev-updates.md) tracks update routing.
+
 ## Documentation and limitations
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts, terrain data, entity views and request contracts. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The [player changelog](../../CHANGELOG.md) covers the update prompt and retry. The developer entry records acceptance checks, timeout and generation changes. The graphics guide, game design specification, MODLOG catalog link and island references point to the current owners. Production deployment, real accounts and private player data are excluded. The game design specification, graphics notes and affected task links now identify the client types and light curves. The final regression run and cumulative review are pending.
+The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts, terrain data, entity views and request contracts. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The [player changelog](../../CHANGELOG.md) covers the update prompt and retry. The developer entry records acceptance checks, timeout and generation changes. The graphics guide, game design specification, MODLOG catalog link and island references point to the current owners. Production deployment, real accounts and private player data are excluded. The game design specification, graphics notes and affected task links now identify the client types and light curves. The setup and contributor instructions now cover the compiled boundary check. The final regression run and cumulative review are pending.
