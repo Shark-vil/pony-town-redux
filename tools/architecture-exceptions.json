@@ -21,11 +21,6 @@
     "runtime common/encoders/updateEncoder.ts -> server/logger.ts",
     "runtime common/encoders/updateEncoder.ts -> server/playerUtils.ts",
     "runtime common/encoders/updateEncoder.ts -> server/serverRegion.ts",
-    "runtime server/server.ts -> client/clientActions.ts",
-    "runtime server/server.ts -> client/clientAdminActions.ts",
-    "source common/encoders/updateEncoder.ts -> server/serverInterfaces.ts",
-    "source server/adminServerActions.ts -> client/clientAdminActions.ts",
-    "source server/serverActionsManager.ts -> client/clientActions.ts",
-    "source server/serverInterfaces.ts -> client/clientActions.ts"
+    "source common/encoders/updateEncoder.ts -> server/serverInterfaces.ts"
   ]
 }

@@ -1,9 +1,7 @@
-import { SocketClient, ClientExtensions } from 'ag-sockets';
 import * as fs from 'fs';
 import { noop, random } from 'lodash';
 import { HOUR, SECOND, SEASON, HOLIDAY, UNHIDE_TIMEOUT, MINUTE } from '../common/constants';
 import { CharacterState, ServerConfig, Settings } from '../common/adminInterfaces';
-import { ClientActions } from '../client/clientActions';
 import {
 	updateAccountSafe, timeoutAccount, reportInviteLimitAccount, reportSwearingAccount, reportSpammingAccount,
 	reportFriendLimitAccount
@@ -105,7 +103,7 @@ export function createServerActionsFactory(
 	const move = createMove(teleportCounter);
 	const ignorePlayer = createIgnorePlayer(updateAccount);
 
-	async function createServerActions(client: ClientActions & SocketClient & ClientExtensions & IClient) {
+	async function createServerActions(client: IClient) {
 		const { account } = client.tokenData as TokenData;
 		const [friendIds, hideIds] = await Promise.all([findFriendIds(account._id), findHideIds(account._id)]);
 		createClientAndPony(client, friendIds, hideIds, server, world, statesCounter);

@@ -12,8 +12,10 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | --- | --- | --- | --- | --- |
 | ARCH01 | COMPLETED | Source and emitted graphs, CI, positive and negative fixtures | APPROVED | `e8fa2d8` |
 | ARCH02.1 | COMPLETED | Shared text and character processing, equivalent validation | APPROVED | `5f32fe8` |
-| ARCH02.2 | COMPLETED | Map, movement, collision and prediction parity | APPROVED | Recorded in the next update |
-| ARCH02.3 | PENDING | Server starts without graphics or the full pixel sheet | Pending | Pending |
+| ARCH02.2 | COMPLETED | Map, movement, collision and prediction parity | APPROVED | `f578b58` |
+| ARCH02.3a | COMPLETED | Remove browser callback loads at server registration | APPROVED | Recorded in the next update |
+| ARCH02.3b | PENDING | Replace the full sheet and separate palette handling | Pending | Pending |
+| ARCH02.3 | PENDING | Finish entity separation and start without any browser runtime | Pending | Pending |
 | ARCH03.1 | PENDING | Shared socket contracts, unchanged packets and server authority | Pending | Pending |
 | ARCH03.2 | PENDING | Network, persistence, gameplay and mismatch recovery | Pending | Pending |
 | Closure | PENDING | No exceptions, complete regression checks and cumulative audit | Pending | Pending |
@@ -28,6 +30,7 @@ The provisional scan in the plan counted local application imports. The first fu
 | ARCH01 | 62 | 53 | 64 / 34 |
 | ARCH02.1 | 49 | 41 | 68 / 35 |
 | ARCH02.2 | 25 | 20 | 72 / 39 |
+| ARCH02.3a | 20 | 18 | 9 / 9 |
 
 ### Entry points at ARCH01
 
@@ -81,6 +84,15 @@ The first audit returned CHANGES_REQUIRED. It reproduced missing edges for Node 
 - The loopback workload command above with `motion 2 5 52`, `reconnect 2 7 52` and `islands 2 5 52` reported 40 remote moves, four admissions in the reconnect case and four shared edits over five trips. There were no unexpected disconnects or duplicate or out-of-order probes.
 - The independent auditor compared the moved declarations, reran the focused tests, replay, type check and architecture fixtures, and loaded the shared calculations without either application. No new cycles or blocking findings remained.
 
+### ARCH02.3a
+
+The server imported both browser callback classes solely for socket registration and typing. This first part of ARCH02.3 brings forward the client half of ARCH03.1 because it loaded the renderer transitively. [GameClient and AdminClient](../../src/ts/common/clientContracts.ts) declare typed callbacks in wire order. The server registers the metadata and the browser implements the callbacks. Connection lifecycle hooks and Angular state remain in the browser. The server action classes and update encoder remain for ARCH03.1.
+
+- Five [protocol tests](../../src/ts/tests/server/protocolCompatibility.spec.ts) passed before the move using [method tables](../../src/tests/compatibility/socket-methods.json) and synthetic packets captured from `7d7ced4`. They cover all 31 game requests, 22 callbacks, 85 admin requests and one admin callback, handler existence, production limits, the development tile limit, binary round trips, JSON responses, filtered updates and malformed frames.
+- The first type check flagged a cast from the concrete browser class in `mockClient`. Mocks now use the registered callback list. The focused Mocha command with `client/clientActions`, `server/serverActions`, `server/protocolCompatibility` and `services/liveCollection` passed 189 with two pending. With `NODE_ENV=production`, `node node_modules/mocha/bin/mocha src/scripts/tests/server/protocolCompatibility.spec.js --exit -R dot` passed all five. All standard checks passed with 3,137 passing and 25 pending. Six architecture fixtures passed across 425 modules.
+- The combined production process ran from a copy without either compiled client handler or the compiled components directory. BrowserMCP and the isolated Chrome client joined the same map and exchanged a local chat update after travel. The admin title changed from `1 | 1` to `0 | 1` after the remaining character left. The workload with `reconnect 2 6 52` admitted four of four connections with no unexpected disconnects.
+- Independent review verified that all 139 registered methods and the emitted client options match the original captures in both modes. All four focused suites passed independently in production and development. No blocking findings.
+
 ## Documentation and limitations
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction and world split. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.
+The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split and callback contracts. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.

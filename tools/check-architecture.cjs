@@ -12,7 +12,7 @@ const browser = new Set([
 function packageTarget(id) {
 	if (isBuiltin(id)) return 'server/package:' + id;
 	const pkg = id.split('/')[0];
-	if (portable.has(pkg) || id === 'ag-sockets/dist/browser' || id === 'ag-sockets/dist/utf8') return;
+	if (portable.has(pkg) || /^ag-sockets\/dist\/(browser|utf8|method|interfaces)$/.test(id)) return;
 	// New dependencies stay server-only until classified for the browser or both applications.
 	return (browser.has(pkg) ? 'client/package:' : 'server/package:') + id;
 }

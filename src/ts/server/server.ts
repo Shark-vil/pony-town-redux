@@ -22,8 +22,7 @@ import { rollbarCheckIgnore } from '../common/rollbar';
 import { isBanned } from '../common/adminUtils';
 import { includes } from '../common/utils';
 import { STAMP } from '../generated/hash';
-import { ClientActions } from '../client/clientActions';
-import { ClientAdminActions } from '../client/clientAdminActions';
+import { GameClient, AdminClient } from '../common/clientContracts';
 import { ServerActions } from './serverActions';
 import { AdminServerActions } from './adminServerActions';
 import { IAccount, Account } from './db';
@@ -259,7 +258,7 @@ if (args.game) {
 		},
 	};
 
-	const gameSocket = host.socket(ServerActions, ClientActions, createServerActions as any, options);
+	const gameSocket = host.socket(ServerActions, GameClient, createServerActions as any, options);
 	const tokens = tokenService(gameSocket);
 
 	start(world, server, localHost);
@@ -286,12 +285,12 @@ if (args.admin) {
 		app.use('/api-internal-admin', internal(config, server), wrapApi(server, adminApi));
 	}
 
-	const createClient = (client: ClientAdminActions & ClientExtensions) =>
+	const createClient = (client: AdminClient & ClientExtensions) =>
 		new AdminServerActions(client, server, settings, adminService!, endPoints!, removedDocument);
 
 	const base = '/admin';
 	const assetsBase = args.standaloneadmin ? '/admin' : '';
-	const adminSocket = host.socket(AdminServerActions, ClientAdminActions, createClient, socketOptionsBase);
+	const adminSocket = host.socket(AdminServerActions, AdminClient, createClient, socketOptionsBase);
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);
@@ -310,7 +309,7 @@ if (args.tools) {
 }
 
 if (args.login) {
-	const socketOptions = createClientOptions(ServerActions, ClientActions, socketOptionsBase);
+	const socketOptions = createClientOptions(ServerActions, GameClient, socketOptionsBase);
 	const userPage = index.user(
 		production, '/', 'style.css', 'bootstrap.js', 'bootstrap-es.js', socketOptions, false, !!args.local, !production);
 	const offlinePage = fs.readFileSync(pathTo('public', 'offline.html'), 'utf8');

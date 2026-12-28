@@ -4,13 +4,13 @@ import { Subject } from 'rxjs';
 import { SinonStubbedInstance, stub } from 'sinon';
 import { IClient, Reporter, ServerEntity, ServerRegion } from '../server/serverInterfaces';
 import { IAccount, ICharacter, IAuth } from '../server/db';
-import { ClientActions } from '../client/clientActions';
+import { GameClient } from '../common/clientContracts';
 import { Entity, IMap, defaultWorldState } from '../common/interfaces';
 import { createServerMap } from '../server/serverMap';
 import { createCamera } from '../common/camera';
 import { getRegionGlobal } from '../common/region';
 import { mixColliderRect } from '../common/colliders';
-import { createBinaryWriter } from 'ag-sockets';
+import { createBinaryWriter, getMethods } from 'ag-sockets';
 import { PONY_TYPE } from '../common/constants';
 
 export function auth(item: Partial<IAuth>): IAuth {
@@ -106,7 +106,9 @@ export function mockClient(fields: any = {}): IClient {
 		...fields,
 	};
 
-	const client = mock(ClientActions, partial) as IClient;
+	const callbacks: { [name: string]: () => void } = {};
+	for (const { name } of getMethods(GameClient)) callbacks[name] = () => { };
+	const client = { ...callbacks, ...partial } as IClient;
 
 	client.pony.client = client;
 	return client;

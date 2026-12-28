@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Register game and admin callbacks from shared contracts. Replay pre-refactor packets and check method order, binary fields and rate limits.
 - Use the same terrain indices, height queries and colliders for movement on both sides. Keep map drawing, chat bubbles and pony animation in the browser.
 - Check TypeScript imports and emitted JavaScript in CI. The tools map route and editor now use the same shared response type.
 - Share name and chat filters, emoji aliases, tag permissions and character capabilities in `common/`. Keep HTML, CSS transforms and Angular HTTP errors in the browser.

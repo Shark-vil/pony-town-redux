@@ -1,5 +1,5 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
-import { ClientActions } from '../client/clientActions';
+import { GameClient } from '../common/clientContracts';
 import {
 	Entity, ServerFlags, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
@@ -141,7 +141,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
-export interface IClient extends ClientActions, ClientExtensions {
+export interface IClient extends GameClient, ClientExtensions {
 	// origin info
 	ip: string;
 	country: string;
