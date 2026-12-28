@@ -1,6 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
-import { stub, restore } from 'sinon';
+import { createSandbox } from 'sinon';
 import { LocalDebug } from '../../server/localDebug';
 import * as db from '../../server/db';
 import * as config from '../../server/config';
@@ -12,14 +12,15 @@ import { ChatType } from '../../common/interfaces';
 import { createRunCommand } from '../../server/commands';
 
 describe('Local owner tools', () => {
+	const sandbox = createSandbox();
 	let client: IClient;
 	let world: World;
 	let debug: LocalDebug;
 	beforeEach(() => {
-		stub(config, 'localHost').value(true);
+		sandbox.stub(config, 'localHost').value(true);
 		client = mockClient({ isConnected: true, isMod: true });
 		client.account.roles = ['owner'];
-		stub(db, 'findAccount').resolves(client.account);
+		sandbox.stub(db, 'findAccount').resolves(client.account);
 		const unused = {} as any;
 		world = new World({ flags: { localDebug: true } } as any, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
@@ -27,7 +28,7 @@ describe('Local owner tools', () => {
 		world.maps.push(client.map);
 		debug = new LocalDebug(client, world);
 	});
-	afterEach(() => restore());
+	afterEach(() => sandbox.restore());
 
 	it('requires a local flag and a current owner on both entry and restore', async () => {
 		world.featureFlags.localDebug = false;
