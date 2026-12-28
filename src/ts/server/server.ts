@@ -16,7 +16,7 @@ import { Server as WebSocketServer } from 'ws';
 import { compact, once } from 'lodash';
 import { copySync, removeSync, ensureDirSync } from 'fs-extra';
 import { createServerHost, createClientOptions, ServerOptions, ClientExtensions, Packet } from 'ag-sockets';
-import { config, port, server, args, version } from './config';
+import { config, port, server, args, version, localHost } from './config';
 import { YEAR, WEEK } from '../common/constants';
 import { rollbarCheckIgnore } from '../common/rollbar';
 import { isBanned } from '../common/adminUtils';
@@ -262,7 +262,7 @@ if (args.game) {
 	const gameSocket = host.socket(ServerActions, ClientActions, createServerActions as any, options);
 	const tokens = tokenService(gameSocket);
 
-	start(world, server);
+	start(world, server, localHost);
 	init(world, tokens);
 
 	theWorld = world;

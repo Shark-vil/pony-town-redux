@@ -46,6 +46,38 @@ For each task, record the tested revision, exact commands, environment, results 
 
 **Acceptance.** A second developer can reproduce the scenarios from a clean checkout using documented commands. Include a short deterministic smoke check for CI and a longer local run with PERF01 summaries. Verify representative state with two real clients. Publish the measured range, bottlenecks and variability. Do not infer server capacity from simulated entities.
 
+### Run the local baseline
+
+Use a loopback Test server with password sign-in and a disposable database. Build once with the server's configuration. Reuse the same fixture file for repeated runs. It stores synthetic credentials and belongs in an ignored local directory. Use a fresh output path for each capture.
+
+```powershell
+$env:PONY_DEV_CONFIG = '.pony-dev/config.json'
+$env:PONY_PERF_FILE = Join-Path (Get-Location) '.pony-dev/motion-server.json'
+$env:PONY_PERF_WARMUP_MS = '6000'
+$env:PONY_PERF_DURATION_MS = '6500'
+.\server.cmd restart --db=docker
+node src/scripts/tools/perf-workload.js http://localhost:8092/ .pony-dev/perf-fixtures.json motion 2 13 52
+```
+
+The workstation driver uses password sign-in, the normal join API and the binary game socket. It waits for the player's first position, counts admissions and periodic queue notices, and closes its sockets on completion or interruption. Start with `empty`, `idle`, `motion` and `reconnect`. Stationary clients still send chat probes. Movement alternates direction around spawn. Connect time runs from the join request to the initial player position. Observed chat time runs from the send to receipt by another socket in the driver. A zero sample count means delivery could not be measured. Socket byte totals count application payloads and include admission traffic in the driver. Server totals cover the recording window. Closed sockets, stalled traffic and HTTP rate-limit errors stop the run. Keep the fixture file and database together when repeating runs and retire both after the test.
+
+To add the map scenarios, provision four accounts with a short `idle` run. Enable `localDebug` on the disposable Test server and grant `owner` to those fixture accounts only, following the [local tools guide](local-tools-guide.md#start-a-session). Reuse the same fixture file. With two clients, `spread` stages one at spawn and one at the harbor, switches both to Player mode and verifies that their local traffic stays separate. With four clients, `islands` forms two parties through normal invites. Guests paint tiles in Player mode while leaders use local navigation to travel between their party houses and islands. The driver checks observed tile updates and rejects a tile update crossing between the two party instances.
+
+The server records one window per process. With `PONY_PERF_SECTIONS=0`, it still measures ticks, process resources and socket counters. Unset `PONY_PERF_FILE` to run the same workload with the recorder off. The tick budget comes from the configured rate. Start delay compares consecutive starts to that budget. A missed deadline means a callback finished more than two tick intervals after the previous callback started. The section timings include their nested work. Report network and timing units with each result.
+
+Run the separate simulation against a flat in-memory map. It drives the world with a seeded layout and moving entities without a database connection, player sockets or a live game server.
+
+```powershell
+$env:NODE_ENV = 'production'
+$env:PONY_PERF_FILE = '.pony-dev/simulation.json'
+$env:PONY_PERF_WARMUP_MS = '0'
+$env:PONY_PERF_DURATION_MS = '1000'
+node src/scripts/tools/perf-simulation.js clustered 32 52
+node -e "require('node:assert/strict')(require('./.pony-dev/simulation.json').callbackMs.count > 0)"
+```
+
+Repeat with `spread` and the same entity count and seed. The two layouts isolate simulation work by region density. For real browser evidence, join Test server in two isolated Chrome sessions and use the movement, chat and reconnect controls. Keep the game, MongoDB and browser process layouts fixed between comparable measurements.
+
 ## ARCH01 Enforce module boundaries
 
 The [server entry point](../src/ts/server/server.ts) imports browser action classes. [api-tools.ts](../src/ts/server/routes/api-tools.ts) imports a component type. [common/worldMap.ts](../src/ts/common/worldMap.ts) imports client rendering and effects. [updateEncoder.ts](../src/ts/common/encoders/updateEncoder.ts) imports server state. Directory names alone cannot enforce separation.

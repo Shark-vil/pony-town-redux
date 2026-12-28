@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { performance } from 'perf_hooks';
 import * as ctrl from './controllers';
 import { World, goToMap } from './world';
 import { create } from './reporter';
@@ -17,8 +18,10 @@ import { createCaveMap } from './maps/caveMap';
 import { createCustomMap } from './maps/customMap';
 import { createSign } from './controllerUtils';
 import { signQuestion } from '../common/entities';
+import { createPerfRecording } from './perfRecording';
+import { getWorldPerfStats } from './worldPerfStats';
 
-export function start(world: World, server: ServerConfig) {
+export function start(world: World, server: ServerConfig, local: boolean) {
 	const data = readFileSync(pathTo('src', 'ts', 'generated', 'pony.bin'));
 	if (data.length !== normalSpriteWidth * normalSpriteHeight * 4) {
 		throw new Error('Invalid pony.bin size. Run npm run build-sprites to regenerate the sprite sheet.');
@@ -82,7 +85,12 @@ export function start(world: World, server: ServerConfig) {
 		create(server).info(`Server started`);
 	}
 
+	const budgetMs = 1000 / SERVER_FPS;
+	const recording = createPerfRecording(local, budgetMs);
 	setInterval(() => {
+		const sampleStart = recording && recording.begin();
+		let sparseMs: number | undefined;
+		let failed = false;
 		timingReset();
 		timingStart('frame');
 
@@ -94,15 +102,21 @@ export function start(world: World, server: ServerConfig) {
 
 			if (frames >= SERVER_FPS) {
 				frames = 0;
+				const sparseStart = sampleStart === undefined ? undefined : performance.now();
 				world.sparseUpdate(now);
+				if (sparseStart !== undefined) sparseMs = performance.now() - sparseStart;
 			}
 		} catch (e) {
+			failed = true;
 			create(server).danger(e.message);
 			logger.error(e);
 		}
 
 		timingEnd();
-	}, 1000 / SERVER_FPS);
+		if (recording && sampleStart !== undefined) {
+			recording.end(sampleStart, failed ? undefined : getWorldPerfStats(), sparseMs);
+		}
+	}, budgetMs);
 
 	return world;
 }

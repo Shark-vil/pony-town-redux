@@ -4,8 +4,8 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 ## Next work in order
 
-1. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
-2. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify incoming and outgoing messages in two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+1. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify incoming and outgoing messages in two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+2. Start the [ARCH01 import inventory](client-server.md#arch01-enforce-module-boundaries) using the [PERF01 and PERF02 baseline](audits/PERF01-PERF02-baseline.md) for later comparisons.
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -27,8 +27,8 @@ Local work is tracked separately from the upstream feature count. See the [debug
 
 Keep TypeScript and Node.js. Follow the [execution order and verification rules](client-server.md#execution-order). The ARCH01 import inventory can run during profiling. Enforce boundaries after the baseline is recorded, then isolate shared code and verify the socket contract. Use the measured hotspots to rank PERF03 and PERF04. Keep DB01 separate and schedule it when a persistence requirement or measured bottleneck justifies the migration.
 
-- [ ] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop)
-- [ ] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load)
+- [x] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop) · [Measured baseline](audits/PERF01-PERF02-baseline.md)
+- [x] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load) · [Commands](client-server.md#run-the-local-baseline) · [Scenario results](audits/PERF01-PERF02-baseline.md#live-sockets)
 - [ ] **P2** [ARCH01 · Define and enforce client, server and shared imports](client-server.md#arch01-enforce-module-boundaries)
 - [ ] **P2** [ARCH02 · Isolate shared rules and generate server game data](client-server.md#arch02-isolate-shared-rules-and-game-data)
 - [ ] **P2** [ARCH03 · Separate socket contracts and verify compatibility](client-server.md#arch03-preserve-the-network-contract)
