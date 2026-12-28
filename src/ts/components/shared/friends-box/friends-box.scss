@@ -62,6 +62,9 @@
 }
 
 .options-dropdown-menu {
+	max-height: calc(100vh - 24px);
+	margin-top: 0;
+	overflow-y: auto;
 	@include nippleLeft(11px);
 	min-width: 240px;
 	max-width: 280px;

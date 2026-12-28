@@ -1,20 +1,13 @@
-ng-template(#popover)
-	.notification-popover
-		p([innerHTML]="notification.message")
-		.small.text-muted.mb-1(*ngIf="notification.note")
-			| {{notification.note}}
-	div
-		button.btn.btn-xs.btn-outline-danger.float-right(
-			*ngIf="ignoreButton" (click)="ignore()" tooltip="Ignore this player")
-			fa-icon([icon]="banIcon")
-		.notification-buttons
-			button.btn.btn-xs.btn-success(*ngIf="okButton" (click)="accept()") ok
-			button.btn.btn-xs.btn-success(*ngIf="yesButton" (click)="accept()") yes
-			button.btn.btn-xs.btn-success(*ngIf="acceptButton" (click)="accept()") accept
-			button.btn.btn-xs.btn-danger(*ngIf="noButton" (click)="reject()") no
-			button.btn.btn-xs.btn-danger(*ngIf="rejectButton" (click)="reject()") reject
-
-.notification.cursor-pointer(
-	[popover]="popover" [isOpen]="isOpen" (contextmenu)="reject(); $event.preventDefault()"
-	placement="left" containerClass="popover-notification")
-	portrait-box([pony]="paletteInfo" [flip]="true" size="small")
+.d-flex
+	portrait-box.mr-2((contextmenu)="reject(); $event.preventDefault()" [pony]="paletteInfo" [flip]="true" size="small" [noBorder]="true")
+	.flex-grow-1
+		div([innerHTML]="notification.message")
+		.small.text-muted(*ngIf="notification.note") {{notification.note}}
+		.d-flex.justify-content-end.mt-2
+			button.btn.btn-xs.btn-outline-danger.mr-auto(*ngIf="ignoreButton" (click)="ignore()" title="Ignore this player" aria-label="Ignore this player")
+				fa-icon([icon]="banIcon")
+			button.btn.btn-xs.btn-success(*ngIf="okButton" (click)="accept()") OK
+			button.btn.btn-xs.btn-success(*ngIf="yesButton" (click)="accept()") Yes
+			button.btn.btn-xs.btn-success(*ngIf="acceptButton" (click)="accept()") Accept
+			button.btn.btn-xs.btn-danger.ml-1(*ngIf="noButton" (click)="reject()") No
+			button.btn.btn-xs.btn-danger.ml-1(*ngIf="rejectButton" (click)="reject()") Dismiss

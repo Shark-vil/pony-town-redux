@@ -288,6 +288,10 @@ export class FriendsBox implements OnInit, OnDestroy {
 		this.game.send(server => server.playerAction(friend.entityId, action, undefined));
 	}
 
+	block(friend: Friend) {
+		this.game.send(server => server.actionParam(Action.BlockFriend, friend.accountId));
+	}
+
 	remove(friend: Friend) {
 		this.removing = friend;
 	}

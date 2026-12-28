@@ -157,6 +157,9 @@
 						button.dropdown-item(type="button" (click)="remove(f); $event.stopPropagation()" *ngIf="removing !== f")
 							fa-icon.me-2.text-danger([icon]="faUserMinus")
 							| Remove from friends
+						button.dropdown-item(type="button" (click)="block(f)")
+							fa-icon.me-2([icon]="faBan")
+							| Block…
 	ng-template(#updatingOrNoFriends)
 		.text-center.text-muted.p-2(*ngIf="isUpdating")
 			| Updating...

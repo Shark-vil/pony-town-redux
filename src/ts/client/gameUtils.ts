@@ -3,22 +3,11 @@ import { PonyTownGame } from './game';
 import { removeById } from '../common/utils';
 
 export function addNotification({ notifications }: PonyTownGame, notification: Notification) {
-	const open = notifications.length === 0;
-
-	notifications.push(notification);
-
-	setTimeout(() => {
-		notification.open = open;
-		notification.fresh = false;
-	}, 500);
+	if (!notifications.some(n => n.id === notification.id)) notifications.push(notification);
 }
 
 export function removeNotification({ notifications }: PonyTownGame, id: number) {
-	const notification = removeById(notifications, id);
-
-	if (notification && notification.open && notifications.length) {
-		notifications[0].open = true;
-	}
+	removeById(notifications, id);
 }
 
 export function resetGameFields(game: PonyTownGame) {

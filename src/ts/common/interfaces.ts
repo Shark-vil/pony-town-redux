@@ -65,8 +65,7 @@ export interface Notification {
 	note?: string;
 	flags: NotificationFlags;
 	pony: Pony;
-	open: boolean;
-	fresh: boolean;
+	entityId: number;
 }
 
 export interface Palette {
@@ -1257,6 +1256,7 @@ export const enum Action {
 	MapEnvironment,
 	BuildWall,
 	UseOwnMap,
+	BlockFriend,
 }
 
 export const enum InfoFlags {

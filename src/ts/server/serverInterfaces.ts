@@ -38,6 +38,7 @@ export interface Reporter {
 }
 
 export interface ServerNotification {
+	targetAccountId?: string;
 	id: number;
 	name: string;
 	message: string;
@@ -180,6 +181,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 	selected?: ServerEntity;
 	reporter: Reporter;
 	notifications: ServerNotification[];
+	lastNotificationId?: number;
 	party?: ServerParty;
 	partyPermissions?: number;
 	useOwnMap?: boolean;

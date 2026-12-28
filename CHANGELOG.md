@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Friends and parties
+- Open the bell to review pending requests. Both players see a confirmation when they become friends.
+- Hide someone for 15 minutes or 24 hours, or choose Block from Player options or Friends. Blocking a friend removes the friendship after confirmation.
 - Open a friend's menu to see your note and current party membership. Use the menu to invite or remove members.
 - Rename a party, create an invite code or call members together from Party options. Enter codes under Friends → Settings or with /joinparty.
 - Select a member and use the key to share party and map permissions. Use the crown to transfer the live party and island to an online member. Your saves stay with you.

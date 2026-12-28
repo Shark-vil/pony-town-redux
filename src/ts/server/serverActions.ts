@@ -7,7 +7,7 @@ import {
 } from '../common/interfaces';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
-import { toInt, formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
+import { formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
 import { banMessage } from '../common/adminUtils';
 import * as entities from '../common/entities';
 import { IClient, IgnorePlayer, FindClientByEntityId, AccountService, GetSettings } from './serverInterfaces';
@@ -304,6 +304,10 @@ export class ServerActions implements IServerActions, SocketServer {
 					.catch(e => this.client.reporter.error(e));
 				break;
 			}
+			case Action.BlockFriend:
+				validateString(param, 'param');
+				this.hiding.requestFriendBlock(this.client, param).catch(e => this.client.reporter.error(e));
+				break;
 			case Action.RemoveFriend: {
 				validateString(param, 'param');
 				this.updateLastAction();
@@ -570,8 +574,11 @@ export class ServerActions implements IServerActions, SocketServer {
 				this.partyService.promoteLeader(this.client, target);
 				break;
 			case PlayerAction.HidePlayer:
-				const hideFor = toInt(param);
-				if (hideFor === 0) {
+				if (typeof param !== 'number' || !Number.isSafeInteger(param) || param < 0) return;
+				const hideFor = param;
+				if (hideFor === 0 && this.client.friends.has(target.accountId)) {
+					this.hiding.requestFriendBlock(this.client, target.accountId).catch(e => this.client.reporter.error(e));
+				} else if (hideFor === 0) {
 					this.hiding.requestHide(this.client, target, 0);
 				} else {
 					this.hiding.requestHide(this.client, target, clamp(hideFor, MIN_HIDE_TIME, MAX_HIDE_TIME));

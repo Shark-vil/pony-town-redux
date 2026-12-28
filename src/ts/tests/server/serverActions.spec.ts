@@ -462,6 +462,16 @@ describe('ServerActions', () => {
 			assert.calledWith(partyService.promoteLeader, client, target);
 		});
 
+		it('accepts a 15 minute hide and never treats malformed durations as permanent', () => {
+			const target = mockClient();
+			stub(world, 'getClientByEntityId').withArgs(123).returns(target);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, undefined);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, -1);
+			serverActions.playerAction(123, PlayerAction.HidePlayer, 900000);
+			assert.calledOnce(hiding.requestHide);
+			assert.calledWith(hiding.requestHide, client, target, 900000);
+		});
+
 		it('hides player', () => {
 			const target = mockClient();
 			stub(world, 'getClientByEntityId').withArgs(123).returns(target);

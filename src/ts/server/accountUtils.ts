@@ -249,11 +249,12 @@ export async function addFriend(accountId: string, friendId: string) {
 }
 
 export async function removeFriend(accountId: string, friendId: string) {
-	const existing = await findFriendRequest(accountId, friendId);
-
-	if (existing) {
-		existing.remove();
-	}
+	await FriendRequest.deleteMany({
+		$or: [
+			{ source: accountId, target: friendId },
+			{ source: friendId, target: accountId },
+		]
+	}).exec();
 }
 
 export function getCharacterLimit(account: IAccount) {

@@ -41,12 +41,15 @@
 						fa-icon.mr-2([icon]="ignoreIcon" [fixedWidth]="true")
 						| {{isIgnored(pony) ? 'Unignore player' : 'Ignore player'}}
 						fa-icon.ml-1(*ngIf="isIgnored(pony)" [icon]="checkIcon")
-					button.dropdown-item((click)="hidePlayer(1)")
+					button.dropdown-item((click)="hidePlayer(shortHide)")
 						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
-						| Hide player #[span.text-muted (24 hours)]
+						| Hide for 15 minutes
+					button.dropdown-item((click)="hidePlayer(day)")
+						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
+						| Hide for 24 hours
 					button.dropdown-item((click)="hidePlayer(0)")
 						fa-icon.mr-2([icon]="hideIcon" [fixedWidth]="true")
-						| Hide player #[span.text-muted (permanent)]
+						| Block…
 
 					.dropdown-divider
 					button.dropdown-item((click)="sendMessageTo()")

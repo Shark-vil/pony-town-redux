@@ -222,8 +222,9 @@ $chat-pad: 5px;
 
 #notifications {
 	position: fixed;
-	top: 45px;
-	right: 5px;
+	top: 5px;
+	right: 168px;
+	z-index: 5;
 }
 
 #stats {
@@ -305,6 +306,7 @@ $chat-pad: 5px;
 .app-game.ui-disabled #build-box,
 .app-game.ui-disabled #chat-log,
 .app-game.ui-disabled #action-bar,
+.app-game.ui-disabled #notifications,
 .app-game.ui-disabled #friends-box {
 	display: none !important;
 }

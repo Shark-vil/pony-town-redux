@@ -3,19 +3,18 @@ import { IClient, ServerNotification } from '../serverInterfaces';
 
 const NOTIFICATION_LIMIT = 10;
 
-function getId(notifications: ServerNotification[]) {
-	for (let id = 1; id <= 0xffff; id++) {
-		if (!findById(notifications, id)) {
-			return id;
-		}
-	}
-
-	/* istanbul ignore next */
-	throw new Error('Unable to get unique id for notification');
+function getId(client: IClient) {
+	let id = client.lastNotificationId || 0;
+	do {
+		id = (id % 0xffff) + 1;
+	} while (findById(client.notifications, id));
+	client.lastNotificationId = id;
+	return id;
 }
 
 function hasNotification(client: IClient, notification: ServerNotification) {
 	return client.notifications.some(n =>
+		n.targetAccountId === notification.targetAccountId &&
 		n.message === notification.message &&
 		n.flags === notification.flags &&
 		n.note === notification.note &&
@@ -28,7 +27,7 @@ export class NotificationService {
 		if (client.notifications.length >= NOTIFICATION_LIMIT || hasNotification(client, notification)) {
 			return 0;
 		} else {
-			notification.id = getId(client.notifications);
+			notification.id = getId(client);
 			client.notifications.push(notification);
 			const { id, entityId = 0, name, message, note = '', flags = 0 } = notification;
 			client.addNotification(id, entityId, name, message, note, flags);

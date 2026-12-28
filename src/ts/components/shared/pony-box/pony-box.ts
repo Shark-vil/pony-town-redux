@@ -7,7 +7,7 @@ import {
 	faKey, faPlus, faMinus, partyLeaderIcon, faUserPlus, faUserTimes, faCheck, faMicrophoneSlash, faEyeSlash, faStar, faUserMinus,
 	faUserCog, faComment, faUserCheck, faUserFriends, faPlug, faFolderOpen, faClock, faUndo
 } from '../../../client/icons';
-import { DAY } from '../../../common/constants';
+import { DAY, MIN_HIDE_TIME } from '../../../common/constants';
 import { canParty, partyRights, isPonyInParty, isPartyLeader } from '../../../client/partyUtils';
 import { getTag, getTagTooltip } from '../../../common/tags';
 import { isIgnored, isHidden, isFriend } from '../../../common/entityUtils';
@@ -20,6 +20,8 @@ import { AgDragEvent } from '../directives/agDrag';
 	styleUrls: ['pony-box.scss'],
 })
 export class PonyBox implements AfterViewChecked {
+	readonly shortHide = MIN_HIDE_TIME;
+	readonly day = DAY;
 	readonly keyIcon = faKey;
 	readonly plusIcon = faPlus;
 	readonly minusIcon = faMinus;
@@ -205,8 +207,8 @@ export class PonyBox implements AfterViewChecked {
 			this.pony.playerState = setFlag(this.pony.playerState, EntityPlayerState.Ignored, !ignored);
 		}
 	}
-	hidePlayer(days: number) {
-		this.playerAction(PlayerAction.HidePlayer, days * DAY);
+	hidePlayer(duration: number) {
+		this.playerAction(PlayerAction.HidePlayer, duration);
 	}
 	addFriend() {
 		this.friendRequestSent = true;

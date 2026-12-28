@@ -43,6 +43,27 @@ describe('HidingService', () => {
 	});
 
 	describe('requestHide()', () => {
+		it('expires a short hide after reconnect and rejects stale confirmations', () => {
+			const requester = mockClient();
+			const target = mockClient();
+			clock.tick(17325);
+			service.requestHide(requester, target, 15 * MINUTE);
+			const answer = notifications.addNotification.args[0][1] as ServerNotification;
+			requester.friends.add(target.accountId);
+			answer.accept!();
+			expect(isHidden(requester, target)).false;
+			requester.friends.clear();
+			service.requestHide(requester, target, 15 * MINUTE);
+			notifications.addNotification.args[1][1].accept!();
+			clock.tick(15 * MINUTE - 1);
+			const next = mockClient({ accountId: requester.accountId });
+			addClients(next, target);
+			service.connected(next);
+			expect(isHidden(next, target)).true;
+			clock.tick(1);
+			expect(isHidden(next, target)).false;
+		});
+
 		it('adds hide notification', () => {
 			const requester = mockClient();
 			const target = mockClient();

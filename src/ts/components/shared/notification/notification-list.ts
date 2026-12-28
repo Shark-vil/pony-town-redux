@@ -1,8 +1,6 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, HostListener, ElementRef } from '@angular/core';
 import { Notification } from '../../../common/interfaces';
-import { faEllipsisV } from '../../../client/icons';
-
-const LIMIT = 8;
+import { faBell } from '../../../client/icons';
 
 @Component({
 	selector: 'notification-list',
@@ -10,24 +8,27 @@ const LIMIT = 8;
 	styleUrls: ['notification-list.scss'],
 })
 export class NotificationList {
-	readonly ellipsisIcon = faEllipsisV;
+	readonly bellIcon = faBell;
 	@Input() notifications!: Notification[];
-	@Input() set notificationsLength(value: number) {
-		while (this.start > value) {
-			this.prev();
+	@Input() set notificationsLength(count: number) {
+		if (!count || count > this.count) this.open = count > 0;
+		this.count = count;
+	}
+	count = 0;
+	open = false;
+	constructor(private element: ElementRef) {
+	}
+	@HostListener('document:click', ['$event'])
+	closeOutside(event: MouseEvent) {
+		if (this.open && !event.composedPath().includes(this.element.nativeElement)) this.open = false;
+	}
+	@HostListener('document:keydown.escape', ['$event'])
+	close(event: KeyboardEvent) {
+		if (this.open) {
+			event.stopPropagation();
+			this.open = false;
+			this.element.nativeElement.querySelector('button').focus();
 		}
 	}
-	start = 0;
-	get limit() {
-		return this.start + LIMIT;
-	}
-	get hasMore() {
-		return this.notifications.length > (this.start + this.limit);
-	}
-	next() {
-		this.start += this.limit;
-	}
-	prev() {
-		this.start -= this.start <= LIMIT ? LIMIT : LIMIT - 1;
-	}
+
 }

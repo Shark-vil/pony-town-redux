@@ -281,7 +281,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 456, 'name', 'test', 'note', NotificationFlags.Ok);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, open: false, fresh: true, pony: e }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, entityId: 456, pony: e }
 			]);
 		});
 
@@ -291,7 +291,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 0, 'name', 'test', 'note', NotificationFlags.Ok);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, open: false, fresh: true, pony }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Ok, entityId: 0, pony }
 			]);
 		});
 
@@ -301,7 +301,7 @@ describe('ClientActions', () => {
 			clientActions.addNotification(123, 0, 'name', 'test', 'note', NotificationFlags.Supporter);
 
 			expect(game.notifications).eql([
-				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Supporter, open: false, fresh: true, pony }
+				{ id: 123, message: 'test', note: 'note', flags: NotificationFlags.Supporter, entityId: 0, pony }
 			]);
 		});
 	});
