@@ -6,7 +6,7 @@
 
 Tables are static furniture with colliders. The building action creates catalog objects and has no transfer from a player’s hand to a surface.
 
-[entities.ts#L673](../../src/ts/common/entities.ts#L673) · [serverActions.ts#L365](../../src/ts/server/serverActions.ts#L365) · [serverMap.ts#L205](../../src/ts/server/serverMap.ts#L205)
+[table1](../../src/ts/common/entities.ts#L507) · [serverActions.ts#L365](../../src/ts/server/serverActions.ts#L365) · [serverMap.ts#L205](../../src/ts/server/serverMap.ts#L205)
 
 ## Acceptance checks
 

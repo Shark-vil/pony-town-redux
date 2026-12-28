@@ -19,8 +19,9 @@ import { createCamera } from '../../../common/camera';
 import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { isCritter } from '../../../common/entityUtils';
 import {
-	createAnEntity, cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny
+	cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny
 } from '../../../common/entities';
+import { createAnEntity } from '../../../client/entities';
 import { drawMap } from '../../../client/draw';
 import { includes, hasFlag } from '../../../common/utils';
 import { observableToPromise } from '../../services/httpUtils';

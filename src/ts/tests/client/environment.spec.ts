@@ -1,8 +1,9 @@
 import '../lib';
 import { expect } from 'chai';
 import { createPalette } from '../../graphics/paletteManager';
-import { createAnEntity, house } from '../../common/entities';
-import { createPalette as addPalette, fakePaletteManager, setPaletteManager } from '../../common/mixins';
+import { house } from '../../common/entities';
+import { createAnEntity } from '../../client/entities';
+import { createPalette as addPalette, fakePaletteManager, setPaletteManager } from '../../client/mixins';
 import { PonyTownGame } from '../../client/game';
 import { EnvironmentClock } from '../../client/environmentClock';
 import { visualTileIndices } from '../../client/tileUtils';

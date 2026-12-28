@@ -10,7 +10,8 @@ import { hasFlag, setFlag } from '../common/utils';
 import { blinkFps, PONY_TYPE } from '../common/constants';
 import { releasePalette } from '../graphics/paletteManager';
 import { releasePalettes, decodePonyInfo } from './ponyPalette';
-import { createAnEntity, boopSplashRight, boopSplashLeft } from '../common/entities';
+import { boopSplashRight, boopSplashLeft } from '../common/entities';
+import { createAnEntity } from './entities';
 import {
 	createAnimationPlayer, isAnimationPlaying, drawAnimation, playAnimation, updateAnimation, playOneOfAnimations
 } from './animationPlayer';

@@ -9,7 +9,7 @@ import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
 import { createStubInstance, SinonStubbedInstance, stub } from 'sinon';
 import { loadAndInitSheets } from '../client/spriteUtils';
-import { setPaletteManager } from '../common/mixins';
+import { setPaletteManager } from '../client/mixins';
 import { mockPaletteManager } from '../graphics/paletteManager';
 import { spriteSheets } from '../generated/sprites';
 import { pathTo } from '../server/paths';

@@ -1,5 +1,5 @@
-import { PaletteSpriteBatch } from './interfaces';
-import { lerpColors } from './color';
+import { PaletteSpriteBatch } from '../common/interfaces';
+import { lerpColors } from '../common/color';
 
 const outline = 0x532d40ff;
 const shadow = 0x80403fff;

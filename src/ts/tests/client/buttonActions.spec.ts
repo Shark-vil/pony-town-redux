@@ -1,4 +1,5 @@
 import '../lib';
+import { attachEntityView } from '../../client/entities';
 import { expect } from 'chai';
 import { createBuildingActions, deserializeActions, serializeActions, useAction } from '../../client/buttonActions';
 import { wallSection } from '../../client/playerActions';
@@ -14,9 +15,9 @@ describe('Saw selection', () => {
 	it('fades only foreground masonry covering the pony and restores opacity when the pony leaves', () => {
 		const map = createWorldMap();
 		const style = { wall: { ...plainWood, height: 2, material: 4 } };
-		const walls = [0, 1, 2, 3].map(i => woodenWalls.wallHShort(5 + i, 10, style));
-		const behind = woodenWalls.wallHShort(5, 8, style);
-		const beside = woodenWalls.wallVShort(6.125, 9.5, style);
+		const walls = [0, 1, 2, 3].map(i => attachEntityView(woodenWalls.wallHShort(5 + i, 10, style)));
+		const behind = attachEntityView(woodenWalls.wallHShort(5, 8, style));
+		const beside = attachEntityView(woodenWalls.wallVShort(6.125, 9.5, style));
 		map.entitiesDrawable.push(...walls, behind, beside);
 		const player = entity(1, 5.125, 9, 0, { interactBounds: { x: -20, y: -50, w: 40, h: 50 } });
 		const opacity = () => walls.map(wall => {
@@ -50,7 +51,7 @@ describe('Saw selection', () => {
 		const batch = { globalAlpha: 1, drawSprite() {}, drawRect() {} } as unknown as PaletteSpriteBatch;
 		for (const material of [2, 3]) {
 			for (const height of [0, 1, 2]) {
-				const wall = woodenWalls.wallHShort(5.5, 6, { wall: { ...plainWood, material, height } });
+				const wall = attachEntityView(woodenWalls.wallHShort(5.5, 6, { wall: { ...plainWood, material, height } }));
 				wall.draw!(batch, { ...defaultDrawOptions, tallWalls: false });
 				expect(wall.wallFaceHeight).equal(height === 2 ? 78 : 15);
 				wall.draw!(batch, { ...defaultDrawOptions, tallWalls: true });

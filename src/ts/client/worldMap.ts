@@ -8,6 +8,7 @@ import {
 	getRegionTile, setRegionTile, getRegionElevation, setRegionElevation,
 	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider
 } from '../common/region';
+import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
 import { isMoving, isHidden, isPonyFlying, compareEntities } from '../common/entityUtils';
 import { isDrawable, getChatBubbles } from './entityUtils';
@@ -684,7 +685,7 @@ function removeWeatherEffects(map: WorldMap) {
 function addRainEffects(map: WorldMap) {
 	forEachRegion(map, region => {
 		if (region.x === 3 && region.y === 4) { // TEMP: testing
-			const entity = weatherRain((region.x + 0.5) * REGION_SIZE, (region.y + 0.5) * REGION_SIZE);
+			const entity = attachEntityView(weatherRain((region.x + 0.5) * REGION_SIZE, (region.y + 0.5) * REGION_SIZE));
 			addEntity(map, entity);
 		}
 	});

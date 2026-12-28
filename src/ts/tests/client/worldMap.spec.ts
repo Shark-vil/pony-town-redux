@@ -1,4 +1,5 @@
 import '../lib';
+import { attachEntityView } from '../../client/entities';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { spy, useFakeTimers, SinonFakeTimers } from 'sinon';
@@ -30,7 +31,7 @@ describe('worldMap', () => {
 		region.tileIndices.fill(-1);
 		updateTileIndices(region, map);
 		const game = mock(PonyTownGame, { map });
-		const [hull, front, sail, rope, wake] = fullBoat(4, 3);
+		const [hull, front, sail, rope, wake] = fullBoat(4, 3).map(entity => attachEntityView(entity));
 		const drawSprite = spy();
 		const batch = mock(ContextSpriteBatch, { save() {}, restore() {}, translate() {}, drawSprite });
 		map.entities.push(hull, front, sail, rope);

@@ -1,6 +1,6 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import * as sprites from '../../../generated/sprites';
-import { setPaletteManager } from '../../../common/mixins';
+import { setPaletteManager } from '../../../client/mixins';
 import { parseColor, colorToCSS } from '../../../common/color';
 import { PaletteManager, releasePalette } from '../../../graphics/paletteManager';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';

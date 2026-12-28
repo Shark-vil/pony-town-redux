@@ -4,7 +4,8 @@ import { canParty, isPartyLeader } from '../../../client/partyUtils';
 import { TILE_MAP_MAP } from '../../../common/terrain';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
-import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
+import { hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
+import { createAnEntity } from '../../../client/entities';
 import { releaseEntity } from '../../../client/pony';
 import {
 	PartyPermission, Action, ChatType, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap, Season, autoEnvironment,
@@ -12,7 +13,7 @@ import {
 } from '../../../common/interfaces';
 import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch, isTallWall } from '../../../common/buildMaterials';
-import { drawFloor, drawWall } from '../../../common/buildPatterns';
+import { drawFloor, drawWall } from '../../../client/buildPatterns';
 import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';

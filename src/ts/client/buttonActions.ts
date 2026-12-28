@@ -15,7 +15,7 @@ import { cloneDeep, hasFlag } from '../common/utils';
 import { boop, defaultHeadFrame, stand, sneeze, yawn, lie, sit, fly, laugh, kiss, excite, dance1 } from './ponyAnimations';
 import { createDefaultPony, syncLockedPonyInfo } from '../common/ponyInfo';
 import { toPalette } from './ponyPalette';
-import { fakePaletteManager } from '../common/mixins';
+import { fakePaletteManager } from './mixins';
 import { mockPaletteManager } from '../graphics/paletteManager';
 import {
 	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, WHITE, HEARTS_COLOR,
@@ -30,7 +30,8 @@ import { drawTextAligned, HAlign, VAlign } from '../graphics/spriteFont';
 import { fontPal } from '../client/fonts';
 import { isPonyLying, isPonySitting, isPonyStanding, isPonyFlying } from '../common/entityUtils';
 import { canPonyFly } from './pony';
-import { apple2, createAnEntity } from '../common/entities';
+import { apple2 } from '../common/entities';
+import { createAnEntity, attachEntityView } from './entities';
 import { spriteSheetsLoaded } from './spriteUtils';
 import { getEntityTypesFromName } from '../components/services/model';
 import { toWorldY, toWorldX } from '../common/positionUtils';
@@ -537,12 +538,12 @@ export function drawAction(canvas: HTMLCanvasElement, action: ButtonAction | und
 								break;
 							}
 							case 'drop': {
-								const state = { ...createState(), holding: fakePaletteManager(() => apple2(0, 0)) };
+								const state = { ...createState(), holding: fakePaletteManager(() => attachEntityView(apple2(0, 0))) };
 								drawPony(batch, actionPony, state, 20, 40, defaultDrawPonyOptions());
 								batch.drawSprite(sprites.arrow_down, BLACK, defaultPalette, 1, 3);
 								break;
 							}						case 'interact': {
-							const state = { ...createState(), holding: fakePaletteManager(() => apple2(0, 0)) };
+							const state = { ...createState(), holding: fakePaletteManager(() => attachEntityView(apple2(0, 0))) };
 							drawPony(batch, actionPony, state, 20, 40, defaultDrawPonyOptions());
 							batch.drawSprite(sprites.arrow_up, BLACK, defaultPalette, 1, 3);
 							break;

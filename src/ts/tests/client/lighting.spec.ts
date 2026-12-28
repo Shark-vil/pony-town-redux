@@ -1,4 +1,5 @@
 import '../lib';
+import { attachEntityView } from '../../client/entities';
 import { SettingsModal } from '../../components/shared/settings-modal/settings-modal';
 import { setEnhanced } from '../../client/webgl';
 import { PonyTownGame } from '../../client/game';
@@ -52,7 +53,7 @@ describe('carried lights', () => {
 			pony.hold = item.type;
 			updatePonyHold(pony, game);
 			updatePonyHold(pony, game);
-			const placed = item(0, 0);
+			const placed = attachEntityView(item(0, 0));
 			placed.drawLight!(batch, defaultDrawOptions);
 			drawPonyEntityLight(batch, pony, defaultDrawOptions);
 			const [fixed, carried] = output.splice(0);
@@ -80,7 +81,7 @@ describe('enhanced lighting', () => {
 	it('preserves the full underground light field at every hour and keeps outdoor shafts out', () => {
 		const lighting = new Lighting();
 		const map = createWorldMap({ type: MapType.Cave, flags: 0, regionsX: 2, regionsY: 2, defaultTile: TileType.Stone });
-		const lamp = lanternOn(2, 4);
+		const lamp = attachEntityView(lanternOn(2, 4));
 		const output: number[][] = [];
 		const batch = { depth: 0, drawImage(...args: number[]) { output.push(args); } };
 		for (const hour of [0, 12.5]) {
@@ -222,7 +223,7 @@ describe('enhanced lighting', () => {
 
 	it('keeps fence faces short when tall walls are enabled', () => {
 		for (const material of [0, 1, 4]) {
-			const wall = woodenWalls.wallHShort(4, 5, { wall: { ...plainWood, material } });
+			const wall = attachEntityView(woodenWalls.wallHShort(4, 5, { wall: { ...plainWood, material } }));
 			const batch = { globalAlpha: 1, drawRect() { } };
 			wall.draw!(batch as any, { ...defaultDrawOptions, tallWalls: true });
 			expect(wall.wallFaceHeight).equal(material === 4 ? 78 : 15);

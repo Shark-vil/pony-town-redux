@@ -359,7 +359,7 @@ npm start
 npx gulp sprites
 ```
 
-The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` once when upgrading from a checkout that used `pony.bin`. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` when upgrading from a checkout without generated entity bounds. Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
 
 ### Production environment
 
@@ -465,7 +465,8 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ### Custom map introduction
 
-- `src/ts/common/entities.ts` - adding entities
+- [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
+- [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
 - `src/ts/server/start.ts:35` - adding custom map to the world
 - `src/ts/server/map/customMap.ts` - commented introduction to customizing maps
 

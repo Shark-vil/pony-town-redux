@@ -10,7 +10,8 @@ import {
 import { bitmask, setFlag, findById, distance, hasFlag, distanceXY, invalidEnum, removeItem } from '../common/utils';
 import { isChatVisible, dismissSays } from '../graphics/graphicsUtils';
 import { createRegion, worldToRegionX, worldToRegionY, getRegionGlobal, getRegionUnsafe } from '../common/region';
-import { createAnEntity, poof, poof2 } from '../common/entities';
+import { poof, poof2 } from '../common/entities';
+import { createAnEntity } from './entities';
 import { getPonyState, setPonyState, isPonyFlying, isHidden } from '../common/entityUtils';
 import { addChatBubble, updateEntityVelocity, addOrRemoveFromEntityList } from './entityUtils';
 import {

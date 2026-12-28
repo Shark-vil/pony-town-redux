@@ -6,7 +6,7 @@
 
 The interaction list and held-item handlers have no heat source, cookware or cooking state. The build catalog has no stove.
 
-[interfaces.ts#L448](../../src/ts/common/interfaces.ts#L448) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351) · [entities.ts#L2342](../../src/ts/common/entities.ts#L2342)
+[interfaces.ts#L448](../../src/ts/common/interfaces.ts#L448) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351) · [placeableEntities](../../src/ts/common/entities.ts#L1460)
 
 ## Acceptance checks
 

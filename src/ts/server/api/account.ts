@@ -25,7 +25,7 @@ export type GetAccountData = ReturnType<typeof createGetAccountData>;
 type LogAccount = (accountId: ID, message: string) => void;
 
 const exclude = [
-	'getEntityType', 'getEntityTypeName', 'createAnEntity', 'createEntity', 'pony',
+	'getEntityType', 'getEntityTypeName', 'getEntityKeys', 'createEntity', 'pony',
 	'createBaseEntity', 'getEntityTypesAndNames',
 ];
 

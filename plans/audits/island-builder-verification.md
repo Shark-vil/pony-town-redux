@@ -17,7 +17,7 @@ The PT column counts controls seen on the populated upstream island. The Redux c
 | Wall and fence cards | 23 | 23 |
 | Base save slots per map type | 3 | 3 |
 
-Redux groups multiple registrations under one name. Open Indoor → Cushion to choose from 162 fabric swatches and two directions. Searching for Cushion includes Cushioned seat and the five pillow cards. Use Food & Storage → Lockbox to choose a direction and season. Small crate (2) has its own horizontal and vertical orientations. A tall Hearts wall has 189 colors. The [materials](../../src/ts/common/buildMaterials.ts) and [patterns](../../src/ts/common/buildPatterns.ts) use locally defined colors and graphics.
+Redux groups multiple registrations under one name. Open Indoor → Cushion to choose from 162 fabric swatches and two directions. Searching for Cushion includes Cushioned seat and the five pillow cards. Use Food & Storage → Lockbox to choose a direction and season. Small crate (2) has its own horizontal and vertical orientations. A tall Hearts wall has 189 colors. The [materials](../../src/ts/common/buildMaterials.ts) and [patterns](../../src/ts/client/buildPatterns.ts) use locally defined colors and graphics.
 
 ## Wall, floor and furniture checks
 

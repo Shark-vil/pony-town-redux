@@ -2,7 +2,7 @@
 
 The existing small table (29 × 36), long table (47 × 23) and bookshelf (58 × 83) use a front view with a visible top, a dark one-pixel outline and hard transparency. The PSD importer reads separate color and shadow layers.
 
-The 16 original [Linden sources](assets-source/objects) use the same two layers, one frame per PSD, a bottom-center anchor three pixels above the lower edge and a warm wood palette. Rose, lagoon and plum fabrics share silhouettes. Rebuild with `npm run build-sprites`. The [catalog](src/ts/common/entities.ts#L2342) registers new objects after the original IDs.
+The 16 original [Linden sources](assets-source/objects) use the same two layers, one frame per PSD, a bottom-center anchor three pixels above the lower edge and a warm wood palette. Rose, lagoon and plum fabrics share silhouettes. Rebuild with `npm run build-sprites`. The [placeableEntities catalog](src/ts/common/entities.ts#L1460) registers new objects after the original IDs.
 
 ## Private island editing
 

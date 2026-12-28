@@ -2,7 +2,7 @@ import { Component, OnInit, HostListener, ElementRef, ViewChild } from '@angular
 import { findLastIndex, compact } from 'lodash';
 import { removeItem, containsPoint, isKeyEventInvalid, cloneDeep, att } from '../../../common/utils';
 import * as sprites from '../../../generated/sprites';
-import { setPaletteManager, pickable, getRenderableBounds, createPalette } from '../../../common/mixins';
+import { setPaletteManager, pickable, getRenderableBounds, createPalette } from '../../../client/mixins';
 import { mockPaletteManager, PaletteManager, releasePalette } from '../../../graphics/paletteManager';
 import { parseColor, withAlphaFloat } from '../../../common/color';
 import { PaletteSpriteBatch, Rect, PaletteRenderable, Dict, Entity, EntityPart, DrawOptions } from '../../../common/interfaces';

@@ -1,5 +1,6 @@
 /* tslint:disable:max-line-length */
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
+import { attachEntityView } from '../../client/entities';
 import * as path from 'path';
 import { TRANSPARENT, blushColor, WHITE } from '../../common/colors';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../client/ponyHelpers';
@@ -28,9 +29,9 @@ function createTests(): [string, PonyState, DrawPonyOptions, string][] {
 	const trotting: PonyState = { ...state, animation: trot, animationFrame: 10 };
 	const blushing: PonyState = { ...state, expression: parseExpression('o//o') };
 	const turned: PonyState = { ...state, headTurned: true };
-	const holding: PonyState = { ...state, holding: apple(0, 0) };
-	const holdingLantern: PonyState = { ...state, holding: jackoLanternOn(0, 0) };
-	const holdingLetter: PonyState = { ...state, holding: letter(0, 0) };
+	const holding: PonyState = { ...state, holding: attachEntityView(apple(0, 0)) };
+	const holdingLantern: PonyState = { ...state, holding: attachEntityView(jackoLanternOn(0, 0)) };
+	const holdingLetter: PonyState = { ...state, holding: attachEntityView(letter(0, 0)) };
 	const laughing: PonyState = { ...state, headAnimation: laugh };
 	const blinking: PonyState = { ...state, blinkFrame: 4 };
 	const blinkingAngry: PonyState = { ...state, expression: parseExpression('|B)'), blinkFrame: 5 };
@@ -39,7 +40,7 @@ function createTests(): [string, PonyState, DrawPonyOptions, string][] {
 		...state,
 		drawFaceExtra: batch => batch.drawSprite(candy.color, WHITE, mockPaletteManager.addArray(candy.palettes![0]), 25, 40),
 	};
-	const faceExtraHoldingLetter: PonyState = { ...faceExtra, holding: letter(0, 0) };
+	const faceExtraHoldingLetter: PonyState = { ...faceExtra, holding: attachEntityView(letter(0, 0)) };
 
 	const options: DrawPonyOptions = { ...defaultDrawPonyOptions(), shadow: true };
 	const flipped: DrawPonyOptions = { ...options, flipped: true };

@@ -1,9 +1,4 @@
 {
-  "ARCH02.3": [
-    "runtime common/entities.ts -> generated/sprites.ts",
-    "runtime common/mixins.ts -> generated/sprites.ts",
-    "runtime common/mixins.ts -> graphics/paletteManager.ts"
-  ],
   "ARCH03.1": [
     "runtime common/encoders/updateEncoder.ts -> server/entityUtils.ts",
     "runtime common/encoders/updateEncoder.ts -> server/logger.ts",

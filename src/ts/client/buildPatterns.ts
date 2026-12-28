@@ -1,7 +1,7 @@
-import { PaletteSpriteBatch, Season, TileType, WallStyle } from './interfaces';
-import { FloorFinish, wallMaterials } from './buildMaterials';
-import { lerpColors } from './color';
-import { rect } from './rect';
+import { PaletteSpriteBatch, Season, TileType, WallStyle } from '../common/interfaces';
+import { FloorFinish, wallMaterials } from '../common/buildMaterials';
+import { lerpColors } from '../common/color';
+import { rect } from '../common/rect';
 
 type Batch = Pick<PaletteSpriteBatch, 'drawRect'>;
 

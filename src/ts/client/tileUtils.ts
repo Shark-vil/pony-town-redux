@@ -4,7 +4,7 @@ import {
 } from '../common/interfaces';
 import * as sprites from '../generated/sprites';
 import { Lighting } from './lighting';
-import { drawFloor } from '../common/buildPatterns';
+import { drawFloor } from './buildPatterns';
 import { floorFinishes } from '../common/buildMaterials';
 import { getRegionTile, getRegionElevation } from '../common/region';
 import { getTileIndex, getTileNormal, TileTypeNumber } from '../common/terrain';
