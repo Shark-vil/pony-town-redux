@@ -11,4 +11,5 @@ The shovel submits a single tile on click. The larger brush in the same input ha
 ## Acceptance checks
 
 - Preview a rectangle while dragging with the shovel. Release to paint it or cancel to leave the floor untouched. Keep single-tile placement.
-- Test both drag directions, touch input and a selection crossing the boundary. The server must enforce editable bounds, floor types and locks for the whole operation.
+- Test both drag directions, touch input and a selection crossing the boundary. The server must enforce map bounds and allowed floor types. Houses also enforce editable bounds and tile locks.
+- On editable islands, paint across water, scenery and the house entrance in one drag. Undo restores each tile's previous material.

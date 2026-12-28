@@ -32,7 +32,7 @@ import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, updateMapState } from './serverMap';
+import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -735,10 +735,11 @@ export class ServerActions implements IServerActions, SocketServer {
 	}
 	private paintFloor(x: number, y: number, w: number, h: number, type: TileType) {
 		const { map, world } = this;
-		const area = map.editableArea;
+		const island = map.type === MapType.Island;
+		const area = island ? undefined : map.editableArea;
 		if (!hasFlag(map.flags, MapFlags.EditableTiles) || this.pony.options!.hold !== entities.shovel.type ||
 			this.isHouseLocked() || map.tilesLocked || !Number.isInteger(type) || (!floorFinishes[type] && !houseTiles.some(t => t.type === type)) ||
-			![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
+			![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1 || (!island && w * h > MAX_FLOOR_AREA) ||
 			x < 0 || y < 0 || x + w > map.width || y + h > map.height ||
 			(area && (x < area.x || y < Math.floor(area.y) || x + w > area.x + area.w || y + h > area.y + area.h)))
 			return saySystem(this.client, 'Cannot paint this area');
@@ -746,14 +747,16 @@ export class ServerActions implements IServerActions, SocketServer {
 		const changes: { x: number; y: number; before: TileType; }[] = [];
 		for (let j = y; j < y + h; j++) {
 			for (let i = x; i < x + w; i++) {
-				if (isTileLocked(map, i, j)) return saySystem(this.client, 'Cannot paint this area');
+				if (!island && isTileLocked(map, i, j)) return saySystem(this.client, 'Cannot paint this area');
 				const before = getTile(map, i, j);
 				if (before !== type) changes.push({ x: i, y: j, before });
 			}
 		}
 		if (!changes.length) return;
 		const paint = (forward: boolean) => {
-			for (const tile of changes) world.setTile(map, tile.x, tile.y, forward ? type : tile.before);
+			// Island entrance locks protect construction. Repainting keeps the objects in place.
+			const writeTile = island ? setTile : world.setTile.bind(world);
+			for (const tile of changes) writeTile(map, tile.x, tile.y, forward ? type : tile.before);
 		};
 		paint(true);
 		this.recordBuild(paint);
@@ -798,6 +801,11 @@ export class ServerActions implements IServerActions, SocketServer {
 		const area = map.editableArea;
 		// Public test maps must not fall through to ordinary grass and dirt changes.
 		if ((map.type === MapType.House || map.type === MapType.Island) && this.isHouseLocked()) return;
+		if (map.type === MapType.Island && !wallTile && hasFlag(map.flags, MapFlags.EditableTiles) &&
+			this.pony.options!.hold === entities.shovel.type) {
+			this.paintFloor(x, y, 1, 1, type);
+			return;
+		}
 		if (map.id === 'island' && (!area || x < area.x || y < area.y || x >= area.x + area.w ||
 			y >= area.y + area.h || isTileLocked(map, x, y))) return;
 

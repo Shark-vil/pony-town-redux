@@ -1707,11 +1707,13 @@ export class PonyTownGame implements Game {
 				const top = toScreenY(y);
 				const width = w * tileWidth, height = h * tileHeight;
 				const area = this.map.editableArea;
-				let valid = !!area && x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w &&
-					y + h <= area.y + area.h && w * h <= MAX_FLOOR_AREA && x + w <= this.map.width && y + h <= this.map.height;
+				const islandFloor = !sawHeld && this.map.type === MapType.Island;
+				let valid = x >= 0 && y >= 0 && x + w <= this.map.width && y + h <= this.map.height &&
+					(islandFloor || (!!area && x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w &&
+						y + h <= area.y + area.h && w * h <= MAX_FLOOR_AREA));
 				if (sawHeld && this.map.type === MapType.House && area)
 					valid = valid && (horizontal ? y > Math.floor(area.y) : x > 0);
-				if (valid && this.map.lockedTiles) {
+				if (valid && !islandFloor && this.map.lockedTiles) {
 					for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
 						if (this.map.lockedTiles.has(i + j * this.map.width)) valid = false;
 					}
