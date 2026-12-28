@@ -585,7 +585,20 @@ it('locked fills', runTestPony({
 				},
 			}));
 
-it('locked back hooves copy the front pattern and colors on both sides', () => {
+		it('inherits locked back hoof colors without replacing the back pattern', () => {
+			const data = compressPonyString({
+				...createBasePony(), lockBackHooves: false,
+				frontHooves: { type: 0, pattern: 0, fills: ['ff0000'] },
+				backHooves: { type: 1, pattern: 0, lockFills: [true] },
+			});
+			const result = decompressPonyString(data);
+			expect(result.backHooves!.type).equal(1);
+			expect(result.backHooves!.fills).eql(['ff0000']);
+			expect(result.backHooves!.outlines![0]).equal('b30000');
+			expect(result.backHoovesRight).eql(result.backHooves);
+		});
+
+		it('locked back hooves copy the front pattern and colors on both sides', () => {
 			const data = compressPonyString({
 				...createBasePony(), lockBackHooves: true, frontHooves: { type: 1, pattern: 0, fills: ['ff0000'] },
 			});

@@ -441,12 +441,12 @@ function syncLockedBasePonyInfo<T>(
 	syncLockedSpriteSet<T>(info.frontHoovesRight, customOutlines, fillToOutline, info.coatFill, info.coatOutline);
 	syncLockedSpriteSet<T>(
 		info.backHooves, customOutlines, fillToOutline,
-		getBaseFill(info.lockBackHooves ? info.frontHooves : info.backHooves),
-		getBaseOutline(info.lockBackHooves ? info.frontHooves : info.backHooves));
+		getBaseFill(info.frontHooves),
+		getBaseOutline(info.frontHooves));
 	syncLockedSpriteSet<T>(
 		info.backHoovesRight, customOutlines, fillToOutline,
-		getBaseFill(info.lockBackHooves ? (info.unlockFrontHooves ? info.frontHoovesRight : info.frontHooves) : info.backHoovesRight),
-		getBaseOutline(info.lockBackHooves ? (info.unlockFrontHooves ? info.frontHoovesRight : info.frontHooves) : info.backHoovesRight));
+		getBaseFill(info.unlockFrontHooves ? info.frontHoovesRight : info.frontHooves),
+		getBaseOutline(info.unlockFrontHooves ? info.frontHoovesRight : info.frontHooves));
 
 	syncLockedSpriteSet<T>(info.mane, customOutlines, fillToOutline);
 
