@@ -2,7 +2,6 @@ export interface Credit {
 	name: string;
 	title: string;
 	avatarIndex: number;
-	links: string[];
 }
 
 export interface Contributor {
@@ -15,26 +14,16 @@ export interface Contributors {
 	contributors: Contributor[];
 }
 
-// The Team
-export const CREDITS: Credit[] = [
-	// example:
-	// {
-	// 	name: 'Your name',
-	// 	title: 'Your role on the team',
-	// 	avatarIndex: 0, // place of the avatar in /assets/images/avatars.jpg
-	// 	links: ['https://twitter.com/your_twitter_handle'],
-	// },
+export const BASE_REPOSITORY_CREDITS: Credit[] = [
 	{
 		name: 'Kurobaaka',
 		title: 'Programmer',
 		avatarIndex: 0,
-		links: ['']
 	},
 	{
 		name: 'GameOver1666',
 		title: 'Programmer',
 		avatarIndex: 1,
-		links: ['']
 	},
 ];
 

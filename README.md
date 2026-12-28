@@ -222,6 +222,7 @@ Add `config.json` file in root directory with following content. You can use `co
 {
   "title": "Pony Town",
   "discordLink": "https://discordapp.com/invite/<invite_code>", // optional
+  "telegramLink": "https://t.me/<channel>", // optional
   "contactDiscord": "your_contact_discord#0000", // optional
   "twitterLink": "https://twitter.com/<twitter_name>", // optional
   "contactEmail": "<your_contact_email>",
@@ -268,6 +269,8 @@ Add `config.json` file in root directory with following content. You can use `co
   ]
 }
 ```
+
+`telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
 ### NOTE!
 
