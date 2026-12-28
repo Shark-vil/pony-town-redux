@@ -26,3 +26,4 @@ jobs:
       - name: write config.json
         run: cp .github/ci-config.json config.json
       - run: npm run build-sprites
+      - run: npm run check-architecture

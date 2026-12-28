@@ -1081,6 +1081,20 @@ export function isValidModTile(tile: TileType): boolean {
 	return tile >= TileType.None && tile < TileType.WallH;
 }
 
+export interface ToolsMapOtherInfo {
+	season: Season;
+	entities: { type: number; x: number; y: number; order: number; id: number; }[];
+}
+
+export interface ToolsMapInfo {
+	width: number;
+	height: number;
+	defaultTile: number;
+	tiles?: string;
+	type: MapType;
+	info: ToolsMapOtherInfo;
+}
+
 export interface MapInfo {
 	lockedTiles?: number[];
 	useOwnMap?: boolean;

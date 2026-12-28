@@ -6,7 +6,7 @@ import { tileHeight, tileWidth, REGION_SIZE } from '../../../common/constants';
 import { faHome } from '../../../client/icons';
 import { updateMap, getTile, createWorldMap, setRegion, setTile } from '../../../common/worldMap';
 import {
-	Season, DrawOptions, defaultDrawOptions, EntityFlags, Entity, WorldMap, MapType, MapFlags
+	DrawOptions, defaultDrawOptions, EntityFlags, Entity, WorldMap, MapFlags, ToolsMapInfo, ToolsMapOtherInfo
 } from '../../../common/interfaces';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { paletteSpriteSheet } from '../../../generated/sprites';
@@ -25,20 +25,6 @@ import { getShadowColor, HOUR_LENGTH, createLightData } from '../../../common/ti
 import { StorageService } from '../../services/storageService';
 import { getFloorColor } from '../../../common/buildMaterials';
 import { colorToCSS } from '../../../common/color';
-
-export interface ToolsMapOtherInfo {
-	season: Season;
-	entities: { type: number; x: number; y: number; order: number; id: number; }[];
-}
-
-export interface ToolsMapInfo {
-	width: number;
-	height: number;
-	defaultTile: number;
-	tiles?: string;
-	type: MapType;
-	info: ToolsMapOtherInfo;
-}
 
 @Component({
 	selector: 'tools-map',

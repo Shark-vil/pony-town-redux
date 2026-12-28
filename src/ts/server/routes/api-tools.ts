@@ -9,7 +9,7 @@ import { findAllCharacters, IAccount } from '../db';
 import { createGetAccountCharacters } from '../api/account';
 import { Settings, ServerConfig } from '../../common/adminInterfaces';
 import { World } from '../world';
-import { ToolsMapInfo } from '../../components/tools/tools-map/tools-map';
+import { ToolsMapInfo } from '../../common/interfaces';
 import { flatten } from '../../common/utils';
 import { serializeMap } from '../serverMap';
 

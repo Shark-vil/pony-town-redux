@@ -2,6 +2,9 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Architecture
+- Check TypeScript imports and emitted JavaScript in CI. The tools map route and editor now use the same shared response type.
+
 ### Friends and parties
 - Store validated status and highlight settings per account. Use bits 4–6 of the player state byte for presence and let automatic AFK override it.
 - Send generic map labels and server timestamps to friends. Suppress hidden presence during list refreshes, travel and character changes.

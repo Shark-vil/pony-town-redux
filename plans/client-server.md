@@ -1,16 +1,40 @@
 # Client and server separation and game server performance
 
-[Plan and status](README.md#client-and-server-architecture) · [Contributor guide](../AGENTS.md) · Planning baseline `51ffb1a` on `dev`
+[Plan and status](README.md#client-and-server-architecture) · [Implementation report](audits/client-server-refactor-report.md) · [Contributor guide](../AGENTS.md) · Planning baseline `51ffb1a` on `dev`
 
-Keep the TypeScript monorepo, Node.js 24, Angular, WebGL and the existing binary WebSocket protocol. Make both sides independently buildable, preserve the shared rules that keep players in sync and improve the game server where measurements show a bottleneck. Keep the existing [combined and separate processes](../README.md#starting-as-multiple-processes). No language migration, native modules, new transport or change to the movement model is in scope.
+Separate browser and server code within the existing TypeScript project. Use `src/ts/common/` as the shared layer. Keep Node.js 24, Angular, WebGL, the binary WebSocket protocol, the current build, coordinated releases and [existing process modes](../README.md#starting-as-multiple-processes). ARCH01–ARCH03 cover this refactor. Independent builds and deployment are a separate proposal in ARCH04.
 
 ## Execution order
 
 1. Run PERF01 and PERF02 against the original game logic. ARCH01 can inventory dependencies during this work. Save the baseline before moving code.
-2. Apply ARCH01, then ARCH02 and ARCH03 in focused changes. Finish ARCH04 once the dependency checks pass for both sides. Keep the existing full build usable throughout.
+2. Apply ARCH01, then ARCH02 and ARCH03 in focused changes. Finish when application code passes the boundary check without exceptions and the behavior checks below pass.
 3. Use PERF02 to rank PERF03 and PERF04. Compare each optimization with its immediate parent under identical conditions. Rerun the baseline after the refactor to separate its effects from subsequent changes. Keep [DB01](postgresql-migration.md) separate. Reuse the scenarios for database comparisons and change only one variable per run.
 
 For each task, record the tested revision, exact commands, environment, results and limits. Link evidence from the [index](README.md#client-and-server-architecture). Recheck referenced paths against the working branch and update links as code moves. Use synthetic accounts and disposable local data. Keep configuration, raw traces, dumps and player information private.
+
+### Implementation checkpoints
+
+The target dependency direction is `client → common ← server`. The browser owns rendering, input and prediction. The server owns admission, permissions, world changes and saves. Both use the same portable types, calculations and codecs. Move code used by only one side to that side. Keep the existing directories and avoid a second shared tree.
+
+**Starting point.** A preliminary scan of `dev` at `7d7ced4` used TypeScript 3.5.3 with the root [compiler settings](../tsconfig.json). It counted distinct source and target file pairs for relative imports, re-exports and literal loads, then repeated the count on JavaScript emitted in memory. Browser files here include `client/`, `components/` and `graphics/` under `src/ts/`.
+
+| Dependency direction | TypeScript | Emitted JavaScript |
+| --- | ---: | ---: |
+| Server to browser | 19 | 15 |
+| Common to browser | 31 | 27 |
+| Common to server | 5 | 4 |
+| Browser to server | 0 | 0 |
+
+The emitted graph from [server.ts](../src/ts/server/server.ts) reaches 34 browser files transitively. This is a static estimate across process modes. It does not show which paths execute in each mode. The table excludes generated files, tools, tests, external packages and computed paths. Recount with the ARCH01 check before moving code.
+
+Work in the following reviewable steps. Keep the full build working after each step.
+
+1. **ARCH01 · Establish the check.** The [checker](../tools/check-architecture.cjs) runs after generation in [push checks](../.github/workflows/push.yml). The [tools component](../src/ts/components/tools/tools-map/tools-map.ts) and [route](../src/ts/server/routes/api-tools.ts) now use `ToolsMapInfo` in [common interfaces](../src/ts/common/interfaces.ts). See the [graph and fixtures](audits/client-server-refactor-report.md#arch01).
+2. **ARCH02 · Extract rules first.** Move name, chat, emoji and character calculations with their callers and comparison tests. Then separate map and pony state from drawing. Trace [character compression](../src/ts/common/compressPony.ts) and [palette handling](../src/ts/common/ponyInfo.ts) through old saves before moving sprite helpers.
+3. **ARCH02 · Remove renderer dependencies.** Compare generated terrain heights with the current pixel-derived values before switching the server reader. Check [world updates](../src/ts/server/world.ts) and [map edits](../src/ts/server/mapUtils.ts) against the same tile indices. Isolate the [Node canvas setup](../src/ts/server/canvasUtilsNode.ts) used by [saveRegionCollider](../src/ts/server/serverMap.ts) and tests. Preserve the beta owner command `/collider`.
+4. **ARCH03 · Extract the socket contract.** Capture game and admin method tables and packet fixtures before moving handlers. Put portable metadata in `common/`, keep browser callbacks in `client/` and move recipient filtering and logging into `server/`. Require identical bytes and per-recipient results.
+5. **ARCH03 · Verify compatibility.** Preserve the [HTTP header check](../src/ts/server/requestUtils.ts) against `HASH`, the page version sent by [Model](../src/ts/components/services/model.ts) against the package version in [createJoinGame](../src/ts/server/api/game.ts), and the socket check against `STAMP`. Test each mismatch separately, including a stale tab. Keep [join tests](../src/ts/tests/server/api/game.spec.ts) and the [workload driver](../src/ts/tools/perf-workload.ts) aligned.
+6. **Close the refactor.** Remove the last application exceptions and rerun the check on both source and emitted code. Verify a clean full build, old saves, a save and reload, two players moving and editing the same map, reconnect and admin actions. Repeat the [multiplayer baseline](audits/PERF01-PERF02-baseline.md) before any optimization.
 
 ### Verification for implementation changes
 
@@ -80,13 +104,13 @@ Repeat with `spread` and the same entity count and seed. The two layouts isolate
 
 ## ARCH01 Enforce module boundaries
 
-The [server entry point](../src/ts/server/server.ts) imports browser action classes. [api-tools.ts](../src/ts/server/routes/api-tools.ts) imports a component type. [common/worldMap.ts](../src/ts/common/worldMap.ts) imports client rendering and effects. [updateEncoder.ts](../src/ts/common/encoders/updateEncoder.ts) imports server state. Directory names alone cannot enforce separation.
+The [server entry point](../src/ts/server/server.ts) imports browser action classes. [common/worldMap.ts](../src/ts/common/worldMap.ts) imports client rendering and effects. [updateEncoder.ts](../src/ts/common/encoders/updateEncoder.ts) imports server state. Directory names alone cannot enforce separation.
 
 1. Use the installed TypeScript compiler to inventory resolved imports, re-exports, runtime loads and cycles from game, login, admin, browser and tools entry points. Separate type dependencies from runtime dependencies. Include generated modules and inspect emitted output where decorators affect runtime imports.
 2. Document ownership. Browser code owns Angular, input, rendering, audio and local prediction. Server code owns world mutation, validation, persistence, permissions and credentials. Shared TypeScript owns portable contracts, codecs, deterministic rules and data. Both sides may import shared modules. Shared modules must run without either application, DOM globals, database connections or filesystem access.
 3. Keep existing directories where practical. Move misplaced types and simple helpers to their natural owner. Add a CI dependency check with a temporary explicit list of remaining violations assigned to ARCH02 or ARCH03. Reject new violations and remove entries as each import disappears. Keep cross-side integration tests and build tools separate from runtime entry points.
 
-**Acceptance.** Publish the dependency map and run the check in CI. Include a passing fixture and a failing indirect import through a re-export. Account for every existing exception. ARCH04 requires an empty exception list for application code.
+**Acceptance.** Publish the dependency map and run the check in CI. Include a passing fixture and a failing indirect import through a re-export. Account for every existing exception. Remove all application exceptions by the end of ARCH03.
 
 ## ARCH02 Isolate shared rules and game data
 
@@ -98,13 +122,19 @@ The [server entry point](../src/ts/server/server.ts) imports browser action clas
 
 ## ARCH03 Preserve the network contract
 
+Support one contract version at a time. Keep the existing version identifiers and release the browser and server together.
+
 1. Capture the current game and admin method tables before moving decorators. Trace [socket registration](../src/ts/server/server.ts), [ServerActions](../src/ts/server/serverActions.ts), [ClientActions](../src/ts/client/clientActions.ts), [admin callbacks](../src/ts/client/clientAdminActions.ts) and [client bootstrap](../src/ts/client/data.ts). Give both endpoints one typed source for method order, IDs, argument widths, request and response conventions, errors and limits. Keep `ag-sockets` and existing server checks.
 2. Separate client handlers from metadata required by `host.socket` and `createClientOptions`. Move server-specific projection, visibility filtering and logging out of shared [update encoding](../src/ts/common/encoders/updateEncoder.ts). Pair portable binary primitives with the [decoder](../src/ts/common/encoders/updateDecoder.ts). Preserve flags, field order, numeric precision and recipient-specific data.
-3. Document session and join token flow, reconnect, version mismatches and changes that require coordinated releases. [Gulp](../gulpfile.js) generates random `HASH` and `STAMP` values. [HTTP requests](../src/ts/components/services/model.ts) send `api-version` to the [server check](../src/ts/server/requestUtils.ts). Socket setup uses `STAMP`. Make compatible independent builds consume the same compatibility metadata. Keep asset cache invalidation separate and preserve rejection of incompatible peers.
+3. Document session and join token flow, reconnect and version mismatches. Keep the existing [Gulp](../gulpfile.js) generation of `HASH` and `STAMP`. Check that moving the socket metadata preserves rejection of incompatible peers.
 
-**Acceptance.** Compare captured bytes and decoded results for movement, subscription, updates, removals, chat, a request with a response and an admin action. Extend [codec tests](../src/ts/tests/common/encoders/updateEncoder.spec.ts), [server actions](../src/ts/tests/server/serverActions.spec.ts) and [client actions](../src/ts/tests/client/clientActions.spec.ts). Exercise both directions with compatible old and new artifacts, malformed messages and intentional version mismatches. Verify clean rejection before world mutation and no privileged action from an ordinary account.
+**Acceptance.** Compare captured bytes and decoded results for movement, subscription, updates, removals, chat, a request with a response and an admin action. Extend [codec tests](../src/ts/tests/common/encoders/updateEncoder.spec.ts), [server actions](../src/ts/tests/server/serverActions.spec.ts) and [client actions](../src/ts/tests/client/clientActions.spec.ts). Replay pre-refactor fixtures in both directions. Test malformed messages and intentional version mismatches. Verify clean rejection before world mutation and no privileged action from an ordinary account.
+
+On a contract mismatch during account loading, join or reconnect, offer a clear update message and an explicit reload action. Reuse the [Play panel prompt](../src/ts/components/shared/play-box/play-box.pug). Test [account initialization](../src/ts/components/services/model.ts) separately because it can fail before Play is available. Verify that a reload restores access with compatible assets and that a persistent mismatch causes no automatic reload loop.
 
 ## ARCH04 Build and deploy independently
+
+This proposal is outside the code separation work. If scheduled later, give compatible builds common compatibility metadata independent of asset cache keys. Check fresh HTML with cached scripts. Production login and admin processes copy assets into `build-copy/` at startup, so verify which process must reload to serve new files.
 
 1. Split the [Gulp pipeline](../gulpfile.js), [TypeScript compilation](../tsconfig.json) and [webpack targets](../webpack.prod.js) into documented server and browser commands. Reuse shared generation inputs. Keep `npm run build`, `npm run build-sprites`, local watch mode and existing [package scripts](../package.json) usable. Neither command may clean or silently rebuild the other output.
 2. Make the server build independent of Angular, WebGL and browser bundles. Make the browser build independent of server implementation, private configuration and database credentials. Keep [page rendering](../src/ts/server/routes/index.ts), asset lookup, service worker, CSP, tools and admin routes working with prebuilt assets. Preserve local hosting and document how to serve static files separately without exposing authenticated HTML or tokens to shared caches.

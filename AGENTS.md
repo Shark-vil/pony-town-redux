@@ -24,6 +24,8 @@ These rules apply throughout the repository. This custom server derives from Pon
 | `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
 | `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
 
+Browser and server modules may import shared TypeScript. Keep browser callbacks and server handlers on their own side. Shared code must run without either application. After generating sources, run `npm run check-architecture`. Use `node tools/check-architecture.cjs --map` to inspect resolved dependencies, entry points and cycle paths in TypeScript and emitted JavaScript. See the [architecture plan](plans/client-server.md#arch01-enforce-module-boundaries).
+
 ## Gameplay and compatibility
 
 - Validate client requests on the server. Check identity, permissions, current map, target, range and limits where applicable. Recheck state before completing delayed actions such as trades or invitations.
