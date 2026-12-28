@@ -141,15 +141,6 @@ function drawPonyCanvas(bg: number, info: PalettePonyInfo, state: PonyState, opt
 	const finalState: PonyState = { ...state };
 	finalState.blushColor = blushColor(info.coatPalette.colors[1]);
 
-	if ((info as any).headTurned !== undefined) {
-		finalState.headTurned = !!(info as any).headTurned;
-	}
-
-	if ((info as any).headTurn !== undefined) {
-		const headTurn = (info as any).headTurn | 0;
-		finalState.headTurn = Math.max(0, Math.min(6, headTurn));
-	}
-
 	const canvas = drawCanvas(80, 80, paletteSpriteSheet, bg, batch => drawPony(batch, info, finalState, 40, 70, options));
 
 	if (options.flipped) {
