@@ -1,5 +1,6 @@
 import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
-import { PartyPermission, PlayerAction, Pony, EntityPlayerState, Entity } from '../../../common/interfaces';
+import { playerStatuses } from '../../../client/status';
+import { playerStatus, PartyPermission, PlayerAction, Pony, EntityPlayerState, Entity } from '../../../common/interfaces';
 import { getPaletteInfo } from '../../../common/pony';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
@@ -164,6 +165,11 @@ export class PonyBox implements AfterViewChecked {
 	}
 	get paletteInfo() {
 		return this.pony && getPaletteInfo(this.pony);
+	}
+	get presence() {
+		if (!this.pony || this.isOffline || this.isAfk ||
+			(this.pony.playerState & (EntityPlayerState.Hidden | EntityPlayerState.PrivateStatus))) return undefined;
+		return playerStatuses[playerStatus(this.pony.playerState)];
 	}
 	get isAfk() {
 		return !this.isOffline && !!(this.pony && hasFlag(this.pony.playerState, EntityPlayerState.Afk));

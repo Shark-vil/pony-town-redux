@@ -113,6 +113,7 @@ const accountSchema = new Schema({
 	lastUserAgent: String,
 	lastBrowserId: String,
 	lastOnline: Date,
+	lastVisibleServer: String,
 	lastCharacter: Schema.Types.ObjectId,
 	roles: [String],
 	firstRegistration: { type: Boolean, unique: true, sparse: true, select: false },
@@ -440,7 +441,7 @@ export async function findFriendIds(accountId: ID) {
 
 export async function findFriends(accountId: ID, withCharacters: boolean): Promise<FriendData[]> {
 	const friendIds = await findFriendIds(accountId);
-	const accounts: IAccount[] = await Account.find({ _id: { $in: friendIds } }, '_id name lastOnline lastCharacter').lean().exec();
+	const accounts: IAccount[] = await Account.find({ _id: { $in: friendIds } }, '_id name lastOnline lastVisibleServer lastCharacter').lean().exec();
 	let characters: ICharacter[] = [];
 
 	if (withCharacters) {
@@ -457,6 +458,8 @@ export async function findFriends(accountId: ID, withCharacters: boolean): Promi
 		return {
 			accountId: a._id.toString(),
 			accountName: a.name,
+			lastSeenAt: a.lastOnline && a.lastOnline.getTime(),
+			lastServer: a.lastVisibleServer,
 			name,
 			pony: character && character.info,
 			nameBad: name !== nameFiltered,

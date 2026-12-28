@@ -36,7 +36,7 @@ import { updateCamera, centerCameraOn } from '../common/camera';
 import { timingStart, timingEnd, timingUpdate } from './timing';
 import { getRegionGlobal, getTile } from '../common/worldMap';
 import { getEntityTypeName } from '../common/entities';
-import { toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
+import { friendPresence, toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
 // import { Pool, createPool } from './pool';
 import { isStaticCollision, fixCollision, updatePosition } from '../common/collision';
 import { HidingService } from './services/hiding';
@@ -358,6 +358,7 @@ export class World {
 		addToRegion(client.pony, getRegionGlobal(map, x, y), map);
 		fixPosition(client.pony, map, x, y, true);
 
+		publishFriendPresence(this, client);
 		client.reporter.systemLog(`Switched map to [${client.map.id || 'main'}]`);
 	}
 	// main
@@ -581,6 +582,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 			if (!!client.afk !== afk) {
 				client.afk = afk;
+				publishFriendPresence(this, client);
 				for (const other of this.clients) {
 					updateEntityPlayerState(other, client.pony);
 				}
@@ -778,7 +780,7 @@ timingStart('updateCamera + updateSubscriptions');
 		const visibleOnlineFriends: IClient[] = [];
 
 		for (const c of this.clients) {
-			if (c.selected && c.selected.client && c.selected.client.accountId === client.accountId) {
+			if (!client.accountSettings.hidden && !client.shadowed && c.selected && c.selected.client && c.selected.client.accountId === client.accountId) {
 				c.updateSelection(c.selected.id, client.pony.id);
 			}
 
@@ -787,7 +789,7 @@ timingStart('updateCamera + updateSubscriptions');
 					visibleOnlineFriends.push(c);
 				}
 
-				if (!client.accountSettings.hidden) {
+				if (!client.accountSettings.hidden && !client.shadowed) {
 					c.updateFriends([toFriendOnline(client)], false);
 				}
 
@@ -848,7 +850,7 @@ timingStart('updateCamera + updateSubscriptions');
 	leaveClient(client: IClient) {
 		const friends = findAllOnlineFriends(this, client);
 
-		if (!client.accountSettings.hidden) {
+		if (!client.accountSettings.hidden && !client.shadowed) {
 			for (const friend of friends) {
 				friend.updateFriends([toFriendOffline(client)], false);
 			}
@@ -969,6 +971,9 @@ timingStart('updateCamera + updateSubscriptions');
 	}
 	private shadow(client: IClient) {
 		client.shadowed = true;
+		for (const friend of findAllOnlineFriends(this, client)) {
+			friend.updateFriends([toFriendOffline(client)], false);
+		}
 		this.partyService.clientDisconnected(client);
 		this.friendsService.clientDisconnected(client);
 		this.notifications.dismissAll(client);
@@ -1095,6 +1100,14 @@ function updateClientCamera(client: IClient) {
 		return true;
 	} else {
 		return false;
+	}
+}
+
+export function publishFriendPresence(world: World, client: IClient, characterChanged = false) {
+	if (client.accountSettings.hidden || client.shadowed || !client.friends.size) return;
+	const data = characterChanged ? toFriendOnline(client) : friendPresence(client);
+	for (const friend of findAllOnlineFriends(world, client)) {
+		friend.updateFriends([data], false);
 	}
 }
 

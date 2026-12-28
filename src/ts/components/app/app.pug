@@ -31,6 +31,23 @@ ng-template(#gameCharacterModal)
 			[disabled]="game.scale <= minScale" (click)="game.zoomOut()")
 	build-box#build-box(*ngIf="playing && canBuild && !account?.settings?.disableUI")
 	minimap-box#minimap(*ngIf="playing && minimap && !account?.settings?.disableUI" [map]="minimap")
+	#player-status.dropdown(*ngIf="playing && !account?.settings?.disableUI" dropdown #statusMenu="ag-dropdown"
+		autoClose="outsideClick" [hookToCanvas]="true" [focusOnOpen]="false"
+		(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+		button.game-button.dropdown-toggle.no-arrow(type="button" dropdownToggle [title]="'Status — ' + currentStatus.name" aria-label="Player status")
+			fa-icon([icon]="currentStatus.icon" [style.color]="currentStatus.color" [fixedWidth]="true")
+		.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+			button.dropdown-item.padded(type="button" *ngFor="let s of statuses" [attr.aria-pressed]="s.id === currentStatus.id"
+				(click)="setStatus(s.id); statusMenu.close()")
+				fa-icon.mr-2([icon]="s.icon" [style.color]="s.color" [fixedWidth]="true")
+				|  {{s.name}}
+			.dropdown-divider
+			label.dropdown-item.padded.mb-0
+				input.mr-2(type="checkbox" [(ngModel)]="game.settings.account.highlightChat" (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				| Highlight looking for chat
+			label.dropdown-item.padded.mb-0
+				input.mr-2(type="checkbox" [(ngModel)]="game.settings.account.highlightRoleplay" (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				| Highlight looking for roleplay
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
 	chat-log#chat-log(
 		*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)"

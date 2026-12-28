@@ -8,7 +8,7 @@ import { supporterLevel } from '../common/adminUtils';
 import { CharacterFlags, CharacterState, ServerConfig, CharacterStateFlags } from '../common/adminInterfaces';
 import { hasFlag, randomPoint, bitmask, last, computeCRC } from '../common/utils';
 import { log, systemMessage, logger } from './logger';
-import { World } from './world';
+import { World, publishFriendPresence } from './world';
 import { ServerEntity, ServerMap, IClient } from './serverInterfaces';
 import { pony as ponyEntity, getEntityType } from '../common/entities';
 import { PONY_INFO_KEY, SWAP_TIMEOUT } from '../common/constants';
@@ -191,7 +191,8 @@ export function logRemovedCharacter({ _id, account, name, info }: ICharacter) {
 	log(systemMessage(`${account}`, `removed pony [${_id}] "${name}" ${info}`));
 }
 
-export async function swapCharacter(client: IClient, { server }: World, query: MongoQuery<ICharacter>) {
+export async function swapCharacter(client: IClient, world: World, query: MongoQuery<ICharacter>) {
+	const { server } = world;
 	if (client.isSwitchingMap)
 		return;
 
@@ -231,4 +232,5 @@ export async function swapCharacter(client: IClient, { server }: World, query: M
 	client.myEntity(client.pony.id, client.characterName, client.character.info!, client.characterId, client.pony.crc || 0);
 	client.reporter.systemLog(`Swapped to "${client.characterName}"`);
 	client.lastSwap = Date.now();
+	publishFriendPresence(world, client, true);
 }

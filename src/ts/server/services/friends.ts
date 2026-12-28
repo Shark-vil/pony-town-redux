@@ -1,4 +1,4 @@
-import { NotificationFlags, FriendStatusFlags, FriendStatusData } from '../../common/interfaces';
+import { NotificationFlags, PlayerStatus, FriendStatusFlags, FriendStatusData } from '../../common/interfaces';
 import { HOUR, FRIENDS_LIMIT } from '../../common/constants';
 import { AccountFlags } from '../../common/adminInterfaces';
 import { hasFlag } from '../../common/utils';
@@ -20,14 +20,34 @@ export function isFriend(client: IClient, friend: IClient) {
 }
 
 export function isOnlineFriend(client: IClient, friend: IClient) {
-	return client.friends.has(friend.accountId) && !friend.accountSettings.hidden;
+	return client.friends.has(friend.accountId) && !friend.accountSettings.hidden && !friend.shadowed;
+}
+
+function mapLabel(id: string) {
+	switch (id) {
+		case '':
+		case 'main': return 'Main map';
+		case 'island': return 'Island';
+		case 'house': return 'House';
+		case 'cave': return 'Cave';
+		default: return 'Other map';
+	}
+}
+
+export function friendPresence(client: IClient): FriendStatusData {
+	const id = client.map.id;
+	return {
+		accountId: client.accountId,
+		status: FriendStatusFlags.Online,
+		presence: client.afk ? PlayerStatus.Away : client.accountSettings.status || PlayerStatus.Online,
+		location: mapLabel(id),
+	};
 }
 
 export function toFriendOnline(client: IClient): FriendStatusData {
 	return {
-		accountId: client.accountId,
+		...friendPresence(client),
 		accountName: client.accountName,
-		status: FriendStatusFlags.Online,
 		entityId: client.pony.id,
 		crc: client.pony.crc,
 		name: client.pony.name,
@@ -40,6 +60,8 @@ export function toFriendOffline(client: IClient): FriendStatusData {
 	return {
 		accountId: client.accountId,
 		accountName: client.accountName,
+		lastSeenAt: client.account.lastOnline && client.account.lastOnline.getTime(),
+		lastServer: client.account.lastVisibleServer,
 		status: FriendStatusFlags.None,
 		entityId: 0,
 	};

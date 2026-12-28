@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#players-and-friends) · [A13](../audits/A13-social-references.md) · `msedge_g0baFqAvdq.png`, `msedge_PuUCADYPfT.png`, `firefox_pMwbPiKsaZ.png`
 
-## Current behavior
+## Before implementation
 
 [NotificationList](../../src/ts/components/shared/notification/notification-list.pug) pages individual portraits. [NotificationItem](../../src/ts/components/shared/notification/notification-item.ts) handles acceptance, rejection and ignoring the sender. [FriendsService.acceptInvitation](../../src/ts/server/services/friends.ts) updates both lists and tells the sender the request was accepted. The recipient lacks the matching added-friend message.
 

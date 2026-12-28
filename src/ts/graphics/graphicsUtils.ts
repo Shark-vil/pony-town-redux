@@ -1,6 +1,6 @@
 import {
 	Says, Rect, SpriteBatch, Sprite, SpriteBorder, MessageType, Entity, Point, Pony, SpriteBatchCommons,
-	PaletteSpriteBatch, Palette, isPartyMessage, PartyInfo, Camera, CommonPalettes, FontPalettes, PaletteManager,
+	AccountSettings, PlayerStatus, playerStatus, PaletteSpriteBatch, Palette, isPartyMessage, PartyInfo, Camera, CommonPalettes, FontPalettes, PaletteManager,
 	isWhisperTo, isWhisper, isThinking, isPublicMessage, isTypingIndicatorMessage, getTypingIndicatorFrame
 } from '../common/interfaces';
 import { clamp, contains, intersect, toInt, hasFlag } from '../common/utils';
@@ -467,6 +467,29 @@ export function drawNames(
 				drawNamePlate(batch, e.name, x, y + chatBounds.y - nameOffset, flags, palettes, tag);
 			}
 		}
+	}
+}
+
+export function drawPresence(
+	batch: PaletteSpriteBatch, entities: Entity[], player: Pony | undefined, camera: Camera, hover: Point,
+	palettes: CommonPalettes, settings: AccountSettings
+) {
+	if (!settings.highlightChat && !settings.highlightRoleplay) return;
+
+	for (const e of entities) {
+		if (!e.playerState || e === player || !isPony(e) || e.says || isHidden(e)) continue;
+		const status = playerStatus(e.playerState);
+		const label = status === PlayerStatus.Chat && settings.highlightChat ? 'CHAT' :
+			status === PlayerStatus.Roleplay && settings.highlightRoleplay ? 'RP' : undefined;
+		if (!label) continue;
+		const bounds = e.interactBounds || e.bounds;
+		const chatBounds = e.chatBounds || bounds;
+		if (!chatBounds || (bounds && contains(e.x, e.y, bounds, hover))) continue;
+		const { x, y } = worldToScreen(camera, e);
+		if (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 64) continue;
+		const left = x - Math.round(measureText(label, fontSmallPal).w / 2);
+		drawOutlinedText(batch, label, fontSmallPal, 0x63caffff, OUTLINE_COLOR, left,
+			y + chatBounds.y - 12 + getChatHeight(e), { palette: palettes.smallFont.white });
 	}
 }
 

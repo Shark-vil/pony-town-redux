@@ -395,6 +395,7 @@ export interface AccountBase<ID> extends TimestampsBase, BannedMuted {
 	lastUserAgent?: string;
 	lastBrowserId?: string;
 	lastOnline?: Date;
+	lastVisibleServer?: string;
 	lastCharacter?: ID;
 	ignores?: string[];
 	flags: AccountFlags;

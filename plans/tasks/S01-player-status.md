@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#players-and-friends) · [A13](../audits/A13-social-references.md) · `firefox_AFCGVsZdeU.png`, `msedge_HewVaXmCeJ.png`
 
-## Current behavior
+## Before implementation
 
 [MenuBar.setStatus](../../src/ts/components/shared/menu-bar/menu-bar.ts) changes the hidden setting. [PonyBox](../../src/ts/components/shared/pony-box/pony-box.ts) reads AFK from [EntityPlayerState](../../src/ts/common/interfaces.ts). The [game HUD](../../src/ts/components/app/app.pug) lacks the manual status selector and highlight switches.
 

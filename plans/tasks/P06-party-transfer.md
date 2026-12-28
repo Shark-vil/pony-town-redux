@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#parties) · [A13](../audits/A13-social-references.md) · `msedge_FdhzrQUW9T.png` shows the offline state. The online action and save rules come from the user's instructions.
 
-## Current behavior
+## Before implementation
 
 [PonyBox](../../src/ts/components/shared/pony-box/pony-box.ts) already offers Promote to party leader inside [Player options](../../src/ts/components/shared/pony-box/pony-box.pug). Its eligibility check includes accepted members regardless of connection state. [PlayerAction.PromotePartyLeader](../../src/ts/server/serverActions.ts) reaches [PartyService.promoteLeader](../../src/ts/server/services/party.ts), which checks the leader, membership, self and offline state, changes the leader and broadcasts the roster.
 

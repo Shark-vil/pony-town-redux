@@ -1,7 +1,7 @@
 import { Component, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
 import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
-import { AccountSettings, BrowserSettings, GraphicsQuality } from '../../../common/interfaces';
+import { AccountSettings, BrowserSettings, GraphicsQuality, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
 import {
@@ -285,7 +285,12 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.subscription && this.subscription.unsubscribe();
 	}
 	reset() {
-		this.account = this.settingsService.account = {};
+		this.account = this.settingsService.account = {
+			hidden: this.account.hidden,
+			status: PlayerStatus.Online,
+			highlightChat: false,
+			highlightRoleplay: false,
+		};
 		this.browser = this.settingsService.browser = {};
 		this.setupDefaults();
 		this.applyBackgroundModeClass();
@@ -322,7 +327,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		}
 
 		this.done = true;
-		this.settingsService.saveAccountSettings(this.account);
+		this.settingsService.saveAccountSettings(this.account, true);
 		this.settingsService.saveBrowserSettings(this.browser);
 		this.applyBackgroundModeClass();
 		this.close.emit();
@@ -407,7 +412,11 @@ export class SettingsModal implements OnInit, OnDestroy {
 			const text = await readFileAsText(file);
 			const { account, browser } = JSON.parse(text);
 			const actions = this.account.actions;
-			Object.assign(this.account, { ...account, actions });
+			const { status, highlightChat, highlightRoleplay, ...rest }: AccountSettings = account || {};
+			Object.assign(this.account, { ...rest, actions });
+			if (isPlayerStatus(status)) this.account.status = status;
+			if (typeof highlightChat === 'boolean') this.account.highlightChat = highlightChat;
+			if (typeof highlightRoleplay === 'boolean') this.account.highlightRoleplay = highlightRoleplay;
 			Object.assign(this.browser, browser);
 			this.settingsService.applyInterfaceTheme();
 			this.prepareSoundEffects();

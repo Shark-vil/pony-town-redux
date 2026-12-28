@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Friends and parties
+- Choose your status beside the bell. Turn on CHAT or RP labels to find players looking for chat or roleplay.
+- Friends now shows a visible friend’s map and status, or their last visible server and time offline.
 - Open the bell to review pending requests. Both players see a confirmation when they become friends.
 - Hide someone for 15 minutes or 24 hours, or choose Block from Player options or Friends. Blocking a friend removes the friendship after confirmation.
 - Open a friend's menu to see your note and current party membership. Use the menu to invite or remove members.

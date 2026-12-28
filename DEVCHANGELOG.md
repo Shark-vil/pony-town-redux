@@ -3,6 +3,8 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Friends and parties
+- Store validated status and highlight settings per account. Use bits 4–6 of the player state byte for presence and let automatic AFK override it.
+- Send generic map labels and server timestamps to friends. Suppress hidden presence during list refreshes, travel and character changes.
 - Recheck hide and friend requests on confirmation. Use per-connection notification IDs to prevent a repeated response from accepting the next prompt.
 - Added party details and management socket methods after existing IDs. The server checks delegated actions, map commands, building locks and named slots. Invite codes expire in one hour.
 - Restored the ordinary friend limit in the search field. Friend actions follow roster changes and party grants survive reconnects within a membership.

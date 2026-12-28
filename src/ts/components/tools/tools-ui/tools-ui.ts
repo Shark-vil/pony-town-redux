@@ -293,7 +293,7 @@ export class ToolsUI implements OnInit, OnDestroy {
 			online,
 			ponyInfo: getPaletteInfo(pony),
 			actualName: displayName,
-			lastSeen,
+			lastSeenAt: lastSeen && lastSeen.getTime(),
 		};
 	}
 }

@@ -200,6 +200,14 @@
 	bottom: 0;
 }
 
+.friends-presence {
+	flex: 0 0 auto;
+	max-width: 54%;
+	font-size: 12px;
+	line-height: 19px;
+	text-align: right;
+}
+
 .friends-item-details {
 	overflow: hidden;
 	padding-bottom: 5px;

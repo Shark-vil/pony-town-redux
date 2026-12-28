@@ -1,7 +1,7 @@
 import {
 	GameServerState, AccountStatus, ServerConfig, InternalApi, ServerLiveSettings, Stats, StatsTable
 } from '../../common/adminInterfaces';
-import { isBanned, supporterLevel } from '../../common/adminUtils';
+import { isBanned, isShadowed, supporterLevel } from '../../common/adminUtils';
 import { IClient, TokenService, GetSettings } from '../serverInterfaces';
 import {
 	ICharacter, IAccount, FindAccountSafe, FindAuth, FindCharacterSafe, findAccountSafe, findCharacterSafe,
@@ -122,8 +122,9 @@ export const createJoin =
 			account.settings = { ...account.settings, defaultServer: server.id };
 			account.lastVisit = new Date();
 
-			if (!account.settings.hidden) {
+			if (!account.settings.hidden && !isShadowed(account)) {
 				account.lastOnline = new Date();
+				account.lastVisibleServer = server.name;
 				account.lastCharacter = character._id;
 			}
 

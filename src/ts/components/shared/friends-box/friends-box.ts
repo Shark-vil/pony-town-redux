@@ -3,6 +3,7 @@ import { Subscription } from 'rxjs';
 import { faCog, faUserFriends, faUserCog, faCircle, faUserCheck, faThumbtack, faPlug, faCircleUser, faNote, faSlash, faUserMinus, faBan, faCheck, faChevronDown, faChevronRight, faComment, faStar } from '../../../client/icons';
 import { Model, Friend } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
+import { playerStatuses } from '../../../client/status';
 import { canParty } from '../../../client/partyUtils';
 import { PartyPermission, PlayerAction, Action } from '../../../common/interfaces';
 import { removeItem } from '../../../common/utils';
@@ -41,6 +42,7 @@ function addSupporterStarsToWords(text: string, levels: number[]): string {
 	styleUrls: ['friends-box.scss'],
 })
 export class FriendsBox implements OnInit, OnDestroy {
+	readonly statuses = playerStatuses;
 	readonly friendsIcon = faUserFriends;
 	readonly cogIcon = faCog;
 	readonly addToPartyIcon = faUserFriends;
@@ -249,7 +251,7 @@ export class FriendsBox implements OnInit, OnDestroy {
 
 	toggleHidden() {
 		this.settings.account.hidden = !this.settings.account.hidden;
-		this.settings.saveAccountSettings(this.settings.account);
+		this.settings.saveAccountSettings(this.settings.account, true);
 	}
 
 	toggle() {
@@ -316,12 +318,12 @@ export class FriendsBox implements OnInit, OnDestroy {
 
 	setStatus(status: string) {
 		this.settings.account.hidden = status === 'invisible';
-		this.settings.saveAccountSettings(this.settings.account);
+		this.settings.saveAccountSettings(this.settings.account, true);
 	}
 
-	formatLastSeen(lastSeen?: Date): string | undefined {
-		if (!lastSeen) return undefined;
-		const diff = Date.now() - lastSeen.getTime();
+	formatLastSeen(lastSeen?: number): string | undefined {
+		if (lastSeen === undefined) return undefined;
+		const diff = Date.now() - lastSeen;
 		if (diff < 0) return 'now';
 		const seconds = Math.floor(diff / 1000);
 		if (seconds < 60) return seconds === 1 ? '1 sec ago' : `${seconds} sec ago`;

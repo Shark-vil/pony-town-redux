@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#parties) · [A13](../audits/A13-social-references.md) · `msedge_ykZcvBI7zp.png`, `firefox_pMwbPiKsaZ.png`, `msedge_FdhzrQUW9T.png`
 
-## Current behavior
+## Before implementation
 
 [Party options](../../src/ts/components/shared/party-list/party-list.pug) lets players leave or hide the party. [ServerParty](../../src/ts/server/serverInterfaces.ts) has an internal instance ID. [PartyService.invite](../../src/ts/server/services/party.ts) creates a generic notification and logs success for the server.
 

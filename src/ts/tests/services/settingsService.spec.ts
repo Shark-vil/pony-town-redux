@@ -1,6 +1,8 @@
 import { stubClass, resetStubMethods } from '../lib';
 import { expect } from 'chai';
 import { assert, stub } from 'sinon';
+import { SettingsModal } from '../../components/shared/settings-modal/settings-modal';
+import { PlayerStatus } from '../../common/interfaces';
 import { SettingsService } from '../../components/services/settingsService';
 import { StorageService } from '../../components/services/storageService';
 import { Model } from '../../components/services/model';
@@ -19,6 +21,16 @@ describe('SettingsService', () => {
 		root.setAttribute.resetHistory();
 		root.removeAttribute.resetHistory();
 		service = new SettingsService(storage as any, model as any, document);
+	});
+
+	it('resets status and both highlights without publishing a hidden player', () => {
+		const dialog = Object.assign(Object.create(SettingsModal.prototype), {
+			settingsService: service, model: { supporter: 0 }, game: {},
+			account: { hidden: true, status: PlayerStatus.Busy, highlightChat: true, highlightRoleplay: true },
+			applyBackgroundModeClass() { },
+		});
+		dialog.reset();
+		expect(dialog.account).include({ hidden: true, status: PlayerStatus.Online, highlightChat: false, highlightRoleplay: false });
 	});
 
 	it('loads browser settings from storage', () => {

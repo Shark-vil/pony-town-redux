@@ -14,7 +14,7 @@ import { IClient, IgnorePlayer, FindClientByEntityId, AccountService, GetSetting
 import { getModInfo } from './accountUtils';
 import { NotificationService } from './services/notification';
 import { PartyService, hasPartyPermission } from './services/party';
-import { World, refreshMap, findClientByAccountId, findAllOnlineFriends } from './world';
+import { World, refreshMap, findClientByAccountId, findAllOnlineFriends, publishFriendPresence } from './world';
 import { HidingService } from './services/hiding';
 import {
 	isHiddenBy, createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
@@ -33,7 +33,7 @@ import { getTile } from '../common/worldMap';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
 import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
-import { FriendsService, toFriendOnline } from './services/friends';
+import { FriendsService, toFriendOnline, toFriendOffline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
@@ -151,13 +151,21 @@ export class ServerActions implements IServerActions, SocketServer {
 		this.client.offline = true;
 		this.client.offlineAt = new Date();
 		this.client.reporter.systemLog(`left [${this.server.id}] (${leaveReason}) (${formatDuration(duration)})`);
+		const visible = !this.client.accountSettings.hidden && !this.client.shadowed;
+		if (visible) {
+			this.account.lastOnline = this.client.offlineAt;
+			this.account.lastVisibleServer = this.server.name;
+		}
 		this.world.leaveClient(this.client);
 		this.partyService.clientDisconnected(this.client);
 		this.friends.clientDisconnected(this.client);
 		this.states.add(this.client.characterId, state);
 
 		await Promise.all([
-			this.accountService.updateAccount(this.client.accountId, { lastVisit: new Date(), state: this.account.state }),
+			this.accountService.updateAccount(this.client.accountId, {
+				lastVisit: this.client.offlineAt, state: this.account.state,
+				...(visible ? { lastOnline: this.client.offlineAt, lastVisibleServer: this.server.name } : {}),
+			}),
 			this.accountService.updateCharacterState(this.client.characterId, state),
 			// increment playtime (stored in seconds in counters.playtime)
 			updateAccount(this.client.accountId, { $inc: { ['counters.playtime']: Math.round(duration / 1000) } }).catch(() => { /* ignore update errors */ }),
@@ -325,21 +333,27 @@ export class ServerActions implements IServerActions, SocketServer {
 				validateNumber(param, 'param');
 				const crc = param >>> 0;
 
-				if (this.client.friendsCRC === undefined) {
+				// The roster checksum excludes last-seen times, which can change while in the menu.
+				const initial = this.client.friendsCRC === undefined;
+				if (initial) {
 					this.client.friendsCRC = computeFriendsCRC(Array.from(this.client.friends.values()));
 				}
 
-				if (this.client.friendsCRC !== crc) {
+				if (this.client.friendsCRC !== crc || (initial && this.client.friends.size)) {
 					findFriends(this.client.accountId, true)
 						.then(friends => {
+							if (this.client.offline || this.client.friendsCRC === undefined) return;
 							this.client.updateFriends(friends.map(f => {
 								const client = findClientByAccountId(this.world, f.accountId);
+								if (client && !client.accountSettings.hidden && !client.shadowed) return toFriendOnline(client);
 
 								return {
 									accountId: f.accountId,
 									accountName: f.accountName,
-									entityId: client && client.pony.id,
-									status: client ? FriendStatusFlags.Online : FriendStatusFlags.None,
+									entityId: 0,
+									status: FriendStatusFlags.None,
+									lastSeenAt: f.lastSeenAt,
+									lastServer: f.lastServer,
 									name: f.name,
 									nameBad: f.nameBad,
 									info: f.pony,
@@ -656,22 +670,33 @@ export class ServerActions implements IServerActions, SocketServer {
 		this.updateLastAction();
 
 		const wasHidden = !!this.client.accountSettings.hidden;
+		const previous = this.client.accountSettings.status;
 		await this.accountService.updateSettings(this.account, settings);
 		this.client.accountSettings = { ...this.account.settings };
 		this.client.reporter.systemLog(`Saved settings`);
 		const isHidden = !!this.client.accountSettings.hidden;
 
+		if (this.client.offline || this.client.shadowed) return;
 		if (wasHidden !== isHidden) {
+			const lastOnline = this.account.lastOnline = new Date();
+			const lastVisibleServer = this.account.lastVisibleServer = this.server.name;
+			const data = isHidden ? toFriendOffline(this.client) : toFriendOnline(this.client);
 			for (const friend of findAllOnlineFriends(this.world, this.client)) {
-				if (isHidden) {
-					friend.updateFriends([{ accountId: this.client.accountId, status: FriendStatusFlags.None }], false);
-				} else {
-					friend.updateFriends([toFriendOnline(this.client)], false);
-				}
-
-				updateEntityPlayerState(friend, this.client.pony);
+				friend.updateFriends([data], false);
 			}
+			await this.accountService.updateAccount(this.client.accountId, { lastOnline, lastVisibleServer });
+		} else if (!isHidden && previous !== this.client.accountSettings.status) {
+			publishFriendPresence(this.world, this.client);
+		} else {
+			return;
 		}
+
+		const region = this.pony.region;
+		const viewers = new Set(region && region.clients);
+		for (const other of this.world.clients) {
+			if (other.selected === this.pony) viewers.add(other);
+		}
+		viewers.forEach(other => updateEntityPlayerState(other, this.pony));
 	}
 	@Method({ binary: [Bin.U16] })
 	acceptNotification(id: number) {

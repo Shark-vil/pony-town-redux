@@ -88,6 +88,12 @@ footer {
 	left: 10px;
 }
 
+@media (max-width: 610px) {
+	#pony-box { top: 50px; }
+	#pony-box ~ #party-list { top: 145px; --party-menu-offset: 190px; }
+	#pony-box ~ #chat-log { --chat-headroom: 240px; --chat-min-height: 80px; }
+}
+
 .pony-box-floating {
 	position: fixed;
 	z-index: 3;
@@ -220,10 +226,30 @@ $chat-pad: 5px;
 	z-index: 2;
 }
 
-#notifications {
+// Manage maps occupies the slot immediately left of the hammer.
+#build-box ~ #player-status { right: 209px; }
+#build-box ~ #notifications {
+	right: 250px;
+	--bell-menu-right: -244px;
+}
+
+#player-status {
 	position: fixed;
 	top: 5px;
 	right: 168px;
+	z-index: 5;
+
+	.dropdown-menu {
+		right: -150px;
+		max-height: calc(100vh - 55px);
+		overflow-y: auto;
+	}
+}
+
+#notifications {
+	position: fixed;
+	top: 5px;
+	right: 209px;
 	z-index: 5;
 }
 

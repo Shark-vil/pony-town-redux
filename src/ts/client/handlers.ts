@@ -788,9 +788,14 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 
 	let currentFriends = game.model.friends;
 
-	for (const { accountId, accountName, status, entityId, name, info, crc, nameBad = false } of friends) {
+	for (const { accountId, accountName, status, entityId, name, info, crc, nameBad = false,
+		presence, location, lastSeenAt, lastServer } of friends) {
 		let friend = currentFriends.find(f => f.accountId === accountId);
 
+		if (friend && friend.entityId && game.selected && game.selected.fake && game.selected.id === friend.entityId &&
+			!hasFlag(status, FriendStatusFlags.Online)) {
+			game.select(undefined);
+		}
 		if (hasFlag(status, FriendStatusFlags.Remove)) {
 			if (friend) {
 				removeItem(currentFriends, friend);
@@ -808,7 +813,6 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 					crc: 0,
 					ponyInfo: undefined,
 					actualName: '',
-					lastSeen: undefined,
 				};
 
 				const current = currentFriends.slice();
@@ -825,10 +829,11 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 
 			ensuredFriend.online = hasFlag(status, FriendStatusFlags.Online);
 
-			if (ensuredFriend.online) {
-				ensuredFriend.lastSeen = undefined;
-			} else if (ensuredFriend.lastSeen === undefined) {
-				ensuredFriend.lastSeen = new Date();
+			ensuredFriend.presence = presence;
+			ensuredFriend.location = location;
+			if (!ensuredFriend.online) {
+				ensuredFriend.lastSeenAt = lastSeenAt;
+				ensuredFriend.lastServer = lastServer;
 			}
 
 			if (accountName !== undefined) {
@@ -840,7 +845,9 @@ export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusDat
 					game.lastWhisperFrom.entityId = entityId;
 				}
 
-				game.onEntityIdUpdate.next({ old: ensuredFriend.entityId, new: entityId });
+				if (ensuredFriend.entityId && ensuredFriend.entityId !== entityId) {
+					game.onEntityIdUpdate.next({ old: ensuredFriend.entityId, new: entityId });
+				}
 
 				ensuredFriend.entityId = entityId;
 			}

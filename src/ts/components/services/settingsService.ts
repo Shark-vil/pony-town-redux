@@ -7,7 +7,7 @@ import { Model } from './model';
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
 	private browserSettings: BrowserSettings;
-	private save: (settings: AccountSettings) => boolean = () => false;
+	private save: (settings: AccountSettings, immediate: boolean) => boolean = () => false;
 	constructor(
 		private storage: StorageService,
 		private model: Model,
@@ -49,10 +49,10 @@ export class SettingsService {
 			this.model.account.settings = value;
 		}
 	}
-	saving(save: (settings: AccountSettings) => boolean) {
+	saving(save: (settings: AccountSettings, immediate: boolean) => boolean) {
 		this.save = save;
 	}
-	saveAccountSettings(settings: AccountSettings) {
+	saveAccountSettings(settings: AccountSettings, immediate = false) {
 		if (this.model.account) {
 			this.model.account.settings = settings;
 		}
@@ -61,7 +61,7 @@ export class SettingsService {
 			settings.filterWords = settings.filterWords.trim();
 		}
 
-		if (this.save(settings)) {
+		if (this.save(settings, immediate)) {
 			return Promise.resolve();
 		} else {
 			return this.model.saveSettings(settings);

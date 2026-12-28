@@ -5,7 +5,7 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonStub } from 'sinon';
 import {
-	MessageType, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather, InfoFlags, Pony
+	MessageType, FriendStatusFlags, PlayerStatus, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather, InfoFlags, Pony
 } from '../../common/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
@@ -64,6 +64,30 @@ describe('ClientActions', () => {
 
 	it('can be created with defaults', () => {
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
+	});
+
+	it('clears remote profiles on invisible presence and never reassigns zero chat IDs', () => {
+		const changes = stub();
+		game.onEntityIdUpdate = new Subject();
+		game.onEntityIdUpdate.subscribe(changes);
+		game.model = { friends: [], friends$: new Subject() } as any;
+		game.select = stub();
+		const online = {
+			accountId: 'someone', status: FriendStatusFlags.Online, entityId: 3,
+			location: 'House', presence: PlayerStatus.Busy,
+		};
+		clientActions.updateFriends([online], false);
+		assert.notCalled(changes);
+		game.selected = { fake: true, id: 3 } as Pony;
+		clientActions.updateFriends([{
+			accountId: online.accountId, status: FriendStatusFlags.None, entityId: 0,
+			lastSeenAt: 1234, lastServer: 'Test',
+		}], false);
+		assert.calledWith(game.select as SinonStub, undefined);
+		assert.calledWith(changes, { old: 3, new: 0 });
+		expect(game.model.friends![0]).include({ location: undefined, presence: undefined, lastSeenAt: 1234, lastServer: 'Test' });
+		clientActions.updateFriends([{ ...online, entityId: 5 }], false);
+		assert.calledOnce(changes);
 	});
 
 	describe('connected()', () => {

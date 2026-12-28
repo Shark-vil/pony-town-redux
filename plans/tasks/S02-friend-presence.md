@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#players-and-friends) · [A13](../audits/A13-social-references.md) · `msedge_WtLSkitOkW.png`, `msedge_THoCcQGxxw.png`
 
-## Current behavior
+## Before implementation
 
 [Friend rows](../../src/ts/components/shared/friends-box/friends-box.pug) display online or a relative time. [handleUpdateFriends](../../src/ts/client/handlers.ts) uses the client clock when it first receives an offline update. [FriendData and FriendStatusData](../../src/ts/common/interfaces.ts) lack a map label, server and last-seen timestamp. [toFriendOnline](../../src/ts/server/services/friends.ts) supplies a binary online flag.
 

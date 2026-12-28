@@ -209,12 +209,30 @@ export const enum EntityState {
 	// max 0xff
 }
 
+export const enum PlayerStatus {
+	Online,
+	Chat,
+	Roleplay,
+	Away,
+	Busy,
+}
+
+export function isPlayerStatus(status: unknown): status is PlayerStatus {
+	return typeof status === 'number' && Number.isInteger(status) && status >= PlayerStatus.Online && status <= PlayerStatus.Busy;
+}
+
+export function playerStatus(state: EntityPlayerState | undefined) {
+	if (!state || (state & EntityPlayerState.Hidden)) return PlayerStatus.Online;
+	return state & EntityPlayerState.Afk ? PlayerStatus.Away : (state >> 4) & 7;
+}
+
 export const enum EntityPlayerState {
 	None = 0,
 	Ignored = 1,
 	Hidden = 2,
 	Friend = 4,
 	Afk = 8,
+	PrivateStatus = 128,
 
 	// max 0xff
 }
@@ -708,6 +726,9 @@ export interface AccountSettings {
 	filterSwearWords?: boolean;
 	filterCyrillic?: boolean;
 	filterWords?: string;
+	status?: PlayerStatus;
+	highlightChat?: boolean;
+	highlightRoleplay?: boolean;
 	ignorePartyInvites?: boolean;
 	ignoreFriendInvites?: boolean;
 	ignorePublicChat?: boolean;
@@ -796,6 +817,8 @@ export const enum AccountDataFlags {
 }
 
 export interface FriendData {
+	lastSeenAt?: number;
+	lastServer?: string;
 	accountId: string;
 	accountName: string;
 	name: string | undefined;
@@ -810,6 +833,10 @@ export const enum FriendStatusFlags {
 }
 
 export interface FriendStatusData {
+	presence?: PlayerStatus;
+	location?: string;
+	lastSeenAt?: number;
+	lastServer?: string;
 	accountId: string;
 	accountName?: string;
 	status: FriendStatusFlags;

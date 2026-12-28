@@ -812,8 +812,12 @@ export function getPlayerState(client: IClient, entity: ServerEntity): EntityPla
 			state |= EntityPlayerState.Friend;
 		}
 
-		if (entity.client.afk) {
-			state |= EntityPlayerState.Afk;
+		// Bits 4–6 carry manual presence in the existing player state byte.
+		if (!entity.client.accountSettings.hidden && !entity.client.shadowed && !(state & EntityPlayerState.Hidden)) {
+			state |= (entity.client.accountSettings.status || 0) << 4;
+			if (entity.client.afk) state |= EntityPlayerState.Afk;
+		} else if (!(state & EntityPlayerState.Hidden)) {
+			state |= EntityPlayerState.PrivateStatus;
 		}
 	}
 

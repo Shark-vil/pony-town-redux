@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#players-and-friends) · [A13](../audits/A13-social-references.md) · `firefox_75ALDdr7jS.png`, `firefox_nf0dklzTS6.png`, `msedge_THoCcQGxxw.png`
 
-## Current behavior
+## Before implementation
 
 [Player options](../../src/ts/components/shared/pony-box/pony-box.pug) offers ignore, 24-hour hide and permanent hide. [PonyBox.hidePlayer](../../src/ts/components/shared/pony-box/pony-box.ts) takes days. [ServerActions.playerAction](../../src/ts/server/serverActions.ts) clamps positive durations to at least [one hour](../../src/ts/common/constants.ts). Zero means permanent. [HidingService.requestHide](../../src/ts/server/services/hiding.ts) rejects friends and party members. The [friend menu](../../src/ts/components/shared/friends-box/friends-box.pug) lacks Block.
 

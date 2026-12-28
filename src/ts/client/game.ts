@@ -38,7 +38,7 @@ import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntitie
 import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
 import { PaletteManager } from '../graphics/paletteManager';
 import { isWebGL2 } from '../graphics/webgl/webglUtils';
-import { drawFullScreenMessage, drawNames, drawChat } from '../graphics/graphicsUtils';
+import { drawFullScreenMessage, drawPresence, drawNames, drawChat } from '../graphics/graphicsUtils';
 import { Key } from './input/input';
 import { loadAndInitSpriteSheets } from './spriteUtils';
 import { version, isMobile } from './data';
@@ -919,7 +919,11 @@ export class PonyTownGame implements Game {
 		const saveSettingsDebounced = debounce(saveSettings, 1500);
 
 		this.element = document.getElementById('app-game')!;
-		this.settings.saving(settings => (saveSettingsDebounced(settings), true));
+		this.settings.saving((settings, immediate) => {
+			saveSettingsDebounced(settings);
+			if (immediate) saveSettingsDebounced.flush();
+			return true;
+		});
 		this.lastChatMessageType = ChatType.Say;
 		this.selected = undefined;
 		this.party = undefined;
@@ -927,7 +931,7 @@ export class PonyTownGame implements Game {
 		this.audio.setVolume(this.volume);
 		// this.audio.play();
 		this.mod = mod;
-		this.nextFriendsCRC = performance.now() + 5 * SECOND;
+		this.nextFriendsCRC = 0;
 
 		if (DEVELOPMENT) {
 			initLogger(message => this.onMessage.next({
@@ -1278,7 +1282,7 @@ export class PonyTownGame implements Game {
 
 		input.end();
 
-		if (this.nextFriendsCRC < now) {
+		if (this.nextFriendsCRC < now && this.model.friends) {
 			this.send(server => server.actionParam(Action.FriendsCRC, this.model.computeFriendsCRC()));
 			this.nextFriendsCRC = now + 15 * MINUTE;
 		}
@@ -1667,6 +1671,7 @@ export class PonyTownGame implements Game {
 		}
 
 		if (!this.hideText) {
+			drawPresence(paletteBatch, this.map.entitiesDrawable, this.player, this.camera, this.hover, palettes, this.settings.account);
 			drawNames(
 				paletteBatch, this.map.entitiesWithNames, this.player, this.party, this.camera, this.hover, this.mod, palettes);
 			drawChat(

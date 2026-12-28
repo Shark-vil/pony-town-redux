@@ -6,7 +6,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { HASH } from '../../generated/hash';
 import {
 	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinResponse,
-	OAuthProvider, EntitiesEditorInfo, FriendData, PalettePonyInfo, HiddenPlayer
+	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, PalettePonyInfo, HiddenPlayer
 } from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo, mockPaletteManager } from '../../common/ponyInfo';
 import { removeById, observableToPromise, delay, computeFriendsCRC } from '../../common/utils';
 import { isMod, getSupporterInviteLimit, getCharacterLimit } from '../../common/accountUtils';
@@ -30,7 +30,8 @@ export interface Friend extends FriendData {
 	online: boolean;
 	ponyInfo: PalettePonyInfo | undefined;
 	actualName: string;
-	lastSeen?: Date;
+	presence?: PlayerStatus;
+	location?: string;
 	pinned?: boolean;
 }
 

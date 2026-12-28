@@ -1,8 +1,8 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. The [social and party reference review](audits/A13-social-references.md) added S01–S05 and P04–P06. **25 features and 3 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. The [social and party reference review](audits/A13-social-references.md) added S01–S05 and P04–P06. **23 features and 3 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
-The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02.
+The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02. See the [social features report](audits/social-implementation.md) for S01–S05 and P04–P06.
 
 ## Next work in order
 
@@ -87,8 +87,8 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Players and friends
 
-- [ ] **P2** **In progress** [S01 · Set a player status and highlight players looking for chat or roleplay](tasks/S01-player-status.md)
-- [ ] **P2** **In progress** [S02 · Show friends' map, presence and last known server](tasks/S02-friend-presence.md) · Use S01 for status labels
+- [x] **P2** [S01 · Set a player status and highlight players looking for chat or roleplay](tasks/S01-player-status.md)
+- [x] **P2** [S02 · Show friends' map, presence and last known server](tasks/S02-friend-presence.md) · Use S01 for status labels
 - [x] **P2** [S03 · Offer a 15-minute hide and a confirmed block action](tasks/S03-hide-and-block.md)
 - [x] **P2** [S04 · Show note and party badges in the friend menu](tasks/S04-friend-menu.md)
 - [x] **P2** [S05 · Group requests under a notification bell and confirm acceptance](tasks/S05-request-notifications.md)

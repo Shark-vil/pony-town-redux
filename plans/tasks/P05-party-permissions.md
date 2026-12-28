@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#parties) · [A13](../audits/A13-social-references.md) · `msedge_FdhzrQUW9T.png`
 
-## Current behavior
+## Before implementation
 
 [PonyBox](../../src/ts/components/shared/pony-box/pony-box.pug) has a player menu. [ServerParty](../../src/ts/server/serverInterfaces.ts) tracks a leader, members and pending invites. [PartyFlags](../../src/ts/common/interfaces.ts) carries leader, pending and offline state. [PartyService](../../src/ts/server/services/party.ts) restricts invitations and removal to the leader.
 

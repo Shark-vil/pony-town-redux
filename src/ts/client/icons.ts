@@ -23,6 +23,7 @@ export {
 	faDesktop,
 	faSun,
 	faMoon,
+	faMasksTheater,
 	faQuestionCircle,
 	faInfo,
 	faSync,

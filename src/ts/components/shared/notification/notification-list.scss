@@ -7,7 +7,7 @@
 
 .dropdown-menu {
 	left: auto;
-	right: -162px;
+	right: var(--bell-menu-right, -203px);
 	width: min(310px, 96vw);
 	max-height: calc(100vh - 55px);
 	overflow-y: auto;

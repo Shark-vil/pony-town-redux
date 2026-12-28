@@ -5,7 +5,7 @@ import { range } from 'lodash';
 import { getWriterBuffer } from 'ag-sockets';
 import { encodeString } from 'ag-sockets/dist/utf8';
 import {
-	ChatType, TileType, Action, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
+	ChatType, TileType, Action, FriendStatusFlags, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
 	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
 import { hammer, placeableEntities } from '../../common/entities';
@@ -25,6 +25,8 @@ import { encodeExpression } from '../../common/encoders/expressionEncoder';
 import { SupporterInvitesService } from '../../server/services/supporterInvites';
 import { createCamera } from '../../common/camera';
 import { FriendsService } from '../../server/services/friends';
+import * as db from '../../server/db';
+import { computeFriendsCRC } from '../../common/utils';
 import * as playerUtils from '../../server/playerUtils';
 
 describe('ServerActions', () => {
@@ -93,6 +95,7 @@ describe('ServerActions', () => {
 		let clock: SinonFakeTimers;
 
 		beforeEach(() => {
+			resetStubMethods(accountService, 'updateAccount');
 			clock = useFakeTimers();
 		});
 
@@ -120,12 +123,20 @@ describe('ServerActions', () => {
 			assert.calledWith(partyService.clientDisconnected, client);
 		});
 
+		it('keeps the previous public timestamp and server on a hidden disconnect', () => {
+			client.accountSettings.hidden = true;
+			serverActions.disconnected();
+			assert.calledWith(accountService.updateAccount, client.accountId, { lastVisit: new Date(0), state: undefined });
+		});
+
 		it('updates last visit', () => {
 			clock.setSystemTime(1234);
 
 			serverActions.disconnected();
 
-			assert.calledWith(accountService.updateAccount, client.accountId, { lastVisit: new Date(1234), state: undefined });
+			assert.calledWith(accountService.updateAccount, client.accountId, {
+				lastVisit: new Date(1234), state: undefined, lastOnline: new Date(1234), lastVisibleServer: server.name,
+			});
 		});
 
 		it('updates character state', () => {
@@ -318,6 +329,33 @@ describe('ServerActions', () => {
 	});
 
 	describe('actionParam()', () => {
+		it('refreshes offline history on rejoin without revealing a hidden connection with the same roster', async () => {
+			const friend = mockClient({ accountSettings: { hidden: true } });
+			const accountId = friend.accountId;
+			const record = {
+				accountId, accountName: 'Friend', name: 'Last visible', nameBad: false, pony: undefined,
+				lastSeenAt: 1234, lastServer: 'Test',
+			};
+			client.friends.add(accountId);
+			world.clientsByAccount.set(accountId, friend);
+			const first = stub(db, 'findFriends').resolves([record]);
+			const update = stub(client, 'updateFriends');
+			try {
+				const crc = computeFriendsCRC([accountId]);
+				serverActions.actionParam(Action.FriendsCRC, crc);
+				await Promise.resolve();
+				assert.calledOnce(update);
+				expect(update.args[0][0][0]).include({
+					accountId, entityId: 0, status: FriendStatusFlags.None, lastSeenAt: 1234, lastServer: 'Test',
+				});
+				expect(update.args[0][0][0]).not.have.property('location');
+				serverActions.actionParam(Action.FriendsCRC, crc);
+				assert.calledOnce(first);
+			} finally {
+				first.restore();
+			}
+		});
+
 		it('equips only the requested unlocked toy, including the high bit', () => {
 			client.account.state = { toys: 1 << 31 };
 			client.pony.options = {};

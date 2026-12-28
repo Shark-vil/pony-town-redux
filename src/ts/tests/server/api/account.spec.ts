@@ -293,6 +293,17 @@ describe('api account', () => {
 			});
 		});
 
+		it('accepts valid presence choices and ignores invalid statuses and switches', async () => {
+			const acc = account({ _id: genObjectId(), settings: {} });
+			findAccount.resolves(acc);
+			const choices = { status: 2, highlightChat: false, highlightRoleplay: true };
+			await updateSettings(acc, choices);
+			for (const status of [-1, 5, 2.5, '1', null]) {
+				await updateSettings(acc, { status, highlightChat: 1, highlightRoleplay: 'false' } as any);
+				expect(acc.settings).eql(choices);
+			}
+		});
+
 		it('updates account settings', async () => {
 			const save = stub();
 			const acc = { _id: genObjectId(), save, settings: undefined as any };

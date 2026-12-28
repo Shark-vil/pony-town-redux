@@ -9,8 +9,9 @@ import { GameService } from '../services/gameService';
 import { Model, Friend } from '../services/model';
 import { version, host, contactEmail, twitterLink, discordLink, copyrightName, contactDiscord, telegramLink } from '../../client/data';
 import { PonyTownGame } from '../../client/game';
+import { playerStatuses } from '../../client/status';
 import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircle, faHorseHead, faQuestionCircle } from '../../client/icons';
-import { OAuthProvider, Entity, FakeEntity, Pony, Action } from '../../common/interfaces';
+import { PlayerStatus, EntityPlayerState, OAuthProvider, Entity, FakeEntity, Pony, Action } from '../../common/interfaces';
 import { registerServiceWorker, isBrowserOutdated, checkIframeKey, initLoader } from '../../client/clientUtils';
 import { ErrorReporter } from '../services/errorReporter';
 import { SECOND, PONY_TYPE, MIN_SCALE, MAX_SCALE } from '../../common/constants';
@@ -62,6 +63,16 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	readonly minScale = MIN_SCALE;
 	readonly maxScale = MAX_SCALE;
 	readonly date = new Date();
+	readonly statuses = playerStatuses;
+	get currentStatus() {
+		const player = this.game.player;
+		const afk = player && (player.playerState & EntityPlayerState.Afk);
+		return playerStatuses[afk ? PlayerStatus.Away : this.game.settings.account.status || PlayerStatus.Online];
+	}
+	setStatus(status: PlayerStatus) {
+		const settings = this.game.settings;
+		settings.saveAccountSettings({ ...settings.account, status }, true);
+	}
 	readonly emailIcon = faEnvelope;
 	readonly twitterIcon = faTwitter;
 	readonly patreonIcon = faPatreon;
@@ -478,8 +489,10 @@ export class App implements OnInit, OnDestroy, DoCheck {
 				return;
 			}
 		}
-		// Создать фейковый Pony для оффлайн друга
-		const fakePony = { fake: true, type: PONY_TYPE, id: friend.entityId || 0, name: friend.actualName } as any;
+		const fakePony = {
+			fake: true, type: PONY_TYPE, id: friend.entityId || 0, name: friend.actualName,
+			offline: !friend.online, playerState: (friend.presence || 0) << 4,
+		} as any;
 		this.game.select(fakePony);
 	}
 }

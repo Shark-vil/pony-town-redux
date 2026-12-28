@@ -5,6 +5,8 @@ import { PartyPermission, MapSlotRequest, TileType } from '../../common/interfac
 import { triggerBoat } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
+import { PartyService } from '../../server/services/party';
+import { NotificationService } from '../../server/services/notification';
 import { manageMapSlot } from '../../server/mapSlots';
 import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
@@ -15,6 +17,7 @@ describe('Named map saves', () => {
 	const other = mockClient({ isConnected: true });
 	let world: World;
 	let account: any;
+	let secondAccount: any;
 	const run = (action: MapSlotRequest['action'], index = 0, name = 'A', revision = 0, actor = client) =>
 		manageMapSlot(world, actor, { type: actor.map.type, action, index, name, revision });
 
@@ -29,12 +32,15 @@ describe('Named map saves', () => {
 		client.lastMapLoadOrSave = 0;
 		client.map = findOrCreateMapForClient(world, 'island', client);
 		account = { savedMap: 'legacy house', savedIsland: 'legacy island' };
+		secondAccount = { savedMap: 'second house', savedIsland: 'second island' };
+		other.lastMapLoadOrSave = 0;
+		other.party = undefined;
 		sandbox.stub(db, 'findAccount').callsFake(async id =>
-			JSON.parse(JSON.stringify(id === client.accountId ? account : {})));
+			JSON.parse(JSON.stringify(id === client.accountId ? account : secondAccount)));
 		sandbox.stub(db.Account, 'updateOne').callsFake(((filter: any, update: any) => ({
 			exec: async () => {
-				expect(filter._id).equal(client.accountId);
-				Object.assign(account, update.$set);
+				expect([client.accountId, other.accountId]).to.include(filter._id);
+				Object.assign(filter._id === client.accountId ? account : secondAccount, update.$set);
 				return { n: 1 };
 			},
 		})) as any);
@@ -47,13 +53,30 @@ describe('Named map saves', () => {
 		const island = client.map = other.map = findOrCreateMapForClient(world, 'island', client);
 		const house = findOrCreateMapForClient(world, 'house', client);
 		island.editingLocked = true;
-		await run('save');
+		for (const map of [house, island]) {
+			client.map = other.map = map;
+			other.partyPermissions = PartyPermission.Save;
+			client.lastMapLoadOrSave = other.lastMapLoadOrSave = 0;
+			expect((await run('save')).message).equal('Saved.');
+			expect((await run('save', 0, 'Personal', 0, other)).message).equal('Saved.');
+		}
+		world.setTile(island, 33, 22, TileType.Ice);
+		const secondBefore = JSON.stringify(secondAccount);
 		const before = JSON.stringify(account);
-		party.leader = other;
+		const service = new PartyService(new NotificationService(), () => {});
+		try {
+			service.promoteLeader(client, other);
+		} finally {
+			service.dispose();
+		}
+		expect(party.leader).equal(other);
+		expect(getTile(island, 33, 22)).equal(TileType.Ice);
+		expect(JSON.stringify(secondAccount)).equal(secondBefore);
+		expect(JSON.stringify(account)).equal(before);
 		expect(findOrCreateMapForClient(world, 'island', other)).equal(island);
 		expect(findOrCreateMapForClient(world, 'house', other)).equal(house);
 		expect(island.editingLocked).true;
-		expect((await run('list', 0, '', 0, other)).names).deep.equal(['', '', '']);
+		expect((await run('list', 0, '', 0, other)).names).deep.equal(['Personal', '', '']);
 		expect((await run('list')).names).deep.equal(['A', '', '']);
 		client.lastMapLoadOrSave = 0;
 		client.partyPermissions = 0;
@@ -62,6 +85,7 @@ describe('Named map saves', () => {
 		client.partyPermissions = PartyPermission.Load;
 		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
 		expect(JSON.stringify(account)).equal(before);
+		expect(JSON.stringify(secondAccount)).equal(secondBefore);
 	});
 
 	it('creates a clean live island without a free slot and restores saved scenery on load', async () => {

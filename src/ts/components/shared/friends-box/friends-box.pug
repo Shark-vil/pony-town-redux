@@ -68,9 +68,13 @@
 								span.text-muted.ms-3(*ngIf="isPinned(f)" [tooltip]="'Pinned'")
 									fa-icon([icon]="faThumbtack")
 							.friends-item-more
-								.text-success.float-right.ml-2(*ngIf="f.online") online
-								.text-muted.float-right.ml-2(*ngIf="!f.online") {{formatLastSeen(f.lastSeen) || 'offline'}}
 								.text-muted.friends-item-account {{f.accountName}}
+						.friends-presence.text-muted.ml-2(*ngIf="f.online")
+							div {{f.location}}
+							div(*ngIf="statuses[f.presence || 0] as status" [style.color]="status.text") {{status.name}}
+						.friends-presence.text-muted.ml-2(*ngIf="!f.online")
+							div {{formatLastSeen(f.lastSeenAt) || 'Offline'}}
+							.text-truncate([title]="f.lastServer || ''") {{f.lastServer}}
 					.options-dropdown-menu.pony-menu.dropdown-menu.shadow(*dropdownMenu)
 						div.pony-menu-name
 							div.name-text(title="{{f.actualName}}") {{f.actualName}}

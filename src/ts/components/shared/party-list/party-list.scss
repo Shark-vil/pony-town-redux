@@ -1,6 +1,6 @@
 .party-options {
 	width: min(246px, 95vw);
-	max-height: calc(100vh - 150px);
+	max-height: calc(100vh - var(--party-menu-offset, 150px));
 	overflow-y: auto;
 	overflow-wrap: anywhere;
 }

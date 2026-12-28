@@ -2,7 +2,7 @@
 
 [Plan and status](../README.md#players-and-friends) · [A13](../audits/A13-social-references.md) · `msedge_g3F1F0N3DI.png`, `msedge_TEbB7WmHpV.png`
 
-## Current behavior
+## Before implementation
 
 The [friend row](../../src/ts/components/shared/friends-box/friends-box.pug) already shows a note tooltip. Its menu header supports Friend, Pinned and Offline. [FriendsBox.isInParty](../../src/ts/components/shared/friends-box/friends-box.ts) always returns false and the shared invite/remove button always sends InviteToParty. [PonyBox](../../src/ts/components/shared/pony-box/pony-box.ts) already distinguishes pending and accepted players using [party membership](../../src/ts/client/partyUtils.ts).
 

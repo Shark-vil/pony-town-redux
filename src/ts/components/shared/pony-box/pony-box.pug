@@ -19,6 +19,8 @@
 		.pony-box-name-row
 			.pony-box-name(title="{{pony.name}}") {{pony.name}}
 			.pony-box-statuses
+				fa-icon.pony-box-status-icon(*ngIf="presence as status" [icon]="status.icon" [style.color]="status.color"
+					[tooltip]="status.name" [attr.aria-label]="status.name" placement="top" container="body")
 				span.pony-box-status-badge(*ngIf="isAfk") AFK
 				fa-icon.pony-box-status-icon.pony-box-status-icon-afk(*ngIf="isAfk" [icon]="afkIcon")
 				fa-icon.pony-box-status-icon.pony-box-status-icon-modal(*ngIf="isInModal" [icon]="modalIcon" [tooltip]="'In modal window'" placement="top" container="body")
@@ -28,11 +30,11 @@
 		.pony-box-resizer(*ngIf="canUseWideRect" agDragRelative="self" (agDrag)="resizeRect($event)")
 
 		.pony-box-buttons-box
-			.btn-group.btn-group-shadow.dropdown(dropdown (isOpenChange)="removingFriend = false")
+			.btn-group.btn-group-shadow.dropdown(dropdown [useOutlet]="true" (isOpenChange)="removingFriend = false")
 				button.btn.btn-xs.dropdown-toggle(dropdownToggle aria-label="Player options" title="Player options" [ngClass]="ignoredOrHidden ? 'btn-danger' : 'btn-default'")
 					fa-icon([icon]="cogIcon")
 
-				.dropdown-menu(*dropdownMenu)
+				.dropdown-menu.player-options(*dropdownMenu)
 					button.dropdown-item(*ngIf="canUseWideRect && isRectResized" (click)="resetRectWidth()")
 						fa-icon.mr-2([icon]="resetWidthIcon" [fixedWidth]="true")
 						| Reset width
