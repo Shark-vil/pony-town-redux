@@ -10,7 +10,7 @@ import { IClient, ServerRegion } from '../../server/serverInterfaces';
 import { addEntityToRegion, createServerRegion } from '../../server/serverRegion';
 import { createServerMap } from '../../server/serverMap';
 import { mockClient, serverEntity } from '../mocks';
-import { getRegion } from '../../common/worldMap';
+import { getRegion } from '../../common/region';
 import { EntityFlags } from '../../common/interfaces';
 
 describe('regionUtils', () => {

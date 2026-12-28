@@ -9,7 +9,8 @@ import {
 	isCritter, isDecal, entityInRange, SIT_ON_BOUNDS_WIDTH, SIT_ON_BOUNDS_HEIGHT, SIT_ON_BOUNDS_OFFSET
 } from '../common/entityUtils';
 import { pushUpdateEntityToRegion } from './serverRegion';
-import { getRegion, getRegionGlobal, getTile } from '../common/worldMap';
+import { getTile } from '../common/worldMap';
+import { getRegion, getRegionGlobal } from '../common/region';
 import { filterName } from '../common/swears';
 import { shouldBeFacingRight } from '../common/movementUtils';
 import { writeOneEntity, writeOneUpdate } from '../common/encoders/updateEncoder';

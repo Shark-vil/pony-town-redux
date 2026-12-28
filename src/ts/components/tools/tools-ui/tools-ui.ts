@@ -16,7 +16,7 @@ import { decompressPonyString } from '../../../common/compressPony';
 import { getAllTags } from '../../../client/tags';
 import { Model, Friend } from '../../services/model';
 import { isPartyLeader } from '../../../client/partyUtils';
-import { createPony, getPaletteInfo } from '../../../common/pony';
+import { createPony, getPaletteInfo } from '../../../client/pony';
 import { serializeActions, deserializeActions } from '../../../client/buttonActions';
 import { initializeToys } from '../../../client/ponyDraw';
 import { ACTION_EXPRESSION_BG, updateActionColor } from '../../../common/colors';

@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { createServerMap } from '../../server/serverMap';
-import { getRegion, getRegionGlobal } from '../../common/worldMap';
+import { getRegion, getRegionGlobal } from '../../common/region';
 import { ServerMap } from '../../server/serverInterfaces';
 
 describe('serverMap', () => {

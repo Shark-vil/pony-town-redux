@@ -1,8 +1,9 @@
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact } from 'lodash';
 import {
-	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, counterNow, EntityState,
+	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState
 } from '../common/interfaces';
+import { counterNow, timingStart, timingEnd, timingUpdate } from './timing';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
 import { HOUR_LENGTH, DAY_LENGTH } from '../common/timeUtils';
 import {
@@ -33,15 +34,14 @@ import {
 import { roundPosition, roundPositionXMidPixel, roundPositionYMidPixel } from '../common/positionUtils';
 import { logger } from './logger';
 import { updateCamera, centerCameraOn } from '../common/camera';
-import { timingStart, timingEnd, timingUpdate } from './timing';
-import { getRegionGlobal, getTile } from '../common/worldMap';
+import { getTile } from '../common/worldMap';
+import { getRegionGlobal, generateRegionCollider } from '../common/region';
 import { getEntityTypeName } from '../common/entities';
 import { friendPresence, toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
 // import { Pool, createPool } from './pool';
 import { isStaticCollision, fixCollision, updatePosition } from '../common/collision';
 import { HidingService } from './services/hiding';
-import { generateRegionCollider } from '../common/region';
-import { updateTileIndices } from '../client/tileUtils';
+import { updateTileIndices } from '../common/terrain';
 import { removeEntityFromRegion } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';

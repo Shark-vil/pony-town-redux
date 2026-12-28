@@ -1,9 +1,10 @@
 import { Entity, IMap, Region, EntityFlags } from './interfaces';
 import { clamp } from './utils';
 import { toWorldX, toWorldY } from './positionUtils';
-import { getRegionGlobal, isInWaterAt } from './worldMap';
+import { isInWaterAt } from './worldMap';
+import { getRegionGlobal } from './region';
 import { tileWidth, tileHeight, PONY_TYPE, REGION_SIZE, REGION_WIDTH, REGION_HEIGHT } from './constants';
-import { isInTheAir, isFlying } from './entityUtils';
+import { isInTheAir, isFlying, isPonyFlying, isPonyStanding, isPonySitting, isPonyLying, isMoving } from './entityUtils';
 
 export function isOutsideMap<T>(x: number, y: number, map: IMap<T>): boolean {
 	return x < 0 || y < 0 || x >= map.width || y >= map.height;
@@ -11,6 +12,26 @@ export function isOutsideMap<T>(x: number, y: number, map: IMap<T>): boolean {
 
 export function canCollideWith(entity: Entity): boolean {
 	return (entity.flags & EntityFlags.CanCollideWith) !== 0;
+}
+
+export function canLand<T>(entity: Entity, map: IMap<T>) {
+	return !isStaticCollision(entity, map, true);
+}
+
+export function canStand<T>(entity: Entity, map: IMap<T>) {
+	return !isPonyStanding(entity) && isPonyLandedOrCanLand(entity, map);
+}
+
+export function canSit<T>(entity: Entity, map: IMap<T>) {
+	return !isPonySitting(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
+}
+
+export function canLie<T>(entity: Entity, map: IMap<T>) {
+	return !isPonyLying(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
+}
+
+export function isPonyLandedOrCanLand<T>(entity: Entity, map: IMap<T>) {
+	return !isPonyFlying(entity) || canLand(entity, map);
 }
 
 export function isStaticCollision<T>(entity: Entity, map: IMap<T>, forceOnGround = false) {

@@ -1,6 +1,5 @@
 import { Texture2D } from '../graphics/webgl/texture2d';
 import { WHITE, SHADOW_COLOR } from './colors';
-import { AnimationPlayer } from './animationPlayer';
 import { Animator } from './animator';
 
 export type Log = (...args: any[]) => void;
@@ -66,6 +65,33 @@ export interface Notification {
 	flags: NotificationFlags;
 	pony: Pony;
 	entityId: number;
+}
+
+export const enum AnimationPhase {
+	Starting,
+	Playing,
+	Ending,
+}
+
+export interface SpriteAnimation {
+	loop: boolean;
+	start: number;
+	middle: number;
+	end: number;
+	fps: number;
+	palette: Uint32Array;
+	frames: Sprite[];
+	flipFrames?: Sprite[];
+}
+
+export interface AnimationPlayer {
+	nextAnimation: SpriteAnimation | undefined;
+	currentAnimation: SpriteAnimation | undefined;
+	time: number;
+	frame: number;
+	phase: AnimationPhase;
+	dirty: boolean;
+	palette: Palette;
 }
 
 export interface Palette {
@@ -2187,18 +2213,4 @@ export const enum UpdateFlags {
 	PlayerState = 1024,
 	SwitchRegion = 2048,
 	// max 32768
-}
-
-export let counterNow: () => number;
-
-if (typeof window !== 'undefined') {
-	counterNow = performance.now;
-} else {
-	const hrtime = process.hrtime;
-	const getNanoSeconds = () => {
-		const hr = hrtime();
-		return hr[0] * 1e9 + hr[1];
-	};
-	const nodeLoadTime = getNanoSeconds() - process.uptime() * 1e9;
-	counterNow = () => (getNanoSeconds() - nodeLoadTime) / 1e6;
 }

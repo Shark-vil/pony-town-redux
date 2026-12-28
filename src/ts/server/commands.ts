@@ -32,7 +32,7 @@ import {
 } from './serverMap';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
 import { PartyService, hasPartyPermission } from './services/party';
-import { getRegionGlobal } from '../common/worldMap';
+import { getRegionGlobal } from '../common/region';
 import { swapCharacter } from './characterUtils';
 import { writeFileAsync } from 'fs';
 import { Account } from './db';

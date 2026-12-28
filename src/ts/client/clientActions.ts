@@ -5,8 +5,8 @@ import {
 	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap, BuildSound
 } from '../common/interfaces';
 import { hasFlag, findById } from '../common/utils';
-import { isPony } from '../common/pony';
-import { setTileAtRegion, findEntityById, createWorldMap, removeRegions, updateMapState } from '../common/worldMap';
+import { isPony } from './pony';
+import { setTileAtRegion, findEntityById, createWorldMap, removeRegions, updateMapState } from './worldMap';
 import { GameService } from '../components/services/gameService';
 import { PonyTownGame } from './game';
 import { supportsLetAndConst, isInIncognitoMode } from './clientUtils';

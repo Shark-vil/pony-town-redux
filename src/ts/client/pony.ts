@@ -1,47 +1,46 @@
-import { PONY_WIDTH, PONY_HEIGHT, BLINK_FRAMES } from '../client/ponyUtils';
-import { canFly } from './characterRules';
-import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from '../client/ponyAnimations';
+import { PONY_WIDTH, PONY_HEIGHT, BLINK_FRAMES } from './ponyUtils';
+import { canFly } from '../common/characterRules';
+import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from './ponyAnimations';
 import {
 	PaletteSpriteBatch, Pony, BodyAnimation, EntityState, SpriteBatch, ExpressionExtra, HeadAnimation, Palette,
 	PaletteManager, DrawOptions, Rect, EntityFlags, IMap, Entity, DoAction, Muzzle, Expression, getEyeOpenness,
 	Iris, EntityPlayerState,
-} from './interfaces';
-import { hasFlag, setFlag } from './utils';
-import { blinkFps, PONY_TYPE } from './constants';
-import { releasePalettes } from './ponyInfo';
-import { createAnEntity, boopSplashRight, boopSplashLeft } from './entities';
+} from '../common/interfaces';
+import { hasFlag, setFlag } from '../common/utils';
+import { blinkFps, PONY_TYPE } from '../common/constants';
+import { releasePalette } from '../graphics/paletteManager';
+import { releasePalettes } from '../common/ponyInfo';
+import { createAnEntity, boopSplashRight, boopSplashLeft } from '../common/entities';
 import {
 	createAnimationPlayer, isAnimationPlaying, drawAnimation, playAnimation, updateAnimation, playOneOfAnimations
 } from './animationPlayer';
-import { blushColor, WHITE, MAGIC_ALPHA, HEARTS_COLOR } from './colors';
-import { encodeExpression, decodeExpression } from './encoders/expressionEncoder';
-import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
-import { getPonyAnimationFrame, getHeadY, drawPony, getPonyHeadPosition, createHeadTransform } from '../client/ponyDraw';
-import {
-	isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isPonyLandedOrCanLand, isIdle, isIdleAnimation,
-	isFacingRight, releaseEntity
-} from './entityUtils';
+import { blushColor, WHITE, MAGIC_ALPHA, HEARTS_COLOR } from '../common/colors';
+import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
+import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from '../common/positionUtils';
+import { getPonyAnimationFrame, getHeadY, drawPony, getPonyHeadPosition, createHeadTransform } from './ponyDraw';
+import { isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isFacingRight } from '../common/entityUtils';
+import { isPonyLandedOrCanLand } from '../common/collision';
+import { isIdle, isIdleAnimation, addOrRemoveFromEntityList } from './entityUtils';
 import {
 	getAnimation, getAnimationFrame, setAnimatorState, updateAnimator, createAnimator, AnimatorState,
 	resetAnimatorState
-} from './animator';
+} from '../common/animator';
 import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
 	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,
-} from '../client/ponyStates';
-import { decodePonyInfo } from './compressPony';
-import { defaultPonyState, defaultDrawPonyOptions, isStateEqual } from '../client/ponyHelpers';
+} from './ponyStates';
+import { decodePonyInfo } from '../common/compressPony';
+import { defaultPonyState, defaultDrawPonyOptions, isStateEqual } from './ponyHelpers';
 import {
 	sneezeAnimation, holdPoofAnimation, heartsAnimation, tearsAnimation, cryAnimation, zzzAnimations, magicAnimation
-} from '../client/spriteAnimations';
-import { rect } from './rect';
-import { addOrRemoveFromEntityList } from './worldMap';
-import { hasDrawLight, hasLightSprite } from '../client/draw';
-import { ponyColliders, ponyCollidersBounds } from './mixins';
-import { PonyTownGame } from '../client/game';
-import { playEffect } from '../client/handlers';
+} from './spriteAnimations';
+import { rect } from '../common/rect';
+import { hasDrawLight, hasLightSprite } from './draw';
+import { ponyColliders, ponyCollidersBounds } from '../common/colliders';
+import { PonyTownGame } from './game';
+import { playEffect } from './handlers';
 import * as sprites from '../generated/sprites';
-import { withAlpha } from './color';
+import { withAlpha } from '../common/color';
 
 const flyY = 15;
 const heldRadiusScale = 2;
@@ -135,6 +134,18 @@ export function isPonyOnTheGround(pony: Pony) {
 
 export function getPaletteInfo(pony: Pony) {
 	return ensurePonyInfoDecoded(pony);
+}
+
+export function releaseEntity(entity: Entity) {
+	if (isPony(entity)) {
+		releasePony(entity);
+	}
+
+	if (entity.palettes !== undefined) {
+		for (const palette of entity.palettes) {
+			releasePalette(palette);
+		}
+	}
 }
 
 export function releasePony(pony: Pony) {

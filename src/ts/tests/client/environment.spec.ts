@@ -5,11 +5,12 @@ import { createAnEntity, house } from '../../common/entities';
 import { fakePaletteManager, setPaletteManager } from '../../common/mixins';
 import { PonyTownGame } from '../../client/game';
 import { EnvironmentClock } from '../../client/environmentClock';
-import { updateTileIndices, visualTileIndices } from '../../client/tileUtils';
+import { visualTileIndices } from '../../client/tileUtils';
+import { updateTileIndices } from '../../common/terrain';
 import { autoEnvironment, MapType, Season, TileType } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
 import { createLightData, DAY_LENGTH, getLightColor, getShadowColor, HOUR_LENGTH } from '../../common/timeUtils';
-import { createWorldMap, setRegion, setTileAtRegion } from '../../common/worldMap';
+import { createWorldMap, setRegion, setTileAtRegion } from '../../client/worldMap';
 
 const seasons = [Season.Spring, Season.Summer, Season.Autumn, Season.Winter];
 

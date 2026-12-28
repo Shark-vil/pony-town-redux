@@ -7,13 +7,15 @@ import {
 import { tileWidth, tileHeight, ENTITY_TYPE_LIMIT, WATER_FPS, PONY_TYPE, WATER_HEIGHT } from './constants';
 import { CLOUD_SHADOW_COLOR, WHITE } from './colors';
 import {
-	mixDrawSpider, setPaletteManager, AnimatedRenderable,
-	AnimatedRenderable1, collider, taperColliderSW, taperColliderNE, taperColliderSE,
-	taperColliderNW, skewColliderNE, ponyColliders, ponyCollidersBounds, mixTrigger, mixDraw, mixInteract,
-	mixPickable, mixMinimap, mixColliderRect, mixColliderRounded, mixLight, mixLightSprite, mixColliders,
-	mixDrawShadow, mixAnimation, mixBobbing, mixDrawWall, mixDrawRain, mixDrawSeasonal, mixDrawWindow,
-	mixDrawDirectionSign, skewColliderNW, triangleColliderNE, triangleColliderNW, mixInteractAt
+	mixDrawSpider, setPaletteManager, AnimatedRenderable, AnimatedRenderable1, mixTrigger, mixDraw, mixInteract, mixPickable,
+	mixMinimap, mixLight, mixLightSprite, mixDrawShadow, mixAnimation, mixBobbing, mixDrawWall, mixDrawRain, mixDrawSeasonal,
+	mixDrawWindow, mixDrawDirectionSign, mixInteractAt
 } from './mixins';
+import {
+	collider, taperColliderSW, taperColliderNE, taperColliderSE, taperColliderNW, skewColliderNE, ponyColliders,
+	ponyCollidersBounds, mixColliderRect, mixColliderRounded, mixColliders, skewColliderNW, triangleColliderNE,
+	triangleColliderNW
+} from './colliders';
 import { times, repeat, flatten, hasFlag } from './utils';
 import { fabrics } from './buildMaterials';
 import { drawCabinet, drawUpholstery } from './furnitureViews';

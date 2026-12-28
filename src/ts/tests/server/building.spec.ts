@@ -7,7 +7,8 @@ import { encodeRegionSimple } from '../../common/encoders/updateEncoder';
 import { floorId, floorMaterials, plainWood, wallMaterials } from '../../common/buildMaterials';
 import { WallController } from '../../server/controllers/wallController';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
-import { getRegionGlobal, getTile } from '../../common/worldMap';
+import { getTile } from '../../common/worldMap';
+import { getRegionGlobal } from '../../common/region';
 import { hammer, broom, shovel, saw, placeableEntities, fencePieces, stoneWallBeamH1, stoneWallBeamV1, house, barrel, pony } from '../../common/entities';
 import { isStaticCollision, updatePosition } from '../../common/collision';
 import { compareEntities } from '../../common/entityUtils';
@@ -684,6 +685,26 @@ describe('Player building', () => {
 		first.action(Action.UndoBuild);
 		expect(getTile(client.map, 33, 22)).equal(initial);
 		expect(getTile(other.map, 33, 22)).equal(TileType.Water);
+	});
+
+	it('sends local floor coordinates to subscribers on both sides of a region seam', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		const regions = [31, 32].map(x => getRegionGlobal(map, x, 22));
+		commitRegionUpdates(regions);
+		const guests = regions.map(region => {
+			const guest = mockClient({ map });
+			region.clients.push(guest);
+			return guest;
+		});
+		serverActions.paintArea({ x: 31, y: 22, w: 2, h: 1, type: TileType.Wood });
+		commitRegionUpdates(regions);
+
+		expect(guests.map(g => decodeUpdate(g.regionUpdates.pop()!).tiles)).deep.equal([
+			[{ x: 7, y: 6, type: TileType.Wood }],
+			[{ x: 0, y: 6, type: TileType.Wood }],
+		]);
 	});
 
 	it('paints an island building area atomically and undoes it as one edit', () => {

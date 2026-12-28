@@ -11,8 +11,8 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | Work | Status | Acceptance | Audit | Commit |
 | --- | --- | --- | --- | --- |
 | ARCH01 | COMPLETED | Source and emitted graphs, CI, positive and negative fixtures | APPROVED | `e8fa2d8` |
-| ARCH02.1 | COMPLETED | Shared text and character processing, equivalent validation | APPROVED | Recorded in the next update |
-| ARCH02.2 | PENDING | Map, movement, collision and prediction parity | Pending | Pending |
+| ARCH02.1 | COMPLETED | Shared text and character processing, equivalent validation | APPROVED | `5f32fe8` |
+| ARCH02.2 | COMPLETED | Map, movement, collision and prediction parity | APPROVED | Recorded in the next update |
 | ARCH02.3 | PENDING | Server starts without graphics or the full pixel sheet | Pending | Pending |
 | ARCH03.1 | PENDING | Shared socket contracts, unchanged packets and server authority | Pending | Pending |
 | ARCH03.2 | PENDING | Network, persistence, gameplay and mismatch recovery | Pending | Pending |
@@ -27,6 +27,7 @@ The provisional scan in the plan counted local application imports. The first fu
 | `7d7ced4` | 63 | 53 | 65 / 34 |
 | ARCH01 | 62 | 53 | 64 / 34 |
 | ARCH02.1 | 49 | 41 | 68 / 35 |
+| ARCH02.2 | 25 | 20 | 72 / 39 |
 
 ### Entry points at ARCH01
 
@@ -69,6 +70,17 @@ The first audit returned CHANGES_REQUIRED. It reproduced missing edges for Node 
 - BrowserMCP used the combined production server on loopback, a disposable MongoDB 8 container and a synthetic account. At 1389 × 666 CSS pixels, the character saved before the move rejoined. On both builds a Cyrillic message with a full-width A and the apple and slight smile aliases showed ASCII A and two emoji images of width 16 and 20. The admin Events page loaded, with no console errors there. `node src/scripts/tools/perf-workload.js http://localhost:18092/ <private-fixture-file> motion 2 5 52` admitted both test clients with 40 and 38 remote moves in two runs, no duplicate or out-of-order probes and no unexpected disconnects. Both the original bundle and the first refactored bundle reported a service worker startup timeout. Worker activation is unverified.
 - An initial independent approval noted an optional improvement. The touch input module reached 78 runtime modules through the HTML helpers. Moving `setTransform` into [its own browser module](../../src/ts/client/transform.ts) reduced that count to two. A Node VM check covered standard and WebKit properties and a missing element. All checks and the chat smoke test were repeated for the revised implementation. The auditor repeated the focused tests, comparison and CSS checks and approved the revision.
 
+### ARCH02.2
+
+[Terrain](../../src/ts/common/terrain.ts), [collider definitions](../../src/ts/common/colliders.ts), region lookup and [map queries](../../src/ts/common/worldMap.ts) now supply the same calculations to prediction and authoritative movement. Landing checks live with collision. Browser map updates, pony effects, resource release, animation and chat rendering moved to the browser. The server owns its profiling clock. The source-only WebGL texture type and full sheet at startup remain for ARCH02.3. Four more browser modules are visible through the existing callback registrations in `server/server.ts`, including three relocated files. The emitted terrain, collision and movement graphs themselves reach no browser modules.
+
+- Before moving the code, 75 tests passed in `common/collision`, `server/move`, `server/mapUtils` and `server/building`. New cases exercise a cross-region collider, a late move during a map change, dirty tiles and colliders across four corners, and independent local coordinates delivered to two subscribers. The fixing-position case previously repeated the loading flag. It now exercises `fixingPosition`.
+- After the move the focused Mocha command above passed 240 tests using the `.spec.ts` files under `src/ts/tests/` for `common/collision`, `common/characterRules`, `common/camera`, `common/entityUtils`, `common/movementUtils`, `client/worldMap`, `client/environment`, `server/move`, `server/mapUtils`, `server/building`, `server/seasonalTerrain`, `server/world`, `server/serverMap`, `server/serverRegion`, `server/regionUtils`, `server/entityUtils`. A first type check found two omitted imports and an unused constant. After correction, all standard checks passed with 3,132 passing and 25 pending. The architecture check passed six fixtures across 424 modules with 161 source and 69 emitted cycle paths.
+- A local Node replay compared 304,128 samples against `7d7ced4` using all 66 tile variants and 32 × 24 pixel centers for water, ice, cave grass, walkable ice and water, and ordinary grass. All heights and submersion flags matched. For water, ice, grass and carpet the 256 neighbor masks matched inside a region and at both sides of a four-region seam with zero variant noise.
+- BrowserMCP and a fresh headless Chrome profile driven by Playwright joined the combined production server with disposable accounts and local owner tools. Both saw the same movement and chat, formed a party and traveled to the same private island. At (33, 22) and (32, 22), both saw the wooden floor appear and disappear on Undo. The region and collision overlays toggled. The fresh profile activated its service worker and logged no errors. The primary profile retained the worker timeout.
+- The loopback workload command above with `motion 2 5 52`, `reconnect 2 7 52` and `islands 2 5 52` reported 40 remote moves, four admissions in the reconnect case and four shared edits over five trips. There were no unexpected disconnects or duplicate or out-of-order probes.
+- The independent auditor compared the moved declarations, reran the focused tests, replay, type check and architecture fixtures, and loaded the shared calculations without either application. No new cycles or blocking findings remained.
+
 ## Documentation and limitations
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) covers both milestones. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.
+The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction and world split. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.

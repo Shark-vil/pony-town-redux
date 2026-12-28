@@ -2,7 +2,7 @@
 
 [Index](../README.md#confirmed-defects) · [Reproduction](../audits/A08-harbor-boat.md)
 
-Use a shared [looping frame calculation](../../src/ts/common/utils.ts#L239) for [bobbing entities](../../src/ts/common/worldMap.ts#L584), [boat tiles](../../src/ts/client/tileUtils.ts#L596) and the [wake](../../src/ts/common/mixins.ts#L295). Preserve the original speed, height sequence, artwork and island trigger.
+Use a shared [looping frame calculation](../../src/ts/common/utils.ts#L238) for [bobbing entities](../../src/ts/client/worldMap.ts#L518), [boat tiles](../../src/ts/common/terrain.ts#L342) and the [wake](../../src/ts/common/mixins.ts#L151). Preserve the original speed, height sequence, artwork and island trigger.
 
 ## Acceptance checks
 

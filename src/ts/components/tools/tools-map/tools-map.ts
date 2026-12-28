@@ -4,7 +4,8 @@ import { saveCanvas, disableImageSmoothing, createCanvas } from '../../../client
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { tileHeight, tileWidth, REGION_SIZE } from '../../../common/constants';
 import { faHome } from '../../../client/icons';
-import { updateMap, getTile, createWorldMap, setRegion, setTile } from '../../../common/worldMap';
+import { updateMap, createWorldMap, setRegion, setTile } from '../../../client/worldMap';
+import { getTile } from '../../../common/worldMap';
 import {
 	DrawOptions, defaultDrawOptions, EntityFlags, Entity, WorldMap, MapFlags, ToolsMapInfo, ToolsMapOtherInfo
 } from '../../../common/interfaces';

@@ -17,8 +17,8 @@ import { ErrorReporter } from '../services/errorReporter';
 import { SECOND, PONY_TYPE, MIN_SCALE, MAX_SCALE } from '../../common/constants';
 import { ChatBox } from '../shared/chat-box/chat-box';
 import { ChatLogMessage } from '../shared/chat-log/chat-log';
-import { isPony } from '../../common/pony';
-import { findEntityById } from '../../common/worldMap';
+import { isPony } from '../../client/pony';
+import { findEntityById } from '../../client/worldMap';
 import { isSelected } from '../../client/gameUtils';
 import { AgDragEvent } from '../shared/directives/agDrag';
 

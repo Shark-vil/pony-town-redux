@@ -3,7 +3,7 @@ import { sample, random } from 'lodash';
 import { pathTo } from '../paths';
 import { World, goToMap } from '../world';
 import { setRegionTile } from '../serverRegion';
-import { getRegionGlobal } from '../../common/worldMap';
+import { getRegionGlobal } from '../../common/region';
 import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } from '../serverMap';
 import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';

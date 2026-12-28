@@ -1,6 +1,6 @@
 import { Camera, Entity, Pony, MapType, Surface, DrawOptions, PaletteSpriteBatch, SpriteBatch, WorldMap } from '../common/interfaces';
 import { lightMask } from './lightMask';
-import { drawPonyEntity } from '../common/pony';
+import { drawPonyEntity } from './pony';
 import { getHour } from '../common/timeUtils';
 import { PONY_TYPE } from '../common/constants';
 import { lanternOnWall, lanternOn, lanternOnTable, gardenLanternPost, torch, torchOn, house, window1 } from '../common/entities';

@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import { createBuildingActions, deserializeActions, serializeActions, useAction } from '../../client/buttonActions';
 import { wallSection } from '../../client/playerActions';
 import { TileType, defaultDrawOptions, PaletteSpriteBatch } from '../../common/interfaces';
-import { createWorldMap, updateEntitiesCoverLifted } from '../../common/worldMap';
+import { createWorldMap, updateEntitiesCoverLifted } from '../../client/worldMap';
 import { placeableEntities, woodenWalls } from '../../common/entities';
 import { PonyTownGame } from '../../client/game';
 import { plainWood } from '../../common/buildMaterials';

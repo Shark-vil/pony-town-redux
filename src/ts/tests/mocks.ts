@@ -8,8 +8,8 @@ import { ClientActions } from '../client/clientActions';
 import { Entity, IMap, defaultWorldState } from '../common/interfaces';
 import { createServerMap } from '../server/serverMap';
 import { createCamera } from '../common/camera';
-import { getRegionGlobal } from '../common/worldMap';
-import { mixColliderRect } from '../common/mixins';
+import { getRegionGlobal } from '../common/region';
+import { mixColliderRect } from '../common/colliders';
 import { createBinaryWriter } from 'ag-sockets';
 import { PONY_TYPE } from '../common/constants';
 

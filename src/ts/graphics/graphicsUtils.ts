@@ -11,13 +11,14 @@ import {
 } from '../graphics/spriteFont';
 import * as sprites from '../generated/sprites';
 import { fontPal, fontSmallPal } from '../client/fonts';
-import { getPonyChatHeight, isPony } from '../common/pony';
-import { worldToScreen } from '../common/camera';
+import { getPonyChatHeight, isPony } from '../client/pony';
+import { isBoundsVisible, worldToScreen } from '../common/camera';
 import { multiplyColor, colorToCSS } from '../common/color';
 import { getTag, getTagPalette } from '../client/tags';
 import { rect } from '../common/rect';
 import { mockPaletteManager } from '../common/ponyInfo';
-import { sortEntities, isHidden, isFriend, getChatBubbles } from '../common/entityUtils';
+import { sortEntities, isHidden, isFriend } from '../common/entityUtils';
+import { getChatBubbles } from '../client/entityUtils';
 
 const baloonTaper = [
 	{ w: 1, y: 2 },
@@ -503,6 +504,15 @@ function getChatBalloonLift(entity: Entity, hover: Point | undefined) {
 	// hovered state matches the original higher placement;
 	// an extra lift is added only when the tag is also visible under the name
 	return 6 + (entity.tag ? 5 : 0);
+}
+
+function isChatBaloonAboveScreenTop(camera: Camera, entity: Entity) {
+	return getChatBallonXY(entity, camera).y <= -5;
+}
+
+export function isChatVisible(camera: Camera, entity: Entity): boolean {
+	return isBoundsVisible(camera, entity.bounds, entity.x, entity.y)
+		&& !isChatBaloonAboveScreenTop(camera, entity);
 }
 
 export function getChatBallonXY(e: Entity, camera: Camera, hover?: Point): Point {

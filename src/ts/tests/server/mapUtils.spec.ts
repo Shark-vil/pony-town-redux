@@ -1,10 +1,12 @@
 import '../lib';
 import { expect } from 'chai';
-import { createServerMap, findEntities, findClosestEntity } from '../../server/serverMap';
+import { createServerMap, setTile, findEntities, findClosestEntity } from '../../server/serverMap';
 import { serverEntity } from '../mocks';
 import { ServerEntity, ServerMap, ServerRegion } from '../../server/serverInterfaces';
 import { addEntityToRegion } from '../../server/serverRegion';
-import { getRegion } from '../../common/worldMap';
+import { TileType } from '../../common/interfaces';
+import { generateTileIndicesAndColliders } from '../../server/mapUtils';
+import { getRegion } from '../../common/region';
 
 describe('mapUtils', () => {
 	let map: ServerMap;
@@ -15,6 +17,22 @@ describe('mapUtils', () => {
 
 	beforeEach(() => {
 		map = createServerMap('', 0, 10, 10);
+	});
+
+	it('invalidates all four tile corners but only three colliders at a blocked seam', () => {
+		const seam = createServerMap('', 0, 2, 2, TileType.Dirt);
+		generateTileIndicesAndColliders(seam);
+		setTile(seam, 8, 8, TileType.None);
+
+		expect(seam.regions.map(r => r.tileIndices.filter(i => i === -1).length)).eql([1, 2, 2, 4]);
+		expect(seam.regions.map(r => r.colliderDirty)).eql([false, true, true, true]);
+		generateTileIndicesAndColliders(seam);
+		expect(seam.regions[3].collider[0]).equal(3);
+		expect(seam.regions.every(r => !r.tilesDirty && !r.colliderDirty)).true;
+
+		setTile(seam, 8, 8, TileType.Dirt);
+		generateTileIndicesAndColliders(seam);
+		expect(seam.regions[3].collider[0]).equal(0);
 	});
 
 	describe('findEntities()', () => {

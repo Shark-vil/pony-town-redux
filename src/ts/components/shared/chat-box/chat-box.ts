@@ -9,7 +9,7 @@ import { cleanMessage } from '../../../common/text';
 import { faComment, faAngleDoubleRight } from '../../../client/icons';
 import { isInParty } from '../../../client/partyUtils';
 import { handleActionCommand } from '../../../client/playerActions';
-import { hasHeadAnimation } from '../../../common/pony';
+import { hasHeadAnimation } from '../../../client/pony';
 import { AutocompleteState, autocompleteMesssage } from '../../../client/emoji';
 import { replaceEmojis, emojis } from '../../../common/emoji';
 import { replaceNodes } from '../../../client/htmlUtils';

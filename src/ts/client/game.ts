@@ -21,10 +21,10 @@ import {
 	REGION_SIZE, tileWidth, tileHeight, WATER_FPS
 } from '../common/constants';
 import {
-	ensureAllVisiblePoniesAreDecoded, invalidatePalettes, updateMap, updateEntities,
-	getMapHeightAt, updateEntitiesWithNames, updateEntitiesCoverLifted, getTile,
-	pickEntities, updateEntitiesTriggers, getElevation, setElevation, createWorldMap
-} from '../common/worldMap';
+	ensureAllVisiblePoniesAreDecoded, invalidatePalettes, updateMap, updateEntities, updateEntitiesWithNames,
+	updateEntitiesCoverLifted, pickEntities, updateEntitiesTriggers, getElevation, setElevation, createWorldMap
+} from './worldMap';
+import { getMapHeightAt, getTile } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
 import { formatHourMinutes, createLightData } from '../common/timeUtils';
@@ -32,10 +32,10 @@ import { Lighting } from './lighting';
 import { EnvironmentClock } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
-import { TILE_MAP_MAP } from './tileUtils';
+import { TILE_MAP_MAP, initializeTileHeightmaps } from '../common/terrain';
 import { toggleWalls } from '../common/mixins';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel, tools } from '../common/entities';
-import { hasExtendedInfo, setHeadAnimation, createPony } from '../common/pony';
+import { hasExtendedInfo, setHeadAnimation, createPony, releaseEntity } from './pony';
 import { PaletteManager } from '../graphics/paletteManager';
 import { isWebGL2 } from '../graphics/webgl/webglUtils';
 import { drawFullScreenMessage, drawPresence, drawNames, drawChat } from '../graphics/graphicsUtils';
@@ -52,16 +52,16 @@ import { roundPositionX, roundPositionY, toScreenX, toScreenY, toWorldX, toWorld
 import { StorageService } from '../components/services/storageService';
 import { SettingsService } from '../components/services/settingsService';
 import {
-	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight,
-	isHidden, updateEntityVelocity, releaseEntity, addChatBubble
+	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight, isHidden
 } from '../common/entityUtils';
+import { updateEntityVelocity, addChatBubble } from './entityUtils';
 import { vectorToDir, dirToVector, flagsToSpeed, encodeMovement, isMovingRight } from '../common/movementUtils';
 import { createDefaultButtonActions, useAction, deserializeActions } from './buttonActions';
 import { ClientSocketService } from '../components/services/gameService';
 import { attachDebugMethod, initFeatureFlags, updateRangeIndicator, initLogger, log, getSaysTime } from './clientUtils';
 import { restorePlayerPosition, savePlayerPosition } from './sec';
 import { drawEntityLights, drawEntityLightSprites, drawMap, drawDebugRegions } from './draw';
-import { updateTileSets, initializeTileHeightmaps } from './tileUtils';
+import { updateTileSets } from './tileUtils';
 import {
 	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, wallSection, editorMoveEntities,
 	editorSelectEntities, editorDragEntities
@@ -76,7 +76,7 @@ import { createFrameBuffer, bindFrameBuffer, unbindFrameBuffer, disposeFrameBuff
 import { WebGL, initWebGL, disposeWebGL, initWebGLResources, setEnhanced } from './webgl';
 import { bindTexture } from '../graphics/webgl/texture2d';
 import {
-	normalSpriteSheet, paletteSpriteSheet, defaultPalette
+	normalSpriteSheet, paletteSpriteSheet, defaultPalette, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map
 } from '../generated/sprites';
 import { createMat4, ortho } from '../common/mat4';
 import { Model } from '../components/services/model';
@@ -677,7 +677,8 @@ export class PonyTownGame implements Game {
 	}, 300);
 	load() {
 		return loadAndInitSpriteSheets()
-			.then(initializeTileHeightmaps);
+			.then(() => initializeTileHeightmaps(
+				normalSpriteSheet.data!, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map));
 	}
 	init() {
 		this.canvas = document.getElementById('canvas') as HTMLCanvasElement;

@@ -10,8 +10,8 @@ import {
 } from '../common/utils';
 import { CharacterState, ServerConfig, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import {
-	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags,
-	isExpressionAction, EntityPlayerState, UpdateFlags, InteractAction, Rect, getAnimationFromEntityState
+	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags, isExpressionAction,
+	EntityPlayerState, UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType
 } from '../common/interfaces';
 import { encodeExpression, EMPTY_EXPRESSION, decodeExpression } from '../common/encoders/expressionEncoder';
 import { EXPRESSION_TIMEOUT, DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
@@ -31,14 +31,13 @@ import {
 import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, canStand, isPonyFlying, setPonyState, canSit,
-	canLie, getKissRect, getSneezeRect
+	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
 } from '../common/entityUtils';
+import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
 import { isOnlineFriend } from './services/friends';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
-import { MessageType } from '../common/interfaces';
 
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);

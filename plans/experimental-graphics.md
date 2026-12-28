@@ -67,7 +67,7 @@ Land clock tests first. Add private winter water and verify reversion. Wire the 
 
 Extend to all exposed materials, height or normal metadata with flat fallback, mirrored and animated sprites, water, ice, contact shading and local point, cone and diffuse light. Bound visible emitters by projected influence. Keep player colors, labels and tools readable.
 
-Compare dynamic evaluation against cached static obstruction masks on the existing [8 × 8 regions](../src/ts/common/region.ts). Never cache final light by time. Use [world map edits](../src/ts/common/worldMap.ts), region subscription and entity add, move and removal to invalidate old and new footprints plus affected neighbors. Track map generation and geometry or material revision. Coalesce dirty work, prioritize visible regions, discard stale results and use live geometry while pending. Evict offscreen data first. Instrument counts, bytes, latency and uploads only in diagnostics. Review measured benefit, fallback, device coverage and initial captures.
+Compare dynamic evaluation against cached static obstruction masks on the existing [8 × 8 regions](../src/ts/common/region.ts). Never cache final light by time. Use [world map edits](../src/ts/client/worldMap.ts), region subscription and entity add, move and removal to invalidate old and new footprints plus affected neighbors. Track map generation and geometry or material revision. Coalesce dirty work, prioritize visible regions, discard stale results and use live geometry while pending. Evict offscreen data first. Instrument counts, bytes, latency and uploads only in diagnostics. Review measured benefit, fallback, device coverage and initial captures.
 
 ## G4 · Release checks
 

@@ -17,7 +17,7 @@ import { createServerRegion } from '../../server/serverRegion';
 import { rect } from '../../common/rect';
 import { CounterService } from '../../server/services/counter';
 import { createCamera } from '../../common/camera';
-import { getRegion } from '../../common/worldMap';
+import { getRegion } from '../../common/region';
 import { createServerMap } from '../../server/serverMap';
 import { createBinaryWriter, getWriterBuffer } from 'ag-sockets';
 import { sendAction } from '../../server/entityUtils';

@@ -4,20 +4,19 @@ import {
 import { PonyInfo, PonyState, ExpressionExtra } from '../../../common/interfaces';
 import { toPalette } from '../../../common/ponyInfo';
 import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA, TRANSPARENT, WHITE } from '../../../common/colors';
-import { parseColorFast, withAlpha } from '../../../common/color';
+import { parseColorFast, withAlpha, colorToCSS } from '../../../common/color';
 import {
 	createCanvas, disableImageSmoothing, getPixelRatio, resizeCanvas, resizeCanvasWithRatio
 } from '../../../client/canvasUtils';
 import { BLINK_FRAMES } from '../../../client/ponyUtils';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
-import { colorToCSS } from '../../../common/color';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { drawNamePlate, commonPalettes, DrawNameFlags } from '../../../graphics/graphicsUtils';
 import { createHeadTransform, drawPony, getPonyHeadPosition } from '../../../client/ponyDraw';
 import {
 	createAnimationPlayer, drawAnimation, playAnimation, playOneOfAnimations, updateAnimation,
-} from '../../../common/animationPlayer';
+} from '../../../client/animationPlayer';
 import { cryAnimation, heartsAnimation, magicAnimation, tearsAnimation, zzzAnimations } from '../../../client/spriteAnimations';
 import * as sprites from '../../../generated/sprites';
 import { replaceEmojis } from '../../../common/emoji';

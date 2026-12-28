@@ -5,7 +5,7 @@ import { PonyTownGame } from '../../client/game';
 import { expect } from 'chai';
 import { lightMask } from '../../client/lightMask';
 import { Lighting, SkyLight } from '../../client/lighting';
-import { createWorldMap } from '../../common/worldMap';
+import { createWorldMap } from '../../client/worldMap';
 import { plainWood } from '../../common/buildMaterials';
 import { defaultDrawOptions, MapType, TileType, Surface } from '../../common/interfaces';
 import { DAY_LENGTH, HOUR_LENGTH } from '../../common/timeUtils';
@@ -13,7 +13,7 @@ import { entity } from '../mocks';
 import { PONY_TYPE } from '../../common/constants';
 import { PaletteSpriteBatch } from '../../graphics/paletteSpriteBatch';
 import { crystalHeld, crystalLantern, gardenLanternPost, jackoLanternOn, lanternOn, lanternOnWall, window1, woodenWalls } from '../../common/entities';
-import { createPony, drawPonyEntityLight, updatePonyHold } from '../../common/pony';
+import { createPony, drawPonyEntityLight, updatePonyHold } from '../../client/pony';
 import { mockPaletteManager } from '../../common/ponyInfo';
 
 describe('graphics preferences', () => {

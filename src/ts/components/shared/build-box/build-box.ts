@@ -1,11 +1,11 @@
 import { Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
 import { canParty, isPartyLeader } from '../../../client/partyUtils';
-import { TILE_MAP_MAP } from '../../../client/tileUtils';
+import { TILE_MAP_MAP } from '../../../common/terrain';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
-import { releaseEntity } from '../../../common/entityUtils';
+import { releaseEntity } from '../../../client/pony';
 import {
 	PartyPermission, Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
 	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,

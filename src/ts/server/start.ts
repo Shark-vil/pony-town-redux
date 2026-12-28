@@ -7,8 +7,10 @@ import { logger } from './logger';
 import { SERVER_FPS } from '../common/constants';
 import { ServerConfig } from '../common/adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
-import { initializeTileHeightmaps } from '../client/tileUtils';
-import { normalSpriteSheet, normalSpriteWidth, normalSpriteHeight } from '../generated/sprites';
+import { initializeTileHeightmaps } from '../common/terrain';
+import {
+	normalSpriteSheet, normalSpriteWidth, normalSpriteHeight, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map
+} from '../generated/sprites';
 import { pathTo } from './paths';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';
@@ -33,7 +35,7 @@ export function start(world: World, server: ServerConfig, local: boolean) {
 		data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
 	};
 
-	initializeTileHeightmaps();
+	initializeTileHeightmaps(normalSpriteSheet.data, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map);
 
 	world.maps.push(createMainMap(world));
 	world.maps.push(createCaveMap(world));

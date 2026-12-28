@@ -15,7 +15,7 @@ import { icon } from '@fortawesome/fontawesome-svg-core';
 import { getTag, getTagTooltipById } from '../../../client/tags';
 import { SUPPORTER1_COLOR, SUPPORTER2_COLOR, SUPPORTER3_COLOR, SUPPORTER4_COLOR, WHITE } from '../../../common/colors';
 import { sampleMessages } from '../../../common/debugData';
-import { findEntityById } from '../../../common/worldMap';
+import { findEntityById } from '../../../client/worldMap';
 import { isFriend } from '../../../common/entityUtils';
 import { colorToRGBA, rgb2hsl, HSL, hsl2CSS } from '../../../common/color';
 import * as moment from 'moment';

@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient } from '../../server/world';
-import { getRegionGlobal } from '../../common/worldMap';
+import { getRegionGlobal } from '../../common/region';
 import { isStaticCollision } from '../../common/collision';
 import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';

@@ -1,6 +1,13 @@
 import { TimingEntry, TimingEntryType } from '../common/adminInterfaces';
 import { MINUTE } from '../common/constants';
-import { counterNow } from '../common/interfaces';
+
+const hrtime = process.hrtime;
+const getNanoSeconds = () => {
+	const hr = hrtime();
+	return hr[0] * 1e9 + hr[1];
+};
+const nodeLoadTime = getNanoSeconds() - process.uptime() * 1e9;
+export const counterNow = () => (getNanoSeconds() - nodeLoadTime) / 1e6;
 
 const ENTRIES_LIMIT = 20000;
 

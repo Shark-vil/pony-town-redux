@@ -3,7 +3,8 @@ import { fromByteArray, toByteArray } from 'base64-js';
 import {
 	TileType, MapInfo, MapState, MapEnvironment, Season, mapSeasons, mapTimes, defaultMapState, Rect, MapType, ServerFlags, EntityFlags, MapFlags, EntityState
 } from '../common/interfaces';
-import { getRegionGlobal, getTile, getRegion } from '../common/worldMap';
+import { getTile } from '../common/worldMap';
+import { getRegionGlobal, getRegion } from '../common/region';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
 import { POSITION_MAX } from '../common/movementUtils';
 import { getEntityTypeName, getEntityType, placeableEntities, createAnEntity } from '../common/entities';
