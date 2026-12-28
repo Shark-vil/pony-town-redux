@@ -11,7 +11,8 @@ import {
 	ColorExtraSet, PonyInfo, PonyObject, BodyShadow, PonyEye, Iris
 } from '../../../common/interfaces';
 import { removeItem, repeat, isKeyEventInvalid, cloneDeep, array } from '../../../common/utils';
-import { toPalette, createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { Key } from '../../../client/input/input';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
 import {

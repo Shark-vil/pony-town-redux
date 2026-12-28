@@ -7,7 +7,7 @@ import { getTile } from '../common/worldMap';
 import { getRegionGlobal, getRegion } from '../common/region';
 import { distanceSquaredXY, containsPoint, hasFlag } from '../common/utils';
 import { POSITION_MAX } from '../common/movementUtils';
-import { getEntityTypeName, getEntityType, placeableEntities, createAnEntity } from '../common/entities';
+import { getEntityTypeName, getEntityType, placeableEntities, createEntity } from '../common/entities';
 import { deserializeTiles } from '../common/compress';
 import { rect } from '../common/rect';
 import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion, cloneServerRegion } from './serverRegion';
@@ -15,8 +15,6 @@ import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serv
 import { World } from './world';
 import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight, BUILD_WALL_LIMIT } from '../common/constants';
 import { pathTo } from './paths';
-import { createCanvas } from './canvasUtilsNode';
-import { mockPaletteManager } from '../common/ponyInfo';
 import { setEntityName } from './entityUtils';
 import { validFinish, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
 import { WallController, WallStyles } from './controllers/wallController';
@@ -404,7 +402,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	if (loadOptions.loadEntities && data.entities) {
 		for (const { x, y, type, name, options } of data.entities) {
 			const typeNumber = getEntityType(type);
-			const entity = createAnEntity(typeNumber, 0, x, y, options, mockPaletteManager, world);
+			const entity = createEntity(typeNumber, 0, x, y, options, world);
 
 			if (name) {
 				setEntityName(entity, name);
@@ -441,6 +439,7 @@ export async function loadMapFromFile(world: World, map: ServerMap, fileName: st
 }
 
 export function saveRegionCollider(region: ServerRegion) {
+	const { createCanvas } = require('canvas') as typeof import('canvas');
 	const canvas = createCanvas(REGION_WIDTH, REGION_HEIGHT);
 	const context = canvas.getContext('2d')!;
 	context.fillStyle = 'white';

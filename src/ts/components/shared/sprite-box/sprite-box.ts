@@ -3,7 +3,8 @@ import {
 } from '@angular/core';
 import { Rect, Sprite, ColorExtra, Palette } from '../../../common/interfaces';
 import { parseColor, colorToCSS } from '../../../common/color';
-import { mockPaletteManager, toColorList, getColorsFromSet } from '../../../common/ponyInfo';
+import { toColorList, getColorsFromSet } from '../../../client/ponyPalette';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
 import { createCanvas, disableImageSmoothing, resizeCanvas } from '../../../client/canvasUtils';
 import { WHITE } from '../../../common/colors';

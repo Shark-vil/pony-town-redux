@@ -1,6 +1,9 @@
 import { hasRole, AccountRoles } from './accountUtils';
 import { PonyInfoBase, SpriteSetBase } from './interfaces';
 
+export const EXTRA_ACCESSORY_LIMIT = DEVELOPMENT ? 100 : 2;
+export const SLEEVED_ACCESSORIES = [2, 3, 4];
+
 export function canFly(info: PonyInfoBase<any, SpriteSetBase>) {
 	const type = info.wings && info.wings.type || 0;
 	return type > 0;

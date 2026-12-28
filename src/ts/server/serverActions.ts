@@ -37,8 +37,7 @@ import { FriendsService, toFriendOnline, toFriendOffline } from './services/frie
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
 import { isOutsideMap } from '../common/collision';
-import { createAnEntity } from '../common/entities';
-import { mockPaletteManager } from '../common/ponyInfo';
+import { createEntity } from '../common/entities';
 import { fitsBuildingArea, validFinish, floorFinishes, validWall, sameWall, plainWood } from '../common/buildMaterials';
 import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
@@ -483,7 +482,7 @@ export class ServerActions implements IServerActions, SocketServer {
 				if (season) options.buildSeason = season;
 				if (color) options.buildColor = color;
 				if (direction) options.buildDirection = direction;
-				const entity = createAnEntity(type, 0, x, y, options, mockPaletteManager, this.world);
+				const entity = createEntity(type, 0, x, y, options, this.world);
 				if (!fitsBuildingArea(map, entity)) return saySystem(this.client, 'Object must fit inside the building area and clear the entrance');
 				entity.state |= EntityState.Editable;
 				const replace = (forward: boolean) => {

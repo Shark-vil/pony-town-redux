@@ -1,4 +1,4 @@
-import { Region, TileType, IMap, MapType, Point } from './interfaces';
+import { Region, TileType, IMap, MapType } from './interfaces';
 import { floorFinishes } from './buildMaterials';
 import { getRegionGlobal } from './region';
 import { tileWidth, tileHeight, WATER_FPS, REGION_SIZE, WATER_HEIGHT } from './constants';
@@ -232,69 +232,33 @@ export function getTileIndex(region: Region, index: number, x: number, y: number
 	return (tileType << 8) | tileIndex;
 }
 
-const tileIndices = [
-	47, 47, 0, 0, 13, 19, 21, 20, 15, 16,
-	47, 47, 0, 0, 13, 13, 45, 22, 18, 17,
-	9, 2, 2, 2, 10, 14, 14, 14, 35, 36,
-	8, 5, null, 7, 4, 27, 26, 29, 37, 38,
-	8, null, 46, null, 4, 28, 24, 30, 39, 40,
-	8, 3, null, 1, 4, 23, 31, 32, 41, 42,
-	12, 6, 6, 6, 11, 25, 33, 34, 43, 44,
-];
-
 const tileHeightMaps = new Map<number, number[]>();
-let tileHeightMapsInitialized = false;
 
-function valueToHeight(value: number, bottom: number, top: number) {
-	return bottom + ((value / 255) * (top - bottom));
-}
+export const tileVariantCount = tileIndex;
+export const terrainVersion = 1;
+export const terrainBytes = 1 + 3 * tileVariantCount * tileWidth * tileHeight;
 
-export function initializeTileHeightmaps(
-	sheetData: { width: number, data: Uint8ClampedArray }, water: Point, ice: Point, cave: Point
-) {
-	if (tileHeightMapsInitialized)
+export function initializeTileHeightmaps(data: Uint8Array) {
+	if (data.length !== terrainBytes || data[0] !== terrainVersion) {
+		throw new Error('Invalid terrain data. Run npm run build-sprites to regenerate it.');
+	}
+	if (tileHeightMaps.size)
 		return;
 
-	function createTileHeightMaps(sprite: Point, tileType: TileTypeNumber, bottom: number, top: number) {
-		const tiles: number[][] = [];
-
-		for (let ty = 0; ty < 7; ty++) {
-			for (let tx = 0; tx < 10; tx++) {
-				const tile: number[] = [];
-				const baseX = tx * tileWidth + sprite.x;
-				const baseY = ty * tileHeight + sprite.y;
-
-				for (let y = 0, i = 0; y < tileHeight; y++) {
-					for (let x = 0; x < tileWidth; x++ , i++) {
-						const sx = baseX + x;
-						const sy = baseY + y;
-						const value = sheetData.data[(sx + sy * sheetData.width) * 4];
-						tile.push(valueToHeight(value, bottom, top));
-					}
-				}
-
-				tiles.push(tile);
+	let pos = 1;
+	function readLayer(type: TileTypeNumber, bottom: number) {
+		for (let variant = 0; variant < tileVariantCount; variant++) {
+			const tile: number[] = [];
+			for (let i = 0; i < tileWidth * tileHeight; i++) {
+				tile.push(bottom + (data[pos++] / 255) * (0 - bottom));
 			}
-		}
-
-		tileHeightMapsInitialized = true;
-
-		const counts = new Uint8Array(100);
-
-		for (let i = 0; i < tileIndices.length; i++) {
-			const index = tileIndices[i];
-
-			if (index !== null) {
-				const key = (tileType << 8) | (TILE_MAP_MAP[index] + counts[index]);
-				tileHeightMaps.set(key, tiles[i]);
-				counts[index]++;
-			}
+			tileHeightMaps.set((type << 8) | variant, tile);
 		}
 	}
 
-	createTileHeightMaps(water, TileTypeNumber.Water, -0.25, 0);
-	createTileHeightMaps(ice, TileTypeNumber.Ice, -0.2, 0);
-	createTileHeightMaps(cave, TileTypeNumber.Grass, 0.2, 0);
+	readLayer(TileTypeNumber.Water, -0.25);
+	readLayer(TileTypeNumber.Ice, -0.2);
+	readLayer(TileTypeNumber.Grass, 0.2);
 }
 
 const waterHeight = WATER_HEIGHT.map(toWorldZ);

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { expect } from 'chai';
 import { isBadCM, theSameColor, hexToLab } from '../../server/cmUtils';
 import { clearCompareResults } from '../lib';
-import { createCanvas } from '../../server/canvasUtilsNode';
+import { createCanvas } from '../canvasUtilsNode';
 import { pathTo } from '../../server/paths';
 
 const positives: { [key: string]: [string, string[]]; } = {

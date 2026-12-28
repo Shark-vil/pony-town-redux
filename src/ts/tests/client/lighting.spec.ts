@@ -7,14 +7,15 @@ import { lightMask } from '../../client/lightMask';
 import { Lighting, SkyLight } from '../../client/lighting';
 import { createWorldMap } from '../../client/worldMap';
 import { plainWood } from '../../common/buildMaterials';
-import { defaultDrawOptions, MapType, TileType, Surface } from '../../common/interfaces';
+import { MapType, TileType, Surface } from '../../common/interfaces';
+import { defaultDrawOptions } from '../../client/ponyHelpers';
 import { DAY_LENGTH, HOUR_LENGTH } from '../../common/timeUtils';
 import { entity } from '../mocks';
 import { PONY_TYPE } from '../../common/constants';
 import { PaletteSpriteBatch } from '../../graphics/paletteSpriteBatch';
 import { crystalHeld, crystalLantern, gardenLanternPost, jackoLanternOn, lanternOn, lanternOnWall, window1, woodenWalls } from '../../common/entities';
 import { createPony, drawPonyEntityLight, updatePonyHold } from '../../client/pony';
-import { mockPaletteManager } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 
 describe('graphics preferences', () => {
 	it('dismisses a menu first and restores the original lighting preference on the next Escape', () => {

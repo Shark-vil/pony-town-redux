@@ -1,17 +1,13 @@
 import { findLastIndex, isString, isBoolean, isNumber, mergeWith } from 'lodash';
 import { fromByteArray, toByteArray } from 'base64-js';
-import { PonyInfoNumber, SpriteSet, PonyInfo, PonyInfoBase, PaletteManager, PalettePonyInfo, ColorExtraSet } from './interfaces';
-import { syncLockedPonyInfoNumber, syncLockedPonyInfo, createBasePony, toPaletteNumber } from './ponyInfo';
+import { PonyInfoNumber, SpriteSet, PonyInfo, PonyInfoBase } from './interfaces';
+import { syncLockedPonyInfoNumber, syncLockedPonyInfo, createBasePony } from './ponyInfo';
 import { bitWriter, bitReader, ReadBits, WriteBits, countBits, numberToBitCount } from './bitUtils';
 import { BLACK, WHITE, TRANSPARENT } from './colors';
-import { at, toInt, pushUniq, array, clamp, includes, att } from './utils';
-import { getColorCount } from '../client/spriteUtils';
-import * as sprites from '../generated/sprites';
+import { at, toInt, pushUniq, array, clamp, includes } from './utils';
+import { characterColors } from '../generated/gameplay';
 import { parseColorFast, colorToHexRGB } from './color';
-import {
-	SLEEVED_ACCESSORIES, frontHooves, mergedFacialHair, mergedBackAccessories, mergedManes,
-	mergedBackManes, mergedExtraAccessories, mergedHeadAccessories
-} from '../client/ponyUtils';
+import { EXTRA_ACCESSORY_LIMIT, SLEEVED_ACCESSORIES } from './characterRules';
 import { CM_SIZE } from './constants';
 
 export const VERSION = 8;
@@ -40,7 +36,7 @@ interface FieldDefinition<T> {
 
 interface SetDefinition extends FieldDefinition<PrecompressedSet> {
 	preserveOnZero?: boolean;
-	sets: ColorExtraSet[];
+	sets: (number[] | null)[];
 	minColors?: number;
 	// defaultLockFills?: boolean[];
 	// defaultLockOutlines?: boolean[];
@@ -120,122 +116,122 @@ function readTimes(read: ReadBits, count: number, bitsPerItem: number): number[]
 
 // NOTE: do not reorder or remove
 const setFields: SetDefinition[] = [
-	{ name: 'extraAccessory', sets: mergedExtraAccessories!, preserveOnZero: true },
-	{ name: 'nose', sets: sprites.noses[0]!, preserveOnZero: true },
-	{ name: 'ears', sets: sprites.ears!, preserveOnZero: true },
-	{ name: 'mane', sets: mergedManes!, preserveOnZero: true, minColors: 1, omit: omitMane },
-	{ name: 'backMane', sets: mergedBackManes! },
-	{ name: 'tail', sets: sprites.tails[0]! },
-	{ name: 'horn', sets: sprites.horns! },
-	{ name: 'wings', sets: sprites.wings[0]! },
-	{ name: 'frontHooves', sets: frontHooves[1]!, preserveOnZero: true, minColors: 1, omit: omitFrontHooves },
-	{ name: 'backHooves', sets: sprites.backLegHooves[1]! },
-	{ name: 'facialHair', sets: mergedFacialHair! },
-	{ name: 'headAccessory', sets: mergedHeadAccessories },
-	{ name: 'earAccessory', sets: sprites.earAccessories! },
-	{ name: 'faceAccessory', sets: sprites.faceAccessories! },
-	{ name: 'neckAccessory', sets: sprites.neckAccessories[1]! },
-	{ name: 'frontLegAccessory', sets: sprites.frontLegAccessories[1]! },
-	{ name: 'backLegAccessory', sets: sprites.backLegAccessories[1]!, omit: info => !!info.lockBackLegAccessory },
-	{ name: 'backAccessory', sets: mergedBackAccessories! },
-	{ name: 'waistAccessory', sets: sprites.waistAccessories[1]! },
-	{ name: 'chestAccessory', sets: sprites.chestAccessories[1]! },
-	{ name: 'sleeveAccessory', sets: sprites.frontLegSleeves[1]!, preserveOnZero: true, omit: omitSleeves },
-	{ name: 'head', sets: sprites.head0[1]!, preserveOnZero: true, omit: omitHead },
+	{ name: 'extraAccessory', sets: characterColors.mergedExtraAccessories.slice(0, EXTRA_ACCESSORY_LIMIT), preserveOnZero: true },
+	{ name: 'nose', sets: characterColors.noses, preserveOnZero: true },
+	{ name: 'ears', sets: characterColors.ears, preserveOnZero: true },
+	{ name: 'mane', sets: characterColors.mergedManes, preserveOnZero: true, minColors: 1, omit: omitMane },
+	{ name: 'backMane', sets: characterColors.mergedBackManes },
+	{ name: 'tail', sets: characterColors.tails },
+	{ name: 'horn', sets: characterColors.horns },
+	{ name: 'wings', sets: characterColors.wings },
+	{ name: 'frontHooves', sets: characterColors.frontHooves, preserveOnZero: true, minColors: 1, omit: omitFrontHooves },
+	{ name: 'backHooves', sets: characterColors.backLegHooves },
+	{ name: 'facialHair', sets: characterColors.mergedFacialHair },
+	{ name: 'headAccessory', sets: characterColors.mergedHeadAccessories },
+	{ name: 'earAccessory', sets: characterColors.earAccessories },
+	{ name: 'faceAccessory', sets: characterColors.faceAccessories },
+	{ name: 'neckAccessory', sets: characterColors.neckAccessories },
+	{ name: 'frontLegAccessory', sets: characterColors.frontLegAccessories },
+	{ name: 'backLegAccessory', sets: characterColors.backLegAccessories, omit: info => !!info.lockBackLegAccessory },
+	{ name: 'backAccessory', sets: characterColors.mergedBackAccessories },
+	{ name: 'waistAccessory', sets: characterColors.waistAccessories },
+	{ name: 'chestAccessory', sets: characterColors.chestAccessories },
+	{ name: 'sleeveAccessory', sets: characterColors.frontLegSleeves, preserveOnZero: true, omit: omitSleeves },
+	{ name: 'head', sets: characterColors.head0, preserveOnZero: true, omit: omitHead },
 	{
 		name: 'frontLegAccessoryRight',
-		sets: sprites.frontLegAccessories[1]!,
+		sets: characterColors.frontLegAccessories,
 		omit: info => !info.unlockFrontLegAccessory,
 	},
 	{
 		name: 'backLegAccessoryRight',
-		sets: sprites.backLegAccessories[1]!,
+		sets: characterColors.backLegAccessories,
 		omit: info => !info.unlockBackLegAccessory || !!info.lockBackLegAccessory,
 	},
 	{
 		name: 'earsRight',
-		sets: sprites.ears!,
+		sets: characterColors.ears,
 		omit: info => !info.unlockEars,
 	},
 	{
 		name: 'wingsRight',
-		sets: sprites.wings[0]!,
+		sets: characterColors.wings,
 		omit: info => !info.unlockWings,
 	},
 	{
 		name: 'frontHoovesRight',
-		sets: frontHooves[1]!,
+		sets: characterColors.frontHooves,
 		preserveOnZero: true,
 		minColors: 1,
 		omit: info => !info.unlockFrontHooves,
 	},
 	{
 		name: 'backHoovesRight',
-		sets: sprites.backLegHooves[1]!,
+		sets: characterColors.backLegHooves,
 		omit: info => !info.unlockBackHooves || !!info.lockBackHooves,
 	},
 	{
 		name: 'sleeveAccessoryRight',
-		sets: sprites.frontLegSleeves[1]!,
+		sets: characterColors.frontLegSleeves,
 		preserveOnZero: true,
 		omit: info => !info.unlockSleeveAccessory || omitSleeves(info),
 	},
 	{
 		name: 'waistAccessoryRight',
-		sets: sprites.waistAccessories[1]!,
+		sets: characterColors.waistAccessories,
 		omit: info => !info.unlockWaistAccessory,
 	},
 	{
 		name: 'waistAccessoryExtra',
-		sets: sprites.waistAccessories[1]!,
+		sets: characterColors.waistAccessories,
 		omit: info => !info.useExtraWaistAccessory,
 	},
 	{
 		name: 'neckAccessoryExtra',
-		sets: sprites.neckAccessories[1]!,
+		sets: characterColors.neckAccessories,
 		omit: info => !info.useExtraNeckAccessory,
 	},
 	{
 		name: 'facePatternExtra',
-		sets: sprites.head0[1]!,
+		sets: characterColors.head0,
 		preserveOnZero: true,
 		omit: info => !info.useExtraFacePattern,
 	},
 	{
 		name: 'earAccessoryExtra',
-		sets: sprites.earAccessories!,
+		sets: characterColors.earAccessories,
 		omit: info => !info.earAccessoryExtra || !info.earAccessoryExtra.type,
 	},
 	{
 		name: 'faceAccessoryExtra',
-		sets: sprites.faceAccessories!,
+		sets: characterColors.faceAccessories,
 		omit: info => !info.faceAccessoryExtra || !info.faceAccessoryExtra.type,
 	},
-	{ name: 'body', sets: sprites.body[1]!, preserveOnZero: true },
-	{ name: 'frontLegs', sets: sprites.frontLegs[1]!, preserveOnZero: true, minColors: 1, omit: omitFrontLegs },
-	{ name: 'backLegs', sets: sprites.backLegs[1]!, omit: info => info.lockBackLegs !== false },
+	{ name: 'body', sets: characterColors.body, preserveOnZero: true },
+	{ name: 'frontLegs', sets: characterColors.frontLegs, preserveOnZero: true, minColors: 1, omit: omitFrontLegs },
+	{ name: 'backLegs', sets: characterColors.backLegs, omit: info => info.lockBackLegs !== false },
 	{
 		name: 'bodyRight',
-		sets: sprites.body[1]!,
+		sets: characterColors.body,
 		preserveOnZero: true,
 		omit: info => !info.unlockBody,
 	},
 	{
 		name: 'bodyExtra',
-		sets: sprites.body[1]!,
+		sets: characterColors.body,
 		preserveOnZero: true,
 		omit: info => !info.useExtraBody,
 	},
 	{
 		name: 'frontLegsRight',
-		sets: sprites.frontLegs[1]!,
+		sets: characterColors.frontLegs,
 		preserveOnZero: true,
 		minColors: 1,
 		omit: info => !info.unlockFrontLegs,
 	},
 	{
 		name: 'backLegsRight',
-		sets: sprites.backLegs[1]!,
+		sets: characterColors.backLegs,
 		omit: info => !info.unlockBackLegs || info.lockBackLegs !== false,
 	},
 ];
@@ -444,8 +440,8 @@ export function precompressSet<T>(
 
 	const patterns = at(def.sets, type);
 	const pattern = clamp(toInt(set.pattern), 0, patterns ? patterns.length - 1 : 0);
-	const sprite = att(patterns, pattern);
-	const colors = Math.max(getColorCount(sprite), def.minColors || 0);
+	const count = patterns && patterns[pattern];
+	const colors = Math.max(count || 0, def.minColors || 0);
 
 	/* istanbul ignore next */
 	if (type === 0 && pattern === 0 && colors === 0)
@@ -772,7 +768,7 @@ export function compressPony(info: PonyInfoNumber): string {
 	return writePonyToString(precompressPony(info, BLACK, identity));
 }
 
-function createFallbackPonyNumber(): PonyInfoNumber {
+export function createFallbackPonyNumber(): PonyInfoNumber {
 	const fallbackData = readPonyFromString(compressPonyString(createBasePony()));
 	const fallbackPony = fastPostdecompressPony(fallbackData);
 	return syncLockedPonyInfoNumber(fallbackPony);
@@ -845,18 +841,5 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 		}
 		const fallback = createBasePony();
 		return syncLockedPonyInfo(fallback);
-	}
-}
-
-// decode
-
-export function decodePonyInfo(info: string | Uint8Array, paletteManager: PaletteManager): PalettePonyInfo {
-	try {
-		return toPaletteNumber(decompressPony(info), paletteManager);
-	} catch (error) {
-		if (typeof console !== 'undefined' && console.warn) {
-			console.warn('Failed to decode pony info, using default pony. Original error:', error);
-		}
-		return toPaletteNumber(createFallbackPonyNumber(), paletteManager);
 	}
 }

@@ -2,7 +2,7 @@ import {
 	Component, Input, ElementRef, AfterViewInit, OnDestroy, NgZone, ViewChild, OnChanges, HostListener
 } from '@angular/core';
 import { PonyInfo, PonyState, ExpressionExtra } from '../../../common/interfaces';
-import { toPalette } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA, TRANSPARENT, WHITE } from '../../../common/colors';
 import { parseColorFast, withAlpha, colorToCSS } from '../../../common/color';
 import {

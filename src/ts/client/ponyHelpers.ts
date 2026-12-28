@@ -1,6 +1,24 @@
-import { DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from '../common/interfaces';
-import { SHADOW_COLOR, blushColor } from '../common/colors';
+import { DrawOptions, Engine, Season, DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from '../common/interfaces';
+import { WHITE, SHADOW_COLOR, blushColor } from '../common/colors';
 import { stand } from './ponyAnimations';
+
+export const defaultDrawOptions: DrawOptions = {
+	gameTime: 0,
+	lightColor: WHITE,
+	shadowColor: SHADOW_COLOR,
+	drawHidden: false,
+	showColliderMap: false,
+	showHeightmap: false,
+	showLookClickZones: false,
+	debug: {},
+	gridLines: false,
+	tileIndices: false,
+	tileGrid: false,
+	engine: Engine.Default,
+	season: Season.Summer,
+	useDepthBuffer: true,
+	error: () => { },
+};
 
 const defaultBlushColor = blushColor(0);
 

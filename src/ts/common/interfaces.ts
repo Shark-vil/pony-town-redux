@@ -1,5 +1,3 @@
-import { Texture2D } from '../graphics/webgl/texture2d';
-import { WHITE, SHADOW_COLOR } from './colors';
 import { Animator } from './animator';
 
 export type Log = (...args: any[]) => void;
@@ -411,16 +409,6 @@ export interface Sprite {
 	ox: number;
 	oy: number;
 	type: number;
-}
-
-export interface SpriteSheet {
-	src?: string;
-	srcA?: string;
-	data?: ImageData;
-	texture: Texture2D | undefined;
-	sprites: (Sprite | undefined)[];
-	palette: boolean;
-	isSingleChannel: boolean;
 }
 
 export interface SpriteBorder {
@@ -2061,24 +2049,6 @@ export interface DrawOptions {
 	useDepthBuffer: boolean;
 	error: (message: string) => void;
 }
-
-export const defaultDrawOptions: DrawOptions = {
-	gameTime: 0,
-	lightColor: WHITE,
-	shadowColor: SHADOW_COLOR,
-	drawHidden: false,
-	showColliderMap: false,
-	showHeightmap: false,
-	showLookClickZones: false,
-	debug: {},
-	gridLines: false,
-	tileIndices: false,
-	tileGrid: false,
-	engine: Engine.Default,
-	season: Season.Summer,
-	useDepthBuffer: true,
-	error: () => { },
-};
 
 export interface PonyEntityOptions {
 	hold?: number;

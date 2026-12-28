@@ -1,9 +1,10 @@
 import { compact } from 'lodash';
 import {
-	Expression, ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction,
-	ColorShadow, Eye, Muzzle, Iris, ButtonActionSlot, ExpressionExtra, ButtonAction, ChatType, BodyAnimation,
-	Action, isPartyChat, EntityButtonAction, defaultDrawOptions, HeadAnimationProperties
+	Expression, ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction, ColorShadow, Eye, Muzzle,
+	Iris, ButtonActionSlot, ExpressionExtra, ButtonAction, ChatType, BodyAnimation, Action, isPartyChat, EntityButtonAction,
+	HeadAnimationProperties
 } from '../common/interfaces';
+import { defaultDrawOptions, defaultPonyState, defaultDrawPonyOptions } from './ponyHelpers';
 import * as sprites from '../generated/sprites';
 import { createExpression } from './clientUtils';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
@@ -12,14 +13,16 @@ import { boopAction, dance1Action, upAction, downAction, turnHeadAction, interac
 import { ACTIONS_LIMIT, COMMAND_ACTION_TIME_DELAY } from '../common/constants';
 import { cloneDeep, hasFlag } from '../common/utils';
 import { boop, defaultHeadFrame, stand, sneeze, yawn, lie, sit, fly, laugh, kiss, excite, dance1 } from './ponyAnimations';
-import { createDefaultPony, syncLockedPonyInfo, toPalette, mockPaletteManager } from '../common/ponyInfo';
+import { createDefaultPony, syncLockedPonyInfo } from '../common/ponyInfo';
+import { toPalette } from './ponyPalette';
+import { fakePaletteManager } from '../common/mixins';
+import { mockPaletteManager } from '../graphics/paletteManager';
 import {
 	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, WHITE, HEARTS_COLOR,
 	ACTION_COMMAND_BG, BLACK, ACTION_ACTION_BG, ACTION_ITEM_BG, blushColor, ENTITY_ITEM_BG, TRANSPARENT
 } from '../common/colors';
 import { resizeCanvasWithRatio, getPixelRatio, disableImageSmoothing } from './canvasUtils';
 import { drawCanvas, ContextSpriteBatch } from '../graphics/contextSpriteBatch';
-import { defaultPonyState, defaultDrawPonyOptions } from './ponyHelpers';
 import { drawHead, drawPony } from './ponyDraw';
 import { parseColor, toGrayscale, colorToHexRGB } from '../common/color';
 import { rect, addRects, centerPoint } from '../common/rect';
@@ -28,7 +31,6 @@ import { fontPal } from '../client/fonts';
 import { isPonyLying, isPonySitting, isPonyStanding, isPonyFlying } from '../common/entityUtils';
 import { canPonyFly } from './pony';
 import { apple2, createAnEntity } from '../common/entities';
-import { fakePaletteManager } from '../common/mixins';
 import { spriteSheetsLoaded } from './spriteUtils';
 import { getEntityTypesFromName } from '../components/services/model';
 import { toWorldY, toWorldX } from '../common/positionUtils';

@@ -12,7 +12,7 @@ import { focusElementAfterTimeout } from '../../../client/htmlUtils';
 import { delay } from '../../../common/utils';
 import { isMobile } from '../../../client/data';
 import { emojis } from '../../../common/emoji';
-import { toPalette } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { sample } from 'lodash';
 
 @Component({

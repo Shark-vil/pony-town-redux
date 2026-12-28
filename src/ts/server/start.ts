@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { loadTerrain } from './terrain';
 import { performance } from 'perf_hooks';
 import * as ctrl from './controllers';
 import { World, goToMap } from './world';
@@ -7,11 +7,6 @@ import { logger } from './logger';
 import { SERVER_FPS } from '../common/constants';
 import { ServerConfig } from '../common/adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
-import { initializeTileHeightmaps } from '../common/terrain';
-import {
-	normalSpriteSheet, normalSpriteWidth, normalSpriteHeight, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map
-} from '../generated/sprites';
-import { pathTo } from './paths';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
@@ -24,19 +19,7 @@ import { createPerfRecording } from './perfRecording';
 import { getWorldPerfStats } from './worldPerfStats';
 
 export function start(world: World, server: ServerConfig, local: boolean) {
-	const data = readFileSync(pathTo('src', 'ts', 'generated', 'pony.bin'));
-	if (data.length !== normalSpriteWidth * normalSpriteHeight * 4) {
-		throw new Error('Invalid pony.bin size. Run npm run build-sprites to regenerate the sprite sheet.');
-	}
-
-	normalSpriteSheet.data = {
-		width: normalSpriteWidth,
-		height: normalSpriteHeight,
-		data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
-	};
-
-	initializeTileHeightmaps(normalSpriteSheet.data, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map);
-
+	loadTerrain();
 	world.maps.push(createMainMap(world));
 	world.maps.push(createCaveMap(world));
 

@@ -27,7 +27,7 @@ COPY LICENSE_*.txt ./
 COPY --from=build /app/build ./build
 COPY --from=build /app/src/scripts ./src/scripts
 COPY --from=build /app/src/maps ./src/maps
-COPY --from=build /app/src/ts/generated/pony.bin ./src/ts/generated/pony.bin
+COPY --from=build /app/src/ts/generated/terrain.bin ./src/ts/generated/terrain.bin
 COPY --from=build /app/views ./views
 COPY --from=build /app/public ./public
 COPY --from=build /app/favicons ./favicons

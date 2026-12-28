@@ -4,7 +4,7 @@ import { spy, assert } from 'sinon';
 import { mock } from '../mocks';
 import { initializeToys } from '../../client/ponyDraw';
 import { PonyTownGame } from '../../client/game';
-import { mockPaletteManager } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 import { Action } from '../../common/interfaces';
 import { Model } from '../../components/services/model';
 import { SelectToyModal } from '../../components/shared/select-toy-modal/select-toy-modal';

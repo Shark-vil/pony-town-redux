@@ -1,7 +1,8 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { PonyInfo, PonyState } from '../../../common/interfaces';
 import { createCanvas, disableImageSmoothing } from '../../../client/canvasUtils';
-import { toPalette, createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';

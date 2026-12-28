@@ -178,16 +178,21 @@ async function manage(status, work, mode = '') {
 	}
 }
 
+function hasSprites() {
+	return ['src/ts/generated/terrain.bin', 'src/ts/generated/gameplay.ts', 'src/ts/generated/sprites.ts', 'assets/images/pony.png']
+		.every(file => fs.existsSync(file));
+}
+
 async function build(sprites) {
-	if (sprites || !fs.existsSync('src/ts/generated/pony.bin') || !fs.existsSync('assets/images/pony.png')) {
+	if (sprites || !hasSprites()) {
 		fs.mkdirSync('tools/output/images', { recursive: true });
 		await npm('exec', '--no', '--', 'gulp', 'sprites', '--fast');
 	}
 	await npm('run', 'build', '--', '--fast');
 }
 
-function hasBuild() {
-	return fs.existsSync('src/scripts/server/server.js') && fs.existsSync('build/sw.min.js');
+function hasBuild(dev) {
+	return hasSprites() && fs.existsSync('src/scripts/server/server.js') && (dev || fs.existsSync('build/sw.min.js'));
 }
 
 async function launch(mode, sprites, tests, dev) {
@@ -202,7 +207,7 @@ async function launch(mode, sprites, tests, dev) {
 		process.env.PONY_DEV_BIND = '127.0.0.1';
 		delete process.env.PONY_DOCKER_LOOPBACK;
 		if (dev && config.port === 8091) throw new Error('Use a different game port. Webpack uses port 8091.');
-		if (!hasBuild() && (!dev || !fs.existsSync('src/scripts/server/server.js'))) await build(false);
+		if (!hasBuild(dev)) await build(false);
 
 		if (dev) {
 			if (sprites) fs.mkdirSync('tools/output/images', { recursive: true });

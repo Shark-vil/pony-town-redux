@@ -7,12 +7,13 @@ import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
 import { releaseEntity } from '../../../client/pony';
 import {
-	PartyPermission, Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
-	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
+	PartyPermission, Action, ChatType, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap, Season, autoEnvironment,
+	mapSeasons, mapTimes, mapSlotCounts, TileType
 } from '../../../common/interfaces';
+import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch, isTallWall } from '../../../common/buildMaterials';
 import { drawFloor, drawWall } from '../../../common/buildPatterns';
-import { mockPaletteManager } from '../../../common/ponyInfo';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { drawBatch } from '../../../graphics/contextSpriteBatch';
 import { WHITE } from '../../../common/colors';

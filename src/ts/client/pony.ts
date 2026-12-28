@@ -9,7 +9,7 @@ import {
 import { hasFlag, setFlag } from '../common/utils';
 import { blinkFps, PONY_TYPE } from '../common/constants';
 import { releasePalette } from '../graphics/paletteManager';
-import { releasePalettes } from '../common/ponyInfo';
+import { releasePalettes, decodePonyInfo } from './ponyPalette';
 import { createAnEntity, boopSplashRight, boopSplashLeft } from '../common/entities';
 import {
 	createAnimationPlayer, isAnimationPlaying, drawAnimation, playAnimation, updateAnimation, playOneOfAnimations
@@ -29,7 +29,6 @@ import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
 	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,
 } from './ponyStates';
-import { decodePonyInfo } from '../common/compressPony';
 import { defaultPonyState, defaultDrawPonyOptions, isStateEqual } from './ponyHelpers';
 import {
 	sneezeAnimation, holdPoofAnimation, heartsAnimation, tearsAnimation, cryAnimation, zzzAnimations, magicAnimation

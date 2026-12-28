@@ -359,6 +359,8 @@ npm start
 npx gulp sprites
 ```
 
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` once when upgrading from a checkout that used `pony.bin`. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+
 ### Production environment
 
 After your initial build (see above), you can use the following commands to generate a fresh production build of the site.

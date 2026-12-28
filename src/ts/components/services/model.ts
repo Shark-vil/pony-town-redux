@@ -7,7 +7,8 @@ import { HASH } from '../../generated/hash';
 import {
 	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinResponse,
 	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, PalettePonyInfo, HiddenPlayer
-} from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo, mockPaletteManager } from '../../common/ponyInfo';
+} from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 import { removeById, delay, computeFriendsCRC } from '../../common/utils';
 import { observableToPromise } from './httpUtils';
 import { isMod, getSupporterInviteLimit, getCharacterLimit } from '../../common/accountUtils';
@@ -20,7 +21,8 @@ import { cleanName, validatePonyName } from '../../common/text';
 import { ErrorReporter } from './errorReporter';
 import { randomString } from '../../common/stringUtils';
 import { StorageService } from './storageService';
-import { decompressPonyString, compressPonyString, decodePonyInfo } from '../../common/compressPony';
+import { decompressPonyString, compressPonyString } from '../../common/compressPony';
+import { decodePonyInfo } from '../../client/ponyPalette';
 import { SECOND, PLAYER_DESC_MAX_LENGTH, NEW_ACCOUNT_PONY_NAME } from '../../common/constants';
 import { canUseTag } from '../../common/characterRules';
 

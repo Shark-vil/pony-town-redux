@@ -472,12 +472,6 @@ export function saveSpriteSheet(filePath: string, canvas: HTMLCanvasElement) {
 	return path.basename(filePath);
 }
 
-export function saveSpriteSheetAsBinary(filePath: string, canvas: HTMLCanvasElement) {
-	const context = canvas.getContext('2d')!;
-	const data = context.getImageData(0, 0, canvas.width, canvas.height);
-	fs.writeFileSync(filePath, Buffer.from(data.data.buffer));
-}
-
 export function saveCanvasAsRaw(filePath: string, canvas: HTMLCanvasElement) {
 	const buffer = Buffer.alloc(4 + 4 + 4 + 4 * canvas.width * canvas.height);
 	buffer.writeUInt8('R'.charCodeAt(0), 0);

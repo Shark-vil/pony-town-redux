@@ -10,7 +10,7 @@ import { ORANGE } from '../../common/colors';
 import { entity } from '../mocks';
 import { pathTo } from '../../server/paths';
 import { paletteSpriteSheet } from '../../generated/sprites';
-import { mockPaletteManager } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 
 const baseFilePath = pathTo('src', 'tests', 'graphics');
 const palettes = createCommonPalettes(mockPaletteManager);

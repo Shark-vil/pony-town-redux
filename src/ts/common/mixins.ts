@@ -11,10 +11,9 @@ import { WHITE, BLACK, RED } from './colors';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from './positionUtils';
 import { rect, addRects, addRect } from './rect';
 import { SECOND, LIGHT_VOLUME_SCALE } from './constants';
-import { mockPaletteManager } from './ponyInfo';
 import { drawWall, tallPatternWallBounds } from './buildPatterns';
 import { isTallWall } from './buildMaterials';
-import { releasePalette } from '../graphics/paletteManager';
+import { releasePalette, mockPaletteManager } from '../graphics/paletteManager';
 
 interface Renderable {
 	color?: Sprite;
@@ -44,9 +43,11 @@ export function setPaletteManager(manager: PaletteManager | undefined) {
 export function fakePaletteManager<T>(action: () => T): T {
 	const tempPaletteManager = paletteManager;
 	paletteManager = mockPaletteManager;
-	const result = action();
-	paletteManager = tempPaletteManager;
-	return result;
+	try {
+		return action();
+	} finally {
+		paletteManager = tempPaletteManager;
+	}
 }
 
 function getBounds(sprite: Sprite | undefined, ox: number, oy: number): Rect {

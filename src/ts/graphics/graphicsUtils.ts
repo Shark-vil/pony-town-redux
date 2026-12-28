@@ -16,7 +16,7 @@ import { isBoundsVisible, worldToScreen } from '../common/camera';
 import { multiplyColor, colorToCSS } from '../common/color';
 import { getTag, getTagPalette } from '../client/tags';
 import { rect } from '../common/rect';
-import { mockPaletteManager } from '../common/ponyInfo';
+import { mockPaletteManager } from './paletteManager';
 import { sortEntities, isHidden, isFriend } from '../common/entityUtils';
 import { getChatBubbles } from '../client/entityUtils';
 

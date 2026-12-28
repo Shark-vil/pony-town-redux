@@ -2,7 +2,9 @@ import { Component, OnInit, NgZone, TemplateRef, OnDestroy } from '@angular/core
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { random } from 'lodash';
 import { OFFLINE_PONY, CM_SIZE, SUPPORTER_PONY, DEFAULT_CHATLOG_OPACITY } from '../../../common/constants';
-import { toPalette, mockPaletteManager, getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import * as sprites from '../../../generated/sprites';
 import { PonyTownGame, redrawActionButtons } from '../../../client/game';
 import { fromNow, setFlag, times } from '../../../common/utils';

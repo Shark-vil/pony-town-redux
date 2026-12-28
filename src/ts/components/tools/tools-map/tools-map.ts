@@ -7,15 +7,16 @@ import { faHome } from '../../../client/icons';
 import { updateMap, createWorldMap, setRegion, setTile } from '../../../client/worldMap';
 import { getTile } from '../../../common/worldMap';
 import {
-	DrawOptions, defaultDrawOptions, EntityFlags, Entity, WorldMap, MapFlags, ToolsMapInfo, ToolsMapOtherInfo
+	DrawOptions, EntityFlags, Entity, WorldMap, MapFlags, ToolsMapInfo, ToolsMapOtherInfo
 } from '../../../common/interfaces';
+import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 import { createRegion } from '../../../common/region';
 import { deserializeTiles } from '../../../common/compress';
 import { createTileSets } from '../../../client/tileUtils';
 import { createCamera } from '../../../common/camera';
-import { mockPaletteManager } from '../../../common/ponyInfo';
+import { mockPaletteManager } from '../../../graphics/paletteManager';
 import { isCritter } from '../../../common/entityUtils';
 import {
 	createAnEntity, cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny

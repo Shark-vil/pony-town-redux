@@ -2,7 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { createPalette } from '../../graphics/paletteManager';
 import { createAnEntity, house } from '../../common/entities';
-import { fakePaletteManager, setPaletteManager } from '../../common/mixins';
+import { createPalette as addPalette, fakePaletteManager, setPaletteManager } from '../../common/mixins';
 import { PonyTownGame } from '../../client/game';
 import { EnvironmentClock } from '../../client/environmentClock';
 import { visualTileIndices } from '../../client/tileUtils';
@@ -22,6 +22,12 @@ describe('seasonal surfaces', () => {
 			game.map = { type };
 			expect(game.surfaceSeason).equal(type === MapType.Island ? Season.Winter : Season.Spring);
 		}
+	});
+
+	it('restores the previous palette manager when a preview fails', () => {
+		setPaletteManager(undefined);
+		expect(() => fakePaletteManager(() => { throw new Error('preview'); })).to.throw('preview');
+		expect(addPalette(new Uint32Array(1))).undefined;
 	});
 
 	it('allocates the winter roof before the first draw and keeps indoor variants dry', () => {

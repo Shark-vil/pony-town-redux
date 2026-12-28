@@ -1,5 +1,5 @@
 import { Component, Output, EventEmitter, OnInit } from '@angular/core';
-import { toPalette } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import { decompressPonyString } from '../../../common/compressPony';
 import { PonyTownGame } from '../../../client/game';
 import { Action, SupporterInvite, PalettePonyInfo } from '../../../common/interfaces';

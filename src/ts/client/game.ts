@@ -3,14 +3,14 @@ import { OwnerTools } from './ownerTools';
 import { BuildBox } from '../components/shared/build-box/build-box';
 import { hasRole } from '../common/accountUtils';
 import { Subject, BehaviorSubject } from 'rxjs';
-import { debounce } from 'lodash';
+import { debounce, once } from 'lodash';
 import {
-	EntityState, Pony, Notification, TileType, Action, IServerActions, Season, WorldState, Holiday,
-	TileSets, ChatMessage, PartyInfo, Entity, DrawOptions, Engine, defaultDrawOptions, PonyStateFlags,
-	DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType, AccountSettings, Matrix4,
-	FakeEntity, SelectFlags, WorldMap, Point, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, GraphicsQuality,
-	Iris, Eye, Muzzle, ExpressionExtra, Expression
+	EntityState, Pony, Notification, TileType, Action, IServerActions, Season, WorldState, Holiday, TileSets, ChatMessage,
+	PartyInfo, Entity, DrawOptions, Engine, PonyStateFlags, DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType,
+	AccountSettings, Matrix4, FakeEntity, SelectFlags, WorldMap, Point, MapType, MapFlags, EntityFlags, houseTiles,
+	MAX_FLOOR_AREA, isValidTile, GraphicsQuality, Iris, Eye, Muzzle, ExpressionExtra, Expression
 } from '../common/interfaces';
+import { defaultDrawOptions } from './ponyHelpers';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
 import {
 	clamp, lengthOfXY, setFlag, hasFlag, boundsIntersect, point, toInt, lerpColor, distanceXY
@@ -32,11 +32,12 @@ import { Lighting } from './lighting';
 import { EnvironmentClock } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from '../common/buildPatterns';
+import { extractTerrainData } from './terrainData';
 import { TILE_MAP_MAP, initializeTileHeightmaps } from '../common/terrain';
 import { toggleWalls } from '../common/mixins';
+import { mockPaletteManager, PaletteManager } from '../graphics/paletteManager';
 import { getEntityTypeName, hammer, broom, createAnEntity, saw, placeableEntities, shovel, tools } from '../common/entities';
 import { hasExtendedInfo, setHeadAnimation, createPony, releaseEntity } from './pony';
-import { PaletteManager } from '../graphics/paletteManager';
 import { isWebGL2 } from '../graphics/webgl/webglUtils';
 import { drawFullScreenMessage, drawPresence, drawNames, drawChat } from '../graphics/graphicsUtils';
 import { Key } from './input/input';
@@ -70,14 +71,11 @@ import { fontPal, fontSmallPal, fontSmall, font, fontMono } from './fonts';
 import { drawText, drawOutlinedText, measureText } from '../graphics/spriteFont';
 import { getPonyHeadPosition, initializeToys } from './ponyDraw';
 import { ErrorReporter } from '../components/services/errorReporter';
-import { mockPaletteManager } from '../common/ponyInfo';
 import { timeStart, timeEnd, timingCollate, timeReset } from './timing';
 import { createFrameBuffer, bindFrameBuffer, unbindFrameBuffer, disposeFrameBuffer } from '../graphics/webgl/frameBuffer';
 import { WebGL, initWebGL, disposeWebGL, initWebGLResources, setEnhanced } from './webgl';
 import { bindTexture } from '../graphics/webgl/texture2d';
-import {
-	normalSpriteSheet, paletteSpriteSheet, defaultPalette, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map
-} from '../generated/sprites';
+import { normalSpriteSheet, paletteSpriteSheet, defaultPalette } from '../generated/sprites';
 import { createMat4, ortho } from '../common/mat4';
 import { Model } from '../components/services/model';
 import { filterEntityName } from './handlers';
@@ -97,6 +95,7 @@ interface IncompleteSay {
 	time: number;
 }
 
+const loadTerrain = once(() => initializeTileHeightmaps(extractTerrainData(normalSpriteSheet.data!)));
 const LOG_POSITION = false;
 const CONNECTION_ISSUE_TIMEOUT = 10 * SECOND;
 const white = colorToFloatArray(WHITE);
@@ -676,9 +675,7 @@ export class PonyTownGame implements Game {
 		this.send(server => server.select(id, fetchEx ? SelectFlags.FetchEx : SelectFlags.None));
 	}, 300);
 	load() {
-		return loadAndInitSpriteSheets()
-			.then(() => initializeTileHeightmaps(
-				normalSpriteSheet.data!, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map));
+		return loadAndInitSpriteSheets().then(loadTerrain);
 	}
 	init() {
 		this.canvas = document.getElementById('canvas') as HTMLCanvasElement;

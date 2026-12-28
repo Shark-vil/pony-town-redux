@@ -24,8 +24,8 @@ import { setupPlayer, savePlayerPosition } from './sec';
 import { PONY_INFO_KEY, FLY_DELAY, isChatlogRangeUnlimited, SECOND, PONY_TYPE } from '../common/constants';
 import { getSaysTime, containsCyrillic } from './clientUtils';
 import { decodeUpdate, readOneUpdate } from '../common/encoders/updateDecoder';
-import { decodePonyInfo } from '../common/compressPony';
-import { mockPaletteManager } from '../common/ponyInfo';
+import { decodePonyInfo } from './ponyPalette';
+import { mockPaletteManager } from '../graphics/paletteManager';
 import { yawn, laugh, sneeze, kiss, kissFly, kissFlyBug, excite } from './ponyAnimations';
 import {
 	findEntityById, setTile, removeEntity, addEntity, removeEntityDirectly, setRegion, addEntityToMapRegion, switchEntityRegion

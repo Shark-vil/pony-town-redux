@@ -13,8 +13,8 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | ARCH01 | COMPLETED | Source and emitted graphs, CI, positive and negative fixtures | APPROVED | `e8fa2d8` |
 | ARCH02.1 | COMPLETED | Shared text and character processing, equivalent validation | APPROVED | `5f32fe8` |
 | ARCH02.2 | COMPLETED | Map, movement, collision and prediction parity | APPROVED | `f578b58` |
-| ARCH02.3a | COMPLETED | Remove browser callback loads at server registration | APPROVED | Recorded in the next update |
-| ARCH02.3b | PENDING | Replace the full sheet and separate palette handling | Pending | Pending |
+| ARCH02.3a | COMPLETED | Remove browser callback loads at server registration | APPROVED | `95f656f` |
+| ARCH02.3b | COMPLETED | Replace the full sheet and separate palette handling | APPROVED | Recorded in the next update |
 | ARCH02.3 | PENDING | Finish entity separation and start without any browser runtime | Pending | Pending |
 | ARCH03.1 | PENDING | Shared socket contracts, unchanged packets and server authority | Pending | Pending |
 | ARCH03.2 | PENDING | Network, persistence, gameplay and mismatch recovery | Pending | Pending |
@@ -31,6 +31,7 @@ The provisional scan in the plan counted local application imports. The first fu
 | ARCH02.1 | 49 | 41 | 68 / 35 |
 | ARCH02.2 | 25 | 20 | 72 / 39 |
 | ARCH02.3a | 20 | 18 | 9 / 9 |
+| ARCH02.3b | 8 | 7 | 4 / 3 |
 
 ### Entry points at ARCH01
 
@@ -93,6 +94,17 @@ The server imported both browser callback classes solely for socket registration
 - The combined production process ran from a copy without either compiled client handler or the compiled components directory. BrowserMCP and the isolated Chrome client joined the same map and exchanged a local chat update after travel. The admin title changed from `1 | 1` to `0 | 1` after the remaining character left. The workload with `reconnect 2 6 52` admitted four of four connections with no unexpected disconnects.
 - Independent review verified that all 139 registered methods and the emitted client options match the original captures in both modes. All four focused suites passed independently in production and development. No blocking findings.
 
+### ARCH02.3b
+
+[Game data generation](../../src/ts/tools/game-data.ts) emits a one-byte format version and 152,064 ordered terrain samples. [Server startup](../../src/ts/server/terrain.ts) checks the generated digest and the shared decoder checks size and version. [Character compression](../../src/ts/common/compressPony.ts) uses the same generated color counts in both applications. [Palette conversion](../../src/ts/client/ponyPalette.ts), [sheet descriptions](../../src/ts/client/sheets.ts) and WebGL types moved out of the shared layer. Production entity creation for building and loading no longer needs a palette argument. The remaining graphics paths go through entity definitions and mixins.
+
+- Before extraction, 61 passed with one pending in `common/compressPony` and [saved data replay](../../src/ts/tests/server/persistenceCompatibility.spec.ts), including a furnished house, v7 and v8 characters, 713 registered entity IDs and 20 tile IDs. An initial type check required an explicit `ColorExtraSet[]` annotation for the generator's heterogeneous sprite groups.
+- Two `npm run build-sprites` runs generated identical `sprites.ts`, `gameplay.ts` and `terrain.bin`. The second started with none of these files or the old 4,194,304-byte `pony.bin`. The included `npm run build`, both project and tools type checks (`--project tsconfig.tools.json --noEmit`), lint and compiled tests passed with 3,145 passing and 25 pending. All six architecture fixtures passed across 429 modules with eight remaining exceptions.
+- The focused Mocha run with `server/terrain`, `server/persistenceCompatibility`, `common/compressPony`, `common/ponyInfo`, `client/ponyDraw`, `client/environment`, `graphics/spriteSheetUtils`, `server/building`, `server/mapUtils`, `server/serverMap`, `server/seasonalTerrain`, `server/cmUtils` passed 268 with one pending. Compiled production tests for the two new server suites, character compression and client environment passed 74 with one pending. The [terrain tests](../../src/ts/tests/server/terrain.spec.ts) replay 304,128 height and water samples and every neighbor mask from ARCH02.2. Browser pixels and server data agree.
+- A separate local comparison against `7d7ced4` matched 49,896 compressed strings per mode across 42 fields, types −1 through 64 and patterns −1 through 16. Both modes matched 33,043 entity instances and 418 placement checks. Four production `node pony-town.js --game` processes with missing, truncated, wrong-version or changed samples exited 1 with the rebuild command. The valid file opened the loopback listener.
+- The combined production server ran with `--beta --tools` and without the compiled client or components directories. In BrowserMCP, changing the mane, saving and reopening the editor retained the choice. A second Chrome profile saw the new mane and the first pony enter the water. The beta owner's `/collider` produced a 256 × 192 PNG. Both consoles were clear during the check. The workload with `islands 2 6 52` and `reconnect 2 6 52` completed five trips, four edits and all four reconnect admissions with no unexpected disconnects.
+- The first review returned CHANGES_REQUIRED. The local manager test simulated a built tree without the new generated files. Its start path attempted an unnecessary build with no npm on the fixture PATH. Reproduced with `node --test tools/dev-server.test.cjs`. The fixture now provides all six build outputs. All original assertions remain. `node --test tools/*.test.cjs` passed seven tests. The standard checks, focused run and architecture check passed again with the same totals. The reviewer reran the manager and production regressions and independently matched all 42 field references and the 152,065 generated bytes against the original sheet. The revised implementation was approved.
+
 ## Documentation and limitations
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split and callback contracts. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.
+The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts and gameplay data. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The internal move has no player-facing release note. The existing MODLOG covers furniture and island editing. Production deployment, real accounts and private player data are excluded. Browser, persistence, multiplayer and final cumulative verification are pending.

@@ -9,7 +9,7 @@ import { CLOUD_SHADOW_COLOR, WHITE } from './colors';
 import {
 	mixDrawSpider, setPaletteManager, AnimatedRenderable, AnimatedRenderable1, mixTrigger, mixDraw, mixInteract, mixPickable,
 	mixMinimap, mixLight, mixLightSprite, mixDrawShadow, mixAnimation, mixBobbing, mixDrawWall, mixDrawRain, mixDrawSeasonal,
-	mixDrawWindow, mixDrawDirectionSign, mixInteractAt
+	mixDrawWindow, mixDrawDirectionSign, mixInteractAt, fakePaletteManager
 } from './mixins';
 import {
 	collider, taperColliderSW, taperColliderNE, taperColliderSE, taperColliderNW, skewColliderNE, ponyColliders,
@@ -22,7 +22,6 @@ import { drawCabinet, drawUpholstery } from './furnitureViews';
 import { getR, getG, getB, lerpColors, withAlphaFloat } from './color';
 import { rect } from './rect';
 import { toScreenX, toScreenYWithZ } from './positionUtils';
-import { mockPaletteManager } from './ponyInfo';
 
 const entities: EntityDescriptor[] = [];
 
@@ -30,7 +29,7 @@ export function createBaseEntity(type: number, id: number, x: number, y: number)
 	return { id, type, x, y, z: 0, vx: 0, vy: 0, depth: 0, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0 };
 }
 
-function createEntity(
+export function createEntity(
 	type: number, id: number, x: number, y: number, options: EntityOptions, worldState: EntityWorldState
 ): Entity {
 	const descriptor = entities[type];
@@ -2851,7 +2850,8 @@ if (DEVELOPMENT) {
 		if (type === 0)
 			continue;
 
-		const entity = createAnEntity(type, 0, 0, 0, {}, mockPaletteManager, defaultWorldState);
+		const entity = fakePaletteManager(() => createEntity(type, 0, 0, 0, {}, defaultWorldState));
+		checkEntity(entity);
 		const name = getEntityTypeName(type);
 
 		if (entity.colliders) {

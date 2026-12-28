@@ -3,17 +3,19 @@ import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } 
 import * as path from 'path';
 import { TRANSPARENT, blushColor, WHITE } from '../../common/colors';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../client/ponyHelpers';
-import { mockPaletteManager, createDefaultPony } from '../../common/ponyInfo';
+import { createDefaultPony } from '../../common/ponyInfo';
+import { mockPaletteManager } from '../../graphics/paletteManager';
 import { PonyState, PalettePonyInfo, PonyInfo, DrawPonyOptions, NoDraw } from '../../common/interfaces';
 import { sit, trot, sitDown, laugh, fly } from '../../client/ponyAnimations';
 import { drawCanvas } from '../../graphics/contextSpriteBatch';
 import { parseExpression } from '../../common/expressionUtils';
-import { compressPonyString, decodePonyInfo } from '../../common/compressPony';
+import { compressPonyString } from '../../common/compressPony';
+import { decodePonyInfo } from '../../client/ponyPalette';
 import { apple, jackoLanternOn, letter } from '../../common/entities';
 import { candy, paletteSpriteSheet } from '../../generated/sprites';
 import { drawPony } from '../../client/ponyDraw';
 import { pathTo } from '../../server/paths';
-import { createCanvas } from '../../server/canvasUtilsNode';
+import { createCanvas } from '../canvasUtilsNode';
 
 const baseFilePath = pathTo('src', 'tests', 'pony');
 

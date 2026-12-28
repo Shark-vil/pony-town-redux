@@ -1,9 +1,8 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub, assert } from 'sinon';
-import { createTexturesForSpriteSheets } from '../../graphics/spriteSheetUtils';
+import { createTexturesForSpriteSheets, SpriteSheet } from '../../graphics/spriteSheetUtils';
 import { createCanvas } from '../../client/canvasUtils';
-import { SpriteSheet } from '../../common/interfaces';
 
 function createImageData() {
 	return createCanvas(10, 10).getContext('2d')!.getImageData(0, 0, 10, 10);

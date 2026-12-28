@@ -17,7 +17,7 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 	const command = async (...args) => (await exec(process.execPath, [script, ...args], { env, timeout: 10000 })).stdout;
 
 	try {
-		for (const dir of ['tools', 'docker', 'node_modules/mongoose', 'src/scripts/server', 'build']) {
+		for (const dir of ['tools', 'docker', 'node_modules/mongoose']) {
 			await fs.mkdir(path.join(root, dir), { recursive: true });
 		}
 		await fs.copyFile(path.join(__dirname, 'dev-server.cjs'), script);
@@ -31,8 +31,13 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 				return { db: () => ({ command: async () => {} }), close: async () => {} };
 			} } };
 		`);
-		await fs.writeFile(path.join(root, 'src/scripts/server/server.js'), '');
-		await fs.writeFile(path.join(root, 'build/sw.min.js'), '');
+		for (const file of [
+			'src/scripts/server/server.js', 'build/sw.min.js', 'assets/images/pony.png',
+			'src/ts/generated/sprites.ts', 'src/ts/generated/gameplay.ts', 'src/ts/generated/terrain.bin',
+		]) {
+			await fs.mkdir(path.join(root, path.dirname(file)), { recursive: true });
+			await fs.writeFile(path.join(root, file), '');
+		}
 		await fs.writeFile(path.join(root, 'pony-town.js'), "process.send('http://localhost:8092/');");
 
 		assert.match(await command('db'), /ready \(local\)/);

@@ -2,8 +2,9 @@
 /* tslint:disable */
 
 import {
-	Sprite, SpriteBorder, PonyNose, PonyEye, ColorExtra, ColorExtraSets, Shadow, ColorShadow, TileSprites, SpriteSheet
+	Sprite, SpriteBorder, PonyNose, PonyEye, ColorExtra, ColorExtraSets, Shadow, ColorShadow, TileSprites
 } from '../common/interfaces';
+import { SpriteSheet } from '../graphics/spriteSheetUtils';
 import { parseSpriteColor } from '../common/utils';
 import { bitReaderCustom } from '../common/bitUtils';
 

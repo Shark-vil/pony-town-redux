@@ -8,11 +8,13 @@ import {
 } from '../../../common/interfaces';
 import { findById, toInt, cloneDeep, delay } from '../../../common/utils';
 import {
-	SLEEVED_ACCESSORIES, frontHooves, mergedBackManes, mergedManes, mergedFacialHair, mergedEarAccessories,
-	mergedChestAccessories, mergedFaceAccessories, mergedBackAccessories, mergedExtraAccessories, mergedHeadAccessories
+	frontHooves, mergedBackManes, mergedManes, mergedFacialHair, mergedEarAccessories, mergedChestAccessories,
+	mergedFaceAccessories, mergedBackAccessories, mergedExtraAccessories, mergedHeadAccessories
 } from '../../../client/ponyUtils';
+import { SLEEVED_ACCESSORIES } from '../../../common/characterRules';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';
-import { toPalette, getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { getBaseFill, syncLockedPonyInfo } from '../../../common/ponyInfo';
+import { toPalette } from '../../../client/ponyPalette';
 import * as sprites from '../../../generated/sprites';
 import { boop, trot, stand, sitDownUp, lieDownUp, fly, flyBug } from '../../../client/ponyAnimations';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';

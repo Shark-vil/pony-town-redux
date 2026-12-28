@@ -1,20 +1,8 @@
 {
   "ARCH02.3": [
-    "runtime common/compressPony.ts -> client/ponyUtils.ts",
-    "runtime common/compressPony.ts -> client/spriteUtils.ts",
-    "runtime common/compressPony.ts -> generated/sprites.ts",
     "runtime common/entities.ts -> generated/sprites.ts",
     "runtime common/mixins.ts -> generated/sprites.ts",
-    "runtime common/mixins.ts -> graphics/paletteManager.ts",
-    "runtime common/ponyInfo.ts -> client/ponyUtils.ts",
-    "runtime common/ponyInfo.ts -> generated/sprites.ts",
-    "runtime common/ponyInfo.ts -> graphics/paletteManager.ts",
-    "runtime common/sheets.ts -> client/ponyAnimations.ts",
-    "runtime common/sheets.ts -> client/ponyHelpers.ts",
-    "runtime server/canvasUtilsNode.ts -> client/canvasUtils.ts",
-    "runtime server/controllers/cloudController.ts -> generated/sprites.ts",
-    "runtime server/start.ts -> generated/sprites.ts",
-    "source common/interfaces.ts -> graphics/webgl/texture2d.ts"
+    "runtime common/mixins.ts -> graphics/paletteManager.ts"
   ],
   "ARCH03.1": [
     "runtime common/encoders/updateEncoder.ts -> server/entityUtils.ts",

@@ -20,7 +20,7 @@ function packageTarget(id) {
 function owner(name) {
 	if (/^(client|graphics|components)\//.test(name) || /^bootstrap.*\.ts$/.test(name)) return 'browser';
 	if (/^generated\//.test(name)) {
-		if (name === 'generated/hash.ts') return 'common';
+		if (name === 'generated/hash.ts' || name === 'generated/gameplay.ts') return 'common';
 		if (name === 'generated/changelog.ts') return 'server';
 		return 'browser';
 	}
@@ -80,7 +80,6 @@ function scan(project) {
 		owner(name);
 		function resolve(id) {
 			if (id === '../../../package.json' && name === 'server/config.ts') return;
-			if (id === '../../../config.json' && name === 'tools/create-sprites.ts') return;
 			const result = ts.resolveModuleName(id, file.fileName, options, ts.sys, cache).resolvedModule;
 			if (result && !result.isExternalLibraryImport) return relative(result.resolvedFileName);
 			if (result?.isExternalLibraryImport) id = id.replace(/^.*\/node_modules\//, '');

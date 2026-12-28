@@ -1,8 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import {
-	syncLockedPonyInfo, syncLockedSpriteSet, syncLockedPonyInfoNumber, toPaletteSet, releasePalettes
-} from '../../common/ponyInfo';
+import { syncLockedPonyInfo, syncLockedSpriteSet, syncLockedPonyInfoNumber } from '../../common/ponyInfo';
+import { toPaletteSet, releasePalettes } from '../../client/ponyPalette';
 import { SpriteSet, PonyInfo, PaletteManager, ColorExtraSets, Palette } from '../../common/interfaces';
 import { RED, BLUE, YELLOW, ORANGE, TRANSPARENT } from '../../common/colors';
 import { repeat, times, flatten } from '../../common/utils';

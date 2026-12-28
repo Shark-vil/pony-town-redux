@@ -9,12 +9,11 @@ import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
 import { createStubInstance, SinonStubbedInstance, stub } from 'sinon';
 import { loadAndInitSheets } from '../client/spriteUtils';
-import '../server/canvasUtilsNode';
 import { setPaletteManager } from '../common/mixins';
-import { mockPaletteManager } from '../common/ponyInfo';
+import { mockPaletteManager } from '../graphics/paletteManager';
 import { spriteSheets } from '../generated/sprites';
 import { pathTo } from '../server/paths';
-import { loadImage, loadImageSync, createCanvas } from '../server/canvasUtilsNode';
+import { loadImage, loadImageSync, createCanvas } from './canvasUtilsNode';
 
 require('chai').use(require('chai-as-promised'));
 
