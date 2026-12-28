@@ -4,10 +4,9 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 ## Next work in order
 
-1. Finish [A01](audits/A01-character-saves.md) with an older fixture and a newly saved character in a disposable account. Reopen both after a restart and compare visible styles and colors. The [test repair report](audits/test-repair-151.html#results) records 3,092 passing tests and zero failures after the codec fixes. The restart check with an older record is still open.
-2. Check [A05](audits/A05-personal-messages.md) with two local clients. [ChatLog.addMessage](../src/ts/components/shared/chat-log/chat-log.ts#L737) has two identical branches that append a friend's message to Personal. If one incoming event produces two lines, fix the shared routing before adding more chat features.
-3. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
-4. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+1. Check [A05](audits/A05-personal-messages.md) with two local clients. [ChatLog.addMessage](../src/ts/components/shared/chat-log/chat-log.ts#L737) has two identical branches that append a friend's message to Personal. If one incoming event produces two lines, fix the shared routing before adding more chat features.
+2. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
+3. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -131,7 +130,7 @@ These investigations are separate from the implementation backlog. Priority indi
 
 Record the tested commit, environment, minimal steps, expected result and actual result in the audit file. Close it as **reproduced**, **not reproduced** or **not applicable**. If the evidence is inconclusive, keep it open. Create a linked fix task only for a reproduced local defect. Keep tests with outdated expectations separate from gameplay regressions.
 
-- [ ] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md)
+- [x] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md#result-on-b342f26) · Not reproduced for the tested records
 - [ ] **P1** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
 - [x] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md) · Not reproduced
 - [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md) · [Personal routes already work](tasks/M03-personal-map.md). Recheck leader transfer and reconnect before changing party lifetime.
