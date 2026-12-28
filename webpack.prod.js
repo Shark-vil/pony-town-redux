@@ -9,12 +9,17 @@ const common = require('./webpack.common.js');
 const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 
 const analytics = config.analytics ? `
-	(function(i, s, o, g, r, a, m) {i['GoogleAnalyticsObject']=r; i[r]=i[r]||function() {
-	(i[r].q=i[r].q||[]).push(arguments) }, i[r].l=1*new Date(); a=s.createElement(o),
-	m=s.getElementsByTagName(o)[0]; a.async=1; a.src=g; m.parentNode.insertBefore(a, m)
-	}) (window, document, 'script', '//www.google-analytics.com/analytics.js', 'ga');
-	ga('create', '${config.analytics.trackingID}', 'auto');
-	ga('send', 'pageview');
+	window.startAnalytics = function() {
+		window['ga-disable-${config.analytics.trackingID}'] = false;
+		if (window.ga) return;
+		(function(i, s, o, g, r, a, m) {i['GoogleAnalyticsObject']=r; i[r]=i[r]||function() {
+		(i[r].q=i[r].q||[]).push(arguments) }, i[r].l=1*new Date(); a=s.createElement(o),
+		m=s.getElementsByTagName(o)[0]; a.async=1; a.src=g; m.parentNode.insertBefore(a, m)
+		}) (window, document, 'script', '//www.google-analytics.com/analytics.js', 'ga');
+		ga('create', '${config.analytics.trackingID}', 'auto');
+		ga('send', 'pageview');
+	};
+	window.stopAnalytics = function() { window['ga-disable-${config.analytics.trackingID}'] = true; };
 ` : ``;
 
 const compilerOptions = require('./tsconfig-aot.json').compilerOptions;

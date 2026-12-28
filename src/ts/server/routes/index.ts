@@ -1,3 +1,4 @@
+import { captcha } from '../passwordProtection';
 import * as fs from 'fs';
 import * as path from 'path';
 import { compileFile } from 'pug';
@@ -112,6 +113,8 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 			noindex: noindex || config.noindex,
 			production,
 			local: local ? 'true' : undefined,
+			captchaProvider: captcha && captcha.provider,
+			captchaKey: captcha && captcha.siteKey,
 			passwordAuth: config.passwordAuth ? 'true' : undefined,
 			socketOptions: encodeSocketOptions(socketOptions),
 			inlineStyle,

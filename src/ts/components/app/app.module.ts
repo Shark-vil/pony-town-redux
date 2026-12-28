@@ -1,3 +1,4 @@
+import { CookieChoices } from '../services/cookieChoices';
 import { NgModule, ErrorHandler } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -58,7 +59,7 @@ export const routes: Routes = [
 		GameCharacterModal,
 	],
 	providers: [
-		{ provide: RollbarService, useFactory: rollbarFactory },
+		{ provide: RollbarService, useFactory: rollbarFactory, deps: [CookieChoices] },
 		{ provide: ErrorHandler, useClass: RollbarErrorHandler },
 		{ provide: ErrorReporter, useClass: RollbarErrorReporter },
 	],

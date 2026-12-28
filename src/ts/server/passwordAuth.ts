@@ -63,9 +63,11 @@ export async function registerPasswordAccount(nickname: string, password: string
 	return findAccountSafe(account._id);
 }
 
+export class InvalidCredentials extends UserError {}
+
 export async function findPasswordAccount(nickname: string, password: string) {
 	const loginName = normalizeLoginName(nickname);
-	const invalidCredentials = () => new UserError('Invalid nickname or password.');
+	const invalidCredentials = () => new InvalidCredentials('Invalid nickname or password.');
 	if (!loginName || password.length < 15 || password.length > 128) {
 		throw invalidCredentials();
 	}

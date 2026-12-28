@@ -36,6 +36,7 @@ export interface AppConfig {
 	holiday?: string;
 	oauth: { [key: string]: any };
 	passwordAuth?: boolean;
+	passwordCaptcha?: false | { provider: 'turnstile' | 'hcaptcha' | 'recaptcha'; siteKey: string; secret: string; };
 	firstAccountOwner?: boolean;
 	servers: ServerConfig[];
 	facebookAppId?: string;

@@ -4,9 +4,35 @@ import { stub } from 'sinon';
 import { Account } from '../../server/db';
 import { saveRegistration } from '../../server/accountUtils';
 import * as settings from '../../server/config';
+import { checkConfirmation, verifyCaptcha } from '../../server/passwordProtection';
 import { findPasswordAccount, normalizeLoginName } from '../../server/passwordAuth';
 
 describe('password authentication', () => {
+	it('requires the exact registration password twice', () => {
+		expect(() => checkConfirmation('a long passphrase', undefined)).to.throw('Passwords do not match');
+		expect(() => checkConfirmation('a long passphrase', 'a long passphrase ')).to.throw('Passwords do not match');
+		checkConfirmation('a long passphrase', 'a long passphrase');
+	});
+
+	it('checks the challenge token and site for each password provider', async () => {
+		const request = stub(global as any, 'fetch');
+		try {
+			for (const provider of ['turnstile', 'hcaptcha', 'recaptcha'] as const) {
+				const options = { provider, siteKey: 'public', secret: 'private' };
+				await expect(verifyCaptcha('', 'localhost', options)).rejectedWith('Complete');
+				request.resolves({ ok: true, json: async () => ({ success: true, hostname: 'localhost', action: 'password' }) });
+				await verifyCaptcha('token', 'localhost', options);
+				await expect(verifyCaptcha('token', 'other.example', options)).rejectedWith('failed');
+				request.resolves({ ok: true, json: async () => ({ success: false, hostname: 'localhost' }) });
+				await expect(verifyCaptcha('expired', 'localhost', options)).rejectedWith('failed');
+				request.rejects(new Error('offline'));
+				await expect(verifyCaptcha('token', 'localhost', options)).rejectedWith('unavailable');
+			}
+		} finally {
+			request.restore();
+		}
+	});
+
 	it('retries a concurrent first registration without granting a second owner', async () => {
 		const init = stub(Account, 'init').resolves();
 		const exists = stub(Account, 'exists').resolves(false);

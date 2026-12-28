@@ -2,6 +2,12 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Accounts and privacy
+
+- Configure Turnstile, hCaptcha or reCAPTCHA v2 Checkbox with passwordCaptcha. Registration requires confirmation. Password requests accepting application/json receive inline error details or a redirect target.
+- Login processes share a MongoDB passwordFailures collection with TTL cleanup. Review proxy trust before enabling public access.
+- Browser tab memory, legacy Analytics and client Rollbar reporting follow local consent choices. Adapt the general privacy notice for each deployment.
+
 ### Graphics
 - Share the server clock and seasonal surfaces between graphics modes. Keep island ice visual and restore temporary main map edits to the current season.
 - Reuse the light buffer and sprite batches for optional directional lighting. Cache wall visibility separately from moving lights and shadows.

@@ -1,3 +1,4 @@
+import { CookieChoices } from '../../services/cookieChoices';
 import { Directive, Input, Host, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Tabset } from '../tabset/tabset';
@@ -9,13 +10,12 @@ import { StorageService } from '../../services/storageService';
 export class SaveActiveTab implements OnInit, OnDestroy {
 	@Input('saveActiveTab') key!: string;
 	private subscription?: Subscription;
-	constructor(@Host() private tabset: Tabset, private storage: StorageService) {
+	constructor(@Host() private tabset: Tabset, private storage: StorageService, private choices: CookieChoices) {
 	}
 	ngOnInit() {
-		// this.tabset.activeIndex = parseInt(this.storage.getItem(this.key) || '0', 10);
-		this.tabset.select(parseInt(this.storage.getItem(this.key) || '0', 10));
+		if (this.choices.rememberTab(this.key)) this.tabset.select(parseInt(this.storage.getItem(this.key) || '0', 10));
 		this.subscription = this.tabset.activeIndexChange.subscribe((i: number) => {
-			this.storage.setItem(this.key, i.toString());
+			if (this.choices.rememberTab(this.key)) this.storage.setItem(this.key, i.toString());
 		});
 	}
 	ngOnDestroy() {

@@ -1,4 +1,5 @@
 import './boot';
+import { captchaSources, createFailureIndex } from './passwordProtection';
 import * as fs from 'fs';
 import * as Bluebird from 'bluebird';
 import * as mongoose from 'mongoose';
@@ -73,6 +74,10 @@ mongoose.connect(config.db, {
 	useCreateIndex: true,
 	useFindAndModify: false,
 });
+
+if (args.login && config.passwordAuth) {
+	mongoose.connection.once('open', () => createFailureIndex().catch(error => logger.error(error)));
+}
 
 const MongoStore = connectMongo(expressSession);
 const app = express();
@@ -323,10 +328,10 @@ if (args.login) {
 	// const rollbarScripts =
 	// rollbar ? 'https://d37gvrvc0wt4s1.cloudfront.net https://cdnjs.cloudflare.com/ajax/libs/rollbar.js/' : '';
 	const csp = `object-src 'none';`
-		+ `frame-src 'self';`
+		+ `frame-src 'self' ${captchaSources.frames};`
 		+ `frame-ancestors 'self';`
 		+ `worker-src ${config.host}sw.js;`
-		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics};`
+		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
 		// + `report-uri /api2/csp`
 		;
 

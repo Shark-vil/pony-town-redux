@@ -54,6 +54,32 @@ div
 		menu-item(route="/about" name="About" [icon]="aboutIcon")
 		theme-switch
 
+	section.border.rounded.p-3.mt-3(*ngIf="cookies.visible" aria-labelledby="cookie-title")
+		h2.h5#cookie-title Cookies and browser storage
+		p We use browser storage for sign-in, security and your privacy choices. Optional storage remembers your editor and action tabs.
+			span(*ngIf="cookies.analyticsAvailable")  Google Analytics measures page visits.
+			span(*ngIf="cookies.diagnosticsAvailable")  Rollbar receives browser error reports.
+			|  Change your choices anytime in Cookie settings.
+			|  #[a(href="/privacypolicy.html" target="_blank" rel="noopener") Privacy policy]
+		div(*ngIf="cookies.settings")
+			label.d-block
+				input.mr-2(type="checkbox" checked disabled)
+				| Required for sessions, security and your choices
+			label.d-block
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.preferences")
+				| Remember the last tabs in the character editor and actions panel
+			label.d-block(*ngIf="cookies.analyticsAvailable")
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.analytics")
+				| Share page visits with Google Analytics
+			label.d-block(*ngIf="cookies.diagnosticsAvailable")
+				input.mr-2(type="checkbox" [(ngModel)]="cookies.diagnostics")
+				| Send browser error reports to Rollbar
+		.d-flex.flex-wrap
+			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(true)") Accept all
+			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(false)") Reject optional
+			button.btn.btn-default.mb-1(*ngIf="!cookies.settings" (click)="cookies.settings = true") Customize
+			button.btn.btn-primary.mb-1(*ngIf="cookies.settings" (click)="cookies.save()") Save choices
+
 	main
 		router-outlet
 
@@ -72,6 +98,8 @@ div
 				a.text-muted.mr-2(*ngIf="contactEmail" href="mailto:{{contactEmail}}" target="_blank" title="Email")
 						fa-icon([icon]="emailIcon" [fixedWidth]="true")
 			div
+				button.btn.btn-link.btn-sm.p-0((click)="showCookies()") Cookie settings
+				span.mx-2 |
 				a.text-muted.privacy-policy(href="/privacypolicy.html" target="_blank" rel="noopener") privacy policy
 				span.mx-2 |
 				a.text-muted(href="/termsofservice.html" target="_blank" rel="noopener") terms of service

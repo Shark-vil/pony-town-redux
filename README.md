@@ -122,6 +122,30 @@ Set `"passwordAuth": true` in `config.json` to show the nickname and password fo
 
 Login nicknames are unique within password accounts, ignore letter case, and use 3–24 Latin or Russian letters, digits, or underscores. Passwords must be 15–128 characters. Registration creates an account with a permanent MongoDB ID. Changing the display name in account settings leaves the login nickname and characters tied to that ID.
 
+Registration requires the same password twice. The form keeps the fields on errors. Three failed password sign-ins across nicknames from one IP in a rolling 15-minute window block password sign-in for five minutes. CAPTCHA failures and service errors do not count. Registration and OAuth use their own checks. The existing request throttles also apply. MongoDB stores a keyed digest of the IP and timestamps in `passwordFailures`. Share the database and server secret across login instances. Allow creation of the TTL index. Expiry checks run at request time.
+
+Leave `proxy` disabled for direct connections. Behind a reverse proxy configure the trusted hop count only if every path has the same length and the edge overwrites forwarded headers. Verify the client IP from two different networks. A shared public IP means a shared lockout. See [Express proxy configuration](https://expressjs.com/guide/behind-proxies/).
+
+### Password CAPTCHA
+
+Leave `passwordCaptcha` set to `false` to disable it. With `passwordAuth` enabled, replace that value in the private server configuration and restart the login service.
+
+```json
+{
+  "passwordCaptcha": {
+    "provider": "turnstile",
+    "siteKey": "<public site key>",
+    "secret": "<server verification secret>"
+  }
+}
+```
+
+Choose [Turnstile](https://developers.cloudflare.com/turnstile/get-started/) (`turnstile`, managed mode), [hCaptcha](https://docs.hcaptcha.com/) (`hcaptcha`) or [Google reCAPTCHA v2 Checkbox](https://developers.google.com/recaptcha/docs/display) (`recaptcha`, Siteverify-compatible secret). Register the hostname from `host` and allow the provider's scripts and frames through any additional CSP. Both password forms require server verification. A timeout or rejected challenge requires a retry. OAuth is independent. Check accessibility, local consent rules, vendor data use and alternative access before enabling a provider.
+
+### Browser storage
+
+Players can reopen Cookie settings in the footer. Optional tab memory, configured legacy Analytics and client Rollbar reporting start disabled. The choice is local to each browser until cleared or changed. Server logs and server Rollbar are separate. Before publishing, adapt [the privacy notice](public/privacypolicy.html) for your operator, contact, actual services, legal bases, data retention, transfers and local requirements. Include any additional proxy or hosting cookies.
+
 ## Setting up OAuth keys
 
 Get OAuth keys for authentication platform of your choice (github, google, twitter, facebook, vkontakte)

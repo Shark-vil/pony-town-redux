@@ -1,3 +1,4 @@
+import { CookieChoices } from '../services/cookieChoices';
 import { Component, OnInit, OnDestroy, DoCheck, HostListener, ViewChild, ElementRef, TemplateRef } from '@angular/core';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { TooltipConfig } from 'ngx-bootstrap/tooltip';
@@ -95,6 +96,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	}
 	tier4Profiles: Tier4Profile[] = [];
 	constructor(
+		public cookies: CookieChoices,
 		private modalService: BsModalService,
 		private gameService: GameService,
 		private model: Model,
@@ -141,9 +143,9 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		return this.game.editingActions;
 	}
 	ngOnInit() {
-		if (typeof ga !== 'undefined') {
+		if (this.cookies.analyticsAvailable) {
 			this.subscriptions.push(this.router.events.subscribe(event => {
-				if (event instanceof NavigationEnd && this.url !== event.url) {
+				if (typeof ga !== 'undefined' && event instanceof NavigationEnd && this.url !== event.url) {
 					ga('set', 'page', this.url = event.url);
 					ga('send', 'pageview');
 				}
@@ -375,6 +377,14 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		clearInterval(this.reloadInterval);
 	}
 
+	showCookies() {
+		this.cookies.restore();
+		this.cookies.visible = this.cookies.settings = true;
+		setTimeout(() => {
+			const button = document.querySelector<HTMLElement>('[aria-labelledby="cookie-title"] button');
+			if (button) button.focus();
+		});
+	}
 	openChangelog() {
 		if (this.changelogModalRef) {
 			this.changelogModalRef.hide();

@@ -14,6 +14,7 @@ The following local tooling and comparison work is tracked separately from the u
 - [ ] **P1** [A11 · Reconcile the full item inventory and prioritize gaps](local-debug-and-island.md#a11-inventory-and-gap-map) · **In progress** · [Gap map](audits/A11-island-gaps.md) · [PT inventory](audits/A11-island-items.csv) · [Original local inventory](audits/A11-local-items.csv) · [Current coverage](audits/island-builder-verification.md)
 
 - [x] **P1** [Experimental graphics and shared environment](experimental-graphics.md) · **G4 passed 2026-12-27** · [Measurements and review decisions](audits/experimental-graphics.md) · [Graphics guide](graphics-guide.md) · [Acceptance report](audits/graphics-revision.md)
+- [ ] **P1** [Password sign-in protection and cookie preferences](password-sign-in-and-cookies.md) · **In progress** · Production-key verification pending
 
 ## Using the index
 
