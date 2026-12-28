@@ -1,6 +1,7 @@
 import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { PartyMember, PartyPermission } from '../../../common/interfaces';
+import { PartyPermission } from '../../../common/interfaces';
+import { PartyMember } from '../../../client/interfaces';
 import { PARTY_LIMIT } from '../../../common/constants';
 import { PonyTownGame } from '../../../client/game';
 import { partyLeaderIcon, faCog, faEllipsisV } from '../../../client/icons';

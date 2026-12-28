@@ -1,24 +1,28 @@
 import { clamp } from 'lodash';
 import * as sprites from '../generated/sprites';
 import {
-	EntityPart, Sprite, Rect, SpriteBatch, PaletteManager, Palette, PaletteRenderable, PaletteSpriteBatch,
-	DrawOptions, getAnimationFromEntityState, EntityState, SignEntityOptions, MixinEntity,
-	Season,
+	Rect, getAnimationFromEntityState, EntityState, SignEntityOptions, EntityOptions, EntityWorldState, Season
 } from '../common/interfaces';
+import { DrawOptions, Entity } from './interfaces';
+import { Sprite, SpriteBatch, PaletteManager, Palette, PaletteRenderable, PaletteSpriteBatch } from '../graphics/interfaces';
 import { at, att, hasFlag, invalidEnum, loopingFrame } from '../common/utils';
 import { multiplyColor } from '../common/color';
 import { WHITE, BLACK, RED } from '../common/colors';
 import { toScreenX, toScreenYWithZ } from '../common/positionUtils';
 import { rect, addRects, addRect } from '../common/rect';
-import { SECOND, LIGHT_VOLUME_SCALE } from '../common/constants';
+import { SECOND } from '../common/constants';
+import { LIGHT_VOLUME_SCALE } from './constants';
 import { drawWall, tallPatternWallBounds } from './buildPatterns';
 import { isTallWall } from '../common/buildMaterials';
 import { releasePalette, mockPaletteManager } from '../graphics/paletteManager';
 
 // The sprite build reads these rectangles without creating entities or loading a graphics context.
-export type EntityView = MixinEntity & { bounds?: Rect };
+export interface EntityView {
+	(base: Entity, options: EntityOptions, world: EntityWorldState): void;
+	bounds?: Rect;
+}
 
-export function withBounds(bounds: Rect, attach: MixinEntity) {
+export function withBounds(bounds: Rect, attach: EntityView) {
 	return Object.assign(attach, { bounds });
 }
 
@@ -77,11 +81,11 @@ function getBoundsForFrames(frames: (Sprite | undefined)[], dx: number, dy: numb
 	return frames.reduce((bounds, f) => f ? addRects(bounds, getBounds(f, dx, dy)) : bounds, rect(0, 0, 0, 0));
 }
 
-export function pickable(pickableX: number, pickableY: number): EntityPart {
+export function pickable(pickableX: number, pickableY: number): Partial<Entity> {
 	return { pickableX, pickableY };
 }
 
-export function mixPickable(pickableX: number, pickableY: number): MixinEntity {
+export function mixPickable(pickableX: number, pickableY: number): EntityView {
 	return base => {
 		base.pickableX = pickableX;
 		base.pickableY = pickableY;
@@ -405,7 +409,7 @@ const dirUpDown = [
 	},
 ];
 
-export function mixDrawDirectionSign(): MixinEntity {
+export function mixDrawDirectionSign(): EntityView {
 	const poleDX = -4;
 	const leftDX = -20;
 	const rightDX = 3;
@@ -474,7 +478,7 @@ export function mixDrawDirectionSign(): MixinEntity {
 	};
 }
 
-export function mixLight(color: number, dx: number, dy: number, w: number, h: number): MixinEntity {
+export function mixLight(color: number, dx: number, dy: number, w: number, h: number): EntityView {
 	return base => {
 		base.lightOn = true;
 		base.lightColor = color;
@@ -499,7 +503,7 @@ export function mixLight(color: number, dx: number, dy: number, w: number, h: nu
 	};
 }
 
-export function mixLightSprite(sprite: Sprite, color: number, dx: number, dy: number): MixinEntity {
+export function mixLightSprite(sprite: Sprite, color: number, dx: number, dy: number): EntityView {
 	return base => {
 		base.lightSpriteOn = true;
 		base.lightSpriteX = dx;
@@ -559,7 +563,7 @@ export function mixDrawShadow(sprite: PaletteRenderable, dx: number, dy: number,
 	});
 }
 
-export function mixBobbing(bobsFps: number, bobs: number[]): MixinEntity {
+export function mixBobbing(bobsFps: number, bobs: number[]): EntityView {
 	return base => {
 		base.bobsFps = bobsFps;
 		base.bobs = bobs;

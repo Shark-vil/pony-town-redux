@@ -1,6 +1,7 @@
 import { mergeShader, spriteShader, paletteLayersShader, lightShader } from '../generated/shaders';
 import { FrameBuffer, disposeFrameBuffer, createFrameBuffer } from '../graphics/webgl/frameBuffer';
-import { CommonPalettes, PaletteManager, Camera } from '../common/interfaces';
+import { Camera } from '../common/interfaces';
+import { CommonPalettes, PaletteManager } from '../graphics/interfaces';
 import { Shader, ShaderProgramData, disposeShaderProgramData } from '../graphics/webgl/shader';
 import { PaletteSpriteBatch } from '../graphics/paletteSpriteBatch';
 import { getWebGLContext, unbindAllTexturesAndBuffers } from '../graphics/webgl/webglUtils';
@@ -8,7 +9,7 @@ import { createCommonPalettes } from '../graphics/graphicsUtils';
 import { createTexturesForSpriteSheets, disposeTexturesForSpriteSheets } from '../graphics/spriteSheetUtils';
 import * as sprites from '../generated/sprites';
 import { SpriteBatch } from '../graphics/spriteBatch';
-import { BATCH_VERTEX_CAPACITY_MAX } from '../common/constants';
+import { BATCH_VERTEX_CAPACITY_MAX } from './constants';
 
 export interface WebGL {
 	gl: WebGLRenderingContext;

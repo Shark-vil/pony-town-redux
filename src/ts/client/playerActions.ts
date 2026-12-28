@@ -6,7 +6,8 @@ import {
 	entityInRange
 } from '../common/entityUtils';
 import { canBoop } from './entityUtils';
-import { EntityState, Action, Pony, ChatType, EntityFlags, Point, TileType, DoAction } from '../common/interfaces';
+import { EntityState, Action, ChatType, EntityFlags, Point, TileType } from '../common/interfaces';
+import { Pony, DoAction } from './interfaces';
 import { FLY_DELAY } from '../common/constants';
 import { randomString } from '../common/stringUtils';
 import { pickEntitiesByRect, pickAnyEntities } from './worldMap';

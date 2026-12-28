@@ -1,5 +1,6 @@
 import { PonyTownGame } from './game';
-import { Pony, EntityFlags } from '../common/interfaces';
+import { EntityFlags } from '../common/interfaces';
+import { Pony } from './interfaces';
 import { setFlag, fromNow } from '../common/utils';
 import { fixCollision, isStaticCollision } from '../common/collision';
 import { WEEK } from '../common/constants';

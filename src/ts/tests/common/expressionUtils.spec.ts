@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { parseExpression, expression } from '../../common/expressionUtils';
-import { expressions } from '../../common/expressions';
+import { expressions } from '../../client/expressions';
 import { Expression, Iris, Eye, Muzzle, ExpressionExtra } from '../../common/interfaces';
 import { decodeExpression, encodeExpression } from '../../common/encoders/expressionEncoder';
 import { flipIris } from '../../client/ponyUtils';

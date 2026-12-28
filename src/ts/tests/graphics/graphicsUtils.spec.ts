@@ -1,6 +1,7 @@
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
 import * as path from 'path';
-import { SpriteBatch, MessageType, PaletteSpriteBatch } from '../../common/interfaces';
+import { MessageType } from '../../common/interfaces';
+import { SpriteBatch, PaletteSpriteBatch } from '../../graphics/interfaces';
 import { rect } from '../../common/rect';
 import {
 	drawBaloon, drawNamePlate, drawPixelText, drawOutline, drawBounds, createCommonPalettes, DrawNameFlags

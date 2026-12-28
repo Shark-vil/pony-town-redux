@@ -1,7 +1,8 @@
 import { Component, Output, EventEmitter, ViewChild, ElementRef, OnInit, Input, NgZone } from '@angular/core';
 import { uniq } from 'lodash';
 import { Key } from '../../../client/input/input';
-import { PonyObject, SocialSiteInfo } from '../../../common/interfaces';
+import { PonyObject } from '../../../common/interfaces';
+import { SocialSiteInfo } from '../../../client/interfaces';
 import { clamp, flatten, findById } from '../../../common/utils';
 import { isMobile } from '../../../client/data';
 import { Model } from '../../services/model';

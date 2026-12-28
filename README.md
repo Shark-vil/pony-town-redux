@@ -359,7 +359,7 @@ npm start
 npx gulp sprites
 ```
 
-The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` when upgrading from a checkout without generated entity bounds. Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
 
 ### Production environment
 

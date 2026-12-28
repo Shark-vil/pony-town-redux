@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import {
 	Animator, animatorState, anyState, animatorTransition, getAnimation, getAnimationFrame, setAnimatorState,
 	updateAnimator, createAnimator
-} from '../../common/animator';
+} from '../../client/animator';
 
 const sit = { name: 'sit', fps: 6, loop: true, frames: { length: 12 } as any };
 const sit2 = { name: 'sit2', fps: 6, loop: true, frames: { length: 12 } as any };

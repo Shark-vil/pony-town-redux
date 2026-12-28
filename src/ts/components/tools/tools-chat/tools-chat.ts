@@ -8,7 +8,8 @@ import {
 	WHITE, PARTY_COLOR, RED, ORANGE, PURPLE, GREEN, YELLOW, BLUE, BLACK, CYAN, TRANSPARENT, WHISPER_COLOR
 } from '../../../common/colors';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
-import { MessageType, FontPalettes, Palette } from '../../../common/interfaces';
+import { MessageType } from '../../../common/interfaces';
+import { FontPalettes, Palette } from '../../../graphics/interfaces';
 import { faHome, faStar } from '../../../client/icons';
 import * as sprites from '../../../generated/sprites';
 import { disableImageSmoothing } from '../../../client/canvasUtils';

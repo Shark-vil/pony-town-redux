@@ -1,5 +1,6 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
-import { PonyInfo, PonyState, Eye, Muzzle, Iris } from '../../../common/interfaces';
+import { PonyInfo, Eye, Muzzle, Iris } from '../../../common/interfaces';
+import { PonyState } from '../../../client/interfaces';
 import { createDefaultPony } from '../../../common/ponyInfo';
 import { toPalette } from '../../../client/ponyPalette';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../../client/ponyHelpers';

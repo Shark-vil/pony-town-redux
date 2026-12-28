@@ -5,8 +5,10 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonStub } from 'sinon';
 import {
-	MessageType, FriendStatusFlags, PlayerStatus, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather, InfoFlags, Pony
+	MessageType, FriendStatusFlags, PlayerStatus, Action, PartyFlags, NotificationFlags, LeaveReason, TileType, Weather,
+	InfoFlags
 } from '../../common/interfaces';
+import { Pony } from '../../client/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';

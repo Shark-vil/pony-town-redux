@@ -1,5 +1,6 @@
 import { sample } from 'lodash';
-import { AnimationPlayer, SpriteAnimation, AnimationPhase, Palette, PaletteSpriteBatch } from '../common/interfaces';
+import { AnimationPlayer, SpriteAnimation, AnimationPhase } from './interfaces';
+import { Palette, PaletteSpriteBatch } from '../graphics/interfaces';
 import { drawSpriteCropped } from '../graphics/graphicsUtils';
 import { includes } from '../common/utils';
 import { WHITE } from '../common/colors';

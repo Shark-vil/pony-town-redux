@@ -1,4 +1,4 @@
-import { Sprite } from '../common/interfaces';
+import { Sprite } from './interfaces';
 import { Texture2D, createTexture, disposeTexture } from './webgl/texture2d';
 
 export interface SpriteSheet {

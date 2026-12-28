@@ -1,4 +1,4 @@
-import { Palette, PaletteManager as IPaletteManager } from '../common/interfaces';
+import { Palette, PaletteManager as IPaletteManager } from './interfaces';
 import { Texture2D, resizeTexture, disposeTexture, createEmptyTexture } from './webgl/texture2d';
 import { times, flatten, computeCRC } from '../common/utils';
 

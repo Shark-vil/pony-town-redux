@@ -1,7 +1,7 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
 import {
-	Entity, ServerFlags, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
+	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
@@ -253,13 +253,13 @@ export type Interact = (target: ServerEntity, client: IClient) => void;
 export interface ServerEntity extends Entity {
 	islandSceneryKey?: string;
 	// flags
-	serverFlags?: ServerFlags;
 	canFly?: boolean;
 	canMagic?: boolean;
 
 	// state
 	region?: ServerRegion;
 	client?: IClient;
+	extraOptions?: Record<string, unknown>;
 
 	// interaction
 	interact?: Interact;

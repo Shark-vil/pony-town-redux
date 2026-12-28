@@ -1,12 +1,12 @@
 import { Component, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
 import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
-import { AccountSettings, BrowserSettings, GraphicsQuality, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
+import { AccountSettings, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
+import { BrowserSettings, GraphicsQuality } from '../../../client/interfaces';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
-import {
-	DEFAULT_CHATLOG_OPACITY, MAX_CHATLOG_RANGE, MIN_CHATLOG_RANGE, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH
-} from '../../../common/constants';
+import { MAX_CHATLOG_RANGE, MIN_CHATLOG_RANGE } from '../../../common/constants';
+import { DEFAULT_CHATLOG_OPACITY, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH } from '../../../client/constants';
 import { StorageService } from '../../services/storageService';
 import { cloneDeep, clamp } from '../../../common/utils';
 import { PonyTownGame } from '../../../client/game';

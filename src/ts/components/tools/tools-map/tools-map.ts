@@ -6,9 +6,8 @@ import { tileHeight, tileWidth, REGION_SIZE } from '../../../common/constants';
 import { faHome } from '../../../client/icons';
 import { updateMap, createWorldMap, setRegion, setTile } from '../../../client/worldMap';
 import { getTile } from '../../../common/worldMap';
-import {
-	DrawOptions, EntityFlags, Entity, WorldMap, MapFlags, ToolsMapInfo, ToolsMapOtherInfo
-} from '../../../common/interfaces';
+import { EntityFlags, MapFlags, ToolsMapInfo, ToolsMapOtherInfo } from '../../../common/interfaces';
+import { DrawOptions, Entity, WorldMap } from '../../../client/interfaces';
 import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { paletteSpriteSheet } from '../../../generated/sprites';
@@ -25,7 +24,8 @@ import { createAnEntity } from '../../../client/entities';
 import { drawMap } from '../../../client/draw';
 import { includes, hasFlag } from '../../../common/utils';
 import { observableToPromise } from '../../services/httpUtils';
-import { getShadowColor, HOUR_LENGTH, createLightData } from '../../../common/timeUtils';
+import { HOUR_LENGTH } from '../../../common/timeUtils';
+import { getShadowColor, createLightData } from '../../../client/environmentClock';
 import { StorageService } from '../../services/storageService';
 import { getFloorColor } from '../../../common/buildMaterials';
 import { colorToCSS } from '../../../common/color';

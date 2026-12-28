@@ -1,31 +1,8 @@
 import '../lib';
 import { expect } from 'chai';
-import {
-	formatHourMinutes, getLightColor, HOUR_LENGTH, isDay, isNight, LightData, createLightData
-} from '../../common/timeUtils';
-import { WHITE } from '../../common/colors';
-import { Season } from '../../common/interfaces';
-
-const LIGHT_DAY = WHITE;
-const LIGHT_NIGHT = 0x2b3374ff;
+import { formatHourMinutes, HOUR_LENGTH, isDay, isNight } from '../../common/timeUtils';
 
 describe('timeUtils', () => {
-	let lightData: LightData;
-
-	beforeEach(() => {
-		lightData = createLightData(Season.Spring);
-	});
-
-	describe('getLightColor()', () => {
-		it('returns day light in day time', () => {
-			expect(getLightColor(lightData, 12 * HOUR_LENGTH)).equal(LIGHT_DAY);
-		});
-
-		it('returns night light in night time', () => {
-			expect(getLightColor(lightData, 0)).equal(LIGHT_NIGHT);
-		});
-	});
-
 	describe('formatHourMinutes()', () => {
 		it('formats hour and minute for the in-game day', () => {
 			expect(formatHourMinutes(948765)).equal('07:54');

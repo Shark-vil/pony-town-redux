@@ -1,11 +1,14 @@
 import { Component, OnInit, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { findLastIndex, compact } from 'lodash';
-import { removeItem, containsPoint, isKeyEventInvalid, cloneDeep, att } from '../../../common/utils';
+import { removeItem, containsPoint, cloneDeep, att } from '../../../common/utils';
+import { isKeyEventInvalid } from '../../../client/input/keyboard';
 import * as sprites from '../../../generated/sprites';
 import { setPaletteManager, pickable, getRenderableBounds, createPalette } from '../../../client/mixins';
 import { mockPaletteManager, PaletteManager, releasePalette } from '../../../graphics/paletteManager';
 import { parseColor, withAlphaFloat } from '../../../common/color';
-import { PaletteSpriteBatch, Rect, PaletteRenderable, Dict, Entity, EntityPart, DrawOptions } from '../../../common/interfaces';
+import { Rect, Dict } from '../../../common/interfaces';
+import { Entity, DrawOptions } from '../../../client/interfaces';
+import { PaletteSpriteBatch, PaletteRenderable } from '../../../graphics/interfaces';
 import { SHADOW_COLOR, WHITE, BLACK, TRANSPARENT, RED, ORANGE, PURPLE } from '../../../common/colors';
 import { Key } from '../../../client/input/input';
 import { drawOutline } from '../../../graphics/graphicsUtils';
@@ -390,7 +393,7 @@ function drawBufferScaled(canvas: HTMLCanvasElement, buffer: HTMLCanvasElement, 
 	context.restore();
 }
 
-function drawMixin(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0): EntityPart {
+function drawMixin(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0): Partial<Entity> {
 	const bounds = getRenderableBounds(sprite, dx, dy);
 
 	if (SERVER && !TESTS)

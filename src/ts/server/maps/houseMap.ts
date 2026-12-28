@@ -8,7 +8,8 @@ import { createServerMap, setTile, MapData, saveMap, refreshBuilding } from '../
 import { WallController } from '../controllers';
 import { resetRegionUpdates } from '../serverRegion';
 import { getTile } from '../../common/worldMap';
-import { tileHeight, HOUSE_ENTITY_LIMIT } from '../../common/constants';
+import { tileHeight } from '../../common/constants';
+import { HOUSE_ENTITY_LIMIT } from '../constants';
 
 export let defaultHouseSave: MapData | undefined = undefined;
 

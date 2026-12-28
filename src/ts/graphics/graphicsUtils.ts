@@ -1,8 +1,12 @@
 import {
-	Says, Rect, SpriteBatch, Sprite, SpriteBorder, MessageType, Entity, Point, Pony, SpriteBatchCommons,
-	AccountSettings, PlayerStatus, playerStatus, PaletteSpriteBatch, Palette, isPartyMessage, PartyInfo, Camera, CommonPalettes, FontPalettes, PaletteManager,
-	isWhisperTo, isWhisper, isThinking, isPublicMessage, isTypingIndicatorMessage, getTypingIndicatorFrame
+	Rect, MessageType, Point, AccountSettings, PlayerStatus, playerStatus, isPartyMessage, Camera, isWhisperTo,
+	isWhisper, isThinking, isPublicMessage, isTypingIndicatorMessage
 } from '../common/interfaces';
+import { Says, Entity, Pony, PartyInfo } from '../client/interfaces';
+import {
+	SpriteBatch, Sprite, SpriteBorder, SpriteBatchCommons, PaletteSpriteBatch, Palette, CommonPalettes, FontPalettes,
+	PaletteManager
+} from './interfaces';
 import { clamp, contains, intersect, toInt, hasFlag } from '../common/utils';
 import { BLACK, WHITE, OUTLINE_COLOR, getMessageColor, PARTY_COLOR, MESSAGE_COLOR, FRIENDS_COLOR } from '../common/colors';
 import { tileWidth, tileHeight, tileElevation, PONY_TYPE } from '../common/constants';
@@ -81,6 +85,11 @@ interface BaloonLayout {
 	message: string;
 	w: number;
 	h: number;
+}
+
+function getTypingIndicatorFrame(created: number) {
+	const frames = ['■□□', '□■□', '□□■'];
+	return frames[Math.floor((Date.now() - created) / 350) % frames.length];
 }
 
 function getBaloonLayout(says: Says, bounds: Rect): BaloonLayout {

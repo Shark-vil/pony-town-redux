@@ -4,7 +4,7 @@ import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
 import { Subscription, interval } from 'rxjs';
 import { Action } from '../../../common/interfaces';
-import { MIN_SCALE, MAX_SCALE } from '../../../common/constants';
+import { MIN_SCALE, MAX_SCALE } from '../../../client/constants';
 import { GameService } from '../../services/gameService';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';

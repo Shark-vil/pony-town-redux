@@ -17,7 +17,8 @@ IN_PROGRESS. The baseline is `dev` at `7d7ced4`. Browser classes and sprite data
 | ARCH02.3b | COMPLETED | Replace the full sheet and separate palette handling | APPROVED | `ecb4e58` |
 | ARCH02.3 | COMPLETED | Finish entity separation and start without any browser runtime | APPROVED | `e73e91f` |
 | ARCH03.1 | COMPLETED | Shared socket contracts, unchanged packets and server authority | APPROVED | `7145178` |
-| ARCH03.2 | COMPLETED | Network, persistence, gameplay and mismatch recovery | APPROVED | Recorded in the next update |
+| ARCH03.2 | COMPLETED | Network, persistence, gameplay and mismatch recovery | APPROVED | `a0547f7` |
+| Closure.1 | COMPLETED | Move browser state, input and graphics types out of shared code | APPROVED | Recorded in the next update |
 | Closure | PENDING | No exceptions, complete regression checks and cumulative audit | Pending | Pending |
 
 ## Dependency analysis
@@ -35,6 +36,7 @@ The provisional scan in the plan counted local application imports. The first fu
 | ARCH02.3 | 5 | 4 | 0 / 0 |
 | ARCH03.1 | 0 | 0 | 0 / 0 |
 | ARCH03.2 | 0 | 0 | 0 / 0 |
+| Closure.1 | 0 | 0 | 0 / 0 |
 
 ### Entry points at ARCH01
 
@@ -149,6 +151,29 @@ The [request contracts](../../src/ts/common/serverContracts.ts) define method or
 
 - Independent re-review APPROVED. The reviewer exercised the compiled save and join handlers, matched all 34 changed TypeScript files to emitted JavaScript, reran 1,074 tests with 22 pending, both type checks and the graph check. Using real `ag-sockets` with an in-memory transport, the reviewer confirmed bounded retries, one release on failure, normal recovery, cancellation and stale reconnect handling. [Operator instructions](../../README.md#recommended-production-server-update-procedure) and [contributor instructions](../../AGENTS.md) now link to the [session flow](../client-server.md#session-and-version-checks).
 
+### Closure.1
+
+A zero count for forbidden imports still allowed browser declarations in shared modules. The [shared entity](../../src/ts/common/interfaces.ts) now carries gameplay fields. The [client](../../src/ts/client/interfaces.ts) extends it with animation, palette and display state. [Graphics](../../src/ts/graphics/interfaces.ts) owns sprite, batch and WebGL types. The server owns extra options and its [queue, cleanup and map limits](../../src/ts/server/constants.ts). The client owns [display settings and labels](../../src/ts/client/constants.ts). The shared clock still determines daytime and torch rules. [EnvironmentClock](../../src/ts/client/environmentClock.ts) owns light and shadow interpolation.
+
+- Moved animation, expression presets, offsets, matrices, debug chat and country labels to their consumers. [Drag events](../../src/ts/components/shared/directives/agDrag.ts) stay with the directive. The game and tools use the same [keyboard focus check](../../src/ts/client/input/keyboard.ts). Palette parsing now lives in the [sprite template](../../src/ts/tools/sprites-template.ts). No packet, saved field or numeric identifier changed.
+- Added [input](../../src/ts/tests/client/inputEvents.spec.ts) and [palette](../../src/ts/tests/graphics/spriteSheetUtils.spec.ts) checks before the moves. The initial 35 suites passed before and after extraction with 1,673 passing and one pending. The first type check after splitting entities caught a browser lighting fixture that still exposed only shared fields. Updated its return type. Adding time, service and server suites gave 1,997 passing and 22 pending before and after the clock and constants move. Both development and production runs matched.
+- Archived ten obsolete compiler outputs from moved sources, including two test modules. Ran `npm run build-sprites` including `npm run build`, both TypeScript checks, `npm test` (3,187 passing, 25 pending), `npm run lint`, `node --test tools/*.test.cjs` (8 passing), `npm run sw` and `npm run check-architecture`. All passed. The two graphs each contain 443 files with 76 source and 43 emitted cycle paths, unchanged cycle counts. No forbidden imports or reachable browser files remain.
+- Compared against `a0547f7`. SHA-256 matched for all three sprite PNGs, `terrain.bin` and `gameplay.ts`. A local replay compared 163 exported values including the one-second typing indicator and all runtime enums. Sampled every 100 ms from 10 seconds before midnight to 10 seconds after a full game day for each of four seasons. All 116,004 samples matched for hour, day and night predicates, light and shadow colors.
+- Started login, admin, tools and beta game on loopback without browser modules, sprite JavaScript or `pony.bin` in the server copy. BrowserMCP verified Play, keyboard focus, Cyrillic chat, zoom and a mouse resize from 500 to 372 CSS pixels. The second Chrome session saw the typing animation and message, both ponies and the transition through midnight and back to noon. Its 358 × 720 touch profile dragged the chat edge up 90 pixels and back. The admin socket delivered 34 frames. The game and admin sessions showed no new errors. The tools entity editor displayed a 512 × 512 canvas. BrowserMCP timed out trying to capture that element.
+- Ran the [workload command](../client-server.md#run-the-local-baseline) for seven seconds with seed 52. Motion delivered 54 remote moves without correction. Two reconnecting clients completed four admissions. Two parties made 6 and 8 edits with 12 trips, 16 corrections and no island crossover. No failures, unexpected disconnects, duplicate or out-of-order probes occurred.
+
+The independent implementation audit returned APPROVED. It verified the 169 paths, regenerated the emitted code in memory and checked 850 local loads. It found no new cycle or forbidden import. A separate 31-suite run passed in both modes with 666 passing and 22 pending each. The reviewer repeated the comparison of 163 values, five generated assets and all daylight samples. Two existing issues have separate follow-ups.
+
+#### Tools map on first open
+
+With `--tools` and a disposable signed-in account, open `/tools/map`. The page displays **main** but sends an empty map ID. The [route](../../src/ts/server/routes/api-tools.ts) responds with HTTP 400 and the canvas stays blank. Explicitly selecting **main** or **cave** succeeds. Reproduced on both `7d7ced4` and this change. See [F05](../tasks/F05-tools-map.md) for the expected initial selection.
+
+The unseeded cave image differed even across two baseline loads. [Region creation](../../src/ts/common/region.ts) assigns random tile variants. Replayed the same cave response with identical random sequences in both builds, using seeds 52 and 53. All pixels in the 1,792 × 1,344 canvas matched per seed. The 56 × 56 cave and 160 × 160 main minimaps matched without seeding.
+
+#### Disposing an active drag
+
+In a Node event fixture, dispatch `mousedown` on an element, unsubscribe from `handleDrag`, then dispatch `mousemove` and `blur` on the window. The expected callback list after disposal remains at `start`. On both `7d7ced4` and this change it advances through `drag` and `end`. The original directive removes the remaining listeners on release or blur. This issue predates the module moves. [F06](../tasks/F06-drag-disposal.md) covers disposal during a drag and browser reproduction.
+
 ## Documentation and limitations
 
-The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts, terrain data, entity views and request contracts. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The [player changelog](../../CHANGELOG.md) covers the update prompt and retry. The developer entry records acceptance checks, timeout and generation changes. The graphics guide, game design specification, MODLOG catalog link and island references point to the current owners. Production deployment, real accounts and private player data are excluded. The final regression run and cumulative review are pending.
+The plan and index describe the current scope. ARCH01 updated the [contributor guide](../../AGENTS.md). The [developer changelog](../../DEVCHANGELOG.md) records the check, rule extraction, world split, callback contracts, terrain data, entity views and request contracts. The [build instructions](../../README.md#your-first-build) and contributor guide cover regeneration and the manager fixture. The [player changelog](../../CHANGELOG.md) covers the update prompt and retry. The developer entry records acceptance checks, timeout and generation changes. The graphics guide, game design specification, MODLOG catalog link and island references point to the current owners. Production deployment, real accounts and private player data are excluded. The game design specification, graphics notes and affected task links now identify the client types and light curves. The final regression run and cumulative review are pending.

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { AccountSettings, BrowserSettings, InterfaceTheme } from '../../common/interfaces';
+import { AccountSettings } from '../../common/interfaces';
+import { BrowserSettings, InterfaceTheme } from '../../client/interfaces';
 import { StorageService } from './storageService';
 import { Model } from './model';
 

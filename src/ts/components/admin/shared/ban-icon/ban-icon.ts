@@ -1,7 +1,7 @@
 import {
 	Component, Input, EventEmitter, Output, ChangeDetectionStrategy, OnInit, OnDestroy, OnChanges, NgZone
 } from '@angular/core';
-import { TIMEOUTS } from '../../../../common/constants';
+import { TIMEOUTS } from '../../../../client/constants';
 import { BannedMuted } from '../../../../common/adminInterfaces';
 import { IntervalUpdateService } from '../../../services/intervalUpdateService';
 import { faClock, faMicrophoneSlash, faEyeSlash, faBan } from '../../../../client/icons';

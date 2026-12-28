@@ -1,4 +1,5 @@
-import { PaletteSpriteBatch, Season, TileType, WallStyle } from '../common/interfaces';
+import { Season, TileType, WallStyle } from '../common/interfaces';
+import { PaletteSpriteBatch } from '../graphics/interfaces';
 import { FloorFinish, wallMaterials } from '../common/buildMaterials';
 import { lerpColors } from '../common/color';
 import { rect } from '../common/rect';

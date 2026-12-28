@@ -5,13 +5,35 @@ import { house } from '../../common/entities';
 import { createAnEntity } from '../../client/entities';
 import { createPalette as addPalette, fakePaletteManager, setPaletteManager } from '../../client/mixins';
 import { PonyTownGame } from '../../client/game';
-import { EnvironmentClock } from '../../client/environmentClock';
+import { EnvironmentClock, LightData, createLightData, getLightColor, getShadowColor } from '../../client/environmentClock';
 import { visualTileIndices } from '../../client/tileUtils';
 import { updateTileIndices } from '../../common/terrain';
 import { autoEnvironment, MapType, Season, TileType } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
-import { createLightData, DAY_LENGTH, getLightColor, getShadowColor, HOUR_LENGTH } from '../../common/timeUtils';
+import { DAY_LENGTH, HOUR_LENGTH } from '../../common/timeUtils';
 import { createWorldMap, setRegion, setTileAtRegion } from '../../client/worldMap';
+import { WHITE } from '../../common/colors';
+
+const LIGHT_DAY = WHITE;
+const LIGHT_NIGHT = 0x2b3374ff;
+
+describe('daylight', () => {
+	let lightData: LightData;
+
+	beforeEach(() => {
+		lightData = createLightData(Season.Spring);
+	});
+
+	describe('getLightColor()', () => {
+		it('returns day light in day time', () => {
+			expect(getLightColor(lightData, 12 * HOUR_LENGTH)).equal(LIGHT_DAY);
+		});
+
+		it('returns night light in night time', () => {
+			expect(getLightColor(lightData, 0)).equal(LIGHT_NIGHT);
+		});
+	});
+});
 
 const seasons = [Season.Spring, Season.Summer, Season.Autumn, Season.Winter];
 

@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnChanges, Directive, Optional } from '@angular/core';
 import { clamp } from 'lodash';
-import { SpriteSet, ColorExtraSets, ColorExtraSet } from '../../../common/interfaces';
+import { SpriteSet } from '../../../common/interfaces';
+import { ColorExtraSets, ColorExtraSet } from '../../../graphics/interfaces';
 import { getColorCount } from '../../../client/ponyUtils';
 
 const FILLS = ['Orange', 'DodgerBlue', 'LimeGreen', 'Orchid', 'crimson', 'Aquamarine'];

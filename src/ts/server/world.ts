@@ -6,10 +6,8 @@ import {
 import { counterNow, timingStart, timingEnd, timingUpdate } from './timing';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
 import { HOUR_LENGTH, DAY_LENGTH } from '../common/timeUtils';
-import {
-	MAP_DISCARD_TIMEOUT, JOINS_PER_UPDATE, REMOVE_INTERVAL, REMOVE_TIMEOUT,
-	MAP_SWITCHES_PER_UPDATE, MINUTE, SERVER_FPS, HOUR
-} from '../common/constants';
+import { MINUTE, SERVER_FPS, HOUR } from '../common/constants';
+import { MAP_DISCARD_TIMEOUT, JOINS_PER_UPDATE, REMOVE_INTERVAL, REMOVE_TIMEOUT, MAP_SWITCHES_PER_UPDATE } from './constants';
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';

@@ -1,5 +1,5 @@
 import { sort } from 'timsort';
-import { Entity, EntityState, Point, EntityFlags, Pony, EntityPlayerState } from './interfaces';
+import { Entity, EntityState, Point, EntityFlags, EntityPlayerState } from './interfaces';
 import { hasFlag, distance, setFlag } from './utils';
 import { toScreenX, toScreenY } from './positionUtils';
 import { rect } from './rect';
@@ -47,7 +47,7 @@ export function entityInRange(entity: Entity, player: Entity) {
 	return (!entity.interactRange || distance(player, entity) < entity.interactRange);
 }
 
-export function getInteractBounds(pony: Pony) {
+export function getInteractBounds(pony: Entity) {
 	const boundsWidth = 1;
 	const boundsHeight = 1;
 	const boundsOffset = 0.5 + (isPonySitting(pony) ? -0.3 : (isPonyLying(pony) ? -0.2 : 0));
@@ -63,7 +63,7 @@ export const SIT_ON_BOUNDS_WIDTH = 1.2;
 export const SIT_ON_BOUNDS_HEIGHT = 0.5;
 export const SIT_ON_BOUNDS_OFFSET = 0.4;
 
-export function getSitOnBounds(pony: Pony) {
+export function getSitOnBounds(pony: Entity) {
 	const width = SIT_ON_BOUNDS_WIDTH;
 	const height = SIT_ON_BOUNDS_HEIGHT;
 	const offset = isFacingRight(pony) ? -SIT_ON_BOUNDS_OFFSET : (SIT_ON_BOUNDS_OFFSET - SIT_ON_BOUNDS_WIDTH);

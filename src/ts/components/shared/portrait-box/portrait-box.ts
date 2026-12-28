@@ -1,7 +1,7 @@
 import {
 	Component, Input, AfterViewInit, OnChanges, ElementRef, ChangeDetectionStrategy, ViewChild, NgZone
 } from '@angular/core';
-import { PalettePonyInfo } from '../../../common/interfaces';
+import { PalettePonyInfo } from '../../../client/interfaces';
 import { ContextSpriteBatch } from '../../../graphics/contextSpriteBatch';
 import { createCanvas, disableImageSmoothing, getPixelRatio, resizeCanvasWithRatio } from '../../../client/canvasUtils';
 import { defaultDrawPonyOptions, defaultPonyState } from '../../../client/ponyHelpers';

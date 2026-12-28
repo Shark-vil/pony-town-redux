@@ -6,7 +6,7 @@
 
 There is no two-player item offer in the action list. The hold helpers update one entity at a time.
 
-[interfaces.ts#L856](../../src/ts/common/interfaces.ts#L856) · [playerUtils.ts#L589](../../src/ts/server/playerUtils.ts#L589) · [pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55)
+[PlayerAction](../../src/ts/common/interfaces.ts) · [playerUtils.ts#L589](../../src/ts/server/playerUtils.ts#L589) · [pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55)
 
 ## Acceptance checks
 

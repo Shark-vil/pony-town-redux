@@ -1,4 +1,5 @@
-import { DrawOptions, Engine, Season, DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from '../common/interfaces';
+import { Season } from '../common/interfaces';
+import { DrawOptions, Engine, DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from './interfaces';
 import { WHITE, SHADOW_COLOR, blushColor } from '../common/colors';
 import { stand } from './ponyAnimations';
 

@@ -1,5 +1,5 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { PalettePonyInfo } from '../../../common/interfaces';
+import { PalettePonyInfo } from '../../../client/interfaces';
 
 @Component({
 	selector: 'delete-modal',

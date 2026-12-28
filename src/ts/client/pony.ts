@@ -2,12 +2,13 @@ import { PONY_WIDTH, PONY_HEIGHT, BLINK_FRAMES } from './ponyUtils';
 import { canFly } from '../common/characterRules';
 import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from './ponyAnimations';
 import {
-	PaletteSpriteBatch, Pony, BodyAnimation, EntityState, SpriteBatch, ExpressionExtra, HeadAnimation, Palette,
-	PaletteManager, DrawOptions, Rect, EntityFlags, IMap, Entity, DoAction, Muzzle, Expression, getEyeOpenness,
-	Iris, EntityPlayerState,
+	EntityState, ExpressionExtra, Rect, EntityFlags, IMap, Muzzle, Expression, getEyeOpenness, Iris, EntityPlayerState
 } from '../common/interfaces';
+import { Pony, BodyAnimation, HeadAnimation, DrawOptions, Entity, DoAction } from './interfaces';
+import { PaletteSpriteBatch, SpriteBatch, Palette, PaletteManager } from '../graphics/interfaces';
 import { hasFlag, setFlag } from '../common/utils';
-import { blinkFps, PONY_TYPE } from '../common/constants';
+import { PONY_TYPE } from '../common/constants';
+import { blinkFps } from './constants';
 import { releasePalette } from '../graphics/paletteManager';
 import { releasePalettes, decodePonyInfo } from './ponyPalette';
 import { boopSplashRight, boopSplashLeft } from '../common/entities';
@@ -25,7 +26,7 @@ import { isIdle, isIdleAnimation, addOrRemoveFromEntityList } from './entityUtil
 import {
 	getAnimation, getAnimationFrame, setAnimatorState, updateAnimator, createAnimator, AnimatorState,
 	resetAnimatorState
-} from '../common/animator';
+} from './animator';
 import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
 	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,

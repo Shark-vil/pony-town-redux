@@ -14,7 +14,8 @@ import {
 	UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType
 } from '../common/interfaces';
 import { encodeExpression, EMPTY_EXPRESSION, decodeExpression } from '../common/encoders/expressionEncoder';
-import { EXPRESSION_TIMEOUT, DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { EXPRESSION_TIMEOUT } from './constants';
 import { World } from './world';
 import { centerCameraOn, createCamera } from '../common/camera';
 import { findEntitiesInBounds } from './serverMap';

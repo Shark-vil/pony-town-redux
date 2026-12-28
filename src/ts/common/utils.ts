@@ -116,12 +116,6 @@ export function createValidBirthDate(day: number, month: number, year: number) {
 	}
 }
 
-// color
-
-export function parseSpriteColor(str: string): number {
-	return str === '0' ? 0 : (str.length === 6 ? (((parseInt(str, 16) << 8) | 0xff) >>> 0) : (parseInt(str, 16) >>> 0));
-}
-
 // numbers
 
 export function clamp(value: number, min: number, max: number): number {
@@ -528,28 +522,4 @@ export function parseHoliday(value?: string): Holiday | undefined {
 		case 'easter': return Holiday.Easter;
 		default: return undefined;
 	}
-}
-
-// events
-
-export type AnyEvent = MouseEvent | PointerEvent | TouchEvent;
-
-export function isTouch(e: AnyEvent): e is TouchEvent {
-	return /^touch/i.test(e.type);
-}
-
-export function getButton(e: AnyEvent): number {
-	return ('button' in e) ? (e.button || 0) : 0;
-}
-
-export function getX(e: AnyEvent): number {
-	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageX : (e as any).pageX;
-}
-
-export function getY(e: AnyEvent): number {
-	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageY : (e as any).pageY;
-}
-
-export function isKeyEventInvalid(e: KeyboardEvent) {
-	return e.target && /^(input|textarea|select)$/i.test((<any>e.target).tagName);
 }

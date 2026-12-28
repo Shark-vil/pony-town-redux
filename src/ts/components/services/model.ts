@@ -5,9 +5,12 @@ import { merge } from 'lodash';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { HASH } from '../../generated/hash';
 import {
-	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinTarget, JoinRequest, JoinResponse,
-	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, PalettePonyInfo, HiddenPlayer
-} from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo } from '../../common/ponyInfo';
+	AccountData, UpdateAccountData, AccountSettings, GameStatus, PonyObject, JoinTarget, JoinRequest, JoinResponse,
+	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, HiddenPlayer
+} from '../../common/interfaces';
+import { SocialSiteInfo, PalettePonyInfo } from '../../client/interfaces';
+import { ChangelogResponse } from '../../common/changelogUtils';
+import { createDefaultPony, syncLockedPonyInfo } from '../../common/ponyInfo';
 import { mockPaletteManager } from '../../graphics/paletteManager';
 import { removeById, delay, computeFriendsCRC } from '../../common/utils';
 import { observableToPromise } from './httpUtils';
@@ -23,7 +26,8 @@ import { randomString } from '../../common/stringUtils';
 import { StorageService } from './storageService';
 import { decompressPonyString, compressPonyString } from '../../common/compressPony';
 import { decodePonyInfo } from '../../client/ponyPalette';
-import { SECOND, PLAYER_DESC_MAX_LENGTH, NEW_ACCOUNT_PONY_NAME } from '../../common/constants';
+import { SECOND, PLAYER_DESC_MAX_LENGTH } from '../../common/constants';
+import { NEW_ACCOUNT_PONY_NAME } from '../../client/constants';
 import { canUseTag } from '../../common/characterRules';
 
 export interface Friend extends FriendData {

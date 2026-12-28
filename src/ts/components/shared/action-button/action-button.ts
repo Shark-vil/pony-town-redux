@@ -1,5 +1,5 @@
 import { Component, Input, ViewChild, ElementRef, ChangeDetectionStrategy, Output, EventEmitter } from '@angular/core';
-import { ButtonAction } from '../../../common/interfaces';
+import { ButtonAction } from '../../../client/interfaces';
 import { PonyTownGame, actionButtons } from '../../../client/game';
 import { drawAction } from '../../../client/buttonActions';
 import { removeItem } from '../../../common/utils';

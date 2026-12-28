@@ -3,14 +3,14 @@ import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { saveAs } from 'file-saver';
 import { flatMap, compact } from 'lodash';
+import { PonyInfo, PonyObject, Iris } from '../../../common/interfaces';
 import {
-	BodyAnimation as IBodyAnimation,
-	BodyAnimationFrame as IBodyAnimationFrame,
-	HeadAnimation as IHeadAnimation,
-	HeadAnimationFrame as IHeadAnimationFrame,
-	ColorExtraSet, PonyInfo, PonyObject, BodyShadow, PonyEye, Iris
-} from '../../../common/interfaces';
-import { removeItem, repeat, isKeyEventInvalid, cloneDeep, array } from '../../../common/utils';
+	BodyAnimation as IBodyAnimation, BodyAnimationFrame as IBodyAnimationFrame, HeadAnimation as IHeadAnimation,
+	HeadAnimationFrame as IHeadAnimationFrame, BodyShadow
+} from '../../../client/interfaces';
+import { ColorExtraSet, PonyEye } from '../../../graphics/interfaces';
+import { removeItem, repeat, cloneDeep, array } from '../../../common/utils';
+import { isKeyEventInvalid } from '../../../client/input/keyboard';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
 import { toPalette } from '../../../client/ponyPalette';
 import { Key } from '../../../client/input/input';

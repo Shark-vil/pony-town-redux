@@ -8,9 +8,10 @@ import { hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenW
 import { createAnEntity } from '../../../client/entities';
 import { releaseEntity } from '../../../client/pony';
 import {
-	PartyPermission, Action, ChatType, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap, Season, autoEnvironment,
+	PartyPermission, Action, ChatType, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, Season, autoEnvironment,
 	mapSeasons, mapTimes, mapSlotCounts, TileType
 } from '../../../common/interfaces';
+import { WorldMap } from '../../../client/interfaces';
 import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch, isTallWall } from '../../../common/buildMaterials';
 import { drawFloor, drawWall } from '../../../client/buildPatterns';

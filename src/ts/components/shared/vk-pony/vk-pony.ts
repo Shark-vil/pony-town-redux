@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy, ViewChild, Input } from '@angular/core';
 import { defaultExpression } from '../../../client/ponyUtils';
 import { defaultPonyState } from '../../../client/ponyHelpers';
-import { Expression, Muzzle, HeadAnimation, BodyAnimation, Eye, Iris, ExpressionExtra } from '../../../common/interfaces';
+import { Expression, Muzzle, Eye, Iris, ExpressionExtra } from '../../../common/interfaces';
+import { HeadAnimation, BodyAnimation } from '../../../client/interfaces';
 import { excite_meno, happy_tongue_meno, stand, boop, happy_tongue_meno_2 } from '../../../client/ponyAnimations';
 import { FrameService, FrameLoop } from '../../services/frameService';
 import { CharacterPreview } from '../character-preview/character-preview';

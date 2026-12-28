@@ -1,7 +1,8 @@
 import {
-	Entity, Point, TileType, Rect, MapInfo, Camera, Region, MapState, defaultMapState, Pony,
-	MapType, EntityFlags, WorldMap, Weather, EntityState, canWalk, MapFlags,
+	Point, TileType, Rect, MapInfo, Camera, Region, MapState, defaultMapState, MapType, EntityFlags, Weather,
+	EntityState, canWalk, MapFlags
 } from '../common/interfaces';
+import { Entity, Pony, WorldMap } from './interfaces';
 import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, removeItemFast, loopingFrame } from '../common/utils';
 import { isBoundsVisible } from '../common/camera';
 import {

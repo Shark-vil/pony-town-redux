@@ -1,5 +1,5 @@
-import { Eye, Muzzle, Iris, ExpressionExtra } from './interfaces';
-import { THREE_LETTER_WORDS, TWO_LETTER_WORDS } from './expressionUtils';
+import { Eye, Muzzle, Iris, ExpressionExtra } from '../common/interfaces';
+import { THREE_LETTER_WORDS, TWO_LETTER_WORDS } from '../common/expressionUtils';
 
 type Result = undefined
 	| [Eye, Eye, Muzzle]

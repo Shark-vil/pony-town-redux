@@ -1,16 +1,17 @@
 import { compact } from 'lodash';
+import { Expression, Eye, Muzzle, Iris, ExpressionExtra, ChatType, Action, isPartyChat } from '../common/interfaces';
 import {
-	Expression, ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction, ColorShadow, Eye, Muzzle,
-	Iris, ButtonActionSlot, ExpressionExtra, ButtonAction, ChatType, BodyAnimation, Action, isPartyChat, EntityButtonAction,
-	HeadAnimationProperties
-} from '../common/interfaces';
+	ExpressionButtonAction, CommandButtonAction, ActionButtonAction, ItemButtonAction, ButtonActionSlot, ButtonAction,
+	BodyAnimation, EntityButtonAction, HeadAnimationProperties
+} from './interfaces';
+import { ColorShadow } from '../graphics/interfaces';
 import { defaultDrawOptions, defaultPonyState, defaultDrawPonyOptions } from './ponyHelpers';
 import * as sprites from '../generated/sprites';
 import { createExpression } from './clientUtils';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
 import { PonyTownGame } from './game';
 import { boopAction, dance1Action, upAction, downAction, turnHeadAction, interact } from './playerActions';
-import { ACTIONS_LIMIT, COMMAND_ACTION_TIME_DELAY } from '../common/constants';
+import { ACTIONS_LIMIT, COMMAND_ACTION_TIME_DELAY } from './constants';
 import { cloneDeep, hasFlag } from '../common/utils';
 import { boop, defaultHeadFrame, stand, sneeze, yawn, lie, sit, fly, laugh, kiss, excite, dance1 } from './ponyAnimations';
 import { createDefaultPony, syncLockedPonyInfo } from '../common/ponyInfo';

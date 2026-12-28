@@ -1,7 +1,8 @@
 import { compact } from 'lodash';
 import { saveAs } from 'file-saver';
 import { Psd, writePsd, Layer } from 'ag-psd';
-import { SpriteSet, PonyInfoNumber, PaletteSpriteSet, NoDraw } from '../../common/interfaces';
+import { SpriteSet, PonyInfoNumber } from '../../common/interfaces';
+import { PaletteSpriteSet, NoDraw } from '../../client/interfaces';
 import { times, cloneDeep, setFlag, includes, toInt } from '../../common/utils';
 import { createDefaultPony, syncLockedPonyInfoNumber } from '../../common/ponyInfo';
 import { toPaletteNumber } from '../../client/ponyPalette';

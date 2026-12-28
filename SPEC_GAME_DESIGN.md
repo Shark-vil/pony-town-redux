@@ -46,7 +46,7 @@ Use a few related values per material. The local daytime scene uses soft greens,
 | Snow or bright terrain | Separate pale characters and objects with edge contrast, cool shadows and variation in ground values. Check white interaction indicators against the brightest patch. |
 | Interior or cave | Let local lights explain their source and nearby surfaces. Check warm and cool areas together, especially at doors and around overlapping lights. |
 
-Use the existing [time and season colors](src/ts/common/timeUtils.ts), [client lighting](src/ts/client/game.ts) and [drawing order](src/ts/client/draw.ts). Check a light with its source active and inactive when supported. Avoid stacked halos that wash out the character or hide the floor.
+Use the existing [game clock](src/ts/common/timeUtils.ts), [season colors](src/ts/client/environmentClock.ts), [client lighting](src/ts/client/game.ts) and [drawing order](src/ts/client/draw.ts). Check a light with its source active and inactive when supported. Avoid stacked halos that wash out the character or hide the floor.
 
 Anchor each object where it meets the ground. Match its collider to the solid footprint and its interaction bounds to the reachable target. A canopy may overlap a path while the trunk blocks movement. Verify front, back and side approaches using the existing [entity definitions](src/ts/common/entities.ts), [colliders](src/ts/common/colliders.ts) and [client views](src/ts/client/entityViews.ts).
 

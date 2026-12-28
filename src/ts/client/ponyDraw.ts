@@ -1,13 +1,14 @@
+import { Eye, Iris, ExpressionExtra, Muzzle, getEyeOpenness, Expression, getMuzzleOpenness } from '../common/interfaces';
 import {
-	PonyEye, PonyState, PalettePonyInfo, PaletteSpriteSet, Palette, HeadAnimationFrame, Eye, Iris, ColorExtraSets,
-	ExpressionExtra, BodyAnimationFrame, DrawPonyOptions, Muzzle, BodyShadow, DrawOptions, NoDraw, PaletteSpriteBatch,
-	PonyStateFlags, PaletteManager, Matrix2D, HeadAnimationProperties, getEyeOpenness, Expression, getMuzzleOpenness
-} from '../common/interfaces';
+	PonyState, PalettePonyInfo, PaletteSpriteSet, HeadAnimationFrame, BodyAnimationFrame, DrawPonyOptions, BodyShadow,
+	DrawOptions, NoDraw, PonyStateFlags, HeadAnimationProperties
+} from './interfaces';
+import { PonyEye, Palette, ColorExtraSets, PaletteSpriteBatch, PaletteManager, Matrix2D } from '../graphics/interfaces';
 import { defaultDrawOptions } from './ponyHelpers';
 import { WHITE, SHINES_COLOR, FAR_COLOR, TRANSPARENT, fillToOutlineColor, darkenForOutline } from '../common/colors';
 import { toInt, hasFlag, repeat, flatten, point } from '../common/utils';
 import * as sprites from '../generated/sprites';
-import * as offsets from '../common/offsets';
+import * as offsets from './offsets';
 import { defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from './ponyAnimations';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import {
@@ -16,8 +17,8 @@ import {
 	flipFaceAccessoryPattern, backLegSleeves, NO_MANE_HEAD_ACCESSORIES, backHoovesInFront, frontHoovesInFront
 } from './ponyUtils';
 import { SLEEVED_ACCESSORIES } from '../common/characterRules';
-import { HEAD_ACCESSORY_OFFSETS, EAR_ACCESSORY_OFFSETS, EXTRA_ACCESSORY_OFFSETS } from '../common/offsets';
-import { createMat2D, identityMat2D, translateMat2D, copyMat2D, rotateMat2D, scaleMat2D } from '../common/mat2d';
+import { HEAD_ACCESSORY_OFFSETS, EAR_ACCESSORY_OFFSETS, EXTRA_ACCESSORY_OFFSETS } from './offsets';
+import { createMat2D, identityMat2D, translateMat2D, copyMat2D, rotateMat2D, scaleMat2D } from '../graphics/mat2d';
 
 type Batch = PaletteSpriteBatch;
 type Info = Readonly<PalettePonyInfo>;

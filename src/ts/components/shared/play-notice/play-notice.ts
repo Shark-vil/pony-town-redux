@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { discordLink } from '../../../client/data';
-import { GENERAL_RULES } from '../../../common/constants';
+import { GENERAL_RULES } from '../../../client/constants';
 
 @Component({
 	selector: 'play-notice',

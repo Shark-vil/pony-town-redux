@@ -1,6 +1,7 @@
 import { Component, Output, EventEmitter } from '@angular/core';
 import { Model } from '../../services/model';
-import { Action, ColorExtra, Palette } from '../../../common/interfaces';
+import { Action } from '../../../common/interfaces';
+import { ColorExtra, Palette } from '../../../graphics/interfaces';
 import { toyAccessories } from '../../../client/ponyUtils';
 import { toPalette } from '../../../client/ponyPalette';
 import { getToySprite } from '../../../client/ponyDraw';

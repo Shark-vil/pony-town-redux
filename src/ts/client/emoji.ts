@@ -1,5 +1,5 @@
 import { escape } from 'lodash';
-import { Sprite } from '../common/interfaces';
+import { Sprite } from '../graphics/interfaces';
 import { canvasToSource } from './canvasUtils';
 import { drawCanvas } from '../graphics/contextSpriteBatch';
 import { WHITE } from '../common/colors';

@@ -1,4 +1,6 @@
-import { Entity, EntityOptions, EntityWorldState, PaletteManager, defaultWorldState } from '../common/interfaces';
+import { EntityOptions, EntityWorldState, defaultWorldState } from '../common/interfaces';
+import { Entity } from './interfaces';
+import { PaletteManager } from '../graphics/interfaces';
 import { createEntity, getEntityKeys, getEntityTypeName } from '../common/entities';
 import { entityViews } from './entityViews';
 import { setPaletteManager } from './mixins';

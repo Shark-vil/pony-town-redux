@@ -2,9 +2,10 @@ import { NgZone } from '@angular/core';
 import { SocketClient } from 'ag-sockets/dist/browser';
 import { GameClient } from '../common/clientContracts';
 import {
-	PartyDetails, MapInfo, WorldState, PartyMember, PartyFlags, Action, NotificationFlags, Pony, LeaveReason,
-	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap, BuildSound
+	PartyDetails, MapInfo, WorldState, PartyFlags, Action, NotificationFlags, LeaveReason, SayData, MapState,
+	defaultMapState, InfoFlags, PonyData, FriendStatusData, BuildSound
 } from '../common/interfaces';
+import { PartyMember, Pony, Apply, WorldMap } from './interfaces';
 import { hasFlag, findById } from '../common/utils';
 import { isPony } from './pony';
 import { setTileAtRegion, findEntityById, createWorldMap, removeRegions, updateMapState } from './worldMap';

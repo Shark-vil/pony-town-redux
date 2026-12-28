@@ -7,7 +7,7 @@ import { servers } from '../internal';
 import { version } from '../config';
 import { isServerOffline } from '../serverUtils';
 import { StatsTracker } from '../stats';
-import { MIN_ADULT_AGE } from '../../common/constants';
+import { MIN_ADULT_AGE } from '../constants';
 import { getServerChangelog } from '../api/changelog';
 
 function isServerSafe(server: InternalGameServerState) {

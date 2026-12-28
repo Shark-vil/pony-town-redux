@@ -1,6 +1,6 @@
-import {
-	Entity, DrawOptions, Camera, PaletteSpriteBatch, SpriteBatch, TileSets, Engine, Pony, WorldMap, EntityState
-} from '../common/interfaces';
+import { Camera, EntityState } from '../common/interfaces';
+import { Entity, DrawOptions, Engine, Pony, WorldMap } from './interfaces';
+import { PaletteSpriteBatch, SpriteBatch, TileSets } from '../graphics/interfaces';
 import { Lighting } from './lighting';
 import { isBoundsVisible } from '../common/camera';
 import { drawBounds, drawPixelText, drawBoundsOutline, drawOutlineRect, drawWorldBounds } from '../graphics/graphicsUtils';

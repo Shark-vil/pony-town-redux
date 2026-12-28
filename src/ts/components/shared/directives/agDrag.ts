@@ -1,6 +1,19 @@
 import { Directive, OnInit, Input, Output, EventEmitter, ElementRef, OnDestroy } from '@angular/core';
 import { noop } from 'lodash';
-import { getButton, getX, getY, AnyEvent } from '../../../common/utils';
+
+type AnyEvent = MouseEvent | PointerEvent | TouchEvent;
+
+function getButton(e: AnyEvent): number {
+	return ('button' in e) ? (e.button || 0) : 0;
+}
+
+function getX(e: AnyEvent): number {
+	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageX : (e as any).pageX;
+}
+
+function getY(e: AnyEvent): number {
+	return ('touches' in e && e.touches.length > 0) ? e.touches[0].pageY : (e as any).pageY;
+}
 
 export interface AgDragEvent {
 	event: AnyEvent;

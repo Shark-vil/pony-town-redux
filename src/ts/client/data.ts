@@ -1,7 +1,7 @@
 import { toByteArray } from 'base64-js';
 import { decodeSocketOptions } from '../common/binaryUtils';
 import { OAuthProvider } from '../common/interfaces';
-import { normalizeVersion } from '../common/version';
+import { normalizeVersion } from './version';
 
 /* istanbul ignore next */
 function attr(name: string): string | undefined {

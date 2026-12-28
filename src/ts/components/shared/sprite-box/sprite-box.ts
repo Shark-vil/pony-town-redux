@@ -1,7 +1,8 @@
 import {
 	Component, Input, AfterViewInit, ViewChild, ElementRef, NgZone, DoCheck, IterableDiffers, IterableDiffer, OnChanges
 } from '@angular/core';
-import { Rect, Sprite, ColorExtra, Palette } from '../../../common/interfaces';
+import { Rect } from '../../../common/interfaces';
+import { Sprite, ColorExtra, Palette } from '../../../graphics/interfaces';
 import { parseColor, colorToCSS } from '../../../common/color';
 import { toColorList, getColorsFromSet } from '../../../client/ponyPalette';
 import { mockPaletteManager } from '../../../graphics/paletteManager';

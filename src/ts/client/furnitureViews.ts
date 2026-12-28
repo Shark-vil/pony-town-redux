@@ -1,4 +1,4 @@
-import { PaletteSpriteBatch } from '../common/interfaces';
+import { PaletteSpriteBatch } from '../graphics/interfaces';
 import { lerpColors } from '../common/color';
 
 const outline = 0x532d40ff;

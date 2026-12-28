@@ -1,10 +1,10 @@
-import { PaletteSpriteBatch, Sprite, Palette, SpriteBatch, Matrix2D, Batch } from '../common/interfaces';
+import { PaletteSpriteBatch, Sprite, Palette, SpriteBatch, Matrix2D, Batch } from './interfaces';
 import { SpriteSheet } from './spriteSheetUtils';
 import { createCanvas } from '../client/canvasUtils';
 import { colorToRGBA, getR, getG, getB, getAlpha } from '../common/color';
 import { BaseStateBatch } from './baseStateBatch';
 import { commonPalettes } from './graphicsUtils';
-import { isTranslation } from '../common/mat2d';
+import { isTranslation } from './mat2d';
 import { TRANSPARENT } from '../common/colors';
 
 export function drawBatch(

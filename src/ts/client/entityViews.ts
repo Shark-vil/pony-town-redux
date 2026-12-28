@@ -1,5 +1,6 @@
 import * as sprites from '../generated/sprites';
-import { PaletteRenderable, ColorShadow, Rect, ColorExtra, MixinEntity } from '../common/interfaces';
+import { Rect } from '../common/interfaces';
+import { PaletteRenderable, ColorShadow, ColorExtra } from '../graphics/interfaces';
 import { WATER_FPS, WATER_HEIGHT } from '../common/constants';
 import { CLOUD_SHADOW_COLOR, WHITE } from '../common/colors';
 import {
@@ -21,12 +22,12 @@ function view(name: string, ...parts: EntityView[]) {
 	entityViews.set(name, parts);
 }
 
-function mixCover(x: number, y: number, w: number, h: number): MixinEntity {
+function mixCover(x: number, y: number, w: number, h: number): EntityView {
 	const bounds = rect(x, y, w, h);
 	return base => base.coverBounds = bounds;
 }
 
-function caster(height: number): MixinEntity {
+function caster(height: number): EntityView {
 	return base => base.casterHeight = height;
 }
 
@@ -145,7 +146,7 @@ doodad('shovel', sprites.shovel, 16, 6, 0, mixPickable(29, 42));
 
 // Tools
 
-const mirrorTool: MixinEntity = (base, input) => {
+const mirrorTool: EntityView = (base, input) => {
 	if (!input || input.buildDirection !== 1) return;
 	const draw = base.draw;
 	if (draw) base.draw = function (batch, options) {
@@ -1122,7 +1123,7 @@ interface TreeVariant {
 
 function tree(name: string, x: number, y: number, offset: number, cover: Rect, variants: TreeVariant[]) {
 	const crownCover = mixCover(cover.x, cover.y - offset, cover.w, cover.h);
-	const trunkCover: MixinEntity = base => {
+	const trunkCover: EntityView = base => {
 		base.coverBounds = cover;
 		base.trunk = true;
 		base.casterHeight = y;

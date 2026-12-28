@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { PonyTownGame } from '../../client/game';
-import { MAX_SCALE, MIN_SCALE } from '../../common/constants';
+import { MAX_SCALE, MIN_SCALE } from '../../client/constants';
 
 describe('World zoom', () => {
 	it('steps once, persists changes and stops at both limits without wrapping', () => {

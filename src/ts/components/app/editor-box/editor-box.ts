@@ -6,7 +6,8 @@ import { StorageService } from '../../services/storageService';
 import { Model, getEntityNameFromType, getEntityNames } from '../../services/model';
 import { getAlpha, withAlpha, colorToHexRGB, parseColor } from '../../../common/color';
 import { BLACK } from '../../../common/colors';
-import { Entity, Engine, EngineInfo, DebugFlags, tileTypeNames } from '../../../common/interfaces';
+import { tileTypeNames } from '../../../common/interfaces';
+import { Entity, Engine, EngineInfo, DebugFlags } from '../../../client/interfaces';
 
 @Component({
 	selector: 'editor-box',

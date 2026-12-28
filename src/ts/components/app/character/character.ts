@@ -2,10 +2,9 @@ import { Component, DoCheck, OnInit, OnDestroy, ViewChild, TemplateRef, HostList
 
 import { clamp } from 'lodash';
 import { PLAYER_NAME_MAX_LENGTH, PLAYER_DESC_MAX_LENGTH } from '../../../common/constants';
-import {
-	PonyInfo, PonyObject, PonyState, SocialSiteInfo, ColorExtraSet, ColorExtra, CharacterTag, PonyEye, Eye, Muzzle,
-	Iris, ExpressionExtra
-} from '../../../common/interfaces';
+import { PonyInfo, PonyObject, Eye, Muzzle, Iris, ExpressionExtra } from '../../../common/interfaces';
+import { PonyState, SocialSiteInfo, CharacterTag } from '../../../client/interfaces';
+import { ColorExtraSet, ColorExtra, PonyEye } from '../../../graphics/interfaces';
 import { findById, toInt, cloneDeep, delay } from '../../../common/utils';
 import {
 	frontHooves, mergedBackManes, mergedManes, mergedFacialHair, mergedEarAccessories, mergedChestAccessories,

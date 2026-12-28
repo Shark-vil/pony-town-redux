@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
 import { playerStatuses } from '../../../client/status';
-import { playerStatus, PartyPermission, PlayerAction, Pony, EntityPlayerState, Entity } from '../../../common/interfaces';
+import { playerStatus, PartyPermission, PlayerAction, EntityPlayerState } from '../../../common/interfaces';
+import { Pony, Entity } from '../../../client/interfaces';
 import { getPaletteInfo } from '../../../client/pony';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';

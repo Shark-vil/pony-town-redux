@@ -1,4 +1,6 @@
-import { Camera, Entity, Pony, MapType, Surface, DrawOptions, PaletteSpriteBatch, SpriteBatch, WorldMap } from '../common/interfaces';
+import { Camera, MapType } from '../common/interfaces';
+import { Entity, Pony, DrawOptions, WorldMap } from './interfaces';
+import { Surface, PaletteSpriteBatch, SpriteBatch } from '../graphics/interfaces';
 import { lightMask } from './lightMask';
 import { drawPonyEntity } from './pony';
 import { getHour } from '../common/timeUtils';

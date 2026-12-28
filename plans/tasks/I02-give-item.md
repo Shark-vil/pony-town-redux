@@ -6,7 +6,7 @@
 
 The player menu offers social actions. Existing item interactions give objects from the environment, with no player-to-player handoff.
 
-[pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55) · [interfaces.ts#L856](../../src/ts/common/interfaces.ts#L856) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351)
+[pony-box.pug#L55](../../src/ts/components/shared/pony-box/pony-box.pug#L55) · [PlayerAction](../../src/ts/common/interfaces.ts) · [playerUtils.ts#L351](../../src/ts/server/playerUtils.ts#L351)
 
 ## Acceptance checks
 

@@ -1,4 +1,4 @@
-import { MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
+import { MAP_LOAD_SAVE_TIMEOUT } from './constants';
 import { hasPartyPermission } from './services/party';
 import { PartyPermission, MapSlotRequest, MapSlotResult, mapSlotCounts } from '../common/interfaces';
 import { Account, findAccount, MapSlots } from './db';

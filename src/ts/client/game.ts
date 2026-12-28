@@ -5,11 +5,15 @@ import { hasRole } from '../common/accountUtils';
 import { Subject, BehaviorSubject } from 'rxjs';
 import { debounce, once } from 'lodash';
 import {
-	EntityState, Pony, Notification, TileType, Action, Season, WorldState, Holiday, TileSets, ChatMessage,
-	PartyInfo, Entity, DrawOptions, Engine, PonyStateFlags, DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType,
-	AccountSettings, Matrix4, FakeEntity, SelectFlags, WorldMap, Point, MapType, MapFlags, EntityFlags, houseTiles,
-	MAX_FLOOR_AREA, isValidTile, GraphicsQuality, Iris, Eye, Muzzle, ExpressionExtra, Expression
+	EntityState, TileType, Action, Season, WorldState, Holiday, ChatType, WorldStateFlags, MessageType, AccountSettings,
+	SelectFlags, Point, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, Iris, Eye, Muzzle,
+	ExpressionExtra, Expression
 } from '../common/interfaces';
+import {
+	Pony, Notification, ChatMessage, PartyInfo, Entity, DrawOptions, Engine, PonyStateFlags, DoAction, DebugFlags,
+	FakeEntity, WorldMap, GraphicsQuality
+} from './interfaces';
+import { TileSets, Matrix4 } from '../graphics/interfaces';
 import { GameServer } from '../common/serverContracts';
 import { defaultDrawOptions } from './ponyHelpers';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
@@ -17,10 +21,10 @@ import {
 	clamp, lengthOfXY, setFlag, hasFlag, boundsIntersect, point, toInt, lerpColor, distanceXY
 } from '../common/utils';
 import {
-	OFFLINE_PONY, MAX_SCALE, SUPPORTER_PONY, DISCORD_PONY, MIN_SCALE, CAMERA_WIDTH_MIN, CAMERA_WIDTH_MAX,
-	CAMERA_HEIGHT_MIN, CAMERA_HEIGHT_MAX, SECOND, TILE_CHANGE_RANGE, MINUTE, PONY_TYPE,
-	REGION_SIZE, tileWidth, tileHeight, WATER_FPS
+	OFFLINE_PONY, CAMERA_WIDTH_MIN, CAMERA_WIDTH_MAX, CAMERA_HEIGHT_MIN, CAMERA_HEIGHT_MAX, SECOND, TILE_CHANGE_RANGE,
+	MINUTE, PONY_TYPE, REGION_SIZE, tileWidth, tileHeight, WATER_FPS
 } from '../common/constants';
+import { MAX_SCALE, SUPPORTER_PONY, DISCORD_PONY, MIN_SCALE } from './constants';
 import {
 	ensureAllVisiblePoniesAreDecoded, invalidatePalettes, updateMap, updateEntities, updateEntitiesWithNames,
 	updateEntitiesCoverLifted, pickEntities, updateEntitiesTriggers, getElevation, setElevation, createWorldMap
@@ -28,9 +32,9 @@ import {
 import { getMapHeightAt, getTile } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
 import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
-import { formatHourMinutes, createLightData } from '../common/timeUtils';
+import { formatHourMinutes } from '../common/timeUtils';
 import { Lighting } from './lighting';
-import { EnvironmentClock } from './environmentClock';
+import { EnvironmentClock, createLightData } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from './buildPatterns';
 import { extractTerrainData } from './terrainData';
@@ -78,7 +82,7 @@ import { createFrameBuffer, bindFrameBuffer, unbindFrameBuffer, disposeFrameBuff
 import { WebGL, initWebGL, disposeWebGL, initWebGLResources, setEnhanced } from './webgl';
 import { bindTexture } from '../graphics/webgl/texture2d';
 import { normalSpriteSheet, paletteSpriteSheet, defaultPalette } from '../generated/sprites';
-import { createMat4, ortho } from '../common/mat4';
+import { createMat4, ortho } from '../graphics/mat4';
 import { Model } from '../components/services/model';
 import { filterEntityName } from './handlers';
 import { isOutsideMap } from '../common/collision';

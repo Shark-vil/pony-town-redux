@@ -1,6 +1,6 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { times, formatISODate, parseISODate, createValidBirthDate } from '../../../common/utils';
-import { MONTH_NAMES_EN } from '../../../common/constants';
+import { MONTH_NAMES_EN } from '../../../client/constants';
 import { getLocale } from '../../../client/clientUtils';
 
 @Component({

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { noop, random } from 'lodash';
-import { HOUR, SECOND, SEASON, HOLIDAY, UNHIDE_TIMEOUT, MINUTE } from '../common/constants';
+import { HOUR, SECOND, MINUTE } from '../common/constants';
+import { SEASON, HOLIDAY, UNHIDE_TIMEOUT } from './constants';
 import { CharacterState, ServerConfig, Settings } from '../common/adminInterfaces';
 import {
 	updateAccountSafe, timeoutAccount, reportInviteLimitAccount, reportSwearingAccount, reportSpammingAccount,

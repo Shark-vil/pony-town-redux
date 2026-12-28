@@ -1,4 +1,4 @@
-import { IMap, Region, TileType, WorldMap } from './interfaces';
+import { IMap, MapType, Region, TileType } from './interfaces';
 import { REGION_SIZE } from './constants';
 import { getRegionGlobal, getRegionUnsafe, getRegionTile, getRegionTileIndex, setRegionTileDirty } from './region';
 import { getTileHeight, isInWater } from './terrain';
@@ -60,7 +60,7 @@ export function getTile(map: IMap<Region | undefined>, x: number, y: number): Ti
 	}
 }
 
-export function getMapHeightAt(map: WorldMap, x: number, y: number, gameTime: number) {
+export function getMapHeightAt(map: IMap<Region | undefined> & { type: MapType; }, x: number, y: number, gameTime: number) {
 	return getTileHeight(getTile(map, x, y), getTileIndex(map, x, y), x, y, gameTime, map.type);
 }
 

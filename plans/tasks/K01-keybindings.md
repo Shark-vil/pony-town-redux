@@ -6,7 +6,7 @@
 
 The input layer defines key codes and the game registers fixed bindings. Settings contain no player-editable binding map.
 
-[input.ts#L1](../../src/ts/client/input/input.ts#L1) · [game.ts#L663](../../src/ts/client/game.ts#L663) · [interfaces.ts#L712](../../src/ts/common/interfaces.ts#L712)
+[input.ts#L1](../../src/ts/client/input/input.ts#L1) · [game.ts#L663](../../src/ts/client/game.ts#L663) · [BrowserSettings](../../src/ts/client/interfaces.ts)
 
 ## Acceptance checks
 

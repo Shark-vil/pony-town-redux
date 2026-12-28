@@ -30,7 +30,8 @@ import {
 	findEntities, updateMapState, loadMapFromFile, saveMapToFile, saveEntitiesToFile, getSizeOfMap,
 	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, isMapGuest, ownsMapInstance, parseSavedMap
 } from './serverMap';
-import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
+import { PARTY_LIMIT, tileWidth, tileHeight } from '../common/constants';
+import { MAP_LOAD_SAVE_TIMEOUT } from './constants';
 import { PartyService, hasPartyPermission } from './services/party';
 import { getRegionGlobal } from '../common/region';
 import { swapCharacter } from './characterUtils';

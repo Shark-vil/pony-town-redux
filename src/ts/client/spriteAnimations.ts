@@ -1,5 +1,6 @@
 import * as sprites from '../generated/sprites';
-import { SpriteAnimation, Sprite } from '../common/interfaces';
+import { SpriteAnimation } from './interfaces';
+import { Sprite } from '../graphics/interfaces';
 import { AnimatedRenderable } from './mixins';
 
 export const zzzAnimation1 = createSpriteAnimation(

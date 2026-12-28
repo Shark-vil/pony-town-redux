@@ -1,7 +1,6 @@
-import {
-	PaletteManager, Season, TileSets, Region, TileType, Camera, PaletteSpriteBatch, DrawOptions, WorldMap,
-	MapType, Surface
-} from '../common/interfaces';
+import { Season, Region, TileType, Camera, MapType } from '../common/interfaces';
+import { DrawOptions, WorldMap } from './interfaces';
+import { PaletteManager, TileSets, PaletteSpriteBatch, Surface } from '../graphics/interfaces';
 import * as sprites from '../generated/sprites';
 import { Lighting } from './lighting';
 import { drawFloor } from './buildPatterns';

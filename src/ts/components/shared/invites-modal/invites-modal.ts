@@ -2,7 +2,8 @@ import { Component, Output, EventEmitter, OnInit } from '@angular/core';
 import { toPalette } from '../../../client/ponyPalette';
 import { decompressPonyString } from '../../../common/compressPony';
 import { PonyTownGame } from '../../../client/game';
-import { Action, SupporterInvite, PalettePonyInfo } from '../../../common/interfaces';
+import { Action, SupporterInvite } from '../../../common/interfaces';
+import { PalettePonyInfo } from '../../../client/interfaces';
 import { removeItem } from '../../../common/utils';
 import { Model } from '../../services/model';
 

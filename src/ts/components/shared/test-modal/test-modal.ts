@@ -1,7 +1,7 @@
 import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { cloneDeep } from '../../../common/utils';
-import { BrowserSettings } from '../../../common/interfaces';
+import { BrowserSettings } from '../../../client/interfaces';
 import { tileWidth, tileHeight } from '../../../common/constants';
 import { SettingsService } from '../../services/settingsService';
 import { PonyTownGame } from '../../../client/game';

@@ -1,5 +1,6 @@
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
-import { PonyInfo, PonyState } from '../../../common/interfaces';
+import { PonyInfo } from '../../../common/interfaces';
+import { PonyState } from '../../../client/interfaces';
 import { createCanvas, disableImageSmoothing } from '../../../client/canvasUtils';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
 import { toPalette } from '../../../client/ponyPalette';

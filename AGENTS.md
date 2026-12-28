@@ -24,6 +24,8 @@ These rules apply throughout the repository. This custom server derives from Pon
 | `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
 | `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
 
+Use [shared interfaces](src/ts/common/interfaces.ts) for gameplay and the wire format. Extend them in [client interfaces](src/ts/client/interfaces.ts) for local state. Keep sprites, palettes and batches in [graphics interfaces](src/ts/graphics/interfaces.ts). Read DOM events in the browser. Keep queue and cleanup limits in [server constants](src/ts/server/constants.ts).
+
 Browser and server modules may import shared TypeScript. Keep browser callbacks and server handlers on their own side. Shared code must run without either application. After generating sources, run `npm run check-architecture`. Use `node tools/check-architecture.cjs --map` to inspect resolved dependencies, entry points and cycle paths in TypeScript and emitted JavaScript. See the [architecture plan](plans/client-server.md#arch01-enforce-module-boundaries).
 
 ## Gameplay and compatibility

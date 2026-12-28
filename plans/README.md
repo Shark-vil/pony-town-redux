@@ -39,6 +39,7 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P2** [ARCH02.3 · Separate entity construction and verify the game without graphics](client-server.md#arch02-isolate-shared-rules-and-game-data) · [Catalog and renderer checks](audits/client-server-refactor-report.md#arch023)
 - [x] **P2** [ARCH03.1 · Separate socket contracts, handlers and codecs](client-server.md#arch03-preserve-the-network-contract) · [Recipient and packet checks](audits/client-server-refactor-report.md#arch031)
 - [x] **P2** [ARCH03.2 · Verify protocol, save and gameplay compatibility](client-server.md#arch03-preserve-the-network-contract) · [Version and persistence checks](audits/client-server-refactor-report.md#arch032)
+- [x] **P2** [Closure.1 · Separate browser state, drawing and input from shared declarations](client-server.md#implementation-checkpoints) · [Ownership and rendering checks](audits/client-server-refactor-report.md#closure1)
 - [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
@@ -159,6 +160,10 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [ ] **P2** [F05 · Open the first available map in Tools](tasks/F05-tools-map.md) · [Reproduction](audits/client-server-refactor-report.md#tools-map-on-first-open)
+
+- [ ] **P2** [F06 · Release active drag listeners when a control closes](tasks/F06-drag-disposal.md) · [Reproduction](audits/client-server-refactor-report.md#disposing-an-active-drag)
 
 - [x] **P1** [F04 · Restore building shortcuts after closing a HUD menu](tasks/F04-builder-shortcuts.md#local-retest) · [A14](audits/A14-builder-focus.md)
 

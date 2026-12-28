@@ -1,4 +1,5 @@
-import { MixinEntity, PaletteRenderable, Season } from '../common/interfaces';
+import { Season } from '../common/interfaces';
+import { PaletteRenderable } from '../graphics/interfaces';
 import { lerpColors } from '../common/color';
 import { toScreenX, toScreenYWithZ } from '../common/positionUtils';
 import { fabrics } from '../common/buildMaterials';
@@ -7,7 +8,7 @@ import * as sprites from '../generated/sprites';
 import { drawCabinet, drawUpholstery } from './furnitureViews';
 import { mixDraw, withBounds, EntityView } from './mixins';
 
-export function snowCap(width: number, height: number): MixinEntity {
+export function snowCap(width: number, height: number): EntityView {
 	return (base, input) => {
 		base.casterHeight = height;
 		const fixed = input && input.buildSeason;
@@ -150,7 +151,7 @@ export function verticalTable(width: number, depth: number): EntityView {
 	});
 }
 
-export function softFurniture(kind: string): MixinEntity {
+export function softFurniture(kind: string): EntityView {
 	const pillow = kind.includes('pillow');
 	const corner = kind === 'corner-sofa';
 	return (base, options) => {

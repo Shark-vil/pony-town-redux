@@ -3,9 +3,10 @@ import { ServerInfo, AccountDataFlags } from '../../../common/interfaces';
 import { delay, includes, hasFlag } from '../../../common/utils';
 import { RequestError } from '../../services/httpUtils';
 import {
-	WEBGL_CREATION_ERROR, ACCESS_ERROR, ACCOUNT_ERROR, BROWSER_NOT_SUPPORTED_ERROR, NAME_ERROR, VERSION_ERROR,
-	OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR
+	ACCESS_ERROR, ACCOUNT_ERROR, NAME_ERROR, VERSION_ERROR, OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR,
+	NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR
 } from '../../../common/errors';
+import { WEBGL_CREATION_ERROR, BROWSER_NOT_SUPPORTED_ERROR, REQUEST_DATE_OF_BIRTH } from '../../../client/constants';
 import { GameService } from '../../services/gameService';
 import { Model } from '../../services/model';
 import { faSpinner, faExclamationCircle, faInfoCircle, faGlobe, faStar, faWrench } from '../../../client/icons';
@@ -13,7 +14,6 @@ import { isBrowserOutdated, hardReload, isAndroidBrowser } from '../../../client
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { StorageService } from '../../services/storageService';
 import { ErrorReporter } from '../../services/errorReporter';
-import { REQUEST_DATE_OF_BIRTH } from '../../../common/constants';
 
 const ignoredErrors = [
 	WEBGL_CREATION_ERROR,

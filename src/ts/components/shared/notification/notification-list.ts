@@ -1,5 +1,5 @@
 import { Component, Input, HostListener, ElementRef } from '@angular/core';
-import { Notification } from '../../../common/interfaces';
+import { Notification } from '../../../client/interfaces';
 import { faBell } from '../../../client/icons';
 
 @Component({

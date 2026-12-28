@@ -1,6 +1,7 @@
 import { Component, Input, OnDestroy } from '@angular/core';
-import { ModAction, Pony } from '../../../common/interfaces';
-import { TIMEOUTS } from '../../../common/constants';
+import { ModAction } from '../../../common/interfaces';
+import { Pony } from '../../../client/interfaces';
+import { TIMEOUTS } from '../../../client/constants';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
 import { faFlag, faStickyNote, faMicrophoneSlash, faEyeSlash, faUserCog, faExclamationCircle } from '../../../client/icons';

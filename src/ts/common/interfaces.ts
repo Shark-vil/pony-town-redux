@@ -1,10 +1,3 @@
-import { Animator } from './animator';
-
-export type Log = (...args: any[]) => void;
-export type Apply = (func: () => void) => void;
-export type Matrix4 = Float32Array;
-export type Matrix2D = Float32Array;
-
 export interface Dict<T> {
 	[key: string]: T;
 }
@@ -56,51 +49,6 @@ export const enum NotificationFlags {
 	NameBad = 128,
 }
 
-export interface Notification {
-	id: number;
-	message: string;
-	note?: string;
-	flags: NotificationFlags;
-	pony: Pony;
-	entityId: number;
-}
-
-export const enum AnimationPhase {
-	Starting,
-	Playing,
-	Ending,
-}
-
-export interface SpriteAnimation {
-	loop: boolean;
-	start: number;
-	middle: number;
-	end: number;
-	fps: number;
-	palette: Uint32Array;
-	frames: Sprite[];
-	flipFrames?: Sprite[];
-}
-
-export interface AnimationPlayer {
-	nextAnimation: SpriteAnimation | undefined;
-	currentAnimation: SpriteAnimation | undefined;
-	time: number;
-	frame: number;
-	phase: AnimationPhase;
-	dirty: boolean;
-	palette: Palette;
-}
-
-export interface Palette {
-	x: number;
-	y: number;
-	u: number;
-	v: number;
-	refs: number;
-	colors: Uint32Array;
-}
-
 export interface JoinTarget {
 	serverId: string;
 	version: string;
@@ -116,69 +64,6 @@ export interface JoinRequest extends JoinTarget {
 export interface JoinResponse {
 	token?: string;
 	alert?: string;
-}
-
-export interface PaletteManager {
-	add(colors: number[]): Palette;
-	addArray(colors: Uint32Array): Palette;
-	init(gl: WebGLRenderingContext): void;
-}
-
-export type Batch = Float32Array;
-
-export interface SpriteBatchBase {
-	globalAlpha: number;
-	depth: number;
-	crop(x: number, y: number, w: number, h: number): void;
-	clearCrop(): void;
-	save(): void;
-	restore(): void;
-	translate(x: number, y: number): void;
-	scale(x: number, y: number): void;
-	rotate(angle: number): void;
-	multiplyTransform(mat: Matrix2D): void;
-	drawBatch(batch: Batch): void;
-	startBatch(): void;
-	finishBatch(): Batch | undefined;
-	releaseBatch(batch: Batch): void;
-	flush(): void;
-}
-
-export interface SpriteBatchCommons extends SpriteBatchBase {
-	palette: boolean;
-	drawRect(color: number, x: number, y: number, w: number, h: number): void;
-}
-
-export interface SpriteBatch extends SpriteBatchCommons {
-	lightFilter?: (batch: SpriteBatch, color: number, x: number, y: number, w: number, h: number) => void;
-	drawImage(
-		color: number,
-		sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number
-	): void;
-	drawSprite(sprite: Sprite | undefined, color: number, x: number, y: number): void;
-}
-
-// Material IDs are local to the Enhanced palette shader.
-export const enum Surface {
-	Crown = 1, Trunk, Roof, Wood, Fabric, Pony, Contact, Water, Ice, Floor, Wall, Ground,
-}
-
-export interface PaletteSpriteBatch extends SpriteBatchCommons {
-	readonly index?: number;
-	shadeSurface?(start: number, surface: Surface): void;
-	shadowPass?(enabled: boolean): void;
-	shadowStart?(): number;
-	projectShadow?(start: number, x: number, y: number, dx: number, dy: number, width: number, opacity: number): void;
-	drawImage(
-		type: number, color: number, palette: Palette | undefined,
-		sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number
-	): void;
-	drawSprite(sprite: Sprite, color: number, palette: Palette | undefined, x: number, y: number): void;
-	patchBatchDepth(batch: Batch): void;
-}
-
-export function isPaletteSpriteBatch(batch: SpriteBatch | PaletteSpriteBatch): batch is PaletteSpriteBatch {
-	return batch.palette;
 }
 
 export interface ServerFeatureFlags {
@@ -413,81 +298,10 @@ export interface Camera extends Rect {
 	actualY: number;
 }
 
-export interface Sprite {
-	x: number;
-	y: number;
-	w: number;
-	h: number;
-	ox: number;
-	oy: number;
-	type: number;
-}
-
-export interface SpriteBorder {
-	border: number;
-	topLeft: Sprite;
-	top: Sprite;
-	topRight: Sprite;
-	left: Sprite;
-	bg: Sprite;
-	right: Sprite;
-	bottomLeft: Sprite;
-	bottom: Sprite;
-	bottomRight: Sprite;
-	palette?: number[];
-}
-
-export interface SpritePalette {
-	sprite: Sprite;
-	palette: number[];
-}
-
-export interface SpriteMap {
-	[key: string]: Sprite;
-}
-
-export interface PonyEye {
-	base?: Sprite;
-	irises: (Sprite | undefined)[];
-	shadow?: Sprite;
-	shine?: Sprite;
-}
-
-export interface PonyNose extends ColorExtra {
-	mouth?: Sprite;
-	fangs?: Sprite;
-}
-
-export interface FillOutline {
-	fill: Sprite;
-	outline?: Sprite;
-	extra?: Sprite;
-}
-
-export interface Says {
-	created: number;
-	message: string;
-	type?: MessageType;
-	timer?: number;
-	total?: number;
-}
-
 export const typingIndicatorMessage = '...';
-export const typingIndicatorDuration = 1000;
 
 export function isTypingIndicatorMessage(message: string) {
 	return message === typingIndicatorMessage;
-}
-
-export function getTypingIndicatorFrame(created: number) {
-	const frames = ['■□□', '□■□', '□□■'];
-	return frames[Math.floor((Date.now() - created) / 350) % frames.length];
-}
-
-export interface PaletteRenderable {
-	color?: Sprite;
-	shadow?: Sprite;
-	palettes?: Uint32Array[];
 }
 
 export interface Collider {
@@ -508,112 +322,7 @@ export const enum InteractAction {
 	GiveCookie2,
 }
 
-export interface EntityPart {
-	// info
-	name?: string;
-	crc?: number;
-	tag?: string;
-	fake?: boolean;
-
-	// chat
-	says?: Says;
-	chatBubbles?: Says[];
-	chatX?: number;
-	chatY?: number;
-	chatBounds?: Rect;
-
-	// interaction
-	interactBounds?: Rect;
-	interactRange?: number;
-
-	// collisions
-	colliders?: Collider[];
-	collidersBounds?: Rect;
-
-	// cover
-	coverBounds?: Rect;
-	coverLifted?: boolean;
-	coverLifting?: number;
-	wallFadeX?: number;
-	wallPart?: number;
-	wallFaceHeight?: number;
-	aperture?: boolean;
-	prepareSeason?: (season: Season) => void;
-	casterHeight?: number;
-	cushion?: boolean;
-	canopyOffset?: number;
-	trunk?: boolean;
-	lightOpacity?: number;
-
-	// pickable
-	pickableX?: number;
-	pickableY?: number;
-
-	// update
-	update?(delta: number, gameTime: number): void | boolean;
-
-	// draw
-	ox?: number;
-	oy?: number;
-	oz?: number;
-	bounds?: Rect;
-	draw?(batch: PaletteSpriteBatch, options: DrawOptions): void;
-
-	// light
-	lightOn?: boolean;
-	lightScale?: number;
-	lightTarget?: number;
-	lightColor?: number;
-	lightScaleAdjust?: number;
-	lightBounds?: Rect;
-	drawLight?(batch: SpriteBatch, options: DrawOptions): void;
-
-	// light sprite
-	lightSpriteOn?: boolean;
-	lightSpriteX?: number;
-	lightSpriteY?: number;
-	lightSpriteColor?: number;
-	lightSpriteBounds?: Rect;
-	drawLightSprite?(batch: SpriteBatch, options: DrawOptions): void;
-
-	// trigger
-	triggerBounds?: Rect;
-	triggerTall?: boolean;
-	triggerOn?: boolean;
-
-	// bobbing
-	bobsFps?: number;
-	bobs?: number[];
-
-	// resources to release
-	palettes?: (Palette | undefined)[];
-
-	// server
-	// expr?: number;
-	serverFlags?: ServerFlags;
-
-	// other
-	text?: string;
-	inTheAirDelay?: number;
-	options?: EntityOrPonyOptions;
-	extraOptions?: any;
-	selected?: boolean;
-
-	// for setting entity fields
-	order?: number;
-	flags?: EntityFlags;
-	state?: EntityState;
-	vx?: number;
-	vy?: number;
-
-	// minimap
-	minimap?: { color: number; rect: Rect; order: number; };
-
-	// interact
-	interactAction?: InteractAction;
-}
-
-export interface Entity extends EntityPart {
+export interface Entity {
 	id: number;
 	type: number;
 	flags: EntityFlags;
@@ -628,81 +337,33 @@ export interface Entity extends EntityPart {
 	vx: number;
 	vy: number;
 	depth: number;
-	// frame: number; // last update frame
 	timestamp: number;
-
-	// editor / debug
-	movedOnFrame?: number;
-	draggingStart?: Point;
-}
-
-export interface FakeEntity {
-	fake: true;
-	id: number;
-	type: number;
 	name?: string;
 	crc?: number;
-}
+	bounds?: Rect;
+	serverFlags?: ServerFlags;
+	inTheAirDelay?: number;
+	options?: EntityOrPonyOptions;
+	update?(delta: number, gameTime: number): void | boolean;
 
-export const enum DoAction {
-	None,
-	Boop,
-	Swing,
-	HoldPoof,
-	Kiss,
-	Dance1,
-}
+	// interaction
+	interactBounds?: Rect;
+	interactRange?: number;
 
-export interface Pony extends Entity {
-	info: string | Uint8Array | undefined;
-	expr: number;
-	currentExpression: number;
-	extra: boolean;
-	toy: number;
-	swimming: boolean;
-	inTheAirDelay: number;
-	hold: number;
-	palettePonyInfo: PalettePonyInfo | undefined;
-	headAnimation: HeadAnimation | undefined;
-	batch: Batch | undefined;
-	discardBatch: boolean;
-	headTime: number;
-	blinkTime: number;
-	nextBlink: number;
-	ponyState: PonyState;
-	drawingOptions: DrawPonyOptions;
-	animator: Animator<BodyAnimation>;
-	initialized: boolean;
-	doAction: DoAction;
-	paletteManager: PaletteManager;
-	magicColor: number;
+	// collisions
+	colliders?: Collider[];
+	collidersBounds?: Rect;
 
-	// movement modifier applied by server (/speed command)
-	speedMultiplier?: number;
-	modal?: boolean;
+	// trigger
+	triggerBounds?: Rect;
+	triggerTall?: boolean;
+	triggerOn?: boolean;
 
-	// player info
-	name: string | undefined;
-	tag: string | undefined;
-	site: SocialSite | undefined;
-	modInfo: ModInfo | undefined;
-	ex: boolean; // extended data indicator, sent in extended options
+	// minimap
+	minimap?: { color: number; rect: Rect; order: number; };
 
-	// effect animations
-	zzzEffect: AnimationPlayer;
-	cryEffect: AnimationPlayer;
-	sneezeEffect: AnimationPlayer;
-	holdPoofEffect: AnimationPlayer;
-	heartsEffect: AnimationPlayer;
-	magicEffect: AnimationPlayer;
-
-	// last state
-	lastX: number;
-	lastY: number;
-	lastRight: boolean;
-	lastState: PonyState;
-
-	lastBoopSplash: number;
+	// interact
+	interactAction?: InteractAction;
 }
 
 export interface Region {
@@ -721,29 +382,11 @@ export interface Region {
 	// elevation: Uint8Array;
 }
 
-export interface CharacterTag {
-	id: string;
-	name: string;
-	label: string;
-	className: string;
-	tagClass: string;
-	color: number;
-	icon?: unknown;
-}
-
 export interface SocialSite {
 	id: string;
 	name: string;
 	provider: string;
 	url: string;
-}
-
-export interface SocialSiteInfo {
-	id: string;
-	name: string;
-	url: string;
-	icon?: string;
-	color?: string;
 }
 
 // NOTE: also modify fixAccountSettings
@@ -771,39 +414,6 @@ export interface AccountSettings {
 	afkStatusMinutes?: number;
 	afkSleepMinutes?: number;
 	afkKickMinutes?: number; // 0 = unlimited
-}
-
-export const enum GraphicsQuality {
-	Low,
-	Medium,
-	High
-}
-
-export type InterfaceTheme = 'auto' | 'light' | 'dark';
-
-export interface BrowserSettings {
-	interfaceTheme?: InterfaceTheme;
-	lowGraphicsMode?: boolean;
-	graphicsQuality?: GraphicsQuality;
-	enhancedLighting?: boolean;
-	chatlogClosed?: boolean;
-	chatlogTab?: string;
-	chatlogWidth?: number;
-	chatlogHeight?: number;
-	volume?: number;
-	soundEffects?: boolean;
-	disableGamepad?: boolean;
-	disableFKeys?: boolean;
-	showStats?: boolean;
-	showFps?: boolean;
-	powerSaving?: boolean;
-	scale?: number;
-	walkByDefault?: boolean;
-	brightNight?: boolean;
-	timestamp?: '24' | '12';
-	hideChangelogModal?: boolean;
-	enableTestModalHotkey?: boolean;
-	showLookClickZones?: boolean;
 }
 
 export interface EntityTypeName {
@@ -1132,44 +742,6 @@ export interface MapInfo {
 	editableArea?: Rect;
 }
 
-export interface WorldMap extends IMap<Region | undefined> {
-	lockedTiles?: Set<number>;
-	useOwnMap?: boolean;
-	type: MapType;
-	flags: MapFlags;
-	tileTime: number;
-	entities: Entity[];
-	entitiesDrawable: Entity[];
-	geometryRevision?: number;
-	entitiesWithNames: Entity[];
-	entitiesWithChat: Entity[];
-	entitiesMoving: Entity[];
-	entitiesTriggers: Entity[];
-	entitiesLight: Entity[];
-	entitiesLightSprite: Entity[];
-	entitiesById: Map<number, Entity>;
-	poniesToDecode: Pony[];
-	width: number;
-	height: number;
-	regionsX: number;
-	regionsY: number;
-	defaultTile: TileType;
-	regions: (Region | undefined)[];
-	minRegionX: number;
-	minRegionY: number;
-	maxRegionX: number;
-	maxRegionY: number;
-	state: MapState;
-	editableArea?: Rect;
-}
-
-export interface TileSet {
-	sprites: Sprite[];
-	palette: Palette;
-}
-
-export type TileSets = TileSet[];
-
 export const enum PartyPermission {
 	Invite = 1,
 	Remove = 2,
@@ -1202,72 +774,6 @@ export const enum PartyFlags {
 	Leader = 1,
 	Pending = 2,
 	Offline = 4,
-}
-
-export interface PartyMember {
-	id: number;
-	pony: Pony | undefined;
-	self: boolean;
-	leader: boolean;
-	pending: boolean;
-	offline: boolean;
-}
-
-export interface PartyInfo {
-	details?: PartyDetails;
-	leaderId: number;
-	members: PartyMember[];
-}
-
-export interface ChatMessage {
-	id: number;
-	crc: number | undefined;
-	name: string;
-	message: string;
-	type: MessageType;
-}
-
-export interface CommonButtonAction {
-	title?: string;
-}
-
-export interface ExpressionButtonAction {
-	type: 'expression';
-	expression: Expression | undefined;
-	title?: string;
-}
-
-export interface CommandButtonAction {
-	type: 'command';
-	title: string;
-	icon: string;
-	command: string;
-}
-
-export interface ActionButtonAction {
-	type: 'action';
-	title: string;
-	action: string;
-	sendAction: Action;
-}
-
-export interface ItemButtonAction {
-	type: 'item';
-	icon: ColorExtra;
-	count?: number;
-}
-
-export interface EntityButtonAction {
-	type: 'entity';
-	entity: string;
-	title?: string;
-}
-
-export type ButtonAction = CommonButtonAction &
-	(ExpressionButtonAction | CommandButtonAction | ActionButtonAction | ItemButtonAction | EntityButtonAction);
-
-export interface ButtonActionSlot {
-	action: ButtonAction | undefined;
 }
 
 export const enum BuildSound {
@@ -1562,197 +1068,10 @@ export interface PonyInfoBase<T, SET> {
 	darkenLockedOutlines: boolean | undefined;
 }
 
-export interface PaletteSpriteSet extends SpriteSetBase {
-	type: number;
-	pattern: number;
-	palette: Palette;
-	extraPalette?: Palette;
-}
-
-export interface PalettePonyInfo extends PonyInfoBase<Palette, PaletteSpriteSet> {
-	coatPalette: Palette;
-	eyePaletteLeft: Palette;
-	eyePalette: Palette;
-	cmPalette?: Palette;
-	defaultPalette: Palette;
-	waterPalette: Palette;
-	// faceAccessoryExtraPalette: Palette | undefined;
-	body: PaletteSpriteSet | undefined;
-	backLegs: PaletteSpriteSet | undefined;
-	frontLegs: PaletteSpriteSet | undefined;
-	magicColorValue: number;
-}
-
 export interface PonyInfo extends PonyInfoBase<string, SpriteSet<string>> {
 }
 
 export interface PonyInfoNumber extends PonyInfoBase<number, SpriteSet<number>> {
-}
-
-export interface ColorExtra {
-	color: Sprite;
-	colors?: number;
-	extra?: Sprite;
-	palettes?: Uint32Array[];
-	title?: string;
-	label?: string;
-	timestamp?: any;
-	colorMany?: Sprite[];
-}
-
-export interface TileSprites {
-	sprites: Sprite[];
-	palettes: Uint32Array[];
-}
-
-export interface ColorShadow {
-	color: Sprite;
-	shadow: Sprite;
-	palettes?: Uint32Array[];
-}
-
-export interface Shadow {
-	shadow: Sprite;
-}
-
-export type ColorExtraSet = (ColorExtra | undefined)[] | undefined;
-export type ColorExtraSets = ColorExtraSet[] | undefined;
-
-export interface BodyAnimationFrame {
-	body: number;
-	head: number;
-	wing: number;
-	tail: number;
-
-	frontLeg: number;
-	frontFarLeg: number;
-	backLeg: number;
-	backFarLeg: number;
-
-	bodyX: number;
-	bodyY: number;
-	headX: number;
-	headY: number;
-	frontLegX: number;
-	frontLegY: number;
-	frontFarLegX: number;
-	frontFarLegY: number;
-	backLegX: number;
-	backLegY: number;
-	backFarLegX: number;
-	backFarLegY: number;
-}
-
-export interface BodyShadow {
-	frame: number;
-	offset: number;
-}
-
-export interface BodyAnimation {
-	name: string;
-	loop: boolean;
-	fps: number;
-	frames: BodyAnimationFrame[];
-	shadow?: BodyShadow[];
-	disableHeadTurnFrames: number;
-}
-
-export interface HeadAnimationFrame {
-	headX: number;
-	headY: number;
-	left: Eye;
-	right: Eye;
-	mouth: Muzzle;
-	rightIris?: Iris;
-	leftIris?: Iris;
-}
-
-export const enum HeadAnimationProperties {
-	None = 0,
-	DontIncreaseEyeOpenness = 1,
-	DontDecreaseMouthOpenness = 2
-}
-
-export interface HeadAnimation {
-	name: string;
-	loop: boolean;
-	fps: number;
-	properties: HeadAnimationProperties;
-	frames: HeadAnimationFrame[];
-}
-
-export const enum PonyStateFlags {
-	None = 0,
-	CurlTail = 1,
-	FaceForward = 2,
-}
-
-export interface PonyState {
-	animation: BodyAnimation;
-	animationFrame: number;
-	headAnimation: HeadAnimation | undefined;
-	headAnimationFrame: number;
-	headTurned: boolean;
-	headTilt: number;
-	headTurn: number;
-	blinkFrame: number;
-	expression: Expression | undefined;
-	holding: Entity | undefined;
-	blushColor: number;
-	drawFaceExtra?: ((batch: PaletteSpriteBatch) => void) | undefined;
-	flags: PonyStateFlags;
-}
-
-export const enum NoDraw {
-	None = 0x0,
-	Front = 0x1,
-	Front2 = 0x2,
-	BehindLeg = 0x4,
-	BehindBody = 0x8,
-	Behind = 0x10,
-	Body = 0x20,
-	BodyOnly = 0x40,
-	FarEar = 0x80,
-	CloseEar = 0x100,
-	FaceAccessory1 = 0x200,
-	FaceAccessory2 = 0x400,
-	TopMane = 0x800,
-	FrontMane = 0x1000,
-	Nose = 0x2000,
-	Head = 0x4000,
-	Eyes = 0x8000,
-	BackAccessory = 0x10000,
-	BackLeg = 0x20000,
-	BackFarLeg = 0x40000,
-	FrontLeg = 0x80000,
-	FrontFarLeg = 0x100000,
-	FarSleeves = 0x200000,
-	CloseSleeves = 0x400000,
-	FarEarShade = 0x800000,
-	Ears = NoDraw.FarEar | NoDraw.CloseEar,
-	WholeHead = NoDraw.Head | NoDraw.Nose | NoDraw.Ears,
-	FarLegs = NoDraw.BackFarLeg | NoDraw.FrontFarLeg,
-	CloseLegs = NoDraw.BackLeg | NoDraw.FrontLeg,
-	AllLegs = NoDraw.FarLegs | NoDraw.CloseLegs,
-	Sleeves = NoDraw.FarSleeves | NoDraw.CloseSleeves,
-}
-
-export interface DrawPonyOptions {
-	flipped: boolean;
-	selected: boolean;
-	shadow: boolean;
-	extra: boolean;
-	toy: number;
-	swimming: boolean;
-	bounce: boolean;
-	shadowColor: number;
-	noEars: boolean;
-	gameTime: number;
-	outlineMode?: boolean; // Draw pony in white for selection outline
-
-	// sheet generation switches
-	no: NoDraw;
-	useAllHooves: boolean;
 }
 
 // other
@@ -2001,33 +1320,6 @@ export interface Subscription {
 	unsubscribe(): void;
 }
 
-export enum Engine {
-	Default,
-	LayeredTiles,
-	Whiteness,
-	NewLighting,
-	Total,
-}
-
-export interface DrawOptions {
-	tallWalls?: boolean;
-	gameTime: number;
-	lightColor: number;
-	shadowColor: number;
-	drawHidden: boolean;
-	showColliderMap: boolean;
-	showHeightmap: boolean;
-	showLookClickZones: boolean;
-	debug: DebugFlags;
-	gridLines: boolean;
-	tileIndices: boolean;
-	tileGrid: boolean;
-	engine: Engine;
-	season: Season;
-	useDepthBuffer: boolean;
-	error: (message: string) => void;
-}
-
 export interface PonyEntityOptions {
 	hold?: number;
 	extra?: boolean;
@@ -2107,43 +1399,6 @@ export interface IMap<TRegion> {
 	regionsX: number;
 	regionsY: number;
 	regions: TRegion[];
-}
-
-export interface FontPalettes {
-	emoji: Palette;
-	white: Palette;
-	supporter1: Palette;
-	supporter2: Palette;
-	supporter3: Palette;
-	supporter4: Palette;
-	owner: Palette;
-}
-
-export interface CommonPalettes {
-	defaultPalette: Palette;
-	mainFont: FontPalettes;
-	smallFont: FontPalettes;
-}
-
-export interface EngineInfo {
-	name: string;
-	engine: Engine;
-}
-
-export interface DebugFlags {
-	showHelpers?: boolean;
-	showPalette?: boolean;
-	showRegions?: boolean;
-	showInfo?: boolean;
-	engine?: number;
-	debugCamera?: boolean;
-	// entity helpers
-	bounds?: boolean;
-	collider?: boolean;
-	id?: boolean;
-	cover?: boolean;
-	interact?: boolean;
-	trigger?: boolean;
 }
 
 export const enum UpdateFlags {

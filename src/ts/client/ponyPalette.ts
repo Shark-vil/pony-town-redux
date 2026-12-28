@@ -1,8 +1,8 @@
 import * as sprites from '../generated/sprites';
 import { releasePalette, mockPaletteManager } from '../graphics/paletteManager';
-import {
-	PonyInfo, SpriteSet, PalettePonyInfo, PaletteSpriteSet, PaletteManager, Palette, PonyInfoBase, ColorExtraSets, PonyInfoNumber, ColorExtra
-} from '../common/interfaces';
+import { PonyInfo, SpriteSet, PonyInfoBase, PonyInfoNumber } from '../common/interfaces';
+import { PalettePonyInfo, PaletteSpriteSet } from './interfaces';
+import { PaletteManager, Palette, ColorExtraSets, ColorExtra } from '../graphics/interfaces';
 import { array, toInt, att } from '../common/utils';
 import { CM_SIZE } from '../common/constants';
 import { parseColorFast, colorToHexRGB } from '../common/color';

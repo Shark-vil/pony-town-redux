@@ -1,4 +1,5 @@
-import { Rect, Sprite, SpriteBatch, PaletteSpriteBatch, Palette, isPaletteSpriteBatch } from '../common/interfaces';
+import { Rect } from '../common/interfaces';
+import { Sprite, SpriteBatch, PaletteSpriteBatch, Palette, isPaletteSpriteBatch } from './interfaces';
 import { WHITE } from '../common/colors';
 import { stringToCodesTemp, codesBuffer } from '../common/stringUtils';
 import { createSprite } from '../client/spriteUtils';

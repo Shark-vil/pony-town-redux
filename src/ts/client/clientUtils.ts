@@ -1,12 +1,11 @@
 import { clamp } from 'lodash';
 import {
-	SocialSite, SocialSiteInfo, Eye, Muzzle, Iris, ExpressionExtra, Expression, ServerInfo, ServerFeatureFlags,
-	AccountData, AccountDataFlags
+	SocialSite, Eye, Muzzle, Iris, ExpressionExtra, Expression, ServerInfo, ServerFeatureFlags, AccountData,
+	AccountDataFlags
 } from '../common/interfaces';
-import {
-	SAY_MAX_LENGTH, SAYS_TIME_MIN, SAYS_TIME_MAX, isChatlogRangeUnlimited, SUPPORTER_REWARDS,
-	PAST_SUPPORTER_REWARDS
-} from '../common/constants';
+import { SocialSiteInfo } from './interfaces';
+import { SAY_MAX_LENGTH } from '../common/constants';
+import { SAYS_TIME_MIN, SAYS_TIME_MAX, isChatlogRangeUnlimited, SUPPORTER_REWARDS, PAST_SUPPORTER_REWARDS } from './constants';
 import { matcher } from '../common/stringUtils';
 import { oauthProviders } from './data';
 import { Subject } from 'rxjs';

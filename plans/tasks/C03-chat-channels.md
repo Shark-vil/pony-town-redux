@@ -6,7 +6,7 @@
 
 Local, Personal and Party use fixed routing in addMessage. The current text filter searches lines after routing.
 
-[chat-log.ts#L738](../../src/ts/components/shared/chat-log/chat-log.ts#L738) · [chat-log.ts#L657](../../src/ts/components/shared/chat-log/chat-log.ts#L657) · [interfaces.ts#L692](../../src/ts/common/interfaces.ts#L692)
+[chat-log.ts#L738](../../src/ts/components/shared/chat-log/chat-log.ts#L738) · [chat-log.ts#L657](../../src/ts/components/shared/chat-log/chat-log.ts#L657) · [MessageType](../../src/ts/common/interfaces.ts)
 
 ## Acceptance checks
 

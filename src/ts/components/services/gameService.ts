@@ -5,9 +5,8 @@ import { ServerInfo, GameStatus, AccountData, LeaveReason } from '../../common/i
 import { GameServer } from '../../common/serverContracts';
 import { findById, includes } from '../../common/utils';
 import { RequestError } from './httpUtils';
-import {
-	OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, BROWSER_NOT_SUPPORTED_ERROR, VERSION_ERROR
-} from '../../common/errors';
+import { OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, VERSION_ERROR } from '../../common/errors';
+import { BROWSER_NOT_SUPPORTED_ERROR } from '../../client/constants';
 import { startGameLoop, GameLoop } from '../../client/gameLoop';
 import { ClientActions } from '../../client/clientActions';
 import { socketOptions, version, SOCKET_CONNECT_TIMEOUT } from '../../client/data';

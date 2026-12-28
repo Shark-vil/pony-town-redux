@@ -11,10 +11,12 @@ import { version, host, contactEmail, twitterLink, discordLink, copyrightName, c
 import { PonyTownGame } from '../../client/game';
 import { playerStatuses } from '../../client/status';
 import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircle, faHorseHead, faQuestionCircle } from '../../client/icons';
-import { PlayerStatus, EntityPlayerState, OAuthProvider, Entity, FakeEntity, Pony, Action } from '../../common/interfaces';
+import { PlayerStatus, EntityPlayerState, OAuthProvider, Action } from '../../common/interfaces';
+import { Entity, FakeEntity, Pony } from '../../client/interfaces';
 import { registerServiceWorker, isBrowserOutdated, checkIframeKey, initLoader } from '../../client/clientUtils';
 import { ErrorReporter } from '../services/errorReporter';
-import { SECOND, PONY_TYPE, MIN_SCALE, MAX_SCALE } from '../../common/constants';
+import { SECOND, PONY_TYPE } from '../../common/constants';
+import { MIN_SCALE, MAX_SCALE } from '../../client/constants';
 import { ChatBox } from '../shared/chat-box/chat-box';
 import { ChatLogMessage } from '../shared/chat-log/chat-log';
 import { isPony } from '../../client/pony';

@@ -1,6 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
-import { createMat4, ortho } from '../../common/mat4';
+import { createMat4, ortho } from '../../graphics/mat4';
 
 describe('mat4', () => {
 	describe('createMat4()', () => {

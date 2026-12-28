@@ -2,7 +2,8 @@ import { createHash } from 'crypto';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { mapValues } from 'lodash';
-import { ColorExtraSet, Rect } from '../common/interfaces';
+import { Rect } from '../common/interfaces';
+import { ColorExtraSet } from '../graphics/interfaces';
 import { entityViews } from '../client/entityViews';
 import { extractTerrainData } from '../client/terrainData';
 import {

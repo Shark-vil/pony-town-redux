@@ -2,11 +2,11 @@ import { compact, escapeRegExp, repeat } from 'lodash';
 import { createBinaryReader, readUint8, readUint32, readUint16 } from 'ag-sockets/dist/browser';
 import { decodeString } from 'ag-sockets/dist/utf8';
 import {
-	Entity, Region, Pony, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState,
-	EntityOrPonyOptions, isPublicMessage, FakeEntity, Action, WorldMap, DoAction, UpdateType, DecodedUpdate,
-	PonyData, WorldStateFlags, FriendStatusData, FriendStatusFlags, isWhisper, isWhisperTo,
-	isTypingIndicatorMessage, typingIndicatorDuration,
+	Region, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState, EntityOrPonyOptions,
+	isPublicMessage, Action, UpdateType, DecodedUpdate, PonyData, WorldStateFlags, FriendStatusData, FriendStatusFlags,
+	isWhisper, isWhisperTo, isTypingIndicatorMessage
 } from '../common/interfaces';
+import { Entity, Pony, FakeEntity, WorldMap, DoAction } from './interfaces';
 import { bitmask, setFlag, findById, distance, hasFlag, distanceXY, invalidEnum, removeItem } from '../common/utils';
 import { isChatVisible, dismissSays } from '../graphics/graphicsUtils';
 import { createRegion, worldToRegionX, worldToRegionY, getRegionGlobal, getRegionUnsafe } from '../common/region';
@@ -22,7 +22,8 @@ import {
 } from './pony';
 import { PonyTownGame } from './game';
 import { setupPlayer, savePlayerPosition } from './sec';
-import { PONY_INFO_KEY, FLY_DELAY, isChatlogRangeUnlimited, SECOND, PONY_TYPE } from '../common/constants';
+import { PONY_INFO_KEY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
+import { isChatlogRangeUnlimited } from './constants';
 import { getSaysTime, containsCyrillic } from './clientUtils';
 import { decodeUpdate, readOneUpdate } from '../common/encoders/updateDecoder';
 import { decodePonyInfo } from './ponyPalette';
@@ -669,7 +670,7 @@ export function handleSay(game: PonyTownGame, entity: Entity | FakeEntity, messa
 		const bubbleEntity = isWhisperTo(type) ? game.player : entity;
 
 		if (bubbleEntity && !bubbleEntity.fake && game.map.entitiesById.has(bubbleEntity.id)) {
-			const total = typingIndicatorDuration;
+			const total = SECOND;
 			addChatBubble(game.map, bubbleEntity, { message, type, total, timer: total, created: Date.now() });
 		}
 	} else if (message === '.') {

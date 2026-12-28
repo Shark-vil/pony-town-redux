@@ -11,7 +11,7 @@ import { IClient } from '../../server/serverInterfaces';
 import { createFunctionWithPromiseHandler } from '../lib';
 import { parseExpression } from '../../common/expressionUtils';
 import { encodeExpression, decodeExpression, EMPTY_EXPRESSION } from '../../common/encoders/expressionEncoder';
-import { EXPRESSION_TIMEOUT } from '../../common/constants';
+import { EXPRESSION_TIMEOUT } from '../../server/constants';
 import { CharacterState } from '../../common/adminInterfaces';
 import { Action, PonyOptions, EntityState, UpdateFlags } from '../../common/interfaces';
 import { createServerRegion } from '../../server/serverRegion';

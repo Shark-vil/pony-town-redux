@@ -1,6 +1,8 @@
-import { BodyAnimation, Entity, Pony, Says, WorldMap, isTypingIndicatorMessage } from '../common/interfaces';
+import { isTypingIndicatorMessage } from '../common/interfaces';
+import { BodyAnimation, Entity, Pony, Says, WorldMap } from './interfaces';
 import { pushUniq, removeItemFast } from '../common/utils';
-import { PONY_TYPE, CHAT_BUBBLES_LIMIT } from '../common/constants';
+import { PONY_TYPE } from '../common/constants';
+import { CHAT_BUBBLES_LIMIT } from './constants';
 import { isMoving } from '../common/entityUtils';
 import { stand, sit, lie, fly, flyBug, swim } from './ponyAnimations';
 

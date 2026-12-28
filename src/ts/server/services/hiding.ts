@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { Subject } from 'rxjs';
-import { HIDE_LIMIT, MINUTE } from '../../common/constants';
+import { MINUTE } from '../../common/constants';
+import { HIDE_LIMIT } from '../constants';
 import { FriendStatusFlags, NotificationFlags } from '../../common/interfaces';
 import { IClient, ServerNotification } from '../serverInterfaces';
 import { systemMessage, logger } from '../logger';
