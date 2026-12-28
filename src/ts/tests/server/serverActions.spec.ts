@@ -329,7 +329,7 @@ describe('ServerActions', () => {
 
 		it('places the selected furniture only with a hammer in the editable area', () => {
 			const add = stub(world, 'addEntity');
-			const item = { x: 2, y: 3, type: placeableEntities[3].type };
+			const item = { x: 2, y: 5, type: placeableEntities[3].type };
 			const place = (params = item) => serverActions.actionParam(Action.PlaceEntity, params);
 			client.map.editableArea = { x: 0, y: 3, w: 6, h: 4 };
 			client.map.editableEntityLimit = 1;

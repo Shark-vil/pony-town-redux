@@ -84,7 +84,7 @@ describe('worldMap', () => {
 			expect(getRegion(game.map, 1, 0)!.entities).includes(e);
 		});
 
-		it('does not update x, y, vx, vy for player', () => {
+		it('keeps local position for small corrections but syncs server velocity', () => {
 			const e = entity(123, 0, 0, 1) as Pony;
 			e.ponyState = defaultPonyState();
 			addEntity(game.map, e);
@@ -95,8 +95,8 @@ describe('worldMap', () => {
 
 			expect(e.x).equal(0);
 			expect(e.y).equal(0);
-			expect(e.vx).equal(0);
-			expect(e.vy).equal(0);
+			expect(e.vx).equal(4);
+			expect(e.vy).equal(5);
 		});
 
 		it('updates flags', () => {
@@ -194,7 +194,7 @@ describe('worldMap', () => {
 		it('adds says object to entity', () => {
 			handleSays(game, 1, 'test', MessageType.Chat);
 
-			expect(e.says).eql({ message: 'test', timer: 5.1875, total: 5.1875, type: MessageType.Chat, created: 0 });
+			expect(e.says).eql({ message: 'test', timer: 5.046875, total: 5.046875, type: MessageType.Chat, created: 0 });
 		});
 
 		// it('does nothing if entity is not on the map', () => {

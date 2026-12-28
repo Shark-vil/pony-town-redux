@@ -1,6 +1,6 @@
 import '../../lib';
 import { expect } from 'chai';
-import { assert, stub, SinonStub } from 'sinon';
+import { assert, stub, SinonStub, useFakeTimers } from 'sinon';
 import {
 	createUpdateAccount, UpdateAccount, createRemoveSite, RemoveSite, createUpdateSettings, UpdateSettings,
 	createGetAccountCharacters, GetAccountCharacters, GetAccountData, createGetAccountData, modCheck
@@ -37,6 +37,9 @@ describe('api account', () => {
 				id: _id.toString(),
 				name: 'foo',
 				birthdate: '1970-01-01',
+				creationDate: '',
+				playtimeSeconds: undefined,
+				state: {},
 				birthyear: undefined,
 				characterCount: 5,
 				ponies: [],
@@ -142,6 +145,9 @@ describe('api account', () => {
 				id: account._id.toString(),
 				name: 'name',
 				birthdate: '1970-01-01',
+				creationDate: '',
+				playtimeSeconds: undefined,
+				state: {},
 				birthyear: 123,
 				roles: ['role'],
 				settings: { foo: 'bar' },
@@ -227,7 +233,12 @@ describe('api account', () => {
 			const account = { _id: genObjectId(), name: 'bar', save: stub(), birthdate: new Date(12345) } as any;
 			findAccount.resolves(account);
 
-			await updateAccount(account, { name: 'bar', birthdate: '2000-02-03' });
+			const clock = useFakeTimers(Date.UTC(2019, 5, 1));
+			try {
+				await updateAccount(account, { name: 'bar', birthdate: '2000-02-03' });
+			} finally {
+				clock.restore();
+			}
 
 			assert.calledWith(log, account._id, 'Changed birthdate 1970-01-01 (49yo) => 2000-02-03 (19yo)');
 		});
@@ -270,6 +281,9 @@ describe('api account', () => {
 				id: _id.toString(),
 				name: 'foo',
 				birthdate: '1970-01-01',
+				creationDate: '',
+				playtimeSeconds: undefined,
+				state: {},
 				birthyear: 123,
 				roles: ['mod'],
 				settings: { foo: 'bar' },

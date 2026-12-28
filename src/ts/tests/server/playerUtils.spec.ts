@@ -134,6 +134,10 @@ describe('playerUtils', () => {
 				safeY: 20,
 				lastPacket: 123,
 				lastBoopOrKissAction: 0,
+				afk: false,
+				autoAfkSleeping: false,
+				speedMultiplier: 1,
+				lastToysCommandTime: 0,
 				lastExpressionAction: 0,
 				lastX: 10,
 				lastY: 20,
@@ -613,7 +617,7 @@ describe('playerUtils', () => {
 			client.shadowed = true;
 			getRegion(client.map, 0, 0).entities.push(serverEntity(0, 4.2, 5, 0, { boop: stubBoop }));
 
-			boop(client, 0);
+			boop(client, 100);
 
 			assert.notCalled(stubBoop);
 			expect(client.pony.region!.entityUpdates.length).eql(0);
@@ -622,7 +626,7 @@ describe('playerUtils', () => {
 		it('does nothing if cannot perform action', () => {
 			client.lastBoopOrKissAction = 1000;
 
-			boop(client, 0);
+			boop(client, 100);
 
 			expect(client.pony.region!.entityUpdates.length).eql(0);
 		});
@@ -630,7 +634,7 @@ describe('playerUtils', () => {
 		it('does nothing if moving', () => {
 			client.pony.vx = 1;
 
-			boop(client, 0);
+			boop(client, 100);
 
 			expect(client.pony.region!.entityUpdates.length).eql(0);
 		});
