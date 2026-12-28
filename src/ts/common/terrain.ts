@@ -75,7 +75,6 @@ export const enum TileTypeNumber {
 }
 
 export function updateTileIndices(region: Region, map: IMap<Region | undefined>) {
-	region.frozenTileIndices = undefined;
 	for (let y = 0, i = 0; y < REGION_SIZE; y++) {
 		for (let x = 0; x < REGION_SIZE; x++ , i++) {
 			if (region.tileIndices[i] === -1) {

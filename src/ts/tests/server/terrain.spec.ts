@@ -18,6 +18,14 @@ import { loadTerrain } from '../../server/terrain';
 describe('terrain data', () => {
 	const generated = pathTo('src', 'ts', 'generated', 'terrain.bin');
 
+	it('updates server terrain without adding render caches or drawing timestamps', () => {
+		const map = createServerMap('tile', MapType.Island, 1, 1, TileType.Ice);
+		const region = map.regions[0];
+		updateTileIndices(region, map);
+		expect(region.tilesDirty).false;
+		expect(region).not.to.have.any.keys('frozenTileIndices', 'lastTileUpdate');
+	});
+
 	it('matches all samples extracted from the client sheet', async () => {
 		expect(await loadSprites()).true;
 		const data = extractTerrainData(normalSpriteSheet.data!);

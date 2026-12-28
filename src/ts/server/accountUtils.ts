@@ -2,7 +2,8 @@ import * as moment from 'moment';
 import { Types } from 'mongoose';
 import { uniq, truncate } from 'lodash';
 import { AccountState, AccountFlags, AuthBase } from '../common/adminInterfaces';
-import { Profile, ModInfo, AccountDataFlags } from '../common/interfaces';
+import { ModInfo, AccountDataFlags } from '../common/interfaces';
+import { Profile } from './oauth';
 import { ACCOUNT_NAME_MAX_LENGTH, DAY } from '../common/constants';
 import { fromNow, includes, hasFlag } from '../common/utils';
 import {

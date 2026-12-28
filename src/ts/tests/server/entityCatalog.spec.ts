@@ -5,9 +5,10 @@ import { directions, fabrics, hasFabric } from '../../common/buildMaterials';
 import { createEntity, getEntityTypesAndNames, getEntityType, placeableEntities, tree4 } from '../../common/entities';
 import { Entity, EntityOptions, Season } from '../../common/interfaces';
 
+// Replayed from 7d7ced4 without depth and triggerOn. Client entity view tests check both defaults.
 const fields: (keyof Entity)[] = [
-	'id', 'type', 'x', 'y', 'z', 'vx', 'vy', 'depth', 'order', 'state', 'playerState', 'flags', 'timestamp',
-	'serverFlags', 'colliders', 'collidersBounds', 'triggerBounds', 'triggerTall', 'triggerOn', 'bounds',
+	'id', 'type', 'x', 'y', 'z', 'vx', 'vy', 'order', 'state', 'playerState', 'flags', 'timestamp',
+	'serverFlags', 'colliders', 'collidersBounds', 'triggerBounds', 'triggerTall', 'bounds',
 	'interactBounds', 'interactRange', 'minimap', 'interactAction', 'options', 'placementBounds', 'sortOffsetY',
 ];
 
@@ -37,7 +38,7 @@ describe('server entity catalog from 7d7ced4', () => {
 			expect(getEntityType(name)).equal(type, name);
 			if (type) record(hash, 'base/' + type, type, {});
 		}
-		expect(hash.digest('hex')).equal('2a36c7c055d2c2ecc533fab2a7fb904afae524608a09810870c66b6dd62ffe3b');
+		expect(hash.digest('hex')).equal('9da8ad691dffa79ac8eabbf75a34db71c211d57bb2ea964ae86bed7a1bba64ed');
 	});
 
 	it('uses a single collider for the tall stump and trunk of the same tree', () => {
@@ -66,6 +67,6 @@ describe('server entity catalog from 7d7ced4', () => {
 				}
 			}
 		}
-		expect(hash.digest('hex')).equal('b501a3a34b9c58e650a029e272fc9f6f8746d4205faacc56594112d536aaae73');
+		expect(hash.digest('hex')).equal('ebc149de9a5dde43158cb24d8a079fb28e862eec61edca5a660b73a108107418');
 	});
 });

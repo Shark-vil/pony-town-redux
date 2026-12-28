@@ -6,7 +6,6 @@ import { StorageService } from '../../services/storageService';
 import { Model, getEntityNameFromType, getEntityNames } from '../../services/model';
 import { getAlpha, withAlpha, colorToHexRGB, parseColor } from '../../../common/color';
 import { BLACK } from '../../../common/colors';
-import { tileTypeNames } from '../../../common/interfaces';
 import { Entity, Engine, EngineInfo, DebugFlags } from '../../../client/interfaces';
 
 @Component({
@@ -21,7 +20,10 @@ export class EditorBox {
 	readonly deleteIcon = faTrash;
 	readonly checkIcon = faCheck;
 	readonly emptyIcon = emptyIcon;
-	readonly tiles = ['---', ...tileTypeNames];
+	readonly tiles = [
+		'---', 'none', 'dirt', 'grass', 'water', 'wood', 'ice', 'snow-on-ice', 'walkable-water', 'boat', 'walkable-ice',
+		'stone', 'stone-2', 'elevated-dirt',
+	];
 	readonly engines = engines;
 	readonly editorEntities: string[];
 	readonly showFields: (keyof DebugFlags)[] = ['id', 'bounds', 'collider', 'cover', 'interact', 'trigger'];

@@ -98,7 +98,7 @@ export function drawEntityLightSprites(batch: SpriteBatch, entities: Entity[], c
 		}
 
 		if (isBoundsVisible(camera, entity.lightSpriteBounds, entity.x, entity.y) && (!isHidden(entity) || drawHidden)) {
-			batch.depth = entity.depth;
+			batch.depth = entity.depth || 0;
 			if (entity.type === PONY_TYPE) {
 				drawPonyEntityLightSprite(batch, entity as Pony, options);
 			} else {

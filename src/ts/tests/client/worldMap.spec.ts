@@ -3,7 +3,7 @@ import { attachEntityView } from '../../client/entities';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { spy, useFakeTimers, SinonFakeTimers } from 'sinon';
-import { addEntity, setRegion, createWorldMap, updateEntities } from '../../client/worldMap';
+import { addEntity, setRegion, createWorldMap, updateEntities, updateEntitiesTriggers } from '../../client/worldMap';
 import { getMapHeightAt } from '../../common/worldMap';
 import { getRegion, createRegion } from '../../common/region';
 import { updateTileIndices } from '../../common/terrain';
@@ -17,13 +17,36 @@ import { ContextSpriteBatch } from '../../graphics/contextSpriteBatch';
 import { boat_wake } from '../../generated/sprites';
 import { entity, mock } from '../mocks';
 import { rect } from '../../common/rect';
-import { pony, apple, fullBoat } from '../../common/entities';
+import { pony, apple, fullBoat, triggerDoor } from '../../common/entities';
 import { createAnimator } from '../../client/animator';
 import { createCamera } from '../../common/camera';
 import { chatAnimationDuration } from '../../graphics/graphicsUtils';
 import { handleUpdateEntity, handleSays } from '../../client/handlers';
 
 describe('worldMap', () => {
+	it('sends a trigger interaction once on each entry', () => {
+		const map = createWorldMap({ type: 0, flags: 0, regionsX: 1, regionsY: 1, defaultTile: TileType.Dirt });
+		setRegion(map, 0, 0, createRegion(0, 0));
+		const door = attachEntityView(triggerDoor(3, 4));
+		door.id = 42;
+		addEntity(map, door);
+		const player = entity(1, 3, 4) as Pony;
+		const interact = spy();
+		const game = mock(PonyTownGame, { send: PonyTownGame.prototype.send, socket: { isConnected: true, server: { interact } } });
+
+		expect(door.triggerOn).false;
+		updateEntitiesTriggers(map, player, game);
+		updateEntitiesTriggers(map, player, game);
+		expect(door.triggerOn).true;
+		expect(interact.args).deep.equal([[42]]);
+		player.y = 6;
+		updateEntitiesTriggers(map, player, game);
+		expect(door.triggerOn).false;
+		player.y = 4;
+		updateEntitiesTriggers(map, player, game);
+		expect(interact.args).deep.equal([[42], [42]]);
+	});
+
 	it('keeps the boat and deck synchronized across a full cycle at epoch-sized game times', () => {
 		const map = createWorldMap({ type: 0, flags: 0, regionsX: 1, regionsY: 1, defaultTile: TileType.Water });
 		const region = createRegion(0, 0);

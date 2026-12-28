@@ -18,7 +18,7 @@ import { fabric, cabinet, seating, storageBox, upholstery } from './furniture';
 const entities: EntityDescriptor[] = [];
 
 export function createBaseEntity(type: number, id: number, x: number, y: number): Entity {
-	return { id, type, x, y, z: 0, vx: 0, vy: 0, depth: 0, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0 };
+	return { id, type, x, y, z: 0, vx: 0, vy: 0, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0 };
 }
 
 export function createEntity(

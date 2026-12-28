@@ -12,7 +12,6 @@ export function mixTrigger(tileX: number, tileY: number, tileW: number, tileH: n
 	return base => {
 		base.triggerBounds = bounds;
 		base.triggerTall = tall;
-		base.triggerOn = false;
 	};
 }
 

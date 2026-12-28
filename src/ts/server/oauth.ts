@@ -9,11 +9,21 @@ import { Strategy as GithubStrategy } from 'passport-github2';
 import { Strategy as VKontakteStrategy } from 'passport-vkontakte';
 import { Strategy as PatreonStrategy } from 'passport-patreon';
 import { Strategy as DiscordStrategy } from 'passport-discord';
-import { Profile } from '../common/interfaces';
 import { PATREON_COLOR } from '../common/colors';
 import { colorToCSS } from '../common/color';
 import { config } from './config';
 import { IAccount } from './db';
+
+export interface Profile {
+	id: string;
+	provider: string;
+	emails: string[];
+	name: string | undefined;
+	username: string | undefined;
+	url: string | undefined;
+	createdAt: Date | undefined;
+	suspended: boolean | undefined;
+}
 
 export type OAuthProfileName = string | { familyName: string; givenName: string; };
 

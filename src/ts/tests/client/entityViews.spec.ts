@@ -27,10 +27,13 @@ describe('entity views', () => {
 			if (!type) return;
 			const entity = createEntity(type, 1, 2, 3, {}, defaultWorldState);
 			expect(entity, name).not.to.have.any.keys(
-				'draw', 'drawLight', 'drawLightSprite', 'palettes', 'update', 'coverBounds', 'prepareSeason', 'casterHeight'
+				'draw', 'drawLight', 'drawLightSprite', 'palettes', 'update', 'coverBounds', 'prepareSeason', 'casterHeight',
+				'depth', 'triggerOn'
 			);
-			if (!entityViews.has(name)) return;
 			const visible = createAnEntity(type, 1, 2, 3, {}, mockPaletteManager, defaultWorldState);
+			expect(visible.depth, name).equal(0);
+			expect(visible.triggerOn, name).equal(entity.triggerBounds ? false : undefined);
+			if (!entityViews.has(name)) return;
 			const render = name === 'xmas-lights' ? visible.drawLightSprite : name === 'xmas-light' ? visible.drawLight : visible.draw;
 			expect(render, name).to.be.a('function');
 			expect(visible.bounds, name).deep.equal(entity.bounds);

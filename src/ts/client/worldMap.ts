@@ -1,8 +1,8 @@
 import {
-	Point, TileType, Rect, MapInfo, Camera, Region, MapState, defaultMapState, MapType, EntityFlags, Weather,
+	Point, TileType, Rect, MapInfo, Camera, MapState, defaultMapState, MapType, EntityFlags, Weather,
 	EntityState, canWalk, MapFlags
 } from '../common/interfaces';
-import { Entity, Pony, WorldMap } from './interfaces';
+import { Entity, Pony, Region, WorldMap } from './interfaces';
 import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, removeItemFast, loopingFrame } from '../common/utils';
 import { isBoundsVisible } from '../common/camera';
 import {
@@ -493,6 +493,7 @@ export function updateMap(map: WorldMap, delta: number) {
 
 	forEachRegion(map, region => {
 		if (region.tilesDirty) {
+			region.frozenTileIndices = undefined;
 			updateTileIndices(region, map);
 			region.lastTileUpdate = performance.now();
 		}

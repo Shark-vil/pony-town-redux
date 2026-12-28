@@ -42,6 +42,7 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P2** [Closure.1 · Separate browser state, drawing and input from shared declarations](client-server.md#implementation-checkpoints) · [Ownership and rendering checks](audits/client-server-refactor-report.md#closure1)
 - [x] **P2** [Closure.2 · Enforce source, platform and compiled boundaries without exceptions](client-server.md#arch01-enforce-module-boundaries) · [CI and runtime checks](audits/client-server-refactor-report.md#closure2)
 - [x] **P2** [Closure.3 · Separate admin and presentation responsibilities](client-server.md#implementation-checkpoints) · [Account, release and color checks](audits/client-server-refactor-report.md#closure3)
+- [x] **P2** [Closure.4 · Keep local map and character state out of common data](client-server.md#implementation-checkpoints) · [Winter terrain, triggers and character checks](audits/client-server-refactor-report.md#closure4)
 - [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)

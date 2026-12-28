@@ -4,7 +4,7 @@ import { stub, assert } from 'sinon';
 import { Types } from 'mongoose';
 import { updateAuthInfo } from '../../server/authUtils';
 import { auth, genId } from '../mocks';
-import { Profile } from '../../common/interfaces';
+import { Profile } from '../../server/oauth';
 
 function profile(options: Partial<Profile>): Profile {
 	return options as Profile;

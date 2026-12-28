@@ -12,6 +12,29 @@ import { HASH } from '../../generated/hash';
 import { NAME_ERROR, VERSION_ERROR } from '../../common/errors';
 import { StorageService } from '../../components/services/storageService';
 
+describe('Model character data', () => {
+	it('keeps the decoded preview local when saving and reopening a character', async () => {
+		const post = stub().returns(from([undefined]));
+		const model = new Model(mock(HttpClient, { post }), mock(Router), mock(StorageService), mock(ErrorReporter));
+		await model.accountPromise;
+		model.account = { id: 'id', name: 'name' } as any;
+		const pony = model.pony;
+		pony.id = 'pony';
+		pony.name = 'Test';
+		pony.ponyInfo!.mane!.type = 3;
+		post.callsFake((_url: string, body: any) => from([body.pony]));
+
+		await model.savePony(pony);
+
+		const [url, body] = post.lastCall.args;
+		expect(url).equal('/api/pony/save');
+		expect(body.pony).not.to.have.property('ponyInfo');
+		expect(body.pony.info).to.be.a('string').and.not.empty;
+		expect(model.pony.ponyInfo).not.equal(pony.ponyInfo);
+		expect(model.pony.ponyInfo!.mane!.type).equal(3);
+	});
+});
+
 describe('Model account version', () => {
 	it('includes the page socket stamp in the authenticated join request', async () => {
 		const post = stub().returns(from([undefined]));

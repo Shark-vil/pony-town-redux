@@ -346,7 +346,6 @@ export interface Entity {
 	z: number;
 	vx: number;
 	vy: number;
-	depth: number;
 	timestamp: number;
 	name?: string;
 	crc?: number;
@@ -367,7 +366,6 @@ export interface Entity {
 	// trigger
 	triggerBounds?: Rect;
 	triggerTall?: boolean;
-	triggerOn?: boolean;
 
 	// minimap
 	minimap?: { color: number; rect: Rect; order: number; };
@@ -381,9 +379,7 @@ export interface Region {
 	y: number; // region number in Y axis
 	tiles: Uint8Array;
 	tileIndices: Int16Array;
-	frozenTileIndices?: Int16Array;
 	tilesDirty: boolean;
-	lastTileUpdate?: number;
 	randoms: Uint8Array;
 	entities: Entity[];
 	colliders: Entity[];
@@ -694,11 +690,6 @@ export const enum TileType {
 	WallV = 101,
 }
 
-export const tileTypeNames = [
-	'none', 'dirt', 'grass', 'water', 'wood', 'ice', 'snow-on-ice', 'walkable-water', 'boat', 'walkable-ice',
-	'stone', 'stone-2', 'elevated-dirt',
-];
-
 export const MAX_FLOOR_AREA = 144;
 export const houseTiles = [
 	{ type: TileType.Dirt, name: 'Dirt' },
@@ -946,7 +937,6 @@ export interface PonyObject {
 	desc?: string;
 	lastUsed?: string;
 	creator?: string;
-	ponyInfo?: PonyInfo;
 	hideSupport?: boolean;
 	respawnAtSpawn?: boolean;
 }
@@ -1093,18 +1083,6 @@ export interface OAuthProvider {
 	url?: string;
 	disabled?: boolean;
 	connectOnly?: boolean;
-	faIcon?: any;
-}
-
-export interface Profile {
-	id: string;
-	provider: string;
-	emails: string[];
-	name: string | undefined;
-	username: string | undefined;
-	url: string | undefined;
-	createdAt: Date | undefined;
-	suspended: boolean | undefined;
 }
 
 export interface GameStatus {

@@ -5,7 +5,7 @@ import { merge } from 'lodash';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { HASH } from '../../generated/hash';
 import {
-	AccountData, UpdateAccountData, AccountSettings, GameStatus, PonyObject, JoinTarget, JoinRequest, JoinResponse,
+	AccountData, UpdateAccountData, AccountSettings, GameStatus, PonyInfo, PonyObject, JoinTarget, JoinRequest, JoinResponse,
 	ChangelogResponse, OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, HiddenPlayer
 } from '../../common/interfaces';
 import { SocialSiteInfo, PalettePonyInfo } from '../../client/interfaces';
@@ -28,6 +28,10 @@ import { decodePonyInfo } from '../../client/ponyPalette';
 import { SECOND, PLAYER_DESC_MAX_LENGTH } from '../../common/constants';
 import { NEW_ACCOUNT_PONY_NAME } from '../../client/constants';
 import { canUseTag } from '../../common/characterRules';
+
+export interface EditablePony extends PonyObject {
+	ponyInfo?: PonyInfo;
+}
 
 export interface Friend extends FriendData {
 	entityId: number;
@@ -69,7 +73,7 @@ function getDefaultPony(ponies: PonyObject[]) {
 	return result || createDefaultPonyObject();
 }
 
-export function createDefaultPonyObject(): PonyObject {
+export function createDefaultPonyObject(): EditablePony {
 	return {
 		id: '',
 		name: '',
@@ -125,7 +129,7 @@ export class Model {
 	suffix = '';
 	friends: Friend[] | undefined = undefined;
 	friends$ = new BehaviorSubject<Friend[]>([]);
-	private _pony: PonyObject = createDefaultPonyObject();
+	private _pony: EditablePony = createDefaultPonyObject();
 	constructor(
 		private http: HttpClient,
 		private router: Router,
@@ -280,7 +284,7 @@ export class Model {
 	computeFriendsCRC() {
 		return this.friends ? computeFriendsCRC(this.friends.map(f => f.accountId)) : 0;
 	}
-	parsePonyObject(pony: PonyObject): PonyObject {
+	parsePonyObject(pony: PonyObject): EditablePony {
 		try {
 			const ponyInfo = decompressPonyString(pony.info, true);
 			return { ponyInfo, ...pony };
@@ -365,7 +369,7 @@ export class Model {
 		return observableToPromise(this.http.get<ChangelogResponse>('/api2/changelog'));
 	}
 	// ponies
-	savePony(pony: PonyObject, fast = false, play?: JoinTarget) {
+	savePony(pony: EditablePony, fast = false, play?: JoinTarget) {
 		return Promise.resolve()
 			.then(() => {
 				if (this.pending) {

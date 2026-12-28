@@ -1,7 +1,7 @@
 import { Animator } from './animator';
 import {
 	Action, Entity as SharedEntity, Expression, Eye, IMap, Iris, MapFlags, MapState, MapType, MessageType, ModInfo,
-	Muzzle, NotificationFlags, PartyDetails, Point, PonyInfoBase, Rect, Region, Season, SocialSite, SpriteSetBase,
+	Muzzle, NotificationFlags, PartyDetails, Point, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
 	TileType
 } from '../common/interfaces';
 import { Batch, ColorExtra, Palette, PaletteManager, PaletteSpriteBatch, Sprite, SpriteBatch } from '../graphics/interfaces';
@@ -54,6 +54,7 @@ export interface Says {
 
 // Rendering attaches optional state to the same object created by the shared catalog.
 export interface Entity extends SharedEntity {
+	triggerOn?: boolean;
 	tag?: string;
 	fake?: boolean;
 	selected?: boolean;
@@ -85,6 +86,7 @@ export interface Entity extends SharedEntity {
 	pickableY?: number;
 
 	// draw
+	depth?: number;
 	ox?: number;
 	oy?: number;
 	oz?: number;
@@ -237,6 +239,11 @@ export interface BrowserSettings {
 	hideChangelogModal?: boolean;
 	enableTestModalHotkey?: boolean;
 	showLookClickZones?: boolean;
+}
+
+export interface Region extends SharedRegion {
+	frozenTileIndices?: Int16Array;
+	lastTileUpdate?: number;
 }
 
 export interface WorldMap extends IMap<Region | undefined> {

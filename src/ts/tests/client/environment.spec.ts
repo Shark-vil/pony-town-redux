@@ -7,11 +7,10 @@ import { createPalette as addPalette, fakePaletteManager, setPaletteManager } fr
 import { PonyTownGame } from '../../client/game';
 import { EnvironmentClock, LightData, createLightData, getLightColor, getShadowColor } from '../../client/environmentClock';
 import { visualTileIndices } from '../../client/tileUtils';
-import { updateTileIndices } from '../../common/terrain';
 import { autoEnvironment, MapType, Season, TileType } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
 import { DAY_LENGTH, HOUR_LENGTH } from '../../common/timeUtils';
-import { createWorldMap, setRegion, setTileAtRegion } from '../../client/worldMap';
+import { createWorldMap, setRegion, setTileAtRegion, updateMap } from '../../client/worldMap';
 import { WHITE } from '../../common/colors';
 
 const LIGHT_DAY = WHITE;
@@ -169,8 +168,9 @@ describe('winter island shores', () => {
 			setRegion(map, region.x, 0, region);
 		}
 		const [left, right, distant] = regions;
-		const update = () => regions.forEach(r => { if (r.tilesDirty) updateTileIndices(r, map); });
+		const update = () => updateMap(map, 0);
 		update();
+		expect(map.regions[0]!.lastTileUpdate).to.be.a('number');
 		const ice = regions.map(r => r.tileIndices.slice());
 		const far = visualTileIndices(distant, map, Season.Winter);
 		for (const type of [TileType.Water, TileType.WalkableWater, TileType.Boat]) {

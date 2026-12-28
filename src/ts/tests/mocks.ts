@@ -46,7 +46,7 @@ export function entity(id: number, x = 0, y = 0, type = 0, more: Partial<Entity>
 
 export function serverEntity(id: number, x = 0, y = 0, type = 0, more: Partial<ServerEntity> = {}): ServerEntity {
 	return {
-		id, x, y, z: 0, vx: 0, vy: 0, depth: 0, type, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0,
+		id, x, y, z: 0, vx: 0, vy: 0, type, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0,
 		options: {}, ...more
 	};
 }

@@ -17,7 +17,7 @@ import { toPalette } from '../../../client/ponyPalette';
 import * as sprites from '../../../generated/sprites';
 import { boop, trot, stand, sitDownUp, lieDownUp, fly, flyBug } from '../../../client/ponyAnimations';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
-import { Model, getPonyTag } from '../../services/model';
+import { Model, getPonyTag, EditablePony } from '../../services/model';
 import { loadAndInitSpriteSheets, addTitles, createEyeSprite, addLabels } from '../../../client/spriteUtils';
 import { GameService } from '../../services/gameService';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
@@ -60,7 +60,7 @@ function eyeSprite(e: PonyEye | undefined) {
 }
 
 interface CharacterUndoState {
-	pony: PonyObject;
+	pony: EditablePony;
 	previewScale: number;
 	hidePreviewName: boolean;
 	hidePreviewTag: boolean;
@@ -154,11 +154,11 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 	fixed = false;
 	previewExtra = false;
 	previewMagic = false;
-	previewPony: PonyObject | undefined = undefined;
+	previewPony: EditablePony | undefined = undefined;
 	sites: SocialSiteInfo[] = [];
 	error?: string;
 	canSaveFiles = isFileSaverSupported();
-	importedPonies: PonyObject[] = [];
+	importedPonies: EditablePony[] = [];
 	pendingImportModal?: BsModalRef;
 	private savingLocked = false;
 	private interval?: any;
@@ -280,7 +280,7 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 	get pony() {
 		return this.model.pony;
 	}
-	set pony(value: PonyObject) {
+	set pony(value: EditablePony) {
 		this.model.selectPony(value);
 	}
 	get info() {
@@ -1102,14 +1102,14 @@ export class Character implements DoCheck, OnInit, OnDestroy {
 		if (file) {
 			const text = await readFileAsText(file);
 			const lines = text.split(/\r?\n/g);
-			const imported: PonyObject[] = [];
+			const imported: EditablePony[] = [];
 
 			for (const line of lines) {
 				try {
 					const [name, info, desc = ''] = line.split(/\t/g);
 
 					if (name && info) {
-						const pony: PonyObject = {
+						const pony: EditablePony = {
 							name,
 							id: '',
 							info,

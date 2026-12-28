@@ -22,6 +22,9 @@ function checkEntity(entity: Entity) {
 }
 
 export function attachEntityView(entity: Entity, options: EntityOptions = entity.options || {}, world: EntityWorldState = defaultWorldState) {
+	entity.depth = 0;
+	if (entity.triggerBounds) entity.triggerOn = false;
+
 	const parts = views[entity.type];
 	if (parts) {
 		for (const attach of parts) attach(entity, options, world);
