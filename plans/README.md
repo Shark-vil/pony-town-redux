@@ -1,6 +1,8 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **24 features and 5 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. **23 features and 3 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+
+The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02.
 
 ## Next work in order
 

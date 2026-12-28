@@ -21,7 +21,7 @@ Each row summarizes three runs. The recorder used a 100 ms tick budget, a 5.5–
 
 All recorded live runs had 62 tick samples, zero missed deadlines and zero callbacks above budget. Each nearby movement run observed 100 updates from the other player. The separated clients received zero remote movement updates and zero remote local-chat probes. Recorded server payload totals were 5,940–10,886 sent bytes for nearby motion and 1,937–6,040 for spread motion. Island runs observed 24–27 matching tile updates, 20–22 completed map transfers and zero tile deltas crossing between parties. The fixture driver reported no failed admissions in the completed runs.
 
-The final island smoke check also counted edits per party. It observed three and six matching tile deltas respectively, eight trips and zero crossovers. This check covers live deltas. It does not compare all cells in the initial tile snapshots.
+The final island smoke check also counted edits per party. It observed three and six matching tile deltas respectively, eight trips and zero crossovers. The check covers live deltas. A full comparison of initial tile snapshots remains outside this run.
 
 Across the recorded live windows, process RSS samples spanned 190–283 MiB, heap used 73–120 MiB and external memory 57–63 MiB. Process CPU totals were 16–344 ms per window. The longest observed GC entry was 22.95 ms, and event-loop delay p95 was 15.84–16.10 ms. These are process-wide readings, including login and admin work.
 
@@ -29,4 +29,4 @@ With two Chrome sessions on the local Test server, the recording captured 168 ti
 
 ## Simulation and interpretation
 
-Three flat-map runs per layout with 128 moving entities reported callback p95 of 0.202–0.280 ms clustered and 0.200–0.240 ms spread. The simulation sends no network traffic. Start delay was substantially larger than callback work in the live captures, and the short recording and control ranges overlap. The baseline gives reproducible scenarios and a comparison point for the architecture changes. It does not establish a server capacity, a retained-memory trend or an optimization priority for PERF03 or PERF04.
+Three flat-map runs per layout with 128 moving entities reported callback p95 of 0.202–0.280 ms clustered and 0.200–0.240 ms spread. The simulation measures in-process world updates. Start delay was substantially larger than callback work in the live captures, and the short recording and control ranges overlap. The baseline gives reproducible scenarios and a comparison point for the architecture changes. Capacity, retained-memory trends and tuning priorities for PERF03 and PERF04 require longer, representative workloads.
