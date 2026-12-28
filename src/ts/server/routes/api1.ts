@@ -28,7 +28,7 @@ export default function (server: ServerConfig, settings: Settings) {
 					(lastBrowserId && account.lastBrowserId !== lastBrowserId)) {
 					account.lastUserAgent = lastUserAgent;
 					account.lastBrowserId = lastBrowserId;
-					Account.updateOne({ _id: account._id }, { lastUserAgent, lastBrowserId }, noop);
+					Account.updateOne({ _id: account._id }, { lastUserAgent, lastBrowserId }).exec().catch(noop);
 				}
 
 				return await getAccountData(account);

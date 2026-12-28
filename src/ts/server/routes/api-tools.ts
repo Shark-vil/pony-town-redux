@@ -25,9 +25,9 @@ export default function (server: ServerConfig, settings: Settings, world: World 
 	});
 
 	app.get('/animation/:id', offline, (req, res) => {
-		const filePath = path.join(paths.store, req.params.id);
-
-		res.sendFile(filePath);
+		const { id } = req.params;
+		if (typeof id !== 'string') return res.sendStatus(400);
+		return res.sendFile(id, { root: paths.store });
 	});
 
 	app.post('/animation', offline, (req, res) => {

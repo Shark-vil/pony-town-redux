@@ -191,7 +191,7 @@ describe('Player building', () => {
 			}
 		}
 		const last = getTile(map, 34, 22);
-		serverActions.changeTile(34, 22, 255);
+		serverActions.changeTile(34, 22, 255 as TileType);
 		expect(getTile(map, 34, 22)).equal(last);
 		const saved = saveMap(map, { saveTiles: true });
 		serverActions.action(Action.UndoBuild);

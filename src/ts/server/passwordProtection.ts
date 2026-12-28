@@ -61,7 +61,10 @@ export function checkConfirmation(password: string, confirmation: unknown) {
 	if (password !== confirmation) throw new UserError('Passwords do not match.');
 }
 
-const failures = () => connection.db.collection('passwordFailures');
+function failures() {
+	if (!connection.db) throw new Error('Database unavailable');
+	return connection.db.collection<{ _id: string; until: number; expires: Date; times: number[] }>('passwordFailures');
+}
 export function createFailureIndex() {
 	return failures().createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
 }
@@ -79,17 +82,14 @@ export async function lockSeconds(ip: string, failed = false, now = Date.now()) 
 	const recent = { $filter: {
 		input: { $ifNull: ['$times', []] }, as: 'time', cond: { $gt: ['$$time', now - 15 * MINUTE] },
 	} };
-	// The bundled MongoDB driver predates pipeline support in findOneAndUpdate.
-	const result = await connection.db.command({
-		findAndModify: 'passwordFailures', query: { _id }, upsert: true, new: true,
-		update: [
-			{ $set: { times: { $cond: [locked, [], { $concatArrays: [recent, [now]] }] } } },
-			{ $set: { until: { $cond: [locked, '$until', { $cond: [{ $gte: [{ $size: '$times' }, 3] }, until, 0] }] } } },
-			{ $set: {
-				times: { $cond: [locked, [], '$times'] },
-				expires: { $cond: [locked, { $toDate: '$until' }, new Date(now + 15 * MINUTE)] },
-			} },
-		],
-	});
-	return Math.max(0, Math.ceil((result.value!.until - now) / 1000));
+	const result = await failures().findOneAndUpdate({ _id }, [
+		{ $set: { times: { $cond: [locked, [], { $concatArrays: [recent, [now]] }] } } },
+		{ $set: { until: { $cond: [locked, '$until', { $cond: [{ $gte: [{ $size: '$times' }, 3] }, until, 0] }] } } },
+		{ $set: {
+			times: { $cond: [locked, [], '$times'] },
+			expires: { $cond: [locked, { $toDate: '$until' }, new Date(now + 15 * MINUTE)] },
+		} },
+	], { upsert: true, returnDocument: 'after' });
+	if (!result) throw new Error('Failed to record sign-in attempt');
+	return Math.max(0, Math.ceil((result.until - now) / 1000));
 }

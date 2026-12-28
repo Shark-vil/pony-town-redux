@@ -2,7 +2,6 @@ import { Model } from 'mongoose';
 import { removeItem, maxDate } from '../../common/utils';
 import { logger as defaultLogger } from '../logger';
 import { Document } from '../../common/adminInterfaces';
-import { iterate } from '../db';
 
 const tickInterval = 1000;
 
@@ -161,7 +160,7 @@ export class LiveList<T extends Document> {
 		const applyUpdate = this.config.onUpdate || Object.assign;
 		let addedOrUpdated = false;
 
-		await iterate(query.lean(), update => {
+		for await (const update of query.lean<T[]>().cursor()) {
 			try {
 				fixDocumentId(update);
 
@@ -186,7 +185,7 @@ export class LiveList<T extends Document> {
 			} catch (e) {
 				console.error(e);
 			}
-		});
+		}
 
 		if (addedOrUpdated && this.config.onAddedOrUpdated) {
 			this.config.onAddedOrUpdated();

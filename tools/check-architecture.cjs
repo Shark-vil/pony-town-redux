@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { createRequire, isBuiltin } = require('node:module');
-const ts = require('typescript');
+const ts = require('typescript-server');
 
 const configPath = "resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json')";
 const portable = new Set(['base64-js', 'core-js', 'lodash', 'moment', 'rollbar', 'rxjs', 'timsort', 'tslib']);
@@ -103,7 +103,7 @@ function dependencies(file, name, resolve, checker) {
 			spec = node.arguments[0];
 			if (!spec || !ts.isStringLiteralLike(spec)) {
 				// The private server config is a JSON file selected at startup.
-				if (name === 'server/config.ts' && spec?.getText(file).replace(/^path_1\./, '') === configPath) return;
+				if (name === 'server/config.ts' && spec?.getText(file).replace(/^\(0, path_1\.resolve\)/, 'resolve') === configPath) return;
 				throw new Error(name + ': cannot verify ' + node.getText(file));
 			}
 		}

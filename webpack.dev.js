@@ -3,7 +3,7 @@ const merge = require('webpack-merge');
 const common = require('./webpack.common.js');
 
 const compilerOptions = {
-	...require('./tsconfig.json').compilerOptions,
+	...require('./tsconfig.browser.json').compilerOptions,
 	target: 'es5',
 	module: 'es2015',
 	downlevelIteration: true,
@@ -40,6 +40,7 @@ module.exports = merge(common, {
 					{
 						loader: 'ts-loader',
 						options: {
+							configFile: 'tsconfig.browser.json',
 							compilerOptions,
 							// The TypeScript watcher checks the full project. Node tools use a different module target.
 							onlyCompileBundledFiles: true,

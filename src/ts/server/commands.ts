@@ -1093,28 +1093,29 @@ export function createCommands(world: World): Command[] {
 			if (!arg) {
 				throw new UserError('provide date or reset');
 			}
-			if (arg.toLowerCase() === 'reset') {
-				const prev = createdBackup.get(client);
-				if (prev === undefined) {
-					saySystem(client, 'no backup available');
-					return;
-				}
-				client.account.createdAt = prev;
-				Account.updateOne({ _id: client.accountId }, { createdAt: prev }).exec();
-				createdBackup.delete(client);
-				saySystem(client, 'creation date restored');
+			const reset = arg.toLowerCase() === 'reset';
+			const date = reset ? createdBackup.get(client) : new Date(arg);
+			if (!date) {
+				saySystem(client, 'no backup available');
 				return;
 			}
-			const d = new Date(arg);
-			if (isNaN(d.getTime())) {
+			if (isNaN(date.getTime())) {
 				throw new UserError('invalid date format');
 			}
-			if (!createdBackup.has(client)) {
-				createdBackup.set(client, client.account.createdAt);
-			}
-			client.account.createdAt = d;
-			Account.updateOne({ _id: client.accountId }, { createdAt: d }).exec();
-			saySystem(client, `creation date set to ${d.toISOString().replace(/T.*$/, '')}`);
+
+			const original = client.account.createdAt;
+			return Account.updateOne({ _id: client.accountId }, { createdAt: date }, { overwriteImmutable: true }).exec()
+				.then(result => {
+					if (!result.matchedCount) throw new Error('Account does not exist');
+					if (reset) createdBackup.delete(client);
+					else if (!createdBackup.has(client)) createdBackup.set(client, original);
+					client.account.set('createdAt', date, { overwriteImmutable: true });
+					saySystem(client, reset ? 'creation date restored' : `creation date set to ${date.toISOString().replace(/T.*$/, '')}`);
+				})
+				.catch(error => {
+					logger.error(error);
+					saySystem(client, 'failed to update creation date');
+				});
 		}, false, 'Admin'),
 
 		command(['togglerestore'], '/togglerestore - toggle terrain restoration', 'admin', ({ world: { options } }, client) => {

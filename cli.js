@@ -8,18 +8,13 @@ const db = require('./src/scripts/server/db');
 const config = require('./src/scripts/server/config').config;
 const argv = require('yargs').option('addrole', { type: 'array' }).option('removerole', { type: 'array' }).argv;
 
-mongoose.connect(config.db, {
-	reconnectTries: Number.MAX_VALUE,
-	useNewUrlParser: true,
-	useCreateIndex: true,
-	useFindAndModify: false,
-});
-
-function iterate(query, onData, onEnd = () => process.exit()) {
-	query.cursor().on('data', onData).on('end', onEnd);
+async function iterate(query, onData) {
+	for await (const doc of query.cursor()) {
+		await onData(doc);
+	}
 }
 
-function generatePonyStats() {
+async function generatePonyStats() {
 	const sets = {};
 	const fields = {};
 	const defaultPony = ponyInfo.createDefaultPony();
@@ -35,7 +30,7 @@ function generatePonyStats() {
 	setFields.forEach(key => sets[key] = new Map());
 	otherFields.forEach(key => fields[key] = new Map());
 
-	iterate(db.Character.find({}, '_id name info'), doc => {
+	await iterate(db.Character.find({}, '_id name info'), doc => {
 		try {
 			const pony = decompressPony(doc.info);
 
@@ -61,35 +56,34 @@ function generatePonyStats() {
 			console.log('id: ', doc._id);
 			console.log('info: ', doc._info);
 		}
-	}, () => {
-		const setsData = _.flatten(Object.keys(sets)
-			.sort()
-			.map(key => {
-				const patterns = _.range(0, 1 + _.max(entries(sets[key]).map(e => _.max(entries(e[1]).map(x => x[0])))));
+	});
 
-				return [
-					[],
-					[key],
-					['', '', 'pattern'],
-					['', '', ...patterns],
-					...entries(sets[key])
-						.sort(([a], [b]) => a - b)
-						.map(([key, value], i) => [i === 0 ? 'type' : '', key, ...patterns.map(pat => value.get(pat) || 0)]),
-				];
-			}));
+	const setsData = _.flatten(Object.keys(sets)
+		.sort()
+		.map(key => {
+			const patterns = _.range(0, 1 + _.max(entries(sets[key]).map(e => _.max(entries(e[1]).map(x => x[0])))));
 
-		const fieldsData = _.flatten(Object.keys(fields)
-			.sort()
-			.map(key => [
+			return [
 				[],
 				[key],
-				...entries(fields[key]).sort(([a], [b]) => a - b).map(([key, value]) => ['', key, value]),
-			]));
+				['', '', 'pattern'],
+				['', '', ...patterns],
+				...entries(sets[key])
+					.sort(([a], [b]) => a - b)
+					.map(([key, value], i) => [i === 0 ? 'type' : '', key, ...patterns.map(pat => value.get(pat) || 0)]),
+			];
+		}));
 
-		fs.writeFileSync('stats.csv', `${toCsv(setsData)}\n\n${toCsv(fieldsData)}`, 'utf8');
-		console.log('done');
-		process.exit();
-	});
+	const fieldsData = _.flatten(Object.keys(fields)
+		.sort()
+		.map(key => [
+			[],
+			[key],
+			...entries(fields[key]).sort(([a], [b]) => a - b).map(([key, value]) => ['', key, value]),
+		]));
+
+	fs.writeFileSync('stats.csv', `${toCsv(setsData)}\n\n${toCsv(fieldsData)}`, 'utf8');
+	console.log('done');
 
 	function entries(map) {
 		return Array.from(map.entries());
@@ -100,75 +94,38 @@ function generatePonyStats() {
 	}
 }
 
-function fixCharacterStates() {
-	const config = require('./config.json');
+async function fixCharacterStates() {
+	const filter = { state: { $exists: true } };
+	const total = await db.Character.countDocuments(filter).exec();
+	let migrated = 0;
+	console.log('started', total);
 
-	db.Character.countDocuments({ state: { $exists: true } }, (err, total) => {
-		let migrated = 0;
-		let updating = 0;
-		let done = false;
+	await iterate(db.Character.find(filter, '_id name state'), async doc => {
+		const before = doc.state;
+		const after = {};
 
-		if (err) {
-			console.error(err);
-			process.exit();
-		}
+		for (const { id, name } of config.servers) {
+			const state = _.clone(before[name]);
 
-		console.log('started', total);
+			if (state) {
+				if (!state.hold) delete state.hold;
+				if (!state.map) delete state.map;
 
-		iterate(db.Character.find({ state: { $exists: true } }, '_id name state'), doc => {
-			const before = doc.state;
-			const after = {};
+				const flags = (state.right ? 1 : 0) | (state.extra ? 2 : 0);
+				delete state.right;
+				delete state.extra;
 
-			for (const { id, name } of config.servers) {
-				const state = _.clone(before[name]);
-
-				if (state) {
-					if (!state.hold) {
-						delete state.hold;
-					}
-
-					if (!state.map) {
-						delete state.map;
-					}
-
-					const flags = (state.right ? 1 : 0) | (state.extra ? 2 : 0);
-					delete state.right;
-					delete state.extra;
-
-					if (flags) {
-						state.flags = flags;
-					}
-
-					after[id] = state;
-				}
-
-				if (before[id]) {
-					after[id] = _.clone(before[id]);
-				}
+				if (flags) state.flags = flags;
+				after[id] = state;
 			}
 
-			updating++;
-			db.Character.update({ _id: doc._id }, { state: after }, e => {
-				migrated++;
-				updating--;
+			if (before[id]) after[id] = _.clone(before[id]);
+		}
 
-				if (e) {
-					console.error(e);
-				}
-
-				if ((migrated % 10000) === 0) {
-					console.log('migrated', migrated, 'of', total);
-				}
-
-				if (done && updating === 0) {
-					console.log('ALL DONE');
-				}
-			});
-		}, () => {
-			done = true;
-			console.log('done iterating');
-		});
+		await db.Character.updateOne({ _id: doc._id }, { state: after }).exec();
+		if (++migrated % 10000 === 0) console.log('migrated', migrated, 'of', total);
 	});
+	console.log('ALL DONE');
 }
 
 async function updateCharacterPositions() {
@@ -178,7 +135,7 @@ async function updateCharacterPositions() {
 
 	console.log('updating', total);
 
-	iterate(db.Character.find({ state: { $exists: true } }, '_id name state'), doc => {
+	await iterate(db.Character.find({ state: { $exists: true } }, '_id name state'), async doc => {
 		const state = doc.state;
 
 		if (state) {
@@ -193,22 +150,12 @@ async function updateCharacterPositions() {
 			}
 
 			if (changed) {
-				db.Character.updateOne({ _id: doc._id }, { state }, () => {
-					done++;
-
-					if ((done % 10000) === 0) {
-						console.log(`done ${done} / ${total}`);
-					}
-				});
-			} else {
-				done++;
-
-				if ((done % 10000) === 0) {
-					console.log(`done ${done} / ${total}`);
-				}
+				await db.Character.updateOne({ _id: doc._id }, { state }).exec();
 			}
+			if (++done % 10000 === 0) console.log(`done ${done} / ${total}`);
 		}
-	}, () => console.log('done'));
+	});
+	console.log('done');
 }
 
 async function createPerfTestAccounts() {
@@ -219,11 +166,9 @@ async function createPerfTestAccounts() {
 		const char = ponies[i % ponies.length];
 		await db.Character.create({ account: account._id, name: `perf-${i}`, info: char.info });
 	}
-
-	process.exit();
 }
 
-function settingsStats() {
+async function settingsStats() {
 	let filterSwearWords = [0, 0];
 	let filterCyrillic = [0, 0];
 	let ignorePartyInvites = [0, 0];
@@ -233,7 +178,7 @@ function settingsStats() {
 	let chatlogRange = _.times(13, () => 0);
 	let filterWords = [];
 
-	iterate(db.Account.find({}, 'settings'), doc => {
+	await iterate(db.Account.find({}, 'settings'), doc => {
 		if (doc.settings) {
 			filterSwearWords[doc.settings.filterSwearWords | 0]++;
 			filterCyrillic[doc.settings.filterCyrillic | 0]++;
@@ -244,47 +189,35 @@ function settingsStats() {
 			chatlogRange[doc.settings.chatlogRange | 0]++;
 			doc.settings.filterWords && filterWords.push(doc.settings.filterWords);
 		}
-	}, () => {
-		const pad = 20;
-		filterWords.forEach(x => console.log(JSON.stringify(x)));
-		console.log('---------------------------------------------');
-		console.log(`${_.padStart(`filterSwearWords`, pad)}: ${filterSwearWords.join(', ')}`);
-		console.log(`${_.padStart(`filterCyrillic`, pad)}: ${filterCyrillic.join(', ')}`);
-		console.log(`${_.padStart(`ignorePartyInvites`, pad)}: ${ignorePartyInvites.join(', ')}`);
-		console.log(`${_.padStart(`ignorePublicChat`, pad)}: ${ignorePublicChat.join(', ')}`);
-		console.log(`${_.padStart(`seeThroughObjects`, pad)}: ${seeThroughObjects.join(', ')}`);
-		console.log(`${_.padStart(`chatlogRange`, pad)}: ${chatlogRange.join(', ')}`);
-		console.log(`${_.padStart(`chatlogOpacity`, pad)}: ${chatlogOpacity.join(', ')}`);
-		console.log('done');
-		process.exit();
 	});
+
+	const pad = 20;
+	filterWords.forEach(x => console.log(JSON.stringify(x)));
+	console.log('---------------------------------------------');
+	console.log(`${_.padStart(`filterSwearWords`, pad)}: ${filterSwearWords.join(', ')}`);
+	console.log(`${_.padStart(`filterCyrillic`, pad)}: ${filterCyrillic.join(', ')}`);
+	console.log(`${_.padStart(`ignorePartyInvites`, pad)}: ${ignorePartyInvites.join(', ')}`);
+	console.log(`${_.padStart(`ignorePublicChat`, pad)}: ${ignorePublicChat.join(', ')}`);
+	console.log(`${_.padStart(`seeThroughObjects`, pad)}: ${seeThroughObjects.join(', ')}`);
+	console.log(`${_.padStart(`chatlogRange`, pad)}: ${chatlogRange.join(', ')}`);
+	console.log(`${_.padStart(`chatlogOpacity`, pad)}: ${chatlogOpacity.join(', ')}`);
+	console.log('done');
 }
 
 async function clearOrphanedIgnores() {
 	const ids = new Set();
 	let removed = 0;
 
-	iterate(db.Account.find({}, '_id').lean(), doc => ids.add(doc._id.toString()), () => {
-		iterate(db.Account.find({ ignores: { $exists: true, $not: { $size: 0 } } }, '_id ignores').lean(), doc => {
-			const remove = [];
-
-			if (doc.ignores) {
-				for (const ignore of doc.ignores) {
-					if (!ids.has(ignore) || doc._id.toString() === ignore) {
-						remove.push(ignore);
-					}
-				}
-			}
-
-			if (remove.length) {
-				removed += remove.length;
-				db.Account.updateOne({ _id: doc._id }, { $pull: { ignores: remove } }, err => console.log(err || 'removed'));
-			}
-		}, () => {
-			console.log('done, removed: ', removed);
-			process.exit();
-		});
+	await iterate(db.Account.find({}, '_id').lean(), doc => ids.add(doc._id.toString()));
+	const query = db.Account.find({ ignores: { $exists: true, $not: { $size: 0 } } }, '_id ignores').lean();
+	await iterate(query, async doc => {
+		const remove = (doc.ignores || []).filter(id => !ids.has(id) || doc._id.toString() === id);
+		if (remove.length) {
+			await db.Account.updateOne({ _id: doc._id }, { $pull: { ignores: { $in: remove } } }).exec();
+			removed += remove.length;
+		}
 	});
+	console.log('done, removed: ', removed);
 }
 
 async function toggleRole(give, id, roles) {
@@ -299,21 +232,26 @@ async function toggleRole(give, id, roles) {
 		console.log('error: usage: node cli.js --addrole <account_id> <role_name>');
 		console.log('  roles: owner, admin, mod, dev');
 	}
-
-	process.exit();
 }
 
-if (argv.settingsstats) {
-	settingsStats();
-} else if (argv.shift) {
-	updateCharacterPositions();
-} else if (argv.clearignores) {
-	clearOrphanedIgnores();
-} else if (argv.addrole) {
-	toggleRole(true, argv.addrole[0], argv.addrole[1]);
-} else if (argv.removerole) {
-	toggleRole(false, argv.removerole[0], argv.removerole[1]);
-} else {
-	console.log('invalid arg');
-	process.exit();
+async function main() {
+	await mongoose.connect(config.db);
+	if (argv.settingsstats) {
+		await settingsStats();
+	} else if (argv.shift) {
+		await updateCharacterPositions();
+	} else if (argv.clearignores) {
+		await clearOrphanedIgnores();
+	} else if (argv.addrole) {
+		await toggleRole(true, argv.addrole[0], argv.addrole[1]);
+	} else if (argv.removerole) {
+		await toggleRole(false, argv.removerole[0], argv.removerole[1]);
+	} else {
+		console.log('invalid arg');
+	}
 }
+
+main().finally(() => mongoose.disconnect()).catch(err => {
+	console.error(err);
+	process.exitCode = 1;
+});

@@ -289,8 +289,7 @@ function getSpriteImageData(s: ExtSprite): ImageData | undefined {
 		return undefined;
 
 	const context = s.image.getContext('2d')!;
-	const { width, height, data } = context.getImageData(s.ox, s.oy, s.w, s.h);
-	return { width, height, data };
+	return context.getImageData(s.ox, s.oy, s.w, s.h);
 }
 
 export function createSpriteSheet(name: string, images: ExtSprite[], log: boolean, size: number, bg?: string, pack = false) {

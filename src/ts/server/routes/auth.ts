@@ -200,7 +200,7 @@ async function handleAuth(
 	req: Request, res: Response, error: Error | null, account: IAccount | null,
 ) {
 	const user = req.user as IAccount | undefined;
-	const merge = isMerge(user && user.id);
+	const merge = user && isMerge(user.id);
 
 	try {
 		if (error) {
@@ -312,7 +312,7 @@ export function authRoutes(
 		const loopback = ['localhost', '127.0.0.1', '[::1]'];
 		const paths = ['/password/login', '/password/register'];
 		app.post(paths, (req, res, next) => {
-			const directLoopback = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].includes(req.ip);
+			const directLoopback = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].includes(req.ip || '');
 			// Docker's loopback port reaches Express through the bridge network.
 			const dockerLoopback = process.env.PONY_DOCKER_LOOPBACK === '1' && req.get('Host') === authority;
 			const localHTTP = loopback.includes(hostname) && (directLoopback || dockerLoopback);
@@ -374,7 +374,8 @@ export function authRoutes(
 	}
 
 	if (mockLogin && !config.passwordAuth) {
-		use(new LocalStrategy((login, _pass, done) => Account.findOne({ _id: login, loginName: { $exists: false } }, done)));
+		use(new LocalStrategy((login, _pass, done) =>
+			Account.findOne({ _id: login, loginName: { $exists: false } }).exec().then(a => done(null, a || false), done)));
 		app.get('/local', authenticate('local', { successRedirect: '/', failureRedirect: '/failed-login' }));
 	}
 

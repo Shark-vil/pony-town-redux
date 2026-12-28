@@ -308,7 +308,7 @@ export interface CharacterState {
 
 export interface CharacterBase<ID> extends TimestampsBase {
 	account: ID;
-	site?: ID;
+	site?: ID | null;
 	tag?: string;
 	name: string;
 	desc?: string;

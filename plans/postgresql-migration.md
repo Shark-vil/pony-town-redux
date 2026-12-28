@@ -80,7 +80,7 @@ Run the repository build and test commands from the root. Use `npm ci` for a fre
 
 ```powershell
 npm run build
-node node_modules/typescript/bin/tsc --noEmit
+npm run ts -- --noEmit
 npm run lint
 npm test
 node --test tools/dev-server.test.cjs

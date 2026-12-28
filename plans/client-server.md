@@ -41,7 +41,7 @@ At that revision the emitted graph from [server.ts](../src/ts/server/server.ts) 
 
 ### Verification for implementation changes
 
-- Follow [setup and asset generation](../README.md#your-first-build). Run focused tests, `npm run build`, `node node_modules/typescript/bin/tsc --noEmit`, `npm test` and `git diff --check`. Check the affected production, development, beta, tools and standalone admin paths. Preserve flags, roles, server validation, save formats and wire IDs.
+- Follow [setup and asset generation](../README.md#your-first-build). Run focused tests, `npm run build`, `npm run ts -- --noEmit`, `npm test` and `git diff --check`. Check the affected production, development, beta, tools and standalone admin paths. Preserve flags, roles, server validation, save formats and wire IDs.
 - Use BrowserMCP through the normal UI for affected browser behavior. Verify the second client's view of shared state, reconnect and inspect console errors. Apply the [game design](../SPEC_GAME_DESIGN.md) and [interface](../SPEC_UI.md) specifications where relevant. Record unverified cases explicitly.
 - Keep performance evidence reproducible. Report run-to-run spread, regressions and failed runs. Retain an optimization only when its benefit exceeds measurement noise without a material regression in the other scenarios. If no hotspot is confirmed, document the evidence and defer the change.
 

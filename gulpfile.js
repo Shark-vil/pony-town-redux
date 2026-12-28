@@ -101,7 +101,9 @@ const manifest = cb => {
 };
 
 const sprites = async () => {
-	await runAsync(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts']);
+	await runAsync(process.execPath, [
+		'node_modules/ts-node/dist/bin.js', '--compiler', 'typescript-server', '--transpile-only', 'src/ts/tools/create-sprites.ts',
+	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
 		gulpif(!argv.fast, imagemin()),

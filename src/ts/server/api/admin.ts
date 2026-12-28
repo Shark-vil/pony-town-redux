@@ -7,7 +7,7 @@ import {
 import { eventFields, InternalGameServerState, InternalLoginServerState } from '../adminInterfaces';
 import { execAsync } from '../serverUtils';
 import {
-	IAccount, Account, Origin, Event, iterate, ISession, Session, SupporterInvite as DBSupporterInvite,
+	Account, Origin, Event, Session, SupporterInvite as DBSupporterInvite,
 	findAccount, ISupporterInvite, ID
 } from '../db';
 import { servers, serverStatus, loginServers } from '../internal';
@@ -158,7 +158,7 @@ export async function getChat(search: string, date: string, caseInsensitive: boo
 }
 
 export async function getChatForAccounts(accountIds: string[], date: string) {
-	const accounts: Partial<IAccount>[] = await Account.find({ _id: { $in: accountIds } }, '_id merges').lean().exec();
+	const accounts = await Account.find({ _id: { $in: accountIds } }, '_id merges').lean().exec();
 	const map = new Map<string, string>();
 	const ids = flatten(accounts.map(a => [a._id.toString(), ...(a.merges || []).map(a => a.id)]));
 
@@ -181,7 +181,7 @@ export async function getChatForAccounts(accountIds: string[], date: string) {
 export async function clearSessions(accountId: string) {
 	const clearIds: string[] = [];
 
-	await iterate<ISession>(Session.find({ session: { $exists: true } }).lean() as any, session => {
+	for await (const session of Session.find({ session: { $exists: true } }).lean().cursor()) {
 		try {
 			if (session.session) {
 				const data = JSON.parse(session.session);
@@ -191,12 +191,12 @@ export async function clearSessions(accountId: string) {
 					clearIds.push(session._id);
 				}
 			}
-		} catch (e) {
-			logger.error('Error when claring session', e, session._id, session.session);
+		} catch {
+			logger.error('Invalid session data while signing out user');
 		}
-	});
+	}
 
-	await Session.deleteOne({ _id: { $in: clearIds } }).exec();
+	await Session.deleteMany({ _id: { $in: clearIds } }).exec();
 }
 
 export async function updateOrigin(update: UpdateOrigin) {

@@ -26,7 +26,6 @@ declare const TIMING: boolean;
 declare const TESTS: boolean;
 
 declare module '*.json';
-declare module 'connect-mongo';
 
 declare module 'passport-google-oauth20' { export const Strategy: any; }
 declare module 'passport-twitter' { export const Strategy: any; }

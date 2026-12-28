@@ -9,7 +9,7 @@ import * as expressSession from 'express-session';
 import * as serveFavicon from 'serve-favicon';
 import * as Rollbar from 'rollbar';
 import * as passport from 'passport';
-import * as connectMongo from 'connect-mongo';
+import { MongoStore } from 'connect-mongo';
 import * as express from 'express';
 import { Server as WebSocketServer } from 'ws';
 import { compact, once } from 'lodash';
@@ -67,18 +67,7 @@ function getServiceWorker() {
 	}
 }
 
-mongoose.connect(config.db, {
-	reconnectTries: Number.MAX_VALUE,
-	useNewUrlParser: true,
-	useCreateIndex: true,
-	useFindAndModify: false,
-});
-
-if (args.login && config.passwordAuth) {
-	mongoose.connection.once('open', () => createFailureIndex().catch(error => logger.error(error)));
-}
-
-const MongoStore = connectMongo(expressSession);
+const database = mongoose.connect(config.db);
 const app = express();
 const production = app.get('env') === 'production';
 const maxAge = production ? YEAR : 0;
@@ -172,7 +161,7 @@ app.use(require('cookie-parser')());
 if (args.login || args.admin) {
 	passport.serializeUser<string>((account, done) => done(null, (account as IAccount)._id.toString()));
 	passport.deserializeUser<string>((id, done) =>
-		Account.findById(id, (err, a) => done(err, a && !isBanned(a) ? a : false)));
+		Account.findById(id).exec().then(a => done(null, a && !isBanned(a) ? a : false), done));
 }
 
 const ignore = [
@@ -206,7 +195,7 @@ const createSession = () => expressSession({
 	cookie: {
 		maxAge: WEEK * 2,
 	},
-	store: new MongoStore({ mongooseConnection: mongoose.connection }),
+	store: MongoStore.create({ clientPromise: database.then(db => db.connection.getClient()) }),
 });
 
 const statsPath = pathTo('logs', `stats-${server.id}.csv`);
@@ -400,7 +389,12 @@ app.use((err: any, req: any, res: express.Response, next: any) => {
 	}
 });
 
-reloadSettings().then(() => {
+database.then(async () => {
+	if (args.login && config.passwordAuth) {
+		await createFailureIndex();
+	}
+	await reloadSettings();
+
 	if (args.login || args.game) {
 		stats.startStatTracking();
 	}
@@ -441,4 +435,7 @@ reloadSettings().then(() => {
 		logger.info(`Listening on port ${port} (${options.join(', ')})`);
 		if (process.env.PONY_DEV_BIND && process.connected && process.send) process.send(config.host);
 	});
+}).catch(error => {
+	logger.error(error);
+	process.exit(1);
 });

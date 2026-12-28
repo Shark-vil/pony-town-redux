@@ -66,10 +66,11 @@ Browser and server modules may import shared TypeScript. Keep browser callbacks 
 ## Verification
 
 - Reproduce bugs where practical. Add focused regression coverage for changed behavior. Keep assertions meaningful and justify fixture changes.
-- After generating required sources, run `node node_modules/typescript/bin/tsc --noEmit` for type checking. Use `npm test` for the compiled suite. To run one suite directly in PowerShell, replace the example path as needed.
+- After generating required sources, run `npm run ts -- --noEmit` for type checking. Use `npm test` for the compiled suite. To run one suite directly in PowerShell, replace the example path as needed.
 
   ```powershell
   $env:TS_NODE_FILES = 'true'
+  $env:TS_NODE_COMPILER = 'typescript-server'
   node node_modules/mocha/bin/mocha -r ts-node/register src/ts/tests/server/serverActions.spec.ts --exit
   ```
 

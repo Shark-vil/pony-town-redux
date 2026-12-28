@@ -91,5 +91,5 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 	saved.revision++;
 	const filter = { _id: accountId, [key + '.revision']: revision || { $exists: false } };
 	const write = await Account.updateOne(filter, { $set: { [key]: saved } }).exec();
-	return write.n === 1 ? result(message) : changed;
+	return write.matchedCount === 1 ? result(message) : changed;
 }

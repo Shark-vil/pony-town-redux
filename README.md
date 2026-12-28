@@ -81,7 +81,7 @@ Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it
 ## Prerequisites
 
 * [Node.js](https://nodejs.org/) (version 24)
-* MongoDB: [download link](https://www.mongodb.com/download-center/community) and [installation instructions](https://docs.mongodb.com/manual/administration/install-community/) (version 5.0.24)
+* [MongoDB Community](https://www.mongodb.com/docs/manual/administration/install-community/) and [mongosh](https://www.mongodb.com/docs/mongodb-shell/connect/). The test environment and Compose use MongoDB 8.0.
 * [ImageMagick](https://imagemagick.org/script/download.php#windows) (optional, required for generating preview gifs in animation tool)
 * [Git LFS](https://git-lfs.github.com/)
 
@@ -101,11 +101,9 @@ Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall s
 
 ## Setting up Database
 
-- Install MongoDB
-- Start `mongo` from command line (you may need to go to `C:\Program Files\MongoDB\Server\4.0\bin` path on windows to run the command)
-- Type `use your_database_name` to create database
-- Type `db.new_collection.insert({ some_key: "some_value" })` to initialize database
-- Type
+- Start the MongoDB service. Connect with `mongosh` as a user who can create the application user.
+- Select the application database with `use your_database_name`.
+- Create the user in that database.
   ```javascript
   db.createUser(
     {
@@ -115,8 +113,9 @@ Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall s
     }
   )
   ```
-  to create database user.
-- Type `quit()` to exit mongo
+- Type `quit()` to exit mongosh. Set `db` in `config.json` to the connection URL for that database.
+
+Before upgrading a live database, take a backup and verify a restore on a separate instance. The [MongoDB tests](tools/mongo.test.cjs) run after `npm run ts` with `node --test tools/mongo.test.cjs`. Set `PONY_TEST_MONGO` to an isolated server URL with permission to create and drop a temporary database. Without that variable the test is skipped.
 
 ## Nickname and password
 

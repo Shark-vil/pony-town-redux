@@ -24,15 +24,15 @@ const createLogEvent =
 			const origin = originInfo && { ip: originInfo.ip, country: originInfo.country };
 
 			Event.findOne({ server, account, pony, type, message, origin }).exec()
-				.then(event => {
+				.then(async event => {
 					if (event) {
 						if (!event.desc || (event.desc.length < maxDescLength && desc && event.desc.indexOf(desc) === -1)) {
 							event.desc = `${event.desc || ''}\n${desc || ''}`.trim();
 						}
 
-						return Event.updateOne({ _id: event._id }, { desc: event.desc, count: event.count + 1 }).exec();
+						await Event.updateOne({ _id: event._id }, { desc: event.desc, count: event.count + 1 }).exec();
 					} else {
-						return Event.create(<IEvent>{ server, account, pony, type, message, origin, desc });
+						await Event.create(<IEvent>{ server, account, pony, type, message, origin, desc });
 					}
 				})
 				.catch(logger.error);
