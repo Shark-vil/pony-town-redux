@@ -15,6 +15,7 @@ The following local tooling and comparison work is tracked separately from the u
 
 - [x] **P1** [Experimental graphics and shared environment](experimental-graphics.md) · **G4 passed 2026-12-27** · [Measurements and review decisions](audits/experimental-graphics.md) · [Graphics guide](graphics-guide.md) · [Acceptance report](audits/graphics-revision.md)
 - [ ] **P1** [Password sign-in protection and cookie preferences](password-sign-in-and-cookies.md) · **In progress** · Production-key verification pending
+- [ ] **P2** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
 
 ## Using the index
 
