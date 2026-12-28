@@ -762,44 +762,29 @@ it('preserves high flags and coat color when more than 31 flags are stored', () 
 			expect(result.coatFill).equal('ff0000');
 		});
 
-		it('previewBackground persists and does not corrupt fields', () => {
-		const data = compressPonyString({
-			customOutlines: true,
-			lockEyes: true,
-			lockCoatOutline: false,
-			freeOutlines: true,
-			unlockEyeWhites: true,
-			unlockFrontLegAccessory: true,
-			unlockBackLegAccessory: true,
-			unlockEyelashColor: true,
-			darkenLockedOutlines: true,
-			coatFill: 'ff0000',
-			previewBackground: '90ee90',
-		} as any);
-
-		const result = decompressPonyString(data, true);
-			expect(result.previewBackground).equal('90ee90');
+		it('preserves a custom preview background alongside high flags', () => {
+			const data = compressPonyString({
+				...createBasePony(), customOutlines: true, lockEyes: true, lockCoatOutline: false,
+				freeOutlines: true, unlockEyeWhites: true, unlockFrontLegAccessory: true,
+				unlockBackLegAccessory: true, unlockEyelashColor: true, darkenLockedOutlines: true,
+				coatFill: 'ff0000', previewBackground: '528dc4',
+			});
+			const result = decompressPonyString(data, true);
+			expect(result.previewBackground).equal('528dc4');
 			expect(result.coatFill).equal('ff0000');
 		});
 
-	it('decompressPonyString(editable) should preserve full set arrays instead of inheriting leftover base values', () => {
-		const custom = createBasePony();
-		custom.customOutlines = true;
-		custom.mane = {
-			type: 2,
-			pattern: 4,
-			fills: ['112233', '445566'],
-			outlines: ['000000', '000000'],
-			lockFills: [false, false],
-			lockOutlines: [false, false],
-		} as any;
-
-		const data = compressPonyString(custom as any);
-		const result = decompressPonyString(data, true);
-
-		expect(result.mane && result.mane.fills).eql(['112233', '445566']);
-		expect(result.mane!.outlines).eql(['000000', '000000', undefined, undefined, undefined, undefined]);
-	});
+		it('replaces base mane colors with the two unlocked slots of pattern 4', () => {
+			const custom = createBasePony();
+			custom.customOutlines = true;
+			custom.mane = {
+				type: 2, pattern: 4, fills: ['112233', '445566'], outlines: ['000000', '000000'],
+				lockFills: [false, false], lockOutlines: [false, false],
+			};
+			const result = decompressPonyString(compressPonyString(custom), true);
+			expect(result.mane!.fills).eql(['112233', '445566']);
+			expect(result.mane!.outlines).eql(['000000', '000000', undefined, undefined, undefined, undefined]);
+		});
 		// 	const data = compressPonyString(json);
 		// 	const result = decompressPonyString(data, true);
 		// 	expect(result).eql(json);
