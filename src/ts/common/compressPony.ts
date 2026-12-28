@@ -685,7 +685,7 @@ const readBoolean = (read: ReadBits) => !!read(1);
 const readBits = (bits: number) => (read: ReadBits) => read(bits);
 const readNumber = readBits(NUMBERS_BITS);
 
-export function readPony(read: ReadBits): Precompressed {
+export function readPony(read: ReadBits, legacyLayout = false): Precompressed {
 	const version = read(VERSION_BITS);
 
 	if (version > VERSION) {
@@ -696,14 +696,21 @@ export function readPony(read: ReadBits): Precompressed {
 	const colors = readFields(read, COLORS_LENGTH_BITS, readColorValue);
 	const colorBits = Math.max(numberToBitCount(colors.length), 1);
 	const readColor = readBits(colorBits);
-	const booleanFields = readFields(read, flagCountBits(version), readBoolean);
-	const customOutlines = !!booleanFields[0];
+	const width = legacyLayout && version === 6 ? 4 : flagCountBits(version);
+	const flags = readFields(read, width, readBoolean);
+	if (legacyLayout && version === 7) {
+		// The old writer truncated the count to five bits but still wrote all flags.
+		if (flags.length + 32 > booleanFields.length) throw new Error('Invalid flag count');
+		for (let i = 0; i < 32; i++) flags.push(readBoolean(read));
+		if (!flags[flags.length - 1]) throw new Error('Invalid trailing flag');
+	}
+	const customOutlines = !!flags[0];
 	const numberFields = readFields(read, NUMBER_FIELDS_LENGTH_BITS, readNumber);
 	const colorFields = readFields(read, COLOR_FIELDS_LENGTH_BITS, readColor);
 	const setFields = readFields(read, version < 4 ? 5 : SET_FIELDS_LENGTH_BITS,
 		read => readSet(read, typeBits, colorBits, customOutlines));
 	const cm = readFields(read, CM_LENGTH_BITS, readColor);
-	return { version, colors, booleanFields, numberFields, colorFields, setFields, cm };
+	return { version, colors, booleanFields: flags, numberFields, colorFields, setFields, cm };
 }
 
 function writePonyToString(data: Precompressed): string {
@@ -711,7 +718,25 @@ function writePonyToString(data: Precompressed): string {
 }
 
 function readPonyFromBuffer(info: Uint8Array): Precompressed {
-	const data = readPony(bitReader(info));
+	function decode(legacyLayout: boolean) {
+		const read = bitReader(info);
+		let remaining = info.length * 8;
+		const result = readPony(bits => {
+			remaining -= bits;
+			return read(bits);
+		}, legacyLayout);
+		if (remaining > 7 || read(remaining) !== 0) throw new Error('Unexpected trailing pony data');
+		return result;
+	}
+
+	let data: Precompressed;
+	try {
+		data = decode(false);
+	} catch (error) {
+		const version = info[0] >>> (8 - VERSION_BITS);
+		if (version !== 6 && version !== 7) throw error;
+		data = decode(true);
+	}
 	// The v6 writer added expressions before cmFlip. V7 inserted side-specific fields.
 	if (data.version < 7) {
 		const legacy = [
@@ -729,6 +754,7 @@ function readPonyFromBuffer(info: Uint8Array): Precompressed {
 }
 
 function readPonyFromString(info: string): Precompressed {
+	if (!/^[A-Za-z0-9+/]*={0,2}$/.test(info)) throw new Error('Invalid base64');
 	return info ? readPonyFromBuffer(toByteArray(info)) : {
 		version: VERSION,
 		colors: [],
@@ -753,7 +779,6 @@ function createFallbackPonyNumber(): PonyInfoNumber {
 }
 
 export function decodePonyStrict(info: string | Uint8Array): PonyInfoNumber {
-	if (typeof info === 'string' && !/^[A-Za-z0-9+/]*={0,2}$/.test(info)) throw new Error('Invalid base64');
 	const data = typeof info === 'string' ? readPonyFromString(info) : readPonyFromBuffer(info);
 	return syncLockedPonyInfoNumber(fastPostdecompressPony(data));
 }
@@ -813,7 +838,8 @@ export function decompressPonyString(info: string, editable = false): PonyInfo {
 
 		return syncLockedPonyInfo(pony);
 	} catch (error) {
-		// Safe fallback for corrupted or unsupported pony info strings.
+		// An editor must never save a display fallback over an unreadable record.
+		if (editable) throw error;
 		if (typeof console !== 'undefined' && console.warn) {
 			console.warn('Failed to decompress pony info, using default pony. Original exception:', error);
 		}

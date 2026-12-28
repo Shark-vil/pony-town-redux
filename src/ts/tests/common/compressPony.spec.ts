@@ -353,6 +353,23 @@ describe('compressPony', () => {
 			expect(decompressPony('')).eql({ ...base(BLACK, WHITE), ...markings(BLACK, BLACK), eyeshadowLeft: false });
 		});
 
+		it('reads early v6 records with a four-bit flag count', () => {
+			expect(decompressPonyString('GAESNFYkgRhgAA==', true)).include({
+				lockEyes: true, eyelashes: 1, eyeOpennessRight: 6, coatFill: '123456',
+			});
+		});
+
+		it('recovers a v7 record with a wrapped flag count', () => {
+			const pony = decompressPonyString('HAESNFYkAAIAAIDAAA==', true);
+			expect(pony).include({ useExtraFacePattern: true, customOutlines: true, freeOutlines: true, coatFill: '123456' });
+			expect(decompressPonyString(compressPonyString(pony), true).useExtraFacePattern).true;
+		});
+
+		it('rejects malformed and truncated data in the editor', () => {
+			expect(() => decompressPonyString('xxyf@hs', true)).to.throw();
+			expect(() => decompressPonyString('GAES', true)).to.throw();
+		});
+
 		it('reads v6 expressions without shifting eye flags and preserves them on save', () => {
 			const buffer = bitWriter(write => writePony(write, {
 				version: 6, colors: [], numberFields: [], setFields: [], cm: [], colorFields: [],
