@@ -5,7 +5,7 @@ import { merge } from 'lodash';
 import { bitWriter, bitReader } from '../../common/bitUtils';
 import {
 	PrecompressedSet, writeSet, readSet, Precompressed, readPony, writePony, postdecompressPony,
-	precompressPony, compressPonyString, decompressPonyString, VERSION, precompressCM, fastPostdecompressPony,
+	precompressPony, compressPony, compressPonyString, decompressPonyString, VERSION, precompressCM, fastPostdecompressPony,
 	decompressPony
 } from '../../common/compressPony';
 import { createBasePony } from '../../common/ponyInfo';
@@ -16,6 +16,14 @@ import { toByteArray } from 'base64-js';
 import { pathTo } from '../../server/paths';
 
 // const poniesPath = pathTo('src', 'tests', 'ponies');
+
+function markings<T>(fill: T, outline: T) {
+	const set = {
+		type: 0, pattern: 0, fills: repeat(6, fill), outlines: repeat(6, outline),
+		lockFills: repeat(6, true), lockOutlines: repeat(6, true),
+	};
+	return { body: set, bodyRight: set, frontLegs: set, frontLegsRight: set, backLegs: set, backLegsRight: set };
+}
 
 function base<T>(black: T, white: T) {
 	return {
@@ -77,6 +85,49 @@ function base<T>(black: T, white: T) {
 		eyelashColor: black,
 		eyelashColorLeft: black,
 		magicColor: white,
+		previewBackground: typeof black === 'string' ? '90ee90' : 0x90ee90ff,
+		eyeshadowLeft: undefined,
+		eyeshadowColorLeft: undefined,
+		blushColor: undefined,
+		lockBackLegs: undefined,
+		unlockBackLegs: undefined,
+		earsRight: undefined,
+		wingsRight: undefined,
+		frontHoovesRight: undefined,
+		backHoovesRight: undefined,
+		sleeveAccessoryRight: undefined,
+		waistAccessoryRight: undefined,
+		waistAccessoryExtra: undefined,
+		neckAccessoryExtra: undefined,
+		facePatternExtra: undefined,
+		earAccessoryExtra: undefined,
+		faceAccessoryExtra: undefined,
+		body: undefined,
+		frontLegs: undefined,
+		backLegs: undefined,
+		bodyRight: undefined,
+		bodyExtra: undefined,
+		frontLegsRight: undefined,
+		backLegsRight: undefined,
+		blush: false,
+		sleeping: false,
+		tears: false,
+		crying: false,
+		hearts: false,
+		unlockEyeshadowColor: false,
+		lockBackHooves: false,
+		unlockFrontHooves: false,
+		unlockBackHooves: false,
+		unlockBody: false,
+		useExtraBody: false,
+		unlockFrontLegs: false,
+		unlockEars: false,
+		unlockWings: false,
+		unlockSleeveAccessory: false,
+		unlockWaistAccessory: false,
+		useExtraWaistAccessory: false,
+		useExtraNeckAccessory: false,
+		useExtraFacePattern: false,
 	};
 }
 
@@ -299,7 +350,20 @@ describe('compressPony', () => {
 
 	describe('decompressPony()', () => {
 		it('works for empty string', () => {
-			expect(decompressPony('')).eql(base(BLACK, WHITE));
+			expect(decompressPony('')).eql({ ...base(BLACK, WHITE), ...markings(BLACK, BLACK), eyeshadowLeft: false });
+		});
+
+		it('reads v6 expressions without shifting eye flags and preserves them on save', () => {
+			const buffer = bitWriter(write => writePony(write, {
+				version: 6, colors: [], numberFields: [], setFields: [], cm: [], colorFields: [],
+				booleanFields: [false, false, false, false, false, false, true, false, false, false, false, false, true],
+			}));
+			const pony = decompressPony(buffer);
+			expect(pony).include({ blush: true, flip: true, sleeping: false });
+			const saved = compressPony(pony);
+			const loaded = decompressPony(saved);
+			expect(loaded).include({ blush: true, flip: true, sleeping: false });
+			expect(compressPony(loaded)).equal(saved);
 		});
 
 		it('decompresses a pony', () => {
@@ -323,7 +387,9 @@ describe('compressPony', () => {
 
 	describe('decompressPonyString()', () => {
 		it('works for empty string', () => {
-			expect(decompressPonyString('')).eql(base('000000', 'ffffff'));
+			expect(decompressPonyString('')).eql({
+				...base('000000', 'ffffff'), ...markings('000000', '000000'), eyeshadowLeft: false,
+			});
 		});
 
 		it('works for empty string (editable: true)', () => {
@@ -338,7 +404,11 @@ function runTestPony(input: Partial<PonyInfo>, expected?: Partial<PonyInfo>) {
 			return () => {
 				const data = compressPonyString(input as any);
 				const result = decompressPonyString(data, false);
-				expect(result).eql({ ...BASE, ...(expected || input) });
+				const values = { ...BASE, ...(expected || input) };
+				expect(result).eql({
+					...values, earsRight: values.ears, ...markings(values.coatFill, values.coatOutline),
+					eyeshadowLeft: values.eyeshadow, eyeshadowColorLeft: values.eyeshadowColor,
+				});
 			};
 		}
 
@@ -515,35 +585,17 @@ it('locked fills', runTestPony({
 				},
 			}));
 
-it('locked back hooves', runTestPony({
-			frontHooves: {
-				type: 0,
-				pattern: 0,
-				fills: ['ff0000'],
-			},
-			backHooves: {
-				type: 1,
-				pattern: 0,
-				lockFills: [true],
-			}
-		}, {
-				frontHooves: {
-					type: 0,
-					pattern: 0,
-					fills: ['ff0000'],
-					lockFills: [false, false, false, false, false, false],
-					outlines: ['b30000', undefined, undefined, undefined, undefined, undefined],
-					lockOutlines: [true, true, true, true, true, true],
-				},
-				backHooves: {
-					type: 1,
-					pattern: 0,
-					fills: ['ff0000'],
-					lockFills: [true, false, false, false, false, false],
-					outlines: ['b30000', undefined, undefined, undefined, undefined, undefined],
-					lockOutlines: [true, true, true, true, true, true],
-				}
-			}));
+it('locked back hooves copy the front pattern and colors on both sides', () => {
+			const data = compressPonyString({
+				...createBasePony(), lockBackHooves: true, frontHooves: { type: 1, pattern: 0, fills: ['ff0000'] },
+			});
+			const result = decompressPonyString(data);
+			expect(result.frontHooves!.fills).eql(['ff0000']);
+			expect(result.frontHooves!.outlines![0]).equal('b30000');
+			expect(result.frontHoovesRight).eql(result.frontHooves);
+			expect(result.backHooves).eql(result.frontHooves);
+			expect(result.backHoovesRight).eql(result.frontHooves);
+		});
 
 		it('back mane', runTestPony({
 			mane: {
@@ -669,7 +721,18 @@ it('locked back hooves', runTestPony({
 			expect(result.coatFill).equal('000000');
 		});
 
-it('previewBackground persists and does not corrupt fields', () => {
+it('preserves high flags and coat color when more than 31 flags are stored', () => {
+			const data = compressPonyString({
+				...createBasePony(), customOutlines: true, freeOutlines: true, darkenLockedOutlines: true,
+				coatFill: 'ff0000', useExtraFacePattern: true,
+			});
+			const result = decompressPonyString(data);
+			expect(result.darkenLockedOutlines).true;
+			expect(result.useExtraFacePattern).true;
+			expect(result.coatFill).equal('ff0000');
+		});
+
+		it('previewBackground persists and does not corrupt fields', () => {
 		const data = compressPonyString({
 			customOutlines: true,
 			lockEyes: true,
@@ -691,20 +754,21 @@ it('previewBackground persists and does not corrupt fields', () => {
 
 	it('decompressPonyString(editable) should preserve full set arrays instead of inheriting leftover base values', () => {
 		const custom = createBasePony();
+		custom.customOutlines = true;
 		custom.mane = {
 			type: 2,
-			pattern: 0,
+			pattern: 4,
 			fills: ['112233', '445566'],
 			outlines: ['000000', '000000'],
-			lockFills: [true, true],
-			lockOutlines: [true, true],
+			lockFills: [false, false],
+			lockOutlines: [false, false],
 		} as any;
 
 		const data = compressPonyString(custom as any);
 		const result = decompressPonyString(data, true);
 
 		expect(result.mane && result.mane.fills).eql(['112233', '445566']);
-		expect(result.mane && result.mane.outlines).eql(['000000', '000000']);
+		expect(result.mane!.outlines).eql(['000000', '000000', undefined, undefined, undefined, undefined]);
 	});
 		// 	const data = compressPonyString(json);
 		// 	const result = decompressPonyString(data, true);

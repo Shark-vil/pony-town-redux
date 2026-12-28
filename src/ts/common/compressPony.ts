@@ -14,11 +14,13 @@ import {
 } from '../client/ponyUtils';
 import { CM_SIZE } from './constants';
 
-export const VERSION = 7; // previous: 6
+export const VERSION = 8;
 
 const VERSION_BITS = 6; // max 63
 const COLORS_LENGTH_BITS = 10; // max 1024
-const BOOLEAN_FIELDS_LENGTH_BITS = 5; // max 31
+function flagCountBits(version: number) {
+	return version < 6 ? 4 : version < 8 ? 5 : 6;
+}
 const NUMBER_FIELDS_LENGTH_BITS = 4; // max 15
 const COLOR_FIELDS_LENGTH_BITS = 4; // max 15
 const SET_FIELDS_LENGTH_BITS = 6; // max 63
@@ -343,7 +345,7 @@ if (DEVELOPMENT) {
 		verifyFields(defaultPony, SET_FIELDS_LENGTH_BITS, setFields, f => f.type !== undefined);
 		verifyFields(defaultPony, COLOR_FIELDS_LENGTH_BITS, colorFields, isString);
 		verifyFields(defaultPony, NUMBER_FIELDS_LENGTH_BITS, numberFields, isNumber);
-		verifyFields(defaultPony, BOOLEAN_FIELDS_LENGTH_BITS, booleanFields, isBoolean);
+		verifyFields(defaultPony, flagCountBits(VERSION), booleanFields, isBoolean);
 
 		if (setFields.some(f => !f.sets)) {
 			throw new Error(`Undefined set in set field (${setFields.find(f => !f.sets)!.name})`);
@@ -508,10 +510,12 @@ export function precompressPony<T>(info: Info<T>, defaultColor: T, parseColor: (
 		return c === 0 ? 0 : pushUniq(colors, c);
 	};
 
+	const flags = precompressFields(info, booleanFields, false as boolean, x => !!x);
 	return {
-		version: VERSION,
+		// Keep ordinary saves readable by v7 clients. Five bits cannot store counts above 31.
+		version: flags.length > 31 ? VERSION : 7,
 		colors,
-		booleanFields: precompressFields(info, booleanFields, false as boolean, x => !!x),
+		booleanFields: flags,
 		numberFields: precompressFields(info, numberFields, 0, toInt),
 		colorFields: precompressFields(info, colorFields, 0,
 			(x: T | undefined, def) => (x === undefined || parseColor(x) === (def.default || BLACK)) ? 0 : addColor(x)),
@@ -668,7 +672,7 @@ export function writePony(write: WriteBits, data: Precompressed) {
 	const typeBits = data.version < 5 ? 5 : SET_TYPE_BITS;
 	write(data.version, VERSION_BITS);
 	writeFields(write, COLORS_LENGTH_BITS, data.colors, x => write(x >> 8, 24));
-	writeFields(write, BOOLEAN_FIELDS_LENGTH_BITS, data.booleanFields, x => write(x ? 1 : 0, 1));
+	writeFields(write, flagCountBits(data.version), data.booleanFields, x => write(x ? 1 : 0, 1));
 	writeFields(write, NUMBER_FIELDS_LENGTH_BITS, data.numberFields, x => write(x, NUMBERS_BITS));
 	writeFields(write, COLOR_FIELDS_LENGTH_BITS, data.colorFields, x => write(x, colorBits));
 	writeFields(write, data.version < 4 ? 5 : SET_FIELDS_LENGTH_BITS, data.setFields,
@@ -692,7 +696,7 @@ export function readPony(read: ReadBits): Precompressed {
 	const colors = readFields(read, COLORS_LENGTH_BITS, readColorValue);
 	const colorBits = Math.max(numberToBitCount(colors.length), 1);
 	const readColor = readBits(colorBits);
-	const booleanFields = readFields(read, BOOLEAN_FIELDS_LENGTH_BITS, readBoolean);
+	const booleanFields = readFields(read, flagCountBits(version), readBoolean);
 	const customOutlines = !!booleanFields[0];
 	const numberFields = readFields(read, NUMBER_FIELDS_LENGTH_BITS, readNumber);
 	const colorFields = readFields(read, COLOR_FIELDS_LENGTH_BITS, readColor);
@@ -707,7 +711,21 @@ function writePonyToString(data: Precompressed): string {
 }
 
 function readPonyFromBuffer(info: Uint8Array): Precompressed {
-	return readPony(bitReader(info));
+	const data = readPony(bitReader(info));
+	// The v6 writer added expressions before cmFlip. V7 inserted side-specific fields.
+	if (data.version < 7) {
+		const legacy = [
+			'customOutlines', 'lockEyes', 'lockEyeColor', 'lockCoatOutline', 'lockBackLegAccessory', 'eyeshadow',
+			...(data.version === 6 ? ['blush', 'sleeping', 'tears', 'crying', 'hearts'] : []),
+			'cmFlip', ...(data.version === 6 ? ['flip', 'headTurned'] : []),
+			'unlockEyeWhites', 'freeOutlines', 'unlockFrontLegAccessory', 'unlockBackLegAccessory',
+			'unlockEyelashColor', 'darkenLockedOutlines',
+		];
+		data.booleanFields = booleanFields.map(field => !!data.booleanFields[legacy.indexOf(field.name)]);
+		if (data.version < 6 && data.numberFields.length > 5) data.numberFields.splice(5, 0, 0);
+		if (data.colorFields.length > 6) data.colorFields.splice(6, 0, 0, 0);
+	}
+	return data;
 }
 
 function readPonyFromString(info: string): Precompressed {
@@ -734,11 +752,15 @@ function createFallbackPonyNumber(): PonyInfoNumber {
 	return syncLockedPonyInfoNumber(fallbackPony);
 }
 
+export function decodePonyStrict(info: string | Uint8Array): PonyInfoNumber {
+	if (typeof info === 'string' && !/^[A-Za-z0-9+/]*={0,2}$/.test(info)) throw new Error('Invalid base64');
+	const data = typeof info === 'string' ? readPonyFromString(info) : readPonyFromBuffer(info);
+	return syncLockedPonyInfoNumber(fastPostdecompressPony(data));
+}
+
 export function decompressPony(info: string | Uint8Array): PonyInfoNumber {
 	try {
-		const data = typeof info === 'string' ? readPonyFromString(info) : readPonyFromBuffer(info);
-		const pony = fastPostdecompressPony(data); // postdecompressPony(data, identity);
-		return syncLockedPonyInfoNumber(pony);
+		return decodePonyStrict(info);
 	} catch (error) {
 		if (typeof console !== 'undefined' && console.warn) {
 			console.warn('Failed to decompress pony data, using default pony. Original error:', error);
