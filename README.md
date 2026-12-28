@@ -17,7 +17,7 @@ To discuss licensing, contact `ponytownhelp@gmail.com`.
 
 ## Run with Docker Compose
 
-Install Docker with Compose and download the repository's assets with `git lfs pull`. Generate an editable `config.json` once from the repository root. The generator creates the server secrets and MongoDB credentials, and leaves an existing file alone.
+Install Docker with Compose. From the repository root, generate an editable `config.json` once. The generator creates the server secrets and MongoDB credentials, and leaves an existing file alone.
 
 ```bash
 node docker/init-config.cjs
@@ -35,14 +35,36 @@ On Linux or macOS, use your host UID and GID so you can edit the generated file.
 docker run --rm --user "$(id -u):$(id -g)" --mount "type=bind,source=$PWD,target=/project" node:24-bookworm-slim node /project/docker/init-config.cjs
 ```
 
+On rootful Docker Engine on Linux, grant the server and MongoDB container users read access to the config file with `setfacl -m u:1000:r,u:999:r config.json`. Apply the same permissions to any replacement config file.
+
+### Run the GitHub Packages image
+
+Use [`compose.ghcr.yaml`](compose.ghcr.yaml) with the base Compose file. This mode uses the prebuilt Linux x86-64 image and needs no Git LFS checkout. Run the same command again to update the containers.
+
+```bash
+docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
+```
+
+The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
+
+[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB. Publishing uses `latest` for `master`, `dev` for `dev`, the Git tag for pushes of `v*` tags, and `sha-<full-sha>` for each published build. After the first successful push, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+
+### Build from source
+
+Download the repository's assets with `git lfs pull`, then build and start the server.
+
 ```bash
 docker compose up -d --build
 docker compose logs -f server
 ```
 
-Open `http://localhost:8090/`. The initial build generates the sprites and browser bundles. The generated configuration enables nickname and password registration. Compose publishes the game and admin routes on the loopback interface and keeps MongoDB on its private network.
+The initial build generates the sprites and browser bundles.
 
-Edit `config.json` on the host to change runtime settings such as the title, hostname, or OAuth providers. Apply those changes with `docker compose up -d --no-deps --force-recreate server`. Set `PONY_CONFIG` in the shell or in Compose's `.env` to use a different config file. For build-time options such as analytics, client Rollbar settings and the source assets path, edit `config-template.json` and run `docker compose up -d --build`.
+### Server configuration and data
+
+Open `http://localhost:8090/` in either mode. The generated configuration enables nickname and password registration. Compose publishes the game and admin routes on the loopback interface and keeps MongoDB on its private network.
+
+Edit `config.json` on the host to change runtime settings such as the title, hostname, or OAuth providers. Apply those changes with `up -d --no-deps --force-recreate server` using the Compose file flags for your installation. Set `PONY_CONFIG` in the shell or in Compose's `.env` to use a different config file. For build-time options such as analytics, client Rollbar settings and the source assets path, edit `config-template.json` and build from source.
 
 Use `mongo` as the host in `db` to connect to the Compose database. MongoDB initializes its application user from that URL on the first start. Keep those credentials in `config.json` when reusing the database volume. MongoDB data, server settings, saved maps and logs persist in named volumes across `docker compose down` and subsequent starts.
 
