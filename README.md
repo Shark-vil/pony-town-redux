@@ -72,9 +72,9 @@ For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS or
 
 ## Publish a release
 
-Pony Town Redux stores its release version in `VERSION.txt` as a single `MAJOR.MINOR.PATCH` value, starting at `1.0.0`. Pony Town `0.55.2` identifies the upstream base, and `1.4.0` is the existing npm package version. The public changelog groups changes by season and patch. The server displays the configured `displayVersion` when present and uses the npm package version as a fallback. [Redux release version](VERSION.txt) · [Package metadata](package.json) · [Config template](config-template.json)
+Pony Town Redux reads its release version from `package.json`. The server and About display that version, and the About changelog groups changes by season and patch. [Package metadata](package.json)
 
-To publish a Redux release, set the new version in `VERSION.txt`, update the public changelog and merge both changes into `master`. After the image build and smoke test pass, the workflow uses the file's version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
+To publish a Redux release, run `npm version <version> --no-git-tag-version` with a `MAJOR.MINOR.PATCH` version. This updates `package.json` and `package-lock.json` together. Update the public changelog and merge these changes into `master`. The workflow validates the package metadata before building the image. After the smoke test passes, it uses the version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
 
 Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 

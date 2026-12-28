@@ -34,7 +34,6 @@ export interface AppConfig {
 	assetsPath?: string;
 	season?: string;
 	holiday?: string;
-	displayVersion?: string;
 	oauth: { [key: string]: any };
 	passwordAuth?: boolean;
 	firstAccountOwner?: boolean;
@@ -63,13 +62,10 @@ export interface AppArgs {
 }
 
 export const args = argv as AppArgs;
-export const { version: packageVersion, description }: AppPackage = require('../../../package.json');
+export const { version, description }: AppPackage = require('../../../package.json');
 export const config: AppConfig = require(resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json'));
 if (process.env.PONY_DEV_DB) config.db = process.env.PONY_DEV_DB;
 export const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(config.host).hostname) && !config.proxy;
-
-// Use displayVersion for UI display, fallback to package version
-export const version = config.displayVersion || packageVersion;
 
 // append / to host if the server op forgot it
 if (!config.host.endsWith('/')) {

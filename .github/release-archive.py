@@ -12,7 +12,7 @@ build_paths = (
     "docker/init-config.cjs", "docker/init-mongo.js", "config-template.json",
     "package.json", "package-lock.json", "gulpfile.js", "tsconfig*.json",
     "webpack*.js", "workbox-config.js", "pony-town.js", "cli.js",
-    "VERSION.txt", "LICENSE_*.txt", "CHANGELOG.md", "DEVCHANGELOG.md",
+    "LICENSE_*.txt", "CHANGELOG.md", "DEVCHANGELOG.md",
     "assets", "assets-source", "favicons", "public", "src", "views",
 )
 tracked = subprocess.check_output(

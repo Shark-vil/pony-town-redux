@@ -25,7 +25,6 @@
 	"assetsPath": "assets-source",
 	"season": "spring",
 	"holiday": "none",
-    "displayVersion": "## Season 1 — Path 5 | Exp. Stable",
 	"servers": [
 		{
 			"id": "test",
