@@ -16,7 +16,7 @@ Use the [Node 24 build and dependency audit](audits/build-dependencies.md) to co
 The [review of `9fba467`](audits/9fba467-review.md) records the Docker and release ZIP fixes, session compatibility and browser checks.
 
 - [x] **P1** [DEP00 · Reproduce the build and make the first compatible upgrades](audits/build-dependencies.md#verification)
-- [ ] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication)
+- [x] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication) · [Verification](audits/dependency-migration.md#dep01)
 - [ ] **P1** [DEP02 · Update Mongoose, MongoDB driver and session store](dependency-migration.md#dep02-mongo-and-sessions)
 - [ ] **P1** [DEP03 · Retire request and request-promise](dependency-migration.md#dep03-internal-http)
 - [ ] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack)

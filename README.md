@@ -126,6 +126,8 @@ Login nicknames are unique within password accounts, ignore letter case, and use
 
 Registration requires the same password twice. The form keeps the fields on errors. Three failed password sign-ins across nicknames from one IP in a rolling 15-minute window block password sign-in for five minutes. CAPTCHA failures and service errors do not count. Registration and OAuth use their own checks. The existing request throttles also apply. MongoDB stores a keyed digest of the IP and timestamps in `passwordFailures`. Share the database and server secret across login instances. Allow creation of the TTL index. Expiry checks run at request time.
 
+Each login process also throttles requests in memory. Login and registration share an IP limit of one request plus eight retries. Login allows one request plus twelve retries per normalized nickname across IPs. Subsequent requests must wait at least half a second, with increasing delays up to 15 minutes. Only accepted requests advance the delay. The counters expire after 15 minutes of inactivity. Each limiter tracks up to 65,536 keys and returns HTTP 429 with `Retry-After` for new keys at capacity.
+
 Leave `proxy` disabled for direct connections. Behind a reverse proxy configure the trusted hop count only if every path has the same length and the edge overwrites forwarded headers. Verify the client IP from two different networks. A shared public IP means a shared lockout. See [Express proxy configuration](https://expressjs.com/guide/behind-proxies/).
 
 ### Password CAPTCHA

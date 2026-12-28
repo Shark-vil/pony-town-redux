@@ -5,7 +5,6 @@ import * as Bluebird from 'bluebird';
 import * as mongoose from 'mongoose';
 import * as http from 'http';
 import * as morgan from 'morgan';
-import * as bodyParser from 'body-parser';
 import * as expressSession from 'express-session';
 import * as serveFavicon from 'serve-favicon';
 import * as Rollbar from 'rollbar';
@@ -161,8 +160,13 @@ if (args.login || args.admin) {
 	app.use(express.static(pathTo('favicons'), { maxAge, etag }));
 }
 
-app.use(bodyParser.json({ type: ['json', 'application/csp-report'], limit }));
-app.use(bodyParser.urlencoded({ extended: true, limit }));
+app.use(express.json({ type: ['json', 'application/csp-report'], limit }));
+app.use(express.urlencoded({ extended: true, limit }));
+// Express 5 leaves unparsed bodies undefined. Older API handlers read fields on an empty object.
+app.use((req, _res, next) => {
+	if (req.body === undefined) req.body = {};
+	next();
+});
 app.use(require('cookie-parser')());
 
 if (args.login || args.admin) {
@@ -283,7 +287,7 @@ const index = createIndex(assetsPath, adminAssetsPath);
 if (args.admin) {
 	if (args.standaloneadmin) {
 		app.use('/admin/assets-admin', ...adminMiddlewares(), express.static(adminAssetsPath, { maxAge, etag }));
-		app.get('/admin/assets-admin/*', (_, res) => res.sendStatus(404));
+		app.get('/admin/assets-admin/{*rest}', (_, res) => res.sendStatus(404));
 
 		const adminApi = new InternalAdminApi(adminService!, endPoints!);
 		app.use('/api-internal-admin', internal(config, server), wrapApi(server, adminApi));
@@ -299,7 +303,7 @@ if (args.admin) {
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);
-	app.get(`${base}/*`, ...adminMiddlewares(), sendAdminPage);
+	app.get(`${base}/{*rest}`, ...adminMiddlewares(), sendAdminPage);
 }
 
 if (args.tools) {
@@ -307,10 +311,10 @@ if (args.tools) {
 		production, '/tools/', 'style-tools.css', 'bootstrap-tools.js', 'bootstrap-tools.js', undefined, true, !!args.local, false);
 
 	app.get('/tools', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
-	app.get('/tools/*', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
+	app.get('/tools/{*rest}', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
 
 	app.use('/api-tools', ...sessionMiddlewares(), apiTools(server, settings, theWorld));
-	app.get('/api-tools/*', (_, res) => res.sendStatus(404));
+	app.get('/api-tools/{*rest}', (_, res) => res.sendStatus(404));
 }
 
 if (args.login) {
@@ -355,14 +359,14 @@ if (args.login) {
 	const loginApi = createInternalLoginApi(settings, liveSettings, stats, reloadSettings, removedDocument);
 	app.use('/api-internal-login', internal(config, server), wrapApi(server, loginApi));
 
-	app.get('/assets-admin/*', notFound);
-	app.get('/assets/*', notFound);
-	app.get('/auth/*', notFound);
-	app.get('/api/*', notFound);
-	app.get('/api1/*', notFound);
-	app.get('/api2/*', notFound);
+	app.get('/assets-admin/{*rest}', notFound);
+	app.get('/assets/{*rest}', notFound);
+	app.get('/auth/{*rest}', notFound);
+	app.get('/api/{*rest}', notFound);
+	app.get('/api1/{*rest}', notFound);
+	app.get('/api2/{*rest}', notFound);
 
-	app.get('/*', (req, res) => {
+	app.get('/{*rest}', (req, res) => {
 		if (loopbackAliases.includes(req.get('Host') || '')) {
 			const path = req.originalUrl.startsWith('/') ? req.originalUrl : '/';
 			res.redirect(`${canonical.origin}${path}`);

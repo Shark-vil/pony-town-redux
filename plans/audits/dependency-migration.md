@@ -1,0 +1,14 @@
+# Dependency migration log
+
+Follow the [plan](../dependency-migration.md) and [stage index](../README.md#dependency-migration). The baseline is `d2594cc` on Windows with Node 24.22.1 and npm 12.2.1. The initial clean dependency inventory reported 128 outdated direct packages and 222 npm audit entries across the full graph, including 33 critical and 105 high. The [previous review](9fba467-review.md) covers the packaging fixes.
+
+## DEP01
+
+2026-12-29. Updated express-session 1.16.2 → 1.19.0, cookie-parser 1.4.4 → 1.4.7 and Express 4.22.3 → 5.3.0. The [server](../../src/ts/server/server.ts) uses Express's built-in parsers backed by body-parser 2.4.0. Named wildcards preserve nested pages and API fallbacks. Handlers still receive an empty object for unparsed bodies. See the [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5/). The Angular 8 build still requires TypeScript 3.5. Align Express declarations with v5 when the compiler moves.
+
+Replaced express-brute with [per-route throttling](../../src/ts/server/requestUtils.ts). The [regression test](../../src/ts/tests/server/requestUtils.spec.ts) covers the first attempt, free retries, delay sequence, independent keys and expiry. The [operator guide](../../README.md#nickname-and-password) documents the key limit and retry behavior. The database-backed password failure policy is unchanged.
+
+- Ran `npm ci`, production build, both TypeScript checks, lint, both architecture checks and 15 Node tests. During a parallel build the minimap test exceeded 2 seconds. An unchanged `npm test` after the build passed with 3,223 passing and 25 pending.
+- BrowserMCP registered an owner and saved a character on the baseline. With the same isolated MongoDB 8 database, origin and secret, Chrome restored both on the new server. The loaded bundle changed from `0b6efe82cb` to `277fa55c03` without a controlling worker. Verified fresh registration, logout, login, Play, Leave, admin and tools. No browser errors. Two workload clients reconnected with four admissions in four attempts and no unexpected disconnects.
+- Local proxy simulation checked origin and protocol rejection, registration, case-insensitive login, Secure, HttpOnly and SameSite=Lax, session rotation, rejection of signed-out cookies, non-admin denial, the three-failure lockout and the IP and nickname retry boundaries. Verified root and nested pages and missing API and asset routes. No OAuth provider was configured. Live OAuth callbacks, account linking and the deployed TLS edge remain deployment checks.
+- Independent review accepted the stage after 159 route and parser comparisons, six focused tests and checks of capacity and real timer renewal. DEP07 should exercise timer renewal with the new clock implementation because the current lolex stub does nothing on `refresh()`.

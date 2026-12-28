@@ -1,8 +1,9 @@
-import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { Request, Response, RequestHandler } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as moment from 'moment';
-import * as ExpressBrute from 'express-brute';
+import { SECOND, MINUTE } from '../common/constants';
+import { MAX_REQUEST_LIMIT_KEYS } from './constants';
 import { noop } from 'lodash';
 import { HASH } from '../generated/hash';
 import { isAdmin } from '../common/accountUtils';
@@ -97,23 +98,40 @@ export const admin = (server: ServerConfig): RequestHandler => (req, res, next) 
 	}
 };
 
-const store = new ExpressBrute.MemoryStore();
+export function limit(freeRetries: number, lifetime: number, key: (req: Request) => string = req => req.ip || ''): RequestHandler {
+	// Keep the original first request plus free retries, then wait 0.5, 0.5, 1, 1.5, 2.5 ... seconds.
+	const delays = [500, 500];
+	while (delays[delays.length - 1] < 15 * MINUTE) {
+		delays.push(Math.min(15 * MINUTE, delays[delays.length - 1] + delays[delays.length - 2]));
+	}
+	const buckets = new Map<string, { count: number; next: number; timer: NodeJS.Timeout; }>();
 
-export function limit(freeRetries: number, lifetime: number, key?: (req: Request) => string): RequestHandler {
-	const options: any = {
-		freeRetries,
-		lifetime,
-		failCallback(req: Request, res: Response, _next: NextFunction, nextValidRequestDate: any) {
-			logger.warn(`rate limit ${req.url} ${req.ip}`);
-			res.status(429).send(`Too many requests, please try again ${moment(nextValidRequestDate).fromNow()}`);
+	return (req, res, next) => {
+		const id = key(req);
+		const now = Date.now();
+		let bucket = buckets.get(id);
+		if (!bucket) {
+			if (buckets.size >= MAX_REQUEST_LIMIT_KEYS) {
+				res.set('Retry-After', '1').sendStatus(429);
+				return;
+			}
+			const timer = setTimeout(() => buckets.delete(id), lifetime * SECOND);
+			timer.unref();
+			bucket = { count: 0, next: 0, timer };
+			buckets.set(id, bucket);
 		}
-	};
+		if (now < bucket.next) {
+			logger.warn(`rate limit ${req.path} ${req.ip}`);
+			res.set('Retry-After', String(Math.ceil((bucket.next - now) / SECOND)));
+			res.status(429).send(`Too many requests, please try again ${moment(bucket.next).fromNow()}`);
+			return;
+		}
 
-	const brute = new (ExpressBrute as any)(store, options);
-	return key ? brute.getMiddleware({
-		ignoreIP: true,
-		key: (req: Request, _res: Response, done: (value: string) => void) => done(key(req)),
-	}) : brute.prevent;
+		const index = bucket.count++ - freeRetries;
+		bucket.next = now + (index < 0 ? 0 : delays[Math.min(index, delays.length - 1)]);
+		bucket.timer.refresh();
+		next();
+	};
 }
 
 function reportError(e: Error, server: ServerConfig, req: Request) {
