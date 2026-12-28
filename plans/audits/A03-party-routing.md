@@ -4,7 +4,7 @@
 
 ## Why investigate
 
-The fork selects private instances using a party ID or an account ID. It has no equivalent of the optional personal route yet. A different route can be correct after leaving a party.
+The fork selects private instances using a party ID or an account ID. [Use own map](../tasks/M03-personal-map.md) lets a party member visit a personal instance. The [two-party browser check](island-builder-verification.md#two-parties) verified isolation and a guest switching between personal and shared islands. Leader transfer and reconnect still need checking together with the expected instance and its saved layout.
 
 [world.ts#L984](../../src/ts/server/world.ts#L984) · [world.ts#L1037](../../src/ts/server/world.ts#L1037) · [party.ts#L51](../../src/ts/server/services/party.ts#L51)
 
