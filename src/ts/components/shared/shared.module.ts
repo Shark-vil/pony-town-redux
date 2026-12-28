@@ -62,6 +62,7 @@ import { NotificationItem } from './notification/notification-item';
 import { NotificationList } from './notification/notification-list';
 import { tabsetComponents } from './tabset/tabset';
 import { PlayNotice } from './play-notice/play-notice';
+import { VersionNotice } from './version-notice/version-notice';
 import { PageLoader } from './page-loader/page-loader';
 import { virtualListDirectives, VirtualList } from './virtual-list/virtual-list';
 import { EmojiPickerComponent } from './emoji-picker/emoji-picker';
@@ -147,6 +148,7 @@ const declarations = [
 	KbdKey,
 	PlayBox,
 	PlayNotice,
+	VersionNotice,
 	PageLoader,
 	ChatBox,
 	BuildBox,

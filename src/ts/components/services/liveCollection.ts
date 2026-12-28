@@ -73,11 +73,12 @@ export class LiveCollection<T extends Document> {
 		return this.update()
 			.catch(this.logError)
 			.then(more => {
-				this.liveTimeout = setTimeout(() => this.live(), more ? 100 : this.rate);
+				if (this.running) this.liveTimeout = setTimeout(() => this.live(), more ? 100 : this.rate);
 			});
 	}
 	stop() {
 		this.running = false;
+		clearTimeout(this.liveTimeout);
 	}
 	read({ updates, deletes, base, more }: LiveResponse, liveFetch = true) {
 		const items = updates.map(i => this.options.decode(i, base));

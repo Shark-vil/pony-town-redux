@@ -1,5 +1,5 @@
 import { toByteArray } from 'base64-js';
-import { ClientOptions, createBinaryReader, readObject } from 'ag-sockets/dist/browser';
+import { decodeSocketOptions } from '../common/binaryUtils';
 import { OAuthProvider } from '../common/interfaces';
 import { normalizeVersion } from '../common/version';
 
@@ -45,14 +45,14 @@ export const signUpProviders = oauthProviders.filter(i => !i.connectOnly);
 /* istanbul ignore next */
 export const signInProviders = oauthProviders.filter(i => i.connectOnly);
 
+export const SOCKET_CONNECT_TIMEOUT = 10000;
+
 /* istanbul ignore next */
-export function socketOptions(): ClientOptions {
+export function socketOptions() {
 	const options = data('socket-options');
 
 	if (options) {
-		const buffer = toByteArray(options);
-		const reader = createBinaryReader(buffer);
-		return readObject(reader);
+		return decodeSocketOptions(toByteArray(options));
 	} else {
 		throw new Error('Missing socket options');
 	}

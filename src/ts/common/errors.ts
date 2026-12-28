@@ -3,6 +3,7 @@ export const ACCESS_ERROR = 'Access denied';
 export const ACCOUNT_ERROR = 'Invalid account';
 export const NOT_FOUND_ERROR = 'Not found';
 export const OFFLINE_ERROR = 'Server is offline';
+export const CONNECTION_ERROR = 'Could not connect to the server. Please try again.';
 export const PROTECTION_ERROR = 'DDOS protection error, reload the page to continue';
 export const VERSION_ERROR = 'Invalid version';
 export const BROWSER_NOT_SUPPORTED_ERROR = 'Your browser is not supported';

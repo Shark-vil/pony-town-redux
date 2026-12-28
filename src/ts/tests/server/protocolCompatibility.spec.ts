@@ -1,12 +1,17 @@
 import '../lib';
 import { expect } from 'chai';
+import { assert, stub } from 'sinon';
 import { readFileSync } from 'fs';
 import {
 	ClientOptions, MethodDef, createBinaryWriter, createClientOptions, getBinary, getMethodMetadata,
-	getMethods, getNames, getSocketMetadata
+	getMethods, getNames, getSocketMetadata, writeObject
 } from 'ag-sockets';
 import { createHandlers } from 'ag-sockets/dist/packet/binaryHandler';
 import { PacketHandler } from 'ag-sockets/dist/packet/packetHandler';
+import { decodeSocketOptions, writeBinary } from '../../common/binaryUtils';
+import { HASH, STAMP } from '../../generated/hash';
+import { hash } from '../../server/requestUtils';
+import { rejectStaleSocket } from '../../server/serverUtils';
 import { ServerActions } from '../../server/serverActions';
 import { AdminServerActions } from '../../server/adminServerActions';
 import { AdminServer, GameServer } from '../../common/serverContracts';
@@ -71,6 +76,51 @@ describe('Socket compatibility with 7d7ced4', () => {
 		check('ClientAdminActions', AdminClient, ClientAdminActions);
 		for (const method of game.server) {
 			if (typeof method !== 'string') expect(method[1]).not.have.property('serverRateLimit');
+		}
+	});
+
+	it('rejects missing and stale API headers before running the account or join handler', () => {
+		const next = stub();
+		const json = stub();
+		const status = stub().returns({ json });
+		const send = (value?: string) => {
+			const get = stub();
+			get.withArgs('api-version').returns(value);
+			hash({ get } as any, { status } as any, next);
+		};
+		send();
+		send(HASH + '-stale');
+		assert.notCalled(next);
+		assert.calledTwice(status);
+		assert.alwaysCalledWithExactly(status, 400);
+		assert.alwaysCalledWithExactly(json, { error: 'Invalid version' });
+		send(HASH);
+		assert.calledOnce(next);
+	});
+
+	it('echoes the socket version from the page while preserving other request parameters', () => {
+		for (const options of [game, admin]) {
+			const encoded = writeBinary(writer => writeObject(writer, { ...options, requestParams: { test: '1' } }));
+			const decoded = decodeSocketOptions(encoded);
+			expect(decoded.hash).equal(1729);
+			expect(decoded.requestParams).deep.equal({ test: '1', stamp: 1729 });
+		}
+	});
+
+	it('offers only a closing hook for a stale or ambiguous stamp and invalidates the token', () => {
+		const disconnect = stub();
+		const client = { id: 1, isConnected: true, disconnect };
+		const check = (url: string) => rejectStaleSocket({ ...client, originalRequest: { url, headers: {} } });
+		expect(STAMP).a('number');
+		expect(check('/ws?stamp=' + STAMP)).undefined;
+		assert.notCalled(disconnect);
+		for (const url of ['/ws', '/ws?stamp=old', '/ws?stamp=' + (STAMP + 1), '/ws?stamp=' + STAMP + '&stamp=old']) {
+			const rejected = check(url)!;
+			expect(Object.keys(rejected)).deep.equal(['connected']);
+			rejected.connected();
+			assert.calledOnce(disconnect);
+			assert.calledWithExactly(disconnect, false, true);
+			disconnect.resetHistory();
 		}
 	});
 

@@ -407,9 +407,11 @@ node --max_old_space_size=8192 pony-town.js --game main
 
 You do not need to shut down the server to build.
 
+Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. If players keep seeing **Reload to update**, check that all running processes and the files served by the proxy come from that build. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
+
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091.
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 ### Adding/removing roles
 

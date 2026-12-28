@@ -2,10 +2,11 @@ import { randomBytes } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { performance } from 'perf_hooks';
 import WebSocket = require('ws');
-import { createBinaryReader, createClientSocket, getNames, readObject, readUint8, readUint32, SocketService } from 'ag-sockets';
+import { createBinaryReader, createClientSocket, getNames, readUint8, readUint32, SocketService } from 'ag-sockets';
+import { decodeSocketOptions } from '../common/binaryUtils';
 import { HASH } from '../generated/hash';
 import {
-	Action, ChatType, DebugRequest, EntityState, PartyFlags, PlayerAction, SayData, TileType, UpdateType,
+	Action, ChatType, DebugRequest, EntityState, JoinRequest, JoinResponse, PartyFlags, PlayerAction, SayData, TileType, UpdateType,
 } from '../common/interfaces';
 import { GameServer } from '../common/serverContracts';
 import { REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
@@ -63,7 +64,7 @@ async function main() {
 	const html = await request(base.href).then(r => r.text());
 	const encoded = /id="socket-options"[^>]*>([\w+/=]+)<\/script>/.exec(html);
 	if (!encoded || !/data-password-auth="true"/.test(html)) throw new Error('Local password sign-in and socket options are required');
-	const options = readObject(createBinaryReader(Buffer.from(encoded[1], 'base64')));
+	const options = decodeSocketOptions(Buffer.from(encoded[1], 'base64'));
 	// The library retries even with a zero timeout. Only the reconnect scenario should reconnect.
 	const socketOptions = { ...options, path: server.path, host: base.host, reconnectTimeout: 180000 };
 	const events = new EventTarget();
@@ -155,9 +156,10 @@ async function main() {
 			const requestedAt = performance.now();
 			let connection: { disconnect(): void; } | undefined;
 			try {
-				const { token } = await post<{ token?: string; }>('/api/game/join', {
-					ponyId: character.id, serverId: server.id, version: status.version, url: base.href,
-				});
+				const request: JoinRequest = {
+					ponyId: character.id, serverId: server.id, version: status.version, stamp: options.hash, url: base.href,
+				};
+				const { token } = await post<JoinResponse>('/api/game/join', request);
 				if (!token || stopping) throw new Error('Join did not return a token');
 				const socket: SocketService<Record<string, Function>, GameServer> = createClientSocket(socketOptions, token, {
 					handleRecvError: error => {

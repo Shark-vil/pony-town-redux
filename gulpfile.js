@@ -168,7 +168,7 @@ const shaders = cb => {
 const hash = cb => {
 	const code = `export const HASH = '${HASH}';\nexport const STAMP = ${stamp};`;
 	fs.writeFileSync('src/ts/generated/hash.ts', lintCode(code), 'utf8');
-	fs.writeFile('src/ts/generated/hash.json', JSON.stringify({ hash: HASH, stamp }), 'utf8', cb);
+	fs.writeFile('src/ts/generated/hash.json', JSON.stringify({ HASH, STAMP: stamp }), 'utf8', cb);
 };
 
 const rollbar = cb => {

@@ -23,8 +23,7 @@ export default function (server: ServerConfig, settings: Settings, config: Confi
 		} else {
 			try {
 				inQueue++;
-				const { ponyId, serverId, version, url, alert } = req.body;
-				return await joinGame(req.user as IAccount, ponyId, serverId, version, url, alert, getOrigin(req));
+				return await joinGame(req.user as IAccount, req.body, getOrigin(req));
 			} finally {
 				inQueue--;
 			}

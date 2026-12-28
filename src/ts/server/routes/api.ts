@@ -13,7 +13,7 @@ export default function (server: ServerConfig, settings: Settings, config: Confi
 	app.use(auth);
 
 	app.use(apiAccount(server, settings));
-	app.use(apiPony(server, settings, removedDocument));
+	app.use(apiPony(server, settings, removedDocument, config.version));
 	app.use(apiGame(server, settings, config));
 
 	return app;

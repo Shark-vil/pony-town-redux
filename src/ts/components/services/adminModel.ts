@@ -13,7 +13,7 @@ import {
 import { AdminServer } from '../../common/serverContracts';
 import { ClientAdminActions } from '../../client/clientAdminActions';
 import { LiveCollection } from './liveCollection';
-import { socketOptions, token } from '../../client/data';
+import { socketOptions, token, SOCKET_CONNECT_TIMEOUT } from '../../client/data';
 import { getUrl } from '../../client/rev';
 import { getId, banMessage, parsePonies } from '../../common/adminUtils';
 import { formatChat, formatEventDesc } from '../../client/adminFormatting';
@@ -25,8 +25,6 @@ interface FindPoniesResult {
 	items: string[];
 	totalCount: number;
 }
-
-const notification = window.Notification;
 
 function shouldNotify(e: Event) {
 	return !/^(Spam|Suspicious message|Invalid account|Invite limit reached|Timed out for (swearing|spamming))$/i
@@ -43,6 +41,8 @@ export class AdminModel {
 		origins: 0,
 	};
 	initialized = false;
+	versionError = false;
+	connectionFailed = false;
 	state: AdminState = {
 		status: {
 			diskSpace: '',
@@ -82,6 +82,10 @@ export class AdminModel {
 	private checkError = <T>(promise: Promise<T>) => promise.catch(this.handleError) as Promise<T | undefined>;
 	private running = true;
 	private initializedLive = false;
+	private connectionTimeout?: ReturnType<typeof setTimeout>;
+	private liveTimeout?: ReturnType<typeof setTimeout>;
+	private duplicatesInterval?: ReturnType<typeof setInterval>;
+	private countsInterval?: ReturnType<typeof setInterval>;
 	private socket: SocketService<ClientAdminActions, AdminServer>;
 	private resolveAccount!: (account: AccountData) => void;
 	private initAccountPromise() {
@@ -95,11 +99,6 @@ export class AdminModel {
 			{ ...socketOptions() }, token, undefined, zone.run.bind(zone));
 
 		(window as any).model = this;
-
-		if (this.socket) {
-			this.socket.client = new ClientAdminActions(this);
-			this.socket.connect();
-		}
 
 		this.accounts = new ModelSubscriber<Account>('accounts', this.socket, {
 			fix: account => {
@@ -156,9 +155,9 @@ export class AdminModel {
 			onDelete: () => this.updateTitle(),
 		}, this.socket);
 
-		if (!this.socket) {
-			this.initialize(true);
-		}
+		this.socket.client = new ClientAdminActions(this);
+		this.waitForConnection();
+		this.socket.connect();
 	}
 	get server() {
 		return this.socket.server;
@@ -175,31 +174,48 @@ export class AdminModel {
 	get loaded() {
 		return this.liveEvents.finished;
 	}
-	initialize(live: boolean) {
+	private initialize() {
 		if (this.initializedLive)
 			return;
 
-		notification.requestPermission();
+		if (window.Notification) window.Notification.requestPermission();
 
 		this.initializedLive = true;
 		this.server.getSignedAccount()
 			.then(account => {
+				if (!this.running) return;
 				this.account = account;
 				this.updateState();
 				this.resolveAccount(account);
 
-				if (live) {
-					setTimeout(() => this.liveEvents.live(), 100);
-					setInterval(() => this.checkDuplicateEntries(), 60 * MINUTE);
-					setInterval(() => {
-						if (this.connected) {
-							this.getCounts().then(counts => this.counts = counts || this.counts);
-						}
-					}, 5 * 1000);
-				}
+				this.liveTimeout = setTimeout(() => this.liveEvents.live(), 100);
+				this.duplicatesInterval = setInterval(() => this.checkDuplicateEntries(), 60 * MINUTE);
+				this.countsInterval = setInterval(() => {
+					if (this.connected) {
+						this.getCounts().then(counts => this.counts = counts || this.counts);
+					}
+				}, 5 * 1000);
+			}, error => {
+				this.initializedLive = false;
+				if (this.connected) this.handleError(error);
 			});
 	}
+	private waitForConnection() {
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		this.connectionTimeout = setTimeout(() => {
+			this.connectionFailed = true;
+			this.stop();
+		}, SOCKET_CONNECT_TIMEOUT);
+	}
+	disconnectedFromSocket() {
+		if (!this.running) return;
+		this.waitForConnection();
+		this.updateTitle();
+	}
 	connectedToSocket() {
+		if (!this.running) return;
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		this.initialize();
 		this.accounts.connected();
 		this.origins.connected();
 		this.auths.connected();
@@ -215,8 +231,15 @@ export class AdminModel {
 			.catch(noop);
 	}
 	stop() {
+		if (!this.running) return;
 		this.running = false;
+		if (this.connectionTimeout) clearTimeout(this.connectionTimeout);
+		if (this.liveTimeout) clearTimeout(this.liveTimeout);
+		clearTimeout(this.updateStateTimeout);
+		if (this.duplicatesInterval) clearInterval(this.duplicatesInterval);
+		if (this.countsInterval) clearInterval(this.countsInterval);
 		this.liveEvents.stop();
+		this.socket.disconnect();
 	}
 	toggleNotifications() {
 		this.storage.setItem('admin-notifications', this.notifications ? 'false' : 'true');
@@ -552,7 +575,7 @@ export class AdminModel {
 		this.requestState()
 			.catch((e: Error) => console.error(e.stack))
 			.then(() => {
-				this.updateStateTimeout = setTimeout(() => this.updateState(), 1000);
+				if (this.running) this.updateStateTimeout = setTimeout(() => this.updateState(), 1000);
 			});
 	}
 	private callUpdated(list: string, added: boolean) {
@@ -568,8 +591,8 @@ export class AdminModel {
 		document.title = `${ponies} | ${count}${repeat('!', inred)}${flag ? ' 🚩' : ''}${!this.connected ? ' ⚠' : ''} | The Server`;
 	}
 	private notify(title: string, body: string) {
-		if (this.notifications && notification.permission === 'granted') {
-			const n = new notification(title, {
+		if (this.notifications && window.Notification && window.Notification.permission === 'granted') {
+			const n = new window.Notification(title, {
 				body: body || '',
 				icon: getUrl('images/logo-120.png'),
 			});

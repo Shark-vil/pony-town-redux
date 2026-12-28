@@ -4,9 +4,8 @@ import { delay, includes, hasFlag } from '../../../common/utils';
 import { RequestError } from '../../services/httpUtils';
 import {
 	WEBGL_CREATION_ERROR, ACCESS_ERROR, ACCOUNT_ERROR, BROWSER_NOT_SUPPORTED_ERROR, NAME_ERROR, VERSION_ERROR,
-	OFFLINE_ERROR, PROTECTION_ERROR, NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR
+	OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR
 } from '../../../common/errors';
-import { version } from '../../../client/data';
 import { GameService } from '../../services/gameService';
 import { Model } from '../../services/model';
 import { faSpinner, faExclamationCircle, faInfoCircle, faGlobe, faStar, faWrench } from '../../../client/icons';
@@ -21,6 +20,7 @@ const ignoredErrors = [
 	BROWSER_NOT_SUPPORTED_ERROR,
 	NAME_ERROR,
 	OFFLINE_ERROR,
+	CONNECTION_ERROR,
 	VERSION_ERROR,
 	ACCESS_ERROR,
 	PROTECTION_ERROR,
@@ -79,8 +79,7 @@ export class PlayBox implements OnInit {
 		return this.gameService.updateWarning;
 	}
 	get invalidVersion(): boolean {
-		return !!(this.gameService.versionError || this.error === VERSION_ERROR
-			|| (this.gameService.version && this.gameService.version !== version));
+		return this.gameService.versionError || this.error === VERSION_ERROR;
 	}
 	get protectionError(): boolean {
 		return this.gameService.protectionError || this.error === PROTECTION_ERROR;
@@ -135,8 +134,7 @@ export class PlayBox implements OnInit {
 			const delayTime = (!DEVELOPMENT && this.gameService.wasPlaying) ? 1500 : 10;
 
 			delay(delayTime) // delay joing if user reloaded the game instead of leaving cleanly
-				.then(() => this.model.savePony(this.model.pony))
-				.then(pony => this.joining ? this.gameService.join(pony.id) : Promise.resolve())
+				.then(() => this.joining ? this.gameService.join() : undefined)
 				.catch((e: RequestError) => {
 					if (!/^Cancelled/.test(e.message)) {
 						this.error = e.message;
@@ -145,7 +143,7 @@ export class PlayBox implements OnInit {
 							this.errorReporter.reportError(e, { status: e.status, text: e.text });
 						}
 
-						DEVELOPMENT && console.error(e);
+						DEVELOPMENT && e.message !== VERSION_ERROR && console.error(e);
 					}
 				})
 				.finally(() => this.joining = false)
@@ -154,7 +152,8 @@ export class PlayBox implements OnInit {
 		}
 	}
 	cancel() {
-		this.gameService.leave('Cancelled joining');
+		this.joining = false;
+		if (this.gameService.joining) this.gameService.leave('Cancelled joining');
 	}
 	reload() {
 		location.reload(true);

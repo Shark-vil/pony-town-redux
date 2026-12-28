@@ -89,9 +89,8 @@
 		| Your browser is outdated and is known to have issues running The Server.
 		| Make sure you have latest version installed.
 
-.form-group(*ngIf="invalidVersion && !offline")
-	.alert.alert-danger(role="alert")
-		| Your client version is outdated, #[button.btn.btn-sm.btn-outline-default((click)="reload()") reload] to be able to play.
+.form-group(*ngIf="invalidVersion")
+	version-notice
 
 .form-group(*ngIf="isAccessError")
 	.alert.alert-danger(role="alert")

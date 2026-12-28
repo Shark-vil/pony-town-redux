@@ -9,7 +9,7 @@ import {
 } from '../common/constants';
 import { matcher } from '../common/stringUtils';
 import { oauthProviders } from './data';
-import { Subject } from '../../../node_modules/rxjs';
+import { Subject } from 'rxjs';
 import { PonyTownGame } from './game';
 import { toScreenX, toScreenY } from '../common/positionUtils';
 import { hasFlag } from '../common/utils';
@@ -244,20 +244,6 @@ export function registerServiceWorker(url: string, onUpdate: () => void) {
 }
 
 /* istanbul ignore next */
-export function unregisterServiceWorker() {
-	if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-		return navigator.serviceWorker.getRegistrations()
-			.then(registrations => {
-				for (const registration of registrations) {
-					registration.unregister();
-				}
-			});
-	} else {
-		return Promise.resolve();
-	}
-}
-
-/* istanbul ignore next */
 export function attachDebugMethod(name: string, method: any) {
 	if (typeof window !== 'undefined') {
 		(window as any)[name] = method;
@@ -313,9 +299,21 @@ export function hasFeatureFlag(flag: keyof ServerFeatureFlags) {
 	return !!flags[flag];
 }
 
-export function hardReload() {
-	unregisterServiceWorker()
-		.then(() => location.reload());
+export async function hardReload() {
+	let timeout: number | undefined;
+	try {
+		const worker = navigator.serviceWorker;
+		if (worker && worker.controller) {
+			// A pending service worker update can leave unregister() waiting indefinitely.
+			const unregister = worker.getRegistration().then(registration => registration ? registration.unregister() : false);
+			await Promise.race([unregister, new Promise<void>(resolve => timeout = window.setTimeout(resolve, 1500))]);
+		}
+	} catch (e) {
+		DEVELOPMENT && console.warn(e);
+	} finally {
+		if (timeout !== undefined) window.clearTimeout(timeout);
+	}
+	location.reload();
 }
 
 const LOGGING = false;

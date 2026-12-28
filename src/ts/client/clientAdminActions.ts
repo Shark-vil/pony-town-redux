@@ -6,11 +6,14 @@ export class ClientAdminActions implements AdminClient {
 	constructor(private model: AdminModel) {
 	}
 	connected() {
-		this.model.initialize(true);
 		this.model.connectedToSocket();
 	}
 	disconnected() {
-		this.model.updateTitle();
+		this.model.disconnectedFromSocket();
+	}
+	invalidVersion() {
+		this.model.versionError = true;
+		this.model.stop();
 	}
 	updates(updates: ClientUpdate[]) {
 		for (const { type, id, update } of updates) {

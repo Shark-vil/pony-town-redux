@@ -2,7 +2,8 @@
 
 	.d-flex.justify-content-between
 		.admin-initializing
-			div(*ngIf="loading")
+			version-notice(*ngIf="model.versionError || model.connectionFailed" [connectionFailed]="model.connectionFailed")
+			div(*ngIf="loading && !model.versionError && !model.connectionFailed")
 				fa-icon.mr-1([icon]="spinnerIcon" [spin]="true")
 				| {{loading}}...
 

@@ -37,8 +37,8 @@ describe('ClientActions', () => {
 
 	beforeEach(() => {
 		zone = { run: (f: any) => f() } as any;
-		resetStubMethods(gameService, 'left', 'joined', 'disconnected');
-		resetStubMethods(server, 'action', 'getPonies', 'fixedPosition');
+		resetStubMethods(gameService, 'left', 'joined', 'disconnected', 'invalidVersion');
+		resetStubMethods(server, 'action', 'getPonies', 'fixedPosition', 'actionParam2');
 		resetStubMethods(model);
 		onMessage = mockSubject();
 		onPonyAddOrUpdate = mockSubject();
@@ -128,6 +128,13 @@ describe('ClientActions', () => {
 			assert.calledWith(
 				server.actionParam2, Action.Info, InfoFlags.SupportsWASM | InfoFlags.SupportsLetAndConst);
 		});
+	});
+
+	it('reports a socket version mismatch without entering the world', () => {
+		clientActions.invalidVersion();
+		assert.calledOnce(gameService.invalidVersion);
+		assert.notCalled(gameService.joined);
+		assert.notCalled(server.actionParam2);
 	});
 
 	describe('disconnected()', () => {

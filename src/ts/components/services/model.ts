@@ -5,7 +5,7 @@ import { merge } from 'lodash';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { HASH } from '../../generated/hash';
 import {
-	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinResponse,
+	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinTarget, JoinRequest, JoinResponse,
 	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, PalettePonyInfo, HiddenPlayer
 } from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo } from '../../common/ponyInfo';
 import { mockPaletteManager } from '../../graphics/paletteManager';
@@ -13,9 +13,9 @@ import { removeById, delay, computeFriendsCRC } from '../../common/utils';
 import { observableToPromise } from './httpUtils';
 import { isMod, getSupporterInviteLimit, getCharacterLimit } from '../../common/accountUtils';
 import {
-	NAME_ERROR, ACCESS_ERROR, CHARACTER_SAVING_ERROR, NOT_AUTHENTICATED_ERROR, OFFLINE_ERROR, PROTECTION_ERROR
+	NAME_ERROR, ACCESS_ERROR, CHARACTER_SAVING_ERROR, NOT_AUTHENTICATED_ERROR, OFFLINE_ERROR, PROTECTION_ERROR, VERSION_ERROR
 } from '../../common/errors';
-import { version, host } from '../../client/data';
+import { host } from '../../client/data';
 import { toSocialSiteInfo, isStandalone, attachDebugMethod } from '../../client/clientUtils';
 import { cleanName, validatePonyName } from '../../common/text';
 import { ErrorReporter } from './errorReporter';
@@ -212,8 +212,8 @@ export class Model {
 				} else if (e.message === PROTECTION_ERROR) {
 					this.loadingError = 'cloudflare-error';
 					this.protectionErrors.next();
-					// } else if (e.message === VERSION_ERROR) {
-					// 	this.updating = true;
+				} else if (e.message === VERSION_ERROR) {
+					this.loadingError = 'invalid-version';
 				} else {
 					setTimeout(() => this.loadingError = 'unexpected-error', 5 * SECOND);
 					console.error(e);
@@ -362,7 +362,7 @@ export class Model {
 		return observableToPromise(this.http.get<ChangelogResponse>('/api2/changelog'));
 	}
 	// ponies
-	savePony(pony: PonyObject, fast = false) {
+	savePony(pony: PonyObject, fast = false, play?: JoinTarget) {
 		return Promise.resolve()
 			.then(() => {
 				if (this.pending) {
@@ -387,6 +387,7 @@ export class Model {
 				}
 
 				return this.post<PonyObject | undefined>('/api/pony/save', {
+					play,
 					pony: { id, name, desc, site, tag, info, hideSupport, respawnAtSpawn }
 				});
 			})
@@ -465,26 +466,28 @@ export class Model {
 			.set('d', age.toString())
 			.set('t', (Date.now() % 0x10000).toString(16));
 
-		return observableToPromise(this.http.get<GameStatus>('/api2/game/status', { params }));
+		const headers = new HttpHeaders({ 'api-version': HASH });
+		return observableToPromise(this.http.get<GameStatus>('/api2/game/status', { params, headers }));
 	}
 
 	loginServerStatus(): Promise<boolean> {
 		return observableToPromise(this.http.get<{ showTestingWarning?: boolean }>('/api2/game/login-status'))
 			.then(status => !!status.showTestingWarning);
 	}
-	join(serverId: string, ponyId: string): Promise<JoinResponse> {
+	join(target: JoinTarget, ponyId: string): Promise<JoinResponse> {
 		if (this.pending)
 			return Promise.reject(new Error('Joining in progress'));
-		if (!serverId)
+		if (!target.serverId)
 			return Promise.reject(new Error('Invalid server ID'));
 		if (!ponyId)
 			return Promise.reject(new Error('Invalid pony ID'));
 
 		this.pending = true;
 
-		const alert = !!this.accountAlert ? 'y' : '';
+		const alert = this.accountAlert ? 'y' : '';
+		const request: JoinRequest = { ...target, ponyId, alert, url: location.href };
 
-		return this.post<JoinResponse>('/api/game/join', { version, ponyId, serverId, alert, url: location.href })
+		return this.post<JoinResponse>('/api/game/join', request)
 			.finally(() => this.pending = false);
 	}
 	private post<T = void>(url: string, data: any, authenticate = true): Promise<T> {

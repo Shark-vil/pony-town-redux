@@ -1,4 +1,5 @@
 import '../../lib';
+import { STAMP } from '../../../generated/hash';
 import { SinonStub, stub, assert } from 'sinon';
 import { expect } from 'chai';
 import { createJoinGame, JoinGame } from '../../../server/api/game';
@@ -9,6 +10,7 @@ import { genObjectId, account } from '../../mocks';
 
 describe('api game', () => {
 	describe('joinGame()', () => {
+		const valid = { ponyId: 'charid', serverId: 'serverid', version: '1', stamp: STAMP, url: 'http://foo.bar/' };
 		let joinGame: JoinGame;
 		let findCharacter: SinonStub;
 		let join: SinonStub;
@@ -21,7 +23,7 @@ describe('api game', () => {
 			join = stub();
 			addOrigin = stub();
 			hasInvites = stub();
-			server = { state: { settings: {} } } as any;
+			server = { state: { settings: {}, stamp: STAMP }, api: { state: stub().resolves({ stamp: STAMP }) } } as any;
 			const findServer = stub();
 			findServer.withArgs('serverid').returns(server);
 
@@ -36,7 +38,7 @@ describe('api game', () => {
 			findCharacter.withArgs('charid').returns(character);
 			join.withArgs(server, a, character).returns('tokenid');
 
-			await expect(joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(a, valid, {} as any))
 				.eventually.eql({ token: 'tokenid' });
 		});
 
@@ -47,7 +49,7 @@ describe('api game', () => {
 			findCharacter.withArgs('charid').returns(character);
 			join.withArgs(server, a, character).returns('tokenid');
 
-			await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any);
+			await joinGame(a, valid, {} as any);
 		});
 
 		it('resolves if meets server requirement (supporter 4)', async () => {
@@ -57,7 +59,7 @@ describe('api game', () => {
 			findCharacter.withArgs('charid').returns(character);
 			join.withArgs(server, a, character).returns('tokenid');
 
-			await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any);
+			await joinGame(a, valid, {} as any);
 		});
 
 		it('resolves if meets server requirement (invited)', async () => {
@@ -68,7 +70,7 @@ describe('api game', () => {
 			hasInvites.resolves(true);
 			join.withArgs(server, a, character).returns('tokenid');
 
-			await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any);
+			await joinGame(a, valid, {} as any);
 		});
 
 		it('adds origin to account', async () => {
@@ -76,7 +78,7 @@ describe('api game', () => {
 			const origin = {} as any;
 			findCharacter.withArgs('charid').returns({});
 
-			await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, origin);
+			await joinGame(a, valid, origin);
 
 			assert.calledWith(addOrigin, a, origin);
 		});
@@ -86,7 +88,7 @@ describe('api game', () => {
 			const origin = {} as any;
 			findCharacter.withArgs('charid').returns({});
 
-			const result = await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', false, origin);
+			const result = await joinGame(a, valid, origin);
 
 			expect(result).eql({ alert: 'test alert' });
 		});
@@ -98,55 +100,87 @@ describe('api game', () => {
 			findCharacter.withArgs('charid').returns(character);
 			join.withArgs(server, a, character).returns('tokenid');
 
-			const result = await joinGame(a, 'charid', 'serverid', '1', 'http://foo.bar/', true, origin);
+			const result = await joinGame(a, { ...valid, alert: 'y' }, origin);
 
 			expect(result).eql({ token: 'tokenid' });
 		});
 
 		it('rejects if passed version is different than server version', async () => {
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '2', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), { ...valid, version: '2' }, {} as any))
 				.rejectedWith(VERSION_ERROR);
+			assert.notCalled(hasInvites);
+			assert.notCalled(findCharacter);
+			assert.notCalled(addOrigin);
+			assert.notCalled(join);
+		});
+
+		it('rejects a missing, malformed or outdated page stamp before touching a session', async () => {
+			const player = account({ _id: genObjectId() });
+
+			for (const stamp of [undefined, null, STAMP + 1, String(STAMP), [STAMP]]) {
+				await expect(joinGame(player, { ...valid, stamp: stamp as any }, {} as any)).rejectedWith(VERSION_ERROR);
+			}
+
+			assert.notCalled(hasInvites);
+			assert.notCalled(findCharacter);
+			assert.notCalled(addOrigin);
+			assert.notCalled(join);
+		});
+
+		it('checks the current game process before replacing a session even when cached state matches', async () => {
+			const player = account({ _id: genObjectId() });
+			findCharacter.resolves({});
+			const state = server.api.state as SinonStub;
+			state.onFirstCall().resolves({ stamp: STAMP + 1 });
+			state.onSecondCall().resolves({});
+			join.resolves('new');
+
+			await expect(joinGame(player, valid, {} as any)).rejectedWith(VERSION_ERROR);
+			await expect(joinGame(player, valid, {} as any)).rejectedWith(VERSION_ERROR);
+			assert.notCalled(addOrigin);
+			assert.notCalled(join);
+			expect(await joinGame(player, valid, {} as any)).deep.equal({ token: 'new' });
 		});
 
 		it('rejects if passed url is different than server url', async () => {
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://im.invalid/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), { ...valid, url: 'http://im.invalid/' }, {} as any))
 				.rejectedWith('Invalid data');
 		});
 
 		it('rejects if server is not found', async () => {
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'doesnotexist', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), { ...valid, serverId: 'doesnotexist' }, {} as any))
 				.rejectedWith('Invalid data');
 		});
 
 		it('rejects if server is offline', async () => {
 			server.state.settings.isServerOffline = true;
 
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), valid, {} as any))
 				.rejectedWith('Server is offline');
 		});
 
 		it('rejects if server is restricted', async () => {
 			server.state.require = 'mod';
 
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), valid, {} as any))
 				.rejectedWith('Server is restricted');
 		});
 
 		it('rejects if character ID is missing', async () => {
 			await expect(joinGame(
-				account({ _id: genObjectId() }), undefined as any, 'serverid', '1', 'http://foo.bar/', false, {} as any))
+				account({ _id: genObjectId() }), { ...valid, ponyId: undefined as any }, {} as any))
 				.rejectedWith('Invalid data');
 		});
 
 		it('rejects if character ID is not string', async () => {
 			await expect(joinGame(
-				account({ _id: genObjectId() }), { foo: 'bar' } as any, 'serverid', '1', 'http://foo.bar/', false, {} as any))
+				account({ _id: genObjectId() }), { ...valid, ponyId: { foo: 'bar' } as any }, {} as any))
 				.rejectedWith('Invalid data');
 		});
 
 		it('rejects if character does not exist', async () => {
 			await expect(joinGame(
-				account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+				account({ _id: genObjectId() }), valid, {} as any))
 				.rejectedWith('Character does not exist');
 		});
 
@@ -155,11 +189,33 @@ describe('api game', () => {
 			join.returns(new Promise(() => { }));
 			const _id = genObjectId();
 
-			joinGame(account({ _id }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any);
+			joinGame(account({ _id }), valid, {} as any);
 
 			await delay(1);
-			await expect(joinGame(account({ _id }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id }), valid, {} as any))
 				.rejectedWith('Already waiting for join request');
+		});
+
+		it('keeps the active join lock when a stale tab or a second join is rejected', async () => {
+			const player = account({ _id: genObjectId() });
+			const request = (version: string) => joinGame(player, { ...valid, version }, {} as any);
+			findCharacter.returns({});
+			let complete!: (token: string) => void;
+			join.onFirstCall().returns(new Promise<string>(resolve => complete = resolve));
+			join.returns('next');
+
+			const first = request('1');
+			await delay(1);
+			await expect(request('2')).rejectedWith(VERSION_ERROR);
+			await expect(request('1')).rejectedWith('Already waiting for join request');
+			await expect(request('1')).rejectedWith('Already waiting for join request');
+			assert.calledOnce(findCharacter);
+			assert.calledOnce(addOrigin);
+			assert.calledOnce(join);
+
+			complete('first');
+			expect(await first).deep.equal({ token: 'first' });
+			expect(await request('1')).deep.equal({ token: 'next' });
 		});
 
 		it('does not reject if other client is already joining', async () => {
@@ -168,10 +224,10 @@ describe('api game', () => {
 			join.returns(new Promise(() => { }));
 			join.returns('tokenid');
 
-			joinGame(account({ _id: genObjectId() }), 'charid2', 'serverid', '1', 'http://foo.bar/', false, {} as any);
+			joinGame(account({ _id: genObjectId() }), { ...valid, ponyId: 'charid2' }, {} as any);
 
 			await delay(1);
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), valid, {} as any))
 				.eventually.eql({ token: 'tokenid' });
 		});
 
@@ -179,7 +235,7 @@ describe('api game', () => {
 			server.state.settings.blockJoining = true;
 			findCharacter.withArgs('charid').returns({});
 
-			await expect(joinGame(account({ _id: genObjectId() }), 'charid', 'serverid', '1', 'http://foo.bar/', false, {} as any))
+			await expect(joinGame(account({ _id: genObjectId() }), valid, {} as any))
 				.rejectedWith('Cannot join to the server');
 		});
 	});

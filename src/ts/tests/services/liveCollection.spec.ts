@@ -193,6 +193,23 @@ describe('LiveCollection', () => {
 			assert.notCalled(getAll);
 		});
 
+		it('cancels scheduled polls and never reschedules a pending update after stop', async () => {
+			const pending = collection.live();
+			collection.stop();
+			const live = stub(collection, 'live');
+			await pending;
+			clock.tick(3000);
+			assert.notCalled(live);
+		});
+
+		it('clears an already scheduled poll when stopped', async () => {
+			await collection.live();
+			const live = stub(collection, 'live');
+			collection.stop();
+			clock.tick(3000);
+			assert.notCalled(live);
+		});
+
 		it('does not reject for server error', async () => {
 			stub(socket.server, 'getAll').rejects(new Error('test'));
 			socket.isConnected = true;

@@ -13,6 +13,7 @@ import { TokenService } from './serverInterfaces';
 import { World } from './world';
 import { InternalAdminApi } from './api/internal-admin';
 import { EndPoints } from './api/admin';
+import { STAMP } from '../generated/hash';
 import { UserError } from './userError';
 import { AdminService } from './services/adminService';
 // import { taskQueue } from './utils/taskQueue';
@@ -114,7 +115,7 @@ async function join(joinServer: InternalGameServerState, account: IAccount, char
 			await delay(2000);
 		}
 
-		return await joinServer.api.join(account._id.toString(), character._id.toString());
+		return await joinServer.api.join(account._id.toString(), character._id.toString(), STAMP);
 	} catch (error) {
 		if (error.error && error.error.userError) {
 			throw new UserError(error.error.error);

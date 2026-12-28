@@ -2,12 +2,84 @@ import { stubClass, resetStubMethods } from '../lib';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { expect } from 'chai';
-import { assert, match } from 'sinon';
-import { from } from 'rxjs';
+import { assert, match, stub } from 'sinon';
+import { mock } from '../mocks';
+import { from, throwError } from 'rxjs';
 import { Model } from '../../components/services/model';
 import { ErrorReporter } from '../../components/services/errorReporter';
-import { NAME_ERROR } from '../../common/errors';
+import { version } from '../../client/data';
+import { HASH } from '../../generated/hash';
+import { NAME_ERROR, VERSION_ERROR } from '../../common/errors';
 import { StorageService } from '../../components/services/storageService';
+
+describe('Model account version', () => {
+	it('includes the page socket stamp in the authenticated join request', async () => {
+		const post = stub().returns(from([undefined]));
+		const model = new Model(mock(HttpClient, { post }), mock(Router), mock(StorageService), mock(ErrorReporter));
+		await model.accountPromise;
+		model.account = { id: 'id', name: 'name' } as any;
+		const previous = (global as any).location;
+		try {
+			(global as any).location = { href: 'http://localhost/' };
+			post.returns(from([{ token: 'test' }]));
+			expect(await model.join({ serverId: 'serverid', version, stamp: 1729 }, 'ponyid')).deep.equal({ token: 'test' });
+			assert.calledWithMatch(post, '/api/game/join', {
+				version, stamp: 1729, serverId: 'serverid', ponyId: 'ponyid', url: 'http://localhost/',
+			});
+			expect(model.pending).false;
+		} finally {
+			(global as any).location = previous;
+		}
+	});
+
+	it('attaches a join target only to saves initiated by Play', async () => {
+		const post = stub().returns(from([undefined]));
+		const model = new Model(mock(HttpClient, { post }), mock(Router), mock(StorageService), mock(ErrorReporter));
+		await model.accountPromise;
+		model.account = { id: 'id', name: 'name' } as any;
+		const pony = { id: 'pony', name: 'Test', info: '' };
+		const target = { serverId: 'server', stamp: 1729, version };
+		post.returns(from([pony]));
+		await model.savePony(pony);
+		const editor = post.lastCall.args;
+		expect(editor[0]).equal('/api/pony/save');
+		expect(JSON.parse(JSON.stringify(editor[1]))).not.to.have.property('play');
+
+		await model.savePony(pony, false, target);
+		expect(post.lastCall.args[0]).equal('/api/pony/save');
+		expect(post.lastCall.args[1]).deep.equal({ ...editor[1], play: target });
+	});
+
+	it('sends the build hash on status polls after a lost session', async () => {
+		const post = stub().returns(from([undefined]));
+		const get = stub().returns(throwError({ status: 400, error: { error: VERSION_ERROR } }));
+		const model = new Model(mock(HttpClient, { post, get }), mock(Router), mock(StorageService), mock(ErrorReporter));
+		await model.accountPromise;
+
+		await expect(model.status(true)).rejectedWith(VERSION_ERROR);
+		assert.calledOnce(get);
+		const [url, options] = get.firstCall.args;
+		expect(url).equal('/api2/game/status');
+		expect(options.headers.get('api-version')).equal(HASH);
+	});
+
+	it('offers an update when the account request rejects the build hash', async () => {
+		const post = stub().returns(throwError({ status: 400, error: { error: VERSION_ERROR } }));
+		const get = stub();
+		const model = new Model(mock(HttpClient, { post, get }), mock(Router), mock(StorageService), mock(ErrorReporter));
+
+		expect(await model.accountPromise).undefined;
+		assert.calledOnce(post);
+		const [url, , options] = post.firstCall.args;
+		expect(url).equal('/api1/account');
+		expect(HASH).a('string').and.not.empty;
+		expect(options.headers.get('api-version')).equal(HASH);
+		expect(model.loading).true;
+		expect(model.loadingError).equal('invalid-version');
+		expect(model.updating).false;
+		assert.notCalled(get);
+	});
+});
 
 describe.skip('Model', () => {
 	let http: any = stubClass(HttpClient);
@@ -193,12 +265,13 @@ describe.skip('Model', () => {
 			const state = {};
 			http.post.withArgs('/api/game/join').returns(from([state]));
 
-			const result = await model.join('serverid', 'ponyid');
+			const result = await model.join({ serverId: 'serverid', version, stamp: 1729 }, 'ponyid');
 
 			assert.calledWithMatch(http.post, '/api/game/join', {
 				accountId: 'accid',
 				accountName: 'accname',
-				version: undefined,
+				version,
+				stamp: 1729,
 				serverId: 'serverid',
 				ponyId: 'ponyid',
 				url: 'local-href',
@@ -209,8 +282,8 @@ describe.skip('Model', () => {
 		it('rejects if called when already pending', async () => {
 			http.post.withArgs('/api/game/join').returns(from([{}]));
 
-			const promise1 = model.join('serverid', 'ponyid');
-			const promise2 = model.join('serverid', 'ponyid');
+			const promise1 = model.join({ serverId: 'serverid', version, stamp: 1729 }, 'ponyid');
+			const promise2 = model.join({ serverId: 'serverid', version, stamp: 1729 }, 'ponyid');
 
 			await Promise.all([
 				promise1,
@@ -221,13 +294,13 @@ describe.skip('Model', () => {
 		it('rejects if server is invalid', async () => {
 			http.post.withArgs('/api/game/join').returns(from([{}]));
 
-			await expect(model.join('', 'ponyid')).rejectedWith('Invalid server ID');
+			await expect(model.join({ serverId: '', version, stamp: 1729 }, 'ponyid')).rejectedWith('Invalid server ID');
 		});
 
 		it('rejects if pony is invalid', async () => {
 			http.post.withArgs('/api/game/join').returns(from([{}]));
 
-			await expect(model.join('serverid', '')).rejectedWith('Invalid pony ID');
+			await expect(model.join({ serverId: 'serverid', version, stamp: 1729 }, '')).rejectedWith('Invalid pony ID');
 		});
 	});
 });

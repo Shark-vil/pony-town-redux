@@ -52,7 +52,7 @@ export class ClientActions implements SocketClient, GameClient {
 		this.apply(() => this.gameService.disconnected());
 	}
 	invalidVersion() {
-		DEVELOPMENT && !TESTS && console.error('Invalid version');
+		this.apply(() => this.gameService.invalidVersion());
 	}
 	queue(place: number) {
 		this.game.placeInQueue = place;

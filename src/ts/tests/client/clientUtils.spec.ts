@@ -1,6 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import { isSpamMessage, toSocialSiteInfo } from '../../client/clientUtils';
+import { assert, stub, useFakeTimers } from 'sinon';
+import { hardReload, isSpamMessage, toSocialSiteInfo } from '../../client/clientUtils';
 import { cleanName, cleanMessage, filterString } from '../../common/text';
 import { repeat, removeItem } from '../../common/utils';
 import { SAY_MAX_LENGTH } from '../../common/constants';
@@ -92,6 +93,39 @@ const cleanMessageTests: [string | undefined, string][] = [
 ];
 
 describe('clientUtils', () => {
+	it('reloads once even if the controlling worker never finishes unregistering', async () => {
+		const clock = useFakeTimers();
+		const location = (global as any).location;
+		const originalWindow = (global as any).window;
+		const worker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+		const reload = stub();
+		const unregister = stub().returns(new Promise(() => {}));
+		const getRegistration = stub().resolves({ unregister });
+		try {
+			(global as any).window = global;
+			(global as any).location = { reload };
+			Object.defineProperty(navigator, 'serviceWorker', {
+				configurable: true, value: { controller: {}, getRegistration },
+			});
+			const request = hardReload();
+			await Promise.resolve();
+			assert.calledOnce(unregister);
+			assert.notCalled(reload);
+			clock.tick(2000);
+			await request;
+			clock.tick(10000);
+			assert.calledOnce(reload);
+		} finally {
+			clock.restore();
+			if (originalWindow) (global as any).window = originalWindow;
+			else delete (global as any).window;
+			if (location) (global as any).location = location;
+			else delete (global as any).location;
+			if (worker) Object.defineProperty(navigator, 'serviceWorker', worker);
+			else delete (navigator as any).serviceWorker;
+		}
+	});
+
 	describe('cleanName()', () => {
 		cleanNameTests.forEach(([value, expected, test]) => it(`cleans '${value}' to '${expected}' (${test})`, () => {
 			expect(cleanName(value)).equal(expected);

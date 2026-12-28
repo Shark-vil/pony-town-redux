@@ -41,6 +41,8 @@ module.exports = merge(common, {
 						loader: 'ts-loader',
 						options: {
 							compilerOptions,
+							// The TypeScript watcher checks the full project. Node tools use a different module target.
+							onlyCompileBundledFiles: true,
 						},
 					},
 					'angular2-template-loader',

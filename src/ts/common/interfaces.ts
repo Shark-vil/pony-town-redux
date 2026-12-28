@@ -101,6 +101,18 @@ export interface Palette {
 	colors: Uint32Array;
 }
 
+export interface JoinTarget {
+	serverId: string;
+	version: string;
+	stamp: number;
+}
+
+export interface JoinRequest extends JoinTarget {
+	ponyId: string;
+	url: string;
+	alert?: string;
+}
+
 export interface JoinResponse {
 	token?: string;
 	alert?: string;

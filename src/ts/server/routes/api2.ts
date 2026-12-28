@@ -1,8 +1,8 @@
-import { Router } from 'express';
+import { Router, RequestHandler } from 'express';
 import { GameStatus, ServerInfo, ServerInfoShort } from '../../common/interfaces';
 import { InternalGameServerState, Settings, ServerLiveSettings } from '../../common/adminInterfaces';
 import { createLoginServerStatus } from '../api/internal-login';
-import { offline } from '../requestUtils';
+import { hash, offline } from '../requestUtils';
 import { servers } from '../internal';
 import { version } from '../config';
 import { isServerOffline } from '../serverUtils';
@@ -58,7 +58,10 @@ function getGameStatus(
 export default function (settings: Settings, live: ServerLiveSettings, statsTracker: StatsTracker) {
 	const app = Router();
 
-	app.get('/game/status', offline(settings), (req, res) => {
+	// Public status readers can omit the header. A disconnected tab needs to detect a release even if its token expired.
+	const checkVersion: RequestHandler = (req, res, next) => req.get('api-version') === undefined ? next() : hash(req, res, next);
+
+	app.get('/game/status', offline(settings), checkVersion, (req, res) => {
 		const status = getGameStatus(servers, live, req.query.short === 'true', req.query.d | 0);
 		res.json(status);
 		statsTracker.logRequest(req, status);

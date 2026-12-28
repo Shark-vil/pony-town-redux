@@ -122,7 +122,7 @@ export interface InternalApi extends InternalCommonApi {
 	stats(): Promise<ServerStats>;
 	statsTable(stats: Stats): Promise<StatsTable>;
 	action(action: string, accountId: string): Promise<void>;
-	join(accountId: string, ponyId: string): Promise<string>;
+	join(accountId: string, ponyId: string, stamp: number): Promise<string>;
 	kick(accountId: string | undefined, characterId: string | undefined): Promise<boolean>;
 	kickAll(): Promise<void>;
 	accountChanged(accountId: string): Promise<void>;
@@ -165,6 +165,7 @@ export interface ServerConfig {
 
 export interface GameServerState {
 	id: string;
+	stamp?: number;
 	path: string;
 	name: string;
 	desc: string;

@@ -30,7 +30,7 @@ import { IAccount, Account } from './db';
 import { logger } from './logger';
 import { settings, reloadSettings } from './settings';
 import { SocketErrorHandler } from './utils/socketErrorHandler';
-import { tokenService } from './serverUtils';
+import { rejectStaleSocket, tokenService } from './serverUtils';
 import {
 	admin as isAdmin, auth, blockMaps, wrapApi, internal, initLogRequest, notFound, inMemoryStaticFiles
 } from './requestUtils';
@@ -209,9 +209,11 @@ const statsPath = pathTo('logs', `stats-${server.id}.csv`);
 const stats = new StatsTracker(statsPath);
 const sessionMiddlewares = once(() => [createSession(), passport.initialize(), passport.session()] as express.RequestHandler[]);
 const adminMiddlewares = once(() => [...sessionMiddlewares(), isAdmin(server)]);
+type SocketActions<T> = T | { connected(): void; };
 const socketOptionsBase: ServerOptions = {
 	ws: { Server: WebSocketServer },
 	hash: STAMP,
+	keepOriginalRequest: true,
 };
 
 initLogRequest(stats.logRequest);
@@ -259,7 +261,8 @@ if (args.game) {
 		},
 	};
 
-	const gameSocket = host.socket(GameServer, GameClient, client => createServerActions(client as IClient), options);
+	const gameSocket = host.socket<SocketActions<GameServer>, GameClient>(GameServer, GameClient,
+		client => rejectStaleSocket(client) || createServerActions(client as IClient), options);
 	const tokens = tokenService(gameSocket);
 
 	start(world, server, localHost);
@@ -287,11 +290,12 @@ if (args.admin) {
 	}
 
 	const createClient = (client: AdminClient & ClientExtensions) =>
-		new AdminServerActions(client, server, settings, adminService!, endPoints!, removedDocument);
+		rejectStaleSocket(client) || new AdminServerActions(client, server, settings, adminService!, endPoints!, removedDocument);
 
 	const base = '/admin';
 	const assetsBase = args.standaloneadmin ? '/admin' : '';
-	const adminSocket = host.socket(AdminServer, AdminClient, createClient, socketOptionsBase);
+	const adminSocket = host.socket<SocketActions<AdminServer>, AdminClient>(
+		AdminServer, AdminClient, createClient, socketOptionsBase);
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);

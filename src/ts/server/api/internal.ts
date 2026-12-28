@@ -12,6 +12,8 @@ import { HidingService, saveHidingData } from '../services/hiding';
 import { meetsRequirement } from '../../common/accountUtils';
 import { StatsTracker } from '../stats';
 import { createReloadSettings } from './internal-common';
+import { STAMP } from '../../generated/hash';
+import { VERSION_ERROR } from '../../common/errors';
 import { UserError } from '../userError';
 import { liveSettings } from '../liveSettings';
 import { formatDuration, invalidEnum } from '../../common/utils';
@@ -96,7 +98,11 @@ export const createJoin =
 		findCharacter: FindCharacterSafe, findAuth: FindAuth, live: ServerLiveSettings,
 		hasInvite: HasActiveSupporterInvites
 	) =>
-		async (accountId: string, characterId: string) => {
+		async (accountId: string, characterId: string, stamp: number) => {
+			if (stamp !== STAMP) {
+				throw new UserError(VERSION_ERROR);
+			}
+
 			if (getSettings().isServerOffline || live.shutdown) {
 				throw new UserError('Server is offline');
 			}
@@ -154,6 +160,7 @@ export const createGetServerState =
 		async (): Promise<GameServerState> =>
 			({
 				id: server.id,
+				stamp: STAMP,
 				name: server.name,
 				path: server.path,
 				desc: server.desc,
