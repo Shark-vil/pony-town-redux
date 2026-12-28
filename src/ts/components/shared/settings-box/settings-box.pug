@@ -41,7 +41,8 @@ ng-template(#ownerPanel)
 
 .settings-box.unselectable
 	.dropdown(#dropdown="ag-dropdown" dropdown autoClose="outsideClick" [hookToCanvas]="true" [focusOnOpen]="false")
-		button.game-button.dropdown-toggle.no-arrow(dropdownToggle type="button" title="Settings" (keydown)="editorShortcut($event, true)")
+		button.game-button.dropdown-toggle.no-arrow(dropdownToggle type="button" title="Settings" (keydown)="editorShortcut($event, true)"
+			(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
 			fa-icon([icon]="cogIcon" [fixedWidth]="true")
 		.dropdown-menu.dropdown-menu-right.settings-box-menu(*dropdownMenu)
 			.settings-menu-scroll

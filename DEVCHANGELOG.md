@@ -23,6 +23,7 @@
 - Include grouped release notes in the build and show the public entries in the Changelog dialog. Keep developer entries behind the server role check.
 
 ### Building
+- Allow building letter shortcuts when a closed menu button retains focus. Keep shortcuts out of open menus and let Enter and Space activate the Friends and Settings buttons.
 - Play original synthesized effects for confirmed object placements, rotations and undo on the editing client. Store the sound effects toggle in browser settings separately from music volume.
 - Appended the sofa and pillow families after the existing registrations. The direction picker and map reader use the same limits, including six poses for large pillows.
 - Separate area painting and equipment changes from the general action limits. Keep mouse release handling active over panels. Use world coordinates for floor patterns and taper wall opacity across adjacent segments.

@@ -464,7 +464,9 @@ export class BuildBox implements OnDestroy {
 	}
 	@HostListener('document:keydown', ['$event'])
 	keydown(event: KeyboardEvent) {
-		if (!this.game.canBuild || this.game.editingActions || !isGameShortcut(event)) return;
+		if (!this.game.canBuild || this.game.editingActions || !isGameShortcut(event, true)) return;
+		// A click on a menu heading can leave the page body focused while the menu stays open.
+		if (document.querySelector('.dropdown-menu.show')) return;
 		if (this.slotMap && event.key !== 'Escape') return;
 
 		if (event.key === 'Tab') {

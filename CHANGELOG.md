@@ -24,6 +24,7 @@
 - Daylight changes gradually in both modes. Island water looks frozen in winter and thaws again without changing where you can swim.
 
 ### Fixes
+- Z and Y undo and redo building edits again after you close Friends, Settings, Notifications or the status menu.
 - A friend's message appears once in Personal chat.
 - Escape closes an open Settings menu first, then cancels unsaved changes, including the lighting preview.
 - Searching for Cushion now includes pillows and blankets. A vertical cushion keeps its original stitching and fabric.

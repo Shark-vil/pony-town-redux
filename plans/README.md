@@ -150,8 +150,11 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [ ] **P3** [A06 · Check toy collection capacity and selection](audits/A06-toy-collection.md) · Revisit before expanding the catalog or when a selection issue reproduces.
 - [x] **P1** [A08 · Reproduce the flickering harbor boat](audits/A08-harbor-boat.md) · Reproduced
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
+- [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [x] **P1** [F04 · Restore building shortcuts after closing a HUD menu](tasks/F04-builder-shortcuts.md#local-retest) · [A14](audits/A14-builder-focus.md)
 
 - [x] **P1** [F03 · Show a friend's message once in Personal](tasks/F03-personal-chat-duplicates.md#local-retest)
 

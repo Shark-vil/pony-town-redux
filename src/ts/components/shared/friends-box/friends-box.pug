@@ -1,7 +1,8 @@
 .friends-box.dropdown(
 	dropdown autoClose="outsideClick" (isOpenChange)="toggle()" [hookToCanvas]="true" [focusOnOpen]="false"
 	[preventAutoCloseOnOutlet]="true")
-	button.game-button.dropdown-toggle.no-arrow(dropdownToggle (click)="false" title="Friends")
+	button.game-button.dropdown-toggle.no-arrow(dropdownToggle (click)="false" title="Friends"
+		(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
 		fa-icon([icon]="friendsIcon" [fixedWidth]="true")
 	.friends-dropdown-menu.dropdown-menu.dropdown-menu-right(*dropdownMenu)
 		.dropdown.character-select-search.input-group.rounded-0(
