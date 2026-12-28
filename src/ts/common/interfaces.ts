@@ -66,6 +66,16 @@ export interface JoinResponse {
 	alert?: string;
 }
 
+export interface ChangelogRawEntry {
+	version: string;
+	changes: string[];
+}
+
+export interface ChangelogResponse {
+	public: ChangelogRawEntry[];
+	dev: ChangelogRawEntry[];
+}
+
 export interface ServerFeatureFlags {
 	localDebug?: boolean;
 	test?: boolean; // test server

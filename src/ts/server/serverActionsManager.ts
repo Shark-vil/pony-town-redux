@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import { noop, random } from 'lodash';
 import { HOUR, SECOND, MINUTE } from '../common/constants';
 import { SEASON, HOLIDAY, UNHIDE_TIMEOUT } from './constants';
-import { CharacterState, ServerConfig, Settings } from '../common/adminInterfaces';
+import { CharacterState, Settings } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import {
 	updateAccountSafe, timeoutAccount, reportInviteLimitAccount, reportSwearingAccount, reportSpammingAccount,
 	reportFriendLimitAccount
@@ -25,7 +26,7 @@ import { findAccountSafe, updateAccount, SupporterInvite, Account, IAccount, fin
 import { SupporterInvitesService } from './services/supporterInvites';
 import { createMove } from './move';
 import { liveSettings } from './liveSettings';
-import { createIsSuspiciousMessage } from '../common/security';
+import { createIsSuspiciousMessage } from './security';
 import { updateCharacterState } from './characterUtils';
 import { FriendsService } from './services/friends';
 import { config } from './config';

@@ -1,6 +1,7 @@
 import { Season } from '../common/interfaces';
 import { DrawOptions, Engine, DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from './interfaces';
-import { WHITE, SHADOW_COLOR, blushColor } from '../common/colors';
+import { WHITE } from '../common/colors';
+import { SHADOW_COLOR, blushColor } from './colors';
 import { stand } from './ponyAnimations';
 
 export const defaultDrawOptions: DrawOptions = {

@@ -3,7 +3,7 @@ import { ChatType, isPublicChat } from '../common/interfaces';
 import { IClient } from './serverInterfaces';
 import { getChatPrefix } from './commands';
 import { isMutedOrShadowed } from './playerUtils';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { pathTo } from './paths';
 import { ID } from './db';
 

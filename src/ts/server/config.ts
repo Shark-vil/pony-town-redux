@@ -1,6 +1,6 @@
 import { argv } from 'yargs';
 import { resolve } from 'path';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 
 export interface AppConfig {
 	title: string;

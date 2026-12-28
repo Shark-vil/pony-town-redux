@@ -9,7 +9,8 @@ import {
 	decompressPony
 } from '../../common/compressPony';
 import { createBasePony } from '../../common/ponyInfo';
-import { RED, ORANGE, CYAN, GREEN, BLUE, BLACK, WHITE, TRANSPARENT } from '../../common/colors';
+import { BLACK, WHITE, TRANSPARENT } from '../../common/colors';
+import { RED, ORANGE, CYAN, GREEN, BLUE } from '../../client/colors';
 import { PonyInfoNumber, PonyInfo } from '../../common/interfaces';
 import { repeat } from '../../common/utils';
 import { toByteArray } from 'base64-js';

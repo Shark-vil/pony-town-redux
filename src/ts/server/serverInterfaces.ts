@@ -5,7 +5,8 @@ import {
 	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
-import { AccountUpdate, CharacterState, GameServerSettings, Suspicious } from '../common/adminInterfaces';
+import { AccountUpdate, CharacterState, GameServerSettings } from '../common/adminInterfaces';
+import { Suspicious } from './security';
 
 export interface EntityUpdate {
 	entity: ServerEntity;

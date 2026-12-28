@@ -6,8 +6,9 @@ import { findAuth, findCharacter, characterCount, createCharacter, removeCharact
 import { updateCharacterCount } from '../accountUtils';
 import { system } from '../logger';
 import { kickFromAllServersByCharacter } from '../api/admin';
-import { createIsSuspiciousName, createIsSuspiciousPony } from '../../common/security';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { createIsSuspiciousName, createIsSuspiciousPony } from '../security';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { RemovedDocument, findServer } from '../internal';
 import { getJoinServer } from '../api/game';
 import { logRemovedCharacter } from '../characterUtils';

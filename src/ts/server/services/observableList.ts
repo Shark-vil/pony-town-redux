@@ -1,8 +1,19 @@
 import { removeItem } from '../../common/utils';
-import { ListListener, IObservableList } from '../../common/adminInterfaces';
-import { pushOrdered } from '../../common/adminUtils';
 
-export class ObservableList<T, V> implements IObservableList<T, V> {
+export type ListListener<T> = (items: T[]) => void;
+
+export function pushOrdered<T>(items: T[], item: T, compare: (a: T, b: T) => number) {
+	for (let i = 0; i < items.length; i++) {
+		if (compare(items[i], item) >= 0) {
+			items.splice(i, 0, item);
+			return;
+		}
+	}
+
+	items.push(item);
+}
+
+export class ObservableList<T, V> {
 	private listeners: ListListener<V>[] = [];
 	constructor(private list: T[], private map: (item: T) => V) {
 	}

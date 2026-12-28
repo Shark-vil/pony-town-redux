@@ -1,4 +1,4 @@
-import { ServerLiveSettings } from '../common/adminInterfaces';
+import { ServerLiveSettings } from './adminInterfaces';
 
 export const liveSettings: ServerLiveSettings = {
 	updating: false,

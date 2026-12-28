@@ -4,7 +4,8 @@ import { syncLockedPonyInfo, syncLockedSpriteSet, syncLockedPonyInfoNumber } fro
 import { toPaletteSet, releasePalettes } from '../../client/ponyPalette';
 import { SpriteSet, PonyInfo } from '../../common/interfaces';
 import { PaletteManager, ColorExtraSets, Palette } from '../../graphics/interfaces';
-import { RED, BLUE, YELLOW, ORANGE, TRANSPARENT } from '../../common/colors';
+import { TRANSPARENT } from '../../common/colors';
+import { RED, BLUE, YELLOW, ORANGE } from '../../client/colors';
 import { repeat, times, flatten } from '../../common/utils';
 
 type Set = SpriteSet<string>;

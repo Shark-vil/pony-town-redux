@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { auth } from '../requestUtils';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { RemovedDocument } from '../internal';
 import { Config } from '../api/game';
 import apiAccount from './api-account';

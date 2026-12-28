@@ -16,7 +16,8 @@ import { createAnEntity } from './entities';
 import {
 	createAnimationPlayer, isAnimationPlaying, drawAnimation, playAnimation, updateAnimation, playOneOfAnimations
 } from './animationPlayer';
-import { blushColor, WHITE, MAGIC_ALPHA, HEARTS_COLOR } from '../common/colors';
+import { WHITE } from '../common/colors';
+import { blushColor, MAGIC_ALPHA, HEARTS_COLOR } from './colors';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from '../common/positionUtils';
 import { getPonyAnimationFrame, getHeadY, drawPony, getPonyHeadPosition, createHeadTransform } from './ponyDraw';

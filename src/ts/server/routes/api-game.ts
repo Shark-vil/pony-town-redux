@@ -4,7 +4,8 @@ import { createJoinGame, Config } from '../api/game';
 import { findServer } from '../internal';
 import { findCharacter, hasActiveSupporterInvites, IAccount } from '../db';
 import { createJoin } from '../internal';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { getOrigin, addOrigin } from '../originUtils';
 
 export default function (server: ServerConfig, settings: Settings, config: Config) {

@@ -5,7 +5,8 @@ import {
 } from './interfaces';
 import { PonyEye, Palette, ColorExtraSets, PaletteSpriteBatch, PaletteManager, Matrix2D } from '../graphics/interfaces';
 import { defaultDrawOptions } from './ponyHelpers';
-import { WHITE, SHINES_COLOR, FAR_COLOR, TRANSPARENT, fillToOutlineColor, darkenForOutline } from '../common/colors';
+import { WHITE, TRANSPARENT, fillToOutlineColor, darkenForOutline } from '../common/colors';
+import { SHINES_COLOR, FAR_COLOR } from './colors';
 import { toInt, hasFlag, repeat, flatten, point } from '../common/utils';
 import * as sprites from '../generated/sprites';
 import * as offsets from './offsets';

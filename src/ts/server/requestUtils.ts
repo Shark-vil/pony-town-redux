@@ -11,7 +11,8 @@ import { logger } from './logger';
 import { createFromRequest } from './reporter';
 import { AppConfig } from './config';
 import { isUserError, reportUserError } from './userError';
-import { Settings, ServerConfig } from '../common/adminInterfaces';
+import { Settings } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { getIP } from './originUtils';
 import { IAccount } from './db';
 

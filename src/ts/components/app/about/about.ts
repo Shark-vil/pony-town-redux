@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { getUrl } from '../../../client/rev';
 import { BASE_REPOSITORY_CREDITS, CONTRIBUTORS, Credit } from '../../../client/credits';
-import { ChangelogResponse } from '../../../common/changelogUtils';
+import { ChangelogResponse } from '../../../common/interfaces';
 import { telegramLink, contactEmail, contactDiscord, version } from '../../../client/data';
 import { Model } from '../../services/model';
 

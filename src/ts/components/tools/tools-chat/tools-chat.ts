@@ -3,10 +3,11 @@ import {
 	drawSpeechBaloon, drawNamePlate, createCommonPalettes, drawBaloon, DrawNameFlags
 } from '../../../graphics/graphicsUtils';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
+import { PATREON_COLOR, WHITE, BLACK, TRANSPARENT } from '../../../common/colors';
 import {
-	GRASS_COLOR, getMessageColor, OUTLINE_COLOR, MOD_COLOR, ADMIN_COLOR, PATREON_COLOR, ANNOUNCEMENT_COLOR,
-	WHITE, PARTY_COLOR, RED, ORANGE, PURPLE, GREEN, YELLOW, BLUE, BLACK, CYAN, TRANSPARENT, WHISPER_COLOR
-} from '../../../common/colors';
+	GRASS_COLOR, getMessageColor, OUTLINE_COLOR, MOD_COLOR, ADMIN_COLOR, ANNOUNCEMENT_COLOR, PARTY_COLOR, RED, ORANGE,
+	PURPLE, GREEN, YELLOW, BLUE, CYAN, WHISPER_COLOR
+} from '../../../client/colors';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { MessageType } from '../../../common/interfaces';
 import { FontPalettes, Palette } from '../../../graphics/interfaces';

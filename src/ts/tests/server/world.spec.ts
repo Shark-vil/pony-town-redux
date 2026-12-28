@@ -13,7 +13,7 @@ import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapT
 import { PONY_TYPE } from '../../common/constants';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
-import { ServerLiveSettings } from '../../common/adminInterfaces';
+import { ServerLiveSettings } from '../../server/adminInterfaces';
 import { createServerMap } from '../../server/serverMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';

@@ -23,7 +23,7 @@ import { isPartyLeader } from '../../../client/partyUtils';
 import { createPony, getPaletteInfo } from '../../../client/pony';
 import { serializeActions, deserializeActions } from '../../../client/buttonActions';
 import { initializeToys } from '../../../client/ponyDraw';
-import { ACTION_EXPRESSION_BG, updateActionColor } from '../../../common/colors';
+import { ACTION_EXPRESSION_BG, updateActionColor } from '../../../client/colors';
 import { parseColor, colorToCSS, colorNames } from '../../../common/color';
 import { isHidden, isIgnored, isFriend } from '../../../common/entityUtils';
 import { initFeatureFlags } from '../../../client/clientUtils';

@@ -17,7 +17,8 @@ import {
 	getCounter, holdToy, getCollectedToysCount, getCollectedToysList, holdItem, playerSleep, playerBlush, playerLove, playerCry,
 	setEntityExpression, execAction, teleportTo, openGift, setPlayerSpeed
 } from './playerUtils';
-import { ServerLiveSettings, GameServerSettings } from '../common/adminInterfaces';
+import { GameServerSettings } from '../common/adminInterfaces';
+import { ServerLiveSettings } from './adminInterfaces';
 import { isCommand, processCommand, clamp, flatten, includes, randomPoint, parseSeason, parseHoliday, toInt, formatPlaytime, formatISODate } from '../common/utils';
 import { formatHourMinutes } from '../common/timeUtils';
 import { createNotifyUpdate, createShutdownServer } from './api/internal';

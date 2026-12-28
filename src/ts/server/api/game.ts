@@ -3,7 +3,7 @@ import { STAMP } from '../../generated/hash';
 import { VERSION_ERROR } from '../../common/errors';
 import { IAccount, IOriginInfo, ICharacter, FindCharacter, HasActiveSupporterInvites } from '../db';
 import { UserError } from '../userError';
-import { InternalGameServerState } from '../../common/adminInterfaces';
+import { InternalGameServerState } from '../adminInterfaces';
 import { JoinTarget, JoinRequest, JoinResponse } from '../../common/interfaces';
 import { meetsRequirement } from '../../common/accountUtils';
 import { supporterLevel } from '../../common/adminUtils';

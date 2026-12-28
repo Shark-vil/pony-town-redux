@@ -17,9 +17,10 @@ import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
 import { PartyService } from './services/party';
 import { NotificationService } from './services/notification';
-import { AroundEntry, ServerLiveSettings, ServerConfig } from '../common/adminInterfaces';
+import { AroundEntry } from '../common/adminInterfaces';
+import { ServerLiveSettings, ServerConfig } from './adminInterfaces';
 import { fixPosition, updateEntity, pushRemoveEntityToClient, pushUpdateEntityToClient } from './entityUtils';
-import { isBanned, isShadowed } from '../common/adminUtils';
+import { isBanned, isShadowed } from './adminUtils';
 import {
 	createAndUpdateCharacterState, setEntityExpression, reloadFriends, updateEntityPlayerState, resetClientUpdates,
 	isMutedOrShadowed, playerSleep

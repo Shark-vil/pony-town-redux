@@ -4,7 +4,8 @@ import { PaletteSpriteBatch, SpriteBatch, TileSets } from '../graphics/interface
 import { Lighting } from './lighting';
 import { isBoundsVisible } from '../common/camera';
 import { drawBounds, drawPixelText, drawBoundsOutline, drawOutlineRect, drawWorldBounds } from '../graphics/graphicsUtils';
-import { ORANGE, BLUE, PURPLE, BLACK, RED, WHITE, CYAN, HOTPINK, GRAY } from '../common/colors';
+import { BLACK, WHITE } from '../common/colors';
+import { ORANGE, BLUE, PURPLE, RED, CYAN, HOTPINK, GRAY } from './colors';
 import { toScreenX, toScreenY, toWorldX, toWorldY } from '../common/positionUtils';
 import { tileWidth, tileHeight, PONY_TYPE, REGION_SIZE, REGION_WIDTH, REGION_HEIGHT } from '../common/constants';
 import { forEachRegion, getAnyBounds } from './worldMap';

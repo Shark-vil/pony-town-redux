@@ -2,9 +2,8 @@ import '../lib';
 import { Model } from 'mongoose';
 import { expect } from 'chai';
 import { stub, match, assert, useFakeTimers, SinonFakeTimers, SinonStub } from 'sinon';
-import { LiveEndPoint, createLiveEndPoint } from '../../server/liveEndPoint';
+import { ITEM_LIMIT, LiveEndPoint, createLiveEndPoint } from '../../server/liveEndPoint';
 import { Doc } from '../../server/db';
-import { ITEM_LIMIT } from '../../common/adminInterfaces';
 import { MINUTE } from '../../common/constants';
 import { times } from '../../common/utils';
 

@@ -9,7 +9,8 @@ import {
 	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
 import { hammer, placeableEntities } from '../../common/entities';
-import { CharacterState, ServerConfig, GameServerSettings } from '../../common/adminInterfaces';
+import { CharacterState, GameServerSettings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../../server/adminInterfaces';
 import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
 import { ServerActions } from '../../server/serverActions';
 import { World } from '../../server/world';

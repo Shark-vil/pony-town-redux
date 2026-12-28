@@ -1,6 +1,7 @@
 import { Router, RequestHandler } from 'express';
 import { GameStatus, ServerInfo, ServerInfoShort } from '../../common/interfaces';
-import { InternalGameServerState, Settings, ServerLiveSettings } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { InternalGameServerState, ServerLiveSettings } from '../adminInterfaces';
 import { createLoginServerStatus } from '../api/internal-login';
 import { hash, offline } from '../requestUtils';
 import { servers } from '../internal';

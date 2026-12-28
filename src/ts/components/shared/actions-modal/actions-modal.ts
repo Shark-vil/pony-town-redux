@@ -10,7 +10,8 @@ import { Eye, Muzzle, Iris, ExpressionExtra, Action } from '../../../common/inte
 import { ButtonAction, ButtonActionSlot, EntityButtonAction } from '../../../client/interfaces';
 import { ColorExtraSet, ColorExtra, PonyEye } from '../../../graphics/interfaces';
 import { createExpression, readFileAsText } from '../../../client/clientUtils';
-import { ACTION_EXPRESSION_BG, ACTION_EXPRESSION_EYE_COLOR, fillToOutline } from '../../../common/colors';
+import { fillToOutline } from '../../../common/colors';
+import { ACTION_EXPRESSION_BG, ACTION_EXPRESSION_EYE_COLOR } from '../../../client/colors';
 import { faLock, faApple, faLaughBeam, faComment, faCog, faCogs, faHorseHead, faHome } from '../../../client/icons';
 import { createEyeSprite } from '../../../client/spriteUtils';
 import { times, hasFlag } from '../../../common/utils';

@@ -1,8 +1,14 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { Account, Event, SERVER_LABELS, ChatEvent } from '../../../../common/adminInterfaces';
-import { AdminModel } from '../../../services/adminModel';
+import { Account, Event } from '../../../../common/adminInterfaces';
+import { SERVER_LABELS } from '../../adminSettings';
+import { AdminEvent, AdminModel } from '../../../services/adminModel';
 import { faLanguage, faTrash, faComment, faClipboard } from '../../../../client/icons';
 import { getTranslationUrl } from '../../../../client/adminFormatting';
+
+export interface ChatEvent {
+	event: Event;
+	account: Account | undefined;
+}
 
 @Component({
 	selector: 'events-table',
@@ -14,7 +20,7 @@ export class EventsTable {
 	readonly langIcon = faLanguage;
 	readonly trashIcon = faTrash;
 	readonly commentIcon = faComment;
-	@Input() events!: Event[];
+	@Input() events!: AdminEvent[];
 	@Output() showChat = new EventEmitter<ChatEvent>();
 	@Output() addChat = new EventEmitter<ChatEvent>();
 	@Output() removedEvent = new EventEmitter<Event>();

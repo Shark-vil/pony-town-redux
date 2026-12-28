@@ -1,7 +1,7 @@
 import '../server/boot';
 import { performance } from 'perf_hooks';
 import { World } from '../server/world';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from '../server/adminInterfaces';
 import { MapType, TileType, EntityFlags, Entity } from '../common/interfaces';
 import { SERVER_FPS, PONY_SPEED_TROT, REGION_SIZE } from '../common/constants';
 import { pony } from '../common/entities';

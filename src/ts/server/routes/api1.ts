@@ -3,7 +3,8 @@ import { noop } from 'lodash';
 import { findAllCharacters, findAllVisibleAuths, IAccount, Account } from '../db';
 import { offline, hash, handleJSON } from '../requestUtils';
 import { createGetAccountData } from '../api/account';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { includes } from '../../common/utils';
 
 const blockApps: string[] = [];

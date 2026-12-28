@@ -1,5 +1,6 @@
 import { lerpColors, withAlphaFloat } from '../common/color';
-import { WHITE, SHADOW_COLOR, BLACK } from '../common/colors';
+import { WHITE, BLACK } from '../common/colors';
+import { SHADOW_COLOR } from './colors';
 import { MapEnvironment, Season, WorldState } from '../common/interfaces';
 import { DAY_END, DAY_LENGTH, DAY_START, getHour, HOUR_LENGTH, mapTime, SUN_HALF } from '../common/timeUtils';
 

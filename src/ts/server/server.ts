@@ -19,7 +19,7 @@ import { createServerHost, createClientOptions, ServerOptions, ClientExtensions,
 import { config, port, server, args, version, localHost } from './config';
 import { YEAR, WEEK } from '../common/constants';
 import { rollbarCheckIgnore } from '../common/rollbar';
-import { isBanned } from '../common/adminUtils';
+import { isBanned } from './adminUtils';
 import { includes } from '../common/utils';
 import { STAMP } from '../generated/hash';
 import { GameClient, AdminClient } from '../common/clientContracts';

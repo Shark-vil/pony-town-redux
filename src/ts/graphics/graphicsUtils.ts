@@ -8,7 +8,8 @@ import {
 	PaletteManager
 } from './interfaces';
 import { clamp, contains, intersect, toInt, hasFlag } from '../common/utils';
-import { BLACK, WHITE, OUTLINE_COLOR, getMessageColor, PARTY_COLOR, MESSAGE_COLOR, FRIENDS_COLOR } from '../common/colors';
+import { BLACK, WHITE } from '../common/colors';
+import { OUTLINE_COLOR, getMessageColor, PARTY_COLOR, MESSAGE_COLOR, FRIENDS_COLOR } from '../client/colors';
 import { tileWidth, tileHeight, tileElevation, PONY_TYPE } from '../common/constants';
 import {
 	HAlign, VAlign, TextOptions, lineBreak, drawTextAligned, measureText, drawText, drawOutlinedText

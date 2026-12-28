@@ -10,9 +10,8 @@ import { STAMP } from '../../../generated/hash';
 import { VERSION_ERROR } from '../../../common/errors';
 import { World } from '../../../server/world';
 import { mock, mockClient, genObjectId } from '../../mocks';
-import {
-	PatreonFlags, ServerConfig, GameServerSettings, ServerLiveSettings, ServerStats, HidingStats
-} from '../../../common/adminInterfaces';
+import { PatreonFlags, GameServerSettings, ServerStats, HidingStats } from '../../../common/adminInterfaces';
+import { ServerConfig, ServerLiveSettings } from '../../../server/adminInterfaces';
 import { ICharacter, IAccount } from '../../../server/db';
 import { Types } from 'mongoose';
 import { HidingService } from '../../../server/services/hiding';

@@ -16,7 +16,8 @@ import {
 import { assignAuth } from './authUtils';
 import { UserError } from './userError';
 import { system, logger } from './logger';
-import { isActive, supporterLevel, isPastSupporter } from '../common/adminUtils';
+import { supporterLevel, isPastSupporter } from '../common/adminUtils';
+import { isActive } from './adminUtils';
 import { IClient } from './serverInterfaces';
 import { providers } from './oauth';
 import { taskQueue } from './utils/taskQueue';

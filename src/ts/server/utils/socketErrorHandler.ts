@@ -6,7 +6,7 @@ import { logger } from '../logger';
 import { isUserError, reportUserError2 } from '../userError';
 import { includes } from '../../common/utils';
 import { create } from '../reporter';
-import { ServerConfig } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 import { getOriginFromHTTP } from '../originUtils';
 import { GameServer } from '../../common/serverContracts';
 

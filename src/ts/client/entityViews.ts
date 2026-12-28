@@ -2,7 +2,8 @@ import * as sprites from '../generated/sprites';
 import { Rect } from '../common/interfaces';
 import { PaletteRenderable, ColorShadow, ColorExtra } from '../graphics/interfaces';
 import { WATER_FPS, WATER_HEIGHT } from '../common/constants';
-import { CLOUD_SHADOW_COLOR, WHITE } from '../common/colors';
+import { WHITE } from '../common/colors';
+import { CLOUD_SHADOW_COLOR } from './colors';
 import {
 	mixDrawSpider, AnimatedRenderable, AnimatedRenderable1, mixDraw, mixPickable,
 	mixLight, mixLightSprite, mixDrawShadow, mixAnimation, mixBobbing, mixDrawWall, mixDrawRain, mixDrawSeasonal,

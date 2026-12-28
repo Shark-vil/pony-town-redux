@@ -1,9 +1,4 @@
-import { AccountRoles, isAdmin, isDev, isMod } from './accountUtils';
-
-export interface ChangelogRawEntry {
-	version: string;
-	changes: string[];
-}
+import { ChangelogRawEntry, ChangelogResponse } from '../common/interfaces';
 
 export interface ChangelogParsedEntry extends ChangelogRawEntry {
 	season: number;
@@ -17,11 +12,6 @@ export interface ChangelogParsedEntry extends ChangelogRawEntry {
 export interface ChangelogSeasonGroup {
 	season: number;
 	patches: ChangelogParsedEntry[];
-}
-
-export interface ChangelogResponse {
-	public: ChangelogRawEntry[];
-	dev: ChangelogRawEntry[];
 }
 
 // Both historical Season 1 release logs spell Patch 5 as "Path 5".
@@ -53,10 +43,6 @@ export function parseChangelogVersion(version: string): {
 		shortVersion: 'S0-P0',
 		extraTitle: version,
 	};
-}
-
-export function isPrivilegedAccount(account?: AccountRoles | undefined): boolean {
-	return !!account && (isAdmin(account) || isMod(account) || isDev(account));
 }
 
 export function mergeChangelog(r: ChangelogResponse): ChangelogRawEntry[] {
@@ -91,4 +77,3 @@ export function buildSeasonGroups(entries: ChangelogRawEntry[]): ChangelogSeason
 
 	return Array.from(resultMap.entries()).map(([season, patches]) => ({ season, patches }));
 }
-

@@ -31,7 +31,8 @@ import {
 } from './worldMap';
 import { getMapHeightAt, getTile } from '../common/worldMap';
 import { updateCamera, centerCameraOn, screenToWorld, createCamera } from '../common/camera';
-import { WHITE, BLACK, SHADOW_COLOR, getTileColor, CAVE_LIGHT, CAVE_SHADOW } from '../common/colors';
+import { WHITE, BLACK, getTileColor } from '../common/colors';
+import { SHADOW_COLOR, CAVE_LIGHT, CAVE_SHADOW } from './colors';
 import { formatHourMinutes } from '../common/timeUtils';
 import { Lighting } from './lighting';
 import { EnvironmentClock, createLightData } from './environmentClock';

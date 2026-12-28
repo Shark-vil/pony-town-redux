@@ -4,7 +4,8 @@ import {
 import { PonyInfo, ExpressionExtra } from '../../../common/interfaces';
 import { PonyState } from '../../../client/interfaces';
 import { toPalette } from '../../../client/ponyPalette';
-import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA, TRANSPARENT, WHITE } from '../../../common/colors';
+import { TRANSPARENT, WHITE } from '../../../common/colors';
+import { GRASS_COLOR, HEARTS_COLOR, MAGIC_ALPHA } from '../../../client/colors';
 import { parseColorFast, withAlpha, colorToCSS } from '../../../common/color';
 import {
 	createCanvas, disableImageSmoothing, getPixelRatio, resizeCanvas, resizeCanvasWithRatio

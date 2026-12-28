@@ -1,7 +1,8 @@
 import { Component, Output, EventEmitter, OnInit } from '@angular/core';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
-import { ChangelogRawEntry, parseChangelogVersion } from '../../../common/changelogUtils';
+import { ChangelogRawEntry } from '../../../common/interfaces';
+import { parseChangelogVersion } from '../../../client/changelogUtils';
 
 @Component({
 	selector: 'changelog-modal',

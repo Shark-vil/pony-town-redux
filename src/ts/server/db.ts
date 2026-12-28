@@ -1,13 +1,13 @@
 import { model, Schema, Types, Document, Query } from 'mongoose';
 import {
 	TimestampsBase, EventBase, CharacterBase, AccountBase, AuthBase, OriginBase, OriginInfoBase, CharacterState,
-	SupporterInviteBase, FriendRequestBase, HideRequestBase, MergeHideData
+	SupporterInviteBase, MergeHideData
 } from '../common/adminInterfaces';
 import { logger } from './consoleLogger';
 import { isAdmin } from '../common/accountUtils';
 import { FriendData } from '../common/interfaces';
 import { replaceEmojis } from '../common/emoji';
-import { filterForbidden } from '../common/security';
+import { filterForbidden } from './security';
 import { filterName } from '../common/swears';
 
 //set('debug', true); // debug mongoose
@@ -22,8 +22,18 @@ export interface IAuth extends AuthBase<Types.ObjectId>, Doc { }
 export interface IOrigin extends OriginBase, Doc { }
 export interface IEvent extends EventBase<Types.ObjectId>, Doc { }
 export interface ISupporterInvite extends SupporterInviteBase<Types.ObjectId>, Doc { }
-export interface IFriendRequest extends FriendRequestBase<Types.ObjectId>, Doc { }
-export interface IHideRequest extends HideRequestBase<Types.ObjectId>, Doc { }
+
+export interface IFriendRequest extends Doc {
+	source: Types.ObjectId;
+	target: Types.ObjectId;
+}
+
+export interface IHideRequest extends Doc {
+	source: Types.ObjectId;
+	target: Types.ObjectId;
+	name: string;
+	date: Date;
+}
 
 export interface ICharacter extends CharacterBase<Types.ObjectId>, Doc {
 	auth?: IAuth;

@@ -2,7 +2,8 @@ import { CharacterTag } from './interfaces';
 import { FontPalettes } from '../graphics/interfaces';
 import { canUseTag } from '../common/characterRules';
 import { AccountRoles } from '../common/accountUtils';
-import { MOD_COLOR, ADMIN_COLOR, PATREON_COLOR, ANNOUNCEMENT_COLOR, WHITE, OWNER_COLOR } from '../common/colors';
+import { PATREON_COLOR, WHITE } from '../common/colors';
+import { MOD_COLOR, ADMIN_COLOR, ANNOUNCEMENT_COLOR, OWNER_COLOR } from './colors';
 import {
 	faUserCog,
 	faCode,

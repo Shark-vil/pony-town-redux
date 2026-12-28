@@ -6,10 +6,9 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { HASH } from '../../generated/hash';
 import {
 	AccountData, UpdateAccountData, AccountSettings, GameStatus, PonyObject, JoinTarget, JoinRequest, JoinResponse,
-	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, HiddenPlayer
+	ChangelogResponse, OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, HiddenPlayer
 } from '../../common/interfaces';
 import { SocialSiteInfo, PalettePonyInfo } from '../../client/interfaces';
-import { ChangelogResponse } from '../../common/changelogUtils';
 import { createDefaultPony, syncLockedPonyInfo } from '../../common/ponyInfo';
 import { mockPaletteManager } from '../../graphics/paletteManager';
 import { removeById, delay, computeFriendsCRC } from '../../common/utils';

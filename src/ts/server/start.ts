@@ -5,7 +5,7 @@ import { World, goToMap } from './world';
 import { create } from './reporter';
 import { logger } from './logger';
 import { SERVER_FPS } from '../common/constants';
-import { ServerConfig } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';

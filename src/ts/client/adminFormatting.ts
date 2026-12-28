@@ -1,9 +1,18 @@
 import * as moment from 'moment';
-import { escape, range } from 'lodash';
+import { compact, escape, range } from 'lodash';
+import { includes } from '../common/utils';
 import { LogEntry } from '../common/adminInterfaces';
 import { filterBadWordsPartial } from '../common/swears';
 import { faPlusCircle, faClock, faMinusCircle, faCaretSquareUp, faCaretSquareDown } from './icons';
 import { element, textNode } from './htmlUtils';
+
+export function parsePonies(ponies: string, filterIds?: string[]) {
+	return compact(ponies
+		.split(/\n\r?/g)
+		.map(x => /\[system\] removed pony \[([a-f0-9]{24})\] "(.+)" (\S+)/.exec(x)))
+		.map(([_, id, name, info]) => ({ id, name, info }))
+		.filter(({ id }) => !filterIds || includes(filterIds, id));
+}
 
 export const tagBad = (s: string) => `<span class='bad'>${s}</span>`;
 

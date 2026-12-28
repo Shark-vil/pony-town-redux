@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import { buildSeasonGroups, mergeChangelog, isPrivilegedAccount } from '../../common/changelogUtils';
-import { getServerChangelog } from '../../server/api/changelog';
+import { buildSeasonGroups, mergeChangelog } from '../../client/changelogUtils';
+import { getServerChangelog, isPrivilegedAccount } from '../../server/api/changelog';
 import { account } from '../mocks';
 
 describe('changelogUtils', () => {

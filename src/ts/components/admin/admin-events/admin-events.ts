@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
 import { fromNow } from '../../../common/utils';
-import { Event, ChatEvent } from '../../../common/adminInterfaces';
+import { Event } from '../../../common/adminInterfaces';
+import { ChatEvent } from '../shared/events-table/events-table';
 import { AdminModel } from '../../services/adminModel';
 import { BaseTable, BaseTableState } from '../base-table';
 import { AdminChatLog } from '../shared/admin-chat-log/admin-chat-log';

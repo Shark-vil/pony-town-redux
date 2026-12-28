@@ -26,6 +26,8 @@ These rules apply throughout the repository. This custom server derives from Pon
 
 Use [shared interfaces](src/ts/common/interfaces.ts) for gameplay and the wire format. Extend them in [client interfaces](src/ts/client/interfaces.ts) for local state. Keep sprites, palettes and batches in [graphics interfaces](src/ts/graphics/interfaces.ts). Read DOM events in the browser. Keep queue and cleanup limits in [server constants](src/ts/server/constants.ts).
 
+Keep admin responses in [shared types](src/ts/common/adminInterfaces.ts). Put process APIs and caches in [server types](src/ts/server/adminInterfaces.ts). Project only the fields a subscriber needs in [AdminService](src/ts/server/services/adminService.ts). Verify updates and disposal with the [admin tests](src/ts/tests/server/adminFilters.spec.ts).
+
 Browser and server modules may import shared TypeScript. Keep browser callbacks and server handlers on their own side. Shared code must run without either application. After generating sources, run `npm run check-architecture`. After a full build, add `-- --compiled` to compare actual Node resolution in `src/scripts/` with TypeScript emission. Use `node tools/check-architecture.cjs --compiled --map` to inspect resolved imports, entry points and cycle paths. Use direct imports or literal loaders. Shared code cannot rely on DOM or Node globals. See the [architecture plan](plans/client-server.md#arch01-enforce-module-boundaries).
 
 ## Gameplay and compatibility

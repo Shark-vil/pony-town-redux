@@ -18,10 +18,11 @@ import { createDefaultPony, syncLockedPonyInfo } from '../common/ponyInfo';
 import { toPalette } from './ponyPalette';
 import { fakePaletteManager } from './mixins';
 import { mockPaletteManager } from '../graphics/paletteManager';
+import { WHITE, BLACK, TRANSPARENT } from '../common/colors';
 import {
-	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, WHITE, HEARTS_COLOR,
-	ACTION_COMMAND_BG, BLACK, ACTION_ACTION_BG, ACTION_ITEM_BG, blushColor, ENTITY_ITEM_BG, TRANSPARENT
-} from '../common/colors';
+	ACTION_EXPRESSION_EYE_COLOR, ACTION_EXPRESSION_BG, ACTION_ACTION_COAT_COLOR, HEARTS_COLOR, ACTION_COMMAND_BG,
+	ACTION_ACTION_BG, ACTION_ITEM_BG, blushColor, ENTITY_ITEM_BG
+} from './colors';
 import { resizeCanvasWithRatio, getPixelRatio, disableImageSmoothing } from './canvasUtils';
 import { drawCanvas, ContextSpriteBatch } from '../graphics/contextSpriteBatch';
 import { drawHead, drawPony } from './ponyDraw';

@@ -1,5 +1,5 @@
 import { repeat } from 'lodash';
-import { isForbiddenMessage, createIsSuspiciousMessage } from '../common/security';
+import { Suspicious, isForbiddenMessage, createIsSuspiciousMessage } from './security';
 import {
 	ChatType, MessageType, Action, LeaveReason, isPublicChat, isPartyChat, isPublicMessage, isPartyMessage,
 	toMessageType, isWhisper, isWhisperTo, isTypingIndicatorMessage
@@ -13,7 +13,7 @@ import { IClient, OnSuspiciousMessage, ServerEntity, OnMessageSettings } from '.
 import { World } from './world';
 import { setEntityExpression, isMutedOrShadowed, execAction } from './playerUtils';
 import { isHiddenBy, isIgnored } from './playerVisibility';
-import { Suspicious, GameServerSettings } from '../common/adminInterfaces';
+import { GameServerSettings } from '../common/adminInterfaces';
 import { isFriend } from './services/friends';
 import { invalidEnumReturn } from '../common/utils';
 import { isWorldPointWithPaddingVisible } from '../common/camera';

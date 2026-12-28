@@ -3,9 +3,8 @@ import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { compact } from 'lodash';
 import { DAY, MINUTE, HOUR } from '../../../../common/constants';
 import { hasFlag, fromNow, toInt, setFlag } from '../../../../common/utils';
-import {
-	Account, AccountFlags, accountCounters, accountFlags, SupporterFlags, supporterFlags, BannedMuted, DuplicatesInfo
-} from '../../../../common/adminInterfaces';
+import { Account, AccountFlags, SupporterFlags, BannedMuted, DuplicatesInfo } from '../../../../common/adminInterfaces';
+import { accountCounters, accountFlags, supporterFlags } from '../../adminSettings';
 import { supporterLevel, patreonSupporterLevel, getAge, isPastSupporter } from '../../../../common/adminUtils';
 import { AdminModel } from '../../../services/adminModel';
 import { AccountCounters } from '../../../../common/interfaces';

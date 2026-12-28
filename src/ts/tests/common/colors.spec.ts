@@ -1,10 +1,10 @@
 import '../lib';
 import { expect } from 'chai';
+import { fillToOutline, fillToOutlineColor, WHITE } from '../../common/colors';
 import {
-	fillToOutline, fillToOutlineColor, getMessageColor, SYSTEM_COLOR, ADMIN_COLOR, MOD_COLOR,
-	ANNOUNCEMENT_COLOR, PARTY_COLOR, WHITE, THINKING_COLOR, PARTY_THINKING_COLOR, SUPPORTER1_COLOR,
-	SUPPORTER2_COLOR, SUPPORTER3_COLOR, SUPPORTER4_COLOR
-} from '../../common/colors';
+	getMessageColor, SYSTEM_COLOR, ADMIN_COLOR, MOD_COLOR, ANNOUNCEMENT_COLOR, PARTY_COLOR, THINKING_COLOR,
+	PARTY_THINKING_COLOR, SUPPORTER1_COLOR, SUPPORTER2_COLOR, SUPPORTER3_COLOR, SUPPORTER4_COLOR
+} from '../../client/colors';
 import { MessageType } from '../../common/interfaces';
 
 describe('colors', () => {

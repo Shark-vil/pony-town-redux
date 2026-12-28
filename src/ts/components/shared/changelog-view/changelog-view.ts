@@ -1,5 +1,6 @@
 import { Component, Input, OnChanges } from '@angular/core';
-import { ChangelogRawEntry, ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '../../../common/changelogUtils';
+import { ChangelogRawEntry } from '../../../common/interfaces';
+import { ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '../../../client/changelogUtils';
 
 @Component({
 	selector: 'changelog-view',

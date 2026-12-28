@@ -1,15 +1,15 @@
 import { noop, uniq, fromPairs } from 'lodash';
 import { AccountCounters, Dict } from '../../common/interfaces';
 import {
-	AccountUpdate, AccountState, FindAccountQuery, FindAccountResult, AdminCache, AdminCacheEntry,
-	Account as AccountInterface
+	AccountUpdate, AccountState, FindAccountQuery, FindAccountResult
 } from '../../common/adminInterfaces';
+import { AdminCache, AdminCacheEntry, LiveAccount } from '../adminInterfaces';
 import { checkIfNotAdmin } from '../accountUtils';
 import { updateAccount, findAccountSafe, IAccount, MongoUpdate, findAccount, Account } from '../db';
 import { accountChanged } from '../internal';
 import { MINUTE } from '../../common/constants';
 import { fromNow, includes, arraysEqual } from '../../common/utils';
-import { isMuted, isShadowed, filterAccounts, emailName } from '../../common/adminUtils';
+import { isMuted, isShadowed, filterAccounts, emailName } from '../adminUtils';
 import { AdminService } from '../services/adminService';
 
 const banLogLimit = 10;
@@ -131,7 +131,7 @@ export async function findAccounts(
 	cache: AdminCache, service: AdminService, { search, showOnly, not, page, itemsPerPage, force }: FindAccountQuery
 ): Promise<FindAccountResult> {
 	const query = JSON.stringify({ search, showOnly, not });
-	let found: AccountInterface[];
+	let found: LiveAccount[];
 
 	if (force) {
 		cache.findAccounts = undefined;

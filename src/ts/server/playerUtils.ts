@@ -3,12 +3,14 @@ import { createBinaryWriter, resetWriter } from 'ag-sockets';
 import { IClient, ServerEntity, Reporter, TokenData, ServerMap } from './serverInterfaces';
 import { IAccount, ICharacter, UpdateAccount, IOriginInfo, findFriendIds } from './db';
 import * as entities from '../common/entities';
-import { isShadowed, isMuted, supporterLevel } from '../common/adminUtils';
+import { supporterLevel } from '../common/adminUtils';
+import { isShadowed, isMuted } from './adminUtils';
 import { handlePromiseDefault } from './serverUtils';
 import {
 	removeItem, hasFlag, distance, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
 } from '../common/utils';
-import { CharacterState, ServerConfig, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
+import { CharacterState, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
+import { ServerConfig } from './adminInterfaces';
 import {
 	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags, isExpressionAction,
 	UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType

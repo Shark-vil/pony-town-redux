@@ -1,11 +1,11 @@
 import { HOUR } from '../common/constants';
-import { isMuted } from '../common/adminUtils';
+import { isMuted } from './adminUtils';
 import { fromNow } from '../common/utils';
 import { isNew } from './accountUtils';
 import { ReportAccount, TimeoutAccount, ReportInviteLimit, OnSuspiciousMessage, OnMessageSettings } from './serverInterfaces';
 import { CounterService } from './services/counter';
 import { handlePromiseDefault } from './serverUtils';
-import { Suspicious } from '../common/adminInterfaces';
+import { Suspicious } from './security';
 
 type Counter = CounterService<string>;
 

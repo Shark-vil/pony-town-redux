@@ -4,7 +4,8 @@ import { SinonStub, stub, assert } from 'sinon';
 import { expect } from 'chai';
 import { createJoinGame, JoinGame } from '../../../server/api/game';
 import { VERSION_ERROR } from '../../../common/errors';
-import { PatreonFlags, InternalGameServerState } from '../../../common/adminInterfaces';
+import { PatreonFlags } from '../../../common/adminInterfaces';
+import { InternalGameServerState } from '../../../server/adminInterfaces';
 import { delay, fromNow } from '../../../common/utils';
 import { genObjectId, account } from '../../mocks';
 

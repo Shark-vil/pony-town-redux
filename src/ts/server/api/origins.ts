@@ -2,11 +2,12 @@ import * as Bluebird from 'bluebird';
 import { difference } from 'lodash';
 import { DAY } from '../../common/constants';
 import { fromNow } from '../../common/utils';
-import { Account, AccountOrigins, OriginStats, OriginInfo, Origin, ClearOrignsOptions } from '../../common/adminInterfaces';
+import { LiveAccount } from '../adminInterfaces';
+import { AccountOrigins, OriginStats, OriginInfo, Origin, ClearOrignsOptions } from '../../common/adminInterfaces';
 import { updateAccount } from '../db';
 import { AdminService } from '../services/adminService';
 
-export async function getOriginStats(accounts: Account[]): Promise<OriginStats> {
+export async function getOriginStats(accounts: LiveAccount[]): Promise<OriginStats> {
 	let totalOrigins = 0;
 	let totalOriginsIP4 = 0;
 	let totalOriginsIP6 = 0;
@@ -92,7 +93,7 @@ export async function clearOrigins(
 
 const isBanned = (origin: Origin) => origin.ban || origin.mute || origin.shadow;
 
-function getOriginsToRemove(account: Account, { old, singles, trim, veryOld, country }: ClearOrignsOptions): AccountOrigins {
+function getOriginsToRemove(account: LiveAccount, { old, singles, trim, veryOld, country }: ClearOrignsOptions): AccountOrigins {
 	const date = fromNow((veryOld ? -90 : -14) * DAY).getTime();
 	const originsRefs = account.originsRefs || [];
 	const filtered = country ?

@@ -1,8 +1,7 @@
 import * as request from 'request-promise';
 import { noop, flatMap, uniq } from 'lodash';
-import {
-	InternalGameServerState, ServerStatus, InternalLoginApi, InternalLoginServerState, InternalApi, HidingStats
-} from '../common/adminInterfaces';
+import { ServerStatus, HidingStats } from '../common/adminInterfaces';
+import { InternalGameServerState, InternalLoginApi, InternalLoginServerState, InternalApi } from './adminInterfaces';
 import { isMod } from '../common/accountUtils';
 import { findById, flatten, delay } from '../common/utils';
 import { config, args, gameServers } from './config';

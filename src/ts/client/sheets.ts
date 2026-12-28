@@ -3,7 +3,8 @@ import { PonyInfo, Point, PonyInfoNumber, SpriteSet } from '../common/interfaces
 import { PonyState, DrawPonyOptions, PalettePonyInfo, NoDraw } from './interfaces';
 import * as offsets from './offsets';
 import { defaultPonyState } from './ponyHelpers';
-import { WHITE, BLACK, ORANGE, BLUE, CYAN, RED } from '../common/colors';
+import { WHITE, BLACK } from '../common/colors';
+import { ORANGE, BLUE, CYAN, RED } from './colors';
 import { createBodyFrame } from './ponyAnimations';
 import { setFlag, repeat } from '../common/utils';
 

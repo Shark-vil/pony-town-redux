@@ -2,7 +2,8 @@
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
 import { attachEntityView } from '../../client/entities';
 import * as path from 'path';
-import { TRANSPARENT, blushColor, WHITE } from '../../common/colors';
+import { TRANSPARENT, WHITE } from '../../common/colors';
+import { blushColor } from '../../client/colors';
 import { defaultPonyState, defaultDrawPonyOptions } from '../../client/ponyHelpers';
 import { createDefaultPony } from '../../common/ponyInfo';
 import { mockPaletteManager } from '../../graphics/paletteManager';

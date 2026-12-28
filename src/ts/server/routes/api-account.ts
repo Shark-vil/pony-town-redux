@@ -5,7 +5,8 @@ import {
 } from '../api/account';
 import { findAccountSafe, findAuth, findAllCharacters, countAllVisibleAuths, IAccount } from '../db';
 import { system } from '../logger';
-import { Settings, ServerConfig } from '../../common/adminInterfaces';
+import { Settings } from '../../common/adminInterfaces';
+import { ServerConfig } from '../adminInterfaces';
 
 export default function (server: ServerConfig, settings: Settings) {
 	const validAccount = createValidAccount(server);

@@ -7,7 +7,7 @@ import {
 	drawBaloon, drawNamePlate, drawPixelText, drawOutline, drawBounds, createCommonPalettes, DrawNameFlags
 } from '../../graphics/graphicsUtils';
 import { drawCanvas } from '../../graphics/contextSpriteBatch';
-import { ORANGE } from '../../common/colors';
+import { ORANGE } from '../../client/colors';
 import { entity } from '../mocks';
 import { pathTo } from '../../server/paths';
 import { paletteSpriteSheet } from '../../generated/sprites';

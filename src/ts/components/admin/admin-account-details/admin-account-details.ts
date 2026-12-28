@@ -2,9 +2,10 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { remove, uniq } from 'lodash';
 import {
-	Account, Event, Auth, ROLES, Character, MergeInfo, MergeAccountData, SupporterInvite, accountFlags,
-	OriginInfoBase, DuplicateResult, AroundEntry, LogEntry
+	Account, Event, Auth, Character, MergeInfo, MergeAccountData, SupporterInvite, OriginInfoBase, DuplicateResult,
+	AroundEntry, LogEntry
 } from '../../../common/adminInterfaces';
+import { ROLES, accountFlags } from '../adminSettings';
 import { compareByName, getAge } from '../../../common/adminUtils';
 import { createSupporterChanges, SupporterChange, getTranslationUrl } from '../../../client/adminFormatting';
 import { hasRole } from '../../../common/accountUtils';
@@ -21,6 +22,10 @@ import { showTextInNewTab } from '../../../client/htmlUtils';
 const defaultLimit = 15;
 const defaultDuplicatesLimit = 10;
 const year = (new Date()).getFullYear();
+
+interface AccountView extends Account {
+	duplicatesLimit?: number;
+}
 
 @Component({
 	selector: 'admin-account-details',
@@ -49,7 +54,7 @@ export class AdminAccountDetails implements OnInit, OnDestroy {
 	readonly copyIcon = faCopy;
 	readonly roles = ROLES;
 	ages = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-	account?: Account;
+	account?: AccountView;
 	duplicates?: DuplicateResult[];
 	ponyNames?: string[];
 	ignores?: string[];
@@ -175,9 +180,8 @@ export class AdminAccountDetails implements OnInit, OnDestroy {
 		this.permaHiddenBy = undefined;
 
 		if (account) {
-			account.ignoredByLimit = account.ignoredByLimit || 10;
-			account.ignoresLimit = account.ignoresLimit || 10;
-			account.duplicatesLimit = account.duplicatesLimit || 10;
+			// Expanding the list must not expand the bulk cleanup.
+			account.duplicatesLimit = account.duplicatesLimit || defaultDuplicatesLimit;
 
 			this.loadingDuplicates = true;
 			this.model.getAllDuplicates(account._id)

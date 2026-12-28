@@ -1,10 +1,10 @@
 import { NgZone, Injectable } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { merge, remove, repeat, noop } from 'lodash';
 import { SocketService, createClientSocket } from 'ag-sockets/dist/browser';
 import { fromNow } from '../../common/utils';
 import { DAY, MINUTE } from '../../common/constants';
-import { AccountData, AccountCounters } from '../../common/interfaces';
+import { AccountData, AccountCounters, PonyInfo } from '../../common/interfaces';
 import {
 	Account, Auth, Character, Origin, OriginInfo, Event, AdminState, UpdateOrigin, AccountFlags, FindPonyQuery, AuthUpdate,
 	ItemCounts, SupporterFlags, GameServerSettings, Settings, AccountState, MergeAccountData, FindAccountQuery,
@@ -15,11 +15,19 @@ import { ClientAdminActions } from '../../client/clientAdminActions';
 import { LiveCollection } from './liveCollection';
 import { socketOptions, token, SOCKET_CONNECT_TIMEOUT } from '../../client/data';
 import { getUrl } from '../../client/rev';
-import { getId, banMessage, parsePonies } from '../../common/adminUtils';
-import { formatChat, formatEventDesc } from '../../client/adminFormatting';
+import { banMessage } from '../../common/adminUtils';
+import { formatChat, formatEventDesc, parsePonies } from '../../client/adminFormatting';
 import { StorageService } from './storageService';
 import { decompressPonyString } from '../../common/compressPony';
 import { ModelSubscriber } from './modelSubscriber';
+
+export interface AdminEvent extends Event {
+	descHTML?: SafeHtml;
+}
+
+export interface AdminCharacter extends Character {
+	ponyInfo?: PonyInfo;
+}
 
 interface FindPoniesResult {
 	items: string[];
@@ -69,11 +77,11 @@ export class AdminModel {
 	accounts: ModelSubscriber<Account>;
 	origins: ModelSubscriber<Origin>;
 	auths: ModelSubscriber<Auth>;
-	ponies: ModelSubscriber<Character>;
+	ponies: ModelSubscriber<AdminCharacter>;
 	accountAuths: ModelSubscriber<string[]>;
 	accountPonies: ModelSubscriber<PonyIdDateName[]>;
 	accountOrigins: ModelSubscriber<OriginInfoBase[]>;
-	private liveEvents: LiveCollection<Event>;
+	private liveEvents: LiveCollection<AdminEvent>;
 	private handleError = (error: Error) => {
 		console.error(error);
 		this.error = error.message;
@@ -119,7 +127,7 @@ export class AdminModel {
 			},
 		});
 
-		this.ponies = new ModelSubscriber<Character>('ponies', this.socket, {
+		this.ponies = new ModelSubscriber<AdminCharacter>('ponies', this.socket, {
 			fix: character => {
 				character.createdAt = new Date(character.createdAt!);
 				character.updatedAt = new Date(character.updatedAt!);
@@ -133,7 +141,7 @@ export class AdminModel {
 		this.accountPonies = new ModelSubscriber<PonyIdDateName[]>('accountPonies', this.socket, {}, []);
 		this.accountOrigins = new ModelSubscriber<OriginInfoBase[]>('accountOrigins', this.socket, {}, []);
 
-		this.liveEvents = new LiveCollection<Event>('events', 1000, getId, {
+		this.liveEvents = new LiveCollection<AdminEvent>('events', 1000, e => e._id, {
 			decode: decodeEvent,
 			onUpdated: (added, all) => {
 				if (all.length) {
@@ -280,7 +288,7 @@ export class AdminModel {
 	getPoniesForAccount(accountId: string) {
 		return this.checkError(this.server.getPoniesForAccount(accountId));
 	}
-	getPonyInfo(pony: Character) {
+	getPonyInfo(pony: AdminCharacter) {
 		return this.server.getPonyInfo(pony._id)
 			.then(data => {
 				if (data) {
