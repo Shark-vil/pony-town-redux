@@ -13,6 +13,7 @@ For a public password-auth rollout, verify the [sign-in and cookie changes](pass
 ### Dependency migration
 
 Use the [Node 24 build and dependency audit](audits/build-dependencies.md) to compare each upgrade with the original build and choose the next package.
+The [review of `9fba467`](audits/9fba467-review.md) records the Docker and release ZIP fixes, session compatibility and browser checks.
 
 - [x] **P1** [DEP00 · Reproduce the build and make the first compatible upgrades](audits/build-dependencies.md#verification)
 - [ ] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication)
