@@ -10,6 +10,20 @@ The [December 28 verification report](audits/priority-work-report.html) records 
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
+### Dependency migration
+
+Use the [Node 24 build and dependency audit](audits/build-dependencies.md) to compare each upgrade with the original build and choose the next package.
+
+- [x] **P1** [DEP00 · Reproduce the build and make the first compatible upgrades](audits/build-dependencies.md#verification)
+- [ ] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication)
+- [ ] **P1** [DEP02 · Update Mongoose, MongoDB driver and session store](dependency-migration.md#dep02-mongo-and-sessions)
+- [ ] **P1** [DEP03 · Retire request and request-promise](dependency-migration.md#dep03-internal-http)
+- [ ] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack)
+- [ ] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets)
+- [ ] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery)
+- [ ] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage)
+- [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations)
+
 ### Local tools and island
 
 Local work is tracked separately from the upstream feature count. See the [debug and island plan](local-debug-and-island.md) for D01–D04 and A10–A11.

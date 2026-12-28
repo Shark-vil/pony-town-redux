@@ -16,7 +16,6 @@ const sizereport = require('gulp-sizereport');
 const markdownTree = require('markdown-tree');
 const del = require('del');
 const mocha = require('gulp-spawn-mocha');
-const remapIstanbul = require('remap-istanbul/lib/gulpRemapIstanbul');
 const spawn = require('child_process').spawn;
 const { pipeline } = require('stream/promises');
 const argv = require('yargs').argv;
@@ -104,7 +103,7 @@ const manifest = cb => {
 const sprites = async () => {
 	await runAsync(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts']);
 	await pipeline(
-		gulp.src('tools/output/images/*'),
+		gulp.src('tools/output/images/*', { encoding: false }),
 		gulpif(!argv.fast, imagemin()),
 		gulp.dest('assets/images'));
 };
@@ -184,7 +183,7 @@ const assetsRev = cb => {
 	fs.writeFile('src/ts/generated/rev.ts', lintCode(code), 'utf8', cb);
 };
 
-const assetsCopy = () => gulp.src('assets/**/*')
+const assetsCopy = () => gulp.src('assets/**/*', { encoding: false })
 	.pipe(gulpif(!argv.fast, imagemin()))
 	.pipe(rev())
 	.pipe(gulp.dest('build/assets'))
@@ -234,7 +233,7 @@ const coverage = () => gulp.src(testScripts, { read: false })
 	}));
 
 const remap = () => gulp.src('coverage/coverage.json')
-	.pipe(remapIstanbul({ reports: { html: 'coverage-remapped' } }));
+	.pipe(require('remap-istanbul/lib/gulpRemapIstanbul')({ reports: { html: 'coverage-remapped' } }));
 
 const size = () => gulp.src([
 	'build/assets/*.js',
@@ -242,7 +241,7 @@ const size = () => gulp.src([
 	'build/assets-admin/scripts/*.js',
 	'build/assets/styles/*.css',
 	'build/assets-admin/styles/*.css',
-]).pipe(sizereport({ gzip: true, total: true }));
+], { encoding: false }).pipe(sizereport({ gzip: true, total: true }));
 
 const music = () => gulp.src(path.join(config.assetsPath, 'assets/music/*.wav'), { read: false })
 	.pipe(shell([

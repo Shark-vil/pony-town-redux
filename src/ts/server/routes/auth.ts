@@ -142,16 +142,16 @@ async function loginUser(server: ServerConfig, req: Request, res: Response, acco
 	}
 
 	if (passwordLogin) {
-		const session = req.session;
-		if (!session) {
-			throw new Error('Missing authentication session');
-		}
-		await new Promise<void>((resolve, reject) => session.regenerate(e => e ? reject(e) : resolve()));
-		req.session!.cookie.sameSite = 'lax';
-		req.session!.cookie.secure = req.secure;
 		await Account.updateOne({ _id: account._id }, { lastVisit: new Date() }).exec();
 	}
 	await logIn(req, account);
+	if (passwordLogin) {
+		// Passport rotates and saves the session before invoking the login callback.
+		const session = req.session!;
+		session.cookie.sameSite = 'lax';
+		session.cookie.secure = req.secure;
+		await new Promise<void>((resolve, reject) => session.save(e => e ? reject(e) : resolve()));
+	}
 	await accountChanged(account._id.toString());
 
 	const isFresh = account.createdAt && account.createdAt.getTime() > fromNow(-FRESH_ACCOUNT_TIME).getTime();
@@ -301,9 +301,9 @@ export function authRoutes(
 		});
 	});
 
-	app.post('/sign-out', wrap(server, req => {
+	app.post('/sign-out', wrap(server, async req => {
 		kickCurrentUser(req);
-		req.logout();
+		await new Promise<void>((resolve, reject) => req.logout(e => e ? reject(e) : resolve()));
 		return { success: true };
 	}));
 
