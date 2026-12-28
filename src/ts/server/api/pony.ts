@@ -1,6 +1,6 @@
 import { PonyObject, PonyInfoNumber } from '../../common/interfaces';
 import { CharacterFlags } from '../../common/adminInterfaces';
-import { cleanName, validatePonyName } from '../../client/clientUtils';
+import { cleanName, validatePonyName } from '../../common/text';
 import { Reporter, LogAccountMessage } from '../serverInterfaces';
 import { toPonyObject } from '../serverUtils';
 import { isForbiddenName } from '../../common/security';

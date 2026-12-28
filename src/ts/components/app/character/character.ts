@@ -28,7 +28,7 @@ import { getProviderIcon } from '../../shared/sign-in-box/sign-in-box';
 import { faPlay, faLock, faRedo, faSave, faCode, faInfoCircle, faPaintBrush, faHorseHead, faRetweet, faSearch, faUndo, faEraser, faSlash, faFont, faStar } from '../../../client/icons';
 import { isFileSaverSupported, createExpression, readFileAsText } from '../../../client/clientUtils';
 import { isMobile } from '../../../client/data';
-import { emptyTag, getAvailableTags } from '../../../common/tags';
+import { emptyTag, getAvailableTags } from '../../../client/tags';
 import { ButtMarkEditorState } from '../../shared/butt-mark-editor/butt-mark-editor';
 import { parseColorWithAlpha } from '../../../common/color';
 

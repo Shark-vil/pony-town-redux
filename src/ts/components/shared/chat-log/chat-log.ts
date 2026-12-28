@@ -12,7 +12,7 @@ import { element, textNode, removeAllNodes, replaceNodes } from '../../../client
 import { DEFAULT_CHATLOG_OPACITY, PONY_TYPE, SECOND } from '../../../common/constants';
 import { faCaretUp, faArrowDown, faSearch, faComment, faUsers } from '../../../client/icons';
 import { icon } from '@fortawesome/fontawesome-svg-core';
-import { getTag, getTagTooltipById } from '../../../common/tags';
+import { getTag, getTagTooltipById } from '../../../client/tags';
 import { SUPPORTER1_COLOR, SUPPORTER2_COLOR, SUPPORTER3_COLOR, SUPPORTER4_COLOR, WHITE } from '../../../common/colors';
 import { sampleMessages } from '../../../common/debugData';
 import { findEntityById } from '../../../common/worldMap';

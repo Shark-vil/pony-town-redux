@@ -8,21 +8,21 @@ import {
 	AccountData, UpdateAccountData, AccountSettings, GameStatus, SocialSiteInfo, PonyObject, JoinResponse,
 	OAuthProvider, EntitiesEditorInfo, FriendData, PlayerStatus, PalettePonyInfo, HiddenPlayer
 } from '../../common/interfaces'; import { ChangelogResponse } from '../../common/changelogUtils'; import { createDefaultPony, syncLockedPonyInfo, mockPaletteManager } from '../../common/ponyInfo';
-import { removeById, observableToPromise, delay, computeFriendsCRC } from '../../common/utils';
+import { removeById, delay, computeFriendsCRC } from '../../common/utils';
+import { observableToPromise } from './httpUtils';
 import { isMod, getSupporterInviteLimit, getCharacterLimit } from '../../common/accountUtils';
 import {
 	NAME_ERROR, ACCESS_ERROR, CHARACTER_SAVING_ERROR, NOT_AUTHENTICATED_ERROR, OFFLINE_ERROR, PROTECTION_ERROR
 } from '../../common/errors';
 import { version, host } from '../../client/data';
-import {
-	toSocialSiteInfo, cleanName, validatePonyName, isStandalone, attachDebugMethod
-} from '../../client/clientUtils';
+import { toSocialSiteInfo, isStandalone, attachDebugMethod } from '../../client/clientUtils';
+import { cleanName, validatePonyName } from '../../common/text';
 import { ErrorReporter } from './errorReporter';
 import { randomString } from '../../common/stringUtils';
 import { StorageService } from './storageService';
 import { decompressPonyString, compressPonyString, decodePonyInfo } from '../../common/compressPony';
 import { SECOND, PLAYER_DESC_MAX_LENGTH, NEW_ACCOUNT_PONY_NAME } from '../../common/constants';
-import { canUseTag } from '../../common/tags';
+import { canUseTag } from '../../common/characterRules';
 
 export interface Friend extends FriendData {
 	entityId: number;

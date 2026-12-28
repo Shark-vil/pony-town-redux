@@ -1,7 +1,8 @@
 import { Component, Directive, Input, Output, EventEmitter, ElementRef, OnInit, Injectable, OnDestroy } from '@angular/core';
 import { noop } from 'lodash';
 import { AgDragEvent, handleDrag } from './agDrag';
-import { clamp, setTransform, removeItem, pointInRect } from '../../../common/utils';
+import { clamp, removeItem, pointInRect } from '../../../common/utils';
+import { setTransform } from '../../../client/transform';
 import { rect } from '../../../common/rect';
 
 @Injectable({ providedIn: 'root' })

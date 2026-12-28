@@ -1,8 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import {
-	cleanName, cleanMessage, filterString, isSpamMessage, toSocialSiteInfo
-} from '../../client/clientUtils';
+import { isSpamMessage, toSocialSiteInfo } from '../../client/clientUtils';
+import { cleanName, cleanMessage, filterString } from '../../common/text';
 import { repeat, removeItem } from '../../common/utils';
 import { SAY_MAX_LENGTH } from '../../common/constants';
 import { oauthProviders } from '../../client/data';

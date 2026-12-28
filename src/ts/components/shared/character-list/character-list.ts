@@ -7,7 +7,7 @@ import { isMobile } from '../../../client/data';
 import { Model } from '../../services/model';
 import { faHashtag, faEllipsisV, faStar, faSlash } from '../../../client/icons';
 import { toPalette, createDefaultPony } from '../../../common/ponyInfo';
-import { getTag, getTagTooltip } from '../../../common/tags';
+import { getTag, getTagTooltip } from '../../../client/tags';
 import { getProviderIcon } from '../sign-in-box/sign-in-box';
 import { BASE_CHARACTER_LIMIT } from '../../../common/constants';
 

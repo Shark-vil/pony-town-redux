@@ -1,8 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { Point, Rect, Entity, Dict, Holiday, Season } from './interfaces';
 import { tileWidth, tileHeight, SECOND, MINUTE, HOUR, DAY } from './constants';
-import { ACCESS_ERROR, NOT_FOUND_ERROR, OFFLINE_ERROR, PROTECTION_ERROR } from './errors';
 
 // enum
 
@@ -470,62 +467,9 @@ export function intersect(
 	return ax <= (bx + bw) && (ax + aw) >= bx && ay <= (by + bh) && (ay + ah) >= by;
 }
 
-// requests
-
-export type RequestError = Error & { status?: number; text?: string; };
-
-export function createError(status: number, data: string | { error: string; }): Error {
-	if (status > 500 && status < 600) {
-		return new Error(PROTECTION_ERROR);
-		// } else if (status === 400) {
-		// 	return new Error('Bad Request');
-	} else if (status === 403) {
-		return new Error(ACCESS_ERROR);
-	} else if (status === 404) {
-		return new Error(NOT_FOUND_ERROR);
-	} else if (typeof data === 'string') {
-		return new Error(data || OFFLINE_ERROR);
-	} else {
-		return new Error((data && data.error) || OFFLINE_ERROR);
-	}
-}
-
 export function delay(timeout: number) {
 	return new Promise<void>(resolve => setTimeout(resolve, timeout));
 }
-
-export function observableToPromise<T>(observable: Observable<T>) {
-	return observable.toPromise()
-		.catch(({ status, error }: HttpErrorResponse) => {
-			const text = error && error.text;
-
-			try {
-				error = JSON.parse(error);
-			} catch { }
-
-			const e: RequestError = createError(status || 0, error);
-			e.status = status;
-			e.text = text;
-			throw e;
-		});
-}
-
-// other
-
-function setTransformDefault(element: HTMLElement | undefined, transform: string) {
-	if (element) {
-		element.style.transform = transform;
-	}
-}
-
-function setTransformSafari(element: HTMLElement | undefined, transform: string) {
-	if (element) {
-		(element.style as any).webkitTransform = transform;
-	}
-}
-
-export const setTransform = (typeof document !== 'undefined' && 'transform' in document.body.style) ?
-	setTransformDefault : setTransformSafari;
 
 export class ObjectCache<T> {
 	private cache: T[] = [];

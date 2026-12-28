@@ -4,7 +4,7 @@ import {
 	isPlayerStatus, UpdateAccountData, AccountSettings, AccountData, ModAction, EntitiesEditorInfo, EntityNameTypes
 } from '../../common/interfaces';
 import { isMod } from '../../common/accountUtils';
-import { cleanName } from '../../client/clientUtils';
+import { cleanName } from '../../common/text';
 import { toAccountData, toPonyObject, toSocialSite, toPonyObjectFields, toSocialSiteFields } from '../serverUtils';
 import {
 	IAccount, FindAccountSafe, FindAuth, FindAuths, FindCharacters, CountAuths, Auth,

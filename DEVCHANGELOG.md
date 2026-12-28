@@ -4,6 +4,7 @@
 
 ### Architecture
 - Check TypeScript imports and emitted JavaScript in CI. The tools map route and editor now use the same shared response type.
+- Share name and chat filters, emoji aliases, tag permissions and character capabilities in `common/`. Keep HTML, CSS transforms and Angular HTTP errors in the browser.
 
 ### Friends and parties
 - Store validated status and highlight settings per account. Use bits 4–6 of the player state byte for presence and let automatic AFK override it.

@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { Account, Event, SERVER_LABELS, ChatEvent } from '../../../../common/adminInterfaces';
 import { AdminModel } from '../../../services/adminModel';
 import { faLanguage, faTrash, faComment, faClipboard } from '../../../../client/icons';
-import { getTranslationUrl } from '../../../../common/adminUtils';
+import { getTranslationUrl } from '../../../../client/adminFormatting';
 
 @Component({
 	selector: 'events-table',

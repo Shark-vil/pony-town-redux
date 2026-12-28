@@ -14,7 +14,7 @@ import { fontPal, fontSmallPal } from '../client/fonts';
 import { getPonyChatHeight, isPony } from '../common/pony';
 import { worldToScreen } from '../common/camera';
 import { multiplyColor, colorToCSS } from '../common/color';
-import { getTag, getTagPalette } from '../common/tags';
+import { getTag, getTagPalette } from '../client/tags';
 import { rect } from '../common/rect';
 import { mockPaletteManager } from '../common/ponyInfo';
 import { sortEntities, isHidden, isFriend, getChatBubbles } from '../common/entityUtils';

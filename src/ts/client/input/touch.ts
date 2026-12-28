@@ -1,6 +1,6 @@
 import { Key, InputController } from './input';
 import { Point } from '../../common/interfaces';
-import { setTransform } from '../../common/utils';
+import { setTransform } from '../transform';
 import { InputManager } from './inputManager';
 
 function getTouch(e: TouchEvent, id: number) {

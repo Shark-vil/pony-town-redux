@@ -10,7 +10,7 @@ import {
 } from '../../../client/icons';
 import { DAY, MIN_HIDE_TIME } from '../../../common/constants';
 import { canParty, partyRights, isPonyInParty, isPartyLeader } from '../../../client/partyUtils';
-import { getTag, getTagTooltip } from '../../../common/tags';
+import { getTag, getTagTooltip } from '../../../client/tags';
 import { isIgnored, isHidden, isFriend } from '../../../common/entityUtils';
 import { hasFlag, setFlag } from '../../../common/utils';
 import { AgDragEvent } from '../directives/agDrag';

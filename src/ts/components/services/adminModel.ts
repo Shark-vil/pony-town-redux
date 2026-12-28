@@ -14,9 +14,8 @@ import { ClientAdminActions } from '../../client/clientAdminActions';
 import { LiveCollection } from './liveCollection';
 import { socketOptions, token } from '../../client/data';
 import { getUrl } from '../../client/rev';
-import {
-	formatChat, formatEventDesc, getId, banMessage, parsePonies
-} from '../../common/adminUtils';
+import { getId, banMessage, parsePonies } from '../../common/adminUtils';
+import { formatChat, formatEventDesc } from '../../client/adminFormatting';
 import { StorageService } from './storageService';
 import { decompressPonyString } from '../../common/compressPony';
 import { ModelSubscriber } from './modelSubscriber';

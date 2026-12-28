@@ -1,5 +1,5 @@
 import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewInit, HostListener } from '@angular/core';
-import { emojis, Emoji } from '../../../client/emoji';
+import { emojis, Emoji } from '../../../common/emoji';
 
 interface EmojiCategory {
 	name: string;

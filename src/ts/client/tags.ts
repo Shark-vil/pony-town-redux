@@ -1,6 +1,7 @@
-import { CharacterTag, FontPalettes } from './interfaces';
-import { hasRole, AccountRoles } from './accountUtils';
-import { MOD_COLOR, ADMIN_COLOR, PATREON_COLOR, ANNOUNCEMENT_COLOR, WHITE, OWNER_COLOR } from './colors';
+import { CharacterTag, FontPalettes } from '../common/interfaces';
+import { canUseTag } from '../common/characterRules';
+import { AccountRoles } from '../common/accountUtils';
+import { MOD_COLOR, ADMIN_COLOR, PATREON_COLOR, ANNOUNCEMENT_COLOR, WHITE, OWNER_COLOR } from '../common/colors';
 import {
 	faUserCog,
 	faCode,
@@ -10,7 +11,7 @@ import {
 	faEyeSlash,
 	faBan,
 	partyLeaderIcon,
-} from '../client/icons';
+} from './icons';
 
 const placeholder = { id: '', tagClass: '', label: '', icon: undefined };
 const tags: { [key: string]: CharacterTag; } = {
@@ -64,18 +65,6 @@ export function getTagPalette(tag: CharacterTag, palettes: FontPalettes) {
 		case 'sup4': return palettes.supporter4;
 		case 'owner': return palettes.owner;
 		default: return palettes.white;
-	}
-}
-
-export function canUseTag(account: AccountRoles, tag: string) {
-	if (tag === 'mod') {
-		return hasRole(account, 'mod');
-	} else if (tag === 'owner') {
-		return hasRole(account, 'owner');
-	} else if (tag === 'dev' || /^dev:/.test(tag)) {
-		return hasRole(account, 'dev');
-	} else {
-		return false;
 	}
 }
 

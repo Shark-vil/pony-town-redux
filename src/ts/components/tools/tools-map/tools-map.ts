@@ -20,7 +20,8 @@ import {
 	createAnEntity, cloud, pony, apple, apple2, orange, orange2, candy, gift1, gift2, appleGreen, appleGreen2, bunny
 } from '../../../common/entities';
 import { drawMap } from '../../../client/draw';
-import { includes, observableToPromise, hasFlag } from '../../../common/utils';
+import { includes, hasFlag } from '../../../common/utils';
+import { observableToPromise } from '../../services/httpUtils';
 import { getShadowColor, HOUR_LENGTH, createLightData } from '../../../common/timeUtils';
 import { StorageService } from '../../services/storageService';
 import { getFloorColor } from '../../../common/buildMaterials';

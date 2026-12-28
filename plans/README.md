@@ -7,7 +7,7 @@ The [December 28 verification report](audits/priority-work-report.html) records 
 ## Next work in order
 
 1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
-2. Follow the [dependency inventory](audits/client-server-refactor-report.md#dependency-analysis) with [ARCH02](client-server.md#arch02-isolate-shared-rules-and-game-data).
+2. Follow the [dependency inventory](audits/client-server-refactor-report.md#dependency-analysis) with [ARCH02.2](client-server.md#arch02-isolate-shared-rules-and-game-data).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -32,8 +32,12 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P1** [PERF01 · Profile the game loop and network delivery](client-server.md#perf01-profile-the-game-loop) · [Measured baseline](audits/PERF01-PERF02-baseline.md)
 - [x] **P1** [PERF02 · Build reproducible multiplayer workloads](client-server.md#perf02-reproduce-multiplayer-load) · [Commands](client-server.md#run-the-local-baseline) · [Scenario results](audits/PERF01-PERF02-baseline.md#live-sockets)
 - [x] **P2** [ARCH01 · Define and enforce client, server and shared imports](client-server.md#arch01-enforce-module-boundaries) · [Implementation report](audits/client-server-refactor-report.md#arch01)
-- [ ] **P2** [ARCH02 · Isolate shared rules and generate server game data](client-server.md#arch02-isolate-shared-rules-and-game-data)
-- [ ] **P2** [ARCH03 · Separate socket contracts and verify compatibility](client-server.md#arch03-preserve-the-network-contract)
+- [x] **P2** [ARCH02.1 · Share text and character rules](client-server.md#arch02-isolate-shared-rules-and-game-data) · [Comparison results](audits/client-server-refactor-report.md#arch021)
+- [ ] **P2** [ARCH02.2 · Separate movement, collision and map queries from drawing](client-server.md#arch02-isolate-shared-rules-and-game-data)
+- [ ] **P2** [ARCH02.3 · Generate gameplay data and remove server rendering dependencies](client-server.md#arch02-isolate-shared-rules-and-game-data)
+- [ ] **P2** [ARCH03.1 · Separate socket contracts, handlers and codecs](client-server.md#arch03-preserve-the-network-contract)
+- [ ] **P2** [ARCH03.2 · Verify protocol, save and gameplay compatibility](client-server.md#arch03-preserve-the-network-contract)
+- [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
 - [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)

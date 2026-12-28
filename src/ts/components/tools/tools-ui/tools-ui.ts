@@ -13,7 +13,7 @@ import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { SettingsService } from '../../services/settingsService';
 import { faHome, faStar, faLock, faHeart } from '../../../client/icons';
 import { decompressPonyString } from '../../../common/compressPony';
-import { getAllTags } from '../../../common/tags';
+import { getAllTags } from '../../../client/tags';
 import { Model, Friend } from '../../services/model';
 import { isPartyLeader } from '../../../client/partyUtils';
 import { createPony, getPaletteInfo } from '../../../common/pony';

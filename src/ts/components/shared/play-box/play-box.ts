@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { ServerInfo, AccountDataFlags } from '../../../common/interfaces';
-import { RequestError, delay, includes, hasFlag } from '../../../common/utils';
+import { delay, includes, hasFlag } from '../../../common/utils';
+import { RequestError } from '../../services/httpUtils';
 import {
 	WEBGL_CREATION_ERROR, ACCESS_ERROR, ACCOUNT_ERROR, BROWSER_NOT_SUPPORTED_ERROR, NAME_ERROR, VERSION_ERROR,
 	OFFLINE_ERROR, PROTECTION_ERROR, NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR

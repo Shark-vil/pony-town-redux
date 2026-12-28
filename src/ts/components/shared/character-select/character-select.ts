@@ -11,7 +11,7 @@ import { faSpinner, faTrash, faTimes, faCheck, faEdit } from '../../../client/ic
 import { focusElementAfterTimeout } from '../../../client/htmlUtils';
 import { delay } from '../../../common/utils';
 import { isMobile } from '../../../client/data';
-import { emojis } from '../../../client/emoji';
+import { emojis } from '../../../common/emoji';
 import { toPalette } from '../../../common/ponyInfo';
 import { sample } from 'lodash';
 

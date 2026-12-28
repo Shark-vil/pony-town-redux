@@ -8,7 +8,7 @@ import { fromNow, includes, hasFlag } from '../common/utils';
 import {
 	isAdmin, getCharacterLimit as getCharacterLimitInternal, getSupporterInviteLimit as getSupporterInviteLimitInternal
 } from '../common/accountUtils';
-import { cleanName } from '../client/clientUtils';
+import { cleanName } from '../common/text';
 import {
 	IAccount, IAuth, Account, ID, characterCount as getCharacterCount, findAccount, queryAccount, updateAccount,
 	FriendRequest, IFriendRequest
