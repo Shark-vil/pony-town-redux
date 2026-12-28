@@ -10,6 +10,12 @@
 	}
 }
 
+.password-warning {
+	background-color: rgba($alert-warning-bg, .18);
+	border-color: $alert-warning-bg;
+	color: var(--ui-text, #{$body-color});
+}
+
 .sign-in-heading {
 	color: var(--ui-muted, #{lighten($text-muted, 10%)});
 	margin-bottom: 20px;

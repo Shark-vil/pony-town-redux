@@ -66,7 +66,7 @@
 		label.form-group.d-block(*ngIf="registering")
 			| Confirm password
 			input.form-control(type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128" required)
-		small.form-text.mb-2(*ngIf="registering") Use a unique password or let your browser generate one. Never enter a password you use for banking, email or any other site.
+		.alert.password-warning.mb-2(*ngIf="registering") Use a unique password or let your browser generate one. Never enter a password you use for banking, email or any other site.
 		small.form-text.text-muted.mb-2(*ngIf="registering") Use 3–24 Latin or Russian letters, digits or underscores for your nickname and 15–128 characters for your password.
 		div(#challenge)
 		.border.border-danger.rounded.p-2.my-2(*ngIf="error" role="alert") {{error}}
