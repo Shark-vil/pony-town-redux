@@ -1,5 +1,39 @@
 # Dev Changelog
 
+## Season 2 — Patch 1 | Experimental
+
+### Build, hosting and release
+
+- Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
+- Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
+- Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.
+- Updated generated asset and service-worker versions for local game loading. Grouped player and developer release notes under About and kept developer notes behind the server role check.
+- Removed local logs and a temporary script from tracking, enforced LF and recursive lint checks, removed the upstream changelog from the README, and documented setup, contributor standards, project plans and verification.
+
+### Accounts, tools and persistence
+
+- Added optional nickname/password registration and login, inline form responses, password confirmation and configurable Turnstile, hCaptcha or reCAPTCHA v2 Checkbox checks. Login processes share the MongoDB failure window with TTL cleanup.
+- Added browser consent controls for tab memory, legacy Analytics and client Rollbar reporting. Documented deployment configuration and checks.
+- Added first-registration ownership on local servers, inherited admin commands, local owner navigation, a server-enforced player view and a session-scoped console API.
+- Read older pony fields and early v6 and overflowed v7 records, guard against flag-count overflow, and preserve unreadable saves. Added editor and restart checks for legacy and current records.
+- Recorded a repeatable multiplayer workload and its baseline. Documented a future PostgreSQL migration task.
+
+### Private maps and world
+
+- Isolate private house and island instances, personal and party roles, reversible edits, named save slots and default restores. Recheck travel and write permissions on the server, including after invitations, reconnects and live leadership transfers.
+- Store map settings, wall finishes, furniture variants and island scenery edits with compatible readers. Keep existing tile and entity IDs, append new types, and check limits, slot revisions, colliders and protected areas before edits.
+- Verify placeable types, both wall directions, floor materials, interactive sources, shared edits, undo and save/reload across multiple clients. Documented catalog coverage and remaining differences.
+- Share seasonal surfaces and the clock between graphics modes, keep winter ice visual and preserve seasonal terrain when restoring temporary edits. Cache wall visibility and reuse the light buffer and sprite batches in Enhanced lighting.
+
+### Social, networking and verification
+
+- Add role-filtered command names and teleport suggestions over appended socket IDs. Preserve whisper payload compatibility and recipient routing. Bound message histories and group unread counts by conversation.
+- Store validated player status and highlight preferences. Apply presence privacy during refreshes, travel and character changes. Revalidate social confirmations and party actions, keep invite codes short-lived and apply map grants on the server.
+- Separate browser and server code through shared rules, socket contracts and codecs. Move rendering, editor previews, browser input and drawing state to the client. Generate compact terrain, placement and character metadata for server startup without the browser sprite sheet.
+- Keep admin filtering and live subscriptions on the server and UI labels and colors in the browser. Produce each game client's visible updates before encoding. Check shared imports, platform globals and compiled dependencies in CI.
+- Check build compatibility before Play, token issuance and game or admin handshakes. Bound reconnects, close pending sockets before validation and drop stale region subscriptions after teleports.
+- Refresh socket, character, movement, rendering and account fixtures. Scope Sinon cleanup per suite and cover gift counters, command guards, head-turn prediction, version rejection and packet compatibility. Verify startup in combined and split processes and record the workload comparison.
+
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture

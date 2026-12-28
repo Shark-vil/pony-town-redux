@@ -1,5 +1,49 @@
 # Changelog
 
+## Season 2 — Patch 1 | Experimental
+
+### Houses and islands
+
+- Open the searchable building catalog with the hammer or Tab. Browse by category or switch to a compact row of icons. Move, clone, recolor and rotate objects from the catalog or use R to turn the selected item before placing it.
+- Build with 16 original Linden furniture pieces, adjustable sofas, pillows and blankets, more fences and lanterns, and garden, shoreline, food and holiday decorations. Furniture previews show rotation, fabrics and colors. Some plants and fences also offer a season setting.
+- Paint floors across private islands, preview rectangular areas and undo a whole stroke at once. Build or remove continuous wall sections with the saw. Use Ctrl to erase, Shift to sample a material and Space to change its color.
+- Choose among 12 floors and 23 wall and fence styles. Tall walls fade around your pony. Automatic wall height shows which height applies, and furniture can be walked onto.
+- Build with mouse or touch, including dragging and two-tap area painting. Placement previews show blocked areas. Undo and redo work again after closing the in-game menus.
+- Check live object and wall limits and set the season, time of day and wall height for a private house or island. Clear the map, start with an empty layout or restore the starting layout. Private island scenery can be edited, and public test maps are protected from building changes.
+- Save, load, rename, clone and delete layouts in Manage maps. Houses and islands have separate named slots, with three of each by default and up to 21 for supporters. Houses restore the owner's or party leader's default layout when they open.
+- Visit your own house or island while staying in a party. Personal and party layouts have separate permissions, and accepting an invitation preserves your personal work.
+
+### Map, characters and graphics
+
+- Open the main map from the minimap. Switch between compact and expanded views, zoom in on nearby landmarks and see your pony's position. The expanded map stays above chat and shows shoreline markers.
+- Use the right-side controls to zoom the world up to 8×. Press J to open the character editor while in game.
+- Find collected toys by name or number and preview them in their original colors.
+- Try Enhanced lighting in Graphics settings for moving shadows, sunlight and moonlight through windows on Medium or High. Classic remains the default. Daylight changes gradually, carried lights reach farther, and island water takes on a frozen appearance in winter while remaining swimmable.
+- Fixed flickering boat animations, rotated furniture footprints, cushion stitching and floor previews over scenery. Locked back hooves inherit front-hoof colors while retaining their own patterns.
+- Older character saves can reopen in the editor. Unreadable saves show an error and keep the original character data.
+
+### Chat, friends and parties
+
+- Type / for the commands you can use and hints for their arguments. Pick a suggestion with Tab or a tap. With the suggestion list closed, use the arrow keys to recall sent messages and return to your draft.
+- Open the chat menu to switch between private conversations or change chat settings. Each conversation has its own history and unread count, and the browser tab shows the total unread whispers. Switching conversations preserves the recipient of an unfinished draft.
+- Use the magnifying glass to open the chat filter. Chat starts at a compact height and can be resized. Fixed duplicate friend messages in Personal chat and overlapping text for long whisper recipients.
+- Choose a player status beside the bell and show CHAT or RP labels. Friends can see your visible map and status or your last visible server and time offline.
+- Find pending requests under the bell. Both players receive a confirmation when they become friends. Hide a player for 15 minutes or 24 hours, or block them from Player options or Friends. Blocking a friend asks for confirmation.
+- See friend notes and party membership from the friend menu. Rename the party, create an invite code, call members together or join with a code in Friends settings or with /joinparty.
+- Share party and building permissions or transfer the live party and island to an online member. Personal saves stay with their owners.
+
+### Accounts, interface and fixes
+
+- Register and sign in with a nickname and password on servers that offer password accounts. Registration asks for password confirmation, and the form keeps your entries when it shows an error. Servers can require a security check, and repeated failed sign-ins can trigger a short cooldown.
+- Review optional browser storage and reporting in Cookie settings. Choose Auto, Light or Dark from the main menu or the in-game gear. Legal pages follow the same theme.
+- Enable optional building and interface sound effects in Game settings. Adjust music without closing Settings. Escape closes an open Settings menu before cancelling unsaved changes.
+- About now separates base-project credits from Redux contributors and shows Telegram when the server has a channel configured.
+- Improved the loading screen and handling of outdated client builds, failed joins, reconnects and cancellations. Use Reload when prompted for a newer build.
+- Moderator teleport suggestions list online accounts. Teleports follow players between maps and can bring visitors into managed houses or islands. Moderator notes follow the interface text color.
+- Restored /unstuck and corrected time-freeze validation, head-turn cooldowns and player-facing command errors.
+
+---
+
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Friends and parties
