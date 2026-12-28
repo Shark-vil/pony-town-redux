@@ -2,6 +2,10 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Friends and parties
+- Added party details and management socket methods after existing IDs. The server checks delegated actions, map commands, building locks and named slots. Invite codes expire in one hour.
+- Restored the ordinary friend limit in the search field. Friend actions follow roster changes and party grants survive reconnects within a membership.
+
 ### Accounts and privacy
 
 - Configure Turnstile, hCaptcha or reCAPTCHA v2 Checkbox with passwordCaptcha. Registration requires confirmation. Password requests accepting application/json receive inline error details or a redirect target.

@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
-import { MapSlotRequest, TileType } from '../../common/interfaces';
+import { PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
 import { triggerBoat } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
@@ -23,6 +23,7 @@ describe('Named map saves', () => {
 		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		client.party = undefined;
+		client.partyPermissions = undefined;
 		client.useOwnMap = false;
 		client.supporterLevel = 0;
 		client.lastMapLoadOrSave = 0;
@@ -39,6 +40,29 @@ describe('Named map saves', () => {
 		})) as any);
 	});
 	afterEach(() => sandbox.restore());
+
+	it('keeps live edits and personal slots separate through a leadership transfer', async () => {
+		const party = { id: 'shared', leader: client, clients: [client, other], pending: [] };
+		client.party = other.party = party;
+		const island = client.map = other.map = findOrCreateMapForClient(world, 'island', client);
+		const house = findOrCreateMapForClient(world, 'house', client);
+		island.editingLocked = true;
+		await run('save');
+		const before = JSON.stringify(account);
+		party.leader = other;
+		expect(findOrCreateMapForClient(world, 'island', other)).equal(island);
+		expect(findOrCreateMapForClient(world, 'house', other)).equal(house);
+		expect(island.editingLocked).true;
+		expect((await run('list', 0, '', 0, other)).names).deep.equal(['', '', '']);
+		expect((await run('list')).names).deep.equal(['A', '', '']);
+		client.lastMapLoadOrSave = 0;
+		client.partyPermissions = 0;
+		expect((await run('save', 0, 'B', 1)).message).contain('permission');
+		expect((await run('load', 0, '', 1)).message).contain('permission');
+		client.partyPermissions = PartyPermission.Load;
+		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
+		expect(JSON.stringify(account)).equal(before);
+	});
 
 	it('creates a clean live island without a free slot and restores saved scenery on load', async () => {
 		const { map } = client;

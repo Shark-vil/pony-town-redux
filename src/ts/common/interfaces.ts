@@ -1104,6 +1104,33 @@ export interface TileSet {
 
 export type TileSets = TileSet[];
 
+export const enum PartyPermission {
+	Invite = 1,
+	Remove = 2,
+	EditLocked = 4,
+	Lock = 8,
+	Save = 16,
+	Load = 32,
+	Rename = 64,
+	Permissions = 128,
+	ManageInvite = 256,
+	Notify = 512,
+	All = 1023,
+}
+
+export interface PartyDetails {
+	id: string;
+	name: string;
+	permissions: { [entityId: number]: number };
+	invite?: string;
+}
+
+export type PartyRequest =
+	| { action: 'permissions'; id: string; target: number; previous: number; value: number }
+	| { action: 'rename'; id: string; name: string }
+	| { action: 'notify' | 'invite' | 'revoke'; id: string }
+	| { action: 'join'; code: string };
+
 export const enum PartyFlags {
 	None = 0,
 	Leader = 1,
@@ -1121,6 +1148,7 @@ export interface PartyMember {
 }
 
 export interface PartyInfo {
+	details?: PartyDetails;
 	leaderId: number;
 	members: PartyMember[];
 }
@@ -1355,6 +1383,7 @@ export interface IServerActions {
 	buildWall(stroke: WallStroke): void;
 	paintArea(area: Rect & { type: TileType; }): void;
 	equipBuildTool(action: Action): void;
+	manageParty(request: PartyRequest): void;
 }
 
 // Pony

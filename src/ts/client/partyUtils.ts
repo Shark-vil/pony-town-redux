@@ -1,5 +1,5 @@
 import { remove } from 'lodash';
-import { PartyMember, PartyInfo, Pony } from '../common/interfaces';
+import { PartyPermission, PartyMember, PartyInfo, Pony } from '../common/interfaces';
 import { PonyTownGame } from './game';
 
 export function updateParty(current: PartyInfo | undefined, info: PartyMember[] | undefined): PartyInfo | undefined {
@@ -43,6 +43,17 @@ export function isPonyInParty(party: PartyInfo | undefined, pony: Pony, pending:
 
 export function isPartyLeader(game: PonyTownGame): boolean {
 	return game.party !== undefined && game.player !== undefined && game.player.id === game.party.leaderId;
+}
+
+export function partyRights(game: PonyTownGame, id = game.playerId) {
+	const party = game.party;
+	if (!party || !id) return 0;
+	if (party.leaderId === id) return PartyPermission.All;
+	return party.details ? party.details.permissions[id] || 0 : PartyPermission.Save;
+}
+
+export function canParty(game: PonyTownGame, permission: PartyPermission) {
+	return (partyRights(game) & permission) === permission;
 }
 
 export function isInParty(game: PonyTownGame): boolean {

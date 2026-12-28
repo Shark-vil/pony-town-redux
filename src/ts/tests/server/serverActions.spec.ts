@@ -810,9 +810,9 @@ describe('ServerActions', () => {
 			const info3 = new Uint8Array([7, 8, 9]);
 			client.party = {
 				clients: [
-					{ pony: { id: 1, options: {}, encodedName: name1, encryptedInfoSafe: info1 } },
-					{ pony: { id: 2, options: {}, encodedName: name2, encryptedInfoSafe: info2 } },
-					{ pony: { id: 3, options: {}, encodedName: name3, encryptedInfoSafe: info3 } },
+					mockClient({ pony: { id: 1, options: {}, encodedName: name1, encryptedInfoSafe: info1 } }),
+					mockClient({ pony: { id: 2, options: {}, encodedName: name2, encryptedInfoSafe: info2 } }),
+					mockClient({ pony: { id: 3, options: {}, encodedName: name3, encryptedInfoSafe: info3 } }),
 				],
 			} as any;
 

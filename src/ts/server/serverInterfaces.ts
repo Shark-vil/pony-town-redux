@@ -50,11 +50,14 @@ export interface ServerNotification {
 }
 
 export interface ServerParty {
+	name?: string;
+	invite?: { code: string; expires: number };
+	lastNotification?: number;
 	id: string;
 	leader: IClient;
 	leaderTimeout?: any;
 	clients: IClient[];
-	pending: { client: IClient; notificationId: number; }[];
+	pending: { client: IClient; notificationId: number; sender?: string; }[];
 	cleanup?: number;
 }
 
@@ -178,6 +181,7 @@ export interface IClient extends ClientActions, ClientExtensions {
 	reporter: Reporter;
 	notifications: ServerNotification[];
 	party?: ServerParty;
+	partyPermissions?: number;
 	useOwnMap?: boolean;
 	ignores: Set<string>;
 	hides: Set<string>;

@@ -3,7 +3,8 @@ import { Subscription } from 'rxjs';
 import { faCog, faUserFriends, faUserCog, faCircle, faUserCheck, faThumbtack, faPlug, faCircleUser, faNote, faSlash, faUserMinus, faBan, faCheck, faChevronDown, faChevronRight, faComment, faStar } from '../../../client/icons';
 import { Model, Friend } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
-import { PlayerAction, Action } from '../../../common/interfaces';
+import { canParty } from '../../../client/partyUtils';
+import { PartyPermission, PlayerAction, Action } from '../../../common/interfaces';
 import { removeItem } from '../../../common/utils';
 import { SettingsService } from '../../services/settingsService';
 import { getFriendsLimit } from '../../../common/accountUtils';
@@ -259,18 +260,32 @@ export class FriendsBox implements OnInit, OnDestroy {
 		this.sendMessage.emit(friend);
 	}
 
-	inviteToParty(friend: Friend) {
-		this.game.send(server => server.playerAction(friend.entityId, PlayerAction.InviteToParty, undefined));
+	get canJoin() { return !this.game.party; }
+
+	joinParty(code: string) {
+		this.game.send(server => server.manageParty({ action: 'join', code }));
 	}
 
-	hasNote(_friend: Friend): boolean {
-		// TODO: check if friend has a note
-		return false;
+	member(friend: Friend) {
+		return this.game.party && this.game.party.members.find(m => m.id === friend.entityId);
 	}
 
-	isInParty(_friend: Friend): boolean {
-		// TODO: check if friend is in party
-		return false;
+	isInParty(friend: Friend) {
+		const member = this.member(friend);
+		return member && !member.pending;
+	}
+
+	canChangeParty(friend: Friend) {
+		const member = this.member(friend);
+		if (!member) return friend.online && (!this.game.party || canParty(this.game, PartyPermission.Invite));
+		return !member.leader && !member.self &&
+			canParty(this.game, member.pending ? PartyPermission.ManageInvite : PartyPermission.Remove);
+	}
+
+	changeParty(friend: Friend) {
+		if (!this.canChangeParty(friend)) return;
+		const action = this.member(friend) ? PlayerAction.RemoveFromParty : PlayerAction.InviteToParty;
+		this.game.send(server => server.playerAction(friend.entityId, action, undefined));
 	}
 
 	remove(friend: Friend) {

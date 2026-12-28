@@ -1,7 +1,7 @@
 import { range, compact, escapeRegExp } from 'lodash';
 // Speed and time command fixes
 import {
-	MessageType, ChatType, Expression, Eye, Muzzle, Action, Weather, toAnnouncementMessageType,
+	PartyPermission, MessageType, ChatType, Expression, Eye, Muzzle, Action, Weather, toAnnouncementMessageType,
 } from '../common/interfaces';
 import { hasRole } from '../common/accountUtils';
 import { butterfly, bat, firefly, cloud, getEntityType, getEntityTypeName } from '../common/entities';
@@ -31,7 +31,7 @@ import {
 	saveMapToFileBinaryAlt, saveRegionCollider, saveMap, loadMap, isMapGuest, ownsMapInstance, parseSavedMap
 } from './serverMap';
 import { PARTY_LIMIT, tileWidth, tileHeight, MAP_LOAD_SAVE_TIMEOUT } from '../common/constants';
-import { PartyService } from './services/party';
+import { PartyService, hasPartyPermission } from './services/party';
 import { getRegionGlobal } from '../common/worldMap';
 import { swapCharacter } from './characterUtils';
 import { writeFileAsync } from 'fs';
@@ -147,7 +147,7 @@ function shouldNotBeCalled() {
 	throw new Error('Should not be called');
 }
 
-function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, onlyLeader: boolean, island = false) {
+function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, permission: PartyPermission | true, island = false) {
 	if (client.isSwitchingMap || !ownsMapInstance(map, client))
 		return false;
 
@@ -161,8 +161,8 @@ function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boo
 		return false;
 	}
 
-	if (onlyLeader && isMapGuest(client)) {
-		saySystem(client, 'Only party leader can do this');
+	if (isMapGuest(client) && (permission === true || !hasPartyPermission(client, permission))) {
+		saySystem(client, permission === true ? 'Only party leader can do this' : 'Ask the leader for map permission');
 		return false;
 	}
 
@@ -216,6 +216,9 @@ export function createCommands(world: World): Command[] {
 				sayToOthers(client, message, toAnnouncementMessageType(type), target, settings);
 			}, true, 'Chat'),
 		command(['s', 'say'], '/s - say', '', shouldNotBeCalled, false, 'Chat'),
+		command(['joinparty'], '/joinparty <code> - join a party by invitation code', '', ({ party }, client, code) => {
+			party.join(client, code);
+		}, true, 'Chat'),
 		command(['p', 'party'], '/p - party chat', '', shouldNotBeCalled, false, 'Chat'),
 		command(['t', 'think'], '/t - thinking balloon', '', shouldNotBeCalled, false, 'Chat'),
 		command(['w', 'whisper'], '/w <name> - whisper to player', '', shouldNotBeCalled, false, 'Chat'),
@@ -466,7 +469,7 @@ export function createCommands(world: World): Command[] {
 
 		// house
 		command(['savehouse', 'savemap'], '/savemap - saves this house or island', '', async ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, true, false, true))
+			if (!isValidMapForEditing(client.map, client, true, PartyPermission.Save, true))
 				return;
 
 			client.lastMapLoadOrSave = Date.now();
@@ -482,7 +485,7 @@ export function createCommands(world: World): Command[] {
 			client.reporter.systemLog(slot === 'savedIsland' ? 'Saved island' : 'Saved house');
 		}, false, 'House'),
 		command(['loadhouse', 'loadmap'], '/loadmap - loads the saved house or island', '', ({ world }, client) => {
-			if (!isValidMapForEditing(client.map, client, true, true, true))
+			if (!isValidMapForEditing(client.map, client, true, PartyPermission.Load, true))
 				return;
 
 			const saved = client.map.id === 'island' ? client.account.savedIsland : client.account.savedMap;
@@ -522,7 +525,7 @@ export function createCommands(world: World): Command[] {
 			client.reporter.systemLog('Cleared ' + map.id);
 		}, false, 'House'),
 		command(['lockhouse', 'lockmap'], '/lockhouse - prevents other people from changing the house', '', ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, false, true, true))
+			if (!isValidMapForEditing(client.map, client, false, PartyPermission.Lock, true))
 				return;
 
 			client.map.editingLocked = true;
@@ -531,7 +534,7 @@ export function createCommands(world: World): Command[] {
 			client.reporter.systemLog(`House locked`);
 		}, false, 'House'),
 		command(['unlockhouse', 'unlockmap'], '/unlockhouse - enables editing by other people', '', ({ }, client) => {
-			if (!isValidMapForEditing(client.map, client, false, true, true))
+			if (!isValidMapForEditing(client.map, client, false, PartyPermission.Lock, true))
 				return;
 
 			client.map.editingLocked = false;

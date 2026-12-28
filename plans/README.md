@@ -1,6 +1,6 @@
 # Pony Town Redux development plan
 
-The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. The [social and party reference review](audits/A13-social-references.md) added S01–S05 and P04–P06. **31 features and 3 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
+The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [live comparison](audits/A07-browser-comparison.md) added M06 and M07. The [social and party reference review](audits/A13-social-references.md) added S01–S05 and P04–P06. **27 features and 3 original investigations remain open.** The [original base](../README.md#publish-a-release) was v0.55.2. The supplied `pony.town.changelog` ends at v0.131.1. Its 302 later releases include fixes, events and art updates. This backlog covers selected features.
 
 The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02.
 
@@ -87,20 +87,20 @@ Each card describes the behavior at the baseline commit. Checked entries link to
 
 ### Players and friends
 
-- [ ] **P2** [S01 · Set a player status and highlight players looking for chat or roleplay](tasks/S01-player-status.md)
-- [ ] **P2** [S02 · Show friends' map, presence and last known server](tasks/S02-friend-presence.md) · Use S01 for status labels
-- [ ] **P2** [S03 · Offer a 15-minute hide and a confirmed block action](tasks/S03-hide-and-block.md)
-- [ ] **P2** [S04 · Show note and party badges in the friend menu](tasks/S04-friend-menu.md)
-- [ ] **P2** [S05 · Group requests under a notification bell and confirm acceptance](tasks/S05-request-notifications.md)
+- [ ] **P2** **In progress** [S01 · Set a player status and highlight players looking for chat or roleplay](tasks/S01-player-status.md)
+- [ ] **P2** **In progress** [S02 · Show friends' map, presence and last known server](tasks/S02-friend-presence.md) · Use S01 for status labels
+- [ ] **P2** **In progress** [S03 · Offer a 15-minute hide and a confirmed block action](tasks/S03-hide-and-block.md)
+- [x] **P2** [S04 · Show note and party badges in the friend menu](tasks/S04-friend-menu.md)
+- [ ] **P2** **In progress** [S05 · Group requests under a notification bell and confirm acceptance](tasks/S05-request-notifications.md)
 
 ### Parties
 
 - [ ] **P2** [P01 · Create and keep a one-person party](tasks/P01-solo-party.md) · After A03
-- [ ] **P2** [P02 · Manage party invite codes and join by code](tasks/P02-party-codes.md) · After P01
+- [ ] **P2** [P02 · Manage party invite codes and join by code](tasks/P02-party-codes.md) · **In progress** · Code entry, rotation and expiry implemented in P05. Verify solo parties after P01.
 - [ ] **P3** [P03 · Open a party invitation from a shared link](tasks/P03-party-links.md) · After P02
-- [ ] **P2** [P04 · Name a party and identify it in invitations](tasks/P04-party-name.md)
-- [ ] **P2** [P05 · Manage individual party and map permissions](tasks/P05-party-permissions.md) · Coordinate with P02 and P04
-- [ ] **P2** [P06 · Transfer the party and live island from the member card](tasks/P06-party-transfer.md) · Check A03 first. Keep saves personal.
+- [x] **P2** [P04 · Name a party and identify it in invitations](tasks/P04-party-name.md)
+- [x] **P2** [P05 · Manage individual party and map permissions](tasks/P05-party-permissions.md) · [Permission tests](../src/ts/tests/server/services/party.spec.ts)
+- [x] **P2** [P06 · Transfer the party and live island from the member card](tasks/P06-party-transfer.md) · [Transfer and slot checks](../src/ts/tests/server/mapSlots.spec.ts)
 
 ### Held items
 

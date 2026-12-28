@@ -1,13 +1,13 @@
 import { Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
-import { isPartyLeader } from '../../../client/partyUtils';
+import { canParty, isPartyLeader } from '../../../client/partyUtils';
 import { TILE_MAP_MAP } from '../../../client/tileUtils';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import * as icons from '../../../client/icons';
 import { createAnEntity, hammer, broom, shovel, saw, placeableEntities, PlaceableEntity, woodenWalls } from '../../../common/entities';
 import { releaseEntity } from '../../../common/entityUtils';
 import {
-	Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
+	PartyPermission, Action, ChatType, defaultDrawOptions, houseTiles, MAX_FLOOR_AREA, MapSlotRequest, MapType, WorldMap,
 	Season, autoEnvironment, mapSeasons, mapTimes, mapSlotCounts, TileType,
 } from '../../../common/interfaces';
 import { fabrics, hasFabric, directions, floorId, floorMaterials, floorFinishes, wallMaterials, plainWood, Swatch, isTallWall } from '../../../common/buildMaterials';
@@ -184,6 +184,9 @@ export class BuildBox implements OnDestroy {
 		window.addEventListener('mouseup', this.mouseup, true);
 	}
 	get managesMap() { return this.game.map.useOwnMap || !this.game.party || isPartyLeader(this.game); }
+	get canSave() { return this.managesMap || canParty(this.game, PartyPermission.Save); }
+	get canLoad() { return this.managesMap || canParty(this.game, PartyPermission.Load); }
+	get canLock() { return this.managesMap || canParty(this.game, PartyPermission.Lock); }
 	get onIsland() { return this.game.map.type === MapType.Island; }
 	switchMap() {
 		this.putAway();

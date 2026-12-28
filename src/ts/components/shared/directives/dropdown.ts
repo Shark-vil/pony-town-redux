@@ -57,24 +57,19 @@ export class DropdownMenu {
 				const positionMenu = () => {
 					const rect = rootElement.getBoundingClientRect();
 					const menuRect = root.getBoundingClientRect();
-					let transform: string;
-
-					if ((rect.bottom + menuRect.height) > window.innerHeight) {
-						transform = `translate3d(${Math.round(rect.left)}px, ${Math.round(rect.top - menuRect.height)}px, 0)`;
-						renderer.addClass(root, 'dropdown-menu-up');
-					} else {
-						transform = `translate3d(${Math.round(rect.left)}px, ${Math.round(rect.bottom)}px, 0)`;
-						renderer.removeClass(root, 'dropdown-menu-up');
-					}
-
-					renderer.setStyle(root, 'transform', transform);
+					const above = rect.bottom + menuRect.height > window.innerHeight && rect.top >= menuRect.height;
+					const left = Math.max(0, Math.min(rect.left, window.innerWidth - menuRect.width));
+					const top = Math.max(0, Math.min(above ? rect.top - menuRect.height : rect.bottom, window.innerHeight - menuRect.height));
+					if (above) renderer.addClass(root, 'dropdown-menu-up');
+					renderer.setStyle(root, 'transform', `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`);
 				};
 
 				renderer.addClass(root, 'dropdown-in-outlet');
+				this.ref.detectChanges();
 				positionMenu();
 
-				const closeDropdown = () => {
-					this.close();
+				const closeDropdown = (event: Event) => {
+					if (!this.checkTarget(event)) this.close();
 				};
 
 				document.addEventListener('scroll', closeDropdown, true);
@@ -141,6 +136,9 @@ export class Dropdown {
 
 		this.applySelectedMarker();
 		setTimeout(() => this.applySelectedMarker());
+	}
+	ngOnDestroy() {
+		this.close();
 	}
 	get menuId() {
 		return this.isOpen ? this.menu.id : '';
@@ -275,6 +273,7 @@ export class Dropdown {
 		) {
 			this.close();
 		} else if (this.autoClose && e.keyCode === 27) { // esc
+			e.stopPropagation();
 			this.close();
 		}
 	}

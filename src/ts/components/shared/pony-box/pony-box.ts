@@ -1,14 +1,14 @@
 import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
-import { PlayerAction, Pony, EntityPlayerState, Entity } from '../../../common/interfaces';
+import { PartyPermission, PlayerAction, Pony, EntityPlayerState, Entity } from '../../../common/interfaces';
 import { getPaletteInfo } from '../../../common/pony';
 import { Model } from '../../services/model';
 import { PonyTownGame } from '../../../client/game';
 import {
-	partyLeaderIcon, faUserPlus, faUserTimes, faCheck, faMicrophoneSlash, faEyeSlash, faStar, faUserMinus,
+	faKey, faPlus, faMinus, partyLeaderIcon, faUserPlus, faUserTimes, faCheck, faMicrophoneSlash, faEyeSlash, faStar, faUserMinus,
 	faUserCog, faComment, faUserCheck, faUserFriends, faPlug, faFolderOpen, faClock, faUndo
 } from '../../../client/icons';
 import { DAY } from '../../../common/constants';
-import { isPonyInParty, isPartyLeader } from '../../../client/partyUtils';
+import { canParty, partyRights, isPonyInParty, isPartyLeader } from '../../../client/partyUtils';
 import { getTag, getTagTooltip } from '../../../common/tags';
 import { isIgnored, isHidden, isFriend } from '../../../common/entityUtils';
 import { hasFlag, setFlag } from '../../../common/utils';
@@ -20,6 +20,21 @@ import { AgDragEvent } from '../directives/agDrag';
 	styleUrls: ['pony-box.scss'],
 })
 export class PonyBox implements AfterViewChecked {
+	readonly keyIcon = faKey;
+	readonly plusIcon = faPlus;
+	readonly minusIcon = faMinus;
+	readonly permissions = [
+		{ value: PartyPermission.Invite, label: 'Invite members' },
+		{ value: PartyPermission.Remove, label: 'Remove members' },
+		{ value: PartyPermission.EditLocked, label: 'Edit locked map' },
+		{ value: PartyPermission.Lock, label: 'Lock/unlock map' },
+		{ value: PartyPermission.Save, label: 'Save map' },
+		{ value: PartyPermission.Load, label: 'Load map' },
+		{ value: PartyPermission.Rename, label: 'Rename party' },
+		{ value: PartyPermission.Permissions, label: 'Manage permissions' },
+		{ value: PartyPermission.ManageInvite, label: 'Manage invite' },
+		{ value: PartyPermission.Notify, label: 'Send notifications' },
+	];
 	readonly leaderIcon = partyLeaderIcon;
 	readonly inviteIcon = faUserPlus;
 	readonly removeIcon = faUserTimes;
@@ -92,14 +107,40 @@ export class PonyBox implements AfterViewChecked {
 	get isCompactRect() {
 		return this.canUseWideRect && this.currentRectWidth <= 170;
 	}
+	get member() {
+		const pony = this.pony;
+		return pony && this.game.party && this.game.party.members.find(m => m.id === pony.id);
+	}
+	get canManagePermissions() {
+		const member = this.member;
+		return member && !member.self && !member.leader && !member.pending && canParty(this.game, PartyPermission.Permissions);
+	}
+	canGrant(value: number) {
+		return canParty(this.game, value);
+	}
+	hasPermission(value: number) {
+		return !!this.pony && !!(partyRights(this.game, this.pony.id) & value);
+	}
+	changePermission(toggle?: number, grant = false) {
+		const details = this.game.party && this.game.party.details;
+		if (!this.canManagePermissions || !this.pony || !details) return;
+		const target = this.pony.id;
+		const previous = partyRights(this.game, target);
+		const allowed = partyRights(this.game);
+		const value = toggle ? previous ^ toggle : grant ? previous | allowed : previous & ~allowed;
+		this.game.send(server => server.manageParty({ action: 'permissions', id: details.id, target, previous, value }));
+	}
 	get canInviteToParty() {
-		return this.pony && (!this.game.party || (isPartyLeader(this.game) && !isPonyInParty(this.game.party, this.pony, true)));
+		return this.pony && !this.member && (!this.game.party || canParty(this.game, PartyPermission.Invite));
 	}
 	get canRemoveFromParty() {
-		return this.pony && isPartyLeader(this.game) && isPonyInParty(this.game.party, this.pony, true);
+		const member = this.member;
+		return member && !member.self && !member.leader &&
+			canParty(this.game, member.pending ? PartyPermission.ManageInvite : PartyPermission.Remove);
 	}
 	get canPromoteToLeader() {
-		return this.pony && isPartyLeader(this.game) && isPonyInParty(this.game.party, this.pony, false);
+		const member = this.member;
+		return member && !member.self && !member.pending && !member.offline && isPartyLeader(this.game);
 	}
 	get isPartyInvitePending() {
 		return this.pony
@@ -127,6 +168,7 @@ export class PonyBox implements AfterViewChecked {
 	}
 	get isOffline() {
 		const pony = this.pony as any;
+		if (this.member) return this.member.offline;
 		return !!(pony && (pony.offline || (pony.options && pony.options.offline)));
 	}
 	get isInModal() {

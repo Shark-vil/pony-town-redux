@@ -1,5 +1,7 @@
 .party-box([class.pending]="member.pending" [class.offline]="member.offline" (window:resize)="true")
-	portrait-box.cursor-pointer([pony]="paletteInfo" size="small" (click)="click()")
+	button.btn.p-0.border-0(type="button" [attr.aria-label]="member.pony?.name || 'Party member'"
+		[tooltip]="member.leader ? 'Party leader' : member.offline ? 'Offline' : member.pony?.name" placement="right" (click)="click()")
+		portrait-box([pony]="paletteInfo" size="small")
 	.party-box-icon.party-box-leader.pointer-none(*ngIf="member.leader" title="Party leader")
 		fa-icon([icon]="leaderIcon" size="xs")
 	.party-box-icon.party-box-offline.pointer-none(*ngIf="member.offline" title="Offline")

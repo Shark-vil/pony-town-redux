@@ -28,6 +28,7 @@ export {
 	faSync,
 	faUserSecret,
 	faTrash,
+	faKey,
 	faLock,
 	faApple,
 	faFolderOpen,

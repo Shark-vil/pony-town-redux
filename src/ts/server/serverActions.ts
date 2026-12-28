@@ -1,6 +1,6 @@
 import { Socket, Method, SocketServer, Bin, getMethods } from 'ag-sockets';
 import {
-	PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
+	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
 	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
 	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes, BuildSound
@@ -13,11 +13,11 @@ import * as entities from '../common/entities';
 import { IClient, IgnorePlayer, FindClientByEntityId, AccountService, GetSettings } from './serverInterfaces';
 import { getModInfo } from './accountUtils';
 import { NotificationService } from './services/notification';
-import { PartyService } from './services/party';
+import { PartyService, hasPartyPermission } from './services/party';
 import { World, refreshMap, findClientByAccountId, findAllOnlineFriends } from './world';
 import { HidingService } from './services/hiding';
 import {
-	createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
+	isHiddenBy, createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
 	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem, unholdItem
 } from './playerUtils';
 import { allEntities } from './api/account';
@@ -694,8 +694,8 @@ export class ServerActions implements IServerActions, SocketServer {
 		};
 
 		if (party && ids && ids.length && ids.length <= PARTY_LIMIT) {
-			const ponies = party.clients
-				.filter(c => includes(ids, c.pony.id))
+			const ponies = party.clients.concat((party.pending || []).map(p => p.client))
+				.filter(c => includes(ids, c.pony.id) && !isHiddenBy(this.client, c))
 				.map(createPonyData);
 			this.client.updatePonies(ponies);
 		}
@@ -783,7 +783,7 @@ export class ServerActions implements IServerActions, SocketServer {
 	}
 	private isHouseLocked() {
 		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
-			(this.map.editingLocked && isMapGuest(this.client));
+			(this.map.editingLocked && isMapGuest(this.client) && !hasPartyPermission(this.client, PartyPermission.EditLocked));
 	}
 	@Method({ rateLimit: debugRate || '12/s', serverRateLimit: debugRate || '16/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile(x: number, y: number, type: TileType) {
@@ -986,6 +986,10 @@ export class ServerActions implements IServerActions, SocketServer {
 			case Action.PutAwayTool:
 				this.action(action);
 		}
+	}
+	@Method({ rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
+	manageParty(request: PartyRequest) {
+		this.partyService.manage(this.client, request);
 	}
 	private logModAction(client: IClient, title: string) {
 		client.reporter.system(`${title} by ${this.account.name}`);

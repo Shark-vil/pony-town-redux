@@ -90,10 +90,10 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 				span.ml-2(*ngIf="!game.floorArea") Click or drag to paint · Shift samples · Wheel changes material · Space changes color
 			span(*ngSwitchDefault) {{root ? 'Choose a category' : items.length + ' choices'}}
 		.settings(*ngIf="tab === 'Settings'")
-			button(type="button" (click)="command('savemap', 'Overwrite your save for this map?')")
+			button(type="button" [disabled]="!canSave" (click)="command('savemap', 'Overwrite your save for this map?')")
 				fa-icon([icon]="icons.faDownload")
 				| Save map
-			button(type="button" [disabled]="!managesMap" (click)="command('loadmap', 'Replace the current layout with your save?')")
+			button(type="button" [disabled]="!canLoad" (click)="command('loadmap', 'Replace the current layout with your save?')")
 				fa-icon([icon]="icons.faUpload")
 				| Load map
 			button(type="button" [disabled]="!managesMap" (click)="command('resetmap', 'Restore starting floors, furniture, walls and lighting? Undo history will be cleared.')")
@@ -119,9 +119,9 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 			button(type="button" *ngIf="game.party" [attr.aria-pressed]="!!game.map.useOwnMap" (click)="switchMap()")
 				fa-icon([icon]="game.map.useOwnMap ? icons.faCheck : icons.faMinus")
 				| Use own map
-			p(*ngIf="!managesMap") Only the party leader can change map settings or load a layout.
-			button.lock(type="button" [disabled]="!managesMap" (click)="command('lockmap')") Lock editing
-			button.lock(type="button" [disabled]="!managesMap" (click)="command('unlockmap')") Unlock editing
+			p(*ngIf="!managesMap") Ask the leader for access to locked actions.
+			button.lock(type="button" [disabled]="!canLock" (click)="command('lockmap')") Lock editing
+			button.lock(type="button" [disabled]="!canLock" (click)="command('unlockmap')") Unlock editing
 	.picker(*ngIf="popup as card" [class.wall-options]="card.wall !== undefined" [class.small-palette]="card.wall !== undefined && card.colors.length <= 14"
 		[style.left.px]="pickerX" [style.bottom.px]="pickerBottom" [style.max-height.px]="pickerMaxHeight" role="dialog" [attr.aria-label]="card.name + ' options'" (wheel)="$event.stopPropagation()")
 		header
@@ -171,8 +171,8 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 		.choices
 			ng-container(*ngIf="!confirmNewIsland")
 				button(type="button" (click)="manage('delete')" [disabled]="slotBusy || !slotNames[slotIndex]") Delete
-				button(type="button" (click)="manage('save')" [disabled]="slotBusy || slotIndex < 0 || !slotName.trim()") Save
-				button(type="button" (click)="manage('load')" [disabled]="!managesMap || slotBusy || !slotNames[slotIndex]") Load
+				button(type="button" (click)="manage('save')" [disabled]="!canSave || slotBusy || slotIndex < 0 || !slotName.trim()") Save
+				button(type="button" (click)="manage('load')" [disabled]="!canLoad || slotBusy || !slotNames[slotIndex]") Load
 				button(type="button" (click)="manage('rename')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim()") Rename
 				button(type="button" (click)="manage('clone')" [disabled]="slotBusy || !slotNames[slotIndex] || !slotName.trim() || !slotNames.includes('')") Clone
 				button(type="button" *ngIf="onIsland && managesMap" (click)="confirmNewIsland = true" [disabled]="slotBusy") New island
@@ -180,4 +180,4 @@ section.catalog(*ngIf="open" aria-label="Building" [class.compact]="compact && t
 				button(type="button" (click)="confirmNewIsland = false") Cancel
 				button(type="button" (click)="newIsland()") Create empty island
 			button(type="button" (click)="toggle()") Close
-		p(role="status") {{confirmNewIsland ? 'Replace the current island with an empty layout? Save first to keep your current layout.' : slotBusy ? 'Working…' : slotMessage || 'Select a slot to save or load a layout. Only the party leader can replace a shared layout.'}}
+		p(role="status") {{confirmNewIsland ? 'Replace the current island with an empty layout? Save first to keep your current layout.' : slotBusy ? 'Working…' : slotMessage || 'Select a slot to save or load a layout. Saves belong to your account.'}}

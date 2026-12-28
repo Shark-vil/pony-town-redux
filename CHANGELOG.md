@@ -2,6 +2,11 @@
 
 ## Season 1 — Path 5 | Exp. Stable
 
+### Friends and parties
+- Open a friend's menu to see your note and current party membership. Use the menu to invite or remove members.
+- Rename a party, create an invite code or call members together from Party options. Enter codes under Friends → Settings or with /joinparty.
+- Select a member and use the key to share party and map permissions. Use the crown to transfer the live party and island to an online member. Your saves stay with you.
+
 ### Accounts and privacy
 
 - Confirm your password when creating an account. Sign-in and registration errors keep your entries in the form.

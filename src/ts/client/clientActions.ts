@@ -1,7 +1,7 @@
 import { NgZone } from '@angular/core';
 import { Method, SocketClient, Bin, getMethods } from 'ag-sockets/dist/browser';
 import {
-	MapInfo, WorldState, PartyMember, PartyFlags, Action, NotificationFlags, Pony, LeaveReason,
+	PartyDetails, MapInfo, WorldState, PartyMember, PartyFlags, Action, NotificationFlags, Pony, LeaveReason,
 	SayData, MapState, defaultMapState, Apply, InfoFlags, PonyData, FriendStatusData, WorldMap, BuildSound
 } from '../common/interfaces';
 import { hasFlag, findById } from '../common/utils';
@@ -313,6 +313,15 @@ export class ClientActions implements SocketClient {
 			case BuildSound.Undo: return this.game.playEffect('undo');
 			case BuildSound.Rotate: return this.game.playEffect('rotate');
 		}
+	}
+	@Method({ binary: [Bin.Obj] })
+	partyDetails(details: PartyDetails) {
+		this.apply(() => {
+			if (this.game.party) {
+				this.game.party.details = details;
+				this.game.onPartyUpdate.next();
+			}
+		});
 	}
 }
 

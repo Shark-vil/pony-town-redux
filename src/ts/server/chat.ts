@@ -114,6 +114,7 @@ export const createSay =
 
 			const forbidden = command == null && isPublicChat(type) && isForbiddenMessage(args);
 
+			if (command && command.toLowerCase() === 'joinparty') text = '/joinparty';
 			log(client, text, type, forbidden, target);
 
 			const suspicious = isSuspiciousMessage(args, settings);
