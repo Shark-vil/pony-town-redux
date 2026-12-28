@@ -8,7 +8,8 @@ import { saySystem } from '../chat';
 import { logger } from '../logger';
 import { NotificationService } from './notification';
 import { ActionLimiter, LimiterResult } from './actionLimiter';
-import { isHiddenBy, updateEntityPlayerState } from '../playerUtils';
+import { updateEntityPlayerState } from '../playerUtils';
+import { isHiddenBy } from '../playerVisibility';
 import { getEntityName } from '../entityUtils';
 
 export const PENDING_LIMIT = 2;
@@ -17,10 +18,6 @@ export const REJECTED_TIMEOUT = 2 * HOUR;
 
 export function isFriend(client: IClient, friend: IClient) {
 	return client.friends.has(friend.accountId);
-}
-
-export function isOnlineFriend(client: IClient, friend: IClient) {
-	return client.friends.has(friend.accountId) && !friend.accountSettings.hidden && !friend.shadowed;
 }
 
 function mapLabel(id: string) {

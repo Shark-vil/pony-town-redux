@@ -1,7 +1,8 @@
 import { Injectable, NgZone, ErrorHandler } from '@angular/core';
 import { merge } from 'lodash';
 import { createClientSocket, SocketService, ClientOptions, ClientErrorHandler } from 'ag-sockets/dist/browser';
-import { ServerInfo, IServerActions, GameStatus, AccountData, LeaveReason } from '../../common/interfaces';
+import { ServerInfo, GameStatus, AccountData, LeaveReason } from '../../common/interfaces';
+import { GameServer } from '../../common/serverContracts';
 import { findById, includes } from '../../common/utils';
 import { RequestError } from './httpUtils';
 import { OFFLINE_ERROR, PROTECTION_ERROR, BROWSER_NOT_SUPPORTED_ERROR, VERSION_ERROR } from '../../common/errors';
@@ -15,13 +16,13 @@ import { meetsRequirement } from '../../common/accountUtils';
 import { isLanguage, isFocused, sortServersForRussian } from '../../client/clientUtils';
 import { StorageService } from './storageService';
 
-export interface ClientSocketService extends SocketService<ClientActions, IServerActions> { }
+export interface ClientSocketService extends SocketService<ClientActions, GameServer> { }
 
 function createSocket(
 	gameService: GameService, game: PonyTownGame, model: Model, zone: NgZone, options: ClientOptions,
 	token: string, errorHandler: ClientErrorHandler
 ): ClientSocketService {
-	const socket = createClientSocket<ClientActions, IServerActions>(options, token, errorHandler);
+	const socket = createClientSocket<ClientActions, GameServer>(options, token, errorHandler);
 	socket.client = new ClientActions(gameService, game, model, zone);
 
 	if (!socket.supportsBinary) {

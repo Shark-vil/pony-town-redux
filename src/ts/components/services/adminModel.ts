@@ -6,10 +6,11 @@ import { fromNow } from '../../common/utils';
 import { DAY, MINUTE } from '../../common/constants';
 import { AccountData, AccountCounters } from '../../common/interfaces';
 import {
-	Account, Auth, Character, Origin, OriginInfo, Event, AdminState, UpdateOrigin, AccountFlags, IAdminServerActions,
-	FindPonyQuery, AuthUpdate, ItemCounts, SupporterFlags, GameServerSettings, Settings,
-	AccountState, MergeAccountData, FindAccountQuery, ClearOrignsOptions, OriginInfoBase, PonyIdDateName, Stats, BaseValues,
+	Account, Auth, Character, Origin, OriginInfo, Event, AdminState, UpdateOrigin, AccountFlags, FindPonyQuery, AuthUpdate,
+	ItemCounts, SupporterFlags, GameServerSettings, Settings, AccountState, MergeAccountData, FindAccountQuery,
+	ClearOrignsOptions, OriginInfoBase, PonyIdDateName, Stats, BaseValues
 } from '../../common/adminInterfaces';
+import { AdminServer } from '../../common/serverContracts';
 import { ClientAdminActions } from '../../client/clientAdminActions';
 import { LiveCollection } from './liveCollection';
 import { socketOptions, token } from '../../client/data';
@@ -81,7 +82,7 @@ export class AdminModel {
 	private checkError = <T>(promise: Promise<T>) => promise.catch(this.handleError) as Promise<T | undefined>;
 	private running = true;
 	private initializedLive = false;
-	private socket: SocketService<ClientAdminActions, IAdminServerActions>;
+	private socket: SocketService<ClientAdminActions, AdminServer>;
 	private resolveAccount!: (account: AccountData) => void;
 	private initAccountPromise() {
 		this.accountPromise = new Promise(resolve => {
@@ -90,7 +91,7 @@ export class AdminModel {
 	}
 	constructor(private sanitizer: DomSanitizer, private storage: StorageService, zone: NgZone) {
 		this.initAccountPromise();
-		this.socket = createClientSocket<ClientAdminActions, IAdminServerActions>(
+		this.socket = createClientSocket<ClientAdminActions, AdminServer>(
 			{ ...socketOptions() }, token, undefined, zone.run.bind(zone));
 
 		(window as any).model = this;

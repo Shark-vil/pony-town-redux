@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import { stub } from 'sinon';
 import { mockClient } from '../../mocks';
 import { playerStatus, PlayerStatus, FriendStatusFlags } from '../../../common/interfaces';
-import { getPlayerState } from '../../../server/playerUtils';
+import { getPlayerState } from '../../../server/playerVisibility';
 import { FriendsService, toFriend } from '../../../server/services/friends';
 import { NotificationService } from '../../../server/services/notification';
 import * as accounts from '../../../server/accountUtils';

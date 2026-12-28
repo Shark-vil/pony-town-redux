@@ -388,7 +388,7 @@ node pony-town.js --game safe                # game server 2 ('safe' has to matc
 node pony-town.js --admin --standaloneadmin  # admin server
 ```
 
-For these to work on the same URL, paths to game servers and admin server need to be bound to correct ports, using http proxy.
+Use an HTTP proxy to route game and admin paths to their respective ports on the same origin. Route `/api1/account` to the login server. Opening the standalone admin port directly without a login route returns HTTP 404 for that request.
 
 It is recommended to run processes with larger memory pool for large user bases (especially admin and game processes), example:
 

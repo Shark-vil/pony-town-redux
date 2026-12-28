@@ -11,7 +11,7 @@ import {
 import { CharacterState, ServerConfig, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import {
 	EntityState, Expression, PonyOptions, Action, ExpressionExtra, Eye, Muzzle, getMuzzleOpenness, MapFlags, isExpressionAction,
-	EntityPlayerState, UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType
+	UpdateFlags, InteractAction, Rect, getAnimationFromEntityState, MessageType
 } from '../common/interfaces';
 import { encodeExpression, EMPTY_EXPRESSION, decodeExpression } from '../common/encoders/expressionEncoder';
 import { EXPRESSION_TIMEOUT, DAY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
@@ -35,16 +35,12 @@ import {
 } from '../common/entityUtils';
 import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
-import { isOnlineFriend } from './services/friends';
+import { isIgnored, getPlayerState } from './playerVisibility';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
 
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);
-}
-
-export function isIgnored(ignoring: IClient, target: IClient): boolean {
-	return target.ignores.has(ignoring.accountId);
 }
 
 export function kickClient(client: IClient, reason = 'kicked') {
@@ -788,39 +784,6 @@ export function openGift(client: IClient) {
 
 export function isGift(type: number | undefined) {
 	return type !== undefined && includes(giftTypes, type);
-}
-
-export function isHiddenBy(a: IClient, b: IClient) {
-	return a.hides.has(b.accountId) || b.hides.has(a.accountId) ||
-		a.permaHides.has(b.accountId) || b.permaHides.has(a.accountId);
-}
-
-export function getPlayerState(client: IClient, entity: ServerEntity): EntityPlayerState {
-	let state = EntityPlayerState.None;
-
-	if (entity.client !== undefined) {
-		if (isIgnored(client, entity.client)) {
-			state |= EntityPlayerState.Ignored;
-		}
-
-		if (isHiddenBy(client, entity.client)) {
-			state |= EntityPlayerState.Hidden;
-		}
-
-		if (isOnlineFriend(client, entity.client)) {
-			state |= EntityPlayerState.Friend;
-		}
-
-		// Bits 4–6 carry manual presence in the existing player state byte.
-		if (!entity.client.accountSettings.hidden && !entity.client.shadowed && !(state & EntityPlayerState.Hidden)) {
-			state |= (entity.client.accountSettings.status || 0) << 4;
-			if (entity.client.afk) state |= EntityPlayerState.Afk;
-		} else if (!(state & EntityPlayerState.Hidden)) {
-			state |= EntityPlayerState.PrivateStatus;
-		}
-	}
-
-	return state;
 }
 
 export async function reloadFriends(client: IClient) {

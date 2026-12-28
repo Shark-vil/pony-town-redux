@@ -7,7 +7,7 @@ The [December 28 verification report](audits/priority-work-report.html) records 
 ## Next work in order
 
 1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
-2. Follow the [dependency inventory](audits/client-server-refactor-report.md#dependency-analysis) with [ARCH03.1](client-server.md#arch03-preserve-the-network-contract).
+2. Follow the [dependency inventory](audits/client-server-refactor-report.md#dependency-analysis) with [ARCH03.2](client-server.md#arch03-preserve-the-network-contract).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -37,7 +37,7 @@ Use ARCH01–ARCH03 to separate browser and server code through `src/ts/common/`
 - [x] **P2** [ARCH02.3a · Stop loading browser callbacks at server startup](client-server.md#arch03-preserve-the-network-contract) · [Packet replay](audits/client-server-refactor-report.md#arch023a)
 - [x] **P2** [ARCH02.3b · Generate terrain heights and character metadata](client-server.md#arch02-isolate-shared-rules-and-game-data) · [Save and terrain replay](audits/client-server-refactor-report.md#arch023b)
 - [x] **P2** [ARCH02.3 · Separate entity construction and verify the game without graphics](client-server.md#arch02-isolate-shared-rules-and-game-data) · [Catalog and renderer checks](audits/client-server-refactor-report.md#arch023)
-- [ ] **P2** [ARCH03.1 · Separate socket contracts, handlers and codecs](client-server.md#arch03-preserve-the-network-contract)
+- [x] **P2** [ARCH03.1 · Separate socket contracts, handlers and codecs](client-server.md#arch03-preserve-the-network-contract) · [Recipient and packet checks](audits/client-server-refactor-report.md#arch031)
 - [ ] **P2** [ARCH03.2 · Verify protocol, save and gameplay compatibility](client-server.md#arch03-preserve-the-network-contract)
 - [ ] **P2** [Close the architecture refactor and repeat the baseline](client-server.md#implementation-checkpoints)
 - [ ] **P2** [ARCH04 · Build and deploy compatible artifacts independently](client-server.md#arch04-build-and-deploy-independently)

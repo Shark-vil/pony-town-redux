@@ -1407,40 +1407,6 @@ export interface MapSlotResult {
 	index?: number;
 }
 
-export interface IServerActions {
-	say(entityId: number, text: string, type: ChatType): void;
-	select(entityId: number, flags: SelectFlags): void;
-	interact(entityId: number): void;
-	use(): void;
-	action(action: Action): void;
-	actionParam(action: Action, param: any): void;
-	actionParam2(action: Action, param: any): void;
-	getInvites(): Promise<SupporterInvite[]>;
-	expression(expression: number): void;
-	playerAction(entityId: number, action: PlayerAction, param: any): void;
-	leaveParty(): void;
-	otherAction(entityId: number, action: ModAction, param: number): Promise<void>;
-	setNote(entityId: number, text: string): Promise<void>;
-	saveSettings(settings: AccountSettings): void;
-	typing(entityId: number, type: MessageType, active: boolean): void;
-	acceptNotification(id: number): void;
-	rejectNotification(id: number): void;
-	getPonies(ids: number[]): void;
-	loaded(): void;
-	fixedPosition(): void;
-	updateCamera(x: number, y: number, w: number, h: number): void;
-	move(a: number, b: number, c: number, d: number, e: number): void;
-	changeTile(x: number, y: number, type: TileType): void;
-	leave(): void;
-	editorAction(action: EditorAction): void;
-	localDebug(request: DebugRequest): Promise<DebugResult>;
-	mapSlot(request: MapSlotRequest): Promise<MapSlotResult>;
-	buildWall(stroke: WallStroke): void;
-	paintArea(area: Rect & { type: TileType; }): void;
-	equipBuildTool(action: Action): void;
-	manageParty(request: PartyRequest): void;
-}
-
 // Pony
 
 export interface PonyObject {

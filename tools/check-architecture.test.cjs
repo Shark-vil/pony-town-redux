@@ -79,6 +79,18 @@ test('rejects dependencies through generated files, packages, runtime loads and 
 	]);
 });
 
+test('keeps socket transports out of portable binary codecs', t => {
+	const graphs = fixture(t, {
+		'common/codec.ts': "import 'ag-sockets/dist/packet/binaryReader'; import 'ag-sockets/dist/packet/binaryWriter';",
+		'common/protocol.ts': "import './codec'; import 'ag-sockets'; import 'ag-sockets/dist/browser';",
+		'client/socket.ts': "import 'ag-sockets/dist/browser';",
+	});
+	assert.deepEqual(Object.keys(check(graphs, []).violations).sort(), [
+		'runtime common/protocol.ts -> client/package:ag-sockets/dist/browser',
+		'runtime common/protocol.ts -> server/package:ag-sockets',
+	]);
+});
+
 test('checks Node module.require and prevents browser and shared use of server packages', t => {
 	const graphs = fixture(t, {
 		'common/a.ts': "module.require('../client/widget'); require('fs-extra'); require('canvas');",

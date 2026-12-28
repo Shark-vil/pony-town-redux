@@ -13,7 +13,7 @@ import { ClientActions } from '../../client/clientActions';
 import { GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
 import { mock, entity, mockSubject, MockSubject } from '../mocks';
-import { encodeUpdateSimple } from '../../common/encoders/updateEncoder';
+import { encodeUpdateSimple } from '../updatePackets';
 import { ServerActions } from '../../server/serverActions';
 import { PaletteManager } from '../../graphics/paletteManager';
 import { createCamera } from '../../common/camera';
@@ -229,6 +229,31 @@ describe('ClientActions', () => {
 			const emptyUpdate = encodeUpdateSimple(region);
 
 			clientActions.update([], [], null, [emptyUpdate], []);
+		});
+
+		it('dispatches a region delta in wire order and rejects truncation before applying it', () => {
+			// The 7d7ced4 update fixture addressed to the loaded region at (0, 0).
+			const data = Buffer.from('000000000c87102030400164021c0800ec00300504000002fedcba98000002fd0101020a8000', 'hex');
+			const remove = stub(handlers, 'handleRemoveEntity');
+			try {
+				expect(() => clientActions.update([], [], null, [data.slice(0, 26)], [])).to.throw();
+				assert.notCalled(handleUpdateEntity);
+				assert.notCalled(remove);
+				expect(getTile(game.map, 1, 2)).equal(TileType.Dirt);
+
+				clientActions.update([], [], null, [data], [[765, 'OK', MessageType.Chat]]);
+				assert.calledOnce(handleUpdateEntity);
+				expect(handleUpdateEntity.firstCall.args[1]).include({
+					id: 0x10203040, x: 11.125, y: 22.5, vx: 1, vy: -2.5, switchRegion: true, playerState: 4,
+				});
+				assert.calledTwice(remove);
+				expect(remove.firstCall.args[1]).equal(0xfedcba98);
+				expect(remove.secondCall.args[1]).equal(765);
+				expect(getTile(game.map, 1, 2)).equal(TileType.Stone);
+				assert.callOrder(handleUpdateEntity, remove, handleSays);
+			} finally {
+				remove.restore();
+			}
 		});
 
 		it('updates map tiles', () => {

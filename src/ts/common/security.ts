@@ -1,4 +1,4 @@
-import { escapeRegExp, compact, isMatchWith } from 'lodash';
+import { escapeRegExp, compact, isMatchWith, repeat } from 'lodash';
 import { PonyInfoNumber, PonyInfo } from './interfaces';
 import { urlRegexTexts, ipRegexText } from './filterUtils';
 import { AuthBase, GeneralSettings, Suspicious, GameServerSettings } from './adminInterfaces';
@@ -137,4 +137,9 @@ export function isForbiddenName(_value: string): boolean {
 	// NOTE: add more filters here
 
 	return false;
+}
+
+export function filterForbidden(name: string) {
+	const isForbidden = isForbiddenName(name);
+	return isForbidden ? repeat('?', name.length) : name;
 }

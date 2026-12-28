@@ -8,7 +8,7 @@ import { IAccount, ICharacter, UpdateAccount } from './db';
 import { AccountUpdate, CharacterState, GameServerSettings, Suspicious } from '../common/adminInterfaces';
 
 export interface EntityUpdate {
-	entity: Entity;
+	entity: ServerEntity;
 	flags: UpdateFlags;
 
 	// NOTE: need to use different position than current entity.x/y

@@ -5,8 +5,9 @@ import WebSocket = require('ws');
 import { createBinaryReader, createClientSocket, getNames, readObject, readUint8, readUint32, SocketService } from 'ag-sockets';
 import { HASH } from '../generated/hash';
 import {
-	Action, ChatType, DebugRequest, EntityState, IServerActions, PartyFlags, PlayerAction, SayData, TileType, UpdateType,
+	Action, ChatType, DebugRequest, EntityState, PartyFlags, PlayerAction, SayData, TileType, UpdateType,
 } from '../common/interfaces';
+import { GameServer } from '../common/serverContracts';
 import { REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
 import { encodeMovement, flagsToSpeed } from '../common/movementUtils';
 import { decodeUpdate, readOneUpdate } from '../common/encoders/updateDecoder';
@@ -158,7 +159,7 @@ async function main() {
 					ponyId: character.id, serverId: server.id, version: status.version, url: base.href,
 				});
 				if (!token || stopping) throw new Error('Join did not return a token');
-				const socket: SocketService<Record<string, Function>, IServerActions> = createClientSocket(socketOptions, token, {
+				const socket: SocketService<Record<string, Function>, GameServer> = createClientSocket(socketOptions, token, {
 					handleRecvError: error => {
 						console.error('Workload socket receive failed', error.message);
 						socket.disconnect();

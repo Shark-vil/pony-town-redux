@@ -1,7 +1,7 @@
 import '../../lib';
 import { expect } from 'chai';
-import { encodeUpdateSimple, encodeRegionSimple } from '../../../common/encoders/updateEncoder';
-import { EntityState, DecodedRegionUpdate, UpdateFlags, TileType } from '../../../common/interfaces';
+import { encodeUpdateSimple, encodeRegionSimple } from '../../updatePackets';
+import { EntityState, DecodedRegionUpdate, UpdateFlags, TileType, PlayerStatus } from '../../../common/interfaces';
 import { entity, mockClient, serverEntity } from '../../mocks';
 import { encodeString } from 'ag-sockets/dist/utf8';
 import { emptyUpdate, decodeUpdate } from '../../../common/encoders/updateDecoder';
@@ -269,6 +269,30 @@ describe('updateEncoder', () => {
 					},
 				],
 			});
+		});
+
+		it('preserves the 7d7ced4 presence byte for each recipient without leaking the previous result', () => {
+			const region = createServerRegion(1, 2);
+			const owner = mockClient({ accountSettings: { status: PlayerStatus.Roleplay }, afk: true });
+			const friend = mockClient();
+			const stranger = mockClient();
+			Object.assign(owner.pony, { id: 733, x: 11, y: 19 });
+			region.entities.push(owner.pony);
+			friend.friends.add(owner.accountId);
+			owner.ignores.add(friend.accountId);
+
+			const packet = (viewer: IClient) => Buffer.from(encodeRegionSimple(region, viewer)).toString('hex');
+			const prefix = '000100020415000002dd016001c8000001';
+			const suffix = '00000000020101';
+			expect(packet(friend)).equal(prefix + '2d' + suffix);
+			expect(packet(stranger)).equal(prefix + '28' + suffix);
+			friend.permaHides.add(owner.accountId);
+			expect(packet(friend)).equal(prefix + '07' + suffix);
+			owner.accountSettings.hidden = true;
+			expect(packet(stranger)).equal(prefix + '80' + suffix);
+			owner.shadowed = true;
+			expect(packet(stranger)).equal('0001000200000000020101');
+			expect(packet(owner)).equal(prefix + '80' + suffix);
 		});
 
 		it('skips shadowed entities', () => {

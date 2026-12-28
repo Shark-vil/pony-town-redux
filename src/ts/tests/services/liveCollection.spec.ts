@@ -4,7 +4,8 @@ import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { LiveCollection, Options } from '../../components/services/liveCollection';
 import { ClientAdminActions } from '../../client/clientAdminActions';
-import { IAdminServerActions, LiveResponse } from '../../common/adminInterfaces';
+import { LiveResponse } from '../../common/adminInterfaces';
+import { AdminServer } from '../../common/serverContracts';
 
 interface Thing {
 	_id: string;
@@ -14,7 +15,7 @@ interface Thing {
 }
 
 describe('LiveCollection', () => {
-	let socket: SocketService<ClientAdminActions, IAdminServerActions>;
+	let socket: SocketService<ClientAdminActions, AdminServer>;
 	let collection: LiveCollection<Thing>;
 	let clock: SinonFakeTimers;
 	let options: Options<Thing>;

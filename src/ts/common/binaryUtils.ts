@@ -1,4 +1,4 @@
-import { BinaryWriter, getWriterBuffer, createBinaryWriter, resizeWriter } from 'ag-sockets/dist/browser';
+import { BinaryWriter, getWriterBuffer, createBinaryWriter, resizeWriter } from 'ag-sockets/dist/packet/binaryWriter';
 
 export function writeBinary(write: (writer: BinaryWriter) => void): Uint8Array {
 	const writer = createBinaryWriter();

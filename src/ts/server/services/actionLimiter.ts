@@ -1,6 +1,7 @@
 import { CounterService } from './counter';
 import { IClient } from '../serverInterfaces';
-import { isMutedOrShadowed, isIgnored } from '../playerUtils';
+import { isMutedOrShadowed } from '../playerUtils';
+import { isIgnored } from '../playerVisibility';
 
 export const enum LimiterResult {
 	Yes = 0,

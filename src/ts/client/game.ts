@@ -5,11 +5,12 @@ import { hasRole } from '../common/accountUtils';
 import { Subject, BehaviorSubject } from 'rxjs';
 import { debounce, once } from 'lodash';
 import {
-	EntityState, Pony, Notification, TileType, Action, IServerActions, Season, WorldState, Holiday, TileSets, ChatMessage,
+	EntityState, Pony, Notification, TileType, Action, Season, WorldState, Holiday, TileSets, ChatMessage,
 	PartyInfo, Entity, DrawOptions, Engine, PonyStateFlags, DoAction, ChatType, WorldStateFlags, DebugFlags, MessageType,
 	AccountSettings, Matrix4, FakeEntity, SelectFlags, WorldMap, Point, MapType, MapFlags, EntityFlags, houseTiles,
 	MAX_FLOOR_AREA, isValidTile, GraphicsQuality, Iris, Eye, Muzzle, ExpressionExtra, Expression
 } from '../common/interfaces';
+import { GameServer } from '../common/serverContracts';
 import { defaultDrawOptions } from './ponyHelpers';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
 import {
@@ -627,7 +628,7 @@ export class PonyTownGame implements Game {
 	debugAreLookClickZonesEnabled() {
 		return this.showLookClickZones;
 	}
-	send<T>(action: (server: IServerActions) => T) {
+	send<T>(action: (server: GameServer) => T) {
 		if (this.socket && this.socket.isConnected) {
 			return action(this.socket.server);
 		} else {

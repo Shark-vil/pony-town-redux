@@ -3,6 +3,7 @@
 ## Season 1 — Path 5 | Exp. Stable
 
 ### Architecture
+- Register game and admin requests from shared contracts. Filter each recipient’s updates on the server before writing the same binary packets with the shared codec.
 - Generate default entity bounds during the sprite build. Keep IDs, placement and collision in the shared catalog. The server can start without the browser renderer or sprite definitions.
 - Generate `terrain.bin` and character color counts with `npm run build-sprites`. Check the terrain data before opening the game server. Character save bytes and terrain height values remain unchanged.
 - Register game and admin callbacks from shared contracts. Replay pre-refactor packets and check method order, binary fields and rate limits.

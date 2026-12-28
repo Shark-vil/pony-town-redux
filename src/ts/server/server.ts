@@ -23,7 +23,8 @@ import { isBanned } from '../common/adminUtils';
 import { includes } from '../common/utils';
 import { STAMP } from '../generated/hash';
 import { GameClient, AdminClient } from '../common/clientContracts';
-import { ServerActions } from './serverActions';
+import { AdminServer, GameServer } from '../common/serverContracts';
+import { IClient } from './serverInterfaces';
 import { AdminServerActions } from './adminServerActions';
 import { IAccount, Account } from './db';
 import { logger } from './logger';
@@ -258,7 +259,7 @@ if (args.game) {
 		},
 	};
 
-	const gameSocket = host.socket(ServerActions, GameClient, createServerActions as any, options);
+	const gameSocket = host.socket(GameServer, GameClient, client => createServerActions(client as IClient), options);
 	const tokens = tokenService(gameSocket);
 
 	start(world, server, localHost);
@@ -290,7 +291,7 @@ if (args.admin) {
 
 	const base = '/admin';
 	const assetsBase = args.standaloneadmin ? '/admin' : '';
-	const adminSocket = host.socket(AdminServerActions, AdminClient, createClient, socketOptionsBase);
+	const adminSocket = host.socket(AdminServer, AdminClient, createClient, socketOptionsBase);
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);
@@ -309,7 +310,7 @@ if (args.tools) {
 }
 
 if (args.login) {
-	const socketOptions = createClientOptions(ServerActions, GameClient, socketOptionsBase);
+	const socketOptions = createClientOptions(GameServer, GameClient, socketOptionsBase);
 	const userPage = index.user(
 		production, '/', 'style.css', 'bootstrap.js', 'bootstrap-es.js', socketOptions, false, !!args.local, !production);
 	const offlinePage = fs.readFileSync(pathTo('public', 'offline.html'), 'utf8');

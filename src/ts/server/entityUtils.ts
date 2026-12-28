@@ -4,7 +4,7 @@ import {
 	Entity, Rect, EntityState, UpdateFlags, Action, EntityOrPonyOptions, UpdateType, TileType, canWalk, setAnimationToEntityState
 } from '../common/interfaces';
 import { normalize, containsPoint, boundsIntersect, clamp, pointInXYWH, hasFlag, setFlag } from '../common/utils';
-import { ServerEntity, ServerEntityWithClient, ServerMap, EntityUpdateBase, IClient } from './serverInterfaces';
+import { ServerEntity, ServerMap, EntityUpdateBase, IClient } from './serverInterfaces';
 import {
 	isCritter, isDecal, entityInRange, SIT_ON_BOUNDS_WIDTH, SIT_ON_BOUNDS_HEIGHT, SIT_ON_BOUNDS_OFFSET
 } from '../common/entityUtils';
@@ -13,13 +13,10 @@ import { getTile } from '../common/worldMap';
 import { getRegion, getRegionGlobal } from '../common/region';
 import { filterName } from '../common/swears';
 import { shouldBeFacingRight } from '../common/movementUtils';
-import { writeOneEntity, writeOneUpdate } from '../common/encoders/updateEncoder';
+import { writeOneEntity, writeEntityUpdate } from './updates';
+import { isEntityShadowed } from './playerVisibility';
 import { PONY_TYPE } from '../common/constants';
 import { grapesPurple, grapesGreen } from '../common/entities';
-
-export function isEntityShadowed(entity: ServerEntity): entity is ServerEntityWithClient {
-	return entity.client !== undefined && entity.client.shadowed;
-}
 
 export function setEntityName(entity: ServerEntity, name: string) {
 	entity.name = name;
@@ -197,12 +194,11 @@ export function pushAddEntityToClient(client: IClient, entity: ServerEntity) {
 export function pushUpdateEntityToClient(client: IClient, update: EntityUpdateBase) {
 	const writer = client.updateQueue;
 	const offset = writer.offset;
-	const { entity, flags, x = 0, y = 0, vx = 0, vy = 0, options, action = 0, playerState = 0 } = update;
 
 	while (true) {
 		try {
 			writeUint8(writer, UpdateType.UpdateEntity);
-			writeOneUpdate(writer, entity, flags, x, y, vx, vy, options, action, playerState);
+			writeEntityUpdate(writer, update);
 			break;
 		} catch (e) {
 			resizePreserveWriter(e, writer, offset);

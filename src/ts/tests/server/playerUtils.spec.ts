@@ -3,8 +3,9 @@ import { useFakeTimers, SinonFakeTimers, SinonStub, stub, assert } from 'sinon';
 import {
 	createClient, createIgnorePlayer, findClientByEntityId, setEntityExpression, interactWith,
 	cancelEntityExpression, canPerformAction, createClientAndPony, addIgnore, turnHead, boop, stand,
-	sit, lie, fly, expressionAction, isIgnored, resetClientUpdates, holdItem, unholdItem, holdToy, unholdToy
+	sit, lie, fly, expressionAction, resetClientUpdates, holdItem, unholdItem, holdToy, unholdToy
 } from '../../server/playerUtils';
+import { isIgnored } from '../../server/playerVisibility';
 import { mockClient, clientPony, serverEntity, genObjectId, setupCollider } from '../mocks';
 import { IClient } from '../../server/serverInterfaces';
 import { createFunctionWithPromiseHandler } from '../lib';

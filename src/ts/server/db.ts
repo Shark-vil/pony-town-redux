@@ -3,11 +3,11 @@ import {
 	TimestampsBase, EventBase, CharacterBase, AccountBase, AuthBase, OriginBase, OriginInfoBase, CharacterState,
 	SupporterInviteBase, FriendRequestBase, HideRequestBase, MergeHideData
 } from '../common/adminInterfaces';
-import { logger } from './logger';
+import { logger } from './consoleLogger';
 import { isAdmin } from '../common/accountUtils';
 import { FriendData } from '../common/interfaces';
 import { replaceEmojis } from '../common/emoji';
-import { filterForbidden } from './characterUtils';
+import { filterForbidden } from '../common/security';
 import { filterName } from '../common/swears';
 
 //set('debug', true); // debug mongoose

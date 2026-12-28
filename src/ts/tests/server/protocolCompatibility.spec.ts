@@ -1,26 +1,30 @@
 import '../lib';
 import { expect } from 'chai';
 import { readFileSync } from 'fs';
-import { ClientOptions, MethodDef, createBinaryWriter, createClientOptions, getBinary, getMethods, getNames, getSocketMetadata } from 'ag-sockets';
+import {
+	ClientOptions, MethodDef, createBinaryWriter, createClientOptions, getBinary, getMethodMetadata,
+	getMethods, getNames, getSocketMetadata
+} from 'ag-sockets';
 import { createHandlers } from 'ag-sockets/dist/packet/binaryHandler';
 import { PacketHandler } from 'ag-sockets/dist/packet/packetHandler';
 import { ServerActions } from '../../server/serverActions';
 import { AdminServerActions } from '../../server/adminServerActions';
+import { AdminServer, GameServer } from '../../common/serverContracts';
 import { AdminClient, GameClient } from '../../common/clientContracts';
 import { ClientActions } from '../../client/clientActions';
 import { ClientAdminActions } from '../../client/clientAdminActions';
 import { pathTo } from '../../server/paths';
 import { createServerRegion } from '../../server/serverRegion';
 import { setEntityName } from '../../server/entityUtils';
-import { encodeRegionSimple, encodeUpdateSimple } from '../../common/encoders/updateEncoder';
+import { encodeRegionSimple, encodeUpdateSimple } from '../updatePackets';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { encodeMovement, decodeMovement } from '../../common/movementUtils';
 import { Action, ChatType, EntityPlayerState, EntityState, MessageType, PlayerStatus, TileType, UpdateFlags } from '../../common/interfaces';
 import { mockClient, serverEntity } from '../mocks';
 
 // ag-sockets 4.7.0 on 7d7ced4. Game methods are binary, admin messages and promise replies use JSON.
-const game = createClientOptions(ServerActions, GameClient, { hash: 1729 });
-const admin = createClientOptions(AdminServerActions, AdminClient, { hash: 1729 });
+const game = createClientOptions(GameServer, GameClient, { hash: 1729 });
+const admin = createClientOptions(AdminServer, AdminClient, { hash: 1729 });
 const hooks = { writing() { }, sending() { }, done() { } };
 
 function endpoint(read: MethodDef[], write: MethodDef[]) {
@@ -53,15 +57,17 @@ describe('Socket compatibility with 7d7ced4', () => {
 			expect(tile[0]).equal('changeTile');
 			tile[1].rateLimit = tile[1].serverRateLimit = '1000/s';
 		}
-		function check(label: string, ctor: Function, handler: Function = ctor) {
+		function check(label: string, ctor: Function, handler: Function) {
 			const methods = getMethods(ctor);
+			expect(getMethodMetadata(handler)).undefined;
+			expect(getSocketMetadata(handler)).undefined;
 			expect(getSocketMetadata(ctor)).deep.equal(expected[label].socket);
 			expect(methods.map(m => [m.name, m.options])).deep.equal(expected[label].methods);
 			for (const method of methods) expect(handler.prototype[method.name], method.name).a('function');
 		}
-		check('ServerActions', ServerActions);
+		check('ServerActions', GameServer, ServerActions);
 		check('ClientActions', GameClient, ClientActions);
-		check('AdminServerActions', AdminServerActions);
+		check('AdminServerActions', AdminServer, AdminServerActions);
 		check('ClientAdminActions', AdminClient, ClientAdminActions);
 		for (const method of game.server) {
 			if (typeof method !== 'string') expect(method[1]).not.have.property('serverRateLimit');

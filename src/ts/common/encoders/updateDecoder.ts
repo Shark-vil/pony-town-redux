@@ -1,29 +1,13 @@
 import {
-	BinaryWriter, BinaryReader, writeInt16, readInt16, createBinaryReader, readUint16, readLength,
+	BinaryReader, readInt16, createBinaryReader, readUint16, readLength,
 	readUint32, readUint8, readObject, readUint8Array
-} from 'ag-sockets/dist/browser';
+} from 'ag-sockets/dist/packet/binaryReader';
 import { decodeString } from 'ag-sockets/dist/utf8';
 import { DecodedUpdate, DecodedRegionUpdate, TileUpdate, UpdateFlags } from '../interfaces';
 import { tileWidth, tileHeight, MAX_VELOCITY } from '../constants';
 
-export function writeVelocity(writer: BinaryWriter, value: number) {
-	if (value >= MAX_VELOCITY || value <= -MAX_VELOCITY) {
-		throw new Error(`Exceeded max velocity (${value})`);
-	}
-
-	writeInt16(writer, (value * 0x8000) / MAX_VELOCITY);
-}
-
 export function readVelocity(reader: BinaryReader) {
 	return (readInt16(reader) * MAX_VELOCITY) / 0x8000;
-}
-
-export function writeCoordX(writer: BinaryWriter, value: number) {
-	writeInt16(writer, (value * tileWidth) | 0);
-}
-
-export function writeCoordY(writer: BinaryWriter, value: number) {
-	writeInt16(writer, (value * tileHeight) | 0);
 }
 
 export function readCoordX(reader: BinaryReader) {

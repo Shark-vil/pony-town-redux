@@ -29,7 +29,7 @@ Browser and server modules may import shared TypeScript. Keep browser callbacks 
 ## Gameplay and compatibility
 
 - Validate client requests on the server. Check identity, permissions, current map, target, range and limits where applicable. Recheck state before completing delayed actions such as trades or invitations.
-- When a network message changes, update the sender, receiver, shared definitions, encoders, decoders and affected mocks together. Preserve numeric IDs, enum values and bit layouts used on the wire or in saves.
+- Keep socket metadata in the shared [request](src/ts/common/serverContracts.ts) and [callback](src/ts/common/clientContracts.ts) contracts. Preserve method order, numeric IDs, enum values and bit layouts on the wire and in saves. Update both handlers, codecs and affected mocks together. Check the [packet fixtures](src/ts/tests/server/protocolCompatibility.spec.ts) and [recipient visibility](src/ts/tests/common/encoders/updateEncoder.spec.ts).
 - For character, collection or map format changes, test an older record and a new save/load round trip. Provide a migration or compatible reader when the layout changes. Preserve the original record if decoding fails.
 - Check keyboard, mouse and touch paths affected by UI changes. Respect focus in chat, text fields and modals. Release subscriptions, listeners and timers when their owner closes or disconnects.
 - Keep work per frame and server tick bounded. Reuse region queries and existing update paths. Verify performance claims with comparable measurements.

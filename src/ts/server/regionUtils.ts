@@ -4,8 +4,9 @@ import { ServerEntity, IClient, ServerRegion, ServerMap } from './serverInterfac
 import {
 	tickTilesRestoration, resetRegionUpdates, pushRemoveEntityToRegion, removeEntityFromRegion, addEntityToRegion
 } from './serverRegion';
-import { updateEntity, isEntityShadowed, isOverflowError, pushAddEntityToClient } from './entityUtils';
-import { writeRegion, writeUpdate } from '../common/encoders/updateEncoder';
+import { updateEntity, isOverflowError, pushAddEntityToClient } from './entityUtils';
+import { isEntityShadowed } from './playerVisibility';
+import { writeRegion, writeUpdate } from './updates';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { isRectVisible } from '../common/camera';
 import { timingStart, timingEnd } from './timing';

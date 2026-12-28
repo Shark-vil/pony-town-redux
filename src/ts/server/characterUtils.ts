@@ -1,9 +1,8 @@
-import { repeat } from 'lodash';
 import { toByteArray } from 'base64-js';
 import { encodeString } from 'ag-sockets/dist/utf8';
 import { PonyOptions, EntityState, UpdateFlags } from '../common/interfaces';
 import { ICharacter, IAccount, Character, MongoQuery, queryCharacter } from './db';
-import { isForbiddenName } from '../common/security';
+import { filterForbidden, isForbiddenName } from '../common/security';
 import { supporterLevel } from '../common/adminUtils';
 import { CharacterFlags, CharacterState, ServerConfig, CharacterStateFlags } from '../common/adminInterfaces';
 import { hasFlag, randomPoint, bitmask, last, computeCRC } from '../common/utils';
@@ -115,11 +114,6 @@ export function cleanupPonyOptions({ options }: ServerEntity) {
 			delete options.extra;
 		}
 	}
-}
-
-export function filterForbidden(name: string) {
-	const isForbidden = isForbiddenName(name);
-	return isForbidden ? repeat('?', name.length) : name;
 }
 
 export function updatePony(pony: ServerEntity, account: IAccount, character: ICharacter) {

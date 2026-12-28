@@ -1,6 +1,7 @@
 import { SocketService } from 'ag-sockets/dist/browser';
 import { removeItem } from '../../common/utils';
-import { Document, LiveResponse, IAdminServerActions, BaseValues } from '../../common/adminInterfaces';
+import { Document, LiveResponse, BaseValues } from '../../common/adminInterfaces';
+import { AdminServer } from '../../common/serverContracts';
 import { ClientAdminActions } from '../../client/clientAdminActions';
 
 export interface Options<T> {
@@ -27,7 +28,7 @@ export class LiveCollection<T extends Document> {
 		private rate: number,
 		private getKey: (item: T) => string,
 		private options: Options<T>,
-		private socket: SocketService<ClientAdminActions, IAdminServerActions>,
+		private socket: SocketService<ClientAdminActions, AdminServer>,
 		private timestamp = (new Date(0)).toISOString(),
 		private logError = (e: Error) => console.error(e.stack),
 	) {

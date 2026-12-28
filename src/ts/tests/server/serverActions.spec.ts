@@ -918,6 +918,18 @@ describe('ServerActions', () => {
 		});
 	});
 
+	it('denies owner teleport from an ordinary account before changing the world', async () => {
+		world.featureFlags.localDebug = true;
+		Object.assign(client, { isConnected: true, isMod: false });
+		client.account.roles = [];
+		const { map, pony: { x, y } } = client;
+		const result = await serverActions.localDebug({ action: 'tp', x: 6, y: 4 });
+		expect(result).include({ ok: false, code: 'denied' });
+		expect(client.map).equal(map);
+		expect(client.pony).include({ x, y });
+		assert.notCalled(move);
+	});
+
 	describe('updateCamera()', () => {
 		let clock: SinonFakeTimers;
 
@@ -970,6 +982,15 @@ describe('ServerActions', () => {
 
 		afterEach(() => {
 			clock.restore();
+		});
+
+		it('rejects non-finite motion fields before changing the client or moving the pony', () => {
+			client.lastPacket = 77;
+			for (const value of [NaN, Infinity, -Infinity]) {
+				expect(() => serverActions.move(1, 2, 3, 4, value)).throw('Not a number (e)');
+			}
+			assert.notCalled(move);
+			expect(client.lastPacket).equal(77);
 		});
 
 		it('calls move', () => {

@@ -1,9 +1,1 @@
-{
-  "ARCH03.1": [
-    "runtime common/encoders/updateEncoder.ts -> server/entityUtils.ts",
-    "runtime common/encoders/updateEncoder.ts -> server/logger.ts",
-    "runtime common/encoders/updateEncoder.ts -> server/playerUtils.ts",
-    "runtime common/encoders/updateEncoder.ts -> server/serverRegion.ts",
-    "source common/encoders/updateEncoder.ts -> server/serverInterfaces.ts"
-  ]
-}
+{}

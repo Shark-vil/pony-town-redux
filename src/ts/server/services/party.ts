@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import { getEntityName } from '../entityUtils';
-import { isHiddenBy, isIgnored, isMutedOrShadowed } from '../playerUtils';
+import { isMutedOrShadowed } from '../playerUtils';
+import { isHiddenBy, isIgnored } from '../playerVisibility';
 import { Subject } from 'rxjs';
 import { remove } from 'lodash';
 import { PartyFlags, NotificationFlags, PartyDetails, PartyPermission, PartyRequest } from '../../common/interfaces';

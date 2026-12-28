@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import { stub, assert, spy } from 'sinon';
 import { flatMap } from 'lodash';
 import { Action, BuildSound, ChatType, TileType, MapFlags, EntityState, Season } from '../../common/interfaces';
-import { encodeRegionSimple } from '../../common/encoders/updateEncoder';
+import { encodeRegionSimple } from '../updatePackets';
 import { floorId, floorMaterials, plainWood, wallMaterials } from '../../common/buildMaterials';
 import { WallController } from '../../server/controllers/wallController';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';

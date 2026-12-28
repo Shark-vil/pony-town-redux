@@ -1,10 +1,12 @@
-import { Socket, Method, SocketServer, Bin, getMethods } from 'ag-sockets';
+import { SocketServer } from 'ag-sockets';
 import {
-	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, IServerActions, TileType, Action, EditorAction, Entity,
-	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags,
-	SelectFlags, UpdateFlags, isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA,
-	typingIndicatorMessage, MessageType, DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment, mapSeasons, mapTimes, BuildSound
+	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, TileType, Action, EditorAction, Entity,
+	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags, SelectFlags, UpdateFlags,
+	isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA, typingIndicatorMessage, MessageType,
+	DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment,
+	mapSeasons, mapTimes, BuildSound
 } from '../common/interfaces';
+import { GameServer } from '../common/serverContracts';
 import { CharacterState, ServerConfig } from '../common/adminInterfaces';
 import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, MAX_HIDE_TIME, PONY_TYPE, BUILD_WALL_LIMIT } from '../common/constants';
 import { formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
@@ -17,9 +19,10 @@ import { PartyService, hasPartyPermission } from './services/party';
 import { World, refreshMap, findClientByAccountId, findAllOnlineFriends, publishFriendPresence } from './world';
 import { HidingService } from './services/hiding';
 import {
-	isHiddenBy, createCharacterState, interactWith, useHeldItem, setEntityExpression, getPlayerState, execAction,
+	createCharacterState, interactWith, useHeldItem, setEntityExpression, execAction,
 	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem, unholdItem
 } from './playerUtils';
+import { isHiddenBy, getPlayerState } from './playerVisibility';
 import { allEntities } from './api/account';
 import { CounterService } from './services/counter';
 import { decodeExpression, isCancellableExpression } from '../common/encoders/expressionEncoder';
@@ -63,7 +66,6 @@ const playerActionNames = [
 ];
 
 const editorAdded = new Map<string, AddedEntity[]>();
-const debugRate = DEVELOPMENT ? '1000/s' : '';
 
 function typingMessageTypeToChatType(type: MessageType) {
 	switch (type) {
@@ -85,18 +87,7 @@ function typingMessageTypeToChatType(type: MessageType) {
 	}
 }
 
-@Socket({
-	id: 'game',
-	debug: false,
-	connectionTokens: true,
-	pingInterval: 3000,
-	connectionTimeout: 10000,
-	reconnectTimeout: 500,
-	transferLimit: 4000,
-	perMessageDeflate: false,
-	keepOriginalRequest: true,
-})
-export class ServerActions implements IServerActions, SocketServer {
+export class ServerActions implements GameServer, SocketServer {
 	private debug?: LocalDebug;
 	constructor(
 		private readonly client: IClient,
@@ -170,7 +161,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			updateAccount(this.client.accountId, { $inc: { ['counters.playtime']: Math.round(duration / 1000) } }).catch(() => { /* ignore update errors */ }),
 		]);
 	}
-	@Method({ rateLimit: '2/s', binary: [Bin.U32, Bin.Str, Bin.U8] })
 	say(entityId: number, text: string, chatType: ChatType) {
 		validateNumber(entityId, 'entityId');
 		validateString(text, 'text');
@@ -183,7 +173,6 @@ export class ServerActions implements IServerActions, SocketServer {
 		const target = entityId ? this.world.getEntityById(entityId) : undefined;
 		this.chatSay(this.client, text, chatType, target && target.client, this.getSettings());
 	}
-	@Method({ rateLimit: '6/s', binary: [Bin.U32, Bin.U8, Bin.Bool] })
 	typing(entityId: number, type: MessageType, active: boolean) {
 		validateNumber(entityId, 'entityId');
 		validateNumber(type, 'type');
@@ -201,7 +190,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			sayToOthers(this.client, active ? typingIndicatorMessage : '.', type, target && target.client, this.getSettings(), true);
 		}
 	}
-	@Method({ rateLimit: '3/s', binary: [Bin.U32, Bin.U8] })
 	select(entityId: number, flags: SelectFlags) {
 		validateNumber(entityId, 'entityId');
 		this.updateLastAction();
@@ -233,7 +221,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			this.client.updateSelection(entityId, 0);
 		}
 	}
-	@Method({ rateLimit: '10/s', serverRateLimit: '20/s', binary: [Bin.U32] })
 	interact(entityId: number) {
 		validateNumber(entityId, 'entityId');
 		this.updateLastAction();
@@ -243,7 +230,6 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		interactWith(this.client, this.world.getEntityById(entityId));
 	}
-	@Method({ rateLimit: '2/s', binary: [] })
 	use() {
 		this.updateLastAction();
 
@@ -252,7 +238,6 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		useHeldItem(this.client);
 	}
-	@Method({ rateLimit: '3/s', serverRateLimit: '8/s', binary: [Bin.U8] })
 	action(action: Action) {
 		validateNumber(action, 'action');
 		this.updateLastAction();
@@ -295,7 +280,6 @@ export class ServerActions implements IServerActions, SocketServer {
 				break;
 		}
 	}
-	@Method({ rateLimit: '2/s', serverRateLimit: '4/s', binary: [Bin.U8, Bin.Obj] })
 	actionParam(action: Action, param: any) {
 		validateNumber(action, 'action');
 
@@ -510,7 +494,6 @@ export class ServerActions implements IServerActions, SocketServer {
 				throw new Error(`Invalid Action (${action})`);
 		}
 	}
-	@Method({ rateLimit: '10/s', serverRateLimit: '20/s', binary: [Bin.U8, Bin.Obj] })
 	actionParam2(action: Action, param: any) {
 		validateNumber(action, 'action');
 
@@ -536,7 +519,6 @@ export class ServerActions implements IServerActions, SocketServer {
 				throw new Error(`Invalid Action (${action})`);
 		}
 	}
-	@Method({ promise: true, rateLimit: '1/s', binary: [] })
 	async getInvites(): Promise<SupporterInvite[]> {
 		return [
 			{ id: 'a', info: OFFLINE_PONY, name: 'Offline Pony', active: true },
@@ -544,7 +526,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			{ id: 'c', info: OFFLINE_PONY, name: 'Molly', active: false },
 		];
 	}
-	@Method({ rateLimit: '2/s', serverRateLimit: '4/s', binary: [Bin.U32] })
 	expression(expression: number) {
 		validateNumber(expression, 'expression');
 		this.updateLastAction();
@@ -559,7 +540,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			setEntityExpression(this.pony, undefined, 0);
 		}
 	}
-	@Method({ rateLimit: '3/s', binary: [Bin.U32, Bin.U8, Bin.Obj] })
 	playerAction(entityId: number, action: PlayerAction, param: unknown) {
 		validateNumber(entityId, 'entityId');
 		validateNumber(action, 'action');
@@ -610,7 +590,6 @@ export class ServerActions implements IServerActions, SocketServer {
 				throw new Error(`Invalid player action (${playerActionNames[action]}) [${action}]`);
 		}
 	}
-	@Method({ rateLimit: '1/s', binary: [] })
 	leaveParty() {
 		this.updateLastAction();
 
@@ -621,7 +600,6 @@ export class ServerActions implements IServerActions, SocketServer {
 			this.partyService.remove(this.client.party.leader, this.client);
 		}
 	}
-	@Method({ promise: true, rateLimit: '10/s', binary: [Bin.U32, Bin.U8, Bin.I32] })
 	async otherAction(entityId: number, action: ModAction, param: number) {
 		validateNumber(entityId, 'entityId');
 		validateNumber(action, 'action');
@@ -655,7 +633,6 @@ export class ServerActions implements IServerActions, SocketServer {
 		this.logModAction(target, banMessage(field, timeout));
 		return this.accountService.update(target.accountId, { [field]: timeout });
 	}
-	@Method({ promise: true, binary: [Bin.U32, Bin.Str] })
 	async setNote(entityId: number, text: string) {
 		validateNumber(entityId, 'entityId');
 		validateString(text, 'text', true);
@@ -664,7 +641,6 @@ export class ServerActions implements IServerActions, SocketServer {
 		const client = this.getClientForModAction(entityId, 'setNote');
 		await this.accountService.update(client.accountId, { note: text });
 	}
-	@Method({ rateLimit: '5/s', binary: [Bin.Obj] })
 	async saveSettings(settings: AccountSettings) {
 		this.updateLastAction();
 
@@ -697,19 +673,16 @@ export class ServerActions implements IServerActions, SocketServer {
 		}
 		viewers.forEach(other => updateEntityPlayerState(other, this.pony));
 	}
-	@Method({ binary: [Bin.U16] })
 	acceptNotification(id: number) {
 		validateNumber(id, 'id');
 		this.updateLastAction();
 		this.notificationService.acceptNotification(this.client, id);
 	}
-	@Method({ binary: [Bin.U16] })
 	rejectNotification(id: number) {
 		validateNumber(id, 'id');
 		this.updateLastAction();
 		this.notificationService.rejectNotification(this.client, id);
 	}
-	@Method({ binary: [[Bin.U32]] })
 	getPonies(ids: number[]) {
 		const party = this.client.party;
 
@@ -731,19 +704,16 @@ export class ServerActions implements IServerActions, SocketServer {
 			this.client.updatePonies(ponies);
 		}
 	}
-	@Method({ binary: [] })
 	loaded() {
 		// Edits can land between the initial snapshot and the first region subscription.
 		if (this.client.loading && this.map.state.building) this.client.mapUpdate(this.map.state);
 		this.client.loading = false;
 		if (this.debug) this.debug.ready();
 	}
-	@Method({ binary: [] })
 	fixedPosition() {
 		this.client.fixingPosition = false;
 		if (this.debug) this.debug.ready();
 	}
-	@Method({ binary: [Bin.U32, Bin.U32, Bin.U16, Bin.U16] })
 	updateCamera(x: number, y: number, width: number, height: number) {
 		validateNumber(x, 'x');
 		validateNumber(y, 'y');
@@ -753,7 +723,6 @@ export class ServerActions implements IServerActions, SocketServer {
 
 		setupCamera(this.client.camera, x, y, width, height, this.client.map);
 	}
-	@Method({ binary: [Bin.U32, Bin.U32, Bin.U32, Bin.U32, Bin.U16] })
 	move(a: number, b: number, c: number, d: number, e: number) {
 		validateNumber(a, 'a');
 		validateNumber(b, 'b');
@@ -816,7 +785,6 @@ export class ServerActions implements IServerActions, SocketServer {
 		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
 			(this.map.editingLocked && isMapGuest(this.client) && !hasPartyPermission(this.client, PartyPermission.EditLocked));
 	}
-	@Method({ rateLimit: debugRate || '12/s', serverRateLimit: debugRate || '16/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile(x: number, y: number, type: TileType) {
 		validateNumber(x, 'x');
 		validateNumber(y, 'y');
@@ -873,12 +841,10 @@ export class ServerActions implements IServerActions, SocketServer {
 			}
 		}
 	}
-	@Method({ rateLimit: '1/s', binary: [] })
 	leave() {
 		this.client.leaveReason = 'leave';
 		this.client.left(LeaveReason.None);
 	}
-	@Method({ binary: [Bin.Obj] })
 	editorAction(action: EditorAction) {
 		if (this.server.flags.editor && this.client.isMod) {
 			const added = editorAdded.get(this.client.accountId) || [];
@@ -959,16 +925,13 @@ export class ServerActions implements IServerActions, SocketServer {
 			}
 		}
 	}
-	@Method({ promise: true, rateLimit: '10/s', serverRateLimit: '15/s', binary: [Bin.Obj] })
 	localDebug(request: DebugRequest): Promise<DebugResult> {
 		if (!this.debug) this.debug = new LocalDebug(this.client, this.world);
 		return this.debug.run(request);
 	}
-	@Method({ promise: true, rateLimit: '3/s', serverRateLimit: '5/s', binary: [Bin.Obj] })
 	mapSlot(request: MapSlotRequest): Promise<MapSlotResult> {
 		return manageMapSlot(this.world, this.client, request);
 	}
-	@Method({ rateLimit: '10/s', serverRateLimit: '12/s', binary: [Bin.Obj] })
 	buildWall(stroke: WallStroke) {
 		const { map } = this;
 		const area = map.editableArea;
@@ -1003,11 +966,9 @@ export class ServerActions implements IServerActions, SocketServer {
 		apply(true);
 		this.recordBuild(apply);
 	}
-	@Method({ rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Obj] })
 	paintArea(area: Rect & { type: TileType; }) {
 		if (area) this.paintFloor(area.x, area.y, area.w, area.h, area.type);
 	}
-	@Method({ rateLimit: '12/s', serverRateLimit: '16/s', binary: [Bin.U8] })
 	equipBuildTool(action: Action) {
 		switch (action) {
 			case Action.SwitchToBroom:
@@ -1018,7 +979,6 @@ export class ServerActions implements IServerActions, SocketServer {
 				this.action(action);
 		}
 	}
-	@Method({ rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
 	manageParty(request: PartyRequest) {
 		this.partyService.manage(this.client, request);
 	}
@@ -1065,10 +1025,4 @@ function validateString(value: string, fieldName: string, allowNull = false) {
 	if (typeof value !== 'string' && !(allowNull && value === null)) {
 		throw new Error(`Not a string (${fieldName})`);
 	}
-}
-
-if (DEVELOPMENT) {
-	/* istanbul ignore next */
-	getMethods(ServerActions)
-		.forEach(m => m.options.binary || console.error(`Missing binary encoding for ServerActions.${m.name}()`));
 }
