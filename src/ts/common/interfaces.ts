@@ -242,7 +242,7 @@ export const enum MessageType {
 	Supporter2 = 10,
 	Supporter3 = 11,
 	Supporter4 = 12,
-	Dismiss = 13,
+	Dismiss = 13, // Dismiss uses the "." payload on the same wire value as Whisper.
 	Whisper = 13,
 	WhisperTo = 14,
 	WhisperAnnouncement = 15,
@@ -307,7 +307,6 @@ export function isNonIgnorableMessage(type: MessageType) {
 	return isModOrAdminMessage(type) ||
 		isPartyMessage(type) ||
 		type === MessageType.System ||
-		type === MessageType.Dismiss ||
 		type === MessageType.Announcement;
 }
 

@@ -748,6 +748,15 @@ export class ChatBox implements AfterViewInit, OnDestroy {
 		this.updateTypingIndicator();
 		this.updateChatTypeTooltip();
 	}
+	chooseWhisperTarget(target: FakeEntity | undefined) {
+		const previous = this.game.whisperTo;
+		if (this.message && (this.currentChatMode !== ChatType.Whisper || !target || !previous || previous.id !== target.id)) {
+			return;
+		}
+		this.game.whisperTo = target;
+		this.setCurrentChatMode(target ? ChatType.Whisper : ChatType.Say);
+		this.updateTypingIndicator();
+	}
 	setChatType(type: 'say' | 'party' | 'whisper') {
 		if (type === 'say') {
 			this.setCurrentChatMode(ChatType.Say);

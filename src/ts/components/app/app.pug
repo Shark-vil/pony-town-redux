@@ -32,7 +32,9 @@ ng-template(#gameCharacterModal)
 	build-box#build-box(*ngIf="playing && canBuild && !account?.settings?.disableUI")
 	minimap-box#minimap(*ngIf="playing && minimap && !account?.settings?.disableUI" [map]="minimap")
 	notification-list#notifications([notifications]="notifications" [notificationsLength]="notifications.length")
-	chat-log#chat-log(*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
+	chat-log#chat-log(
+		*ngIf="playing && !editingActions" (toggleType)="chatBox.setChatType($event)"
+		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)" (nameClick)="chatLogNameClick(chatBox, $event)")
 	action-bar#action-bar(*ngIf="showActionBar" [blurred]="chatBox.isOpen" [editable]="editingActions")
 	friends-box#friends-box((sendMessage)="messageToFriend(chatBox, $event)" (openProfile)="openProfile($event)")
 	chat-box#chat-box(#chatBox [disabled]="editingActions")

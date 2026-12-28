@@ -233,6 +233,31 @@ describe('worldMap', () => {
 			]);
 		});
 
+		it('distinguishes an incoming whisper from dismiss on the same wire value', () => {
+			e.type = pony.type;
+			e.name = 'Birch';
+			handleSays(game, 1, 'hello', MessageType.Whisper);
+			handleSays(game, 1, '.', MessageType.Dismiss);
+
+			expect(game.messageQueue).eql([
+				{ id: 1, name: 'Birch', crc: undefined, message: 'hello', type: MessageType.Whisper },
+			]);
+			expect(game.lastWhisperFrom).include({ entityId: 1 });
+			expect(e.says!.timer).equal(chatAnimationDuration);
+		});
+
+		it('keeps the non-friend whisper filter while accepting a friend', () => {
+			e.type = pony.type;
+			e.name = 'Birch';
+			game.settings.account.ignoreNonFriendWhispers = true;
+			handleSays(game, 1, 'hello', MessageType.Whisper);
+			expect(game.messageQueue).empty;
+
+			game.model.friends!.push({ entityId: 1 } as any);
+			handleSays(game, 1, 'hello', MessageType.Whisper);
+			expect(game.messageQueue).length(1);
+		});
+
 		it('emits chat message for party message even if entity is not visible', () => {
 			e.name = 'foo';
 			e.type = pony.type;

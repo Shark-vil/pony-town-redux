@@ -618,7 +618,7 @@ function shouldShowChatMessage(game: PonyTownGame, entity: Entity | FakeEntity, 
 	if (isPublicMessage(type) && !entity.fake && !isChatVisible(game.camera, entity))
 		return false;
 
-	if (isNonIgnorableMessage(type))
+	if (isNonIgnorableMessage(type) || (type === MessageType.Dismiss && message === '.'))
 		return true;
 
 	if (game.settings.account.filterCyrillic && containsCyrillic(message))
@@ -673,7 +673,7 @@ export function handleSay(game: PonyTownGame, entity: Entity | FakeEntity, messa
 			const total = typingIndicatorDuration;
 			addChatBubble(game.map, bubbleEntity, { message, type, total, timer: total, created: Date.now() });
 		}
-	} else if (type === MessageType.Dismiss || message === '.') {
+	} else if (message === '.') {
 		if (!entity.fake && entity.says) {
 			dismissSays(entity.says);
 		}

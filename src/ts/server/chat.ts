@@ -96,6 +96,7 @@ export const createSay =
 	) =>
 		(client: IClient, text: string, chatType: ChatType, target: IClient | undefined, settings: GameServerSettings) => {
 			text = cleanMessage(text);
+			if (chatType === ChatType.Dismiss && text !== '.') return;
 
 			const { command, args, type } = parseCommand(text, chatType);
 			const whisper = type === ChatType.Whisper;

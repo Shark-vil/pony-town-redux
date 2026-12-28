@@ -6,6 +6,7 @@ import { clamp, escapeRegExp } from 'lodash';
 import { PonyTownGame } from '../../../client/game';
 import { MessageType, isPartyMessage, ChatMessage, Pony, FakeEntity, isWhisper, isWhisperTo } from '../../../common/interfaces';
 import { SettingsService } from '../../services/settingsService';
+import { Friend } from '../../services/model';
 import { AgDragEvent } from '../directives/agDrag';
 import { element, textNode, removeAllNodes, replaceNodes } from '../../../client/htmlUtils';
 import { DEFAULT_CHATLOG_OPACITY, PONY_TYPE, SECOND } from '../../../common/constants';
@@ -64,9 +65,17 @@ export interface ChatLogMessage {
 type Tab = 'local' | 'personal' | 'party' | 'whisper';
 type ClickHandler = (entry: ChatLogMessage) => void;
 
+interface WhisperConversation {
+	id: number;
+	accountId?: string;
+	name: string;
+	unread: number;
+}
+
 const GENERAL_CHAT_LIMIT = 100;
 const PARTY_CHAT_LIMIT = 100;
 const WHISPER_CHAT_LIMIT = 100;
+const WHISPER_CONVERSATION_LIMIT = 12;
 const FORGET_INDEX_AFTER = 1000;
 const SCROLL_END_THRESHOLD = 60;
 
@@ -377,6 +386,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@ViewChild('count', { static: true }) countElement!: ElementRef;
 	@ViewChild('content', { static: true }) contentElement!: ElementRef;
 	@Output() toggleType = new EventEmitter<string>();
+	@Output() whisperTargetChange = new EventEmitter<FakeEntity | undefined>();
 	@Output() nameClick = new EventEmitter<ChatLogMessage>();
 	innerWidth = 0;
 	// TODO: move to game ?
@@ -384,6 +394,8 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	party: ChatLogMessage[] = [];
 	personal: ChatLogMessage[] = [];
 	whisper: ChatLogMessage[] = [];
+	conversations: WhisperConversation[] = [];
+	activeConversation?: WhisperConversation;
 	filterColor = this.inactiveBg;
 	unread = 0;
 	private subscriptions: Subscription[] = [];
@@ -419,14 +431,22 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			game.onPonyAddOrUpdate.subscribe(pony => {
 				addOrUpdatePony(pony, this.local);
 				addOrUpdatePony(pony, this.party);
-				addOrUpdatePony(pony, this.whisper);
+				const conversation = this.conversations.find(c => c.id === pony.id);
+				if (conversation && pony.name && conversation.name !== pony.name) {
+					this.zone.run(() => conversation.name = pony.name!);
+				}
 			}),
 			game.onJoined.subscribe(() => {
+				this.zone.run(() => {
+					this.whisper = [];
+					this.conversations = [];
+					this.activeConversation = undefined;
+					this.updateWhisperUnread();
+				});
 				if (!DEVELOPMENT) {
 					// TODO: move to game ?
 					this.local = [];
 					this.party = [];
-					this.whisper = [];
 					this.messageCounter = 0;
 					this.indexes = new Map();
 					this.clearList();
@@ -435,7 +455,9 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			game.onEntityIdUpdate.subscribe(update => {
 				updateEntityId(this.local, update.old, update.new);
 				updateEntityId(this.party, update.old, update.new);
-				updateEntityId(this.whisper, update.old, update.new);
+			}),
+			game.model.friends$.subscribe(friends => {
+				if (this.conversations.length) this.zone.run(() => this.updateWhisperFriends(friends));
 			}),
 			this.game.onSearch.subscribe(() => {
 				this.focus();
@@ -449,7 +471,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		this.updateChatlog();
 
 		if (this.open) {
-			this.setUnread(0);
+			this.markConversationRead();
 			this.regenerateList();
 			this.scrollToEnd();
 		} else {
@@ -534,7 +556,9 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 	}
 	get messages() {
-		return this[this.activeTab];
+		const tab = this.activeTab;
+		const active = this.activeConversation;
+		return tab === 'whisper' ? (active ? this.whisper.filter(e => e.entityId === active.id) : []) : this[tab];
 	}
 	get settings() {
 		return this.settingsService.browser;
@@ -755,12 +779,19 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				setNameColors(partyEntry.dom, colors);
 			}
 
-			if (whisper) {
-				const whisperEntry = { ...entry };
-				whisperEntry.dom = undefined;
-				whisperEntry.label = undefined;
-				this.addEntryToList(this.whisper, WHISPER_CHAT_LIMIT, open && tab === 'whisper', whisperEntry);
-				setNameColors(whisperEntry.dom, colors);
+			if (whisper && message.id && message.id !== this.game.playerId) {
+				const incoming = isWhisper(message.type);
+				this.zone.run(() => {
+					const conversation = this.findOrOpenConversation(message.id, message.name);
+					const visible = open && tab === 'whisper' && this.activeConversation === conversation;
+					const whisperEntry: ChatLogMessage = { ...entry, dom: undefined, label: undefined };
+					this.addEntryToList(this.whisper, WHISPER_CHAT_LIMIT, visible, whisperEntry);
+					setNameColors(whisperEntry.dom, colors);
+					if (incoming && !visible) {
+						conversation.unread++;
+						this.updateWhisperUnread();
+					}
+				});
 			}
 
 			if (message.id) {
@@ -774,18 +805,10 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				}
 			}
 
-			if (message.type === MessageType.Whisper && !this.open) {
-				this.setUnread(this.unread + 1);
-			}
-
 			if (scrolledToEnd) {
 				this.scrollToEnd();
 			}
 
-			if (tab !== 'whisper' && isWhisper(message.type)) {
-				this.whisperTab.nativeElement.classList.add('unread');
-				this.whisperTab.nativeElement.style.backgroundColor = `rgba(225, 161, 223, ${this.opacity / 100})`;
-			}
 			if (tab !== 'party' && party) {
 				this.partyTab.nativeElement.classList.add('unread');
 				this.partyTab.nativeElement.style.backgroundColor = `rgba(184, 227, 255, ${this.opacity / 100})`;
@@ -800,10 +823,8 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		while (list.length >= limit) {
 			const removed = list.shift();
 
-			if (isOpen && removed && removed.dom) {
-				if (removed.dom.root.parentElement) {
-					removed.dom.root.parentElement.removeChild(removed.dom.root);
-				}
+			if (removed && removed.dom && removed.dom.root.parentElement === this.linesElement) {
+				this.linesElement.removeChild(removed.dom.root);
 
 				removedDom = removed.dom;
 				removed.dom = undefined;
@@ -827,6 +848,12 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		if (this.activeTab !== tab) {
 			this.settings.chatlogTab = tab;
 			this.settingsService.saveBrowserSettings();
+			if (tab === 'whisper' && this.activeConversation) {
+				this.selectConversation(this.activeConversation);
+				this.updateTabs();
+				return;
+			}
+			this.markConversationRead();
 			this.regenerateList();
 			this.scrollToEnd();
 			this.updateTabs();
@@ -838,6 +865,114 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		this.setActiveTab(this.partyTab.nativeElement, this.activeTab === 'party');
 		this.setActiveTab(this.personalTab.nativeElement, this.activeTab === 'personal');
 		this.setActiveTab(this.whisperTab.nativeElement, this.activeTab === 'whisper');
+		this.updateWhisperUnread();
+	}
+
+	conversationLabel(conversation: WhisperConversation) {
+		const sameName = this.conversations.filter(c => c.name === conversation.name);
+		return sameName.length > 1 ? `${conversation.name} #${sameName.indexOf(conversation) + 1}` : conversation.name;
+	}
+
+	selectConversation(conversation: WhisperConversation) {
+		this.activeConversation = conversation;
+		this.whisperTargetChange.emit(this.whisperTarget(conversation));
+		this.markConversationRead();
+		this.regenerateList();
+		this.scrollToEnd();
+		this.filterChat();
+	}
+
+	closeConversation(conversation: WhisperConversation) {
+		this.removeConversation(conversation);
+		if (this.activeConversation === conversation) {
+			const next = this.conversations[0];
+			if (next) {
+				this.selectConversation(next);
+			} else {
+				this.activeConversation = undefined;
+				if (this.game.whisperTo && this.game.whisperTo.id === conversation.id) {
+					this.whisperTargetChange.emit(undefined);
+				}
+				this.clearList();
+			}
+		}
+		const active = this.activeConversation;
+		const target = active && (this.element.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+			`.whisper-conversation-tab[data-peer="${active.id}"]`);
+		(target || this.whisperTab.nativeElement).focus();
+	}
+
+	private findOrOpenConversation(id: number, name: string) {
+		let conversation = this.conversations.find(c => c.id === id);
+		if (!conversation) {
+			if (this.conversations.length === WHISPER_CONVERSATION_LIMIT) {
+				this.removeConversation(this.conversations.find(c => c !== this.activeConversation)!);
+			}
+			const friend = this.game.model.friends && this.game.model.friends.find(f => f.entityId === id);
+			conversation = { id, name, unread: 0, accountId: friend && friend.accountId };
+			this.conversations.push(conversation);
+			if (!this.activeConversation) this.activeConversation = conversation;
+		}
+		conversation.name = name;
+		return conversation;
+	}
+
+	private removeConversation(conversation: WhisperConversation) {
+		this.conversations = this.conversations.filter(c => c !== conversation);
+		this.whisper = this.whisper.filter(e => e.entityId !== conversation.id);
+		this.updateWhisperUnread();
+	}
+
+	private updateWhisperFriends(friends: Friend[]) {
+		for (const conversation of this.conversations) {
+			const friend = friends.find(f => conversation.accountId ? f.accountId === conversation.accountId : f.entityId === conversation.id);
+			if (!friend) continue;
+			conversation.accountId = friend.accountId;
+			if (friend.actualName) conversation.name = friend.actualName;
+			if (friend.entityId && friend.entityId !== conversation.id) {
+				this.updateWhisperEntityId(conversation.id, friend.entityId);
+			}
+		}
+	}
+
+	private updateWhisperEntityId(oldId: number, newId: number) {
+		const conversation = this.conversations.find(c => c.id === oldId);
+		if (!conversation || oldId === newId || !newId) return;
+		const duplicate = this.conversations.find(c => c.id === newId);
+		if (duplicate) {
+			conversation.unread += duplicate.unread;
+			this.conversations = this.conversations.filter(c => c !== duplicate);
+			if (this.activeConversation === duplicate) this.activeConversation = conversation;
+		}
+		updateEntityId(this.whisper, oldId, newId);
+		conversation.id = newId;
+		if (this.game.whisperTo && this.game.whisperTo.id === oldId) this.game.whisperTo = this.whisperTarget(conversation);
+		if (this.open && this.activeTab === 'whisper' && this.activeConversation === conversation) {
+			this.markConversationRead();
+			this.regenerateList();
+			this.filterChat();
+		}
+		this.updateWhisperUnread();
+	}
+
+	private whisperTarget(conversation: WhisperConversation): FakeEntity {
+		return { fake: true, id: conversation.id, type: PONY_TYPE, name: conversation.name };
+	}
+
+	private markConversationRead() {
+		if (this.open && this.activeTab === 'whisper' && this.activeConversation) {
+			this.activeConversation.unread = 0;
+			this.updateWhisperUnread();
+		}
+	}
+
+	private updateWhisperUnread() {
+		const count = this.conversations.reduce((sum, c) => sum + c.unread, 0);
+		this.setUnread(count);
+		const tab = this.whisperTab.nativeElement as HTMLElement;
+		tab.classList.toggle('unread', count > 0);
+		tab.style.backgroundColor = count ? `rgba(225, 161, 223, ${this.opacity / 100})` :
+			this.activeTab === 'whisper' ? this.bg : this.inactiveBg;
 	}
 	private setActiveTab(tab: HTMLElement, active: boolean) {
 		if (active) {
