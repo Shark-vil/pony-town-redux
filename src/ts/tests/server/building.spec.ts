@@ -402,7 +402,7 @@ describe('Player building', () => {
 		client.isConnected = true;
 		const personal = client.map = findOrCreateMapForClient(world, 'island', client);
 		world.setTile(personal, 34, 22, TileType.Wood);
-		stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; });
+		stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; return true; });
 		client.party = { id: 'pending', leader: client } as any;
 		partyChanged(client);
 		expect(client.map.instance).equal('pending');
@@ -418,7 +418,7 @@ describe('Player building', () => {
 		client.party = leader.party = { id: 'party-one', leader } as any;
 		const shared = client.map = findOrCreateMapForClient(world, 'island', client);
 		const sharedHouse = findOrCreateMapForClient(world, 'house', leader);
-		const travel = stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; });
+		const travel = stub(world, 'switchToMap').callsFake((actor, map) => { actor.map = map; return true; });
 		const toggle = (value: any) => serverActions.actionParam(Action.UseOwnMap, value);
 		const winter = () => serverActions.actionParam(Action.MapEnvironment, { key: 'season', value: Season.Winter });
 		toggle('true');

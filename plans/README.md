@@ -163,6 +163,8 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Confirmed defects
 
+- [x] **P2** [F10 · Move players between maps with teleport commands](tasks/F10-cross-map-teleport.md) · [Reproduction](audits/A15-island-teleport.md)
+
 - [x] **P2** [F09 · Drop out-of-range region updates after a same-map teleport](tasks/F09-region-unsubscribe.md) · [Reproduction](audits/client-server-refactor-report.md#movement-after-a-same-map-teleport)
 
 - [x] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)

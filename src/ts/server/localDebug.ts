@@ -112,7 +112,7 @@ export class LocalDebug {
 			return error('blocked', 'Choose a walkable position inside the map.');
 		const previous = { id: c.map.id, instance: c.map.instance, x: c.pony.x, y: c.pony.y };
 		if (map === c.map) teleportTo(c, x, y);
-		else this.world.switchToMap(c, map, x, y, true);
+		else this.world.switchToMap(c, map, x, y, { localDebug: true });
 		const ready = await new Promise<boolean>(resolve => {
 			const timer = setTimeout(() => this.cancel(), 8000);
 			this.complete = ok => {

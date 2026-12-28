@@ -6,7 +6,7 @@ import {
 import { hasRole } from '../common/accountUtils';
 import { butterfly, bat, firefly, cloud, getEntityType, getEntityTypeName } from '../common/entities';
 import { emojis } from '../common/emoji';
-import { IClient, ServerMap } from './serverInterfaces';
+import { IClient, MapUsage, ServerMap } from './serverInterfaces';
 import { World } from './world';
 import { NotificationService } from './services/notification';
 import { UserError } from './userError';
@@ -653,7 +653,7 @@ export function createCommands(world: World): Command[] {
 			setPlayerSpeed(client, value);
 			saySystem(client, `Speed set to ${value}x`);
 		}, false, 'Mod'),
-		command(['tp'], '/tp <location|x y|to <player>|here <player>|? - teleport around', 'mod', (_context, client, message) => {
+		command(['tp'], '/tp <location|x y|to <account>|here <account>|?> - teleport around', 'mod', ({ world }, client, message) => {
 		const input = message.trim();
 		if (!input || input === '?') {
 			const lines = [
@@ -662,8 +662,8 @@ export function createCommands(world: World): Command[] {
 				'Usage:',
 				'  /tp <location>                 - go to a named spawn (see /locations)',
 				'  /tp <x> <y>                    - teleport to coords (decimals ok)',
-				'  /tp to <player>                - teleport to another player',
-				'  /tp here <player>              - bring a player to you',
+				'  /tp to <account>               - teleport to another player on a map you can enter',
+				'  /tp here <account>             - bring a player to you, including to your own island or house',
 				'  /tp ?                          - show this help message',
 				'',
 				'Examples:',
@@ -678,30 +678,38 @@ export function createCommands(world: World): Command[] {
 			return;
 		}
 
-		// handle to/here subcommands
-		const parts = input.split(/\s+/);
-		if (parts[0].toLowerCase() === 'to' && parts[1]) {
-			const targetName = parts.slice(1).join(' ');
-			const others = _context.world.clients.filter(c => c.accountName.toLowerCase() === targetName.toLowerCase());
-			if (others.length === 0) {
-				saySystem(client, 'player not found, try /players to see online names');
-				return;
+		const [direction, ...name] = input.toLowerCase().split(/\s+/);
+		if (direction === 'to' || direction === 'here') {
+			const account = name.join(' ');
+			const target = world.clients.find(c => c !== client && !c.offline && c.accountName.toLowerCase() === account);
+			if (!target) return saySystem(client, 'Online player not found. Use /players to see account names.');
+
+			const here = direction === 'here';
+			const mover = here ? target : client;
+			const destination = here ? client : target;
+			const map = destination.map;
+			const canEnter = () => mover.map === map || map.usage !== MapUsage.Party || ownsMapInstance(map, mover) ||
+				(here && ownsMapInstance(map, client) && !isMapGuest(client));
+			const allowed = () => mover.isConnected && !mover.offline && !mover.loading &&
+				destination.isConnected && !destination.offline && !destination.loading && !destination.isSwitchingMap &&
+				hasRoleNull(client, 'mod') && canEnter();
+			const complete = (arrived: boolean) => {
+				if (client.isConnected && !client.offline) {
+					saySystem(client, arrived ?
+						(here ? `${target.accountName} has been teleported to you` : `Teleported to ${target.accountName}`) :
+						'Teleport cancelled. The player or destination changed.');
+				}
+			};
+
+			if (!canEnter()) return saySystem(client, 'You cannot teleport into that private map.');
+			if (mover.isSwitchingMap || !allowed()) return complete(false);
+			const { x, y } = destination.pony;
+			if (mover.map === map) {
+				teleportTo(mover, x, y);
+				complete(true);
+			} else if (!world.switchToMap(mover, map, x, y, { playerTeleport: { destination, allowed, complete } })) {
+				complete(false);
 			}
-			const target = others[0];
-			teleportTo(client, target.pony.x, target.pony.y);
-			saySystem(client, `Teleported to ${target.accountName}`);
-			return;
-		}
-		if (parts[0].toLowerCase() === 'here' && parts[1]) {
-			const targetName = parts.slice(1).join(' ');
-			const others = _context.world.clients.filter(c => c.accountName.toLowerCase() === targetName.toLowerCase());
-			if (others.length === 0) {
-				saySystem(client, 'player not found, try /players to see online names');
-				return;
-			}
-			const target = others[0];
-			teleportTo(target, client.pony.x, client.pony.y);
-			saySystem(client, `${target.accountName} has been teleported to you`);
 			return;
 		}
 

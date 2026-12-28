@@ -10,15 +10,16 @@ import { isStaticCollision } from '../../common/collision';
 import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
-import { IClient, ServerMap } from '../../server/serverInterfaces';
-import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, TileType } from '../../common/interfaces';
+import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
+import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
 import { PONY_TYPE } from '../../common/constants';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../server/adminInterfaces';
-import { createServerMap } from '../../server/serverMap';
+import { createServerMap, ownsMapInstance } from '../../server/serverMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';
+import { CommandContext, createCommands, createRunCommand } from '../../server/commands';
 
 describe('World', () => {
 	const partyService = stubClass(PartyService);
@@ -180,6 +181,78 @@ describe('World', () => {
 			}
 			world.update(16, 2000);
 		}
+
+		function preparePlayerTeleport() {
+			const peer = mockClient({ accountName: 'Birch Grove', isConnected: true });
+			client.accountName = 'Host';
+			client.isConnected = true;
+			client.isMod = true;
+			spawn(client, peer);
+			const island = createServerMap('island', MapType.Island, 2, 2, TileType.Grass, MapUsage.Party);
+			island.instance = client.accountId;
+			island.flags = MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls;
+			world.maps.push(island);
+			world.actualSwitchToMap(client, island, 5, 5);
+			client.loading = false;
+			const messages: string[] = [];
+			client.update = (_unsubscribes, _subscribes, _updates, _regions, says) => messages.push(...says.map(s => s[1]));
+			const run = createRunCommand({ world } as CommandContext, createCommands(world));
+			const tp = (args: string) => run(client, 'tp', args, ChatType.Say, undefined, {});
+			return { peer, island, messages, tp };
+		}
+
+		it('summons a player into the host’s island without granting edit access', () => {
+			const { peer, island, messages, tp } = preparePlayerTeleport();
+			const mapState = stub(peer, 'mapState');
+			expect(tp('here Birch Grove')).true;
+			expect(peer.map).equal(map);
+			expect(peer.isSwitchingMap).true;
+			expect(client.saysQueue).empty;
+
+			world.update(16, 2016);
+			expect(peer.map).equal(island);
+			expect(peer.pony).include({ x: client.pony.x, y: client.pony.y });
+			expect(peer.pony.region).equal(client.pony.region);
+			expect(ownsMapInstance(island, peer)).false;
+			expect(mapState.firstCall.args[0].flags).equal(MapFlags.None);
+			expect(messages).include('Birch Grove has been teleported to you');
+		});
+
+		it('cancels a queued summon when the host loses command access', () => {
+			const { peer, messages, tp } = preparePlayerTeleport();
+			expect(tp('here Birch Grove')).true;
+			client.playerView = true;
+			world.update(16, 2016);
+
+			expect(peer.map).equal(map);
+			expect(peer.isSwitchingMap).false;
+			expect(peer.pony).include({ x: 53, y: 25 });
+			expect(messages).eql(['Teleport cancelled. The player or destination changed.']);
+		});
+
+		it('moves the caller to a player on another public map', () => {
+			const { peer, messages, tp } = preparePlayerTeleport();
+			expect(tp('to Birch Grove')).true;
+			world.update(16, 2016);
+
+			expect(client.map).equal(map);
+			expect(client.pony).include({ x: peer.pony.x, y: peer.pony.y });
+			expect(messages).include('Teleported to Birch Grove');
+		});
+
+		it('does not let /tp to admit the caller into another player’s private island', () => {
+			const { peer, island, tp } = preparePlayerTeleport();
+			const foreign = createServerMap('island', MapType.Island, 2, 2, TileType.Grass, MapUsage.Party);
+			foreign.instance = peer.accountId;
+			world.maps.push(foreign);
+			world.actualSwitchToMap(peer, foreign, 6, 6);
+			peer.loading = false;
+
+			expect(tp('to Birch Grove')).true;
+			expect(client.map).equal(island);
+			expect(world.mapSwitchQueue).empty;
+			expect(client.saysQueue.map(s => s[1])).eql(['You cannot teleport into that private map.']);
+		});
 
 		it('sends the region switch before dropping a distant subscription with a stationary camera', () => {
 			const peer = mockClient();

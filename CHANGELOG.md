@@ -24,6 +24,7 @@
 - Daylight changes gradually in both modes. Island water looks frozen in winter and thaws again without changing where you can swim.
 
 ### Fixes
+- Moderator teleports between players now switch maps when needed. A moderator can summon a visitor to an island or house they manage.
 - If your page is out of date, choose Reload to update. If the connection drops while you join, you can try Play again.
 - Cancelling a join or waiting until it times out now closes the connection even when the server has not replied.
 - Z and Y undo and redo building edits again after you close Friends, Settings, Notifications or the status menu.

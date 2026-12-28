@@ -1,7 +1,7 @@
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact } from 'lodash';
 import {
-	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState
+	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState, MapFlags
 } from '../common/interfaces';
 import { counterNow, timingStart, timingEnd, timingUpdate } from './timing';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
@@ -47,8 +47,16 @@ import { createHouseMap } from './maps/houseMap';
 import { updateMainMapSeason } from './maps/mainMap';
 import { updateWorldPerfStats } from './worldPerfStats';
 
-interface MapSwitch {
+interface MapSwitchOptions {
 	localDebug?: boolean;
+	playerTeleport?: {
+		destination: IClient;
+		allowed: () => boolean;
+		complete: (arrived: boolean) => void;
+	};
+}
+
+interface MapSwitch extends MapSwitchOptions {
 	map: ServerMap;
 	x: number;
 	y: number;
@@ -301,20 +309,23 @@ export class World {
 		const info = getMapInfo(map);
 		if (client.useOwnMap) info.useOwnMap = true;
 		client.mapState(info, map.state);
+		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
+			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
+		}
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
-	switchToMap(client: IClient, map: ServerMap, x: number, y: number, localDebug = false) {
+	switchToMap(client: IClient, map: ServerMap, x: number, y: number, options?: MapSwitchOptions) {
 		if (client.map === map) {
 			DEVELOPMENT && logger.error(`Switching to the same map`);
-			return;
+			return false;
 		}
 
 		if (this.mapSwitchQueue.some(x => x.client === client)) {
 			DEVELOPMENT && logger.error(`Already in map switch queue`);
-			return;
+			return false;
 		}
 
-		this.mapSwitchQueue.push({ client, map, x, y, localDebug });
+		this.mapSwitchQueue.push({ client, map, x, y, ...options });
 
 		client.isSwitchingMap = true;
 		client.pony.vx = 0;
@@ -323,6 +334,7 @@ export class World {
 		client.mapSwitching();
 	}
 	actualSwitchToMap(client: IClient, map: ServerMap, x: number, y: number) {
+		return true;
 		unsubscribeFromAllRegions(client, false);
 
 		if (client.pony.region) {
@@ -459,7 +471,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingStart('actualSwitchToMap');
 		for (let i = 0; i < MAP_SWITCHES_PER_UPDATE && this.mapSwitchQueue.length; i++) {
-			const { client, map, x, y, localDebug } = this.mapSwitchQueue.shift()!;
+			const { client, map, x, y, localDebug, playerTeleport } = this.mapSwitchQueue.shift()!;
 			if (localDebug && (!client.isConnected || !this.featureFlags.localDebug || client.playerView ||
 				!hasRole(client.account, 'owner') || (map.instance && !ownsMapInstance(map, client)))) {
 				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
@@ -467,6 +479,15 @@ timingStart('updateCamera + updateSubscriptions');
 			}
 			// Membership can change while travel to a private map is queued.
 			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
+			if (playerTeleport) {
+				const { destination, allowed, complete } = playerTeleport;
+				const arrived = destination.map === map && allowed();
+				// Resume the source map if a queued teleport is cancelled after mapSwitching.
+				const anchor = arrived ? destination : client;
+				this.actualSwitchToMap(client, arrived ? map : client.map, anchor.pony.x, anchor.pony.y);
+				complete(arrived);
+				continue;
+			}
 				findOrCreateMapForClient(this, map.id, client) : map;
 			this.actualSwitchToMap(client, target, x, y);
 		}
@@ -874,7 +895,8 @@ timingStart('updateCamera + updateSubscriptions');
 		const index = this.mapSwitchQueue.findIndex(x => x.client === client);
 
 		if (index !== -1) {
-			this.mapSwitchQueue.splice(index, 1);
+			const [removed] = this.mapSwitchQueue.splice(index, 1);
+			if (removed.playerTeleport) removed.playerTeleport.complete(false);
 		}
 	}
 	notifyHidden(by: string, who: string) {
