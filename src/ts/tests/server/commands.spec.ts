@@ -346,16 +346,16 @@ describe('commands', () => {
 				client.account.state = {} as any;
 				client.pony.options = { hold: entities.gift2.type } as any;
 				playerUtils.openGift(client);
-			expect(client.saysQueue.some(s => s[1].includes('Вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
-			expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => s[1].includes('Вы собрали свою первую игрушку') && s[2] === MessageType.Announcement)).true;
+				expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]) && s[2] === MessageType.Announcement)).true;
 			});
 
-		it('command /open opens gift', () => {
-			client.account.state = {} as any;
-			client.pony.options = { hold: entities.gift2.type } as any;
-			runCommand(client, 'open', '', ChatType.Say, undefined, {});
-			expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]))).true;
-		});
+			it('command /open opens gift', () => {
+				client.account.state = {} as any;
+				client.pony.options = { hold: entities.gift2.type } as any;
+				runCommand(client, 'open', '', ChatType.Say, undefined, {});
+				expect(client.saysQueue.some(s => /Открыта игрушка #\d+/.test(s[1]))).true;
+			});
 
 			it('sends system message for opened non-first toy', () => {
 				client.account.state = { toys: 1 } as any;
@@ -390,20 +390,20 @@ describe('commands', () => {
 			it('modifies counters and notifies admin', () => {
 				runCommand(client, 'collect', 'gifts 100', ChatType.Say, undefined, {});
 				expect((client.account.state as any).gifts).equal(100);
-				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given 100 gifts') && s[2] === MessageType.System)).true;
 			});
 
 			it('modifies candies and notifies admin', () => {
 				runCommand(client, 'collect', 'candies 50', ChatType.Say, undefined, {});
 				expect((client.account.state as any).candies).equal(50);
-				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given 50 candies') && s[2] === MessageType.System)).true;
 			});
 
 			it('grants toys 1..N when using /collect toy N', () => {
 				client.account.state = {} as any;
 				runCommand(client, 'collect', 'toy 5', ChatType.Say, undefined, {});
 				expect(playerUtils.getCollectedToysCount(client).collected).equal(5);
-				expect(client.saysQueue.some(s => s[1].startsWith('Given ') && s[2] === MessageType.System)).true;
+				expect(client.saysQueue.some(s => s[1].startsWith('Given toys #1-5, total: 5/') && s[2] === MessageType.System)).true;
 			});
 		});
 
@@ -506,7 +506,18 @@ describe('commands', () => {
 		});
 
 		describe('/unstuck', () => {
+			it('ignores the request while switching maps', () => {
+				client.isSwitchingMap = true;
+				const reset = stub(context.world, 'resetToSpawn');
+				const kick = stub(context.world, 'kick');
+				runCommand(client, 'unstuck', '', ChatType.Say, undefined, {});
+				assert.notCalled(reset);
+				assert.notCalled(kick);
+			});
+
 			it('resets client to spawn', () => {
+				client.account.roles = [];
+				client.isMod = false;
 				const resetToSpawn = stub(context.world, 'resetToSpawn');
 
 				runCommand(client, 'unstuck', '', ChatType.Say, undefined, {});
@@ -635,6 +646,14 @@ describe('commands', () => {
 				runCommand(client, 'time', '12:30', ChatType.Say, undefined, {});
 
 				assert.calledWith(setTime, 12.5);
+			});
+
+			it('rejects invalid minutes before starting a freeze timer', () => {
+				const setTime = stub(context.world, 'setTime');
+				runCommand(client, 'time', '12:60 stop', ChatType.Say, undefined, {});
+				assert.notCalled(setTime);
+				expect((context.world as any).timeIntervalId).undefined;
+				expect(client.saysQueue[0][1]).to.include('Invalid time');
 			});
 
 			it('rejects an out-of-range hour without changing time', () => {

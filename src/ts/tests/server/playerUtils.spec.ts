@@ -650,14 +650,14 @@ describe('playerUtils', () => {
 			expect(client.pony.state).equal(EntityState.HeadTurned);
 		});
 
-		it('does not update flags if cannot perform action', () => {
+		it('matches the client head turn during a boop cooldown', () => {
 			const client = mockClient();
 			client.lastBoopOrKissAction = Date.now() + 1000;
-			client.pony.state = 0;
+			client.pony.state = EntityState.PonySitting;
 
 			turnHead(client);
 
-			expect(client.pony.state).equal(0);
+			expect(client.pony.state).equal(EntityState.PonySitting | EntityState.HeadTurned);
 		});
 	});
 
