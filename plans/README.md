@@ -4,9 +4,8 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 ## Next work in order
 
-1. Check [A05](audits/A05-personal-messages.md) with two local clients. [ChatLog.addMessage](../src/ts/components/shared/chat-log/chat-log.ts#L737) has two identical branches that append a friend's message to Personal. If one incoming event produces two lines, fix the shared routing before adding more chat features.
-2. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
-3. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
+1. Start [PERF01 and PERF02](client-server.md#execution-order) on the current game logic. Capture the first repeatable baseline with idle clients, nearby moving clients and reconnects. Record tick duration and late starts, network delivery and memory before moving code.
+2. Start [C02](tasks/C02-whisper-tabs.md) as the next player feature. Verify incoming and outgoing messages in two simultaneous conversations, stable reply targets and separate unread state. Follow with [C01](tasks/C01-unread-title.md), then [C03](tasks/C03-chat-channels.md).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -131,7 +130,7 @@ These investigations are separate from the implementation backlog. Priority indi
 Record the tested commit, environment, minimal steps, expected result and actual result in the audit file. Close it as **reproduced**, **not reproduced** or **not applicable**. If the evidence is inconclusive, keep it open. Create a linked fix task only for a reproduced local defect. Keep tests with outdated expectations separate from gameplay regressions.
 
 - [x] **P1** [A01 · Check character save and reload compatibility](audits/A01-character-saves.md#result-on-b342f26) · Not reproduced for the tested records
-- [ ] **P1** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md)
+- [x] **P1** [A05 · Check duplicate messages in Personal](audits/A05-personal-messages.md#result-on-f68cf3c) · Reproduced
 - [x] **P1** [A02 · Check manual house saves and reloads](audits/A02-house-saves.md) · Not reproduced
 - [ ] **P2** [A03 · Check party routing during map changes](audits/A03-party-routing.md) · [Personal routes already work](tasks/M03-personal-map.md). Recheck leader transfer and reconnect before changing party lifetime.
 - [ ] **P3** [A04 · Check friend search against local data](audits/A04-friend-search.md) · Revisit with a reproducible report or when changing the friends list.
@@ -140,6 +139,8 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
 
 ## Confirmed defects
+
+- [x] **P1** [F03 · Show a friend's message once in Personal](tasks/F03-personal-chat-duplicates.md#local-retest)
 
 - [x] **P1** [F02 · Protect the public test house from player edits](tasks/F02-public-house.md)
 
@@ -153,6 +154,6 @@ Record the tested commit, environment, minimal steps, expected result and actual
 ## Already present in this fork
 
 - [Double-click gaze](../src/ts/client/game.ts#L1062) already changes the iris direction.
-- [Personal chat](../src/ts/components/shared/chat-log/chat-log.ts#L767) already receives messages from friends. See [A05](audits/A05-personal-messages.md) for a separate question about duplicates.
+- [Personal chat](../src/ts/components/shared/chat-log/chat-log.ts#L767) receives messages from friends. [F03](tasks/F03-personal-chat-duplicates.md) covers the duplicate insertion.
 - [Edit Character](../src/ts/components/shared/settings-box/settings-box.pug#L76) and [Select toys](../src/ts/components/shared/settings-box/settings-box.pug#L85) already open from settings. The tasks cover missing shortcuts, search and stash behavior.
 - [Friend search](../src/ts/components/shared/friends-box/friends-box.ts#L205), [pinning](../src/ts/components/shared/friends-box/friends-box.ts#L151) and [notes](../src/ts/components/shared/friends-box/friends-box.ts#L323) already have implementations. Pins and notes use browser storage.

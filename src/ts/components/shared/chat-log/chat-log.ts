@@ -774,17 +774,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 				}
 			}
 
-			if (message.id) {
-				const entity = findEntityById(this.game.map, message.id);
-				if (entity && isFriend(entity)) {
-					const personalEntry = { ...entry };
-					personalEntry.dom = undefined;
-					personalEntry.label = undefined;
-					this.addEntryToList(this.personal, GENERAL_CHAT_LIMIT, open && tab === 'personal', personalEntry);
-					setNameColors(personalEntry.dom, colors);
-				}
-			}
-
 			if (message.type === MessageType.Whisper && !this.open) {
 				this.setUnread(this.unread + 1);
 			}

@@ -15,6 +15,7 @@
 - Daylight changes gradually in both modes. Island water looks frozen in winter and thaws again without changing where you can swim.
 
 ### Fixes
+- A friend's message appears once in Personal chat.
 - Escape closes an open Settings menu first, then cancels unsaved changes, including the lighting preview.
 - Searching for Cushion now includes pillows and blankets. A vertical cushion keeps its original stitching and fabric.
 - Preview furniture from each angle before placing it. Turn writing desks, garden benches, book cabinets and nightstands. Updated side and back views of beds, chairs, sofas and dressers.
