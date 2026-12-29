@@ -71,6 +71,17 @@ describe('Building shortcuts', () => {
 		expect(actions).eql([Action.UndoBuild, Action.RedoBuild]);
 	});
 
+	it('returns shortcuts to the map after clicking it with search or another control focused', () => {
+		for (const tagName of ['INPUT', 'SELECT', 'BUTTON']) {
+			const control = { tagName, getAttribute: () => null, closest: () => null, blur: () => globals.document.activeElement = body };
+			globals.document.activeElement = control;
+			expect(press(control, 'KeyZ')).false;
+			box.dismissPicker({ target: canvas } as PointerEvent);
+			expect(press(globals.document.activeElement, 'KeyZ')).true;
+			expect(press(globals.document.activeElement, 'KeyY')).true;
+		}
+	});
+
 	it('leaves navigation, text input, open menus and dialogs alone', () => {
 		const button = toggle(false);
 		for (const key of ['Tab', 'Space', 'Enter', 'Escape']) expect(press(button, key)).false;

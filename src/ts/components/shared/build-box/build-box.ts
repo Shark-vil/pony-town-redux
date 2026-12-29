@@ -265,6 +265,11 @@ export class BuildBox implements OnDestroy {
 	@HostListener('document:pointerdown', ['$event'])
 	dismissPicker(event: PointerEvent) {
 		if (this.popup && !(event.target as HTMLElement).closest('.picker,.variants,.dense-options')) this.popup = undefined;
+		// Canvas mousedown prevents the browser from clearing focus on the previous HUD control.
+		if (event.target === document.getElementById('canvas') && !this.slotMap && !document.body.classList.contains('modal-open')) {
+			const active = document.activeElement as HTMLElement | null;
+			if (active && active !== document.body && !active.closest('chat-box')) active.blur();
+		}
 	}
 	applyWall(card: Card) {
 		this.choose(card);
