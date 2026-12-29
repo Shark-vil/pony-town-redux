@@ -1,38 +1,23 @@
 # Dev Changelog
 
+## Season 3 — Patch 1 | Experimental
+
+- Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.
+- Added 254 Ogg hoofstep samples through Git LFS and documented their sources in `licenses/LICENSE_HOOFSTEPS.txt`. Added browser preferences for the player sound audience, volume and UI feedback.
+- Added GitLab mirroring, adopted MIT for the project code and included the separate asset notices in Docker images and source releases. The synthesized UI sounds and 16 Linden furniture and decor sprites use CC BY 4.0.
+
+## Season 2 — Patch 2 | Experimental
+
+- Migrated the three browser apps to Angular 22, TypeScript 6 and webpack 5. Updated styles to Bootstrap 5 and Sass 2 with shared PostCSS, and switched browser caching to Workbox 7.
+- Migrated HTTP routes and sessions to Express 5 and persistence to Mongoose 9, MongoDB driver 7 and connect-mongo 6. Replaced the request HTTP client, upgraded OAuth providers and moved Patreon to OAuth 2 v2.
+- Updated asset tooling, development builds and runtime dependencies while preserving socket framing. Adopted Mocha 12, c8 coverage and ESLint, and addressed dependency advisories.
+- Fixed startup in WebKit, chat initialization and sizing, late disconnects after rejoining, and first log writes on Windows. Fixed admin character and notification controls and restored building shortcuts when the canvas regains focus.
+
 ## Season 2 — Patch 1 | Experimental
-
-### Player audio
-
-- Trigger client-side steps on the two diagonal contacts of the existing trot cycle. Select sounds by movement, floor and season. Handle water and flight transitions separately.
-- Route player sounds through Howler's Web Audio context with distance attenuation, stereo panning, eight remote voices and one shared indoor reverb per map. Browser settings control audience, player volume and UI feedback.
-- Added the PPM/2 hoof library through Git LFS. See `licenses/LICENSE_HOOFSTEPS.txt` for sources and attribution.
 
 ### Build, hosting and release
 
-- Keep the MIT code license at the repository root and include the separate asset notices from `licenses/` in the Docker image and source release. The synthesized UI and building sounds use CC BY 4.0.
-- License the 16 AI-generated Linden furniture and decor sprites under CC BY 4.0. See `licenses/LICENSE_LINDEN_SPRITES.txt` for the source files and attribution.
-
 - Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
-- Updated Gulp, Browserslist data, core-js, Express within the 4.x line and Passport. Preserved binary assets through the Gulp upgrade and verified local password sessions across the Passport upgrade.
-- Moved the HTTP server to Express 5 and its built-in body parsers. Updated cookie and session handling and replaced express-brute while preserving progressive request delays.
-- Moved to Mongoose 9, MongoDB driver 7 and connect-mongo 6. Updated the manager and CLI, retained existing session and map formats, and fixed sign-out across devices, account dates and restoring ignores and hides after a split.
-- Replaced request and request-promise with Node HTTP fetch for internal calls. Added deadlines and blocked redirects. Moved Patreon sign-in to OAuth 2 with the v2 identity endpoint, session state and verified email matching.
-- Moved all three browser applications to Angular 22, TypeScript 6 and webpack 5. Updated Pug, RxJS, ngx-bootstrap and Font Awesome, unified development and production template compilation and restricted development assets to the configured origin. Fixed cross-port hot updates and stale character search results after admin deletion.
-- Moved global and component styles to Sass 2, Bootstrap 5 and one PostCSS pipeline. Updated utility classes and controls, kept the existing grid breakpoints and fixed tooltip contrast on dark backgrounds.
-- Moved the service worker to Workbox 7 with a local runtime. Kept admin, tools and server routes outside navigation fallback, enabled range requests for cached music and updated the mobile web app metadata.
-- Updated Mocha, Chai and Sinon. Isolated test reruns in fresh processes and replaced the ES5 coverage build with c8 reports mapped to TypeScript.
-- Enabled strict dependency resolution and removed unused runtime and build packages. Updated shared and server libraries, WebSockets, browser detection and error reporting. Preserved text and binary frame handling and corrected the one-year HSTS duration.
-- Updated Google, Facebook, GitHub, VK, Discord and Twitter sign-in. Added X OAuth 2.0 with PKCE and retained existing provider IDs. Bound account linking to one browser session and provider and set secure session cookies on HTTPS.
-- Updated sprite extraction, image optimization, asset revisioning and command line parsing. Replaced shell interpolation in the FFmpeg task. The development manager waits for matching build identifiers and webpack reloads the page after Gulp finishes all four stylesheets.
-- Replaced TSLint with ESLint for TypeScript. Updated dependencies for Mocha, coverage and service worker builds and kept development-only lint packages out of the Docker image.
-- Ask for desktop notification permission only when an administrator enables the Events bell. Show the active state only while permission is granted.
-- Fixed a WebKit startup failure in the sprite shader when entering the game.
-- Fixed the first daily log write on Windows when starting without a logs directory.
-- Fixed the delayed disconnect from an earlier Play session clearing a new minimap and kicking the player back to the home page.
-- Fixed chat initialization in development and sized the message lines and tab captions from the available chat width. Removed repeated measurements when the chat is hidden.
-- Fixed a premature account list request when opening the admin page before its socket connected.
-- Corrected the admin character removal and ignore controls, the character limit warning and the tag preview in Tools.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
 - Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.
 - Updated generated asset and service-worker versions for local game loading. Grouped player and developer release notes under About and kept developer notes behind the server role check.
