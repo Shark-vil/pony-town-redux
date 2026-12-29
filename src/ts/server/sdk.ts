@@ -1,4 +1,4 @@
-import { box, pine2, sign, tree3 } from '../common/entities';
+import { box, branchPine, pine2, sign, tree3 } from '../common/entities';
 import { entityInRange } from '../common/entityUtils';
 import { isOutsideMap } from '../common/collision';
 import { getRegionGlobal } from '../common/region';
@@ -13,11 +13,11 @@ import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
 
-const objects = { tree: tree3, pine: pine2, box, sign };
+const objects = { tree: tree3, pine: pine2, branchPine, box, sign };
 
 /**
  * Server SDK v1. Place a named object for the lifetime of one Expedition map.
- * @param kind - Existing sprite and collider.
+ * @param kind - Object type with a sprite and collider. Use branchPine for the Expedition pine.
  * @param x - Horizontal coordinate in tiles.
  * @param y - Vertical coordinate in tiles.
  * @param name - Label shown on hover.
@@ -26,7 +26,7 @@ const objects = { tree: tree3, pine: pine2, box, sign };
  * @returns Nothing. The map owns the interaction and any pending return.
  */
 export type Place = (
-	kind: 'tree' | 'pine' | 'box' | 'sign', x: number, y: number, name: string,
+	kind: 'tree' | 'pine' | 'branchPine' | 'box' | 'sign', x: number, y: number, name: string,
 	use: (characterId: string) => { message: string; respawnSeconds?: number }
 ) => void;
 

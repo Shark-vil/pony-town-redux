@@ -55,8 +55,9 @@ export async function manageMapSlot(world: World, client: IClient, request: MapS
 		return { message: 'Wait five seconds between saves and loads.' };
 
 	if (action === 'load') {
-		const data = parseSavedMap(map, slot!.data);
-		if (!data) return { message: 'Invalid saved map. The current layout is unchanged.' };
+		let message = 'Invalid saved map. The current layout is unchanged.';
+		const data = parseSavedMap(map, slot!.data, reason => message = reason);
+		if (!data) return { message };
 		client.lastMapLoadOrSave = Date.now();
 		loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 		return result('Loaded.');

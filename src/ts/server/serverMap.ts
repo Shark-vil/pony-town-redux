@@ -301,8 +301,14 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, lines.join('\n'), 'utf8');
 }
 
+function missingObject(type: string) {
+	// Save data can be malformed. Echo only a bounded catalog key in chat.
+	const key = typeof type === 'string' && /^[-a-zA-Z0-9_:]{1,64}$/.test(type) ? ` "${type}"` : '';
+	return `Missing map object${key}. Restore the matching build and retry.`;
+}
+
 // Validate both encoded layers before replacing any live furniture.
-export function parseSavedMap(map: ServerMap, saved: string): MapData | undefined {
+export function parseSavedMap(map: ServerMap, saved: string, onMissing?: (message: string) => void): MapData | undefined {
 	try {
 		const data: MapData = JSON.parse(saved);
 		const env = data.environment;
@@ -343,6 +349,10 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 		for (const { x, y, type, options, name } of data.entities) {
 			if (name !== undefined && typeof name !== 'string') return;
 			const id = getEntityType(type);
+			if (!id) {
+				if (onMissing) onMissing(missingObject(type));
+				return;
+			}
 			if (options !== undefined) {
 				if (!options || typeof options !== 'object' || Array.isArray(options)) return;
 				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
@@ -351,8 +361,7 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 				if (buildSeason !== undefined && (!item || !item.seasonal ||
 					(buildSeason !== Season.Summer && buildSeason !== Season.Winter && !(item.autumn && buildSeason === Season.Autumn)))) return;
 			}
-			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
-				!id) return;
+			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height) return;
 		}
 		return data;
 	} catch {
@@ -376,6 +385,11 @@ export function refreshIslandScenery(world: World, map: ServerMap) {
 }
 
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
+	// Templates and file loads can bypass parseSavedMap.
+	if (!loadOptions.loadOnlyTiles && loadOptions.loadEntities && data.entities) {
+		const missing = data.entities.find(entity => !getEntityType(entity.type));
+		if (missing) throw new Error(missingObject(missing.type));
+	}
 	map.buildHistory = undefined;
 	if (data.tiles) {
 		deserializeMap(map, data, loadOptions);

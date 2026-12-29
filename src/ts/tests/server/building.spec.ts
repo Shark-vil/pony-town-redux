@@ -594,6 +594,23 @@ describe('Player building', () => {
 		expect(getTile(house(), 6, 6)).equal(TileType.Dirt);
 	});
 
+	it('leaves the live house layout intact when a saved object is missing', async () => {
+		const house = client.map = createHouseMap(world, true);
+		house.instance = client.accountId;
+		const data = saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });
+		data.entities!.push({ type: 'expedition:missing', x: 6, y: 6 });
+		const original = client.account.savedMap = JSON.stringify(data);
+		world.setTile(house, 6, 6, TileType.Stone);
+		const furniture = objects();
+		const load = createCommands(world).find(c => c.names.includes('loadmap'))!;
+		await load.handler({ world } as any, client, '', ChatType.Say, undefined, {});
+		expect(client.saysQueue[0][1]).contain('expedition:missing');
+		expect(client.account.savedMap).equal(original);
+		expect(() => loadMap(world, house, data, { loadEntities: true, loadEntitiesAsEditable: true })).to.throw('expedition:missing');
+		expect(getTile(house, 6, 6)).equal(TileType.Stone);
+		expect(objects()).deep.equal(furniture);
+	});
+
 	it('round trips editable house objects, floor and walls through the original save format', () => {
 		const house = createHouseMap(world, true);
 		const save = () => saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });

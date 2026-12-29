@@ -1,9 +1,9 @@
 import { createHash } from 'crypto';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
-import { mapValues } from 'lodash';
+import { isEqual, isMatch, mapValues } from 'lodash';
 import { Rect } from '../common/interfaces';
-import { ColorExtraSet } from '../graphics/interfaces';
+import { ColorExtraSet, PaletteRenderable } from '../graphics/interfaces';
 import { entityViews } from '../client/entityViews';
 import { extractTerrainData } from '../client/terrainData';
 import {
@@ -40,6 +40,33 @@ const sets = {
 	backLegs: sprites.backLegs[1]!,
 };
 
+export function checkEntityViews(keys: readonly string[]) {
+	// Ponies have a separate renderer. The other exceptions have no visual representation.
+	const logical = /^(null$|pony$|trigger-|collider-|direction-sign-.*-\d+$)/;
+	const missing = new Set(keys.filter(key => !logical.test(key)));
+	for (const key of entityViews.keys()) {
+		if (!missing.delete(key)) throw new Error('Unexpected entity view: ' + key);
+	}
+	if (missing.size) throw new Error('Missing entity view: ' + [...missing].join(', '));
+}
+
+export function checkPine({ color, shadow, palettes }: PaletteRenderable, bounds: { [name: string]: Rect | undefined }) {
+	const atlas = sprites.paletteSpriteSheet.sprites;
+	if (!color || !atlas.includes(color) || !isMatch(color, { ox: 0, oy: 0, w: 21, h: 36 }) ||
+		!shadow || !atlas.includes(shadow) || !isMatch(shadow, { ox: 4, oy: 33, w: 13, h: 5 })) {
+		throw new Error('pine_2 must keep its original color and shadow layers and offsets');
+	}
+	// The renderer clamps unavailable palette indices. A missing winter slot would silently reuse autumn.
+	if (!palettes || !palettes[0]?.length || palettes[1]?.length !== palettes[0].length || palettes[2]?.length !== palettes[0].length) {
+		throw new Error('pine_2 requires matching summer, autumn and winter palettes');
+	}
+	for (const key of ['pine2', 'expedition:branch_pine']) {
+		if (entityViews.has(key) && !isEqual(bounds[key], { x: -10, y: -35, w: 21, h: 38 })) {
+			throw new Error(key + ' must keep the pine_2 origin and bounds');
+		}
+	}
+}
+
 export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 	const sheet = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
 	const terrain = extractTerrainData(sheet);
@@ -50,6 +77,7 @@ export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 			if (part.bounds) bounds[name] = part.bounds;
 		}
 	});
+	checkPine(sprites.pine_2, bounds);
 	const counts = mapValues(sets, (types: ColorExtraSet[]) => types.map(patterns => patterns && patterns.map(getColorCount)));
 
 	writeFileSync(join(directory, 'terrain.bin'), terrain);
@@ -62,4 +90,6 @@ export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 		'export const characterColors = ' + JSON.stringify(counts) + ';',
 		'',
 	].join('\n'));
+	// The shared catalog imports gameplay.ts, which does not exist before a clean generation.
+	checkEntityViews(require('../common/entities').getEntityKeys());
 }

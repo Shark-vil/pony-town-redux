@@ -6,6 +6,10 @@ const spriteStamp = 'src/ts/generated/asset-pack.txt';
 const buildReport = 'build/asset-pack.json';
 const treeKey = 'tree_3';
 const clickKey = 'sounds/click.wav';
+const catalogSources = [
+	'src/ts/common/entities.ts', 'src/ts/common/constants.ts', 'src/ts/client/entityViews.ts',
+	'src/ts/tools/game-data.ts', 'src/ts/tools/create-sprites.ts',
+];
 
 function requireFile(file, key) {
 	if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
@@ -42,6 +46,8 @@ function resolveAssetPack(config, root = '.') {
 	const selection = config.assetPack;
 	const sourcePath = path.resolve(root, selection === undefined ? config.assetsPath || 'assets-source' : 'assets-source');
 	const hash = createHash('sha256').update(JSON.stringify([selection, path.relative(root, sourcePath)]));
+	// A new catalog key or view can change generated bounds without changing a source image.
+	for (const file of catalogSources) hash.update(fs.readFileSync(path.join(root, file)));
 	const report = { id: 'legacy', overrides: [] };
 	const pack = { sourcePath, report };
 	if (selection !== undefined) {
@@ -87,10 +93,16 @@ function resolveAssetPack(config, root = '.') {
 		}
 	}
 
-	// createPalettes reads the whole tree group. Check its inputs even when reusing the sheets.
-	for (const name of ['1', '2', '3', '4', '5', '6', 'palette_1_6', 'palette_2_6', 'palette_3_6', 'palette_4_6']) {
-		const file = requireFile(path.join(sourcePath, 'trees/tree', name + '.psd'), treeKey);
-		hash.update(fs.readFileSync(file));
+	// createPalettes reads each whole tree group, including the seasonal variants.
+	const stages = ['1', '2', '3', '4', '5', '6', 'palette_1_6', 'palette_2_6'];
+	for (const [group, key, inputs] of [
+		['tree', treeKey, [...stages, 'palette_3_6', 'palette_4_6']],
+		['pine', 'pine_2', stages],
+	]) {
+		for (const name of inputs) {
+			const file = requireFile(path.join(sourcePath, 'trees', group, name + '.psd'), key);
+			hash.update(fs.readFileSync(file));
+		}
 	}
 	// Audio.prepareEffects resolves all five URLs together, including the click we replace in Gulp.
 	for (const name of ['place', 'undo', 'rotate', 'click', 'hover']) {
@@ -132,4 +144,4 @@ function hasBuild(pack) {
 	}
 }
 
-module.exports = { resolveAssetPack, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey };
+module.exports = { resolveAssetPack, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey, catalogSources };

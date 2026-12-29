@@ -28,10 +28,11 @@ import {
 import {
 	sparseRegionUpdate, addToRegion, removeFromRegion, unsubscribeFromOutOfRangeRegions,
 	subscribeToRegionsInRange, unsubscribeFromAllRegions, commitRegionUpdates, updateRegions, setupTiming,
-	clearTiming, resetEncodeUpdate
+	clearTiming, resetEncodeUpdate, isSubscribedToRegion
 } from './regionUtils';
 import { roundPosition, roundPositionXMidPixel, roundPositionYMidPixel } from '../common/positionUtils';
 import { logger } from './logger';
+import { saySystem } from './chat';
 import { updateCamera, centerCameraOn } from '../common/camera';
 import { getTile } from '../common/worldMap';
 import { getRegionGlobal, generateRegionCollider } from '../common/region';
@@ -530,6 +531,12 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingStart(`send updates`);
 		for (const client of this.clients) {
+			// Travel clears old chat. The client needs the owner's new region to show a speech bubble.
+			if (client.houseLoadWarning && !client.isSwitchingMap && client.pony.region &&
+				isSubscribedToRegion(client, client.pony.region)) {
+				saySystem(client, client.houseLoadWarning);
+				client.houseLoadWarning = undefined;
+			}
 			const { updateQueue, regionUpdates, saysQueue, unsubscribes, subscribes } = client;
 			const updateBuffer = updateQueue.offset ? getWriterBuffer(updateQueue) : null;
 			const total = updateQueue.offset + regionUpdates.length + saysQueue.length + unsubscribes.length + subscribes.length;
@@ -1085,7 +1092,9 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 			case 'house':
 				map = createHouseMap(world, true);
 				const saved = owner.account.savedMap;
-				const data = saved && parseSavedMap(map, saved);
+				const data = saved && parseSavedMap(map, saved, reason => {
+					if (!owner.offline) owner.houseLoadWarning = reason;
+				});
 				if (data) loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 				break;
 			case 'island':

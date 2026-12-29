@@ -33,9 +33,11 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 				return { db: () => ({ command: async () => {} }), close: async () => {} };
 			} };
 		`);
-		const trees = 'assets-source/trees/tree';
+		const trees = 'assets-source/trees';
 		await fs.cp(trees, path.join(root, trees), { recursive: true });
+		const { resolveAssetPack, buildReport, spriteStamp, catalogSources } = require('./asset-pack.cjs');
 		for (const file of [
+			...catalogSources,
 			'src/scripts/server/server.js', 'build/sw.min.js', 'assets/sounds/click.wav',
 			'assets/sounds/place.wav', 'assets/sounds/undo.wav', 'assets/sounds/rotate.wav', 'assets/sounds/hover.wav',
 			'assets/images/pony.png', 'assets/images/pony2.png', 'assets/images/pony2a.png',
@@ -44,7 +46,6 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 			await fs.mkdir(path.join(root, path.dirname(file)), { recursive: true });
 			await fs.writeFile(path.join(root, file), '');
 		}
-		const { resolveAssetPack, buildReport, spriteStamp } = require('./asset-pack.cjs');
 		const { report } = resolveAssetPack({}, root);
 		await fs.writeFile(path.join(root, buildReport), JSON.stringify(report));
 		await fs.writeFile(path.join(root, spriteStamp), report.fingerprint);

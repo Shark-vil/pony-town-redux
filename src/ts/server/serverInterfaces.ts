@@ -238,6 +238,7 @@ export interface IClient extends GameClient, ClientExtensions {
 	updateQueue: BinaryWriter;
 	regionUpdates: Uint8Array[];
 	saysQueue: SayData[];
+	houseLoadWarning?: string;
 	unsubscribes: number[];
 	subscribes: Uint8Array[];
 

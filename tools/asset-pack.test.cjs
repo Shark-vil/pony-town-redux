@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { resolveAssetPack, hasSprites, hasBuild, spriteStamp, buildReport, baseFiles } = require('./asset-pack.cjs');
+const { resolveAssetPack, hasSprites, hasBuild, spriteStamp, buildReport, baseFiles, catalogSources } = require('./asset-pack.cjs');
 
 const config = { assetPack: 'assets-source/packs/orchard/pack.json' };
 const dir = path.dirname(config.assetPack);
@@ -15,11 +15,12 @@ function workspace(t) {
 		process.chdir(cwd);
 		fs.rmSync(tmp, { recursive: true, force: true });
 	});
-	for (const name of [dir, 'assets-source/trees/tree', 'assets/sounds', 'assets/images', 'build', 'src/ts/generated']) {
+	for (const name of [dir, 'assets/sounds', 'assets/images', 'build', 'src/ts/generated']) {
 		fs.mkdirSync(path.join(tmp, name), { recursive: true });
 	}
 	fs.cpSync(dir, path.join(tmp, dir), { recursive: true });
-	fs.cpSync('assets-source/trees/tree', path.join(tmp, 'assets-source/trees/tree'), { recursive: true });
+	for (const file of catalogSources) fs.cpSync(file, path.join(tmp, file));
+	fs.cpSync('assets-source/trees', path.join(tmp, 'assets-source/trees'), { recursive: true });
 	for (const file of fs.readdirSync('assets/sounds').filter(name => name.endsWith('.wav'))) {
 		fs.copyFileSync('assets/sounds/' + file, path.join(tmp, 'assets/sounds', file));
 	}
@@ -49,6 +50,14 @@ test('legacy, partial override, in-place edit and revert invalidate both caches'
 	stamp(legacy);
 	built(legacy);
 	assert.ok(hasBuild(legacy));
+	for (const file of ['src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'assets-source/trees/pine/palette_2_6.psd']) {
+		const original = fs.readFileSync(file);
+		fs.appendFileSync(file, '\n// new type');
+		assert.ok(!hasSprites(resolveAssetPack({})));
+		assert.ok(!hasBuild(resolveAssetPack({})));
+		fs.writeFileSync(file, original);
+	}
+	assert.ok(hasBuild(resolveAssetPack({})));
 	fs.writeFileSync(buildReport, '{');
 	assert.ok(!hasBuild(legacy));
 	built(legacy);
@@ -104,6 +113,12 @@ test('invalid packs fail without implicit fallback', t => {
 	reject({ overrides: [{ ...click, file: 'tree.png' }] }, /PCM WAV/);
 	fs.unlinkSync('assets-source/trees/tree/3.psd');
 	reject({}, /tree_3.*3\.psd/);
+});
+
+test('the shared pine must exist with or without the orchard override', t => {
+	workspace(t);
+	fs.unlinkSync('assets-source/trees/pine/2.psd');
+	for (const selection of [{}, config]) assert.throws(() => resolveAssetPack(selection), /pine_2.*2\.psd/);
 });
 
 test('a missing sibling effect would prevent the browser from preparing the selected click', t => {

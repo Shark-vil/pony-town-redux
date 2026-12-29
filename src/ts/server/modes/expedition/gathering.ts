@@ -10,4 +10,14 @@ export function placeGatheringSpots(place: Place, inventory: Inventory, woodPerH
 		if (!inventory.change(id, woodPerHarvest)) return { message: 'Bag full. Store wood in the chest.' };
 		return { message: `Gathered ${woodPerHarvest} wood. Bag: ${inventory.count(id)}.`, respawnSeconds: 8 };
 	});
+
+	let branches = 2;
+	place('branchPine', 18, 20, 'Gather a branch', id => {
+		if (!inventory.change(id, 1)) return { message: 'Bag full. Store wood in the chest.' };
+		const message = `Gathered 1 wood. Bag: ${inventory.count(id)}.`;
+		branches--;
+		if (branches > 0) return { message: message + ' One branch left.' };
+		branches = 2;
+		return { message: message + ' The pine will regrow.', respawnSeconds: 8 };
+	});
 }

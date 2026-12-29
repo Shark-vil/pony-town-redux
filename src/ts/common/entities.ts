@@ -35,17 +35,18 @@ export function createEntity(
 
 // Registration order is part of the wire and save formats.
 const keys: string[] = [];
+const typesByKey = new Map<string, number>();
 
 export function getEntityKeys(): readonly string[] {
 	return keys;
 }
 
 function register(name: string, ...mixins: MixinEntity[]): CreateEntityMethod {
-	if (DEVELOPMENT && entities.length >= ENTITY_TYPE_LIMIT) {
+	if (entities.length >= ENTITY_TYPE_LIMIT) {
 		throw new Error(`Exceeded entity limit of ${ENTITY_TYPE_LIMIT} with (${name})`);
 	}
 
-	if (DEVELOPMENT && entities.some(e => e.typeName === name)) {
+	if (typesByKey.has(name)) {
 		throw new Error(`Entity name already registered (${name})`);
 	}
 	const type = entities.length;
@@ -53,6 +54,7 @@ function register(name: string, ...mixins: MixinEntity[]): CreateEntityMethod {
 	// The production client historically exposes only the leaf-pile variant suffix.
 	const typeName = DEVELOPMENT || SERVER ? name : name.startsWith('leafpile-') ? name.slice(-2) : '';
 	keys.push(name);
+	typesByKey.set(name, type);
 	entities.push({
 		type, typeName,
 		create(base, options, world) {
@@ -71,13 +73,7 @@ export function getEntityTypeName(type: number): string {
 }
 
 export function getEntityType(typeName: string): number {
-	for (let i = 1; i < entities.length; i++) {
-		if (entities[i].typeName === typeName) {
-			return i;
-		}
-	}
-
-	return 0;
+	return typesByKey.get(typeName) || 0;
 }
 
 export function getEntityTypesAndNames() {
@@ -1632,6 +1628,9 @@ placeableEntities.push(
 	softFurniture('Large armless sofa', 'large-armless', 66, 13, 23, 50),
 	softFurniture('Corner sofa', 'corner-sofa', 34, 25, 34, 25),
 );
+
+// Append new wire types here. The first 713 entries are used by existing clients and saves.
+export const branchPine = register('expedition:branch_pine', mixColliderRounded(-3, -2, 6, 4, 1));
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,

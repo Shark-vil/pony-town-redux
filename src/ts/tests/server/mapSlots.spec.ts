@@ -1,8 +1,8 @@
 import '../lib';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
-import { PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
-import { triggerBoat } from '../../common/entities';
+import { EntityState, PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
+import { branchPine, triggerBoat } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
 import { PartyService } from '../../server/services/party';
@@ -177,6 +177,42 @@ describe('Named map saves', () => {
 		await run('save', 0, 'First', 1);
 		client.supporterLevel = 4;
 		expect((await run('list')).names![20]).equal('Last');
+	});
+
+	it('round trips the pine by key without adding an Expedition reward to a town map', async () => {
+		const pine = world.addEntity(branchPine(32, 22), client.map);
+		pine.state |= EntityState.Editable;
+		expect((await run('save')).message).equal('Saved.');
+		const saved = account.islandSlots.slots[0].data;
+		expect(JSON.parse(saved).entities).to.deep.include({ type: 'expedition:branch_pine', x: 32, y: 22 });
+		world.removeEntity(pine, client.map);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
+		const restored = client.map.regions.flatMap(r => r.entities).filter(e => e.type === branchPine.type);
+		expect(restored).length(1);
+		expect(restored[0].id).not.equal(pine.id);
+		expect(restored[0].colliders).deep.equal(pine.colliders);
+		expect(restored[0].interact).undefined;
+		expect(account.islandSlots.slots[0].data).equal(saved);
+	});
+
+	it('reports a missing key without changing a named slot or the live island', async () => {
+		await run('save');
+		const slot = account.islandSlots.slots[0];
+		const old = slot.data;
+		const data = JSON.parse(old);
+		data.entities.push({ type: 'expedition:absent', x: 32, y: 22 });
+		const missing = slot.data = JSON.stringify(data, null, 2);
+		client.lastMapLoadOrSave = 0;
+		world.setTile(client.map, 33, 22, TileType.Water);
+		expect((await run('load', 0, '', 1)).message).equal('Missing map object "expedition:absent". Restore the matching build and retry.');
+		expect(getTile(client.map, 33, 22)).equal(TileType.Water);
+		expect(account.islandSlots.slots[0].data).equal(missing);
+		expect(account.islandSlots.revision).equal(1);
+		slot.data = missing.replace('expedition:absent', '<b>unknown</b>');
+		expect((await run('load', 0, '', 1)).message).equal('Missing map object. Restore the matching build and retry.');
+		slot.data = old;
+		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
 	});
 
 	it('checks account, instance, party leadership, index, names and corrupt data', async () => {

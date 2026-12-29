@@ -10,8 +10,8 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 The [Expedition foundation](framework-log.md) now runs alongside the default town. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
 
-1. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
-2. **FW03 · Add a harvestable tree.** Exercise a new catalog key with its own rule in Expedition. Check two clients, existing IDs, old maps, failed loads and a restart.
+1. **FW02 and FW03 · Repeat Play in Chrome.** Check [travel and reconnect](framework-log.md#travel-and-reconnect) and [the branch pine](framework-log.md#branch-pine) with two independent BrowserMCP sessions. Follow the sign and pine examples in the production docs preview.
+2. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -86,7 +86,7 @@ Keep today's social game as the default. Build one [optional Expedition example]
 - [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
 - [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
-- [ ] **P2** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · After FW03A and FW04, when new gameplay types are needed
+- [ ] **P2** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine, catalog checks and save recovery](framework-log.md#branch-pine) passed internal checks. Repeat with two browser sessions.
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · After FW04, preview the selected FW03A pack
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload

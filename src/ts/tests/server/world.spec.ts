@@ -2,9 +2,10 @@ import { stubClass, resetStubMethods } from '../lib';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
-import { World, findOrCreateMapForClient } from '../../server/world';
+import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
 import { createInteractions } from '../../server/sdk';
 import { createInventory } from '../../server/modes/expedition/inventory';
+import { placeGatheringSpots } from '../../server/modes/expedition/gathering';
 import { createExpedition } from '../../server/modes/expedition';
 import { interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
@@ -19,7 +20,8 @@ import { PONY_TYPE } from '../../common/constants';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../server/adminInterfaces';
-import { createServerMap, ownsMapInstance } from '../../server/serverMap';
+import { createServerMap, ownsMapInstance, saveMap } from '../../server/serverMap';
+import { createHouseMap } from '../../server/maps/houseMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';
 import { CommandContext, createCommands, createRunCommand } from '../../server/commands';
@@ -62,6 +64,65 @@ describe('World', () => {
 			world.server.mode = 'expedition';
 			world.maps.push(map = createExpedition(world));
 			connect(client);
+		});
+
+		it('shares two branches and restores one solid pine with a fresh pair', () => {
+			const peer = mockClient();
+			connect(peer);
+			const pines = () => named('Gather a branch');
+			expect(pines()).length(1);
+			const pine = pines()[0];
+			expect(pine).include({ type: 713, x: 18, y: 20 });
+			const collides = () => isStaticCollision({ ...client.pony, x: pine.x, y: pine.y }, map);
+			world.update(0, 0);
+			expect(collides()).true;
+			interactWith(client, pine);
+			expect(client.saysQueue[0][1]).equal('Gathered 1 wood. Bag: 1. One branch left.');
+			expect(peer.saysQueue).empty;
+			expect(collides()).true;
+			peer.pony.y = 16;
+			interactWith(peer, pine);
+			expect(peer.saysQueue).empty;
+			peer.pony.y = 17;
+			interactWith(peer, pine);
+			expect(peer.saysQueue[0][1]).equal('Gathered 1 wood. Bag: 1. The pine will regrow.');
+			interactWith(client, pine);
+			expect(client.saysQueue).length(1);
+			world.update(1, 1);
+			expect(collides()).false;
+			world.update(1, 7999);
+			expect(pines()).empty;
+			world.update(1, 8000);
+			world.update(1, 8001);
+			expect(pines()).length(1);
+			expect(pines()[0].id).not.equal(pine.id);
+			expect(collides()).true;
+			interactWith(client, pines()[0]);
+			expect(client.saysQueue[1][1]).equal('Gathered 1 wood. Bag: 2. One branch left.');
+		});
+
+		it('keeps the last branch when the bag is full and leaves a second map untouched', () => {
+			const first = map;
+			interactWith(client, named('Gather a branch')[0]);
+			map = createServerMap('other', MapType.None, 4, 4, TileType.Grass);
+			world.maps.push(map);
+			const bag = createInventory();
+			placeGatheringSpots(createInteractions(world, map), bag, 3);
+			connect(client);
+			bag.change(client.characterId, 98);
+			const pine = named('Gather a branch')[0];
+			interactWith(client, pine);
+			interactWith(client, pine);
+			expect(bag.count(client.characterId)).equal(99);
+			expect(client.saysQueue[2][1]).contain('Bag full');
+			expect(named('Gather a branch')).deep.equal([pine]);
+			bag.change(client.characterId, -1);
+			interactWith(client, pine);
+			expect(named('Gather a branch')).empty;
+			map = first;
+			connect(client);
+			interactWith(client, named('Gather a branch')[0]);
+			expect(named('Gather a branch')).empty;
 		});
 
 		it('spends a tree once, preserves wood on rejoin and transfers the last item once', () => {
@@ -232,6 +293,48 @@ describe('World', () => {
 				clock.restore();
 			}
 		});
+
+		for (const route of ['direct join', 'island door', 'guest at the door']) {
+			it('delivers the missing house key once to the owner after ' + route, () => {
+				const save = saveMap(createHouseMap(world, true), {
+					saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true,
+				});
+				save.entities!.push({ type: 'expedition:missing', x: 6, y: 6 });
+				const original = client.account.savedMap = JSON.stringify(save);
+				const ownerMessages: string[] = [];
+				const guestMessages: string[] = [];
+				const guest = mockClient({ characterState: { map: 'island' }, isConnected: true });
+				let playerVisible = false;
+				Object.assign(client.camera, { w: 640, h: 360 });
+				client.mapState = () => playerVisible = false;
+				client.update = (_u, subscriptions, _a, _r, says) => {
+					if (subscriptions.some(data => decodeUpdate(data).updates.some(e => e.id === client.pony.id)))
+						playerVisible = true;
+					for (const [id, message] of says) {
+						expect(id).equal(client.pony.id);
+						expect(playerVisible, 'the client must have the speaker before handling the warning').true;
+						ownerMessages.push(message);
+					}
+				};
+				guest.update = (_u, _s, _a, _r, says) => guestMessages.push(...says.map(s => s[1]));
+				client.isConnected = true;
+				client.characterState.map = route === 'direct join' ? 'house' : 'island';
+				if (route === 'guest at the door') client.party = guest.party = { id: 'house-party', leader: client } as any;
+				world.joinClientToWorld(client);
+				if (client.party) world.joinClientToWorld(guest);
+				const visitor = client.party ? guest : client;
+				if (route !== 'direct join') {
+					expect(visitor.map.id).equal('island');
+					goToMap(world, visitor, 'house');
+				}
+				world.update(16, 2016);
+				world.update(16, 2032);
+				expect(visitor.map.id).equal('house');
+				expect(ownerMessages).deep.equal(['Missing map object "expedition:missing". Restore the matching build and retry.']);
+				expect(guestMessages).empty;
+				expect(client.account.savedMap).equal(original);
+			});
+		}
 
 		it('restores a valid Expedition position and rejects an unavailable map', () => {
 			world.server.mode = 'expedition';

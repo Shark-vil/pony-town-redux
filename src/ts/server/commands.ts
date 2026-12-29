@@ -513,8 +513,9 @@ export function createCommands(world: World): Command[] {
 
 			client.lastMapLoadOrSave = Date.now();
 
-			const data = parseSavedMap(client.map, saved);
-			if (!data) return saySystem(client, 'Invalid saved map');
+			let message = 'Invalid saved map';
+			const data = parseSavedMap(client.map, saved, reason => message = reason);
+			if (!data) return saySystem(client, message);
 
 			loadMap(world, client.map, data,
 				{ loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
