@@ -120,14 +120,15 @@
 								.dropdown-menu.dropdown-narrow(*dropdownMenu)
 									button.dropdown-item.dropdown-item-radio(
 										*ngFor="let option of audiences", type="button",
-										(click)="browser.playerSoundAudience = option.value",
+										(click)="browser.playerSoundAudience = option.value; prepareSoundEffects()",
 										[class.checked]="browser.playerSoundAudience === option.value") {{option.label}}
 							div
 								label#player-volume-label.me-2 Player volume
 								| {{browser.playerSoundVolume}}%
 							slider-bar.d-block(
 								[(value)]="browser.playerSoundVolume", [step]="1", style="max-width: 300px",
-								[disabled]="!browser.soundEffects || !browser.playerSounds", aria-labelledby="player-volume-label")
+								[disabled]="!browser.soundEffects || !browser.playerSounds", aria-labelledby="player-volume-label",
+								(changed)="prepareSoundEffects()")
 						custom-checkbox(
 							[(checked)]="browser.uiSounds", [disabled]="!browser.soundEffects",
 							(checkedChange)="prepareSoundEffects()") UI and other sounds

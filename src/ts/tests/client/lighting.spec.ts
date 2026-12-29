@@ -27,6 +27,7 @@ describe('graphics preferences', () => {
 		let closed = 0;
 		const dialog = Object.assign(Object.create(SettingsModal.prototype), {
 			settingsService: settings, browserBackup: { enhancedLighting: false }, accountBackup: {},
+			game: { audio: { hooves: { stop() { } } } },
 			dropdowns: [menu], close: { emit() { closed++; } }, applyBackgroundModeClass() { },
 		});
 		const press = { preventDefault() { } };

@@ -916,6 +916,7 @@ export class PonyTownGame implements Game {
 		socket?.disconnect();
 
 		this.audio.stop();
+		this.audio.hooves.stop();
 		this.input.release();
 		this.releaseWebGL();
 	}
@@ -1392,6 +1393,7 @@ export class PonyTownGame implements Game {
 		this.updateTileSets();
 	}
 	setupMap() {
+		this.audio.hooves.stop();
 		this.lighting = undefined;
 		this.environmentClock.sync(performance.now(), this.map.state.environment, undefined, true);
 		this.requestedTool = undefined;

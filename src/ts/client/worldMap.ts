@@ -515,6 +515,8 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 		updatePosition(entity, delta, map);
 	}
 
+	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
+	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -530,7 +532,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 			const pony = entity as Pony;
 			const previousState = pony.animator.state;
 			// Startup randomizes the animator after publishing the first visible frame.
-			const audible = game.playerSoundsEnabled && pony === game.player && delta < .25 && !document.hidden;
+			const audible = nearby || (sounds && pony === game.player);
 			const previousFrame = audible ? getAnimationFrame(pony.animator) : 0;
 			updatePonyEntity(pony, delta, gameTime, safe);
 

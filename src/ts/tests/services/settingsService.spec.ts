@@ -25,7 +25,7 @@ describe('SettingsService', () => {
 
 	it('resets status and both highlights without publishing a hidden player', () => {
 		const dialog = Object.assign(Object.create(SettingsModal.prototype), {
-			settingsService: service, model: { supporter: 0 }, game: {},
+			settingsService: service, model: { supporter: 0 }, game: { audio: { hooves: { stop: stub() } } },
 			account: { hidden: true, status: PlayerStatus.Busy, highlightChat: true, highlightRoleplay: true },
 			applyBackgroundModeClass() { },
 		});

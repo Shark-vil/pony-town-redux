@@ -1,9 +1,9 @@
 import '../lib';
 import { expect } from 'chai';
 import { floorId } from '../../common/buildMaterials';
-import { MapType, Season, TileType } from '../../common/interfaces';
+import { EntityPlayerState, MapType, Season, TileType } from '../../common/interfaces';
 import { Pony } from '../../client/interfaces';
-import { hoofContact, hoofSurface } from '../../client/hoofSounds';
+import { hoofContact, hoofMix, hoofSurface } from '../../client/hoofSounds';
 import { createAnimator, getAnimationFrame, setAnimatorState, updateAnimator } from '../../client/animator';
 import { flyingDown, flyingToSwimming, flyingToTrotting, standing, swimming, trotting } from '../../client/ponyStates';
 
@@ -13,6 +13,38 @@ describe('Hoof sounds', () => {
 		setAnimatorState(animator, trotting);
 		return { animator, vx: 2, vy: 0, ponyState: { animationFrame: 0 } } as Pony;
 	}
+
+	it('keeps self audible and excludes pending invitations, hidden and ignored players', () => {
+		const player = { x: 40, y: 28 } as Pony;
+		const pony = { id: 2, x: 44, y: 28 } as Pony;
+		const member = { id: 2, pony, self: false, leader: false, pending: true, offline: false };
+		const party = { leaderId: 1, members: [member] };
+		expect(hoofMix(player, player, 'friends')).deep.equal({ gain: 1, pan: 0, remote: false });
+		expect(hoofMix(player, pony, undefined)).undefined;
+		expect(hoofMix(player, pony, 'friends', party)).undefined;
+		member.pending = false;
+		expect(hoofMix(player, pony, 'friends', party)).include({ gain: .1375, pan: .5 });
+		pony.playerState = EntityPlayerState.Friend;
+		expect(hoofMix(player, pony, 'friends')).not.undefined;
+		expect(hoofMix(player, pony, 'self')).undefined;
+		for (const flag of [EntityPlayerState.Hidden, EntityPlayerState.Ignored]) {
+			pony.playerState = flag;
+			expect(hoofMix(player, pony, 'everyone')).undefined;
+		}
+	});
+
+	it('attenuates from the local pony and cuts off at eight tiles in any direction', () => {
+		const player = { x: 30, y: 20 } as Pony;
+		const pony = { x: 28, y: 20 } as Pony;
+		const near = hoofMix(player, pony, 'everyone')!;
+		expect(near.pan).equal(-.25);
+		player.y += 4;
+		expect(hoofMix(player, pony, 'everyone')!.gain).lessThan(near.gain);
+		player.y += 4;
+		expect(hoofMix(player, pony, 'everyone')).undefined;
+		player.x = pony.x;
+		expect(hoofMix(player, pony, 'everyone')).undefined;
+	});
 
 	for (const fps of [30, 60, 144]) {
 		it(`plays one hit per diagonal pair across speed changes at ${fps} Hz`, () => {

@@ -305,6 +305,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		};
 		this.browser = this.settingsService.browser = {};
 		this.setupDefaults();
+		this.prepareSoundEffects();
 		this.applyBackgroundModeClass();
 	}
 	dismiss(event: Event & { repeat?: boolean; isComposing?: boolean; }) {
@@ -318,6 +319,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.done = true;
 		this.settingsService.account = this.accountBackup;
 		this.settingsService.browser = this.browserBackup;
+		this.prepareSoundEffects();
 		this.applyBackgroundModeClass();
 		this.close.emit();
 	}
@@ -348,6 +350,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.applyBackgroundModeClass();
 	}
 	prepareSoundEffects() {
+		this.game.audio.hooves.stop();
 		if (this.game.uiSoundsEnabled) this.game.audio.prepareEffects();
 		if (this.game.playerSoundsEnabled) this.game.audio.hooves.prepare();
 	}
