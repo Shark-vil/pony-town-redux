@@ -44,6 +44,7 @@ export interface InternalLoginApi extends InternalCommonApi {
 }
 
 export interface ServerConfig {
+	mode?: 'town' | 'expedition';
 	id: string;
 	port: number;
 	path: string;

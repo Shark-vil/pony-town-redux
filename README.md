@@ -302,6 +302,12 @@ Add `config.json` file in root directory with following content. You can use `co
 }
 ```
 
+### Optional Expedition server
+
+Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/server/modes/expedition/index.ts), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Run [separate processes](#starting-as-multiple-processes) and restart login and game servers after editing configuration. Play lists both entries. An unknown mode stops startup.
+
+Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. See the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) for local setup and SDK examples.
+
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
 ### NOTE!

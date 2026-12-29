@@ -38,7 +38,7 @@ import { getRegionGlobal, generateRegionCollider } from '../common/region';
 import { getEntityTypeName } from '../common/entities';
 import { friendPresence, toFriendOnline, toFriendOffline, FriendsService } from './services/friends';
 // import { Pool, createPool } from './pool';
-import { isStaticCollision, fixCollision, updatePosition } from '../common/collision';
+import { isOutsideMap, isStaticCollision, fixCollision, updatePosition } from '../common/collision';
 import { HidingService } from './services/hiding';
 import { updateTileIndices } from '../common/terrain';
 import { removeEntityFromRegion } from './serverRegion';
@@ -232,7 +232,9 @@ export class World {
 		this.season = season;
 		this.holiday = holiday;
 		this.updateWorldState();
-		updateMainMapSeason(this, this.getMainMap(), season, holiday);
+		if (this.server.mode !== 'expedition') {
+			updateMainMapSeason(this, this.getMainMap(), season, holiday);
+		}
 		this.mainMinimap = undefined;
 		for (const client of this.clients) {
 			if (client.map === this.getMainMap() && !client.isSwitchingMap) this.sendMinimap(client);
@@ -769,9 +771,11 @@ timingStart('updateCamera + updateSubscriptions');
 		this.partyService.clientConnected(client);
 		this.hidingService.connected(client);
 
-		let map = findOrCreateMapForClient(this, client.characterState.map || '', client);
+		const id = client.characterState.map || '';
+		let map = resolveDestination(this, id, client);
+		const { x, y } = client.pony;
 
-		if (!map) {
+		if (!map || !Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, map)) {
 			map = this.getMainMap();
 			const { x, y } = randomPoint(map.spawnArea);
 			client.pony.x = x;
@@ -1050,7 +1054,7 @@ export function refreshMap(world: World, client: IClient) {
 }
 
 export function goToMap(world: World, client: IClient, id: string, spawn?: string) {
-	const map = findOrCreateMapForClient(world, id, client);
+	const map = resolveDestination(world, id, client);
 
 	if (map) {
 		const area = spawn && map.spawns.get(spawn) || map.spawnArea;
@@ -1096,17 +1100,21 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 }
 
 export function findOrCreateMapForClient(world: World, id: string, client: IClient) {
+	const map = resolveDestination(world, id, client);
+	if (!map) throw new Error('Invalid map id: ' + id);
+	return map;
+}
+
+export function resolveDestination(world: World, id: string, client: IClient) {
 	const map = world.maps.find(m => !m.instance && m.id === id);
 
-	if (map) {
+	if (map || world.server.mode === 'expedition' || (id !== 'house' && id !== 'island')) {
 		return map;
-	} else {
-		if (client.party && !client.useOwnMap) {
-			return findOrCreateMapInstance(world, id, client.party.id, client.party.leader);
-		} else {
-			return findOrCreateMapInstance(world, id, client.accountId, client);
-		}
 	}
+	if (client.party && !client.useOwnMap) {
+		return findOrCreateMapInstance(world, id, client.party.id, client.party.leader);
+	}
+	return findOrCreateMapInstance(world, id, client.accountId, client);
 }
 
 function updateClientCamera(client: IClient) {

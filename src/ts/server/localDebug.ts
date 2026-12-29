@@ -6,7 +6,7 @@ import { getRegionGlobal, generateRegionCollider } from '../common/region';
 import { localHost } from './config';
 import { findAccount } from './db';
 import { IClient, ServerMap } from './serverInterfaces';
-import { World, findOrCreateMapForClient } from './world';
+import { World, resolveDestination } from './world';
 import { ownsMapInstance, privateInstance } from './serverMap';
 import { setPlayerSpeed, teleportTo } from './playerUtils';
 
@@ -84,15 +84,16 @@ export class LocalDebug {
 					const last = this.previous;
 					if (!last || (last.instance && last.instance !== privateInstance(c)))
 						return error('no-return', 'No valid return position.');
-					const target = findOrCreateMapForClient(this.world, last.id, c);
-					if (target.instance !== last.instance) return error('stale', 'The map changed.');
+					const target = resolveDestination(this.world, last.id, c);
+					if (!target || target.instance !== last.instance) return error('stale', 'The map changed.');
 					return await this.travel(target, last.x, last.y);
 				}
 				case 'go': {
 					const dest = request.destination;
 					if (dest !== 'island' && dest !== 'house' && dest !== 'spawn' && dest !== 'harbor') break;
 					const target = dest === 'spawn' || dest === 'harbor' ? this.world.getMainMap() :
-						findOrCreateMapForClient(this.world, dest, c);
+						resolveDestination(this.world, dest, c);
+					if (!target) return error('missing', 'Destination unavailable.');
 					const area = dest === 'harbor' ? target.spawns.get('harbor') : target.spawnArea;
 					if (!area) return error('missing', 'Destination unavailable.');
 					for (let i = 0; i < 16; i++) {

@@ -82,8 +82,8 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 
 Keep today's social game as the default. Build one [optional Expedition example](framework.md#expedition) with three ordinary TypeScript modules. The [design decision](framework.md#architecture) keeps direct source edits supported alongside the SDK. [Asset selection](framework.md#asset-packs) applies to either mode and can proceed independently of Expedition. This stream is separate from the upstream gap count and current game queue. IDs remain stable when dependencies change.
 
-- [ ] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · **In progress** · [First change and source guide](../docs/README.md)
-- [ ] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · Use the first FW01 operation on the demo map
+- [ ] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · **In progress** · [Sign and source checks](framework-log.md#enter-expedition) · Independent newcomer exercise remains
+- [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Play, saves and fallback checks](framework-log.md#enter-expedition)
 - [ ] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · After FW02, using existing sprites
 - [ ] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · Use the first working resource as the replacement fixture before extending the catalog or Studio
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · After FW03A and a complete independently sourced pack

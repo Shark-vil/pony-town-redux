@@ -7,6 +7,7 @@ import { logger } from './logger';
 import { SERVER_FPS } from '../common/constants';
 import { ServerConfig } from './adminInterfaces';
 import { timingReset, timingStart, timingEnd } from './timing';
+import { createExpedition } from './modes/expedition';
 import { createMainMap } from './maps/mainMap';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
@@ -18,8 +19,7 @@ import { signQuestion } from '../common/entities';
 import { createPerfRecording } from './perfRecording';
 import { getWorldPerfStats } from './worldPerfStats';
 
-export function start(world: World, server: ServerConfig, local: boolean) {
-	loadTerrain();
+function installTown(world: World) {
 	world.maps.push(createMainMap(world));
 	world.maps.push(createCaveMap(world));
 
@@ -59,6 +59,15 @@ export function start(world: World, server: ServerConfig, local: boolean) {
 		// }));
 
 		world.setTime(12);
+	}
+}
+
+export function start(world: World, server: ServerConfig, local: boolean) {
+	loadTerrain();
+	if (server.mode === 'expedition') {
+		world.maps.push(createExpedition(world));
+	} else {
+		installTown(world);
 	}
 
 	let last = Date.now();

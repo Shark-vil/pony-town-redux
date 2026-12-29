@@ -4,7 +4,7 @@ Keep Pony Town Redux as an interactive social space. Offer one optional example,
 
 [Plan and priorities](README.md#redux-framework) · [Illustrated English edition](framework.en.html) · [Русская версия](framework.ru.html)
 
-Design revision based on `dev` at `665c22c`, 29 December 2026. Start with the [developer guide](../docs/README.md) for code you can change today. The mode switch, SDK, new paths, Studio and Blueprint examples below are proposals. Priority and status live in the index.
+Design revision based on `dev` at `665c22c`, 29 December 2026. Start with the [developer guide](../docs/README.md) for code you can change today. See the [implementation log](framework-log.md) for working features and verification gaps. Studio and Blueprint remain proposals. Priority and status live in the index.
 
 **First release test.** An existing operator updates without editing configuration and sees the same game. A beginner changes a harvest reward in one place. A mode author adds a resource using only the documented SDK. A maintainer traces an unusual movement rule into the engine, changes it in a fork and finds the tests that protect other players.
 

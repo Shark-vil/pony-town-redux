@@ -1,0 +1,1 @@
+export { createSignWithText } from './controllerUtils';

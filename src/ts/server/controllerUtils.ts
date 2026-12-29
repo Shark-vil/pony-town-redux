@@ -36,6 +36,21 @@ export function createSign(x: number, y: number, name: string, interact: Interac
 	return entity;
 }
 
+/**
+ * Server SDK v1. Create a sign that shows a private bubble to the player who clicks it.
+ * The default sign accepts any player closer than five tiles. Use free coordinates inside the map.
+ * @param x - Horizontal position in tiles from the left.
+ * @param y - Vertical position in tiles from the top.
+ * @param name - Sign label.
+ * @param text - Message shown above the sign.
+ * @param create - Entity factory, defaults to the standard sign. A replacement supplies its own range.
+ * @returns An unplaced entity. Add it once to a map for that map's lifetime.
+ * @example
+ * ```ts
+ * const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!');
+ * world.addEntity(sign, map);
+ * ```
+ */
 export function createSignWithText(x: number, y: number, name: string, text: string, create = entities.sign) {
 	return createSign(x, y, name, (entity, client) => sayTo(client, entity, text, MessageType.System), create);
 }

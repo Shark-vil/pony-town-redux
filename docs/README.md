@@ -1,6 +1,6 @@
 # Developer guide
 
-Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [framework plan](../plans/framework.md) describes a proposed SDK and an optional Expedition example. Neither is needed for the steps here.
+Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) contains the VitePress site and SDK examples for [Expedition](../README.md#optional-expedition-server). The town walkthrough below works without the demo.
 
 ## First change
 

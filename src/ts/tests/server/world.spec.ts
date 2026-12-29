@@ -3,7 +3,8 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient } from '../../server/world';
-import { teleportTo } from '../../server/playerUtils';
+import { createExpedition } from '../../server/modes/expedition';
+import { interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
 import { isStaticCollision } from '../../common/collision';
@@ -11,7 +12,7 @@ import { mockClient, serverEntity } from '../mocks';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
-import { NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
+import { Holiday, MessageType, Season, NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
 import { PONY_TYPE } from '../../common/constants';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
@@ -54,6 +55,38 @@ describe('World', () => {
 			client.accountId = 'foobar';
 			client.map = world.getMainMap();
 			client.characterState = {} as any;
+		});
+
+		it('restores a valid Expedition position and rejects an unavailable map', () => {
+			world.server.mode = 'expedition';
+			world.maps[0] = map = createExpedition(world);
+			client.characterState.map = map.id;
+			client.pony.x = 19;
+			client.pony.y = 18;
+			world.joinClientToWorld(client);
+			expect(client.pony.x).closeTo(19, 0.02);
+			expect(client.pony.y).closeTo(18, 0.03);
+			expect(() => findOrCreateMapForClient(world, 'island', client)).to.throw('Invalid map id');
+			expect(world.maps.length).equal(1);
+		});
+
+		it('keeps town saves out of Expedition and sends the sign text only in range', () => {
+			world.server.mode = 'expedition';
+			world.maps[0] = map = createExpedition(world);
+			client.characterState.map = 'house';
+			client.pony.x = client.pony.y = 5;
+			world.joinClientToWorld(client);
+			expect(world.maps).deep.equal([map]);
+			expect(client.map).equal(map);
+			expect(client.pony.x).closeTo(16, 0.02);
+			expect(client.pony.y).closeTo(17, 0.03);
+			const sign = map.regions.flatMap(r => r.entities).find(e => e.name === 'Trailhead')!;
+			world.setSeason(Season.Winter, Holiday.None);
+			interactWith(client, sign);
+			expect(client.saysQueue).deep.equal([[sign.id, 'Welcome to Expedition!', MessageType.System]]);
+			client.pony.y = sign.y + 5;
+			interactWith(client, sign);
+			expect(client.saysQueue.length).equal(1);
 		});
 
 		it('sends world state', () => {
