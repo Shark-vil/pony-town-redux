@@ -57,6 +57,9 @@ export class AdminEvents extends BaseTable<Event> implements OnInit, OnDestroy {
 	get notifications() {
 		return this.model.notifications;
 	}
+	get requestingNotifications() {
+		return this.model.requestingNotifications;
+	}
 	ngOnInit() {
 		this.model.updated = () => this.updateItems();
 		this.setState(state);

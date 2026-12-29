@@ -7,7 +7,8 @@ ng-template(#duplicatesPopover)
 		input.form-control.form-control-sm.admin-search-inline.d-none.d-sm-inline-block(
 			type="search" placeholder="search", [(ngModel)]="search" disabled)
 
-		button.btn.btn-sm.ms-1((click)="toggleNotifications()", [btnHighlight]="notifications" title="Toggle notifications")
+		button.btn.btn-sm.ms-1((click)="toggleNotifications()", [btnHighlight]="notifications" title="Toggle notifications",
+			[attr.aria-pressed]="notifications", [disabled]="requestingNotifications")
 			fa-icon([icon]="bellIcon" size="lg")
 		button.btn.btn-sm.btn-default.ms-1((click)="cleanupDeleted()" title="Cleanup deleted events")
 			fa-icon.me-1([icon]="syncIcon" size="lg")

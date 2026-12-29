@@ -16,6 +16,7 @@ import { mock } from '../mocks';
 describe('AdminModel', () => {
 	const sandbox = createSandbox();
 	let model: AdminModel;
+	let storage: StorageService;
 	let client: ClientAdminActions;
 	let clock: SinonFakeTimers;
 	const connect = stub();
@@ -33,8 +34,9 @@ describe('AdminModel', () => {
 		const socket = { connect, disconnect, server: { getPonyInfo, getSignedAccount: stub().resolves({}) } } as any;
 		sandbox.stub(data, 'socketOptions').returns({ hash: 1729, client: [], server: [] });
 		sandbox.stub(sockets, 'createClientSocket').returns(socket);
-		(global as any).window = { Notification: { requestPermission: stub() } };
-		model = new AdminModel({ bypassSecurityTrustHtml: trustHtml } as any, mock(StorageService),
+		(global as any).window = { Notification: { permission: 'default', requestPermission: stub() } };
+		storage = mock(StorageService);
+		model = new AdminModel({ bypassSecurityTrustHtml: trustHtml } as any, storage,
 			{ run: (f: () => void) => f() } as any);
 		sandbox.stub(model, 'updateTitle');
 		client = socket.client;
@@ -44,6 +46,56 @@ describe('AdminModel', () => {
 		model.stop();
 		sandbox.restore();
 		(global as any).window = previous;
+	});
+
+	it('asks once from the bell, never on connect, and honors the stored choice only with permission', async () => {
+		const api = (global as any).window.Notification;
+		const get = sandbox.stub(storage, 'getItem').withArgs('admin-notifications').returns('true');
+		const save = sandbox.stub(storage, 'setItem');
+		client.connected();
+		await model.accountPromise;
+		assert.notCalled(api.requestPermission);
+		expect(model.notifications).false;
+
+		api.requestPermission.resolves('granted');
+		const pending = model.toggleNotifications();
+		assert.calledOnce(api.requestPermission);
+		model.toggleNotifications();
+		assert.notCalled(save);
+		api.permission = 'granted';
+		await pending;
+		assert.calledOnceWithExactly(save, 'admin-notifications', 'true');
+		expect(model.notifications).true;
+		await model.toggleNotifications();
+		assert.calledWithExactly(save, 'admin-notifications', 'false');
+		get.returns('false');
+		await model.toggleNotifications();
+		assert.calledThrice(save);
+		assert.calledOnce(api.requestPermission);
+	});
+
+	it('keeps notifications off after cancellation, rejection, denial or an unavailable API', async () => {
+		const api = (global as any).window.Notification;
+		const save = sandbox.stub(storage, 'setItem');
+		api.requestPermission.onFirstCall().resolves('default').onSecondCall().rejects(new Error('unavailable'));
+		await model.toggleNotifications();
+		await model.toggleNotifications();
+		api.permission = 'denied';
+		await model.toggleNotifications();
+		(global as any).window.Notification = undefined;
+		await model.toggleNotifications();
+		assert.calledTwice(api.requestPermission);
+		assert.notCalled(save);
+		expect(model.notifications).false;
+	});
+
+	it('ignores a grant received after the admin model stops', async () => {
+		const save = sandbox.stub(storage, 'setItem');
+		(global as any).window.Notification.requestPermission.resolves('granted');
+		const pending = model.toggleNotifications();
+		model.stop();
+		await pending;
+		assert.notCalled(save);
 	});
 
 	it('waits for the signed admin before requesting the first account page', async () => {

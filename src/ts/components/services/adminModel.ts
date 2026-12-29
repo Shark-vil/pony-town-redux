@@ -69,6 +69,7 @@ export class AdminModel {
 	updated?: (list: string, added: boolean) => void; // TODO: remove this
 	duplicateEntries?: string[];
 	error?: string;
+	requestingNotifications = false;
 	log = (..._: any[]) => { };
 	get loading(): boolean {
 		return !this.account;
@@ -171,7 +172,7 @@ export class AdminModel {
 		return this.socket.server;
 	}
 	get notifications() {
-		return this.storage.getItem('admin-notifications') === 'true';
+		return window.Notification?.permission === 'granted' && this.storage.getItem('admin-notifications') === 'true';
 	}
 	get connected() {
 		return this.socket.isConnected;
@@ -185,8 +186,6 @@ export class AdminModel {
 	private initialize() {
 		if (this.initializedLive)
 			return;
-
-		if (window.Notification) window.Notification.requestPermission();
 
 		this.initializedLive = true;
 		this.server.getSignedAccount()
@@ -249,8 +248,32 @@ export class AdminModel {
 		this.liveEvents.stop();
 		this.socket.disconnect();
 	}
-	toggleNotifications() {
-		this.storage.setItem('admin-notifications', this.notifications ? 'false' : 'true');
+	async toggleNotifications() {
+		if (!this.running || this.requestingNotifications) return;
+		if (!window.Notification) {
+			this.error = 'Desktop notifications are unavailable in this browser.';
+			return;
+		}
+
+		const enable = !this.notifications;
+		let permission = window.Notification.permission;
+		if (permission === 'default') {
+			this.requestingNotifications = true;
+			try {
+				permission = await window.Notification.requestPermission();
+			} catch {
+				if (this.running) this.error = 'Could not request notifications. Check your browser settings.';
+				return;
+			} finally {
+				this.requestingNotifications = false;
+			}
+		}
+		if (!this.running) return;
+		if (permission === 'granted') {
+			this.storage.setItem('admin-notifications', String(enable));
+		} else if (permission === 'denied') {
+			this.error = 'Allow notifications for this site in your browser settings.';
+		}
 	}
 	// other
 	getCounts() {
@@ -599,7 +622,7 @@ export class AdminModel {
 		document.title = `${ponies} | ${count}${repeat('!', inred)}${flag ? ' 🚩' : ''}${!this.connected ? ' ⚠' : ''} | The Server`;
 	}
 	private notify(title: string, body: string) {
-		if (this.notifications && window.Notification && window.Notification.permission === 'granted') {
+		if (this.notifications) {
 			const n = new window.Notification(title, {
 				body: body || '',
 				icon: getUrl('images/logo-120.png'),
