@@ -195,6 +195,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <a href="#asset-packs">Asset packs</a>
 <p>Implementation</p><a href="#fw01"><small>FW01</small>Guide and SDK</a>
 <a href="#fw02"><small>FW02</small>Game modes</a>
+<a href="#fw02b"><small>FW02B</small>Mode isolation</a>
 <a href="#fw03"><small>FW03</small>Content and saves</a>
 <a href="#fw04"><small>FW04</small>Gameplay modules</a>
 <a href="#fw05"><small>FW05</small>Redux Studio</a>
@@ -258,7 +259,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <use href="#star" x="108" y="51"/><path fill="#ffe0b9" d="M32 63h2v2h-2zm85 1h2v2h-2zm-42 9h2v2h-2zm29 0h2v2h-2z"/>
 </g>
 </svg></div>
-<p class="note">Design revision based on <code>dev</code> at <code>665c22c</code>, 29 December 2026. Start with the <a href="../docs/README.md">developer guide</a> for code you can change today. The mode switch, SDK, new paths, Studio and Blueprint examples below are proposals. Priority and status live in the index.</p>
+<p class="note">Original baseline <code>665c22c</code>. The FW02B proposal follows <code>3101651</code>. See the <a href="../docs/README.md">developer guide</a>, <a href="framework-log.md">verification log</a> and <a href="README.md#redux-framework">card status</a>.</p>
 <p class="goal"><strong>First release test.</strong> An existing operator updates without editing configuration and sees the same game. A beginner changes a harvest reward in one place. A mode author adds a resource using only the documented SDK. A maintainer traces an unusual movement rule into the engine, changes it in a fork and finds the tests that protect other players.</p>
 </section>
 <section id="baseline">
@@ -275,7 +276,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Area">World</td>
-<td data-label="Current contract"><a href="../src/ts/server/start.ts"><code>start</code></a> installs the main map and cave. The sample <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> is gated by <code>DEVELOPMENT</code>.</td>
+<td data-label="Current contract"><a href="../src/ts/server/start.ts"><code>start</code></a> installs town and the cave by default or Expedition on request. The sample <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> is gated by <code>DEVELOPMENT</code>.</td>
 <td data-label="Constraint for extensions"><a href="../src/ts/server/world.ts"><code>World.getMainMap</code></a> uses the first map. Private instances have special house and island paths.</td>
 </tr>
 <tr>
@@ -313,7 +314,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <ul>
 <li><a href="../src/ts/components/shared/play-box/play-box.pug">PlayBox</a> already selects a server. <a href="../src/ts/server/config.ts">Configuration</a> selects a server entry and <a href="../src/ts/server/serverActionsManager.ts"><code>createServerActionsFactory</code></a> constructs its world. One optional mode setting per game server fits this path. Reuse the existing Play menu.</li>
 <li><a href="../src/ts/server/characterUtils.ts"><code>getCharacterState</code></a> reads the saved position by server ID. <a href="../src/ts/server/playerUtils.ts"><code>createCharacterState</code></a> records map ID and held type name. House and island slots live on the account. A separate game server ID helps with positions but does not isolate every piece of data.</li>
-<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> calls <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a> with tile indices from the original town. The <a href="../src/ts/server/maps/caveMap.ts">cave</a> and <a href="../src/ts/server/maps/islandMap.ts">island</a> return to named town spawns. Swapping the first map alone would leave these assumptions in place.</li>
+<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> skips the call to <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a> for Expedition. The <a href="../src/ts/server/maps/caveMap.ts">cave</a> and <a href="../src/ts/server/maps/islandMap.ts">island</a> return to named town spawns. Swapping the first map alone would leave these assumptions in place.</li>
 </ul>
 </section>
 <section id="architecture">
@@ -349,25 +350,24 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </table></div>
 <p>A server with only Pony Town needs no extra configuration, mode picker, SDK initialization, graph interpreter or new UI. Interactive chat, parties, character editing, building, islands, existing events and moderation remain part of the base game. Leave working code in place. Extract a shared function when a concrete second use appears.</p>
 <h3>Proposed source layout</h3>
-<p>Keep the current client, shared, server and tool directories. Add the example as one folder. The proposed <code>server/modes/expedition/index.ts</code> is the first file a new author opens. Create a new file only when it owns behavior.</p>
-<pre><code class="language-text">src/ts/
-├── common/                 # entities, contracts, movement
-├── client/                 # input, rendering, local state
-├── components/tools/       # existing editor tools
-└── server/
-    ├── start.ts
-    ├── maps/               # existing Pony Town maps
-    ├── world.ts
-    └── modes/expedition/   # proposed example
-        ├── index.ts        # settings and composition
-        ├── map.ts          # terrain, spawn and placements
-        ├── gathering.ts
-        ├── inventory.ts
-        └── chest.ts
+<p>Today the <a href="../src/ts/server/modes/expedition/index.ts">Expedition folder</a> holds the server rules. FW02B brings object definitions and client views into the same folder. Keep the <code>src/ts</code> compiler root and current engine entry points.</p>
+<pre><code class="language-text">src/ts/modes/
+├── server.ts
+├── shared.ts
+├── client.ts
+└── expedition/
+    ├── README.md
+    ├── server/
+    │   ├── index.ts
+    │   ├── gathering.ts
+    │   ├── inventory.ts
+    │   └── chest.ts
+    ├── shared/entities.ts
+    └── client/entities.ts
 </code></pre>
 <h3>Delivery order</h3>
-<figure class=""><figcaption>First playable example and follow-up work</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Guide and SDK</a><a href="#fw02"><small>FW02</small>Mode</a><a href="#fw04"><small>FW04</small>Modules</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>New entity types</a><a href="#fw05"><small>FW05</small>Studio</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw07"><small>FW07</small>Separate physics trials</a><a href="#fw08"><small>FW08</small>Add-ons on demand</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Independent work on asset selection</a></div></div></figure>
-<p>Follow FW01 → FW02 → FW04 using existing graphics. The numeric references stay stable across revisions. In parallel, <a href="#asset-packs">FW03A and FW03B</a> separate the asset choice from game modes. FW03 adds new gameplay types when needed. Studio, Blueprint and physics are separate follow-ups. Distribution depends on operator demand.</p>
+<figure class=""><figcaption>First playable example and follow-up work</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Guide and SDK</a><a href="#fw02"><small>FW02</small>Mode</a><a href="#fw04"><small>FW04</small>Modules</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>New entity types</a><a href="#fw02b"><small>FW02B</small>One folder per mode</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw07"><small>FW07</small>Separate physics trials</a><a href="#fw08"><small>FW08</small>Add-ons on demand</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Independent work on asset selection</a></div></div></figure>
+<p>Repeat FW02 and FW03 with two independent BrowserMCP sessions. Then follow the <a href="framework-mode-isolation-prompt.md">FW02B prompt</a> before starting Studio. Independent asset sourcing for FW03B can proceed separately.</p>
 </section>
 <section id="asset-packs">
 <h2>Asset packs</h2>
@@ -490,7 +490,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </section>
 <section id="fw02">
 <h2><span>FW02</span>Modes and lifecycle</h2>
-<p><strong>Deliverable.</strong> Add one optional field to <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Omitted or <code>town</code> selects the existing startup path. Only <code>expedition</code> opts in. Reject other explicit values before admission. The following proposed fragment belongs to a second entry in <a href="../config-template.json"><code>servers[]</code></a>. Supply the normal host, port, path and other deployment fields separately.</p>
+<p><strong>Current contract.</strong> The optional <code>mode</code> field belongs to <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Omitted or <code>town</code> selects the existing startup path. Only <code>expedition</code> opts in. Reject other explicit values before admission. The following fragment belongs to a second entry in <a href="../config-template.json"><code>servers[]</code></a>. Supply the normal host, port, path and other deployment fields separately.</p>
 <pre tabindex="0"><code class="language-json">{
   &quot;id&quot;: &quot;demo&quot;,
   &quot;name&quot;: &quot;Expedition&quot;,
@@ -504,6 +504,15 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <li>Reuse the <a href="../src/ts/server/serverInterfaces.ts">controller lifecycle</a>. Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.</li>
 </ol>
 <p class="accept"><strong>Acceptance.</strong> Boot an unchanged config in a normal build. Verify chat, parties, editor access, island saves, cave return, season change and reconnect. Add the demo with its own ID. Visit both servers with the same character, restart and rejoin. Verify independent spawns and untouched town saves. Reject a misspelled mode. Remove the demo entry and confirm the original server still works.</p>
+</section>
+<section id="fw02b">
+<h2><span>FW02B</span>Mode isolation</h2>
+<ol>
+<li><strong>Server.</strong> Select a statically registered mode at startup. Preserve the default town, its maps and saves. Each map instance owns its inventory, chest and timers.</li>
+<li><strong>Content.</strong> Move the pine definition and view into Expedition. Preserve slots 0–712 and <code>expedition:branch_pine</code> at 713 even with the demo server disabled. Check source and compiled import boundaries.</li>
+<li><strong>Author walkthrough.</strong> Follow the guide to add a temporary mode with a spawn and sign. Join through Play, check the private reply, remove the example and rejoin both original servers.</li>
+</ol>
+<p class="accept"><strong>Acceptance.</strong> The server-only example requires its own folder, one registration and local server configuration. See the <a href="framework.md#fw02b-mode-isolation">full FW02B checks</a>.</p>
 </section>
 <section id="fw03">
 <h2><span>FW03</span>Content and compatibility</h2>
@@ -521,12 +530,12 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Identity">Content key</td>
-<td data-label="Example"><code>expedition:apple_tree</code></td>
+<td data-label="Example"><code>expedition:branch_pine</code></td>
 <td data-label="Lifetime">Persistent across saves and builds. Preserve existing unqualified base names and document aliases when renaming content.</td>
 </tr>
 <tr>
 <td data-label="Identity">Wire type</td>
-<td data-label="Example"><code>713</code> (illustrative)</td>
+<td data-label="Example"><code>713</code></td>
 <td data-label="Lifetime">Compact agreed value for this catalog. Preserve the base prefix, append new types deterministically and reject overflow.</td>
 </tr>
 <tr>
@@ -778,6 +787,11 @@ defineEntity({
 <td data-label="Milestone">FW03</td>
 <td data-label="Creator task">Add a new tree type with its own harvesting rules.</td>
 <td data-label="Observable result">Both clients agree on visuals and collision. The server can restart with the same catalog.</td>
+</tr>
+<tr>
+<td data-label="Milestone">FW02B</td>
+<td data-label="Creator task">Edit an Expedition rule and try a temporary mode.</td>
+<td data-label="Observable result">An author adds and removes a server-only mode without engine edits.</td>
 </tr>
 <tr>
 <td data-label="Milestone">FW05–FW06</td>

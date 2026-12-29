@@ -4,7 +4,7 @@ Keep Pony Town Redux as an interactive social space. Offer one optional example,
 
 [Plan and priorities](README.md#redux-framework) · [Illustrated English edition](framework.en.html) · [Русская версия](framework.ru.html)
 
-Design revision based on `dev` at `665c22c`, 29 December 2026. Start with the [developer guide](../docs/README.md) for code you can change today. See the [implementation log](framework-log.md) for working features and verification gaps. Studio and Blueprint remain proposals. Priority and status live in the index.
+The original baseline used `dev` at `665c22c`. The [mode isolation proposal](#fw02b-mode-isolation) follows `framework/foundation` at `3101651`. Start with the [developer guide](../docs/README.md) for code you can change today. See the [implementation log](framework-log.md) for working features and verification gaps. Priority and status live in the index.
 
 **First release test.** An existing operator updates without editing configuration and sees the same game. A beginner changes a harvest reward in one place. A mode author adds a resource using only the documented SDK. A maintainer traces an unusual movement rule into the engine, changes it in a fork and finds the tests that protect other players.
 
@@ -14,7 +14,7 @@ The project already separates browser, server and shared code. [ARCH01–ARCH03]
 
 | Area | Current contract | Constraint for extensions |
 | --- | --- | --- |
-| World | [`start`](../src/ts/server/start.ts) installs the main map and cave. The sample [`createCustomMap`](../src/ts/server/maps/customMap.ts) is gated by `DEVELOPMENT`. | [`World.getMainMap`](../src/ts/server/world.ts) uses the first map. Private instances have special house and island paths. |
+| World | [`start`](../src/ts/server/start.ts) installs town and the cave by default or Expedition on request. The sample [`createCustomMap`](../src/ts/server/maps/customMap.ts) is gated by `DEVELOPMENT`. | [`World.getMainMap`](../src/ts/server/world.ts) uses the first map. Private instances have special house and island paths. |
 | Game logic | [`createMainMap`](../src/ts/server/maps/mainMap.ts) attaches handlers. [`interactWith` and `useHeldItem`](../src/ts/server/playerUtils.ts) know about specific items. | A held item and gift counters do not provide a general inventory, economy or crafting API. |
 | Entities | [`register`](../src/ts/common/entities.ts) assigns types by order. [`attachEntityView`](../src/ts/client/entities.ts) uses the matching view table. | Adding a registration on just one side can change what the same number means. |
 | Simulation | [`World.update`](../src/ts/server/world.ts) moves entities, updates subscriptions and runs controllers. [`SERVER_FPS`](../src/ts/common/constants.ts) is 10. | [`createMove`](../src/ts/server/move.ts) checks client positions. [`updatePosition`](../src/ts/common/collision.ts) assumes pony geometry for collision. |
@@ -38,7 +38,7 @@ A click in [`game.ts`](../src/ts/client/game.ts), [`interact`](../src/ts/client/
 
 - [PlayBox](../src/ts/components/shared/play-box/play-box.pug) already selects a server. [Configuration](../src/ts/server/config.ts) selects a server entry and [`createServerActionsFactory`](../src/ts/server/serverActionsManager.ts) constructs its world. One optional mode setting per game server fits this path. Reuse the existing Play menu.
 - [`getCharacterState`](../src/ts/server/characterUtils.ts) reads the saved position by server ID. [`createCharacterState`](../src/ts/server/playerUtils.ts) records map ID and held type name. House and island slots live on the account. A separate game server ID helps with positions but does not isolate every piece of data.
-- [`World.setSeason`](../src/ts/server/world.ts) calls [`updateMainMapSeason`](../src/ts/server/maps/mainMap.ts) with tile indices from the original town. The [cave](../src/ts/server/maps/caveMap.ts) and [island](../src/ts/server/maps/islandMap.ts) return to named town spawns. Swapping the first map alone would leave these assumptions in place.
+- [`World.setSeason`](../src/ts/server/world.ts) skips [town tile edits](../src/ts/server/maps/mainMap.ts) for Expedition. The [cave](../src/ts/server/maps/caveMap.ts) and [island](../src/ts/server/maps/islandMap.ts) return to named town spawns. A new mode needs to opt into these town rules explicitly.
 
 ## Architecture
 
@@ -67,24 +67,29 @@ A server with only Pony Town needs no extra configuration, mode picker, SDK init
 
 ### Proposed source layout
 
-Keep the current client, shared, server and tool directories. Add the example as one folder. The proposed `server/modes/expedition/index.ts` is the first file a new author opens. Create a new file only when it owns behavior.
+Today [`createExpedition`](../src/ts/server/modes/expedition/index.ts) groups the server rules. Adding the branch pine also required changes to the engine's catalog, renderer, SDK and sprite checks. [FW02B](#fw02b-mode-isolation) groups the code by mode first, then by where it runs.
+
+Use `src/ts/modes/<id>/` for the proposal. Keeping it under the [TypeScript root](../tsconfig.json) preserves the existing `src/scripts/server/server.js` entry point. A separate `src/modes/` root would also require changes to compilation and [dependency resolution](../tools/check-architecture.cjs).
 
 ```text
 src/ts/
-├── common/                 # entities, contracts, movement
-├── client/                 # input, rendering, local state
-├── components/tools/       # existing editor tools
-└── server/
-    ├── start.ts
-    ├── maps/               # existing Pony Town maps
-    ├── world.ts
-    └── modes/expedition/   # proposed example
-        ├── index.ts        # settings and composition
-        ├── map.ts          # terrain, spawn and placements
-        ├── gathering.ts
-        ├── inventory.ts
-        └── chest.ts
+├── server/maps/                # existing town implementation stays here
+└── modes/
+    ├── server.ts               # explicit server registrations
+    ├── shared.ts               # ordered content registrations
+    ├── client.ts               # matching view registrations
+    └── expedition/
+        ├── README.md           # where to start, test and reset
+        ├── server/
+        │   ├── index.ts        # settings, map, spawn and sign
+        │   ├── gathering.ts
+        │   ├── inventory.ts
+        │   └── chest.ts
+        ├── shared/entities.ts  # permanent key and collider
+        └── client/entities.ts  # appearance and sprite requirements
 ```
+
+These filenames illustrate ownership. A server-only mode can start with one file and one static registration. Split out settings or maps when needed. Keep private settings on the server. Use existing asset keys and the [pack pipeline](#asset-packs) for artwork. Register only the sides a mode supplies. A shared import must never pull in the other two entry points.
 
 ### Delivery order
 
@@ -94,13 +99,13 @@ flowchart LR
     FW04 --> FW03["FW03 · New entity type"]
     A["FW03A · Asset selection"] --> FW03
     A --> B["FW03B · Independent release"]
-    A --> FW05
-    FW04 --> FW05["FW05 · Authoring tools"] --> FW06["FW06 · Blueprint"]
+    FW03 --> Isolation["FW02B · One folder per mode"]
+    Isolation --> FW05["FW05 · Authoring tools"] --> FW06["FW06 · Blueprint"]
     FW04 --> FW07["FW07 · Physics"]
     FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
 ```
 
-Follow FW01 → FW02 → FW04 using existing graphics. The numeric references stay stable across revisions. In parallel, [FW03A and FW03B](#asset-packs) separate the asset choice from game modes. FW03 adds new gameplay types when needed. Studio, Blueprint and physics are separate follow-ups. Distribution depends on operator demand.
+Repeat the [FW02](framework-log.md#travel-and-reconnect) and [FW03](framework-log.md#branch-pine) browser checks on the foundation before moving code. Follow the [next implementation prompt](framework-mode-isolation-prompt.md) through FW02B. Finish the author walkthrough before expanding the SDK or building Studio. Independent asset sourcing can proceed in parallel.
 
 ## Asset packs
 
@@ -187,7 +192,7 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 
 ## FW02 Modes and lifecycle
 
-**Deliverable.** Add one optional field to [`ServerConfig`](../src/ts/server/adminInterfaces.ts). Omitted or `town` selects the existing startup path. Only `expedition` opts in. Reject other explicit values before admission. The following proposed fragment belongs to a second entry in [`servers[]`](../config-template.json). Supply the normal host, port, path and other deployment fields separately.
+**Current contract.** The optional `mode` field in [`ServerConfig`](../src/ts/server/adminInterfaces.ts) selects the game. Omitted or `town` selects the existing startup path. Only `expedition` opts in. Reject other explicit values before admission. This fragment belongs to a second entry in [`servers[]`](../config-template.json). Supply the normal host, port, path and other deployment fields separately.
 
 ```json
 {
@@ -203,6 +208,35 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 4. Reuse the [controller lifecycle](../src/ts/server/serverInterfaces.ts). Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.
 
 **Acceptance.** Boot an unchanged config in a normal build. Verify chat, parties, editor access, island saves, cave return, season change and reconnect. Add the demo with its own ID. Visit both servers with the same character, restart and rejoin. Verify independent spawns and untouched town saves. Reject a misspelled mode. Remove the demo entry and confirm the original server still works.
+
+## FW02B Mode isolation
+
+**Proposed outcome.** An author can add a server with a map, spawn and clickable sign by editing one mode folder, one static registration and a local server entry. Editing a reward or adding a resource with existing art stays inside the folder. A new object type also needs explicit shared and client registration under `modes/`. The engine supplies the operations. It has no list of Expedition rules or objects.
+
+Use the [proposed layout](#proposed-source-layout) and [implementation prompt](framework-mode-isolation-prompt.md). Keep direct TypeScript imports, the current Play selector and one coordinated build. Reviewed mode code runs with the privileges of its host. Folder boundaries provide organization and build checks. Runtime discovery, sandboxing and independent installation belong to [FW08](#fw08-distribution-and-isolation).
+
+### FW02B.1 Server and lifecycle
+
+1. Give [`validateServerModes`](../src/ts/server/config.ts), [`ServerConfig`](../src/ts/server/adminInterfaces.ts) and [`start`](../src/ts/server/start.ts) one source for valid mode IDs. Reject duplicate registrations and unknown modes before admission. Multiple servers may select the same mode. Preserve existing town IDs and the extra checks on optional server IDs. Selecting a mode must never change the server ID used for saves.
+2. Keep `installTown` as the default entry with its current map order and development, beta and test gates. Leave town maps in place. Move Expedition's server files together. Give the selected mode responsibility for map setup, named interactions, seasonal tile edits and access to private destinations. Keep common season updates, admission, authorization, timing and teardown in the engine. New modes start without town travel privileges.
+3. Resolve the mode once at startup. Never create maps, bags, handlers or timers on import. Scope state to the live map and revalidate interactions after travel or reconnect. Expose the operations for the walkthrough through documented server SDK exports. Start with creating a map, setting its spawn and placing a sign. Reuse existing helpers where their contracts fit.
+4. Extend [architecture checks](../tools/check-architecture.cjs) and their tests as each new path appears. Check source and emitted imports, including transitive dependencies and the actual server and browser entry points.
+
+**Acceptance.** Repeat [FW02](#fw02-modes-and-lifecycle) and [FW04](#fw04-gameplay-modules). Two instances keep separate resources, bags and timers. Disposing one cancels its pending returns. Town gains no demo interactions. No Expedition ID checks remain in generic startup, configuration or [`World`](../src/ts/server/world.ts).
+
+### FW02B.2 Content and views
+
+1. Move the pine definition out of the [base catalog](../src/ts/common/entities.ts), its binding out of the [base views](../src/ts/client/entityViews.ts) and its specific requirements out of [`generateGameData`](../src/ts/tools/game-data.ts). Pass mode definitions through the existing registration and validation paths. Keep [`Place`](../src/ts/server/sdk.ts) typed without maintaining a second list of mode objects in the SDK. Preserve working recipes and document any import changes.
+2. Build one deterministic catalog for **all** servers, including town with the demo disabled. Preserve slots 0–712 and `expedition:branch_pine` at 713. Only a live Expedition placement grants wood. A saved pine remains decorative. Keep packet layouts, version checks, names and slot bytes compatible. Removing a server entry must never remove a saved type.
+3. Cover moved files in sprite cache invalidation, clean generation, incremental builds, watches and packaging. Keep server code out of the client, browser dependencies out of the server and both platforms out of shared definitions. Add failing import fixtures. Check bootstrap order on a clean checkout without generated gameplay data.
+
+**Acceptance.** Repeat [FW03](#fw03-content-and-compatibility) and the [Orchard comparison](framework-log.md#select-an-asset-pack). Prove identical IDs, collision, rewards, seasonal views and save recovery before and after the move. Duplicate keys, overflow, missing views and invalid sprite data must still fail before replacing a valid build.
+
+### FW02B.3 Author walkthrough
+
+Follow the guide from the local production preview in a disposable checkout. Use documented SDK exports to add a temporary server-only mode with a spawn and sign. Register it, rebuild and enter it through Play. Verify a private reply, reconnect and isolation from both existing servers. Then remove the test mode, registration and server entry, rebuild and rejoin town and Expedition.
+
+**Acceptance.** Record the exact files touched. The new mode needs no engine, SDK, generator, build configuration or client edits. Change the Expedition reward and pine delay independently inside its folder and undo both. Verify the [guide, API and source links](#documentation-is-part-of-the-feature) in the production preview. Keep the recipe and regression coverage. Ship only town and Expedition.
 
 ## FW03 Content and compatibility
 
@@ -224,8 +258,8 @@ flowchart LR
 
 | Identity | Example | Lifetime |
 | --- | --- | --- |
-| Content key | `expedition:apple_tree` | Persistent across saves and builds. Preserve existing unqualified base names and document aliases when renaming content. |
-| Wire type | `713` (illustrative) | Compact agreed value for this catalog. Preserve the base prefix, append new types deterministically and reject overflow. |
+| Content key | `expedition:branch_pine` | Persistent across saves and builds. Preserve existing unqualified base names and document aliases when renaming content. |
+| Wire type | `713` | Compact agreed value for this catalog. Preserve the base prefix, append new types deterministically and reject overflow. |
 | Live entity | `entityId` | Server-assigned reference to one tree in one live world. Re-resolve the target before each mutation. |
 
 **Build.** Compose gameplay definitions with [mixins](../src/ts/common/mixins.ts) and [colliders](../src/ts/common/colliders.ts). Bind [client views](../src/ts/client/entityViews.ts) by the same key. Feed source art through [`generateGameData`](../src/ts/tools/game-data.ts) and the [sprite pipeline](../gulpfile.js). Check atlas references, origins, bounds, palettes, generated `gameplay.ts` and `terrain.bin` together. The server must run without loading graphics.
@@ -413,6 +447,7 @@ flowchart LR
 | FW02 | Join the demo through Play and interact with a sign. | The town server stays unchanged. Rejoining places each character on a valid map. |
 | FW04 | Gather, store, withdraw and wait for a resource to return. | A second client sees the resource disappear and return. Only the owner sees personal counts. |
 | FW03 | Add a new tree type with its own harvesting rules. | Both clients agree on visuals and collision. The server can restart with the same catalog. |
+| FW02B | Change a rule inside Expedition and try a second mode using the guide. | The author can add and remove a server-only mode without editing the engine. |
 | FW05–FW06 | Use the same map to test a locked reward chest, then implement that variant in Blueprint. | The graph and TypeScript give identical results. The original exchange chest stays available. |
 
 **Later experiments.** Add ore, an axe recipe, a trader or persistent progression one at a time if needed to teach an operation. Keep a single example. Any persistent variant needs a separate storage design and migration checks.
