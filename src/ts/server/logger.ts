@@ -1,3 +1,4 @@
+import { mkdirSync } from 'fs';
 import { dailyfile } from 'tracer';
 import { ChatType, isPublicChat } from '../common/interfaces';
 import { IClient } from './serverInterfaces';
@@ -9,14 +10,21 @@ import { ID } from './db';
 
 export { logger } from './consoleLogger';
 
-const daily = dailyfile({
-	root: pathTo('logs'),
-	maxLogFiles: 14,
-	dateformat: 'HH:MM:ss',
-	format: '{{timestamp}} {{message}}', // ({{file}}:{{line}})
-} as any);
+export function createDailyLogger(root: string) {
+	// On Windows tracer opens the stream before its asynchronous mkdir finishes.
+	mkdirSync(root, { recursive: true });
+	return dailyfile({
+		root,
+		maxLogFiles: 14,
+		dateformat: 'HH:MM:ss',
+		format: '{{timestamp}} {{message}}',
+	});
+}
+
+let daily: ReturnType<typeof createDailyLogger> | undefined;
 
 export function log(message: string) {
+	daily ??= createDailyLogger(pathTo('logs'));
 	daily.info(message);
 }
 
