@@ -24,7 +24,8 @@ FROM base
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/pony-town.js /app/cli.js ./
-COPY LICENSE_*.txt ./
+COPY LICENSE ./
+COPY licenses/ ./licenses/
 COPY --from=build /app/build ./build
 COPY --from=build /app/src/scripts ./src/scripts
 COPY --from=build /app/src/maps ./src/maps

@@ -10,10 +10,12 @@ Pony Town Redux is an independent [Pony Town](https://pony.town) custom server p
 
 ## Licensing
 
-Pony Town Redux distributes its code under the [MIT License](LICENSE_CODE.txt). The art and music assets are released under the CC BY-NC 4.0 non-commercial license.
-The assets cannot be used for commercial purposes in any way including crowdfunding such as Patreon or PayPal donations without permission.
-See [LICENSE_ART.txt](LICENSE_ART.txt) and [LICENSE_MUSIC.txt](LICENSE_MUSIC.txt) for the asset license terms.
-The hoof sound library has [separate credits and license terms](LICENSE_SFX.txt).
+Pony Town Redux distributes its code under the [MIT License](LICENSE).
+
+- Art and music use CC BY-NC 4.0. Commercial use, including crowdfunding through Patreon or PayPal donations, requires permission. See [art terms](licenses/LICENSE_ART.txt) and [music terms](licenses/LICENSE_MUSIC.txt).
+- The imported hoofstep library has [its own credits and license terms](licenses/LICENSE_HOOFSTEPS.txt).
+- The five synthesized interface and building sound effects use [CC BY 4.0](licenses/LICENSE_UI_SFX.txt). Commercial use and modification are allowed with attribution.
+
 To discuss licensing, contact `ponytownhelp@gmail.com`.
 
 ## Run with Docker Compose

@@ -14,7 +14,7 @@ build_paths = (
     "tools/build-assets.cjs", "eslint.config.mjs", "eslint-suppressions.json",
     "package.json", "package-lock.json", "gulpfile.js", "tsconfig*.json",
     "webpack*.js", "workbox-config.js", "pony-town.js", "cli.js",
-    "LICENSE_*.txt", "CHANGELOG.md", "DEVCHANGELOG.md",
+    "LICENSE", "licenses", "CHANGELOG.md", "DEVCHANGELOG.md",
     "assets", "assets-source", "favicons", "public", "src", "views",
 )
 tracked = subprocess.check_output(

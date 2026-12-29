@@ -6,9 +6,11 @@
 
 - Trigger client-side steps on the two diagonal contacts of the existing trot cycle. Select sounds by movement, floor and season. Handle water and flight transitions separately.
 - Route player sounds through Howler's Web Audio context with distance attenuation, stereo panning, eight remote voices and one shared indoor reverb per map. Browser settings control audience, player volume and UI feedback.
-- Added the PPM/2 hoof library through Git LFS. See LICENSE_SFX.txt for sources and attribution.
+- Added the PPM/2 hoof library through Git LFS. See `licenses/LICENSE_HOOFSTEPS.txt` for sources and attribution.
 
 ### Build, hosting and release
+
+- Keep the MIT code license at the repository root and include the separate asset notices from `licenses/` in the Docker image and source release. The synthesized UI and building sounds use CC BY 4.0.
 
 - Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
 - Updated Gulp, Browserslist data, core-js, Express within the 4.x line and Passport. Preserved binary assets through the Gulp upgrade and verified local password sessions across the Passport upgrade.

@@ -19,7 +19,7 @@ Keep the existing sprite cadence and use the visible contacts to time local audi
 
 The existing [audio service](../src/ts/components/services/audio.ts) plays UI and building sounds. The [pony update](../src/ts/client/pony.ts) selects the rendered frame. The [settings dialog](../src/ts/components/shared/settings-modal/settings-modal.pug) already provides the master switch.
 
-**SFX02.** The production manifest contained 254 byte-identical Ogg copies. BrowserMCP fetched and decoded all 254 on the isolated local server. [Source and license details](../LICENSE_SFX.txt) cover the material directories and the four files credited only to PPM/2.
+**SFX02.** The production manifest contained 254 byte-identical Ogg copies. BrowserMCP fetched and decoded all 254 on the isolated local server. [Source and license details](../licenses/LICENSE_HOOFSTEPS.txt) cover the material directories and the four files credited only to PPM/2.
 
 **SFX03.** 21 focused tests passed. BrowserMCP verified the disabled master state, audience dropdown, slider by pointer and keyboard, separate UI mute, OK, Reset followed by Cancel, and reload. Checked the invitation dropdown alongside these controls and constrained the dialog to 320 CSS pixels.
 
@@ -50,4 +50,4 @@ Completed locally on `dev` on December 29, 2026. The plan landed in `4651f5c`, t
 
 - The production build, TypeScript check, lint and compiled architecture check passed with zero module boundary violations. The compiled suite had 3,260 passes and 25 pending. Tool tests had 32 passes and one skip. See [contacts and mixing](../src/ts/tests/client/hoofSounds.spec.ts), [audio lifecycle](../src/ts/tests/services/audio.spec.ts) and [settings](../src/ts/tests/services/settingsService.spec.ts).
 - Browser checks used desktop Chrome, disposable accounts and an isolated local server. Synthetic touch input and a narrow dialog covered the controls. Physical mobile devices, speaker latency and subjective balance still need listening checks. Playback depends on Web Audio and browser Ogg decoding. A sample that has yet to load is skipped.
-- [LICENSE_SFX.txt](../LICENSE_SFX.txt) records the WTFPL v2 attribution for 250 matching files. The individual terms for the three active PPM/2 clops and the unused falldown.ogg remain unconfirmed. Review those four files before public distribution.
+- The [hoofstep notice](../licenses/LICENSE_HOOFSTEPS.txt) records the WTFPL v2 attribution for 250 matching files. The individual terms for the three active PPM/2 clops and the unused falldown.ogg remain unconfirmed. Review those four files before public distribution.

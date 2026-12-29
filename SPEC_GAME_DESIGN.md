@@ -33,7 +33,7 @@ Use [map data](src/maps/) together with [server map construction](src/ts/server/
 - Build the silhouette first. Use connected clusters of pixels, material-colored outlines, grouped midtones and small highlights. Reserve the strongest edges for parts that need to read at play scale. Avoid noisy single-pixel texture across large surfaces.
 - Use irregular but connected edges for grass, dirt, water and stone. Inspect repeated tiles in a patch large enough to reveal seams, obvious stamps and abrupt changes in texture. Test corners and transitions in both directions.
 - Keep sprite edges crisp through existing pixel rendering and palette paths. Use soft falloff for light where the renderer supports it. Avoid baking scene-wide lighting or a permanent night tint into reusable art.
-- Edit the relevant [asset sources](assets-source/) and follow the [asset workflow](README.md#adding-assets). Preserve existing sprite IDs, palette mappings, animation anchors and saved selections. Follow [asset licensing](LICENSE_ART.txt) and record attribution where required.
+- Edit the relevant [asset sources](assets-source/) and follow the [asset workflow](README.md#adding-assets). Preserve existing sprite IDs, palette mappings, animation anchors and saved selections. Follow [asset licensing](README.md#licensing) and record attribution where required.
 
 ## Color, lighting and depth
 
