@@ -51,6 +51,7 @@ import { Key } from './input/input';
 import { loadAndInitSpriteSheets } from './spriteUtils';
 import { version, isMobile } from './data';
 import { Game } from './gameLoop';
+import { resetGameFields } from './gameUtils';
 import { Audio, SoundEffect } from '../components/services/audio';
 import { getPixelRatio } from './canvasUtils';
 import { colorToFloatArray, parseColor, colorToExistingFloatArray } from '../common/color';
@@ -892,23 +893,20 @@ export class PonyTownGame implements Game {
 		this.lighting = undefined;
 		if (this.ownerTools) this.ownerTools.close();
 		this.settings.saving(() => false);
-		this.loaded = false;
+		resetGameFields(this);
 		this.fullyLoaded = false;
 		this.player = undefined;
 		this.selected = undefined;
-		this.party = undefined;
 		this.rightOverride = undefined;
 		this.headTurnedOverride = undefined;
 		this.stateOverride = undefined;
 		this.notifications = [];
-		this.minimap = undefined;
 		this.map = createWorldMap();
 		this.camera = createCamera();
 
-		if (this.socket) {
-			this.socket.disconnect();
-			this.socket = undefined;
-		}
+		const socket = this.socket;
+		this.socket = undefined;
+		socket?.disconnect();
 
 		this.audio.stop();
 		this.input.release();

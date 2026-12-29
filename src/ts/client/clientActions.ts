@@ -48,6 +48,8 @@ export class ClientActions implements SocketClient, GameClient {
 		this.game.send(server => server.actionParam2(Action.Info, info));
 	}
 	disconnected() {
+		// A previous WebSocket can finish closing after the next Play session has started.
+		if (this.game.socket?.client !== this) return;
 		if (this.game.ownerTools) this.game.ownerTools.close();
 		resetGameFields(this.game);
 		this.apply(() => this.gameService.disconnected());

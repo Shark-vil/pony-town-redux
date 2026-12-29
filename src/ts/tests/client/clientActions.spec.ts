@@ -12,7 +12,7 @@ import { Pony } from '../../client/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
-import { GameService } from '../../components/services/gameService';
+import { ClientSocketService, GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
 import { mock, entity, mockSubject, MockSubject } from '../mocks';
 import { encodeUpdateSimple } from '../updatePackets';
@@ -64,6 +64,7 @@ describe('ClientActions', () => {
 		} as any;
 		model.ponies = [];
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
+		game.socket = { client: clientActions } as ClientSocketService;
 	});
 
 	it('clears command access on disconnect', () => {
@@ -148,6 +149,45 @@ describe('ClientActions', () => {
 	});
 
 	describe('disconnected()', () => {
+		it('ignores a late close from the previous Play session', () => {
+			const current = new ClientActions(gameService as any, game, model as any, zone as any);
+			game.socket = { client: current } as ClientSocketService;
+			game.loaded = true;
+			game.playerId = 42;
+			current.chatCommands(['help']);
+			const { width, height } = game.map;
+			current.mapTest(width, height, new Uint8Array(width * height * 4));
+
+			clientActions.disconnected();
+
+			assert.notCalled(gameService.disconnected);
+			expect(game.loaded).true;
+			expect(game.playerId).equal(42);
+			expect(game.minimap).not.undefined;
+			expect(game.chatCommands.value).eql(['help']);
+			current.disconnected();
+			assert.calledOnce(gameService.disconnected);
+			expect(game.minimap).undefined;
+		});
+
+		it('clears session state on release before the transport closes', () => {
+			const disconnect = stub();
+			game.socket!.disconnect = disconnect;
+			game.settings.saving = stub();
+			Object.assign(game, { input: { release: stub() }, audio: { stop: stub() } });
+			clientActions.chatCommands(['map']);
+			game.playerId = 42;
+
+			PonyTownGame.prototype.release.call(game);
+
+			assert.calledOnce(disconnect);
+			expect(game.socket).undefined;
+			expect(game.chatCommands.value).eql([]);
+			expect(game.playerId).undefined;
+			clientActions.disconnected();
+			assert.notCalled(gameService.disconnected);
+		});
+
 		it('notifies game service', () => {
 			clientActions.disconnected();
 

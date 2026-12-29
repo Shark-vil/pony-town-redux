@@ -182,7 +182,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Confirmed defects
 
-- [ ] **P2** [F14 · Ignore disconnects from a previous game](tasks/F14-stale-game-disconnect.md) · [Reproduction](audits/dependency-migration.md#f13)
+- [x] **P2** [F14 · Ignore disconnects from a previous game](tasks/F14-stale-game-disconnect.md) · [Reproduction](audits/dependency-migration.md#f13) · [Verification](audits/dependency-migration.md#f14)
 
 - [x] **P2** [F13 · Set chat tab width before the first view check](tasks/F13-chat-log-width.md) · [Reproduction](audits/dependency-migration.md#dep08c) · [Verification](audits/dependency-migration.md#f13)
 
