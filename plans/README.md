@@ -182,6 +182,8 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 ## Confirmed defects
 
+- [x] **P2** [F16 · Restore WebKit sprite shader startup](tasks/F16-webkit-sprite-shader.md) · [Verification](audits/dependency-migration.md#f16)
+
 - [x] **P2** [F15 · Create the log directory before the first write](tasks/F15-first-log-write.md) · [Verification](audits/dependency-migration.md#f15)
 
 - [x] **P2** [F14 · Ignore disconnects from a previous game](tasks/F14-stale-game-disconnect.md) · [Reproduction](audits/dependency-migration.md#f13) · [Verification](audits/dependency-migration.md#f14)

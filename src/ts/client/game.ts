@@ -1601,7 +1601,6 @@ export class PonyTownGame implements Game {
 				}
 				gl.useProgram(spriteShaderWithColor.program);
 				gl.uniformMatrix4fv(spriteShaderWithColor.uniforms.transform, false, this.viewMatrix);
-				gl.uniform4fv(spriteShaderWithColor.uniforms.lighting, white);
 				gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
 					normalSpriteSheet.texture!.width, normalSpriteSheet.texture!.height);
 				bindTexture(gl, 0, normalSpriteSheet.texture);
@@ -1638,7 +1637,6 @@ export class PonyTownGame implements Game {
 
 				gl.useProgram(spriteShader.program);
 				gl.uniformMatrix4fv(spriteShader.uniforms.transform, false, this.fboMatrix);
-				gl.uniform4fv(spriteShader.uniforms.lighting, white);
 				gl.uniform2f(spriteShader.uniforms.textureSize, frameBuffer!.colorTexture.width, frameBuffer!.colorTexture.height);
 				bindTexture(gl, 0, frameBuffer!.colorTexture);
 				spriteBatch.begin();
@@ -1783,7 +1781,6 @@ export class PonyTownGame implements Game {
 
 		gl.useProgram(spriteShaderWithColor.program);
 		gl.uniformMatrix4fv(spriteShaderWithColor.uniforms.transform, false, this.fboMatrix);
-		gl.uniform4fv(spriteShaderWithColor.uniforms.lighting, white);
 
 		if (((BETA && this.debug.showRegions) || (this.ownerTools && this.ownerTools.regions)) && this.player) {
 			gl.uniform2f(spriteShaderWithColor.uniforms.textureSize,
