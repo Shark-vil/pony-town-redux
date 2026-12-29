@@ -51,7 +51,7 @@ docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
 
 The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
 
-[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB. Publishing runs only on `master`, where each successful build gets `latest` and `sha-<full-sha>`. Pushes to `dev` and pull requests run the build and smoke test. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+[GitHub Actions](.github/workflows/docker.yml) builds, tests with MongoDB and publishes the image on pushes to `master` that include changes outside workflow files, the README or plans. Each successful build gets the `latest` and `sha-<full-sha>` tags. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
 ### Build from source
 
@@ -384,7 +384,7 @@ npm start
 
 Run `npm run lint` after a full `npm ci`. [ESLint](eslint.config.mjs) checks the tracked TypeScript sources before or after generation, including the gamepad template. The [style baseline](eslint-suppressions.json) records existing counts per file and rule. Additional violations fail lint. After reducing a count, run `npm run lint -- --prune-suppressions` and review the changes. The Docker build omits the lint packages.
 
-To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled`, `node --test tools/pending-socket.test.cjs` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
+Pull requests run [lint, the application build and tests](.github/workflows/push.yml). To repeat the post-build checks locally, run `npm run check-architecture -- --compiled`, `node --test tools/pending-socket.test.cjs` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
 
 After the first build, run `npm test` to compile and test or `npm run test-ts` to run the TypeScript sources directly. Use `npm run test-ts-watch` for source edits. With a separate `npm run ts-watch` process, `npm run test-watch` watches the compiled files. Each change starts a fresh test process.
 
