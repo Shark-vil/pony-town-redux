@@ -1,0 +1,13 @@
+{
+  "name": "redux-guides",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs && vitepress build guide",
+    "preview": "vitepress preview guide"
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3",
+    "vitepress": "^1.6.4"
+  }
+}
