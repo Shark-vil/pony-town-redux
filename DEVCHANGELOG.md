@@ -13,6 +13,8 @@
 - Moved global and component styles to Sass 2, Bootstrap 5 and one PostCSS pipeline. Updated utility classes and controls, kept the existing grid breakpoints and fixed tooltip contrast on dark backgrounds.
 - Moved the service worker to Workbox 7 with a local runtime. Kept admin, tools and server routes outside navigation fallback, enabled range requests for cached music and updated the mobile web app metadata.
 - Updated Mocha, Chai and Sinon. Isolated test reruns in fresh processes and replaced the ES5 coverage build with c8 reports mapped to TypeScript.
+- Enabled strict dependency resolution and removed unused runtime and build packages. Updated shared and server libraries, WebSockets, browser detection and error reporting. Preserved text and binary frame handling and corrected the one-year HSTS duration.
+- Fixed a premature account list request when opening the admin page before its socket connected.
 - Corrected the admin character removal and ignore controls, the character limit warning and the tag preview in Tools.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
 - Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.

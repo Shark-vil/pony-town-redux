@@ -97,7 +97,7 @@ Once you have the project cloned, open your terminal of choice (Command Prompt, 
 npm ci
 ```
 
-Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake in ag-sockets 4.7.0. If install scripts are disabled, run `npm run postinstall` before building.
+Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake and restores text frame handling for ag-sockets 4.7.0 with ws 8. If install scripts are disabled, run `npm run postinstall` before building.
 
 ## Setting up Database
 

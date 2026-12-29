@@ -1,18 +1,24 @@
 'use strict';
 
-// ag-sockets 4.7.0 sets isConnected only after the version frame. Cancel must
-// also close a connecting socket or an open peer waiting for that frame.
 const fs = require('node:fs');
-const file = require.resolve('ag-sockets/dist/clientSocket');
-const source = fs.readFileSync(file, 'utf8');
-const original = 'if (clientSocket.isConnected) {\n                socket.close();';
-const fixed = 'if (socket.readyState < WebSocket.CLOSING) {\n                socket.close();';
 
-if (require('ag-sockets/package.json').version !== '4.7.0' ||
-	(!source.includes(fixed) && !source.includes(original))) {
-	throw new Error('Review the ag-sockets disconnect fix and run tools/pending-socket.test.cjs');
+if (require('ag-sockets/package.json').version !== '4.7.0' || !require('ws/package.json').version.startsWith('8.')) {
+	throw new Error('Review the ag-sockets patches and run tools/pending-socket.test.cjs');
 }
 
-if (source.includes(original)) {
+function patch(file, original, fixed) {
+	const source = fs.readFileSync(file, 'utf8');
+	if (source.includes(fixed)) return;
+	if (!source.includes(original)) throw new Error('Unexpected ag-sockets source in ' + file);
 	fs.writeFileSync(file, source.replace(original, fixed));
 }
+
+// isConnected is only set after the version frame. Cancellation must also close a pending transport.
+patch(require.resolve('ag-sockets/dist/clientSocket'),
+	'if (clientSocket.isConnected) {\n                socket.close();',
+	'if (socket.readyState < WebSocket.CLOSING) {\n                socket.close();');
+
+// ws 8 sends (Buffer, isBinary). Restore text before the byte count, forceBinary check and packet decoder.
+patch(require.resolve('ag-sockets/dist/serverSocket'),
+	'var messageLength = utils_1.getLength(message);',
+	"if (flags === false) message = message.toString('utf8');\n                var messageLength = utils_1.getLength(message);");

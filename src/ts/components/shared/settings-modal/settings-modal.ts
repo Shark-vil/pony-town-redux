@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { saveAs } from 'file-saver';
 import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
 import { AccountSettings, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';

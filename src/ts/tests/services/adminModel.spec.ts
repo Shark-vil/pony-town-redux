@@ -1,6 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AdminAccounts } from '../../components/admin/admin-accounts/admin-accounts';
 import { AccountFlags, CharacterFlags } from '../../common/adminInterfaces';
 import { AdminAccountDetails } from '../../components/admin/admin-account-details/admin-account-details';
 import { assert, createSandbox, SinonFakeTimers, stub } from 'sinon';
@@ -43,6 +44,19 @@ describe('AdminModel', () => {
 		model.stop();
 		sandbox.restore();
 		(global as any).window = previous;
+	});
+
+	it('waits for the signed admin before requesting the first account page', async () => {
+		const find = sandbox.stub(model, 'findAccounts').resolves({ accounts: [], totalItems: 0, page: 0 });
+		const list = new AdminAccounts(model, mock(Router));
+		list.ngOnInit();
+		list.currentPage = 1;
+		assert.notCalled(find);
+
+		client.connected();
+		await model.accountPromise;
+		assert.calledOnce(find);
+		assert.calledWithMatch(find, { page: 0 });
 	});
 
 	it('offers a retry without claiming a stale version when the initial token is no longer valid', () => {

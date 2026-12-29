@@ -8,6 +8,8 @@ import morgan from 'morgan';
 import expressSession from 'express-session';
 import serveFavicon from 'serve-favicon';
 import Rollbar from 'rollbar';
+import hsts from 'hsts';
+import frameguard from 'frameguard';
 import passport from 'passport';
 import { MongoStore } from 'connect-mongo';
 import express from 'express';
@@ -16,7 +18,7 @@ import { compact, once } from 'lodash';
 import { copySync, removeSync, ensureDirSync } from 'fs-extra';
 import { createServerHost, createClientOptions, ServerOptions, ClientExtensions, Packet } from 'ag-sockets';
 import { config, port, server, args, version, localHost } from './config';
-import { YEAR, WEEK } from '../common/constants';
+import { YEAR, WEEK, SECOND } from '../common/constants';
 import { rollbarCheckIgnore } from '../common/rollbar';
 import { isBanned } from './adminUtils';
 import { includes } from '../common/utils';
@@ -79,11 +81,10 @@ Bluebird.config({ warnings: false, longStackTraces: !production });
 const rollbar = config.rollbar && Rollbar.init({
 	accessToken: config.rollbar.serverToken,
 	environment: config.rollbar.environment,
-	handleUncaughtExceptions: true,
-	handleUnhandledRejections: true,
+	captureUnhandledRejections: true,
 	captureUncaught: true,
 	checkIgnore: rollbarCheckIgnore,
-} as any);
+});
 
 let assetsPath = pathTo('build', 'assets');
 let adminAssetsPath = pathTo('build', 'assets-admin');
@@ -116,8 +117,8 @@ if (config.proxy) {
 }
 
 if (production) {
-	app.use(require('hsts')({ maxAge }));
-	app.use(require('frameguard')({ action: 'sameorigin' }));
+	app.use(hsts({ maxAge: YEAR / SECOND }));
+	app.use(frameguard({ action: 'sameorigin' }));
 	// app.use(require('shrink-ray-current')());
 }
 

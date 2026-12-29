@@ -8,7 +8,7 @@ import { faSync, faComment, faFilter, faEraser, faSpinner } from '../../../clien
 let autoRefresh = false;
 let showOnly = 'all';
 let search = '';
-let currentPage = 0;
+let currentPage = 1;
 let not = false;
 
 @Component({

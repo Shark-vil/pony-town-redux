@@ -1,5 +1,5 @@
 import { escapeRegExp } from 'lodash';
-import { LogArgument } from 'rollbar';
+import type Rollbar from 'rollbar';
 import { CHARACTER_LIMIT_ERROR } from './errors';
 
 const IGNORE = new RegExp([
@@ -77,11 +77,11 @@ export interface Person {
 	custom?: any;
 }
 
-function getLabel(arg: LogArgument | undefined) {
+function getLabel(arg: Rollbar.LogArgument | undefined) {
 	if (typeof arg === 'string') {
 		return arg;
 	} else if (arg && 'message' in arg) {
-		return arg.message + (arg.stack || '');
+		return String(arg.message) + (arg.stack || '');
 	} else {
 		return arg ? arg.toString() : '';
 	}
@@ -95,7 +95,7 @@ export function isIgnoredError(error: Error) {
 	return isIgnoredMessage(error.message || `${error}` || '') || isIgnoredMessage(error.stack || '');
 }
 
-export function rollbarCheckIgnore(_isUncaught: boolean, args: LogArgument[], _payload: object): boolean {
+export function rollbarCheckIgnore(_isUncaught: boolean, args: Rollbar.LogArgument[], _payload: object): boolean {
 	return (Array.isArray(args) ? args : [args])
 		.map(getLabel)
 		.some(isIgnoredMessage);

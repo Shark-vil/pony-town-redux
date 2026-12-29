@@ -12,14 +12,13 @@ const rollbarConfig = {
 	environment: ROLLBAR_ENV,
 	accessToken: ROLLBAR_TOKEN,
 	ignoredMessages: ['disconnected'],
-	hostWhiteList: [host],
+	hostSafeList: [host],
 	captureUncaught: true,
-	captureUnhandleRejections: true,
-	// checkIgnore,
+	captureUnhandledRejections: true,
 	enabled: true,
 	payload: {
 		environment: ROLLBAR_ENV,
-		version: version, // NOTE: workaround for compilation issue
+		version,
 		client: {
 			javascript: {
 				source_map_enabled: true,

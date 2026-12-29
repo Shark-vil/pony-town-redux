@@ -23,7 +23,11 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets) · [Verification](audits/dependency-migration.md#dep05)
 - [x] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery) · [Verification](audits/dependency-migration.md#dep06) · [Decisions](audits/dependency-exceptions.md#dep06)
 - [x] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage) · [Verification](audits/dependency-migration.md#dep07) · [Decisions](audits/dependency-exceptions.md#dep07)
-- [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations)
+- [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations) · [Decisions](audits/dependency-exceptions.md#dep08)
+	- [x] DEP08a · Runtime, peer resolution and WebSocket compatibility · [Verification](audits/dependency-migration.md#dep08a)
+	- [ ] DEP08b · Authentication strategies
+	- [ ] DEP08c · Build tools, sprite extraction and image optimizers
+	- [ ] DEP08d · Remaining advisories and clean installation checks
 
 ### Local tools and island
 
@@ -177,6 +181,8 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [x] **P2** [F11 · Request the first account page after admin sign-in](tasks/F11-admin-account-page.md) · [Verification](audits/dependency-migration.md#dep08a)
 
 - [x] **P2** [F10 · Move players between maps with teleport commands](tasks/F10-cross-map-teleport.md) · [Reproduction](audits/A15-island-teleport.md)
 

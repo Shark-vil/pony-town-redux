@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DoCheck, OnInit, OnDestroy, ViewChild, TemplateRef, HostListener, Input } from '@angular/core';
+import { saveAs } from 'file-saver';
 
 import { clamp } from 'lodash';
 import { PLAYER_NAME_MAX_LENGTH, PLAYER_DESC_MAX_LENGTH } from '../../../common/constants';
