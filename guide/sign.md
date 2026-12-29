@@ -2,7 +2,7 @@
 
 [Start Expedition](./index.md#start-expedition) first. A tile is one square of ground. Coordinates increase to the right and down.
 
-1. Open [the Expedition entry point](/source/src/ts/server/modes/expedition/index.ts.txt) in your checkout at `src/ts/server/modes/expedition/index.ts`. Find the Trailhead placement before `return map`.
+1. Edit `src/ts/server/modes/expedition/index.ts` in your game checkout. Search for `Trailhead` inside `createExpedition`. Compare the [source listing](/source/src/ts/server/modes/expedition/index.ts.txt) if you have trouble finding it.
 
    ```ts
    const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take');
@@ -16,9 +16,11 @@
    world.addEntity(orchard, map);
    ```
 
-3. Stop both processes. Run `npm run build` at the game root, restart both processes and reload. Choose **Expedition** through Play. Click Orchard three tiles south of spawn. Only you should see **Welcome to the orchard!** above it.
-4. If you see no bubble, walk closer than five tiles. A returning character can start away from spawn. To undo, remove the two new lines, rebuild and restart.
+3. Press Ctrl+C in both game terminals. Run `npm run build` at the game root, then repeat the [two start commands](./index.md#start-expedition). Reload the page and join **Expedition** through **Play**.
+4. Follow the dirt path down from Trailhead. Click **Orchard** three tiles south of spawn, five tiles south of Trailhead. Only you should see **Welcome to the orchard!** above it.
+
+If you see no bubble, walk closer than five tiles. A returning character can start away from spawn. To undo, remove the two new lines and repeat step 3.
 
 ## Follow the click
 
-<a href="/api/functions/createSignWithText.html" target="_self">createSignWithText</a> constructs the sign. The [handler](/source/src/ts/server/controllerUtils.ts.txt) calls [sayTo](/source/src/ts/server/chat.ts.txt), which queues the message for one client. Check `src/ts/tests/server/world.spec.ts` for a range test.
+<a href="/api/functions/createSignWithText.html" target="_self">createSignWithText</a> constructs the sign and `world.addEntity` places it on this map. The server checks the distance in `interactWith`. The [sign handler](/source/src/ts/server/controllerUtils.ts.txt) calls [sayTo](/source/src/ts/server/chat.ts.txt), which queues the message for one client. The [Orchard test](/source/src/ts/tests/server/playerUtils.spec.ts.txt) checks the exact five-tile boundary and the message at spawn.

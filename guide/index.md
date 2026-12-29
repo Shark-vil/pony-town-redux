@@ -10,7 +10,9 @@ An Expedition server runs a small map on the same game engine as the social town
 
 ## Start Expedition
 
-Use a disposable database. Follow the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites) through the first sprite build. Leave your town entry in `config.json` unchanged. Add this second object to `servers` for a local town on port 8090.
+Use a game checkout that contains `src/ts/server/modes/expedition`, a disposable database and a working local town. Follow the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites) through `npm run build-sprites`. These commands read `config.json` at the game root. The Docker manager uses a separate `.pony-dev/config.json` whose database address is internal to Docker.
+
+Stop the running town. In the root `config.json`, set `adminLocal` to the town's `local` address. In the `servers` array, put a comma after the town object and add this second object. This example uses `localhost:8090` for town. If port 8092 is busy, use a free port in all three fields below. Match the hostname in `local` and `host` to the one you use to open the site.
 
 ```json
 {
@@ -26,11 +28,17 @@ Use a disposable database. Follow the [game setup](https://github.com/Shark-vil/
 }
 ```
 
-Run each command in its own terminal at the game root. Replace `test` with your town ID. This example runs login and admin on the town port. Set `adminLocal` to the town's `local` address.
+Run each command in its own terminal at the game root. Replace `test` with your town ID. The first process serves the website, admin and town. The second runs Expedition.
 
 ```sh
 node pony-town.js --login --admin --game test --local
 node pony-town.js --game demo --local
 ```
 
-Open the configured site, select **Expedition** beside **Play** and join. Your character keeps a separate position on each server. Give Expedition a unique ID starting with a letter or underscore. Use only letters, digits, underscores or hyphens after that. Avoid reserved names such as `login` and `admin`. An omitted mode or `town` opens the social town. Unknown modes stop startup. To remove the demo, stop both processes, remove only its entry and restart town. If a browser last played Expedition and now shows **select server to play**, choose town from the dropdown once. Play will remember that choice.
+Open the website at the top-level `host` URL, usually `http://localhost:8090/`. Sign in with a test account. With password sign-in enabled, you can select **Create an account**. Choose a character, select **Expedition** beside **Play** and join. Look for the Trailhead sign between the torches. Click it to see **Welcome to Expedition!** Each server remembers your character's position separately.
+
+## Troubleshooting
+
+- **Startup stops.** Check the mode spelling and give Expedition a unique ID starting with a letter or underscore. Use only letters, digits, underscores or hyphens after that. Avoid reserved names such as `login` and `admin`. Town accepts `town` or an omitted mode.
+- **Expedition is offline.** Check the second terminal and the port in all three fields. Restart both processes after a config change.
+- **Returning to town only.** Stop both processes, remove the demo entry and its preceding comma, then restart town. If Play shows **select server to play**, choose town once in the dropdown.

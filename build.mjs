@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const game = resolve(process.env.REDUX_GAME || '../game')
@@ -7,11 +7,14 @@ const output = resolve('guide/public')
 const sources = ['sdk', 'controllerUtils', 'chat', 'modes/expedition/index', 'move',
 	'modes/expedition/gathering', 'modes/expedition/inventory', 'modes/expedition/chest']
 const paths = sources.map(name => 'src/ts/server/' + name + '.ts')
+paths.push('src/ts/tests/server/playerUtils.spec.ts')
 paths.push('assets-source/packs/orchard/pack.json', 'tools/asset-pack.cjs', 'src/ts/tools/create-sprites.ts')
 for (const path of paths) {
 	const target = resolve(output, 'source', path + '.txt')
 	mkdirSync(resolve(target, '..'), { recursive: true })
-	copyFileSync(resolve(game, path), target)
+	// Static hosts can serve .txt without a charset. Let browsers detect UTF-8 even then.
+	const source = readFileSync(resolve(game, path), 'utf8')
+	writeFileSync(target, '\uFEFF' + source.replace(/^\uFEFF/, ''))
 }
 execFileSync(process.execPath, [
 	resolve('node_modules/typedoc/bin/typedoc'), '--options', resolve('typedoc.mjs'),

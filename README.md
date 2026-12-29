@@ -8,4 +8,14 @@ npm run build
 npm run preview
 ```
 
-Set `REDUX_GAME` to the game checkout path for another layout. The build generates the SDK reference and selected source listings from that checkout. Serve `guide/.vitepress/dist` at the site root. A push to master runs the game repository's docs workflow and uploads this directory.
+Open the local URL printed by VitePress. Press Ctrl+C to stop the preview. After editing a guide or the SDK, repeat the build and preview commands. A built preview works with the game server stopped.
+
+For another layout, set `REDUX_GAME` to the game checkout before building. For example, from a docs checkout next to `pony-town-redux` in PowerShell, run the following.
+
+```powershell
+$env:REDUX_GAME = (Resolve-Path ..\pony-town-redux).Path
+npm run build
+npm run preview
+```
+
+The build generates the SDK reference and selected source listings from that checkout. Serve `guide/.vitepress/dist` at the site root. A push to master runs the game repository's docs workflow and uploads this directory.
