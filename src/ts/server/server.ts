@@ -320,7 +320,6 @@ if (args.login) {
 			.map(host => canonical.port ? `${host}:${canonical.port}` : host)
 		: [];
 	const analytics = config.analytics ? 'https://www.google-analytics.com' : '';
-	// const workbox = 'https://storage.googleapis.com/workbox-cdn';
 	// const rollbarScripts =
 	// rollbar ? 'https://d37gvrvc0wt4s1.cloudfront.net https://cdnjs.cloudflare.com/ajax/libs/rollbar.js/' : '';
 	const csp = `object-src 'none';`

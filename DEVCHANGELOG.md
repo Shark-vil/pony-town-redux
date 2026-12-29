@@ -11,6 +11,7 @@
 - Replaced request and request-promise with Node HTTP fetch for internal calls. Added deadlines and blocked redirects. Moved Patreon sign-in to OAuth 2 with the v2 identity endpoint, session state and verified email matching.
 - Moved all three browser applications to Angular 22, TypeScript 6 and webpack 5. Updated Pug, RxJS, ngx-bootstrap and Font Awesome, unified development and production template compilation and restricted development assets to the configured origin. Fixed cross-port hot updates and stale character search results after admin deletion.
 - Moved global and component styles to Sass 2, Bootstrap 5 and one PostCSS pipeline. Updated utility classes and controls, kept the existing grid breakpoints and fixed tooltip contrast on dark backgrounds.
+- Moved the service worker to Workbox 7 with a local runtime. Kept admin, tools and server routes outside navigation fallback, enabled range requests for cached music and updated the mobile web app metadata.
 - Corrected the admin character removal and ignore controls, the character limit warning and the tag preview in Tools.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
 - Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.
