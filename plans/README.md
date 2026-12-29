@@ -18,7 +18,7 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P1** [DEP00 · Reproduce the build and make the first compatible upgrades](audits/build-dependencies.md#verification)
 - [x] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication) · [Verification](audits/dependency-migration.md#dep01)
 - [x] **P1** [DEP02 · Update Mongoose, MongoDB driver and session store](dependency-migration.md#dep02-mongo-and-sessions) · [Verification](audits/dependency-migration.md#dep02)
-- [ ] **P1** [DEP03 · Retire request and request-promise](dependency-migration.md#dep03-internal-http)
+- [x] **P1** [DEP03 · Retire request and request-promise](dependency-migration.md#dep03-internal-http) · [Verification](audits/dependency-migration.md#dep03)
 - [ ] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack)
 - [ ] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets)
 - [ ] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery)

@@ -463,7 +463,7 @@ export class AdminServerActions implements AdminServer, SocketServer {
 	}
 	async setTimingEnabled(serverId: string, isEnabled: boolean) {
 		const server = getServer(serverId);
-		server.api.setTimingEnabled(isEnabled);
+		return server.api.setTimingEnabled(isEnabled);
 	}
 	async getWorldPerfStats(serverId: string) {
 		const server = getServer(serverId);

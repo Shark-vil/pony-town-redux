@@ -1,8 +1,32 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub, useFakeTimers } from 'sinon';
-import { limit } from '../../server/requestUtils';
+import { limit, wrapApi } from '../../server/requestUtils';
+import * as reporter from '../../server/reporter';
 import { logger } from '../../server/logger';
+
+describe('Internal API dispatch', () => {
+	it('accepts class methods but rejects built-in methods and invalid arguments', async () => {
+		class Peer {
+			handle() { return 'ok'; }
+		}
+		const create = stub(reporter, 'createFromRequest').returns({ danger: stub() } as any);
+		const error = stub(logger, 'error');
+		try {
+			const handle = wrapApi({} as any, new Peer());
+			const call = (method: string, args: any) => new Promise(resolve => {
+				const response = { header: stub(), status: stub().returnsThis(), json: resolve };
+				handle({ method: 'POST', body: { method, args } } as any, response as any, () => resolve('unhandled'));
+			});
+			expect(await call('handle', [])).equal('ok');
+			expect(await call('toString', [])).deep.equal({ error: 'Error occurred' });
+			expect(await call('handle', 'bad')).deep.equal({ error: 'Error occurred' });
+		} finally {
+			create.restore();
+			error.restore();
+		}
+	});
+});
 
 describe('HTTP request limits', () => {
 	it('keeps the initial attempt, progressive backoff, idle expiry and independent keys', () => {

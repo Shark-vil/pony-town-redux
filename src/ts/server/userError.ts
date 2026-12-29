@@ -41,7 +41,7 @@ function report(message: string, info: UserErrorInfo, reporter: Reporter | undef
 
 export function reportUserError(e: UserError, server: ServerConfig, req: Request) {
 	if (e.info) {
-		report(e.message, e.info, createFromRequest(server, req), `${req.url} ${req.ip}`);
+		report(e.message, e.info, createFromRequest(server, req), `${req.path} ${req.ip}`);
 	}
 }
 

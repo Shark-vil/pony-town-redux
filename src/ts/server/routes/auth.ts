@@ -1,5 +1,5 @@
 import { Router, Request, Response, RequestHandler } from 'express';
-import { use, authenticate, AuthenticateOptions } from 'passport';
+import * as passport from 'passport';
 import { Strategy as LocalStrategy } from 'passport-local';
 import { remove } from 'lodash';
 import { MINUTE } from '../../common/constants';
@@ -233,11 +233,11 @@ async function handleAuth(
 }
 
 function createHandler(
-	server: ServerConfig, live: ServerLiveSettings, id: string, options: AuthenticateOptions,
+	server: ServerConfig, live: ServerLiveSettings, id: string, options: passport.AuthenticateOptions,
 	removedDocument: RemovedDocument
 ): RequestHandler {
 	return (req, res, next) => {
-		const handler = authenticate(id, options, (error: Error | null, account: IAccount | null) =>
+		const handler = passport.authenticate(id, options, (error: Error | null, account: IAccount | null) =>
 			handleAuth(server, live, removedDocument, req, res, error, account));
 
 		return handler(req, res, next);
@@ -257,7 +257,7 @@ export function authRoutes(
 
 	providers.filter(p => !!p.auth).forEach(({ id, strategy, auth, connectOnly, additionalOptions = {} }) => {
 		const callbackURL = `${host}auth/${id}/callback`;
-		const scope = id === 'patreon' ? ['users'] : id === 'discord' ? ['identify', 'email'] : ['email'];
+		const scope = id === 'patreon' ? ['identity', 'identity[email]'] : id === 'discord' ? ['identify', 'email'] : ['email'];
 		const options = {
 			...additionalOptions,
 			...auth,
@@ -279,7 +279,7 @@ export function authRoutes(
 			return account;
 		}
 
-		use(id, new strategy(options, (req, _accessToken, _refreshToken, oauthProfile, callback) => {
+		passport.use(id, new strategy(options, (req, _accessToken, _refreshToken, oauthProfile, callback) => {
 			const profile = getProfile(id, oauthProfile);
 
 			signInOrSignUp(req, profile)
@@ -287,8 +287,8 @@ export function authRoutes(
 					callback(null, account);
 				})
 				.catch((error: Error) => {
-					logServer(`failed to sign-in ${JSON.stringify(profile)}`);
-					callback(error, null);
+					logServer(`failed to sign in with ${id}`);
+					callback(error, false);
 				});
 		}));
 
@@ -374,9 +374,9 @@ export function authRoutes(
 	}
 
 	if (mockLogin && !config.passwordAuth) {
-		use(new LocalStrategy((login, _pass, done) =>
+		passport.use(new LocalStrategy((login, _pass, done) =>
 			Account.findOne({ _id: login, loginName: { $exists: false } }).exec().then(a => done(null, a || false), done)));
-		app.get('/local', authenticate('local', { successRedirect: '/', failureRedirect: '/failed-login' }));
+		app.get('/local', passport.authenticate('local', { successRedirect: '/', failureRedirect: '/failed-login' }));
 	}
 
 	return app;

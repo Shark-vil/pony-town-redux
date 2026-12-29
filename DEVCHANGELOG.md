@@ -8,6 +8,7 @@
 - Updated Gulp, Browserslist data, core-js, Express within the 4.x line and Passport. Preserved binary assets through the Gulp upgrade and verified local password sessions across the Passport upgrade.
 - Moved the HTTP server to Express 5 and its built-in body parsers. Updated cookie and session handling and replaced express-brute while preserving progressive request delays.
 - Moved to Mongoose 9, MongoDB driver 7 and connect-mongo 6. Updated the manager and CLI, retained existing session and map formats, and fixed sign-out across devices, account dates and restoring ignores and hides after a split.
+- Replaced request and request-promise with Node HTTP fetch for internal calls. Added deadlines and blocked redirects. Moved Patreon sign-in to OAuth 2 with the v2 identity endpoint, session state and verified email matching.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
 - Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.
 - Updated generated asset and service-worker versions for local game loading. Grouped player and developer release notes under About and kept developer notes behind the server role check.

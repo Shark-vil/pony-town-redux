@@ -1,4 +1,3 @@
-import * as request from 'request-promise';
 import { noop, flatMap, uniq } from 'lodash';
 import { ServerStatus, HidingStats } from '../common/adminInterfaces';
 import { InternalGameServerState, InternalLoginApi, InternalLoginServerState, InternalApi } from './adminInterfaces';
@@ -13,7 +12,7 @@ import { World } from './world';
 import { InternalAdminApi } from './api/internal-admin';
 import { EndPoints } from './api/admin';
 import { STAMP } from '../generated/hash';
-import { UserError } from './userError';
+import { isUserError, UserError } from './userError';
 import { AdminService } from './services/adminService';
 // import { taskQueue } from './utils/taskQueue';
 
@@ -80,15 +79,33 @@ export function getServer(id: string) {
 }
 
 export function createApi<T extends {}>(host: string, url: string, apiToken: string): T {
-	return new Proxy<T>({} as any, {
-		get: (_, key) =>
-			(...args: any[]) =>
-				Promise.resolve<T>(request(`http://${host}/${url}/api`, {
-					json: true,
-					headers: { 'api-token': apiToken },
-					method: 'post',
-					body: { method: key, args },
-				})),
+	return new Proxy({} as T, {
+		get: (_, method) => async (...args: any[]) => {
+			// The poller retries state reads. Replaying a timed-out mutation could apply it twice.
+			const response = await fetch(`http://${host}/${url}/api`, {
+				method: 'POST', redirect: 'error', signal: AbortSignal.timeout(method === 'state' ? 5000 : 30000),
+				headers: { 'api-token': apiToken, 'Content-Type': 'application/json', Accept: 'application/json' },
+				body: JSON.stringify({ method, args }),
+			});
+			const body = await response.text();
+			let data;
+			try {
+				data = body ? JSON.parse(body) : undefined;
+			} catch {
+				throw new Error(`Invalid internal API response (HTTP ${response.status})`);
+			}
+			if (response.ok) {
+				if ((method === 'state' && (!data || typeof data.dead !== 'boolean'))
+					|| (method === 'join' && (typeof data !== 'string' || !data.trim()))) {
+					throw new Error(`Invalid internal API response for ${method}`);
+				}
+				return data;
+			}
+			if (response.status === 422 && data && data.userError === true && typeof data.error === 'string') {
+				throw new UserError(data.error);
+			}
+			throw new Error(`Internal API request failed (HTTP ${response.status})`);
+		},
 	});
 }
 
@@ -116,8 +133,8 @@ async function join(joinServer: InternalGameServerState, account: IAccount, char
 
 		return await joinServer.api.join(account._id.toString(), character._id.toString(), STAMP);
 	} catch (error) {
-		if (error.error && error.error.userError) {
-			throw new UserError(error.error.error);
+		if (isUserError(error)) {
+			throw error;
 		} else {
 			logger.error(error);
 			throw new Error('Internal error');

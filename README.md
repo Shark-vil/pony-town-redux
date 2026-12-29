@@ -237,6 +237,12 @@ Get OAuth keys for authentication platform of your choice (github, google, twitt
 },
 ```
 
+### Patreon
+
+Use a [Patreon API v2 client](https://docs.patreon.com/#migrating-from-api-v1-to-api-v2). Register the exact redirect URI `https://<your domain>/auth/patreon/callback`. Set `oauth.patreon` in the private `config.json` to an object with `clientID` and `clientSecret` from that client. Replace v1 credentials before deployment.
+
+The strategy requests `identity` and `identity[email]` for the [v2 identity endpoint](https://docs.patreon.com/#get-api-oauth2-v2-identity). It checks the session state on callback, looks up the existing Patreon ID and uses only confirmed email addresses for account matching. Test sign-in and account linking with a dedicated provider account before enabling the route for players.
+
 ### Other
 
 If you want to add other sign-in methods you need to find appropriate [passport](http://www.passportjs.org/) package and add it in `src/ts/server/oauth.ts` and add correct entry in `config.json`.
@@ -394,6 +400,8 @@ node pony-town.js --admin --standaloneadmin  # admin server
 ```
 
 Use an HTTP proxy to route game and admin paths to their respective ports on the same origin. Route `/api1/account` to the login server. Opening the standalone admin port directly without a login route returns HTTP 404 for that request.
+
+Keep the internal HTTP ports on a trusted private network and route only public paths through the proxy. Do not expose `/api-internal`, `/api-internal-admin` or `/api-internal-login` to the public. Peers use the same `token` in `config.json`. State polls time out after five seconds and resume on the next cycle. Other calls time out after 30 seconds. A timeout can occur after a write has reached the peer. Check its state before repeating the operation.
 
 It is recommended to run processes with larger memory pool for large user bases (especially admin and game processes), example:
 

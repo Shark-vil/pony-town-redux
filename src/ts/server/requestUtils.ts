@@ -174,7 +174,7 @@ export function wrap(server: ServerConfig, handle: (req: Request) => any): Reque
 
 export function wrapApi(server: ServerConfig, api: any) {
 	return wrap(server, ({ body: { method, args = [] } }) => {
-		if (api[method]) {
+		if (typeof method === 'string' && !(method in Object.prototype) && typeof api[method] === 'function' && Array.isArray(args)) {
 			return api[method](...args);
 		} else {
 			return Promise.reject(new Error(`Invalid method (${method})`));

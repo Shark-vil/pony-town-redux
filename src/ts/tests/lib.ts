@@ -18,7 +18,6 @@ require('chai').use(require('chai-as-promised'));
 
 (global as any).TESTS = true;
 (global as any).TOOLS = true;
-(global as any).performance = Date;
 
 setPaletteManager(mockPaletteManager);
 

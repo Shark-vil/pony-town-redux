@@ -7,7 +7,7 @@ import { Strategy as TwitterStrategy } from 'passport-twitter';
 import { Strategy as FacebookStrategy } from '@passport-next/passport-facebook';
 import { Strategy as GithubStrategy } from 'passport-github2';
 import { Strategy as VKontakteStrategy } from 'passport-vkontakte';
-import { Strategy as PatreonStrategy } from 'passport-patreon';
+import OAuth2Strategy = require('passport-oauth2');
 import { Strategy as DiscordStrategy } from 'passport-discord';
 import { PATREON_COLOR } from '../common/colors';
 import { colorToCSS } from '../common/color';
@@ -49,7 +49,7 @@ export interface Strategy {
 			accessToken: string,
 			refreshToken: string,
 			profile: OAuthProfile,
-			callback: (err: Error | null, user: IAccount | null) => void) => void): any;
+			callback: (err: Error | null, user: IAccount | false) => void) => void): any;
 }
 
 export interface OAuthProviderInfo {
@@ -60,6 +60,53 @@ export interface OAuthProviderInfo {
 	auth?: any;
 	connectOnly?: boolean;
 	additionalOptions?: any;
+}
+
+export class PatreonStrategy extends OAuth2Strategy {
+	name = 'patreon';
+
+	constructor(
+		options: Pick<OAuth2Strategy.StrategyOptionsWithRequest, 'clientID' | 'clientSecret' | 'callbackURL' | 'passReqToCallback'>,
+		verify: OAuth2Strategy.VerifyFunctionWithRequest<OAuthProfile>
+	) {
+		super({
+			...options,
+			authorizationURL: 'https://www.patreon.com/oauth2/authorize',
+			tokenURL: 'https://www.patreon.com/api/oauth2/token',
+			state: true,
+		}, verify);
+	}
+
+	userProfile(accessToken: string, done: (error: unknown, profile?: OAuthProfile) => void) {
+		this.loadProfile(accessToken).then(profile => done(null, profile), done);
+	}
+
+	private async loadProfile(accessToken: string): Promise<OAuthProfile> {
+		const url = new URL('https://www.patreon.com/api/oauth2/v2/identity');
+		url.searchParams.set('fields[user]', 'full_name,email,is_email_verified,url');
+		const response = await fetch(url, {
+			headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'Pony Town Redux' },
+			redirect: 'error', signal: AbortSignal.timeout(10000),
+		});
+		if (!response.ok) throw new Error(`Patreon identity request failed (HTTP ${response.status})`);
+		const raw = await response.text();
+		let data;
+		try {
+			data = JSON.parse(raw).data;
+		} catch {
+			throw new Error('Invalid Patreon identity');
+		}
+		if (!data || data.type !== 'user' || typeof data.id !== 'string' || !data.id ||
+			!data.attributes || typeof data.attributes !== 'object') {
+			throw new Error('Invalid Patreon identity');
+		}
+		const { full_name, email, is_email_verified } = data.attributes;
+		return {
+			provider: this.name, id: data.id, name: full_name,
+			emails: is_email_verified === true && typeof email === 'string' ? [{ value: email }] : [],
+			_raw: raw, _json: data,
+		};
+	}
 }
 
 const providerList: OAuthProviderInfo[] = [
@@ -135,8 +182,6 @@ export function getProfileEmails(profile: OAuthProfile): string[] {
 		return profile.email ? [profile.email] : [];
 	} else if (profile.emails && profile.emails.length) {
 		return profile.emails.map(e => e.value);
-	} else if (profile._json && profile._json.attributes && profile._json.attributes.email) { // patreon
-		return [profile._json.attributes.email];
 	} else {
 		return [];
 	}
