@@ -28,6 +28,10 @@ The [final report](audits/dependency-migration.md#final-review) compares the ver
 	- [x] DEP08c · Build tools, sprite extraction and image optimizers · [Verification](audits/dependency-migration.md#dep08c)
 	- [x] DEP08d · Remaining advisories and clean installation checks · [Verification](audits/dependency-migration.md#dep08d)
 
+### Sound effects
+
+- [ ] **P1** [SFX02–SFX09 · Hoofsteps and player sound settings](hoofsteps.md) · Planned
+
 ### Local tools and island
 
 Local work is tracked separately from the upstream feature count. See the [debug and island plan](local-debug-and-island.md) for D01–D04 and A10–A11.

@@ -1,0 +1,22 @@
+# Hoofsteps and player sound settings
+
+[Development plan](README.md#sound-effects) · P1
+
+Keep the existing sprite cadence and use the visible contacts to time local audio. Keep preferences in this browser. Use the existing player state, map and party membership. SFX01 was waived. Record the known sources with the asset import.
+
+## Milestones
+
+- [ ] **SFX02 · Sound library.** Import all 254 Ogg files through Git LFS, document provenance and check built asset delivery and browser decoding. Activate only dirt, grass, water, snow, wood and stone.
+- [ ] **SFX03 · Settings.** Under Sound effects add Player sounds, audience, volume and UI and other sounds. Default to Only me. Friends and party includes self, friends and accepted party members. Check legacy settings, keyboard, pointer, narrow layout, OK, Cancel, Reset and reload against the adjacent invitation menu.
+- [ ] **SFX04 · Contacts.** Mark the ground contacts of the existing trot cycle. Check walk, trot, speed changes, loop wrap, skipped frames, spawn, pause and stopping. Keep sprite timing intact.
+- [ ] **SFX05 · Surfaces and landing.** Select a sample for the visible terrain, including winter, shallow water, swimming transitions and landing from flight. Check both directions and avoid doubled hits.
+- [ ] **SFX06 · Mixing.** Filter by audience, apply a radius, attenuation and pan relative to the local pony, bound simultaneous voices and add reverb indoors. Check movement, map changes, disconnect and muting.
+- [ ] **SFX07 · Timing verification.** Exercise contacts at 30, 60 and 144 Hz in tests. Compare actual browser playback with rendered frames and check transitions.
+- [ ] **SFX08 · Multiplayer verification.** Check two clients, friends, accepted and pending invitations, audience changes, distance, crowds and persistence. Record live checks separately from simulations.
+- [ ] **SFX09 · Release and report.** Update player help and release notes. Record results, limitations and relevant commits here.
+
+Commit the plan first. Commit the library, preferences, contact and surface playback, spatial mix, and verification with documentation separately. Update this checklist with each milestone. Run focused tests and BrowserMCP checks before closing each implementation milestone.
+
+## Verification log
+
+The existing [audio service](../src/ts/components/services/audio.ts) plays UI and building sounds. The [pony update](../src/ts/client/pony.ts) selects the rendered frame. The [settings dialog](../src/ts/components/shared/settings-modal/settings-modal.pug) already provides the master switch.
