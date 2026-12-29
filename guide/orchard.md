@@ -23,6 +23,18 @@ The [manifest](/source/assets-source/packs/orchard/pack.json.txt) lists the file
 | `tree_3` | Use a 39 × 64 PNG with a transparent background and at most 128 colors including transparency. The visible pixels must span columns 0–38 and rows 0–59. The [generator](/source/src/ts/tools/create-sprites.ts.txt) keeps the shadow and uses this one palette for all seasons. |
 | `sounds/click.wav` | Use a mono 32 kHz, 16-bit PCM WAV with the standard 44-byte header. PCM stores the samples directly. |
 
-Rebuild after editing. Open `build/asset-pack.json` to see the selected ID, overrides, credits, checksums and files inherited from the base. Orchard still uses the base art, music and other sounds. Their licenses still apply.
+Rebuild after editing. If the [pack checks](/source/tools/asset-pack.cjs.txt) fail, correct the named file or remove the field and rebuild. Restart only after a successful build. Changing the server configuration after compilation leaves the bundled files untouched.
 
-If the [pack checks](/source/tools/asset-pack.cjs.txt) fail, correct the named file or remove the field and rebuild. Restart only after a successful build. Changing the server configuration after compilation leaves the bundled files untouched.
+## Check what the pack inherits
+
+Open `build/asset-pack.json` after building the original Orchard example. Check the two credits and checksums in `overrides`. From the game root, run this command to count the files listed under `baseFiles`.
+
+```sh
+node -e "const p = require('./build/asset-pack.json'); console.log(p.id, p.baseFiles.graphics.length, p.baseFiles.static.length)"
+```
+
+This checkout prints `orchard 561 333`. The [tree generator](/source/src/ts/tools/create-sprites.ts.txt) still reads the shadow from `trees/tree/3.psd`. The sound replaces one static file. Removing `assetPack` and rebuilding prints `legacy 561 334`.
+
+To trace the button sound to the browser, find `sounds/click.wav` in `build/rev-manifest.json`. Its value is the file under `build/assets/`. Compare that file with `assets/sounds/rotate.wav` for Orchard and `assets/sounds/click.wav` for the default build.
+
+The source archive also includes unused packs and test images. Review `plans/audits/fw03b-assets.md` in the game checkout before distributing a build. Orchard still uses the base art and music.
