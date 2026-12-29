@@ -7,9 +7,10 @@ export default {
   "readme": "none",
   "navigationLinks": {
     "Guides": "/",
-    "Place a sign": "/sign.html"
+    "Place a sign": "/sign.html",
+    "Gather wood": "/gather.html"
   },
-  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod"],
+  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap"],
   "disableGit": true,
   "sourceLinkTemplate": "/source/src/ts/server/{path}.txt",
   "basePath": game

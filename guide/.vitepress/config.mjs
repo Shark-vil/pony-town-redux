@@ -9,6 +9,7 @@ export default defineConfig({
 		sidebar: [
 			{ text: 'Start here', link: '/' },
 			{ text: 'Place a sign', link: '/sign' },
+			{ text: 'Gather and share', link: '/gather' },
 			{ text: 'Trace movement', link: '/movement' }
 		]
 	}

@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 
 const game = resolve(process.env.REDUX_GAME || '../game')
 const output = resolve('guide/public')
-const sources = ['sdk', 'controllerUtils', 'chat', 'modes/expedition/index', 'move']
+const sources = ['sdk', 'controllerUtils', 'chat', 'modes/expedition/index', 'move',
+	'modes/expedition/gathering', 'modes/expedition/inventory', 'modes/expedition/chest']
 for (const name of sources) {
 	const path = 'src/ts/server/' + name + '.ts'
 	const target = resolve(output, 'source', path + '.txt')

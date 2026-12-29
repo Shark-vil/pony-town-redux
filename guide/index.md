@@ -3,6 +3,7 @@
 An Expedition server runs a small map on the same game engine as the social town. A mode is the set of maps and rules a server starts with. Pick a task to begin.
 
 - [Place a sign](./sign.md) and see a private reply.
+- [Gather and share wood](./gather.md) with a second player.
 - <a href="/api/index.html" target="_self">Browse the server SDK</a> for the TypeScript functions available to mode authors.
 - [Trace movement](./movement.md) to change the engine in a fork.
 
