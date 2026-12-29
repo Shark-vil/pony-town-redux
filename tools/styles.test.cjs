@@ -36,6 +36,13 @@ test('the character screen keeps the tablet breakpoint and component styles stay
 	assert.match(slider, /padding: 2px 11px/);
 });
 
+test('chat uses the content width for lines and collapses tab captions only below 350px', () => {
+	const css = compile('ts/components/shared/chat-log/chat-log.scss');
+	assert.match(css, /\.chat-log-content \{[^}]*container-type: inline-size;/);
+	assert.match(css, /\.chat-log-scroll-inner-inner \{[^}]*width: 100cqi;/);
+	assert.match(css, /@container \(width < 350px\) \{[^@]*\.chat-tab-caption \{[^}]*display: none;/);
+});
+
 test('the timeline overrides the cell text color on light frames', () => {
 	const css = compile('ts/components/tools/tools-animation/tools-animation.scss');
 	assert.match(css, /\.table-frames \{[^}]*--bs-table-color: #444;/);

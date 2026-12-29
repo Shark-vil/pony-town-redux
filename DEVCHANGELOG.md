@@ -16,6 +16,7 @@
 - Enabled strict dependency resolution and removed unused runtime and build packages. Updated shared and server libraries, WebSockets, browser detection and error reporting. Preserved text and binary frame handling and corrected the one-year HSTS duration.
 - Updated Google, Facebook, GitHub, VK, Discord and Twitter sign-in. Added X OAuth 2.0 with PKCE and retained existing provider IDs. Bound account linking to one browser session and provider and set secure session cookies on HTTPS.
 - Updated sprite extraction, image optimization, asset revisioning and command line parsing. Replaced shell interpolation in the FFmpeg task. The development manager waits for matching build identifiers and webpack reloads the page after Gulp finishes all four stylesheets.
+- Fixed chat initialization in development and sized the message lines and tab captions from the available chat width. Removed repeated measurements when the chat is hidden.
 - Fixed a premature account list request when opening the admin page before its socket connected.
 - Corrected the admin character removal and ignore controls, the character limit warning and the tag preview in Tools.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.

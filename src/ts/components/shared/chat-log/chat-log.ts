@@ -1,5 +1,5 @@
 import {
-	ChangeDetectionStrategy, Component, ViewChild, ElementRef, NgZone, AfterViewInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
+	ChangeDetectionStrategy, Component, ViewChild, ElementRef, NgZone, OnInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { clamp, escapeRegExp } from 'lodash';
@@ -379,7 +379,7 @@ function findUserIndex(users: IndexEntryUser[], id: number, crc: number | undefi
 	templateUrl: 'chat-log.pug',
 	styleUrls: ['chat-log.scss'],
 })
-export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
+export class ChatLog implements OnInit, OnDestroy, DoCheck {
 	readonly toBottomIcon = faArrowDown;
 	readonly resizeIcon = faCaretUp;
 	readonly searchIcon = faSearch;
@@ -407,7 +407,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@Output() whisperTargetChange = new EventEmitter<FakeEntity | undefined>();
 	@Output() nameClick = new EventEmitter<ChatLogMessage>();
 	@Output() chatSettings = new EventEmitter<void>();
-	innerWidth = 0;
 	// TODO: move to game ?
 	local: ChatLogMessage[] = [];
 	party: ChatLogMessage[] = [];
@@ -504,8 +503,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			this.filterMenu.close();
 			this.clearList();
 		}
-
-		this.updateInnerWidth();
 	}
 	private updateChatlog() {
 		const element = this.chatLog.nativeElement as HTMLElement;
@@ -516,7 +513,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			element.style.height = `${this.height}px`;
 		}
 	}
-	ngAfterViewInit() {
+	ngOnInit() {
 		this.game.findEntityFromChatLog = this.findEntityFromMessages;
 		this.game.findEntityFromChatLogByName = this.findEntityFromMessagesByName;
 
@@ -536,11 +533,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 					this.scrolledToEnd = scroll.scrollTop >= (scroll.scrollHeight - clientHeight - SCROLL_END_THRESHOLD);
 				}
 			});
-		});
-
-		setTimeout(() => {
-			this.scrollToEnd();
-			this.updateInnerWidth();
 		});
 
 		if (DEVELOPMENT) {
@@ -576,20 +568,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@HostListener('document:visibilitychange')
 	onVisibilityChange() {
 		if (!document.hidden) this.markConversationRead();
-	}
-	@HostListener('window:resize')
-	updateInnerWidth() {
-		const maxWidth = (this.element.nativeElement as HTMLElement).getBoundingClientRect().width;
-		const innerWidth = Math.min(maxWidth || this.width, this.width) - 40;
-
-		if (this.innerWidth !== innerWidth) {
-			this.innerWidth = innerWidth;
-			this.linesElement.style.width = `${innerWidth}px`;
-		}
-
-		if (!maxWidth) {
-			setTimeout(() => this.updateInnerWidth(), 10);
-		}
 	}
 	get messages() {
 		const tab = this.activeTab;
@@ -1040,7 +1018,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 
 		this.updateChatlog();
-		this.updateInnerWidth();
 
 		if (type === 'end') {
 			this.settingsService.saveBrowserSettings();

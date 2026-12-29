@@ -15,7 +15,7 @@
 
 	.chat-log-content(#content)
 		fa-icon.resize-icon([icon]="resizeIcon")
-		.chat-log-tabs([class.compact-chat-tabs]="innerWidth < 350", (keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
+		.chat-log-tabs((keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 			button.chat-log-tab(#localTab type="button" aria-label="Local", [attr.aria-pressed]="activeTab === 'local'", (click)="switchTab('local')")
 				fa-icon([icon]="channels[0].icon", [fixedWidth]="true")
 				span.chat-tab-caption Local
