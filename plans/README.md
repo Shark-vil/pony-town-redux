@@ -8,11 +8,10 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-The [Expedition foundation](framework-log.md) now runs alongside the default town. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
+The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) covers town and Expedition before the folder move. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
 
-1. **FW02 and FW03 · Record the baseline before moving code.** Repeat [travel and reconnect](framework-log.md#travel-and-reconnect) and [the branch pine](framework-log.md#branch-pine) through Play in two independent BrowserMCP sessions. Follow the sign and pine examples in the production docs preview. Keep unverified items open.
-2. **FW02B · Keep each mode in one folder.** Follow the [mode isolation prompt](framework-mode-isolation-prompt.md). Separate startup and lifecycle rules, move Expedition's content and views alongside its gameplay, then [prove the author workflow](framework.md#fw02b-mode-isolation) with a temporary second mode before expanding the SDK.
-3. **FW03B · Collect independent assets.** This work can proceed separately. Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
+1. **FW02B · Keep each mode in one folder.** Follow the [mode isolation prompt](framework-mode-isolation-prompt.md). Separate startup and lifecycle rules, move Expedition's content and views alongside its gameplay, then [prove the author workflow](framework.md#fw02b-mode-isolation) with a temporary second mode before expanding the SDK.
+2. **FW03B · Collect independent assets.** This work can proceed separately. Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -85,11 +84,11 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 [Implementation prompt for the next cycle](framework-mode-isolation-prompt.md)
 
 - [x] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · [Sign and source checks](framework-log.md#enter-expedition) · [Independent first run](framework-log.md#first-sign-walkthrough)
-- [ ] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Initial Play, save and fallback checks](framework-log.md#enter-expedition) passed. [Repeat travel and reconnect in Chrome](framework-log.md#travel-and-reconnect) after the session fixes.
+- [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Session fixes](framework-log.md#travel-and-reconnect) · [Travel, restart and saves in Chrome](framework-log.md#town-and-expedition)
 - [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
 - [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
-- [ ] **P1** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine, catalog checks and save recovery](framework-log.md#branch-pine) passed internal checks. Repeat with two browser sessions.
-- [ ] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · Planned after the FW02 and FW03 baseline
+- [x] **P1** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine and catalog](framework-log.md#branch-pine) · [Two browsers, guide edits and save recovery](framework-log.md#guide-edits-and-recovery)
+- [ ] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · [Comparison baseline](framework-log.md#baseline-checks)
 	- [ ] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle)
 	- [ ] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views)
 	- [ ] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough)
