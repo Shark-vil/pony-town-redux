@@ -1,5 +1,5 @@
-name: Push Checks
-on: [push, pull_request]
+name: Pull Request Checks
+on: pull_request
 
 jobs:
   lint:
