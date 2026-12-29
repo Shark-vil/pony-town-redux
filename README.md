@@ -151,13 +151,13 @@ Players can reopen Cookie settings in the footer. Optional tab memory, configure
 
 ## Setting up OAuth keys
 
-Get OAuth keys for authentication platform of your choice (github, google, twitter, facebook, vkontakte)
+Keep provider credentials in the private `oauth` object in `config.json`. Register the exact callback URL for the public HTTPS `host`. For local tests, use the same loopback hostname for the game and the callback so the browser sends the session cookie. Check sign-in, denied consent and linking with a dedicated test account before enabling each provider for players. Start a new login after upgrading if a previous callback was still in flight.
 
-### Github
+The server matches an existing provider ID first. When linking another provider from the account page, complete the request in the same browser session within ten minutes. A new sign-in for that provider cancels the pending link.
 
-- Go to https://github.com/settings/developers create new OAuth app.
-- Set authorization callback URL to `http://<your domain>/auth/github/callback` or `http://localhost:8090/auth/github/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+### GitHub
+
+Create a [GitHub OAuth app](https://github.com/settings/developers) with `https://<your domain>/auth/github/callback`. Sign-in uses [PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) and requests [user:email](https://docs.github.com/en/rest/users/emails) to match only a verified primary address.
 
 ```json
 "github": {
@@ -168,23 +168,22 @@ Get OAuth keys for authentication platform of your choice (github, google, twitt
 
 ### Twitter
 
-- Go to https://developer.twitter.com/en/apps create new app.
-- Set callback URL to `http://<your domain>/auth/twitter/callback` or `http://localhost:8090/auth/twitter/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+Register a confidential web app in the [X Developer Console](https://developer.x.com/) with `https://<your domain>/auth/twitter/callback`. Use [OAuth 2.0 with PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token). Keep the `twitter` key and callback path so existing X user IDs continue to match.
 
 ```json
 "twitter": {
-  "consumerKey": "<your_consumer_key>",
-  "consumerSecret": "<your_consumer_secret>"
+  "clientID": "<your_client_id>",
+  "clientSecret": "<your_client_secret>"
 }
 ```
 
+The server requests `tweet.read` and `users.read`. Set `includeEmail` to `true` only if the app can request `users.email` and needs the [confirmed email field](https://docs.x.com/x-api/users/get-my-user) for matching.
+
+Existing apps with `consumerKey` and `consumerSecret` can still use OAuth 1.0a. [X schedules retirement for March 31, 2027](https://docs.x.com/fundamentals/authentication/overview). Replace both values with the OAuth 2.0 credentials before that date. A configured `clientID` selects OAuth 2.0.
+
 ### Google
 
-- Go to https://console.developers.google.com/apis/dashboard create new project from dropdown at the top, go to credentials and create new entry.
-- Add to Authorized JavaScript origins `http://<your domain>` or `http://localhost:8090/` for localhost server.
-- Add to Authorized redirect URIs `http://<your domain>/auth/google/callback` or `http://localhost:8090/auth/google/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+Register a web client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) with `https://<your domain>/auth/google/callback`. The server requests [openid and email](https://developers.google.com/identity/openid-connect/openid-connect) and uses the Google subject ID and verified email.
 
 ```json
 "google": {
@@ -199,42 +198,38 @@ Get OAuth keys for authentication platform of your choice (github, google, twitt
 - Add "Facebook Login" product to your app
 - Enable "Web OAuth Login"
 - Add `https://<your domain>/auth/facebook/callback` to Valid OAuth Redirect URIs
-- Add this to `oauth` field in your `config.json` (You can find App ID and App Secret in Settings > Basic section)
+- Copy the app ID and secret from Settings → Basic and select a [supported Graph API version](https://developers.facebook.com/docs/graph-api/changelog/). Update older configurations that still specify `v3.1`.
 
 ```json
 "facebook": {
   "clientID": "<your_app_id>",
   "clientSecret": "<your_app_secret>",
-  "graphApiVersion": "v3.1"
+  "graphApiVersion": "v27.0"
 }
 ```
 
 ### VKontakte
 
 - Go to https://vk.com/apps?act=manage and create new app
-- Set Authorized redirect URI to `http://<your domain>/auth/vkontakte/callback` or `http://localhost:8090/auth/vkontakte/callback` for localhost server.
+- Set Authorized redirect URI to `https://<your domain>/auth/vkontakte/callback` or `http://localhost:8090/auth/vkontakte/callback` for localhost server.
 - Add this to `oauth` field in your `config.json`
 
 ```json
 "vkontakte": {
   "clientID": "<your_app_id>",
   "clientSecret": "<secure_key>"
-},
+}
 ```
 
 ### Discord
 
-- Go to https://discordapp.com/developers/applications/ and create a new app
-- Navigate to the OAuth2 tab
-- Add `http://<your domain>/auth/discord/callback` (or `http://localhost:8090/auth/discord/callback` for your localhost server) as a redirect URI
-- Navigate back to the General Information tab
-- Add this to the `oauth` field in your `config.json`
+Register a [Discord application](https://discord.com/developers/applications) with `https://<your domain>/auth/discord/callback`. Sign-in requests [identify and email](https://docs.discord.com/developers/topics/oauth2). Only a [verified address](https://docs.discord.com/developers/resources/user) can match an account by email.
 
 ```json
 "discord": {
   "clientID": "<your_client_id>",
   "clientSecret": "<your_client_secret>"
-},
+}
 ```
 
 ### Patreon

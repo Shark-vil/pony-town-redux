@@ -25,7 +25,7 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage) · [Verification](audits/dependency-migration.md#dep07) · [Decisions](audits/dependency-exceptions.md#dep07)
 - [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations) · [Decisions](audits/dependency-exceptions.md#dep08)
 	- [x] DEP08a · Runtime, peer resolution and WebSocket compatibility · [Verification](audits/dependency-migration.md#dep08a)
-	- [ ] DEP08b · Authentication strategies
+	- [x] DEP08b · Authentication strategies · [Verification](audits/dependency-migration.md#dep08b)
 	- [ ] DEP08c · Build tools, sprite extraction and image optimizers
 	- [ ] DEP08d · Remaining advisories and clean installation checks
 

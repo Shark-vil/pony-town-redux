@@ -1,7 +1,6 @@
 import { Router, Request, Response, RequestHandler } from 'express';
 import passport from 'passport';
 import { Strategy as LocalStrategy } from 'passport-local';
-import { remove } from 'lodash';
 import { MINUTE } from '../../common/constants';
 import { fromNow, hasFlag, includes } from '../../common/utils';
 import { BannedMuted, Settings, AccountFlags } from '../../common/adminInterfaces';
@@ -24,13 +23,21 @@ import { config } from '../config';
 import { checkConfirmation, lockSeconds, verifyCaptcha } from '../passwordProtection';
 import { InvalidCredentials, findPasswordAccount, normalizeLoginName, registerPasswordAccount } from '../passwordAuth';
 
-interface MergeRequest {
-	accountId: string;
-	time: number;
+declare module 'express-session' {
+	interface SessionData {
+		[key: `oauth:${string}`]: {
+			state?: string | { handle: string; };
+			oauth_token?: string;
+			merge?: { accountId: string; expires: number; };
+		} | undefined;
+	}
+}
+
+interface OAuthRequest extends Request {
+	mergeAccount?: string;
 }
 
 const FRESH_ACCOUNT_TIME = 1 * MINUTE;
-const mergeRequests: MergeRequest[] = [];
 
 /* tslint:disable */
 const ignoreErrors = [
@@ -96,12 +103,6 @@ function logIn(req: Request, account: IAccount) {
 	});
 }
 
-function isMerge(accountId: string) {
-	const minTime = fromNow(-10 * MINUTE).getTime();
-	remove(mergeRequests, r => r.time < minTime);
-	return mergeRequests.some(r => r.accountId === accountId);
-}
-
 function getIP(req: Request) {
 	return req.ip || req.ips[0];
 }
@@ -145,13 +146,6 @@ async function loginUser(server: ServerConfig, req: Request, res: Response, acco
 		await Account.updateOne({ _id: account._id }, { lastVisit: new Date() }).exec();
 	}
 	await logIn(req, account);
-	if (passwordLogin) {
-		// Passport rotates and saves the session before invoking the login callback.
-		const session = req.session!;
-		session.cookie.sameSite = 'lax';
-		session.cookie.secure = req.secure;
-		await new Promise<void>((resolve, reject) => session.save(e => e ? reject(e) : resolve()));
-	}
 	await accountChanged(account._id.toString());
 
 	const isFresh = account.createdAt && account.createdAt.getTime() > fromNow(-FRESH_ACCOUNT_TIME).getTime();
@@ -167,8 +161,6 @@ async function mergeUser(req: Request, res: Response, account: IAccount, removed
 	const user = req.user as IAccount;
 	const userId = user._id.toString();
 	const accountId = account._id.toString();
-
-	remove(mergeRequests, r => r.accountId === userId);
 
 	if (userId !== accountId) {
 		await mergeAccounts(userId, accountId, 'by user', removedDocument, false);
@@ -197,10 +189,9 @@ function handleErrorAndRedirect(
 
 async function handleAuth(
 	server: ServerConfig, live: ServerLiveSettings, removedDocument: RemovedDocument,
-	req: Request, res: Response, error: Error | null, account: IAccount | null,
+	req: OAuthRequest, res: Response, error: Error | null, account: IAccount | null,
 ) {
-	const user = req.user as IAccount | undefined;
-	const merge = user && isMerge(user.id);
+	const merge = req.mergeAccount;
 
 	try {
 		if (error) {
@@ -233,12 +224,43 @@ async function handleAuth(
 }
 
 function createHandler(
-	server: ServerConfig, live: ServerLiveSettings, id: string, options: passport.AuthenticateOptions,
-	removedDocument: RemovedDocument
+	server: ServerConfig, live: ServerLiveSettings, id: string, failureRedirect: string,
+	removedDocument: RemovedDocument, action: 'login' | 'merge' | 'callback'
 ): RequestHandler {
-	return (req, res, next) => {
-		const handler = passport.authenticate(id, options, (error: Error | null, account: IAccount | null) =>
-			handleAuth(server, live, removedDocument, req, res, error, account));
+	const key = `oauth:${id}` as const;
+	return (req: OAuthRequest, res, next) => {
+		const session = req.session!;
+		if (action !== 'callback') {
+			// Passport handles errors before checking state. Never process a callback on a start route.
+			if (Object.keys(req.query).length || req.body?.code) return res.redirect(failureRedirect);
+			session[key] = action === 'merge' ? {
+				merge: { accountId: (req.user as IAccount).id, expires: Date.now() + 10 * MINUTE },
+			} : {};
+		} else {
+			const pending = session[key];
+			if (!pending) return res.redirect(failureRedirect);
+
+			// Check the current Passport state (PKCE uses a handle) or OAuth 1 token before consuming the intent.
+			const state = typeof pending.state === 'string' ? pending.state : pending.state?.handle;
+			const matches = state ? req.query.state === state :
+				pending.oauth_token && (req.query.oauth_token || req.query.denied) === pending.oauth_token;
+			if (!matches) return res.redirect(failureRedirect);
+
+			const { merge } = pending;
+			const code = state ? req.query.code : req.query.oauth_verifier;
+			if (req.query.error || req.query.error_code || req.query.denied ||
+				typeof code !== 'string' || !code ||
+				(merge && (merge.expires <= Date.now() || merge.accountId !== (req.user as IAccount | undefined)?.id))) {
+				delete session[key];
+				return res.redirect(failureRedirect);
+			}
+			req.mergeAccount = merge?.accountId;
+		}
+
+		const handler = passport.authenticate(id, { failureRedirect }, (error: Error | null, account: IAccount | null) => {
+			delete session[key];
+			return handleAuth(server, live, removedDocument, req, res, error, account);
+		});
 
 		return handler(req, res, next);
 	};
@@ -257,29 +279,27 @@ export function authRoutes(
 
 	providers.filter(p => !!p.auth).forEach(({ id, strategy, auth, connectOnly, additionalOptions = {} }) => {
 		const callbackURL = `${host}auth/${id}/callback`;
-		const scope = id === 'patreon' ? ['identity', 'identity[email]'] : id === 'discord' ? ['identify', 'email'] : ['email'];
 		const options = {
 			...additionalOptions,
 			...auth,
 			callbackURL,
-			includeEmail: true,
-			profileFields: ['id', 'displayName', 'name', 'emails'],
+			scope: additionalOptions.scope || ['email'],
+			sessionKey: `oauth:${id}`,
+			state: true,
 			passReqToCallback: true,
 		};
 
-		async function signInOrSignUp(req: Request, profile: Profile) {
-			const user = req.user as IAccount | undefined;
-			const userId = user && user._id.toString();
-			const mergeAccount = (userId && isMerge(userId)) ? userId : undefined;
+		async function signInOrSignUp(req: OAuthRequest, profile: Profile) {
 			const createAccountOptions = createOptions(req, !!connectOnly, server, settings, checkers);
-			const auth = await findOrCreateAuth(profile, mergeAccount, createAccountOptions);
+			const auth = await findOrCreateAuth(profile, req.mergeAccount, createAccountOptions);
 			const account = await findOrCreateAccount(auth, profile, createAccountOptions);
 			const { ip, userAgent } = createAccountOptions;
 			system(account._id, `signed-in with "${auth.name}" [${auth._id}] [${ip}] [${userAgent}]`);
 			return account;
 		}
 
-		passport.use(id, new strategy(options, (req, _accessToken, _refreshToken, oauthProfile, callback) => {
+		// passport-vkontakte forwards req only to the six-argument verification callback.
+		const instance = new strategy(options, (req, _accessToken, _refreshToken, _params, oauthProfile, callback) => {
 			const profile = getProfile(id, oauthProfile);
 
 			signInOrSignUp(req, profile)
@@ -290,15 +310,16 @@ export function authRoutes(
 					logServer(`failed to sign in with ${id}`);
 					callback(error, false);
 				});
-		}));
-
-		app.get(`/${id}`, limit(120, 3600), createHandler(server, live, id, { scope, failureRedirect }, removedDocument));
-		app.get(`/${id}/callback`, limit(120, 3600), createHandler(server, live, id, { failureRedirect }, removedDocument));
-		app.get(`/${id}/merge`, limit(120, 3600), authRequest, (req, res) => {
-			const accountId = (req.user as IAccount)._id.toString();
-			mergeRequests.push({ accountId, time: Date.now() });
-			res.redirect(`/auth/${id}`);
 		});
+		// The two passport-next strategies otherwise send the access token in the profile URL.
+		if (id === 'google' || id === 'facebook') instance._oauth2.useAuthorizationHeaderforGET(true);
+		passport.use(id, instance);
+
+		const handler = (action: 'login' | 'merge' | 'callback') =>
+			createHandler(server, live, id, failureRedirect, removedDocument, action);
+		app.get(`/${id}`, limit(120, 3600), handler('login'));
+		app.get(`/${id}/callback`, limit(120, 3600), handler('callback'));
+		app.get(`/${id}/merge`, limit(120, 3600), authRequest, handler('merge'));
 	});
 
 	app.post('/sign-out', wrap(server, async req => {

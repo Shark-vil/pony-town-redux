@@ -27,10 +27,9 @@ declare const TESTS: boolean;
 
 declare module '*.json';
 
-declare module 'passport-twitter' { export const Strategy: any; }
+declare module '@passport-next/passport-twitter' { export const Strategy: any; }
 declare module '@passport-next/passport-google-oauth2' { export const Strategy: any; }
 declare module '@passport-next/passport-facebook' { export const Strategy: any; }
-declare module 'passport-github2' { export const Strategy: any; }
 declare module 'passport-vkontakte' { export const Strategy: any; }
 
 declare module 'timsort' {

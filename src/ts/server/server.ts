@@ -195,6 +195,8 @@ const createSession = () => expressSession({
 	saveUninitialized: false,
 	cookie: {
 		maxAge: WEEK * 2,
+		sameSite: 'lax',
+		secure: 'auto',
 	},
 	store: MongoStore.create({ clientPromise: database.then(db => db.connection.getClient()) }),
 });
