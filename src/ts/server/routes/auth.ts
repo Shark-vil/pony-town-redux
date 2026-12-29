@@ -39,7 +39,6 @@ interface OAuthRequest extends Request {
 
 const FRESH_ACCOUNT_TIME = 1 * MINUTE;
 
-/* tslint:disable */
 const ignoreErrors = [
 	'Service unavailable', // replacement for twitter HTTP error
 	'Internal error',

@@ -55,7 +55,6 @@ export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 	writeFileSync(join(directory, 'terrain.bin'), terrain);
 	writeFileSync(join(directory, 'gameplay.ts'), [
 		'// generated file',
-		'/* tslint:disable */',
 		"import { Rect } from '../common/interfaces';",
 		'export const entityBounds: { [name: string]: Rect | undefined } = ' + JSON.stringify(bounds) + ';',
 		"export const terrainHash = '" + hash + "';",

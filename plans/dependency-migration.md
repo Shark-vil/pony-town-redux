@@ -2,6 +2,8 @@
 
 Use the [audit](audits/build-dependencies.md) for the original package versions, symptoms and reproduction commands. The [plan index](README.md#dependency-migration) tracks order and status. Update one dependency per step where its peer requirements allow it. Keep the manifest and lockfile together. Run `npm ci` with the new lockfile and keep any required source changes with the upgrade that introduced them.
 
+The cards below describe the original work and acceptance checks. For the implemented versions, verification limits and remaining deployment checks, see the [migration report](audits/dependency-migration.md#final-review) and [reviewed exceptions](audits/dependency-exceptions.md). The browser target follows Angular 22 without a separate legacy mobile or WebView requirement.
+
 ## DEP01 HTTP and authentication
 
 Review Express, body-parser, express-session and cookie-parser together for overlapping dependency paths. Apply compatible updates first. Replace the deprecated rate limiter used by [requestUtils](../src/ts/server/requestUtils.ts) and check Express 5 routing semantics before moving to that major version. Replay registration, local sign-in, sign-out, admin access, same-origin and HTTPS/proxy checks, and login and registration limits. Verify existing sessions with an isolated MongoDB instance. Before rolling out authentication changes with [OAuth](../src/ts/server/oauth.ts), test sign-in, callbacks and account linking for every configured provider with test credentials.
@@ -12,11 +14,11 @@ Trace Mongoose queries and updates in the [models](../src/ts/server/db.ts), the 
 
 ## DEP03 Internal HTTP
 
-The [internal API client](../src/ts/server/internal.ts) calls `request-promise` for communication between processes when a local handler is absent. Replace the deprecated client and remove its package types after verifying request bodies, headers, peer timeouts and retries, response decoding and failures. Exercise separate login, game and admin processes as well as their in-process route.
+The [internal API client](../src/ts/server/internal.ts) originally called `request-promise` for communication between processes when a local handler is absent. Replace the deprecated client and remove its package types after verifying request bodies, headers, peer timeouts and retries, response decoding and failures. Exercise separate login, game and admin processes as well as their in-process route.
 
 ## DEP04 Angular build stack
 
-Angular 8 uses TypeScript 3.5, View Engine and webpack 4 in [production](../webpack.prod.js) and [development](../webpack.dev.js). Use the [Angular compatibility matrix](https://angular.dev/reference/versions) for framework, compiler, Node and RxJS requirements. Plan each compatible major and include CDK, ngx-bootstrap, Font Awesome and Zone.js in the matching step. Replace the legacy Angular and Pug loaders after checking both client and [server templates](../views/index.pug). Review build and development flags, all three entry bundles and local/watch behavior. Run the source and compiled architecture checks, packet fixtures and browser smoke for landing, character editing, Play, admin and tools. Use supported Chrome, Edge, Firefox and desktop and mobile Safari as the proposed test matrix. Confirm minimum mobile OS/WebView versions before dropping legacy output or polyfills.
+The original Angular 8 build used TypeScript 3.5, View Engine and webpack 4 in [production](../webpack.prod.js) and [development](../webpack.dev.js). Use the [Angular compatibility matrix](https://angular.dev/reference/versions) for framework, compiler, Node and RxJS requirements. Plan each compatible major and include CDK, ngx-bootstrap, Font Awesome and Zone.js in the matching step. Replace the legacy Angular and Pug loaders after checking both client and [server templates](../views/index.pug). Review build and development flags, all three entry bundles and local/watch behavior. Run the source and compiled architecture checks, packet fixtures and browser smoke for landing, character editing, Play, admin and tools. Use supported Chrome, Edge, Firefox and desktop and mobile Safari as the proposed test matrix. Confirm minimum mobile OS/WebView versions before dropping legacy output or polyfills.
 
 ## DEP05 Stylesheets
 

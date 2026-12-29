@@ -1,4 +1,3 @@
-/* tslint:disable:max-line-length */
 import { compareCanvases, loadSprites, loadImageAsCanvas, clearCompareResults } from '../lib';
 import { attachEntityView } from '../../client/entities';
 import * as path from 'path';

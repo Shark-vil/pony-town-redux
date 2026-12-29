@@ -6,7 +6,7 @@ The review compared `9fba467ffecc6f2833b909108a31cfcb8ea67055` with its parent `
 
 ## Confirmed failures and fixes
 
-1. **Docker build context.** The [webpack-prod command](../../package.json) now loads [webpack-cli-preload.cjs](../../tools/webpack-cli-preload.cjs). The [Dockerfile](../../Dockerfile) runs that command after copying the filtered context. A minimal BuildKit `COPY` failed with `"/tools/webpack-cli-preload.cjs": not found`. Added one exception to [.dockerignore](../../.dockerignore). The copied file then matched the source byte for byte. The full image built and started.
+1. **Docker build context.** At `9fba467`, `webpack-prod` loaded `tools/webpack-cli-preload.cjs`. [DEP04](dependency-migration.md#dep04) later retired this file with webpack 4. The [Dockerfile](../../Dockerfile) runs that command after copying the filtered context. A minimal BuildKit `COPY` failed with `"/tools/webpack-cli-preload.cjs": not found`. Added one exception to [.dockerignore](../../.dockerignore). The copied file then matched the source byte for byte. The full image built and started.
 2. **Source ZIP.** The [release script](../../.github/release-archive.py) selected no files under `tools/`. Running the archived package commands produced `MODULE_NOT_FOUND` for the new preload and for [patch-ag-sockets.cjs](../../tools/patch-ag-sockets.cjs) at postinstall. The postinstall omission already existed in `e38ef04` and blocked installation before webpack ran. Added only those two files. The archive grew from 1,606 to 1,608 entries. Both files matched their originals, and a clean install and sprite build passed from the extracted ZIP.
 
 ## Action log
@@ -27,7 +27,7 @@ The browser logged one refused status poll while the old server was stopped. Sub
 
 ## Repeat the packaging checks
 
-Run from a checkout with LFS assets, Docker, Python 3 and the [project prerequisites](../../README.md#prerequisites). In PowerShell, use an empty temporary directory so local configuration and installed dependencies cannot mask missing files.
+These steps reproduce the packaging fix at `d2594cc`. For the current release contents, see [DEP08d](dependency-migration.md#dep08d). Run from a checkout of that historical revision with LFS assets, Docker, Python 3 and the [project prerequisites](../../README.md#prerequisites). In PowerShell, use an empty temporary directory so local configuration and installed dependencies cannot mask missing files.
 
 ```powershell
 $out = New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid()))

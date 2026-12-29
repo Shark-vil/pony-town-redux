@@ -16,6 +16,7 @@
 - Enabled strict dependency resolution and removed unused runtime and build packages. Updated shared and server libraries, WebSockets, browser detection and error reporting. Preserved text and binary frame handling and corrected the one-year HSTS duration.
 - Updated Google, Facebook, GitHub, VK, Discord and Twitter sign-in. Added X OAuth 2.0 with PKCE and retained existing provider IDs. Bound account linking to one browser session and provider and set secure session cookies on HTTPS.
 - Updated sprite extraction, image optimization, asset revisioning and command line parsing. Replaced shell interpolation in the FFmpeg task. The development manager waits for matching build identifiers and webpack reloads the page after Gulp finishes all four stylesheets.
+- Replaced TSLint with ESLint for TypeScript. Updated dependencies for Mocha, coverage and service worker builds and kept development-only lint packages out of the Docker image.
 - Ask for desktop notification permission only when an administrator enables the Events bell. Show the active state only while permission is granted.
 - Fixed a WebKit startup failure in the sprite shader when entering the game.
 - Fixed the first daily log write on Windows when starting without a logs directory.

@@ -12,8 +12,7 @@ For a public password-auth rollout, verify the [sign-in and cookie changes](pass
 
 ### Dependency migration
 
-Use the [Node 24 build and dependency audit](audits/build-dependencies.md) to compare each upgrade with the original build and choose the next package.
-The [review of `9fba467`](audits/9fba467-review.md) records the Docker and release ZIP fixes, session compatibility and browser checks.
+The [final report](audits/dependency-migration.md#final-review) compares the verified dependency graph with the [Node 24 baseline](audits/build-dependencies.md) and records the remaining deployment checks. See the [review of `9fba467`](audits/9fba467-review.md) for the initial Docker and release ZIP fixes.
 
 - [x] **P1** [DEP00 · Reproduce the build and make the first compatible upgrades](audits/build-dependencies.md#verification)
 - [x] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication) · [Verification](audits/dependency-migration.md#dep01)
@@ -23,11 +22,11 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets) · [Verification](audits/dependency-migration.md#dep05)
 - [x] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery) · [Verification](audits/dependency-migration.md#dep06) · [Decisions](audits/dependency-exceptions.md#dep06)
 - [x] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage) · [Verification](audits/dependency-migration.md#dep07) · [Decisions](audits/dependency-exceptions.md#dep07)
-- [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations) · [Decisions](audits/dependency-exceptions.md#dep08)
+- [x] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations) · [Decisions](audits/dependency-exceptions.md#dep08) · [Verification](audits/dependency-migration.md#dep08)
 	- [x] DEP08a · Runtime, peer resolution and WebSocket compatibility · [Verification](audits/dependency-migration.md#dep08a)
 	- [x] DEP08b · Authentication strategies · [Verification](audits/dependency-migration.md#dep08b)
 	- [x] DEP08c · Build tools, sprite extraction and image optimizers · [Verification](audits/dependency-migration.md#dep08c)
-	- [ ] DEP08d · Remaining advisories and clean installation checks
+	- [x] DEP08d · Remaining advisories and clean installation checks · [Verification](audits/dependency-migration.md#dep08d)
 
 ### Local tools and island
 

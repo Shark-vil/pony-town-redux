@@ -101,6 +101,10 @@ The maintainer selected the [Angular 22 browser baseline](https://angular.dev/re
 - Review identified that c8 inherited NODE_V8_COVERAGE as its cleanup directory. Restricted temporary files to `coverage-remapped/tmp`. With NODE_V8_COVERAGE set to a separate disposable folder, the marker file survived a full run, all 3,234 tests passed and the TypeScript report still contained blockMaps.
 - Independent re-review accepted the restricted cleanup path, both test modes, five watcher scenarios and the mapping of all 236 reports to source files.
 
+## DEP08
+
+Split the remaining dependency work into [runtime and sockets](#dep08a), [authentication strategies](#dep08b), [build and asset tools](#dep08c) and [installation and security checks](#dep08d). See [reviewed exceptions](dependency-exceptions.md#dep08) for the packages kept on earlier release lines. The [final review](#final-review) compares the result with the start of DEP01.
+
 ## DEP08a
 
 2026-12-29. Enabled strict peer resolution in [.npmrc](../../.npmrc). Removed the unused IPC proxy, unregistered strategies, build dependencies and type stubs listed in [the independent decisions](dependency-exceptions.md#dep08). Verified that bootstrap-common no longer imports core-js after DEP04. Updated Lodash 4.18.1, Moment 2.31.0, Bluebird 3.7.2, Howler, color conversion, logging, user agent parsing and HTTP middleware. The clean installation passed without extending script permissions.
@@ -198,3 +202,51 @@ In addition to the [WebKit startup error](#f16), BrowserMCP reproduced a false a
 - Verified Play, Leave, admin and Tools in Chrome with current bundles and clean consoles. The production build, all three type checks, lint, both architecture checks, 3,247 tests with 25 pending and 39 Node tests passed.
 - The rebuilt Linux image served admin `cfa7e860fe`. With a fresh context, WebKit desktop opened admin without the previous user-gesture error. Only after reaching Events, substituted the permission API in the test page. WebKit desktop and touch emulation, Firefox and Edge each reported one request from a user action, an active bell on success and no second request on disable. All reached Play, Leave, admin and Tools. The Edge harness recorded blocked `local.adguard.org` loads separately from application errors. OS-level delivery was not tested.
 - Independent review accepted the eight files after the 12 tests and the rendered template check. Separate simulations covered repeated clicks, reconnect, event filters, revoked permission and late approval after shutdown.
+
+## DEP08d
+
+Replaced TSLint with [ESLint](../../eslint.config.mjs) 10.17.0, typescript-eslint 8.79.0 and the Stylistic plugin 6.1.1. Kept `npm run lint` available before code generation. Removed obsolete control comments from the sources and generators. Kept ESLint in dev dependencies, excluded it from the [Docker build](../../Dockerfile) and included its configuration and baseline in the [release ZIP](../../.github/release-archive.py).
+
+- Mapped the 25 active legacy checks to 29 rules. All 551 tracked TypeScript files are included. The [regression check](../../tools/lint.test.cjs) covers restricted calls, null comparisons and the tracked gamepad template. All 38 negative fixtures triggered the intended checks and the positive fixture passed. The [ESLint baseline](../../eslint-suppressions.json) records counts for 58 files where the new style checks are stricter. Its 573 diagnostics cover indentation (485), semicolons (40), comma spacing (28), brace placement (19) and type spacing (1). There are no exceptions for functional rules. An extra indentation error and a forbidden `focus()` call in an extracted copy both failed lint. The restored source passed. Use the [documented prune command](../../README.md#production-environment) as counts fall. The [ESLint suppression mechanism](https://eslint.org/docs/latest/use/suppressions) tracks counts per file and rule, so a replacement violation at the same count can still pass.
+- Updated transitive versions of `bn.js`, `diff`, `ini`, `brace-expansion` and `minimatch`. Removed the unused WebSocket override. Scoped `glob` 15.0.19 to Mocha, test-exclude and workbox-build and `minimatch` 11.0.30 to Mocha and test-exclude. The previous ranges still selected releases affected by [cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [pattern expansion](https://github.com/advisories/GHSA-qxr8-q827-836c) or [escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4) advisories. Remove these overrides when the parents resolve patched releases themselves. Repeat discovery, coverage and precache checks on every change.
+- Verified a strict clean Windows install and `npm ls --all --offline`. The only deprecation warning was the [reviewed canvas installer](dependency-exceptions.md#dep08d). The Linux build used `npm ci --omit=dev` with 1,131 packages. The Windows install included 1,223. Only canvas has permission to run its dependency installation script.
+- All five test watchers handled failure and recovery after an imported file changed. The Gulp task also picked up a JSON fixture edit. The normal, direct TypeScript and coverage suites agreed. The HTML report included 239 TypeScript files, with requestUtils and logger mapped to source, excluding tests and generated files.
+- Extracted the final 1,616-entry ZIP, installed with the locked packages, linted before generation and ran `npm run build-sprites` and the compiled suite. All 3,247 tests passed with 25 pending. Matched all 83 revisioned files, the manifest, generated sprite and gameplay data, shader source and terrain byte for byte to the checkout. Compared to the pre-DEP08c baseline, the 14 images retained their pixels and all 16 GIF frames and timings, while the other 69 assets were byte-identical. Raw sprites, bounds and terrain matched after excluding only the obsolete generated linter comment from TypeScript.
+- BrowserMCP loaded the current Windows production scripts `a7e41c3907`, `ad57e44fb1` and `962516a7e8`. The normal game, admin and Tools pages opened without console errors or a controlling worker. Verified Play, minimap, join HTTP 200, Leave and sign-out. Two workload clients completed four connections and four chat observations without unexpected disconnects, lost ordering or duplicates.
+- Verified the Linux image with Node 24.24.0, MongoDB 8 and no installed ESLint. The final bundles `b4d32fa29f`, `a44d49db3e` and `3e96d1bccb` passed sign-in, Play, Leave, admin, Events permission handling and Tools in Firefox 162, WebKit 27.2 (desktop and a 390 × 844 touch viewport) and Edge 159 on Windows. These additional runs used Playwright with new profiles and local test data. The only external script errors in Edge were the test's explicit blocks of `local.adguard.org`. No AdGuard settings changed.
+- Repeated the Workbox 4 to 7 update with the final worker in isolated Chromium 160, Firefox 162 and WebKit 27.2 with no external network. Each moved from the old bootstrap to `a7e41c3907` with 15 precache entries. Checked the test shell offline, exact production script bytes, music byte ranges (206) and exclusion of private routes. See [DEP06](#dep06) for the local fixture and filter details.
+- All three type checks, lint, source and compiled architecture checks, 39 Node tests and the compiled Mocha suite passed. Full and production-only `npm audit` both returned zero entries. `npm outdated` listed the five reviewed direct dependencies below.
+- Independent review accepted all 24 files. The reviewer checked dependency ranges and overrides, all 551 lint paths and 573 style diagnostics, 109 test files in each Mocha discovery path, c8 filtering, 15 precache entries and the 1,616-file ZIP selection.
+- Replayed the [CI commands](../../.github/workflows/push.yml) from a clean index export in a separate Linux build with Node 24.24.0 and npm 11.21.3. Installed 1,222 packages including development dependencies. Disabled external networking for all subsequent commands. The dependency tree, pre-generation lint and rule test, full sprite build, 14 architecture tests, compiled import check, three socket tests and Mocha suite (3,247 passing, 25 pending) passed.
+
+## Final review
+
+2026-12-29. Each stage from DEP01 through DEP08 passed independent review before its commit. The [stage index](../README.md#dependency-migration) links to the checks. [DEP00](build-dependencies.md) and the [review of 9fba467](9fba467-review.md) preceded this work. The comparison below starts at `d2594cc` after the packaging fixes.
+
+| Check | At the start of DEP01 | After DEP08d |
+| --- | ---: | ---: |
+| Direct packages listed by `npm outdated` | 128 | 5 |
+| Full `npm audit` entries | 222 | 0 |
+| Critical | 33 | 0 |
+| High | 105 | 0 |
+| Passing Mocha tests | 3,222 | 3,247 |
+| Pending Mocha tests | 25 | 25 |
+
+The audit counts cover the resolved dependency graph on this date. They do not measure every application risk. The five [reviewed version choices](dependency-exceptions.md#dep08) are TypeScript 6 for Angular 22, Node 24 declarations for Node 24, MongoDB driver 7 for Mongoose 9, the MIT release line of ua-parser-js and ag-sockets 4.7.0 for protocol compatibility. Keep the [socket patch](../../tools/patch-ag-sockets.cjs) and its [tests](../../tools/pending-socket.test.cjs) until the replacement passes the handshake and packet checks. Revisit the [canvas installer](dependency-exceptions.md#dep08d) when upstream changes how it distributes binaries.
+
+| Work | Result |
+| --- | --- |
+| [DEP01](#dep01) and [DEP02](#dep02) | Express 5, request limits, Mongoose 9 and connect-mongo 6. Verified session continuity, expiry, older records and maintenance commands in isolated MongoDB. |
+| [DEP03](#dep03) | Migrated internal requests to fetch. Replaced the retired Patreon identity endpoint. |
+| [DEP04](#dep04) and [DEP05](#dep05) | Angular 22, TypeScript 6, webpack 5, Sass 2 and Bootstrap 5. Adopted the requested Angular 22 browser target. |
+| [DEP06](#dep06) and [DEP07](#dep07) | Workbox 7, protected navigation paths and music ranges. Mocha 12 with isolated test reruns and source-mapped c8 reports. |
+| [DEP08](#dep08) | Strict install, supported runtime and provider APIs, sprite and asset generation, lint and final advisory checks. |
+
+The [plan index](../README.md#confirmed-defects) also records the faults reproduced in browser and clean-install checks. Each fix has its own reproduction and verification notes. No public deployment or repository push was performed.
+
+### Deployment checks
+
+- Use an isolated provider environment to confirm authorization, callbacks, verified email matching and linking with operator credentials. Verify Patreon v2, the [X transition](../../README.md#twitter) and the deployed HTTPS proxy, secure cookies and any enabled CAPTCHA. The local runs used synthetic identities. During DEP03 a misplaced test double allowed one rejected Patreon token request with synthetic credentials. The corrected tests blocked external connections.
+- Back up MongoDB and check restore and session configuration before changing a live installation. [DEP02](#dep02) documents the local restore rehearsal. Keep the signing secret stable for session continuity.
+- The Chrome checks used BrowserMCP. Additional desktop engines and touch emulation covered the selected flows. Physical iOS and Android devices, Safari and embedded WebViews remain unverified. Narrow admin and Tools layouts retain their existing overflow. See [DEP06](#dep06) for the local AdGuard worker modification and the isolated offline test.
+- [Admin notification checks](#f17) used simulated permissions. Check operating system delivery on the target browser. [FFmpeg checks](#dep08c) covered arguments and failure handling with a stub. Actual audio encoding was outside the test.

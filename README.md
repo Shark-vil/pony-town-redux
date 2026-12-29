@@ -378,7 +378,9 @@ npm start
 
 **This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
 
-To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
+Run `npm run lint` after a full `npm ci`. [ESLint](eslint.config.mjs) checks the tracked TypeScript sources before or after generation, including the gamepad template. The [style baseline](eslint-suppressions.json) records existing counts per file and rule. Additional violations fail lint. After reducing a count, run `npm run lint -- --prune-suppressions` and review the changes. The Docker build omits the lint packages.
+
+To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled`, `node --test tools/pending-socket.test.cjs` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
 
 After the first build, run `npm test` to compile and test or `npm run test-ts` to run the TypeScript sources directly. Use `npm run test-ts-watch` for source edits. With a separate `npm run ts-watch` process, `npm run test-watch` watches the compiled files. Each change starts a fresh test process.
 
