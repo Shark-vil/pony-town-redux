@@ -6,6 +6,25 @@ import { expect } from 'chai';
 import { MapType } from '../../common/interfaces';
 
 describe('Audio effects', () => {
+	it('resumes a suspended context and cancels a pending hit when muted', async () => {
+		const hooves = new Audio().hooves;
+		const hit = spy();
+		Object.assign(hooves, { hit });
+		const original = Howler.ctx;
+		try {
+			Howler.ctx = { state: 'suspended', resume: () => Promise.resolve() } as AudioContext;
+			const mix = { gain: 1, pan: 0, remote: false };
+			await hooves.play('grass', 'step', false, mix, MapType.None);
+			assert.calledOnce(hit);
+			const pending = hooves.play('grass', 'step', false, mix, MapType.None);
+			hooves.stop();
+			await pending;
+			assert.calledOnce(hit);
+		} finally {
+			Howler.ctx = original;
+		}
+	});
+
 	it('reserves local hoof playback in a crowd and releases all voices on map changes', () => {
 		const hooves = new Audio().hooves;
 		Object.assign(hooves, { samples: new Map([['grass_walk', [{}]]]) });

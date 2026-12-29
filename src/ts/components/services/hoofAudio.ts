@@ -17,8 +17,10 @@ export class HoofAudio {
 	private voices = new Set<AudioBufferSourceNode>();
 	private remoteVoices = 0;
 	private reverb?: ConvolverNode;
+	private resuming?: Promise<void>;
 
 	stop() {
+		this.resuming = undefined;
 		for (const source of this.voices) {
 			source.onended = null;
 			source.stop();
@@ -71,12 +73,22 @@ export class HoofAudio {
 		}
 	}
 
-	play(surface: Surface, contact: Contact, running: boolean, mix: Mix, map: MapType) {
+	async play(surface: Surface, contact: Contact, running: boolean, mix: Mix, map: MapType) {
 		const context = Howler.ctx;
 		if (!context) return;
 		if (context.state === 'suspended') {
-			context.resume().catch(() => {});
-			return;
+			// Howler suspends idle audio. Keep the first hit only if playback resumes within one sprite frame.
+			if (this.resuming) return;
+			const started = performance.now();
+			const resume = this.resuming = context.resume();
+			try {
+				await resume;
+				if (this.resuming !== resume || performance.now() - started > 1000 / 24) return;
+			} catch {
+				return;
+			} finally {
+				if (this.resuming === resume) this.resuming = undefined;
+			}
 		}
 		if (surface === 'water') {
 			this.hit(contact === 'swim' ? 'water_wander' : 'water_through', mix, map);
