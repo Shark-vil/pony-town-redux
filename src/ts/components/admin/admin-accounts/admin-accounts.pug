@@ -15,26 +15,26 @@ ng-template(#searchTooltip)
 		div spam/swering/timeouts/limits:&lt;number&gt;
 
 ng-template(#duplicatesPopover)
-	a.text-secondary.d-block(*ngFor="let e of duplicateEntries" (click)="search = e")
+	a.text-secondary.d-block(*ngFor="let e of duplicateEntries", (click)="search = e")
 		| {{e}}
 
 .d-block.d-sm-flex
-	input.form-control.form-control-sm.admin-search(type="search" placeholder="search" [(ngModel)]="search")
+	input.form-control.form-control-sm.admin-search(type="search" placeholder="search", [(ngModel)]="search")
 	.btn-group.btn-group-sm.ml-1
 		button.btn.btn-default((click)="refresh(true)")
 			fa-icon([icon]="syncIcon" size="lg")
-		button.btn(btnCheckbox [(ngModel)]="autoRefresh" [btnHighlight]="autoRefresh")
+		button.btn(btnCheckbox [(ngModel)]="autoRefresh", [btnHighlight]="autoRefresh")
 			| auto
 	.btn-group.btn-group-sm.ml-1
 		button.btn.btn-sm.btn-danger(
-			*ngIf="duplicateEntries?.length" [popover]="duplicatesPopover" [outsideClick]="true"
+			*ngIf="duplicateEntries?.length", [popover]="duplicatesPopover", [outsideClick]="true"
 			placement="bottom" containerClass="popover-wide")
 			| Duplicates ({{duplicateEntries.length}})
 		button.btn.btn-sm.btn-danger((click)="refreshDuplicates()" title="Refresh duplicates")
 			fa-icon([icon]="syncIcon" size="lg")
 	.btn-group.btn-group-sm.ml-1(btnRadioGroup [(ngModel)]="showOnly")
-		button.btn(*ngFor="let f of filters" [btnRadio]="f" [btnHighlight]="showOnly === f") {{f}}
-	button.btn.btn-sm.ml-1((click)="not = !not" [btnHighlight]="not") not
+		button.btn(*ngFor="let f of filters", [btnRadio]="f", [btnHighlight]="showOnly === f") {{f}}
+	button.btn.btn-sm.ml-1((click)="not = !not", [btnHighlight]="not") not
 	button.btn.btn-sm.btn-default.ml-2((click)="createAccount()") create account
 
 .d-block.d-sm-flex.justify-content-between.align-items-start
@@ -43,12 +43,12 @@ ng-template(#duplicatesPopover)
 			fa-icon.mr-1([icon]="filterIcon")
 			| filters
 	.d-block.d-sm-flex.mt-2
-		fa-icon.text-muted.mr-3(*ngIf="loading" [icon]="spinnerIcon" [spin]="true" size="2x" style="margin-top: 3px")
+		fa-icon.text-muted.mr-3(*ngIf="loading", [icon]="spinnerIcon", animation="spin" size="2x" style="margin-top: 3px")
 		strong.text-muted.mr-3(style="margin-top: 6px")
 			| {{totalItems === 99999999 ? '' : totalItems}}
 		pagination(
-			[totalItems]="totalItems" [itemsPerPage]="itemsPerPage" [(ngModel)]="currentPage"
-			[maxSize]="15" [directionLinks]="false" [boundaryLinks]="true")
+			[totalItems]="totalItems", [itemsPerPage]="itemsPerPage", [(ngModel)]="currentPage",
+			[maxSize]="15", [directionLinks]="false", [boundaryLinks]="true")
 
 table.table.table-fixed.table-striped.table-hover.table-sm
 	thead
@@ -81,7 +81,7 @@ table.table.table-fixed.table-striped.table-hover.table-sm
 				.btn-group.btn-group-xs
 					button.btn.btn-xs.btn-default(
 						(click)="$event.shiftKey ? chatLog.add(info.account) : chatLog.show(info.account)" title="Show chat")
-						fa-icon([icon]="commentIcon" [fixedWidth]="true")
+						fa-icon([icon]="commentIcon", [fixedWidth]="true")
 
 admin-chat-log(#chatLog)
 

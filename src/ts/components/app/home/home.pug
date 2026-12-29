@@ -11,11 +11,11 @@ div(*ngIf="!playing")
 			.form-group(*ngIf="authError")
 				.alert.alert-danger(role="alert")
 					| {{authError}}
-				.alert.alert-warning(role="alert" *ngIf="accountAlert")
+				.alert.alert-warning(role="alert", *ngIf="accountAlert")
 					| {{accountAlert}}
 
 			.form-group(*ngIf="!account")
-				sign-in-box([showLoginWarning]="showLoginWarning" (signIn)="signIn($event)")
+				sign-in-box([showLoginWarning]="showLoginWarning", (signIn)="signIn($event)")
 
 			div(*ngIf="!!account")
 				.form-group
@@ -25,12 +25,12 @@ div(*ngIf="!playing")
 					install-button
 
 				.form-group
-					character-select([(error)]="error" [editButton]="true" [emojiButton]="true" (preview)="previewPony = $event")
+					character-select([(error)]="error", [editButton]="true", [emojiButton]="true", (preview)="previewPony = $event")
 
 				.form-group
 					character-preview(
-						[pony]="previewInfo" [state]="state" [passive]="false" [name]="previewName" [tag]="previewTag"
-						[namePlateOffsetY]="10" [tagOnlyNamePlateOffsetY]="10" [namePlateTextY]="11" [tagOnlyNamePlateTextY]="11")
+						[pony]="previewInfo", [state]="state", [passive]="false", [name]="previewName", [tag]="previewTag",
+						[namePlateOffsetY]="10", [tagOnlyNamePlateOffsetY]="10", [namePlateTextY]="11", [tagOnlyNamePlateTextY]="11")
 
 				// 👉 ВОТ ТУТ теперь правильно вставлен warning
 				.form-group(*ngIf="showLoginWarning")
@@ -38,7 +38,7 @@ div(*ngIf="!playing")
 						fa-icon.mr-1([icon]="warningIcon" size="lg")
 						strong Важно:
 						
-						div([class.collapse]="!showFullWarning" [class.show]="showFullWarning")
+						div([class.collapse]="!showFullWarning", [class.show]="showFullWarning")
 							br
 							|  Вы входите на основной рабочий билд сервера.
 
@@ -85,8 +85,8 @@ div(*ngIf="!playing")
 							|  By continuing, you acknowledge and accept these conditions.
 
 					button.btn.btn-sm.btn-default.mt-2(
-							type="button"
-							(click)="toggleFullWarning()"
+							type="button",
+							(click)="toggleFullWarning()",
 							[attr.aria-expanded]="showFullWarning"
 							aria-controls="warningText")
 							| {{ showFullWarning ? 'Show Less...' : 'Show More...' }}

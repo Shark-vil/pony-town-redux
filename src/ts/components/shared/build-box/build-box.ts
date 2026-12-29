@@ -1,4 +1,4 @@
-import { Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
 import { canParty, isPartyLeader } from '../../../client/partyUtils';
 import { TILE_MAP_MAP } from '../../../common/terrain';
@@ -65,7 +65,7 @@ const filters = [
 	{ name: 'Holiday', cover: 'Box of gifts', test: /jack-o|gift|snowpony|snow pile|holly|mistletoe|basket|candy cane/i },
 ];
 
-@Directive({ selector: 'canvas[furniturePreview]' })
+@Directive({ standalone: false, selector: 'canvas[furniturePreview]' })
 export class FurniturePreview implements OnChanges {
 	@Input() furniturePreview?: number;
 	@Input() floorPreview?: TileType;
@@ -126,6 +126,8 @@ export class FurniturePreview implements OnChanges {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'build-box',
 	templateUrl: 'build-box.pug',
 	styleUrls: ['build-box.scss'],
@@ -213,7 +215,7 @@ export class BuildBox implements OnDestroy {
 		return this.tool === 'place' ? placeableEntities[this.game.placeEntity].type : undefined;
 	}
 	get root() { return this.tab === 'Objects' && !this.category && !this.query; }
-	seasonName(season?: Season) {
+	seasonName(season?: Season | 0) {
 		return season === Season.Summer ? 'Summer' : season === Season.Autumn ? 'Fall' : season === Season.Winter ? 'Winter' : 'Auto';
 	}
 	filter(value: string, category = '') {
@@ -243,7 +245,8 @@ export class BuildBox implements OnDestroy {
 		if (key === 'rotation') return !!(first && (first.rotatedType || directions(first)));
 		return card.colors.length > 0 || !!(first && first.variant && card.items.length > 1);
 	}
-	expand(card: Card, key: string, source: HTMLElement) {
+	expand(card: Card, key: string, source: EventTarget | null) {
+		if (!(source instanceof HTMLElement)) return;
 		this.popup = this.popup === card && this.option === key ? undefined : card;
 		this.option = key;
 		this.resetPickerPosition();
@@ -464,6 +467,9 @@ export class BuildBox implements OnDestroy {
 			if (this.search) this.search.nativeElement.blur();
 			event.preventDefault();
 		}
+	}
+	stopButtonKey(event: Event) {
+		if (event.target instanceof HTMLButtonElement) event.stopPropagation();
 	}
 	@HostListener('document:keydown', ['$event'])
 	keydown(event: KeyboardEvent) {

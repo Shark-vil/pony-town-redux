@@ -132,6 +132,15 @@ test('checks platform globals by declaration, including erased types and shadowe
 	assert.deepEqual(check(local).errors, []);
 });
 
+test('Node declarations for DOM globals do not change their availability to browser or shared code', t => {
+	const scanStorage = name => fixture(t, {
+		'../../node_modules/@types/node/index.d.ts': 'declare var localStorage: Storage;',
+		[name]: 'export const storage = localStorage;',
+	}, { compilerOptions: { noLib: false, lib: ['es5', 'dom'], types: ['node'] } });
+	assert.deepEqual(check(scanStorage('client/settings.ts')).errors, []);
+	assert.throws(() => scanStorage('common/settings.ts'), /settings\.ts.*localStorage/);
+});
+
 test('browser and shared code cannot use Node globals instead of importing a package', t => {
 	const globals = "declare const process: { cwd(): string }; interface Buffer { size: number }";
 	const scanNode = files => fixture(t, { '../../node_modules/@types/node/index.d.ts': globals, ...files },

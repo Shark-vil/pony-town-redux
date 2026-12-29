@@ -1,5 +1,4 @@
-import './bootstrap-common';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { bootstrap } from './bootstrap-common';
 import { AdminAppModule } from './components/admin/admin.module';
 
-platformBrowserDynamic().bootstrapModule(AdminAppModule, { preserveWhitespaces: true });
+bootstrap(AdminAppModule);

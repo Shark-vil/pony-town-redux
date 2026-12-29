@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { debounce } from 'lodash';
 import { Account } from '../../../common/adminInterfaces';
@@ -12,6 +12,8 @@ let currentPage = 0;
 let not = false;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-accounts',
 	templateUrl: 'admin-accounts.pug',
 })

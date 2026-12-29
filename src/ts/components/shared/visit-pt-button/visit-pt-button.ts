@@ -1,9 +1,11 @@
-import { Component, ViewChild, TemplateRef, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, TemplateRef, OnInit, OnDestroy } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { faApple } from '../../../client/icons';
 import { VisitPTPony } from '../visit-pt-pony/visit-pt-pony';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'visit-pt-button',
 	templateUrl: 'visit-pt-button.pug',
 	styleUrls: ['visit-pt-button.scss'],

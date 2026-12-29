@@ -25,7 +25,6 @@ interface PageOptions {
 	assets?: string;
 	style: string;
 	script: string;
-	scriptES: string;
 	token?: string;
 	noindex?: boolean;
 	socketOptions?: ClientOptions;
@@ -92,7 +91,7 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 	}
 
 	function renderPage(
-		{ isPublic, style, script, scriptES, production, noindex, base, socketOptions, token, local }: PageOptions
+		{ isPublic, style, script, production, noindex, base, socketOptions, token, local }: PageOptions
 	) {
 		return template({
 			doctype: 'html',
@@ -120,7 +119,6 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 			inlineStyle,
 			style,
 			script,
-			scriptES,
 			oauthProviders,
 			facebookAppId: config.facebookAppId,
 			isPublic: isPublic ? 'true' : undefined,
@@ -133,12 +131,11 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 		const socketOptions = socket.options();
 		const style = `${assetsBase}/${getRevStyleURL('style-admin.css')}`;
 		const script = `${assetsBase}/${getRevScriptURL(scriptName)}`;
-		const scriptES = script;
 
 		return (req, res) => {
 			try {
 				const token = socket.token({ account: req.user } as TokenData);
-				res.send(renderPage({ production, base, style, script, scriptES, noindex: true, socketOptions, token }));
+				res.send(renderPage({ production, base, style, script, noindex: true, socketOptions, token }));
 			} catch (e) {
 				logger.error(e);
 				res.sendStatus(500);
@@ -147,16 +144,15 @@ export function createIndex(assetsPath: string, adminAssetsPath: string) {
 	}
 
 	function user(
-		production: boolean, base: string, styleName: string, scriptName: string, scriptESName: string,
+		production: boolean, base: string, styleName: string, scriptName: string,
 		socketOptions: ClientOptions | undefined, noindex: boolean, local: boolean, isPublic: boolean,
 	) {
 		const style = `/${getRevStyleURL(styleName)}`;
 		const script = `/${getRevScriptURL(scriptName)}`;
-		const scriptES = `/${getRevScriptURL(scriptESName)}`;
 		const sprites1 = DEVELOPMENT ? `/assets/images/pony.png` : `/${getRevImageURL('pony.png')}`;
 		const sprites2 = DEVELOPMENT ? `/assets/images/pony2.png` : `/${getRevImageURL('pony2.png')}`;
 
-		const page = renderPage({ isPublic, production, base, style, script, scriptES, socketOptions, noindex, local });
+		const page = renderPage({ isPublic, production, base, style, script, socketOptions, noindex, local });
 
 		const preload = [
 			`<${script}>; rel=preload; as=script`,

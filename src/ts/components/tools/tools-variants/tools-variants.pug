@@ -8,7 +8,7 @@
 			button.btn.btn-default.dropdown-toggle(dropdownToggle style="width: 140px;")
 				| {{horizontal}}
 			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item(*ngFor="let f of fields" (click)="horizontal = f; redraw();") {{f}}
+				a.dropdown-item(*ngFor="let f of fields", (click)="horizontal = f; redraw();") {{f}}
 
 	.form-group
 		label.control-label.ml-2 vertical:
@@ -16,19 +16,19 @@
 			button.btn.btn-default.dropdown-toggle(dropdownToggle style="width: 140px;")
 				| {{vertical}}
 			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item(*ngFor="let f of fields" (click)="vertical = f; redraw();") {{f}}
+				a.dropdown-item(*ngFor="let f of fields", (click)="vertical = f; redraw();") {{f}}
 
 	.form-group
 		label.control-label.ml-2 coat:
-		color-picker.color-picker-inline.ml-1([(color)]="coat" (colorChange)="redraw()")
+		color-picker.color-picker-inline.ml-1([(color)]="coat", (colorChange)="redraw()")
 
 	.form-group
 		label.control-label.ml-2 hair:
-		color-picker.color-picker-inline.ml-1([(color)]="hair" (colorChange)="redraw()")
+		color-picker.color-picker-inline.ml-1([(color)]="hair", (colorChange)="redraw()")
 
 	.form-group
 		label.control-label.ml-2 just head
-		check-box.check-box-inline.ml-1([(checked)]="justHead" (checkedChange)="redraw()")
+		check-box.check-box-inline.ml-1([(checked)]="justHead", (checkedChange)="redraw()")
 
 	.form-group
 		label.control-label.ml-2

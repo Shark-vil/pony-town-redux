@@ -1,9 +1,9 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub } from 'sinon';
-import * as express from 'express';
-import * as session from 'express-session';
-import * as passport from 'passport';
+import express from 'express';
+import session from 'express-session';
+import passport from 'passport';
 import { AddressInfo } from 'net';
 import { getProfile, OAuthProfile, PatreonStrategy, providers } from '../../server/oauth';
 import { authRoutes } from '../../server/routes/auth';

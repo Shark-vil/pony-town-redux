@@ -1,74 +1,56 @@
-const webpack = require('webpack');
 const path = require('path');
+const webpack = require('webpack');
+const { AngularWebpackPlugin } = require('@ngtools/webpack');
 
-module.exports = {
-	context: path.join(__dirname, 'src'),
-	output: {
-		path: path.resolve(__dirname, 'build', 'assets', 'scripts'),
-		filename: '[name].js',
-		publicPath: '/assets/scripts/',
-	},
-	resolve: {
-		extensions: ['.ts', '.js'],
-	},
+const resource = require.resolve('./tools/angular-resource.cjs');
+
+module.exports = (development, flags, tsconfig = 'tsconfig-aot.json') => ({
+	context: path.resolve(__dirname, 'src'),
+	target: ['web', 'es2022'],
+	resolve: { extensions: ['.ts', '.js', '.mjs'] },
 	module: {
 		rules: [
+			{ test: /\.ts$/, loader: '@ngtools/webpack' },
 			{
-				test: /\.js$/,
-				use: ['angular2-template-loader'],
-				exclude: [/node_modules/],
+				test: /\.m?js$/,
+				include: /[\\/]node_modules[\\/](@angular|@fortawesome|ngx-bootstrap)[\\/]/,
+				loader: 'babel-loader',
+				options: {
+					cacheDirectory: true,
+					compact: false,
+					plugins: [require.resolve('@angular/compiler-cli/linker/babel')],
+				},
 			},
-			{
-				test: /\.css$/,
-				use: ['raw-loader'],
-			},
-			{
-				test: /\.html$/,
-				use: ['raw-loader'],
-			},
-			{
-				test: /\.pug$/,
-				use: [
-					'raw-loader',
-					{
-						loader: 'pug-html-loader',
-						query: { doctype: 'html', plugins: require('pug-plugin-ng') },
-					},
-				],
-			},
+			{ test: /\.(css|html|pug)$/, loader: resource },
 			{
 				test: /\.scss$/,
 				use: [
-					'raw-loader',
+					resource,
 					{
 						loader: 'postcss-loader',
 						options: {
-							ident: 'postcss',
-							plugins: loader => [
-								require('autoprefixer')('last 2 versions'),
-								require('cssnano')({ discardComments: { removeAll: true } }),
-							],
+							postcssOptions: {
+								plugins: [require('autoprefixer')(), require('cssnano')()],
+							},
 						},
 					},
 					{
 						loader: 'sass-loader',
-						options: { implementation: require('sass'), includePaths: ['src/styles'] },
+						options: { sassOptions: { loadPaths: [__dirname, path.resolve(__dirname, 'src/styles')] } },
 					},
 				],
-			},
-			{
-				// Mark files inside `@angular/core` as using SystemJS style dynamic imports.
-				// Removing this will cause deprecation warnings to appear.
-				test: /[\/\\]@angular[\/\\]core[\/\\].+\.js$/,
-				parser: { system: true }, // enable SystemJS
 			},
 		],
 	},
 	plugins: [
-		new webpack.ContextReplacementPlugin(
-			/\@angular(\\|\/)core(\\|\/)fesm5/,
-			path.resolve(__dirname, 'src', 'ts'),
-			{}
-		),
+		new AngularWebpackPlugin({
+			tsconfig: path.resolve(__dirname, tsconfig),
+			directTemplateLoading: false,
+		}),
+		new webpack.DefinePlugin({
+			DEVELOPMENT: development, SERVER: false, TESTS: false, ...flags,
+			...(!development && { ngDevMode: false }), ngJitMode: false, ngI18nClosureMode: false,
+		}),
+		new webpack.IgnorePlugin({ resourceRegExp: /^\.\/locale$/, contextRegExp: /moment$/ }),
 	],
-};
+});

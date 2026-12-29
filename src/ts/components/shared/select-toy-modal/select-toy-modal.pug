@@ -2,22 +2,22 @@
 	h4.modal-title Select a toy
 .modal-body
 	.preview-section
-		portrait-box([pony]="previewPony" [toy]="selectedToy" size="large" noBorder="true")
+		portrait-box([pony]="previewPony", [toy]="selectedToy" size="large" [noBorder]="true")
 	.stats.mb-2.text-center
 		.stat-line {{getCollectedCount()}} / {{toys.length}} toys collected
 	.input-group.mb-2
 		input.form-control(#search type="search" placeholder="Search by name or number" aria-label="Search toys"
-			autocomplete="off" (input)="filter(search.value)")
+			autocomplete="off", (input)="filter(search.value)")
 		.input-group-append
-			button.btn.btn-default(type="button" [disabled]="!search.value" (click)="search.value = ''; filter(''); search.focus()") Clear
+			button.btn.btn-default(type="button", [disabled]="!search.value", (click)="search.value = ''; filter(''); search.focus()") Clear
 	.toys-container
 		.text-center(*ngIf="!results.length" role="status") No toys found
 		.toys-grid
-			button.btn.btn-sm(type="button" *ngFor="let toy of results" [disabled]="!isCollected(toy.id)"
-				[class.btn-primary]="selectedToy === toy.id" [class.btn-default]="selectedToy !== toy.id"
-				[attr.aria-pressed]="selectedToy === toy.id" (click)="selectedToy = toy.id")
-				sprite-box([sprite]="toy.icon" [palette]="toy.palette" [size]="42")
+			button.btn.btn-sm(type="button", *ngFor="let toy of results", [disabled]="!isCollected(toy.id)",
+				[class.btn-primary]="selectedToy === toy.id", [class.btn-default]="selectedToy !== toy.id",
+				[attr.aria-pressed]="selectedToy === toy.id", (click)="selectedToy = toy.id")
+				sprite-box([sprite]="toy.icon", [palette]="toy.palette", [size]="42")
 				| {{toy.label}} {{'#' + toy.id}}
 .modal-footer
-	button.btn.btn-outline-secondary(type="button" (click)="close.emit()") Close
-	button.btn.btn-outline-primary(type="button" [disabled]="!isCollected(selectedToy)" (click)="confirmSelection()") Confirm
+	button.btn.btn-outline-secondary(type="button", (click)="close.emit()") Close
+	button.btn.btn-outline-primary(type="button", [disabled]="!isCollected(selectedToy)", (click)="confirmSelection()") Confirm

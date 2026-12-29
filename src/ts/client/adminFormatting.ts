@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import moment from 'moment';
 import { compact, escape, range } from 'lodash';
 import { includes } from '../common/utils';
 import { LogEntry } from '../common/adminInterfaces';

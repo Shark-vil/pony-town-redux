@@ -13,6 +13,7 @@ const ICONS = {
 };
 
 @Component({
+	standalone: false,
 	selector: 'ban-icon',
 	templateUrl: 'ban-icon.pug',
 	styleUrls: ['ban-icon.scss'],
@@ -22,7 +23,7 @@ export class BanIcon implements OnInit, OnDestroy, OnChanges {
 	readonly timeouts = TIMEOUTS;
 	readonly clockIcon = faClock;
 	@Input() type: keyof BannedMuted = 'ban';
-	@Input() value = 0;
+	@Input({ transform: (value: number | undefined) => value ?? 0 }) value = 0;
 	@Output() toggle = new EventEmitter<number>();
 	get icon() {
 		return ICONS[this.type] || ICONS.ban;

@@ -17,18 +17,18 @@
 
 	div(*ngIf="displayPonies.length > 0")
 		.character-list-wrapper
-			div(*ngFor="let pony of displayPonies; let $last = $last")
+			div(*ngFor="let pony of displayPonies; let isLast = last")
 				.row.justify-content-center.mb-3
 					.col-12.col-sm-6.col-md-5
 						.character-preview-wrapper
-							character-preview(*ngIf="pony.ponyInfo"
-							[pony]="pony.ponyInfo"
-							[name]="pony.name"
-							[tag]="getPonyTag(pony)"
-							[noBackground]="false"
-							[noShadow]="false"
+							character-preview(*ngIf="pony.ponyInfo",
+							[pony]="pony.ponyInfo",
+							[name]="pony.name",
+							[tag]="getPonyTag(pony)",
+							[noBackground]="false",
+							[noShadow]="false",
 							[scale]="3")
-				hr(*ngIf="!$last")
+				hr(*ngIf="!isLast")
 
 	div.import-count-info(*ngIf="hasManyPonies")
 		p

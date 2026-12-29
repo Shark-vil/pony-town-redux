@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 // import { range, sample } from 'lodash';
 // import { PonyState, Palette, Sprite } from '../../../common/interfaces';
 // import { startGameLoop } from '../../../client/gameLoop';
@@ -26,6 +26,8 @@ import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 // } from '../../../generated/shaders';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-webgl',
 	templateUrl: 'tools-webgl.pug',
 })

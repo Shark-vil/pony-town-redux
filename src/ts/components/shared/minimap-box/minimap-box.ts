@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, HostListener, Input, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, AfterViewInit, Component, ElementRef, HostListener, Input, OnDestroy, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Minimap, PonyTownGame } from '../../../client/game';
 import { isGameShortcut } from '../../../client/htmlUtils';
@@ -12,6 +12,8 @@ import { StorageService } from '../../services/storageService';
 const defaults = { opacity: 100, size: 6, self: '#ffcf48', other: '#ffffff', nearby: true };
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'minimap-box',
 	host: { '[style.z-index]': 'expanded ? 5 : options ? 2 : null' },
 	templateUrl: 'minimap-box.pug',

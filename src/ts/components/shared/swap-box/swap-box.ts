@@ -1,4 +1,4 @@
-import { Component, NgZone, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NgZone, ViewChild } from '@angular/core';
 import { PonyTownGame } from '../../../client/game';
 import { PonyObject, Action } from '../../../common/interfaces';
 import { Dropdown } from '../directives/dropdown';
@@ -6,6 +6,8 @@ import { faClock, faExchangeAlt } from '../../../client/icons';
 import { Model } from '../../services/model';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'swap-box',
 	templateUrl: 'swap-box.pug',
 	styleUrls: ['swap-box.scss'],

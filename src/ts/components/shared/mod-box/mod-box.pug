@@ -1,6 +1,6 @@
 ng-template(#notePopover)
 	textarea.form-control.pony-mod-note-editor(
-		cols="20" rows="8" agAutoFocus [(ngModel)]="note" (keydown.escape)="blur()" (blur)="blur()")
+		cols="20" rows="8" agAutoFocus [(ngModel)]="note", (keydown.escape)="blur()", (blur)="blur()")
 
 ng-template(#tooltip)
 	.text-left.text-pre
@@ -22,23 +22,23 @@ ng-template(#tooltip)
 			fa-icon([icon]="moreIcon")
 		.dropdown-menu(*dropdownMenu)
 			a.dropdown-item((click)="report()")
-				fa-icon.mr-1([icon]="flagIcon" [fixedWidth]="true")
+				fa-icon.mr-1([icon]="flagIcon", [fixedWidth]="true")
 				| Report
 			h6.dropdown-header Other options
-			a.dropdown-item(*ngFor="let a of check.actions" (click)="modAction(a.action)")
-				fa-icon.mr-1.text-danger([icon]="dangerIcon" [fixedWidth]="true")
+			a.dropdown-item(*ngFor="let a of check.actions", (click)="modAction(a.action)")
+				fa-icon.mr-1.text-danger([icon]="dangerIcon", [fixedWidth]="true")
 				| {{a.name}}
 
 	.btn-group(
-		[tooltip]="isNoteOpen ? null : tooltip" [isDisabled]="!note && !hasCounters"
+		[tooltip]="isNoteOpen ? undefined : tooltip", [isDisabled]="!note && !hasCounters"
 		placement="bottom" containerClass="tooltip-notes")
 		button.btn.btn-xs(
 			[popover]="notePopover"
-			placement="bottom"
-			[isOpen]="isNoteOpen"
-			[btnHighlightDanger]="!!note"
-			[class.pointer-none]="isNoteOpen"
-			(onShown)="isNoteOpen = true"
+			placement="bottom",
+			[isOpen]="isNoteOpen",
+			[btnHighlightDanger]="!!note",
+			[class.pointer-none]="isNoteOpen",
+			(onShown)="isNoteOpen = true",
 			(onHidden)="blur()"
 			container="body")
 			fa-icon([icon]="noteIcon")
@@ -52,7 +52,7 @@ ng-template(#tooltip)
 			a.dropdown-item((click)="setMute(-1)")
 				| perma #[b mute]
 			.dropdown-divider
-			a.dropdown-item(*ngFor="let t of timeouts" (click)="setMute(t.value)")
+			a.dropdown-item(*ngFor="let t of timeouts", (click)="setMute(t.value)")
 				| {{t.label}}
 
 	.btn-group.dropdown(dropdown [tooltip]="shadowTooltip")
@@ -64,7 +64,7 @@ ng-template(#tooltip)
 			a.dropdown-item((click)="setShadow(-1)")
 				| perma #[b shadow]
 			.dropdown-divider
-			a.dropdown-item(*ngFor="let t of timeouts" (click)="setShadow(t.value)")
+			a.dropdown-item(*ngFor="let t of timeouts", (click)="setShadow(t.value)")
 				| {{t.label}}
 
 .pony-mod-age([title]="ageTitle")

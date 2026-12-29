@@ -26,7 +26,7 @@
 .row
 	.col-md-12
 		h3 Events
-		events-table([events]="events" (showChat)="chatLog.show($event.account)")
+		events-table([events]="events ?? []", (showChat)="chatLog.show($event.account)")
 
 .row
 	.col-md-12

@@ -102,7 +102,7 @@ const manifest = cb => {
 
 const sprites = async () => {
 	await runAsync(process.execPath, [
-		'node_modules/ts-node/dist/bin.js', '--compiler', 'typescript-server', '--transpile-only', 'src/ts/tools/create-sprites.ts',
+		'-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts',
 	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
@@ -135,21 +135,6 @@ const changelog = cb => {
 	const type = `{ version: string; changes: string[]; }[]`;
 	const code = `/* tslint:disable */\n\nexport const CHANGELOG_PUBLIC: ${type} = ${JSON.stringify(publicEntries, null, 2)};\n\nexport const CHANGELOG_DEV: ${type} = ${JSON.stringify(devEntries, null, 2)};\n\nexport const CHANGELOG_ALL: ${type} = ${JSON.stringify([...publicEntries, ...devEntries], null, 2)};\n`;
 	fs.writeFile('src/ts/generated/changelog.ts', code, 'utf8', cb);
-};
-
-const icons = cb => {
-	const solid = require('@fortawesome/free-solid-svg-icons');
-	const brands = require('@fortawesome/free-brands-svg-icons');
-	const aliases = { faHandWave: solid.faHand, faMegaphone: solid.faBullhorn, faNote: solid.faNoteSticky };
-	const iconsTs = readFile('src/ts/client/icons.ts');
-	const names = _.uniq(iconsTs.match(/\bfa[A-Z]\w*\b/g)).sort();
-	const icons = names.map(name => {
-		const icon = solid[name] || brands[name] || aliases[name];
-		if (!icon) throw new Error(`Missing Font Awesome icon: ${name}`);
-		return `export const ${name} = ${JSON.stringify(icon)};`;
-	});
-	const code = `/* tslint:disable */\n\n${icons.join('\n')}`;
-	fs.writeFile('src/ts/generated/fa-icons.ts', lintCode(code), 'utf8', cb);
 };
 
 const shaders = cb => {
@@ -301,11 +286,11 @@ if (argv.main) {
 }
 
 if (argv.beta) {
-	webpackArgs.push('--env.beta');
+	webpackArgs.push('--env', 'beta');
 }
 
 if (argv.timing) {
-	webpackArgs.push('--env.timing');
+	webpackArgs.push('--env', 'timing');
 }
 
 const webpackProd = npmScript(webpackScript, webpackArgs);
@@ -313,12 +298,11 @@ const webpackAdmin = npmScript('webpack-admin');
 const sw = npmScript('sw');
 
 const assets = gulp.series(assetsCopy, assetsRev);
-const common = gulp.series(manifest, hash, rollbar, changelog, icons, shaders, assets, sassTasks);
+const common = gulp.series(manifest, hash, rollbar, changelog, shaders, assets, sassTasks);
 const covRemap = gulp.series(coverage, remap);
 
 const watch = cb => {
 	gulp.watch(['CHANGELOG.md', 'DEVCHANGELOG.md'], changelog);
-	gulp.watch(['src/ts/client/icons.ts'], icons);
 	gulp.watch(['src/styles/**/*.scss'], sassTasks);
 	gulp.watch(['src/ts/graphics/shaders/*.glsl'], shaders);
 

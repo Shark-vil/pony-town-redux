@@ -1,10 +1,12 @@
-import { Component, Output, EventEmitter, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Output, EventEmitter, OnInit } from '@angular/core';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
 import { ChangelogRawEntry } from '../../../common/interfaces';
 import { parseChangelogVersion } from '../../../client/changelogUtils';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'changelog-modal',
 	templateUrl: 'changelog-modal.pug',
 	styleUrls: ['changelog-modal.scss'],

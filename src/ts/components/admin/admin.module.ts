@@ -2,7 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BrowserModule } from '@angular/platform-browser';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { PopoverModule } from 'ngx-bootstrap/popover';
@@ -80,10 +80,9 @@ export const routes: Routes = [
 		BrowserModule,
 		RouterModule,
 		FormsModule,
-		HttpClientModule,
-		PopoverModule.forRoot(),
-		PaginationModule.forRoot(),
-		ButtonsModule.forRoot(),
+		PopoverModule,
+		PaginationModule,
+		ButtonsModule,
 		ModalModule,
 		TooltipModule,
 		SharedModule,
@@ -131,6 +130,7 @@ export const routes: Routes = [
 		AdminApp,
 	],
 	providers: [
+		provideHttpClient(withXhr()),
 		ErrorReporter,
 	],
 	bootstrap: [AdminApp],

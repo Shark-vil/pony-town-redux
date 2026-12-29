@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewInit, HostListener } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewInit, HostListener } from '@angular/core';
 import { emojis, Emoji } from '../../../common/emoji';
 
 interface EmojiCategory {
@@ -7,6 +7,8 @@ interface EmojiCategory {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'emoji-picker',
 	templateUrl: 'emoji-picker.pug',
 	styleUrls: ['emoji-picker.scss'],

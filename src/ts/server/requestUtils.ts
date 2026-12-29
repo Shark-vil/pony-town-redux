@@ -1,7 +1,7 @@
 import { Request, Response, RequestHandler } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as moment from 'moment';
+import moment from 'moment';
 import { SECOND, MINUTE } from '../common/constants';
 import { MAX_REQUEST_LIMIT_KEYS } from './constants';
 import { noop } from 'lodash';

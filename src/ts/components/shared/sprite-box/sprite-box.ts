@@ -1,5 +1,5 @@
 import {
-	Component, Input, AfterViewInit, ViewChild, ElementRef, NgZone, DoCheck, IterableDiffers, IterableDiffer, OnChanges
+	ChangeDetectionStrategy, Component, Input, AfterViewInit, ViewChild, ElementRef, NgZone, DoCheck, IterableDiffers, IterableDiffer, OnChanges
 } from '@angular/core';
 import { Rect } from '../../../common/interfaces';
 import { Sprite, ColorExtra, Palette } from '../../../graphics/interfaces';
@@ -24,6 +24,8 @@ function drawAll() {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'sprite-box',
 	templateUrl: 'sprite-box.pug',
 	styleUrls: ['sprite-box.scss'],
@@ -39,20 +41,20 @@ export class SpriteBox implements AfterViewInit, OnChanges, DoCheck {
 	@Input() index?: number;
 	@Input() sprite?: ColorExtra;
 	@Input() palette?: Palette;
-	@Input() fill?: string[] | string;
-	@Input() outline?: string[] | string;
+	@Input() fill?: (string | undefined)[] | string;
+	@Input() outline?: (string | undefined)[] | string;
 	@Input() reverseExtra?: boolean;
 	@Input() timestamp: any;
 	@Input() invisible = false;
 	@Input() darken = true;
 	@ViewChild('canvas', { static: true }) canvas!: ElementRef;
 	private _circle?: string;
-	private fillDiffer: IterableDiffer<string>;
-	private outlineDiffer: IterableDiffer<string>;
+	private fillDiffer: IterableDiffer<string | undefined>;
+	private outlineDiffer: IterableDiffer<string | undefined>;
 	private batch?: ContextSpriteBatch;
 	constructor(private zone: NgZone, iterableDiffers: IterableDiffers) {
-		this.fillDiffer = iterableDiffers.find([]).create<string>();
-		this.outlineDiffer = iterableDiffers.find([]).create<string>();
+		this.fillDiffer = iterableDiffers.find([]).create<string | undefined>();
+		this.outlineDiffer = iterableDiffers.find([]).create<string | undefined>();
 	}
 	@Input() get circle() {
 		return this._circle;

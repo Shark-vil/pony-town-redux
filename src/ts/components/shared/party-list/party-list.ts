@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { PartyPermission } from '../../../common/interfaces';
 import { PartyMember } from '../../../client/interfaces';
@@ -13,6 +13,8 @@ function visibleMembers(members: PartyMember[], max: number, start: number) {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'party-list',
 	templateUrl: 'party-list.pug',
 	styleUrls: ['party-list.scss'],

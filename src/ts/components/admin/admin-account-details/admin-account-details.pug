@@ -38,14 +38,14 @@ div(*ngIf="account")
 						.dropdown-menu(*dropdownMenu)
 							button.dropdown-item((click)="setAge(-1)")
 								| unset
-							button.dropdown-item(*ngFor="let age of ages" (click)="setAge(age)")
+							button.dropdown-item(*ngFor="let age of ages", (click)="setAge(age)")
 								| set to #[b {{age}}]yo
 
 			.d-flex.justify-content-between.align-items-start
 				h5 Counters
 				div
 					button.btn.btn-xs.btn-default.ml-1((click)="refreshDetails()" title="Refresh account details")
-						fa-icon([icon]="syncIcon" [fixedWidth]="true")
+						fa-icon([icon]="syncIcon", [fixedWidth]="true")
 			.mb-2
 				div(*ngFor="let counter of counters")
 					span.text-muted {{counter.key}}:
@@ -54,23 +54,23 @@ div(*ngIf="account")
 			.d-flex.justify-content-between.align-items-start
 				h5 Status
 				div
-					button.btn.btn-xs.btn-default.ml-1((click)="clearSessions()" title="Sign out user" [disabled]="clearingSessions")
-						fa-icon([icon]="clearingSessions ? spinnerIcon : signOutIcon" [fixedWidth]="true" [spin]="clearingSessions")
+					button.btn.btn-xs.btn-default.ml-1((click)="clearSessions()" title="Sign out user", [disabled]="clearingSessions")
+						fa-icon([icon]="clearingSessions ? spinnerIcon : signOutIcon", [fixedWidth]="true", [animation]="clearingSessions ? 'spin' : undefined")
 					button.btn.btn-xs.btn-default.ml-1((click)="showAccountData()" title="Fetch account data (in console)")
-						fa-icon([icon]="consoleIcon" [fixedWidth]="true")
+						fa-icon([icon]="consoleIcon", [fixedWidth]="true")
 					button.btn.btn-xs.btn-default.ml-1((click)="accountStatus.refresh()" title="Refresh status")
-						fa-icon([icon]="syncIcon" [fixedWidth]="true")
+						fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
-				account-status(#accountStatus [account]="account" [verbose]="true")
+				account-status(#accountStatus [account]="account", [verbose]="true")
 
 			h5 Roles
 			.mb-2
 				.btn-group.btn-group-sm
-					button.btn(*ngFor="let r of roles" [btnHighlight]="hasRole(r)" (click)="toggleRole(r)" [disabled]="!canToggleRole(r)")
+					button.btn(*ngFor="let r of roles", [btnHighlight]="hasRole(r)", (click)="toggleRole(r)", [disabled]="!canToggleRole(r)")
 						| {{r}}
-				button.btn.btn-sm.btn-danger.ml-1((click)="remove()" [disabled]="!canRemove" title="Delete account")
-					fa-icon([icon]="trashIcon" [fixedWidth]="true")
+				button.btn.btn-sm.btn-danger.ml-1((click)="remove()", [disabled]="!canRemove" title="Delete account")
+					fa-icon([icon]="trashIcon", [fixedWidth]="true")
 
 			.d-flex.justify-content-between.align-items-start
 				h5
@@ -86,7 +86,7 @@ div(*ngIf="account")
 				h5 Merges #[span.text-muted ({{merges?.length || 0}})]
 				div
 					button.btn.btn-xs.btn-default.ml-1((click)="refreshDetails()" title="Refresh account details")
-						fa-icon([icon]="syncIcon" [fixedWidth]="true")
+						fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			table.table.table-sm(*ngIf="merges?.length")
 				thead
@@ -95,7 +95,7 @@ div(*ngIf="account")
 						th name
 						th date
 				tbody
-					tr(*ngFor="let m of merges" [class.text-slashed]="m.split")
+					tr(*ngFor="let m of merges", [class.text-slashed]="m.split")
 						td
 							ng-template(#mergeTooltip)
 								div {{getMergeTooltip(m)}}
@@ -109,7 +109,7 @@ div(*ngIf="account")
 								.dropdown.float-right(dropdown)
 									button.btn.btn-xs.btn-default.dropdown-toggle(
 										dropdownToggle [tooltip]="(m.reason || '[null reason]') + (m.split ? ' (split)' : '')")
-										fa-icon([icon]="cogIcon" [fixedWidth]="true")
+										fa-icon([icon]="cogIcon", [fixedWidth]="true")
 									.dropdown-menu.dropdown-menu-right(*dropdownMenu)
 										button.dropdown-item((click)="printMerge(m)")
 											| Print merge info
@@ -120,9 +120,9 @@ div(*ngIf="account")
 										button.dropdown-item((click)="showMergeInNewTab2(m)")
 											| Show usable merge info
 										.dropdown-divider
-										button.dropdown-item((click)="unmerge(m._id, m.data.merge, m.data.account)")
+										button.dropdown-item(*ngIf="m.data as data", (click)="unmerge(m._id, data.merge, data.account)")
 											| Split off #[b merged]
-										button.dropdown-item((click)="unmerge(m._id, m.data.account, m.data.merge)")
+										button.dropdown-item(*ngIf="m.data as data", (click)="unmerge(m._id, data.account, data.merge)")
 											| Split off #[b account]
 
 			//- h5 Support #[span.text-muted ({{support?.length || 0}})]
@@ -134,7 +134,7 @@ div(*ngIf="account")
 			//- 	tbody
 			//- 		tr(*ngFor="let l of support")
 			//- 			td
-			//- 				fa-icon.mr-1([icon]="l.icon" [ngClass]="l.class")
+			//- 				fa-icon.mr-1([icon]="l.icon", [ngClass]="l.class")
 			//- 				| {{l.message}}
 			//- 			td
 			//- 				time-field.mr-2([time]="l.date")
@@ -157,7 +157,7 @@ div(*ngIf="account")
 				h5 Auths #[span.text-muted ({{auths.length}})]
 				.dropdown(dropdown)
 					button.btn.btn-xs.btn-default.dropdown-toggle(dropdownToggle)
-						fa-icon([icon]="cogIcon" [fixedWidth]="true")
+						fa-icon([icon]="cogIcon", [fixedWidth]="true")
 					.dropdown-menu.dropdown-menu-right(*dropdownMenu)
 						a.dropdown-item((click)="fetchAuths()")
 							| Fetch auths data
@@ -167,9 +167,9 @@ div(*ngIf="account")
 							| Print auths data
 
 			.mb-2
-				auth-info-edit(*ngFor="let a of auths | slice:0:authLimit" [authId]="a" [duplicates]="duplicates")
+				auth-info-edit(*ngFor="let a of auths | slice:0:authLimit", [authId]="a", [duplicates]="duplicates")
 
-				a.text-muted((click)="authLimit = 99999" *ngIf="authLimit < auths.length")
+				a.text-muted((click)="authLimit = 99999", *ngIf="authLimit < auths.length")
 					| more ...
 
 				.well.mt-2.mb-1.py-2(*ngIf="authData" style="font-size: 12px;")
@@ -200,7 +200,7 @@ div(*ngIf="account")
 							fa-icon.mr-1([icon]="trashIcon")
 							| region
 						.dropdown-menu(*dropdownMenu)
-							a.dropdown-item(*ngFor="let region of originRegions" (click)="clearOriginsInRegion(region)")
+							a.dropdown-item(*ngFor="let region of originRegions", (click)="clearOriginsInRegion(region)")
 								| {{region}}
 			.mb-2
 				.d-flex.align-items-center.mb-1(*ngFor="let o of origins")
@@ -216,13 +216,13 @@ div(*ngIf="account")
 			.d-flex.justify-content-between.align-items-start
 				h5
 					| Duplicates #[span.text-muted ({{duplicates?.length}})]
-					fa-icon.text-muted.ml-1(*ngIf="loadingDuplicates" [icon]="spinnerIcon" [fixedWidth]="true" [spin]="true")
+					fa-icon.text-muted.ml-1(*ngIf="loadingDuplicates", [icon]="spinnerIcon", [fixedWidth]="true", animation="spin")
 				div
 					button.btn.btn-xs.btn-default((click)="clearOriginsFromDuplicates()" title="Remove all origins older than 14 days from all duplicates")
 						fa-icon.mr-1([icon]="trashIcon")
 						| old
 					button.btn.btn-xs.btn-default.ml-1((click)="refresh()" title="Refresh duplicates")
-						fa-icon([icon]="syncIcon" [fixedWidth]="true")
+						fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
 				.text-muted(*ngIf="!duplicates || !duplicates.length")
@@ -234,35 +234,35 @@ div(*ngIf="account")
 							div(*ngFor="let p of d.ponies")
 								| {{p}}
 
-					span.badge.badge-none(title="Duplicate origins" [class.deleted]="d.origins === 0")
+					span.badge.badge-none(title="Duplicate origins", [class.deleted]="d.origins === 0")
 						| {{d.origins}}
 					span.badge.badge-none.ml-1(
-						title="Duplicate ponies" [class.deleted]="!d.ponies || !d.ponies.length"
-						[tooltip]="duplicatePonies" [isDisabled]="!d.ponies || !d.ponies.length")
+						title="Duplicate ponies", [class.deleted]="!d.ponies || !d.ponies.length",
+						[tooltip]="duplicatePonies", [isDisabled]="!d.ponies || !d.ponies.length")
 						| {{d.ponies ? d.ponies.length : '-'}}
 
 					fa-icon.ml-1.text-alert(
-						*ngIf="d.note" [icon]="duplicateNoteIcon" title="Duplicate in note")
+						*ngIf="d.note", [icon]="duplicateNoteIcon" title="Duplicate in note")
 					fa-icon.ml-1.text-muted(
-						*ngIf="d.browserId" [icon]="duplicateBrowserIdIcon" title="Duplicate browser ID")
+						*ngIf="d.browserId", [icon]="duplicateBrowserIdIcon" title="Duplicate browser ID")
 					fa-icon.ml-1.text-muted(
-						*ngIf="d.userAgent" [icon]="duplicateBrowserIcon" [tooltip]="d.userAgent" title="Duplicate browser")
+						*ngIf="d.userAgent", [icon]="duplicateBrowserIcon", [tooltip]="d.userAgent" title="Duplicate browser")
 					fa-icon.ml-1(
-						*ngIf="d.emails" [icon]="duplicateEmailIcon" title="Duplicate emails: {{d.emails}}"
+						*ngIf="d.emails", [icon]="duplicateEmailIcon" title="Duplicate emails: {{d.emails}}",
 						[ngClass]="d.indenticalEmail ? 'text-alert' : 'text-muted'")
-					fa-icon.ml-1.text-alert(*ngIf="d.birthdate" [icon]="duplicateBirthdateIcon" title="Duplicate birthdate")
-					fa-icon.ml-1.text-muted(*ngIf="d.name" [icon]="duplicateNameIcon" title="Duplicate name")
+					fa-icon.ml-1.text-alert(*ngIf="d.birthdate", [icon]="duplicateBirthdateIcon" title="Duplicate birthdate")
+					fa-icon.ml-1.text-muted(*ngIf="d.name", [icon]="duplicateNameIcon" title="Duplicate name")
 
-					account-info-remote.ml-1(#info [accountId]="d.account" [extendedAuths]="true")
+					account-info-remote.ml-1(#info [accountId]="d.account", [extendedAuths]="true")
 
 					button.btn.btn-xs.btn-default.ml-1((click)="merge(d.account)" title="Merge account")
 						fa-icon([icon]="mergeIcon" size="lg")
 					button.btn.btn-xs.btn-default.ml-1((click)="chatLog.add(info.account)" title="Add to chat log")
-						fa-icon([icon]="commentIcon" [fixedWidth]="true")
+						fa-icon([icon]="commentIcon", [fixedWidth]="true")
 
-				a.text-muted(*ngIf="duplicates && duplicates.length > duplicatesLimit" (click)="duplicatesLimit = 9999999")
+				a.text-muted(*ngIf="duplicates && duplicates.length > duplicatesLimit", (click)="duplicatesLimit = 9999999")
 					| more ...
-				a.text-muted(*ngIf="duplicates && duplicatesLimit === 9999999" (click)="duplicatesLimit = 10")
+				a.text-muted(*ngIf="duplicates && duplicatesLimit === 9999999", (click)="duplicatesLimit = 10")
 					| less ...
 
 			hr
@@ -271,20 +271,20 @@ div(*ngIf="account")
 			.d-flex.justify-content-between.align-items-start
 				h5 Around #[span.text-muted ({{around ? around.length : '-'}})]
 				button.btn.btn-xs.btn-default((click)="refreshAround()" title="Refresh around")
-					fa-icon([icon]="syncIcon" [fixedWidth]="true")
+					fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of around")
 					span.badge.badge-none(title="Distance in tiles from user") {{a.distance.toFixed(1)}}
 
-					fa-icon.ml-1.text-alert(*ngIf="a.party" [icon]="partyIcon" title="In party with user")
+					fa-icon.ml-1.text-alert(*ngIf="a.party", [icon]="partyIcon" title="In party with user")
 
-					account-info-remote.ml-1(#info [accountId]="a.account" [extendedAuths]="true" [showDuplicates]="true")
+					account-info-remote.ml-1(#info [accountId]="a.account", [extendedAuths]="true", [showDuplicates]="true")
 
 					button.btn.btn-xs.btn-default.ml-1((click)="merge(a.account)" title="Merge account")
 						fa-icon([icon]="mergeIcon" size="lg")
 					button.btn.btn-xs.btn-default.ml-1((click)="chatLog.add(info.account)" title="Add to chat log")
-						fa-icon([icon]="commentIcon" [fixedWidth]="true")
+						fa-icon([icon]="commentIcon", [fixedWidth]="true")
 
 			hr
 
@@ -292,14 +292,14 @@ div(*ngIf="account")
 			.d-flex.justify-content-between.align-items-start
 				h5 Friends #[span.text-muted ({{friends ? friends.length : '?'}})]
 				button.btn.btn-xs.btn-default((click)="fetchFriends()" title="Fetch friends list")
-					fa-icon([icon]="syncIcon" [fixedWidth]="true")
+					fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of friends | slice:0:friendsLimit")
 					account-info-remote([accountId]="a")
 					button.btn.btn-xs.btn-default.ml-1((click)="removeFriend(a)" title="Remove friend")
 						fa-icon([icon]="trashIcon")
-				a.text-muted(*ngIf="friends && friends.length > friendsLimit" (click)="friendsLimit = 9999999")
+				a.text-muted(*ngIf="friends && friends.length > friendsLimit", (click)="friendsLimit = 9999999")
 					| more ...
 
 			//- supporter invites
@@ -307,41 +307,30 @@ div(*ngIf="account")
 			//- div(*ngIf="invites?.length")
 				.mb-1.d-flex.align-items-center(*ngFor="let i of invites")
 					.text-muted.mr-2 {{i.type}}
-					fa-icon.mr-2([icon]="checkIcon" [ngClass]="i.active ? 'text-success' : 'text-danger'")
-					account-info-remote.ml-1([accountId]="i.target" [extendedAuths]="true")
+					fa-icon.mr-2([icon]="checkIcon", [ngClass]="i.active ? 'text-success' : 'text-danger'")
+					account-info-remote.ml-1([accountId]="i.target", [extendedAuths]="true")
 					small.text-muted.flex-grow-1.text-right
 						time-field([time]="i.createdAt")
 
 			hr
 
-			//- force hides
-			div(*ngIf="account.hides && account.hides.length")
-				.d-flex.justify-content-between.align-items-start
-					h5 Force hidden #[span.text-muted ({{account.hides.length}})]
-
-				.mb-2
-					.mb-1.d-flex.align-items-center(*ngFor="let a of account.hides")
-						account-info-remote([accountId]="a")
-
-				hr
-
 			//- hides
 			.d-flex.justify-content-between.align-items-start
 				h5 Hidden by #[span.text-muted ({{hiddenBy ? hiddenBy.length : '?'}})]
 				button.btn.btn-xs.btn-default((click)="fetchHidden()" title="Fetch hidden list")
-					fa-icon([icon]="syncIcon" [fixedWidth]="true")
+					fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of hiddenBy | slice:0:hiddenByLimit")
 					account-info-remote([accountId]="a")
-				a.text-muted(*ngIf="hiddenBy && hiddenBy.length > hiddenByLimit" (click)="hiddenByLimit = 9999999")
+				a.text-muted(*ngIf="hiddenBy && hiddenBy.length > hiddenByLimit", (click)="hiddenByLimit = 9999999")
 					| more ...
 
 			h5 Hides users #[span.text-muted ({{hidden ? hidden.length : '?'}})]
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of hidden | slice:0:hiddenLimit")
 					account-info-remote([accountId]="a")
-				a.text-muted(*ngIf="hidden && hidden.length > hiddenLimit" (click)="hiddenLimit = 9999999")
+				a.text-muted(*ngIf="hidden && hidden.length > hiddenLimit", (click)="hiddenLimit = 9999999")
 					| more ...
 
 			//- hides (perma)
@@ -351,14 +340,14 @@ div(*ngIf="account")
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of permaHiddenBy | slice:0:permaHiddenByLimit")
 					account-info-remote([accountId]="a")
-				a.text-muted(*ngIf="permaHiddenBy && permaHiddenBy.length > permaHiddenByLimit" (click)="permaHiddenByLimit = 9999999")
+				a.text-muted(*ngIf="permaHiddenBy && permaHiddenBy.length > permaHiddenByLimit", (click)="permaHiddenByLimit = 9999999")
 					| more ...
 
 			h5 Perma hides users #[span.text-muted ({{permaHidden ? permaHidden.length : '?'}})]
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of permaHidden | slice:0:permaHiddenLimit")
 					account-info-remote([accountId]="a")
-				a.text-muted(*ngIf="permaHidden && permaHidden.length > permaHiddenLimit" (click)="permaHiddenLimit = 9999999")
+				a.text-muted(*ngIf="permaHidden && permaHidden.length > permaHiddenLimit", (click)="permaHiddenLimit = 9999999")
 					| more ...
 
 			hr
@@ -367,23 +356,23 @@ div(*ngIf="account")
 			.d-flex.justify-content-between.align-items-start
 				h5 Ignored by #[span.text-muted ({{ignoredBy ? ignoredBy.length : account.ignoresCount}})]
 				button.btn.btn-xs.btn-default((click)="fetchIgnores()" title="Fetch ignores list")
-					fa-icon([icon]="syncIcon" [fixedWidth]="true")
+					fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of ignoredBy | slice:0:ignoredByLimit")
 					account-info-remote([accountId]="a")
-					button.btn.btn-xs.btn-default.ml-1((click)="removeIgnore(a._id, account._id)" title="Remove ignore")
+					button.btn.btn-xs.btn-default.ml-1((click)="removeIgnore(a, account._id)" title="Remove ignore")
 						fa-icon([icon]="trashIcon")
-				a.text-muted(*ngIf="ignoredBy && ignoredBy.length > ignoredByLimit" (click)="ignoredByLimit = 9999999")
+				a.text-muted(*ngIf="ignoredBy && ignoredBy.length > ignoredByLimit", (click)="ignoredByLimit = 9999999")
 					| more ...
 
 			h5 Ignores users #[span.text-muted ({{ignores ? ignores.length : '?'}})]
 			.mb-2
 				.mb-1.d-flex.align-items-center(*ngFor="let a of ignores | slice:0:ignoresLimit")
 					account-info-remote([accountId]="a")
-					button.btn.btn-xs.btn-default.ml-1((click)="removeIgnore(account._id, a._id)" title="Remove ignore")
+					button.btn.btn-xs.btn-default.ml-1((click)="removeIgnore(account._id, a)" title="Remove ignore")
 						fa-icon([icon]="trashIcon")
-				a.text-muted(*ngIf="ignores && ignores.length > ignoresLimit" (click)="ignoresLimit = 9999999")
+				a.text-muted(*ngIf="ignores && ignores.length > ignoresLimit", (click)="ignoresLimit = 9999999")
 					| more ...
 
 		.col-md-3
@@ -392,7 +381,7 @@ div(*ngIf="account")
 				div Emails #[span.text-muted ({{account.emails?.length || 0}})]
 				.dropdown(dropdown)
 					button.btn.btn-xs.btn-default.dropdown-toggle(dropdownToggle)
-						fa-icon([icon]="cogIcon" [fixedWidth]="true")
+						fa-icon([icon]="cogIcon", [fixedWidth]="true")
 					.dropdown-menu.dropdown-menu-right(*dropdownMenu)
 						a.dropdown-item((click)="addEmail()")
 							| Add email
@@ -404,7 +393,7 @@ div(*ngIf="account")
 					button.btn.btn-xs.btn-default((click)="removeEmail(e)" title="Remove email")
 						fa-icon([icon]="trashIcon")
 
-				a.text-muted((click)="emailLimit = 99999" *ngIf="emailLimit < (account.emails?.length || 0)")
+				a.text-muted((click)="emailLimit = 99999", *ngIf="emailLimit < (account.emails?.length || 0)")
 					| more ...
 
 			//- ponies
@@ -412,7 +401,7 @@ div(*ngIf="account")
 				div Ponies #[span.text-muted ({{account.characterCount}})]
 				.dropdown(dropdown)
 					button.btn.btn-xs.btn-default.dropdown-toggle(dropdownToggle)
-						fa-icon([icon]="cogIcon" [fixedWidth]="true")
+						fa-icon([icon]="cogIcon", [fixedWidth]="true")
 					.dropdown-menu.dropdown-menu-right(*dropdownMenu)
 						a.dropdown-item((click)="getPoniesCreators()")
 							| Fetch creator info
@@ -427,20 +416,20 @@ div(*ngIf="account")
 				textarea.form-control.mb-1([(ngModel)]="poniesToRestoreFilter" placeholder="paste pony ids to use here (optional)")
 				.text-right
 					button.btn.btn-xs.btn-default((click)="poniesToRestore = ''; restoringPonies = false") cancel
-					button.btn.btn-xs.btn-success.ml-1((click)="restorePonies()" [disabled]="!poniesToRestore") restore
+					button.btn.btn-xs.btn-success.ml-1((click)="restorePonies()", [disabled]="!poniesToRestore") restore
 				hr
 			.mb-2
 				pony-list-remote(
-					[accountId]="id" [expanded]="true" [deletable]="true" [highlight]="highlighCharacter" [duplicates]="duplicates")
+					[accountId]="id", [expanded]="true", [deletable]="true", [highlight]="highlighCharacter", [duplicates]="duplicates")
 
 	.row
 		.col-md-12
 			h5 Events
-			events-table([events]="events" (showChat)="chatLog.show(account)")
+			events-table([events]="events ?? []", (showChat)="chatLog.show(account)")
 
 	.row
 		.col-md-12
-			admin-chat-log(#chatLog [canClose]="false" [account]="account")
+			admin-chat-log(#chatLog [canClose]="false", [account]="account")
 				button.btn.btn-sm.btn-default((click)="printJSON()") raw data
 
 			.well.pre(*ngIf="rawData")

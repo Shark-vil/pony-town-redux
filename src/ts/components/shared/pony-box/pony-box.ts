@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
 import { playerStatuses } from '../../../client/status';
 import { playerStatus, PartyPermission, PlayerAction, EntityPlayerState } from '../../../common/interfaces';
 import { Pony, Entity } from '../../../client/interfaces';
@@ -17,6 +17,8 @@ import { hasFlag, setFlag } from '../../../common/utils';
 import { AgDragEvent } from '../directives/agDrag';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'pony-box',
 	templateUrl: 'pony-box.pug',
 	styleUrls: ['pony-box.scss'],
@@ -61,7 +63,6 @@ export class PonyBox implements AfterViewChecked {
 	removingFriend = false;
 	friendRequestSent = false;
 	rectWidthPx?: number;
-	private autoRectWidthPx = 250;
 	private resizeStartWidth = 0;
 	private _pony?: Pony;
 	@ViewChild('tagsBox', { static: false }) tagsBox?: ElementRef<HTMLElement>;
@@ -81,7 +82,7 @@ export class PonyBox implements AfterViewChecked {
 	constructor(private model: Model, private game: PonyTownGame) {
 	}
 	ngAfterViewChecked() {
-		this.updateAutoRectWidth();
+		this.updateTagCollapse();
 	}
 	get ignoredOrHidden() {
 		return this.pony && (isIgnored(this.pony) || isHidden(this.pony));
@@ -99,11 +100,8 @@ export class PonyBox implements AfterViewChecked {
 		return 110;
 	}
 	get currentRectWidth() {
-		if (this.rectWidthPx === undefined) {
-			return Math.max(this.minRectWidth, Math.min(this.maxRectWidth, this.autoRectWidthPx));
-		}
-
-		return Math.max(this.minRectWidth, Math.min(this.maxRectWidth, this.rectWidthPx));
+		const width = this.rectWidthPx ?? this.measureAutoRectWidth();
+		return Math.max(this.minRectWidth, Math.min(this.maxRectWidth, width));
 	}
 	get isRectResized() {
 		return this.rectWidthPx !== undefined;
@@ -260,26 +258,12 @@ export class PonyBox implements AfterViewChecked {
 		if (!this.canUseWideRect) return;
 		this.rectWidthPx = undefined;
 	}
-	private updateAutoRectWidth() {
-		const tags = this.tagsBox && this.tagsBox.nativeElement;
-		const autoWidth = this.measureAutoRectWidth();
-
-		if (!tags) {
-			if (this.autoRectWidthPx !== autoWidth) {
-				this.autoRectWidthPx = autoWidth;
-			}
-			return;
+	private updateTagCollapse() {
+		const tags = this.tagsBox?.nativeElement;
+		if (tags) {
+			const collapseLevel = this.rectWidthPx === undefined ? 0 : this.findCollapseLevelForWidth(tags, this.currentRectWidth);
+			this.applyTagCollapseLevel(tags, collapseLevel);
 		}
-
-		if (this.rectWidthPx === undefined) {
-			this.applyTagCollapseLevel(tags, 0);
-			this.autoRectWidthPx = autoWidth;
-			return;
-		}
-
-		const manualWidth = Math.max(this.minRectWidth, Math.min(this.maxRectWidth, this.rectWidthPx));
-		const collapseLevel = this.findCollapseLevelForWidth(tags, manualWidth);
-		this.applyTagCollapseLevel(tags, collapseLevel);
 	}
 	private getDesiredRectWidth(tags: HTMLElement, useDefaultMinimum = false) {
 		const tagsWidth = Math.ceil(tags.scrollWidth);

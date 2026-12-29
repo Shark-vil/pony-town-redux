@@ -5,7 +5,7 @@ import {
 	faMobile,
 	faTablet,
 	faTv,
-} from '../generated/fa-icons';
+} from '@fortawesome/free-solid-svg-icons';
 
 export {
 	faHammer,
@@ -31,7 +31,6 @@ export {
 	faTrash,
 	faKey,
 	faLock,
-	faApple,
 	faFolderOpen,
 	faDownload,
 	faUpload,
@@ -126,14 +125,14 @@ export {
 	faSlash,
 	faUndo,
 	faCircleUser,
-	faHandWave,
-	faMegaphone,
-	faNote,
+	faHand as faHandWave,
+	faBullhorn as faMegaphone,
+	faNoteSticky as faNote,
 	faPencil,
 	faThumbtack,
 	faUserCheck,
 	faUsersSlash,
-} from '../generated/fa-icons';
+} from '@fortawesome/free-solid-svg-icons';
 
 import {
 	faPatreon,
@@ -157,7 +156,7 @@ import {
 	faAmilia,
 	faYandexInternational,
 	faDiscord
-} from '../generated/fa-icons';
+} from '@fortawesome/free-brands-svg-icons';
 
 export {
 	faPatreon,
@@ -182,12 +181,16 @@ export {
 	faAmilia,
 	faYandexInternational,
 	faDiscord,
+	faApple,
+} from '@fortawesome/free-brands-svg-icons';
+
+export {
 	faCrown,
 	faPlug,
 	faTablet,
 	faTv,
-	faMobile
-} from '../generated/fa-icons';
+	faMobile,
+};
 
 export const partyLeaderIcon = faCrown;
 export const offlineIcon = faPlug;

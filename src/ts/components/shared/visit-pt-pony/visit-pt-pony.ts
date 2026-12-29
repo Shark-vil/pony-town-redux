@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, Input, ViewChild } from '@angular/core';
 import { defaultExpression } from '../../../client/ponyUtils';
 import { defaultPonyState } from '../../../client/ponyHelpers';
 import { Expression, Muzzle, Eye, Iris, ExpressionExtra, PonyInfo } from '../../../common/interfaces';
@@ -44,6 +44,8 @@ const YAWN: Expression = {
 const MENO = 'GAOVlZXapSAvLy8bIEY0hoAT8ABgAMIA4IDBAcABhmZ5nhg=';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'visit-pt-pony',
 	templateUrl: 'visit-pt-pony.pug',
 })

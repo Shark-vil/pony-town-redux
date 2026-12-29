@@ -1,12 +1,14 @@
 /// <reference path="../../typings/my.d.ts" />
 
 import '../server/boot';
+// Tests import Angular libraries directly, outside of the webpack linker.
+import '@angular/compiler';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as del from 'del';
+import del from 'del';
 import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
-import * as sinon from 'sinon';
+import sinon from 'sinon';
 import { loadAndInitSheets } from '../client/spriteUtils';
 import { setPaletteManager } from '../client/mixins';
 import { mockPaletteManager } from '../graphics/paletteManager';

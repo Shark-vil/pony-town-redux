@@ -72,6 +72,31 @@ test('MongoDB account, session and sign-in state', { skip: !uri }, async t => {
 		}
 	});
 
+	await t.test('admin character removal invalidates search results before refresh', async () => {
+		const { findPonies, removeCharacter, removeAllCharacters } = require('../src/scripts/server/api/ponies');
+		const removed = [];
+		const service = { ponies: { removed: id => removed.push(id) } };
+		const first = await Character.create({ account: owner._id, name: 'Search One' });
+		const second = await Character.create({ account: owner._id, name: 'Search Two' });
+		const third = await Character.create({ account: other._id, name: 'Search Three' });
+		const query = { search: 'Search' };
+		assert.equal((await findPonies(query, 0)).totalCount, 3);
+		assert.equal((await findPonies({ search: 'exact:Search One' }, 0)).totalCount, 1);
+		await removeCharacter(service, first.id);
+		assert.deepEqual((await findPonies(query, 0)).items.sort(), [second.id, third.id].sort());
+		assert.deepEqual((await findPonies({ search: 'exact:Search One' }, 0)).items, []);
+		try {
+			await removeAllCharacters(async (kind, id) => {
+				assert.equal(kind, 'ponies');
+				removed.push(id);
+				assert.deepEqual(await findPonies(query, 0), { items: [third.id], totalCount: 1 });
+			}, owner.id);
+			assert.deepEqual(removed, [first.id, second.id]);
+		} finally {
+			await removeCharacter(service, third.id);
+		}
+	});
+
 	await t.test('awaits document cleanup and preserves unrelated records', async () => {
 		const account = owner._id;
 		await Character.create([{ account, name: 'A' }, { account: other._id, name: 'B' }]);

@@ -58,7 +58,7 @@ docker compose up -d --build
 docker compose logs -f server
 ```
 
-The initial build generates the sprites and browser bundles.
+The initial build generates the sprites and browser bundles. All three applications target [Angular 22's browser baseline](https://angular.dev/reference/versions#browser-support). The build emits modern JavaScript without a separate ES5 bundle.
 
 ### Server configuration and data
 
@@ -80,7 +80,7 @@ Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it
 
 ## Prerequisites
 
-* [Node.js](https://nodejs.org/) (version 24)
+* [Node.js](https://nodejs.org/) 24.15.0 or newer in the 24.x series
 * [MongoDB Community](https://www.mongodb.com/docs/manual/administration/install-community/) and [mongosh](https://www.mongodb.com/docs/mongodb-shell/connect/). The test environment and Compose use MongoDB 8.0.
 * [ImageMagick](https://imagemagick.org/script/download.php#windows) (optional, required for generating preview gifs in animation tool)
 * [Git LFS](https://git-lfs.github.com/)
@@ -319,7 +319,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 
 ### Manage a local test server
 
-Install Node.js 24, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
 
 ```powershell
 .\server.cmd start
@@ -424,7 +424,7 @@ Use the same build for the site, login, game and admin processes. Each full buil
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 ### Adding/removing roles
 

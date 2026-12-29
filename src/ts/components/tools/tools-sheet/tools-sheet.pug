@@ -8,33 +8,33 @@
 		.btn-group.dropdown.ml-1(dropdown)
 			button.btn.btn-default.dropdown-toggle(dropdownToggle style="width: 200px;")
 				| {{sheet.name}}
-				fa-icon.ml-1(*ngIf="sheet.file" [icon]="imageIcon")
+				fa-icon.ml-1(*ngIf="sheet.file", [icon]="imageIcon")
 			.dropdown-menu(*dropdownMenu)
 				div(*ngFor="let s of sheets")
 					.dropdown-divider(*ngIf="s.spacer")
-					a.dropdown-item((click)="setSheet(s)" *ngIf="!s.spacer")
+					a.dropdown-item((click)="setSheet(s)", *ngIf="!s.spacer")
 						| {{s.name}}
-						fa-icon.ml-1(*ngIf="s.file" [icon]="imageIcon")
+						fa-icon.ml-1(*ngIf="s.file", [icon]="imageIcon")
 
 	.form-group
 		label.ml-1
-		scale-picker([(scale)]="scale" (scaleChange)="redraw()")
+		scale-picker([(scale)]="scale", (scaleChange)="redraw()")
 
 	.form-group
 		button.btn.btn-default.ml-1((click)="redraw()")
-			fa-icon([icon]="syncIcon" [fixedWidth]="true")
+			fa-icon([icon]="syncIcon", [fixedWidth]="true")
 
 	.form-group
 		label.ml-2 rows:
-		input.form-control.ml-1(type="number" [(ngModel)]="rows" (input)="redraw()" style="width: 70px;")
+		input.form-control.ml-1(type="number", [(ngModel)]="rows", (input)="redraw()" style="width: 70px;")
 
 	.form-group
 		label.ml-2 cols:
-		input.form-control.ml-1(type="number" [(ngModel)]="cols" (input)="redraw()" style="width: 70px;")
+		input.form-control.ml-1(type="number", [(ngModel)]="cols", (input)="redraw()" style="width: 70px;")
 
 	.form-group
 		label.ml-2 pattern:
-		input.form-control.ml-1(type="number" [(ngModel)]="pattern" (input)="redraw()" style="width: 70px;")
+		input.form-control.ml-1(type="number", [(ngModel)]="pattern", (input)="redraw()" style="width: 70px;")
 
 	.form-group
 		button.btn.btn-default.ml-2((click)="png()") PNG
@@ -44,7 +44,7 @@
 
 .tools-sheet-offsets(#offsetsDiv [hidden]="!sheet.offsets")
 	tools-offset(
-		*ngFor="let o of sheet.offsets" [offset]="o" (change)="redraw()" [style.width.px]="sheet.offset * scale")
+		*ngFor="let o of sheet.offsets", [offset]="o", (change)="redraw()", [style.width.px]="sheet.offset * scale")
 
-.tools-sheet-scroll([class.with-offsets]="sheet.offsets" (scroll)="offsetsDiv.scrollLeft = $event.target.scrollLeft")
+.tools-sheet-scroll(#sheetScroll [class.with-offsets]="sheet.offsets", (scroll)="offsetsDiv.scrollLeft = sheetScroll.scrollLeft")
 	canvas(#canvas)

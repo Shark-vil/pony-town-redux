@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { saveAs } from 'file-saver';
@@ -92,6 +92,8 @@ function eyeSprite(e: PonyEye | undefined) {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-animation',
 	templateUrl: 'tools-animation.pug',
 	styleUrls: ['tools-animation.scss'],
@@ -219,8 +221,8 @@ export class ToolsAnimation implements OnInit, OnDestroy {
 			}
 		}
 	}
-	get activeFrame(): BaseAnimationFrame {
-		return this.frames[this.frame] || ({} as any);
+	get activeFrame(): Partial<BodyAnimationFrame> {
+		return this.frames[this.frame] || {};
 	}
 	get totalFrames() {
 		return this.frames.length;
@@ -403,7 +405,7 @@ export class ToolsAnimation implements OnInit, OnDestroy {
 	isActive(index: number) {
 		return this.frame === index;
 	}
-	get animations() {
+	get animations(): (BodyAnimation | HeadAnimation)[] {
 		return this.mode === 'body' ? this.bodyAnimations : this.headAnimations;
 	}
 	get animation() {

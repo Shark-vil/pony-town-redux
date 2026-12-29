@@ -1,8 +1,10 @@
-import { Component, ViewChild, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, TemplateRef } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { vkLink } from '../../../client/data';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'vk-button',
 	templateUrl: 'vk-button.pug',
 	styleUrls: ['vk-button.scss'],

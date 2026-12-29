@@ -1,10 +1,12 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { Account } from '../../../../common/adminInterfaces';
 import { getAge } from '../../../../common/adminUtils';
 
 const year = (new Date()).getFullYear();
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'account-tooltip',
 	templateUrl: 'account-tooltip.pug',
 })

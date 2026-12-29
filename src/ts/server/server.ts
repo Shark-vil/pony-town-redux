@@ -1,16 +1,16 @@
 import './boot';
 import { captchaSources, createFailureIndex } from './passwordProtection';
 import * as fs from 'fs';
-import * as Bluebird from 'bluebird';
-import * as mongoose from 'mongoose';
+import Bluebird from 'bluebird';
+import mongoose from 'mongoose';
 import * as http from 'http';
-import * as morgan from 'morgan';
-import * as expressSession from 'express-session';
-import * as serveFavicon from 'serve-favicon';
-import * as Rollbar from 'rollbar';
-import * as passport from 'passport';
+import morgan from 'morgan';
+import expressSession from 'express-session';
+import serveFavicon from 'serve-favicon';
+import Rollbar from 'rollbar';
+import passport from 'passport';
 import { MongoStore } from 'connect-mongo';
-import * as express from 'express';
+import express from 'express';
 import { Server as WebSocketServer } from 'ws';
 import { compact, once } from 'lodash';
 import { copySync, removeSync, ensureDirSync } from 'fs-extra';
@@ -297,7 +297,7 @@ if (args.admin) {
 
 if (args.tools) {
 	const toolsPage = index.user(
-		production, '/tools/', 'style-tools.css', 'bootstrap-tools.js', 'bootstrap-tools.js', undefined, true, !!args.local, false);
+		production, '/tools/', 'style-tools.css', 'bootstrap-tools.js', undefined, true, !!args.local, false);
 
 	app.get('/tools', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
 	app.get('/tools/{*rest}', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
@@ -309,11 +309,10 @@ if (args.tools) {
 if (args.login) {
 	const socketOptions = createClientOptions(GameServer, GameClient, socketOptionsBase);
 	const userPage = index.user(
-		production, '/', 'style.css', 'bootstrap.js', 'bootstrap-es.js', socketOptions, false, !!args.local, !production);
+		production, '/', 'style.css', 'bootstrap.js', socketOptions, false, !!args.local, !production);
 	const offlinePage = fs.readFileSync(pathTo('public', 'offline.html'), 'utf8');
 
 	const script = `${config.host}${index.getRevScript('bootstrap.js')}`;
-	const scriptES = `${config.host}${index.getRevScript('bootstrap-es.js')}`;
 	const canonical = new URL(config.host);
 	const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
 	const loopbackAliases = canonical.protocol === 'http:' && loopbackHosts.includes(canonical.hostname)
@@ -328,7 +327,7 @@ if (args.login) {
 		+ `frame-src 'self' ${captchaSources.frames};`
 		+ `frame-ancestors 'self';`
 		+ `worker-src ${config.host}sw.js;`
-		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
+		+ `script-src 'unsafe-eval' ${script} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
 		// + `report-uri /api2/csp`
 		;
 

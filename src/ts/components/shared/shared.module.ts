@@ -2,7 +2,6 @@ import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-// import { ScrollingModule } from '@angular/cdk/scrolling';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { PopoverModule } from 'ngx-bootstrap/popover';
@@ -184,12 +183,11 @@ const declarations = [
 		BrowserModule,
 		RouterModule,
 		FormsModule,
-		TooltipModule.forRoot(),
+		TooltipModule,
 		PopoverModule,
 		ButtonsModule,
-		ModalModule.forRoot(),
+		ModalModule,
 		FontAwesomeModule,
-		// ScrollingModule,
 	],
 	declarations: declarations,
 	exports: declarations,

@@ -1,4 +1,4 @@
-import { Component, Input, ViewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, ViewChild, ElementRef, TemplateRef } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { Action } from '../../../common/interfaces';
 import { ButtonAction } from '../../../client/interfaces';
@@ -11,13 +11,15 @@ import { last } from '../../../common/utils';
 import { faCog } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'action-bar',
 	templateUrl: 'action-bar.pug',
 	styleUrls: ['action-bar.scss'],
 })
 export class ActionBar {
 	@ViewChild('scroller', { static: true }) scroller!: ElementRef;
-	@ViewChild('actionsModal', { static: true }) actionsModal!: ElementRef;
+	@ViewChild('actionsModal', { static: true }) actionsModal!: TemplateRef<void>;
 	@Input() blurred = false;
 	readonly cogIcon = faCog;
 	activeAction: ButtonAction | undefined = undefined;

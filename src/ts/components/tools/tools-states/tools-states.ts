@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { fromPairs } from 'lodash';
 import { faHome } from '../../../client/icons';
 import { ponyStates, } from '../../../client/ponyStates';
@@ -52,6 +52,8 @@ const defaultPositions: any = {
 };
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-states',
 	templateUrl: 'tools-states.pug',
 	styleUrls: ['tools-states.scss'],

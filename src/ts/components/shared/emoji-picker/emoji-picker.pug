@@ -2,8 +2,8 @@
 	.search
 		input.form-control(
 			type="search"
-			placeholder="Search..."
-			[(ngModel)]="searchQuery"
+			placeholder="Search...",
+			[(ngModel)]="searchQuery",
 			(input)="onSearchChange(searchQuery)"
 		)
 
@@ -14,10 +14,10 @@
 					p {{ category.name }}
 					.emoji-picker-list
 							button.pixelart(
-								*ngFor="let emote of category.emotes"
-								(click)="selectEmoji(emote)"
-								(mouseenter)="onMouseEnterEmojiButton($event)"
-								[title]="':' + emote.names[0] + ':'"
+								*ngFor="let emote of category.emotes",
+								(click)="selectEmoji(emote)",
+								(mouseenter)="onMouseEnterEmojiButton($event)",
+								[title]="':' + emote.names[0] + ':'",
 								[attr.aria-label]="emote.names[0]"
 							)
 								emote-box([emote]="emote.names[0]" class="pixelart")

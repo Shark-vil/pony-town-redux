@@ -5,9 +5,9 @@ ng-template(#duplicatesPopover)
 .d-block.d-sm-flex.justify-content-between.align-items-center
 	.form-inline
 		input.form-control.form-control-sm.admin-search-inline.d-none.d-sm-inline-block(
-			type="search" placeholder="search" [(ngModel)]="search" disabled)
+			type="search" placeholder="search", [(ngModel)]="search" disabled)
 
-		button.btn.btn-sm.ml-1((click)="toggleNotifications()" [btnHighlight]="notifications" title="Toggle notifications")
+		button.btn.btn-sm.ml-1((click)="toggleNotifications()", [btnHighlight]="notifications" title="Toggle notifications")
 			fa-icon([icon]="bellIcon" size="lg")
 		button.btn.btn-sm.btn-default.ml-1((click)="cleanupDeleted()" title="Cleanup deleted events")
 			fa-icon.mr-1([icon]="syncIcon" size="lg")
@@ -23,28 +23,28 @@ ng-template(#duplicatesPopover)
 
 		.btn-group.ml-1
 			button.btn.btn-sm.btn-danger(
-				*ngIf="duplicateEntries?.length" [popover]="duplicatesPopover" placement="bottom" containerClass="popover-wide")
+				*ngIf="duplicateEntries?.length", [popover]="duplicatesPopover" placement="bottom" containerClass="popover-wide")
 				| duplicates ({{duplicateEntries.length}})
 			button.btn.btn-sm.btn-danger((click)="refreshDuplicates()" title="Refresh duplicates")
 				fa-icon([icon]="syncIcon" size="lg")
 
 		span.text-muted.d-none.d-sm-inline
-			span.ml-3(title="Used disk space" [class.text-danger]="isLowDiskSpace")
+			span.ml-3(title="Used disk space", [class.text-danger]="isLowDiskSpace")
 				fa-icon.mr-2([icon]="hddIcon")
 				| {{status.diskSpace}}
-			span.ml-3(title="Memory usage" [class.text-danger]="isLowMemory")
+			span.ml-3(title="Memory usage", [class.text-danger]="isLowMemory")
 				fa-icon.mr-2([icon]="ramIcon")
 				| {{status.memoryUsage}}
-			span.ml-3(title="Certificate expires in" [class.text-danger]="isOldCertificate")
+			span.ml-3(title="Certificate expires in", [class.text-danger]="isOldCertificate")
 				fa-icon.mr-2([icon]="certificateIcon")
 				from-now([time]="status.certificateExpiration")
 
 	pagination(
-		[totalItems]="filtered.length" [itemsPerPage]="itemsPerPage" [maxSize]="15" [(ngModel)]="currentPage"
+		[totalItems]="filtered.length", [itemsPerPage]="itemsPerPage", [maxSize]="15", [(ngModel)]="currentPage",
 		[directionLinks]="false")
 
 events-table(
-	[events]="filteredOnPage" (showChat)="showChat($event)" (addChat)="addChat($event)"
+	[events]="filteredOnPage", (showChat)="showChat($event)", (addChat)="addChat($event)",
 	(removedEvent)="removedEvent($event)")
 
 admin-chat-log(#chatLog)

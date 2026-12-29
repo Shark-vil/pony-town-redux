@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import moment from 'moment';
 import { SocketServer, ClientExtensions } from 'ag-sockets';
 import { AccountCounters, Subscription } from '../common/interfaces';
 import { fromNow, removeItem, formatDuration } from '../common/utils';

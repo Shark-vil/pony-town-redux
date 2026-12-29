@@ -1,17 +1,17 @@
-.nav([ngClass]="navClass" role="tablist" [attr.aria-label]="label")
+.nav([ngClass]="navClass" role="tablist", [attr.aria-label]="label")
 	button.btn-unstyled.nav-link(
 		*ngFor="let tab of tabs; let i = index"
 		href
-		role="tab"
-		(click)="!tab.disabled && select(i); $event.preventDefault()"
-		(keydown)="keydown($event)"
-		[id]="tab.id"
-		[class.active]="i === activeIndex"
-		[class.disabled]="tab.disabled"
-		[attr.aria-label]="tab.title || null"
-		[tabindex]="i === activeIndex ? 0 : -1"
-		[attr.aria-controls]="(!destroyOnHide || i === activeIndex ? tab.id + '-panel' : null)"
-		[attr.aria-selected]="i === activeIndex"
+		role="tab",
+		(click)="!tab.disabled && select(i); $event.preventDefault()",
+		(keydown)="keydown($event)",
+		[id]="tab.id",
+		[class.active]="i === activeIndex",
+		[class.disabled]="tab.disabled",
+		[attr.aria-label]="tab.title || null",
+		[tabindex]="i === activeIndex ? 0 : -1",
+		[attr.aria-controls]="(!destroyOnHide || i === activeIndex ? tab.id + '-panel' : null)",
+		[attr.aria-selected]="i === activeIndex",
 		[attr.aria-disabled]="tab.disabled")
 		span(*ngIf="tab.icon")
 			fa-icon.d-sm-none([icon]="tab.icon")
@@ -24,8 +24,8 @@
 		.tab-pane(
 			*ngIf="!destroyOnHide || i === activeIndex"
 			role="tabpanel"
-			id="{{tab.id}}-panel"
-			[class.active]="i === activeIndex"
-			[attr.aria-labelledby]="tab.id"
+			id="{{tab.id}}-panel",
+			[class.active]="i === activeIndex",
+			[attr.aria-labelledby]="tab.id",
 			[attr.aria-expanded]="i === activeIndex")
-			ng-template([ngTemplateOutlet]="tab.contentTpl.templateRef")
+			ng-template([ngTemplateOutlet]="tab.contentTpl?.templateRef")

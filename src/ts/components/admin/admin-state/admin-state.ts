@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { GameServerState, ServerStats, RequestStats, UserCountStats, Stats, StatsTable } from '../../../common/adminInterfaces';
 import { SERVER_SETTINGS, LOGIN_SERVER_SETTINGS } from '../adminSettings';
 import { hasRole } from '../../../common/accountUtils';
@@ -6,6 +6,8 @@ import { AdminModel } from '../../services/adminModel';
 import { faCog, faSlidersH } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-state',
 	templateUrl: 'admin-state.pug',
 	styleUrls: ['admin-state.scss'],

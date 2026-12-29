@@ -1,7 +1,9 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { PonyInfo } from '../../../common/interfaces';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'pony-preview',
 	templateUrl: 'pony-info.pug',
 	styleUrls: ['pony-info.scss'],

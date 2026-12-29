@@ -1,5 +1,5 @@
 import {
-	Directive, HostListener, Input, Output, EventEmitter, TemplateRef, ViewContainerRef, ContentChild,
+	ChangeDetectionStrategy, Directive, HostListener, Input, Output, EventEmitter, TemplateRef, ViewContainerRef, ContentChild,
 	Renderer2, ElementRef, EmbeddedViewRef, Component, Injectable
 } from '@angular/core';
 import { uniqueId } from 'lodash';
@@ -12,6 +12,8 @@ export class DropdownOutletService {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'dropdown-outlet',
 	template: `<ng-template></ng-template>`,
 })
@@ -23,6 +25,7 @@ export class DropdownOutlet {
 }
 
 @Directive({
+	standalone: false,
 	selector: '[dropdownMenu]',
 })
 export class DropdownMenu {
@@ -108,6 +111,7 @@ export class DropdownMenu {
 }
 
 @Directive({
+	standalone: false,
 	selector: '[dropdown]',
 	exportAs: 'ag-dropdown',
 	host: {
@@ -281,6 +285,7 @@ export class Dropdown {
 }
 
 @Directive({
+	standalone: false,
 	selector: '[dropdownToggle]',
 	host: {
 		'aria-haspopup': 'true',

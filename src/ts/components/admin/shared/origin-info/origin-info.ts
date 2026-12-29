@@ -1,9 +1,11 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { Origin, BannedMuted } from '../../../../common/adminInterfaces';
 import { AdminModel } from '../../../services/adminModel';
 import { countryCodeToName } from './countries';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'origin-info',
 	templateUrl: 'origin-info.pug',
 	styleUrls: ['origin-info.scss'],

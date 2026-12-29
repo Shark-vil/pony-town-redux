@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
@@ -18,6 +18,8 @@ import { SettingsService } from '../../services/settingsService';
 import { Audio } from '../../services/audio';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'settings-box',
 	templateUrl: 'settings-box.pug',
 	styleUrls: ['settings-box.scss'],

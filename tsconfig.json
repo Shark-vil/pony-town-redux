@@ -1,12 +1,40 @@
 {
-	"extends": "./tsconfig.browser.json",
-	"compilerOptions": {
-		"ignoreDeprecations": "6.0",
-		"lib": ["dom", "es2022"],
-		"types": ["node", "mocha", "chai-as-promised", "google.analytics"],
-		"skipLibCheck": true,
-		"esModuleInterop": false,
-		"useUnknownInCatchVariables": false,
-		"rootDir": "src/ts"
-	}
+  "compilerOptions": {
+    "target": "es2022",
+    "types": [
+      "node",
+      "mocha",
+      "chai-as-promised",
+      "google.analytics"
+    ],
+    "lib": [
+      "dom",
+      "es2022"
+    ],
+    "module": "node20",
+    "moduleResolution": "node16",
+    "importHelpers": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "declaration": false,
+    "noEmitOnError": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noImplicitReturns": true,
+    "strict": true,
+    "strictFunctionTypes": true,
+    "sourceMap": true,
+    "preserveConstEnums": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "useUnknownInCatchVariables": false,
+    "rootDir": "src/ts",
+    "useDefineForClassFields": false
+  },
+  "exclude": [
+    "build",
+    "tools",
+    "src/scripts",
+    "node_modules"
+  ]
 }

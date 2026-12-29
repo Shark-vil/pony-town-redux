@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
 import { fromNow } from '../../../common/utils';
 import { Event } from '../../../common/adminInterfaces';
 import { ChatEvent } from '../shared/events-table/events-table';
@@ -12,6 +12,8 @@ import {
 let state: BaseTableState;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-events',
 	templateUrl: 'admin-events.pug',
 })

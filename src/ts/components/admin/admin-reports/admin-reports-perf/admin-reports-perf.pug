@@ -8,21 +8,21 @@ div(style="position: relative;")
 				| Fit zoom
 			button.btn.btn-default((click)="fullFrameZoom()")
 				| Full frame
-		button.btn.btn-default.ml-1(*ngIf="loaded" (click)="load(server)")
+		button.btn.btn-default.ml-1(*ngIf="loaded", (click)="load(server)")
 			| Refresh
-		button.btn.btn-default.ml-1(*ngIf="loaded" (click)="disable()")
+		button.btn.btn-default.ml-1(*ngIf="loaded", (click)="disable()")
 			| Disable
-		button.btn.btn-default.ml-1(*ngIf="!loaded && server" (click)="enable()")
+		button.btn.btn-default.ml-1(*ngIf="!loaded && server", (click)="enable()")
 			| Enable
 		.btn-group.dropdown.ml-1(dropdown)
 			button.btn.btn-default.dropdown-toggle(dropdownToggle)
 				| Select
 			.dropdown-menu.dropdown-menu-right(*dropdownMenu)
-				button.dropdown-item(*ngFor="let s of servers" (click)="load(s)")
+				button.dropdown-item(*ngFor="let s of servers", (click)="load(s)")
 					| {{s}}
 
 	div(#container style="position: relative; overflow: hidden;")
-		canvas(#canvas (mousemove)="mouseMove($event)" (wheel)="wheel($event)" (agDrag)="drag($event)")
+		canvas(#canvas (mousemove)="mouseMove($event)", (wheel)="wheel($event)", (agDrag)="drag($event)")
 		div(#tooltip style="display: none; position: absolute; left: 0; top: 0; padding: 2px 6px; background: #111; border-radius: 2px; font-size: 12px; white-space: pre; pointer-events: none;")
 			
 		p

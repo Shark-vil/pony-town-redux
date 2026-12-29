@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnDestroy } from '@angular/core';
 import { ModAction } from '../../../common/interfaces';
 import { Pony } from '../../../client/interfaces';
 import { TIMEOUTS } from '../../../client/constants';
@@ -10,6 +10,8 @@ const ageLabels = ['', 'M', 'A', '', '', '[M]', '[A]'];
 const ageTitles = ['Not set', 'Minor', 'Adult', '', '', 'Minor (locked)', 'Adult (locked)'];
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'mod-box',
 	templateUrl: 'mod-box.pug',
 	styleUrls: ['mod-box.scss'],
@@ -76,7 +78,7 @@ export class ModBox implements OnDestroy {
 			this.blur();
 		}
 	}
-	className(value: string) {
+	className(value?: string) {
 		return value ? (value === 'perma' ? 'btn-danger' : 'btn-warning') : 'btn-default';
 	}
 	report() {

@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { PonyInfo } from '../../../common/interfaces';
 import { PonyState } from '../../../client/interfaces';
 import { createCanvas, disableImageSmoothing } from '../../../client/canvasUtils';
@@ -13,6 +13,8 @@ import { faHome } from '../../../client/icons';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-variants',
 	templateUrl: 'tools-variants.pug',
 	styleUrls: ['tools-variants.scss'],
@@ -20,7 +22,7 @@ import { paletteSpriteSheet } from '../../../generated/sprites';
 export class ToolsVariants implements OnInit {
 	readonly homeIcon = faHome;
 	@ViewChild('canvas', { static: true }) canvas!: ElementRef;
-	fields: string[];
+	fields: (keyof PonyInfo)[];
 	vertical: keyof PonyInfo = 'backMane';
 	horizontal: keyof PonyInfo = 'mane';
 	coat = 'red';
@@ -31,7 +33,7 @@ export class ToolsVariants implements OnInit {
 	private state: PonyState = defaultPonyState();
 	constructor() {
 		this.fields = Object.keys(this.pony)
-			.filter(key => {
+			.filter((key): key is keyof PonyInfo => {
 				const value = (this.pony as any)[key];
 				return value && value.type !== undefined;
 			});

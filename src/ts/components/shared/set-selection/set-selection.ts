@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, OnChanges, Directive, Optional } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, OnChanges, Directive, Optional } from '@angular/core';
 import { clamp } from 'lodash';
 import { SpriteSet } from '../../../common/interfaces';
 import { ColorExtraSets, ColorExtraSet } from '../../../graphics/interfaces';
@@ -8,6 +8,7 @@ const FILLS = ['Orange', 'DodgerBlue', 'LimeGreen', 'Orchid', 'crimson', 'Aquama
 const OUTLINES = ['Chocolate', 'SteelBlue', 'ForestGreen', 'DarkOrchid', 'darkred', 'DarkTurquoise'];
 
 @Directive({
+	standalone: false,
 	selector: '[setOutlineHidden]',
 })
 export class SetOutlineHidden {
@@ -15,6 +16,8 @@ export class SetOutlineHidden {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'set-selection',
 	templateUrl: 'set-selection.pug',
 	styleUrls: ['set-selection.scss'],

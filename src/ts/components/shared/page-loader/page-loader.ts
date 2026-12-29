@@ -1,10 +1,12 @@
-import { Component, DoCheck, ViewChild, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DoCheck, ViewChild, TemplateRef } from '@angular/core';
 import { faSpinner } from '../../../client/icons';
 import { Model } from '../../services/model';
 import { hardReload } from '../../../client/clientUtils';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'page-loader',
 	templateUrl: 'page-loader.pug',
 	styleUrls: ['page-loader.scss'],

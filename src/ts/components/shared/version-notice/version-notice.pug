@@ -1,4 +1,4 @@
 .alert.alert-info.text-white(role="alert")
 	| {{connectionFailed ? 'Could not connect to the server.' : 'This page is out of date.'}}
-	button.btn.btn-outline-default.ml-1(type="button" [disabled]="reloading" (click)="reload()")
+	button.btn.btn-outline-default.ml-1(type="button", [disabled]="reloading", (click)="reload()")
 		| {{connectionFailed ? 'Reload to reconnect' : 'Reload to update'}}

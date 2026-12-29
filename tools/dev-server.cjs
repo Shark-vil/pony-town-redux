@@ -213,10 +213,9 @@ async function launch(mode, sprites, tests, dev) {
 			if (sprites) fs.mkdirSync('tools/output/images', { recursive: true });
 			status = `Development watchers at ${origin.href}`;
 			await Promise.race([
-				run(process.execPath, ['node_modules/typescript-server/bin/tsc', '--rootDir', 'src/ts',
+				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
 					'--outDir', 'src/scripts', '--watch']),
-				run(process.execPath, ['node_modules/webpack-dev-server/bin/webpack-dev-server.js', '--config',
-					'webpack.dev.js', '--host', '127.0.0.1', '--port', '8091', '--debug', '--local']),
+				run(process.execPath, ['node_modules/webpack/bin/webpack.js', 'serve', '--config', 'webpack.dev.js']),
 				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--port', String(config.port),
 					...(sprites ? ['--sprites', '--fast'] : []), ...(tests ? ['--tests'] : [])]),
 			]);

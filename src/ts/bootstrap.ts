@@ -1,5 +1,4 @@
-import './bootstrap-common';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { bootstrap } from './bootstrap-common';
 import { AppModule } from './components/app/app.module';
 import { host, local } from './client/data';
 
@@ -9,5 +8,5 @@ if (DEVELOPMENT || local || host === `${location.protocol}//${location.host}/`) 
 		window.opener.postMessage({ type: 'loaded-page', path }, '*');
 	}
 
-	platformBrowserDynamic().bootstrapModule(AppModule, { preserveWhitespaces: true });
+	bootstrap(AppModule);
 }

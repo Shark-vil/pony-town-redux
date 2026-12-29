@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { Account, Event } from '../../../../common/adminInterfaces';
 import { SERVER_LABELS } from '../../adminSettings';
 import { AdminEvent, AdminModel } from '../../../services/adminModel';
@@ -11,6 +11,8 @@ export interface ChatEvent {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'events-table',
 	templateUrl: 'events-table.pug',
 	styleUrls: ['events-table.scss'],

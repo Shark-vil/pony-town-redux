@@ -2,7 +2,7 @@ import { CookieChoices } from '../services/cookieChoices';
 import { NgModule, ErrorHandler } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { BrowserModule } from '@angular/platform-browser';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PopoverModule } from 'ngx-bootstrap/popover';
@@ -39,13 +39,10 @@ export const routes: Routes = [
 		BrowserModule,
 		RouterModule.forRoot(routes, { anchorScrolling: 'enabled' }),
 		FormsModule,
-		HttpClientModule,
-		PopoverModule.forRoot(),
-		ButtonsModule.forRoot(),
-		TooltipModule.forRoot(),
-		// TypeaheadModule.forRoot(),
+		PopoverModule,
+		ButtonsModule,
+		TooltipModule,
 		SharedModule,
-		RouterModule.forRoot(routes),
 		FontAwesomeModule,
 	],
 	declarations: [
@@ -59,6 +56,7 @@ export const routes: Routes = [
 		GameCharacterModal,
 	],
 	providers: [
+		provideHttpClient(withXhr()),
 		{ provide: RollbarService, useFactory: rollbarFactory, deps: [CookieChoices] },
 		{ provide: ErrorHandler, useClass: RollbarErrorHandler },
 		{ provide: ErrorReporter, useClass: RollbarErrorReporter },

@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import * as sinon from 'sinon';
+import sinon from 'sinon';
 import { Account } from '../../server/db';
 import { buildGiftsLeadersMessage } from '../../server/maps/mainMap';
 

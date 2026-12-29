@@ -29,7 +29,7 @@ h3.mt-4 Servers
 		.col-md-9
 			.text-left(style="column-width: 280px;")
 				div(*ngFor="let o of loginOptions")
-					on-off-switch([on]="s[o.id]" (toggle)="updateLoginSetting(o.id, $event)" [label]="o.label")
+					on-off-switch([on]="!!s[o.id]", (toggle)="updateLoginSetting(o.id, $event)", [label]="o.label")
 
 	.row.form-group(*ngIf="requestStats")
 		.col-md-12
@@ -82,15 +82,15 @@ h3.mt-4 Servers
 			.badge.badge-warning.ml-1(*ngIf="s.shutdown") shutdown
 		.col-md-6
 			.d-flex
-				button.btn.btn-sm.btn-success((click)="updateServerSettings(s, { isServerOffline: false })" [disabled]="s.dead")
+				button.btn.btn-sm.btn-success((click)="updateServerSettings(s, { isServerOffline: false })", [disabled]="s.dead")
 					| Switch online
-				button.btn.btn-sm.btn-danger.ml-1((click)="updateServerSettings(s, { isServerOffline: true })" [disabled]="s.dead")
+				button.btn.btn-sm.btn-danger.ml-1((click)="updateServerSettings(s, { isServerOffline: true })", [disabled]="s.dead")
 					| Switch offline
-				button.btn.btn-sm.btn-danger.ml-1((click)="kickAll(s)" [disabled]="s.dead")
+				button.btn.btn-sm.btn-danger.ml-1((click)="kickAll(s)", [disabled]="s.dead")
 					| Kick all
 				.dropdown.ml-1.d-flex(dropdown)
 					button.dropdown-toggle.btn.btn-sm.btn-default(dropdownToggle [disabled]="s.dead")
-						fa-icon([icon]="cogIcon" [fixedWidth]="true")
+						fa-icon([icon]="cogIcon", [fixedWidth]="true")
 					.dropdown-menu(*dropdownMenu)
 						button.dropdown-item.btn.btn-sm.btn-default((click)="fetchStats(s)")
 							| Stats: Socket transfer rates from last hour
@@ -107,7 +107,7 @@ h3.mt-4 Servers
 						button.dropdown-item.btn.btn-sm.btn-default((click)="resetUpdating(s.id)")
 							| Reset updating
 				button.btn.btn-sm.btn-default.ml-1(
-					(click)="showSettings[s.id] = !showSettings[s.id]" [class.active]="showSettings[s.id]"
+					(click)="showSettings[s.id] = !showSettings[s.id]", [class.active]="showSettings[s.id]",
 					[disabled]="s.dead" title="Settings")
 					fa-icon([icon]="optionsIcon")
 
@@ -119,7 +119,7 @@ h3.mt-4 Servers
 			.text-left(style="column-width: 280px;")
 				div(*ngFor="let o of options")
 					on-off-switch(
-						[on]="s.settings[o.id]" (toggle)="updateServerSetting(s, o.id, $event)" [disabled]="s.dead" [label]="o.label")
+						[on]="!!s.settings[o.id]", (toggle)="updateServerSetting(s, o.id, $event)", [disabled]="s.dead", [label]="o.label")
 
 	.row.form-group(*ngIf="getStats(s); let stats")
 		.col-12

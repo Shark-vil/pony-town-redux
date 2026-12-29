@@ -8,7 +8,7 @@
 		.btn-group.dropdown.ml-1(dropdown)
 			button.btn.btn-default.dropdown-toggle(dropdownToggle) {{selectedMap || 'main'}}
 			.dropdown-menu(*dropdownMenu)
-				button.dropdown-item(*ngFor="let m of maps" (click)="selectMap(m)") {{m || 'main'}}
+				button.dropdown-item(*ngFor="let m of maps", (click)="selectMap(m)") {{m || 'main'}}
 
 	.form-group
 		label.ml-2 type
@@ -20,7 +20,7 @@
 
 	.form-group
 		label.ml-2 scale
-		scale-picker.ml-1([(scale)]="scale" (scaleChange)="redraw()" [maxScale]="8")
+		scale-picker.ml-1([(scale)]="scale", (scaleChange)="redraw()", [maxScale]="8")
 
 	.form-group
 		button.btn.btn-default.ml-2((click)="fetch()") Reload
@@ -29,6 +29,6 @@
 		button.btn.btn-default.ml-2((click)="png()") PNG
 
 	.form-group
-		custom-checkbox.ml-2([(checked)]="grid" (checkedChange)="redraw()") Grid
+		custom-checkbox.ml-2([(checked)]="grid", (checkedChange)="redraw()") Grid
 
 canvas(#canvas)

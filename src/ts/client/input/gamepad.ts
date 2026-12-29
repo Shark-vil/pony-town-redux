@@ -87,7 +87,7 @@ export class GamePadController implements InputController {
 		if (this.manager.disabledGamepad || !isFocused() || this.gamepadIndex === -1)
 			return;
 
-		const gamepads = navigator.getGamepads();
+		const gamepads = navigator.getGamepads?.() ?? [];
 		const gamepad = gamepads[this.gamepadIndex];
 
 		if (!gamepad) {
@@ -117,7 +117,7 @@ export class GamePadController implements InputController {
 	clear() {
 	}
 	private scanGamepads() {
-		const gamepads = navigator.getGamepads();
+		const gamepads = navigator.getGamepads?.() ?? [];
 
 		// Using regular loop because of issues with iterating over gamepads
 		for (let i = 0; i < gamepads.length; i++) {

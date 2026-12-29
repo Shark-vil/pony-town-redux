@@ -1,4 +1,4 @@
-import * as Bluebird from 'bluebird';
+import Bluebird from 'bluebird';
 import { escapeRegExp } from 'lodash';
 import { FindPonyQuery } from '../../common/adminInterfaces';
 import { updateCharacterCount, getCharacterLimit } from '../accountUtils';
@@ -76,6 +76,8 @@ export async function removeCharacter(service: AdminService, characterId: string
 
 	await kickFromAllServersByCharacter(characterId);
 	await character.deleteOne();
+	// A deleted ID can occur in any cached name search, including the unfiltered list.
+	cachedGetPonyIds.clear();
 	await updateCharacterCount(character.account);
 	logRemovedCharacter(character);
 	service.ponies.removed(characterId);
@@ -84,6 +86,7 @@ export async function removeCharacter(service: AdminService, characterId: string
 async function removeCharacters(character: ICharacter[], accountId: string, removedDocument: RemovedDocument) {
 	await Bluebird.map(character, async c => {
 		await c.deleteOne();
+		cachedGetPonyIds.clear();
 		await removedDocument('ponies', c._id.toString());
 		logRemovedCharacter(c);
 	}, { concurrency: 4 });

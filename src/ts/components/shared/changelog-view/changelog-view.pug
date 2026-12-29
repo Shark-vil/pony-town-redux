@@ -1,19 +1,19 @@
 div.changelog-view
 	div.changelog-view-controls.mb-3
-		button.btn.btn-outline-secondary.mr-2(type='button' [disabled]='!canShowPrevious' (click)='showPreviousPatch()')
+		button.btn.btn-outline-secondary.mr-2(type='button', [disabled]='!canShowPrevious', (click)='showPreviousPatch()')
 			| Show previous patch
-		button.btn.btn-outline-secondary(type='button' [disabled]='!canShowAll' (click)='showAllPatches()')
+		button.btn.btn-outline-secondary(type='button', [disabled]='!canShowAll', (click)='showAllPatches()')
 			| Show all patches and seasons
 
 	div.changelog-season(*ngFor='let season of seasonGroups')
 		h2.changelog-season-title Season {{season.season}}
-		img.changelog-season-image(*ngIf="season.season === 1" revSrc="images/update_previews/season1.png" [alt]="'Season ' + season.season")
+		img.changelog-season-image(*ngIf="season.season === 1" revSrc="images/update_previews/season1.png", [alt]="'Season ' + season.season")
 
 		div(changelog-season-patch="")
 			div.changelog-patch(*ngFor='let patch of season.patches; let i = index')
 				div(*ngIf="isPatchVisible(patch)")
 					h4.changelog-patch-title {{patch.extraTitle}}
 					ul
-						li(*ngFor='let change of patch.changes' [innerHTML]='change')
+						li(*ngFor='let change of patch.changes', [innerHTML]='change')
 					div(*ngIf="i < season.patches.length - 1")
 						hr

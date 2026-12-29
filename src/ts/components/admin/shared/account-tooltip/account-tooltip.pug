@@ -1,11 +1,11 @@
 .text-left
 	div
 		| {{account.name || '[none]'}} [{{account._id | slice:-3}}]
-		auth-list-remote.ml-1(*ngIf="!extendedAuths" [accountId]="account._id")
+		auth-list-remote.ml-1(*ngIf="!extendedAuths", [accountId]="account._id")
 	.text-muted
 		em {{account.name | translit}}
 	div(*ngIf="extendedAuths")
-		auth-list-remote([accountId]="account._id" [extended]="true")
+		auth-list-remote([accountId]="account._id", [extended]="true")
 	.text-muted(*ngFor="let e of account.emails | slice:0:3")
 		| {{e}}
 	.text-muted(*ngIf="account.emails && account.emails.length > 3")

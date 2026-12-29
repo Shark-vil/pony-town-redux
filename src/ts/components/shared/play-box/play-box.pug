@@ -1,6 +1,6 @@
 .form-group(*ngIf="hasTooManyPonies")
 	.alert.alert-warning(role="alert")
-		| You have more than the allowed number of {{characterLimit}} ponies, the additional ones may get deleted.
+		| You have more than the allowed number of {{ponyLimit}} ponies, the additional ones may get deleted.
 		| Remove some of your unused ponies to prevent losing the ones you want to keep.
 
 .form-group(*ngIf="isMarkedForMultiples")
@@ -34,25 +34,25 @@
 .form-group.dropdown(dropdown)
 	.btn-group.d-flex
 		button.btn.btn-lg.btn-success.text-ellipsis.flex-grow-1(
-			#playButton (click)="joining ? cancel() : play()" [disabled]="!canPlay && !joining")
+			#playButton (click)="joining ? cancel() : play()", [disabled]="!canPlay && !joining")
 			div(*ngIf="joining")
-				fa-icon.mr-1([icon]="spinnerIcon" [spin]="true")
+				fa-icon.mr-1([icon]="spinnerIcon", animation="spin")
 				| Cancel
 			div(*ngIf="!joining && server")
 				| #[strong {{label || 'Play'}}] on #[span {{server.name}}]
 			.text-faded(*ngIf="!joining && !server")
 				| select server to play
 		button.btn.btn-lg.btn-success.flex-grow-0.dropdown-toggle(
-			dropdownToggle aria-label="select server" [disabled]="joining" style="position: relative")
+			dropdownToggle aria-label="select server", [disabled]="joining" style="position: relative")
 
 	.dropdown-menu.w-100(*dropdownMenu style="overflow: hidden")
-		button.dropdown-item(*ngFor="let s of servers" (click)="server = s; playButton.focus()")
+		button.dropdown-item(*ngFor="let s of servers", (click)="server = s; playButton.focus()")
 			div
 				.float-right(style="position: relative;")
 					.text-unsafe(*ngIf="s.offline") #[span.sr-only server] offline
 					.text-muted(*ngIf="!s.offline") online #[span.sr-only players] ({{s.online}})
-				.flag.mr-2(*ngFor="let f of s.countryFlags" [ngClass]="'flag-' + f")
-				fa-icon.text-muted.mr-2(*ngIf="!hasFlag(s)" [icon]="getIcon(s)" size="lg")
+				.flag.mr-2(*ngFor="let f of s.countryFlags", [ngClass]="'flag-' + f")
+				fa-icon.text-muted.mr-2(*ngIf="!hasFlag(s)", [icon]="getIcon(s)" size="lg")
 				strong {{s.name}}
 			.text-muted.text-wrap {{s.desc}}
 

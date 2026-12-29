@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { remove, uniq } from 'lodash';
 import {
@@ -28,6 +28,8 @@ interface AccountView extends Account {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-account-details',
 	templateUrl: 'admin-account-details.pug',
 	styleUrls: ['admin-account-details.scss'],

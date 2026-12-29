@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { faPaintBrush, faPlay, faFileAlt, faCog, faUser, faDesktop, faComments, faWrench, faChartPie, faCheckCircle, faMapMarkerAlt, faExclamationCircle } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-index',
 	templateUrl: 'tools-index.pug',
 })

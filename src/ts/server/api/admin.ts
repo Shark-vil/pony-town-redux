@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as moment from 'moment';
+import moment from 'moment';
 import {
 	AdminState, BaseValues, UpdateOrigin, UserCountStats, AccountDetails, SupporterInvite, OtherStats, Settings,
 	GameServerSettings

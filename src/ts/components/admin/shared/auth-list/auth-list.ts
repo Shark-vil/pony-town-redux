@@ -1,7 +1,9 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { Auth } from '../../../../common/adminInterfaces';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'auth-list',
 	templateUrl: 'auth-list.pug',
 	styleUrls: ['auth-list.scss'],

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import * as moment from 'moment';
+import moment from 'moment';
 import { compact } from 'lodash';
 import { Request } from 'express';
 import { Packet } from 'ag-sockets';

@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { clamp } from '../../../common/utils';
 import { parseColorFast, colorToCSS, colorFromHSVA, colorToHSVA, colorToHexRGB } from '../../../common/color';
 import { AgDragEvent } from '../directives/agDrag';
@@ -7,6 +7,8 @@ import { faChevronDown } from '../../../client/icons';
 const SIZE = 175;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'color-picker',
 	templateUrl: 'color-picker.pug',
 	styleUrls: ['color-picker.scss'],
@@ -14,9 +16,9 @@ const SIZE = 175;
 export class ColorPicker {
 	readonly chevronIcon = faChevronDown;
 	@Input() isOpen = false;
-	@Input() isDisabled = false;
+	@Input() isDisabled?: boolean = false;
 	@Input() disabledColor = '';
-	@Input() color = '';
+	@Input({ transform: (color: string | undefined) => color ?? '' }) color = '';
 	@Input() indicatorColor = '';
 	@Input() label?: string = undefined;
 	@Input() labelledBy?: string = undefined;

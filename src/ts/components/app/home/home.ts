@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Model, getPonyTag, EditablePony } from '../../services/model';
 import { defaultPonyState } from '../../../client/ponyHelpers';
 import { GameService } from '../../services/gameService';
@@ -7,6 +7,8 @@ import { stand } from '../../../client/ponyAnimations';
 import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'home',
 	templateUrl: 'home.pug',
 	styleUrls: ['home.scss'],

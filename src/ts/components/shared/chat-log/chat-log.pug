@@ -2,62 +2,62 @@
 	.d-flex.chat-log-buttons
 		.flex-grow-1.d-flex.flex-column-reverse
 			button.game-button.mb-2((click)="scrollToEnd()" title="Scroll to end")
-				fa-icon([icon]="toBottomIcon" [fixedWidth]="true")
-			.dropdown.chat-filter-dropdown.mb-1(dropdown #filterMenu="ag-dropdown" autoClose="outsideClick" [hookToCanvas]="true" [focusOnClose]="false")
-				button.game-button.chat-filter-toggle(#filterToggle type="button" dropdownToggle title="Filter chat" aria-label="Filter chat"
-					[class.filter-active]="filterText" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
-					fa-icon([icon]="searchIcon" [fixedWidth]="true")
+				fa-icon([icon]="toBottomIcon", [fixedWidth]="true")
+			.dropdown.chat-filter-dropdown.mb-1(dropdown #filterMenu="ag-dropdown" autoClose="outsideClick", [hookToCanvas]="true", [focusOnClose]="false")
+				button.game-button.chat-filter-toggle(#filterToggle type="button" dropdownToggle title="Filter chat" aria-label="Filter chat",
+					[class.filter-active]="filterText", (keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
+					fa-icon([icon]="searchIcon", [fixedWidth]="true")
 				.dropdown-menu.chat-filter-menu.p-2(*dropdownMenu)
-					input.form-control.form-control-sm(#filterInput type="search" autocomplete="off" aria-label="Filter messages" placeholder="Filter messages"
-						[value]="filterText" [class.is-invalid]="filterInvalid" [attr.aria-invalid]="filterInvalid || null" (input)="setFilter(filterInput.value)"
-						(keydown.enter)="$event.preventDefault(); $event.stopPropagation(); filterMenu.close(); filterToggle.focus()"
+					input.form-control.form-control-sm(#filterInput type="search" autocomplete="off" aria-label="Filter messages" placeholder="Filter messages",
+						[value]="filterText", [class.is-invalid]="filterInvalid", [attr.aria-invalid]="filterInvalid || null", (input)="setFilter(filterInput.value)",
+						(keydown.enter)="$event.preventDefault(); $event.stopPropagation(); filterMenu.close(); filterToggle.focus()",
 						(keydown.escape)="$event.preventDefault(); $event.stopPropagation(); filterMenu.close(); filterToggle.focus()")
 
 	.chat-log-content(#content)
 		fa-icon.resize-icon([icon]="resizeIcon")
-		.chat-log-tabs([class.compact-chat-tabs]="innerWidth < 350" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
-			button.chat-log-tab(#localTab type="button" aria-label="Local" [attr.aria-pressed]="activeTab === 'local'" (click)="switchTab('local')")
-				fa-icon([icon]="channels[0].icon" [fixedWidth]="true")
+		.chat-log-tabs([class.compact-chat-tabs]="innerWidth < 350", (keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
+			button.chat-log-tab(#localTab type="button" aria-label="Local", [attr.aria-pressed]="activeTab === 'local'", (click)="switchTab('local')")
+				fa-icon([icon]="channels[0].icon", [fixedWidth]="true")
 				span.chat-tab-caption Local
-			button.chat-log-tab(#personalTab type="button" aria-label="Personal" [attr.aria-pressed]="activeTab === 'personal'" (click)="switchTab('personal')")
-				fa-icon([icon]="channels[1].icon" [fixedWidth]="true")
+			button.chat-log-tab(#personalTab type="button" aria-label="Personal", [attr.aria-pressed]="activeTab === 'personal'", (click)="switchTab('personal')")
+				fa-icon([icon]="channels[1].icon", [fixedWidth]="true")
 				span.chat-tab-caption Personal
-			button.chat-log-tab(#partyTab type="button" aria-label="Party" [attr.aria-pressed]="activeTab === 'party'" (click)="switchTab('party')")
-				fa-icon([icon]="channels[2].icon" [fixedWidth]="true")
+			button.chat-log-tab(#partyTab type="button" aria-label="Party", [attr.aria-pressed]="activeTab === 'party'", (click)="switchTab('party')")
+				fa-icon([icon]="channels[2].icon", [fixedWidth]="true")
 				span.chat-tab-caption Party
 			.chat-log-whisper-tab(*ngIf="activeConversation as conversation")
 				button.chat-log-tab.whisper-conversation-tab(
-					#whisperTab type="button" [attr.aria-pressed]="activeTab === 'whisper'" [attr.aria-label]="'Whisper with ' + conversationLabel(conversation)"
-					[class.active]="activeTab === 'whisper'" [class.unread]="unread" [style.background-color]="unread ? whisperUnreadBg : activeTab === 'whisper' ? bg : inactiveBg"
+					#whisperTab type="button", [attr.aria-pressed]="activeTab === 'whisper'", [attr.aria-label]="'Whisper with ' + conversationLabel(conversation)",
+					[class.active]="activeTab === 'whisper'", [class.unread]="unread", [style.background-color]="unread ? whisperUnreadBg : activeTab === 'whisper' ? bg : inactiveBg",
 					(click)="switchTab('whisper')")
-					fa-icon([icon]="whisperIcon" [fixedWidth]="true")
+					fa-icon([icon]="whisperIcon", [fixedWidth]="true")
 					span.whisper-tab-caption {{ conversationLabel(conversation) }}
 					span.chat-tab-count(*ngIf="unread") {{ unread }}
-				button.chat-log-tab.close-conversation(type="button"
-					[attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)"
+				button.chat-log-tab.close-conversation(type="button",
+					[attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)",
 					(click)="closeConversation(conversation)") ×
-			.dropdown.chat-tabs-dropdown(dropdown #chatMenu="ag-dropdown" [useOutlet]="true" [hookToCanvas]="true")
+			.dropdown.chat-tabs-dropdown(dropdown #chatMenu="ag-dropdown", [useOutlet]="true", [hookToCanvas]="true")
 				button.chat-log-tab(type="button" dropdownToggle title="Chat menu" aria-label="Chat menu")
-					fa-icon([icon]="chatMenuIcon" [fixedWidth]="true")
-				.dropdown-menu.chat-tabs-menu(*dropdownMenu (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
-					button.dropdown-item(*ngFor="let channel of channels" type="button" [class.active]="activeTab === channel.id" (click)="switchTab(channel.id)")
-						fa-icon.mr-2([icon]="channel.icon" [fixedWidth]="true")
+					fa-icon([icon]="chatMenuIcon", [fixedWidth]="true")
+				.dropdown-menu.chat-tabs-menu(*dropdownMenu (keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
+					button.dropdown-item(*ngFor="let channel of channels" type="button", [class.active]="activeTab === channel.id", (click)="switchTab(channel.id)")
+						fa-icon.mr-2([icon]="channel.icon", [fixedWidth]="true")
 						| {{ channel.label }}
 					.dropdown-divider(*ngIf="conversations.length")
 					.chat-menu-conversation(*ngFor="let conversation of conversations")
-						button.dropdown-item(type="button" [class.active]="activeTab === 'whisper' && activeConversation === conversation"
+						button.dropdown-item(type="button", [class.active]="activeTab === 'whisper' && activeConversation === conversation",
 							(click)="selectConversation(conversation)")
-							fa-icon.mr-2([icon]="whisperIcon" [fixedWidth]="true")
+							fa-icon.mr-2([icon]="whisperIcon", [fixedWidth]="true")
 							span.chat-menu-name {{ conversationLabel(conversation) }}
 							span.chat-tab-count(*ngIf="conversation.unread") {{ conversation.unread }}
-						button.dropdown-item.chat-menu-close(type="button" [attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)"
+						button.dropdown-item.chat-menu-close(type="button", [attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)",
 							(click)="chatMenu.close(); closeConversation(conversation)") ×
 					.dropdown-divider
-					button.dropdown-item(*ngIf="conversations.length" type="button" (click)="chatMenu.close(); closeWhispers()")
-						fa-icon.mr-2([icon]="closeWhispersIcon" [fixedWidth]="true")
+					button.dropdown-item(*ngIf="conversations.length" type="button", (click)="chatMenu.close(); closeWhispers()")
+						fa-icon.mr-2([icon]="closeWhispersIcon", [fixedWidth]="true")
 						| Close whispers…
-					button.dropdown-item(type="button" (click)="chatMenu.close(); chatSettings.emit()")
-						fa-icon.mr-2([icon]="chatSettingsIcon" [fixedWidth]="true")
+					button.dropdown-item(type="button", (click)="chatMenu.close(); chatSettings.emit()")
+						fa-icon.mr-2([icon]="chatSettingsIcon", [fixedWidth]="true")
 						| Chat settings…
 		.chat-log-body
 			.chat-log-scroll-outer()
@@ -68,8 +68,8 @@
 		.chat-log-resize-top-right((agDrag)="drag($event, true, true)")
 
 button.game-button.chat-log-toggle(
-	#toggleButton (click)="toggle()" title="Toggle chatlog" aria-label="Toggle chatlog" [attr.aria-expanded]="open"
-	(keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()")
+	#toggleButton (click)="toggle()" title="Toggle chatlog" aria-label="Toggle chatlog", [attr.aria-expanded]="open",
+	(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 	svg.fa-icon(aria-hidden="true" class="svg-inline--fa fa-comments fa-w-18 fa-fw" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512")
 		path.main-bubble(fill="currentColor" d="M416 192c0-88.4-93.1-160-208-160S0 103.6 0 192c0 34.3 14.1 65.9 38 92-13.4 30.2-35.5 54.2-35.8 54.5-2.2 2.3-2.8 5.7-1.5 8.7S4.8 352 8 352c36.6 0 66.9-12.3 88.7-25 32.2 15.7 70.3 25 111.3 25 114.9 0 208-71.6 208-160z")
 		path(fill="currentColor" d="M538 412c23.9-26 38-57.7 38-92 0-66.9-53.5-124.2-129.3-148.1.9 6.6 1.3 13.3 1.3 20.1 0 105.9-107.7 192-240 192-10.8 0-21.3-.8-31.7-1.9C207.8 439.6 281.8 480 368 480c41 0 79.1-9.2 111.3-25 21.8 12.7 52.1 25 88.7 25 3.2 0 6.1-1.9 7.3-4.8 1.3-2.9.7-6.3-1.5-8.7-.3-.3-22.4-24.2-35.8-54.5z")

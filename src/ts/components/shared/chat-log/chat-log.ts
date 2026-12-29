@@ -1,5 +1,5 @@
 import {
-	Component, ViewChild, ElementRef, NgZone, AfterViewInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
+	ChangeDetectionStrategy, Component, ViewChild, ElementRef, NgZone, AfterViewInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { clamp, escapeRegExp } from 'lodash';
@@ -24,7 +24,7 @@ import { sampleMessages } from './debugData';
 import { findEntityById } from '../../../client/worldMap';
 import { isFriend } from '../../../common/entityUtils';
 import { colorToRGBA, rgb2hsl, HSL, hsl2CSS } from '../../../common/color';
-import * as moment from 'moment';
+import moment from 'moment';
 import { isMobile } from '../../../client/data';
 
 interface IndexEntryUser {
@@ -373,6 +373,8 @@ function findUserIndex(users: IndexEntryUser[], id: number, crc: number | undefi
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'chat-log',
 	templateUrl: 'chat-log.pug',
 	styleUrls: ['chat-log.scss'],
@@ -401,7 +403,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@ViewChild('toggleButton', { static: true }) toggleButton!: ElementRef;
 	@ViewChild('count', { static: true }) countElement!: ElementRef;
 	@ViewChild('content', { static: true }) contentElement!: ElementRef;
-	@Output() toggleType = new EventEmitter<string>();
+	@Output() toggleType = new EventEmitter<'say' | 'party' | 'whisper'>();
 	@Output() whisperTargetChange = new EventEmitter<FakeEntity | undefined>();
 	@Output() nameClick = new EventEmitter<ChatLogMessage>();
 	@Output() chatSettings = new EventEmitter<void>();
@@ -993,7 +995,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	}
 	clickLabel = (message: ChatLogMessage) => {
 		this.zone.run(() => {
-			if (message.label) {
+			if (message.label === 'party' || message.label === 'whisper' || message.label === 'say') {
 				this.toggleType.emit(message.label);
 			}
 		});

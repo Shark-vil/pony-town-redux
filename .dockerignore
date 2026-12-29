@@ -2,7 +2,7 @@
 !.npmrc
 !package*.json
 !tools/patch-ag-sockets.cjs
-!tools/webpack-cli-preload.cjs
+!tools/angular-resource.cjs
 !config-template.json
 !LICENSE_*.txt
 !CHANGELOG.md

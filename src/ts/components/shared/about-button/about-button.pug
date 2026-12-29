@@ -1,7 +1,7 @@
 a.btn.btn-lg.btn-about.btn-outline-secondary.btn-block.mb-2(
-	[routerLink]="aboutLink"
-	[class.nudging]="isNudging"
-	(mouseenter)="pony.yawn(); onInteract()"
+	[routerLink]="aboutLink",
+	[class.nudging]="isNudging",
+	(mouseenter)="pony.yawn(); onInteract()",
 	(mouseout)="pony.reset()")
 	.about-logo
 		span.about-logo-mark i

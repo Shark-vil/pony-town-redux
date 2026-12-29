@@ -19,7 +19,7 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P1** [DEP01 · Update HTTP middleware and verify authentication](dependency-migration.md#dep01-http-and-authentication) · [Verification](audits/dependency-migration.md#dep01)
 - [x] **P1** [DEP02 · Update Mongoose, MongoDB driver and session store](dependency-migration.md#dep02-mongo-and-sessions) · [Verification](audits/dependency-migration.md#dep02)
 - [x] **P1** [DEP03 · Retire request and request-promise](dependency-migration.md#dep03-internal-http) · [Verification](audits/dependency-migration.md#dep03)
-- [ ] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack)
+- [x] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack) · [Verification](audits/dependency-migration.md#dep04) · [Decisions](audits/dependency-exceptions.md#dep04)
 - [ ] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets)
 - [ ] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery)
 - [ ] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage)
@@ -184,7 +184,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 
 - [x] **P2** [F08 · Close a pending socket before version negotiation finishes](tasks/F08-pending-socket.md) · [Reproduction](audits/client-server-refactor-report.md#cancelling-before-the-version-frame)
 
-- [ ] **P2** [F07 · Load development updates from the Webpack server](tasks/F07-dev-updates.md) · [Reproduction](audits/client-server-refactor-report.md#development-module-update)
+- [x] **P2** [F07 · Load development updates from the Webpack server](tasks/F07-dev-updates.md) · [Reproduction](audits/client-server-refactor-report.md#development-module-update) · [Verification](audits/dependency-migration.md#dep04)
 
 - [ ] **P2** [F05 · Open the first available map in Tools](tasks/F05-tools-map.md) · [Reproduction](audits/client-server-refactor-report.md#tools-map-on-first-open)
 
