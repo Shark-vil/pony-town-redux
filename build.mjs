@@ -6,8 +6,9 @@ const game = resolve(process.env.REDUX_GAME || '../game')
 const output = resolve('guide/public')
 const sources = ['sdk', 'controllerUtils', 'chat', 'modes/expedition/index', 'move',
 	'modes/expedition/gathering', 'modes/expedition/inventory', 'modes/expedition/chest']
-for (const name of sources) {
-	const path = 'src/ts/server/' + name + '.ts'
+const paths = sources.map(name => 'src/ts/server/' + name + '.ts')
+paths.push('assets-source/packs/orchard/pack.json', 'tools/asset-pack.cjs', 'src/ts/tools/create-sprites.ts')
+for (const path of paths) {
 	const target = resolve(output, 'source', path + '.txt')
 	mkdirSync(resolve(target, '..'), { recursive: true })
 	copyFileSync(resolve(game, path), target)

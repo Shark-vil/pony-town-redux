@@ -4,6 +4,7 @@ An Expedition server runs a small map on the same game engine as the social town
 
 - [Place a sign](./sign.md) and see a private reply.
 - [Gather and share wood](./gather.md) with a second player.
+- [Replace a tree and sound](./orchard.md) in a local build.
 - <a href="/api/index.html" target="_self">Browse the server SDK</a> for the TypeScript functions available to mode authors.
 - [Trace movement](./movement.md) to change the engine in a fork.
 
@@ -32,4 +33,4 @@ node pony-town.js --login --admin --game test --local
 node pony-town.js --game demo --local
 ```
 
-Open the configured site, select **Expedition** beside **Play** and join. Your character keeps a separate position on each server. Give Expedition a unique ID starting with a letter or underscore. Use only letters, digits, underscores or hyphens after that. Avoid reserved names such as `login` and `admin`. An omitted mode or `town` opens the social town. Unknown modes stop startup. To remove the demo, stop both processes, remove only its entry and restart town.
+Open the configured site, select **Expedition** beside **Play** and join. Your character keeps a separate position on each server. Give Expedition a unique ID starting with a letter or underscore. Use only letters, digits, underscores or hyphens after that. Avoid reserved names such as `login` and `admin`. An omitted mode or `town` opens the social town. Unknown modes stop startup. To remove the demo, stop both processes, remove only its entry and restart town. If a browser last played Expedition and now shows **select server to play**, choose town from the dropdown once. Play will remember that choice.
