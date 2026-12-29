@@ -4,6 +4,8 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02. See the [social features report](audits/social-implementation.md) for S01–S05 and P04–P06.
 
+The [Redux framework specification](framework.md) tracks a separate platform roadmap. Read the illustrated editions in [English](framework.en.html) or [Russian](framework.ru.html). Open either HTML file locally for the diagrams and interactive example.
+
 ## Next work in order
 
 1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
@@ -69,6 +71,21 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 - [ ] **P2** [PERF03 · Optimize region subscriptions and network updates](client-server.md#perf03-optimize-region-updates)
 - [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)
 - [ ] **P3** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
+
+### Redux framework
+
+Keep today's social game as the default. Build one [optional Expedition example](framework.md#expedition) with three ordinary TypeScript modules. The [design decision](framework.md#architecture) keeps direct source edits supported alongside the SDK. [Asset selection](framework.md#asset-packs) applies to either mode and can proceed independently of Expedition. This stream is separate from the upstream gap count and current game queue. IDs remain stable when dependencies change.
+
+- [ ] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · **In progress** · [First change and source guide](../docs/README.md)
+- [ ] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · Preserve existing installations, define the asset contract before extending the catalog or Studio
+- [ ] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · After FW01
+- [ ] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · After FW02, using existing sprites
+- [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · After FW03A and a complete independently sourced pack
+- [ ] **P2** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · After FW03A and FW04, when new gameplay types are needed
+- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · After FW04, preview the selected FW03A pack
+- [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
+- [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload
+- [ ] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · Only on demonstrated demand, subject to [release checks](framework.md#verification-and-recovery)
 
 ## Using the index
 

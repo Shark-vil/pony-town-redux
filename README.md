@@ -472,6 +472,8 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ## Customization
 
+Start with the [developer guide](docs/README.md) to change a sign, trace a player interaction or find the code that owns a feature. The [framework proposal](plans/framework.md) describes future extension points.
+
 - `package.json` - settings for title and description of the website
 - `changelog.md` - your public updates
 - `assets/images` - logos and team avatars
@@ -489,8 +491,8 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 - [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
 - [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
-- `src/ts/server/start.ts:35` - adding custom map to the world
-- `src/ts/server/map/customMap.ts` - commented introduction to customizing maps
+- [World setup](src/ts/server/start.ts) registers the sample map and its entrance under `DEVELOPMENT`.
+- [Sample map](src/ts/server/maps/customMap.ts) shows tile loading, spawn placement, signs and pickups.
 
 ## Adding assets
 

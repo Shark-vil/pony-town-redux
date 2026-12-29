@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фреймворк Redux · Техническое задание | Pony Town Redux</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#101522;--pane:#171e30;--line:#313b53;--text:#d3dbea;--white:#f6f8ff;--muted:#a9b8d2;--lav:#c3afff;--gold:#ffcd84;--mint:#8fe0c0;--blue:#a6ccff;--header:66px;--side:262px}
+html{scroll-padding-top:calc(var(--header) + 22px)}
+body{padding-top:var(--header);margin:0;background:var(--base);color:var(--text);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+a{color:var(--blue);text-underline-offset:3px;text-decoration-color:#6083b2}
+a:hover{color:white;text-decoration-color:currentColor}
+button{color:inherit;font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,h3,b,strong,th{color:var(--white)}
+h1,h2,h3{line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(2.55rem,4.6vw,4.65rem);letter-spacing:-.046em;line-height:1.01;margin:0 0 .4em}
+h2{font-size:clamp(1.75rem,3.3vw,2.4rem);letter-spacing:-.032em;margin:0 0 22px}
+h2 span{display:block;color:var(--lav);font:600 15px/1.5 Consolas,monospace;letter-spacing:.05em;margin-bottom:8px}
+h3{font-size:1.4rem;margin:36px 0 14px;letter-spacing:-.012em}
+p,li{max-width:79ch}
+p{margin:0 0 1.18em}
+li+li{margin-top:.6em}
+li::marker{color:var(--lav);font-weight:600}
+ul,ol{padding-left:1.45em}
+svg{display:block}
+header{position:fixed;inset:0 0 auto;z-index:3;background:#121827;border-bottom:1px solid var(--line)}
+header>div,.frame{max-width:1460px;margin:auto;display:flex;align-items:center}
+header>div{height:var(--header);padding:0 3%;gap:20px}
+.brand,.tools,.buttons,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-size:18px;font-weight:700;text-decoration:none;letter-spacing:-.025em;color:white;white-space:nowrap}
+.brand svg{width:34px}
+.subtitle{color:var(--muted);border-left:1px solid #46506b;padding-left:20px;font-size:14px}
+.tools{margin-left:auto;gap:9px}
+.tools a,.tools button,.buttons a,.controls button{display:inline-flex;align-items:center;gap:7px;border:1px solid #41506b;text-decoration:none;padding:7px 13px;border-radius:8px;color:var(--text);font-size:14px;font-weight:600;background:#1d2539}
+.tools a:hover,.tools button:hover,.buttons a:hover,.controls button:hover{border-color:var(--lav);color:white}
+.tools svg{width:17px;height:17px}
+#menu{display:none}
+.frame{align-items:start;padding:0 3%}
+aside{position:sticky;top:calc(var(--header) + 1px);height:calc(100vh - var(--header) - 1px);width:var(--side);flex:none;padding:22px 20px 40px 0;overflow:auto;border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#455474 transparent}
+nav a{display:flex;align-items:baseline;gap:10px;padding:7px 10px;font-size:14px;line-height:1.4;color:#b9c6df;text-decoration:none;border-radius:7px;border-left:3px solid transparent}
+nav a:hover{background:#1c2437}
+nav a[aria-current]{background:#282440;color:#e5dcff;border-left-color:var(--lav)}
+nav small{color:#ab9ee5;font:13px/1.5 Consolas,monospace}
+nav p{margin:22px 12px 7px;color:var(--white);font-weight:650;font-size:14px}
+nav p:first-child{margin-top:3px}
+main{min-width:0;flex:1;padding:34px 0 64px clamp(25px,4vw,68px)}
+section{padding:42px 0 28px;border-bottom:1px solid var(--line)}
+#top{padding-top:0}
+.hero{position:relative;display:grid;grid-template-columns:1.28fr 1fr;align-items:center;background:radial-gradient(ellipse at 88% 20%,#38335e,transparent 62%),linear-gradient(135deg,#1b223a,#1c243a 58%,#182337);border:1px solid #414562;border-radius:19px;isolation:isolate;overflow:hidden;margin-bottom:26px}
+.hero:before,.scene{background-image:linear-gradient(#a6caff0b 1px,transparent 1px),linear-gradient(90deg,#a6caff0b 1px,transparent 1px);background-size:24px 24px}
+.hero:before{content:"";position:absolute;inset:0;mask-image:linear-gradient(90deg,transparent,#000);z-index:-1}
+.hero>div{padding:clamp(23px,3.1vw,50px) 0 clamp(24px,3.1vw,50px) clamp(23px,3.1vw,50px)}
+.hero>svg{width:105%;margin-left:-4%;pointer-events:none}
+.hero p{color:#d1d8ee;line-height:1.55;font-size:clamp(16px,1.28vw,18px);margin-bottom:24px}
+.buttons a{padding:10px 15px;letter-spacing:0}
+.buttons .primary,.controls button[aria-pressed=true]{background:#c6b5ff;color:#211c38;border-color:#c6b5ff}
+.buttons .primary:hover,.controls button[aria-pressed=true]:hover{background:#e0d7ff;color:#20183b}
+.note{color:var(--muted);font-size:15px}
+.goal,.accept{border-left:3px solid var(--mint);padding:13px 19px;background:#152b30;border-radius:0 10px 10px 0;max-width:none;margin:24px 0 14px}
+.goal strong,.accept strong{color:var(--mint)}
+code,pre{font-family:Consolas,"Liberation Mono",monospace;tab-size:3}
+code{font-size:.93em;color:#cfbefc;overflow-wrap:anywhere}
+pre,.table{border:1px solid var(--line);margin:20px 0 26px;border-radius:12px;overflow:auto;scrollbar-color:#455474 transparent}
+pre{background:#0c111d;color:#c8ddff;padding:18px 22px;line-height:1.55;font-size:15px}
+pre code{color:inherit;font-size:inherit}
+pre .language-text{color:var(--mint)}
+pre .str{color:#f7cf91}
+pre .kw{color:#c5a5ff}
+table{border-spacing:0;width:100%;border-collapse:collapse;font-size:15px;line-height:1.52}
+th,td{text-align:left;padding:13px 16px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#222b41;color:#eef1ff;font-weight:650}
+td{border-top:1px solid var(--line);background:#161e2e}
+td:first-child{color:#f0f1ff;font-weight:600;width:25%}
+tr:hover td{background:#1b2438}
+#estimates td:first-child{width:26%}
+#estimates .table:last-child td:first-child{width:62%}
+#estimates .table:last-child td:last-child{color:var(--gold)}
+figure{margin:25px 0 28px;padding:clamp(14px,2.2vw,27px);border:1px solid var(--line);border-radius:14px;background-color:#151d2f;background-image:radial-gradient(#2c3751 .85px,transparent 1px);background-size:16px 16px}
+figcaption{font-weight:650;font-size:17px;margin-bottom:20px;color:white}
+.flow,.pair,.road>div,.stack>div{display:flex;gap:21px;align-items:stretch;list-style:none;margin:0;padding:0}
+.flow li,.stack a,.road a,.pair b,.branch,.event,.decision{background:#252e46;border:1px solid #465779;color:#e3efff;border-radius:8px;display:flex;flex:1;align-items:center;justify-content:center;position:relative;padding:13px 8px;font-size:14px;line-height:1.38;font-weight:600;text-align:center;margin:0;text-decoration:none;overflow-wrap:anywhere}
+.flow li:nth-child(1),.stack>a:first-child,.event{background:#412e42;color:#ffd8be;border-color:#8c6060}
+.flow li:last-child,.stack>a:last-child,.branch.yes{background:#183537;border-color:#387869;color:#b7f1df}
+.flow li+li:before,.road>div:first-child a+a:before{content:'→';position:absolute;right:100%;width:23px;color:var(--muted);font:18px system-ui}
+.stack a{flex-wrap:wrap;gap:4px 15px;font-weight:400;font-size:15px}
+.stack a b{font-size:16px;color:inherit}
+.stack>div a,.decision{background:#332c52;border-color:#71609d;color:#e3daff}
+.stack a:hover,.road a:hover{border-color:white}
+.stack>div,.road>div,.pair{gap:12px}
+.arrow{display:block;color:#bbcadb;font:20px/1.3 system-ui;text-align:center}
+.road>div:first-child{gap:21px}
+.road a,.branch{flex-direction:column;gap:4px}
+.road small{color:var(--lav);font:15px Consolas,monospace}
+.road .right{width:calc(50% - 6px);margin-left:auto;display:block}
+.road .right a{background:#183537;border-color:#387869}
+.studio{background:#101626;border:1px solid #485675;border-radius:8px;overflow:hidden;font-size:14px}
+.bar,.panes>div{padding:12px 16px}
+.bar{background:#27324a;display:flex;gap:24px;flex-wrap:wrap}
+.bar b{color:var(--mint);margin-left:auto}
+.panes{display:grid;grid-template-columns:1fr 2.2fr 1fr;line-height:2}
+.panes p{margin:10px 0 0}
+.panes strong{display:block;background:#393057;color:#dfd3ff}
+.scene{display:grid;place-items:center;border-inline:1px solid var(--line);background-color:#1a2137}
+.scene svg{width:100%;max-width:330px}
+.controls{justify-content:center;margin-bottom:22px;gap:8px}
+.graph{max-width:640px;margin:auto}
+.event,.decision{margin:auto;max-width:68%}
+.decision{border-color:#a47d3f;background:#3e3324;color:#ffdb8e}
+.fork{height:18px;width:52%;border:1px solid #7583a2;border-bottom:0;margin:15px auto 0;position:relative}
+.fork:before{content:'';position:absolute;bottom:100%;height:16px;background:#7583a2;width:1px;left:50%}
+.branch{font-weight:400}
+.branch.no{background:#3e2736;border-color:#89546b;color:#ffd7df}
+.branch strong{color:inherit}
+.graph[data-state=yes] .yes,.graph[data-state=no] .no{box-shadow:0 0 0 2px currentColor}
+output{display:block;background:#111727;padding:13px 16px;margin-top:20px;border-radius:8px;font-size:15px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:30px auto;color:var(--muted);font-size:14px}
+@media screen and (max-width:1130px){
+ :root{--side:224px}
+ .frame,header>div{padding-inline:2%}
+ aside{padding-right:12px}
+ .flow li{font-size:13px}
+ .hero>div{padding-right:0}
+ .hero{grid-template-columns:1.5fr 1fr}
+}
+@media screen and (max-width:960px){
+ #menu{display:inline-flex}
+ .frame,header>div{padding-inline:4%}
+ main{padding:24px 0 45px}
+ aside{display:none;position:fixed;top:var(--header);z-index:2;left:0;width:min(90%,330px);padding:18px;background:#121927;box-shadow:0 15px 40px #0008}
+ aside.open{display:block}
+ .subtitle{display:none}
+ nav a{padding-block:11px}
+}
+@media screen and (max-width:720px){
+ :root{--header:59px}
+ .hero{display:flex;flex-direction:column;align-items:start}
+ .hero>div{padding:23px 21px 0}
+ .hero>svg{align-self:center;width:74%;max-width:300px;margin:4px auto}
+ .brand{font-size:15px;gap:6px}
+ .brand svg{width:27px}
+ .tools{gap:6px}
+ .tools button,.tools a{padding:9px;line-height:17px}
+ .tools span{display:none}
+ header>div{gap:3px}
+ main{padding-top:16px}
+ h1{font-size:clamp(2.35rem,10.7vw,3.4rem)}
+ .buttons a{padding:9px 11px}
+ .flow{flex-direction:column;gap:17px}
+ .flow li{font-size:14px;padding:9px}
+ .flow li+li:before{content:"↓";bottom:100%;right:auto;line-height:19px}
+ .stack>div{flex-direction:column;gap:6px}
+ .pair{gap:8px}
+ .branch{padding:10px 6px;font-size:13px}
+ .road a,.road small{font-size:13px;padding-inline:2px}
+ .panes{grid-template-columns:1fr 1fr}
+ .panes .scene{grid-row:1;grid-column:1/-1}
+ .scene svg{max-width:210px}
+ .bar,.panes>div{padding:10px;gap:8px}
+ .bar span{display:none}
+ pre{font-size:13px;padding:14px}
+ .table,table,tbody,tr,td{display:block}
+ .table{border:none;border-radius:0}
+ thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ tr{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ td:first-child,#estimates .table td:first-child,#estimates .table:last-child td:first-child{width:auto;background:#242e44;font-size:16px;border:none}
+ td{padding:10px 14px}
+ td:not(:first-child):before{content:attr(data-label);color:var(--muted);display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+}
+@media print{
+ :root{color-scheme:light}
+ body{font-size:10pt;padding:0}
+ header,aside,.buttons,.controls,output,footer,.hero>svg{display:none!important}
+ .frame,main,.table,pre{display:block;margin:0;padding:0;overflow:visible}
+ .table{margin:10pt 0}
+ pre{white-space:pre-wrap;font-size:9pt}
+ .hero,.hero>div{display:block;padding:0;border:0}
+ h1{font-size:26pt}
+ h2{font-size:19pt}
+ section{padding:12pt 0}
+ body *:not(svg,svg *){background:none!important;color:#111!important;box-shadow:none!important;border-color:#888!important}
+ h1,h2,h3,figcaption{break-after:avoid}
+ table{font-size:9pt}
+ tr,pre,figure{break-inside:avoid}
+ th,td{padding:5pt}
+}
+</style>
+</head>
+<body>
+<header><div><a href="#top" class="brand"><svg viewBox="0 0 20 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ab94f8" d="M1 5h2V3h4V1h6v2h4v2h2v10h-2v2H3v-2H1z"/><path fill="#6551ae" d="M3 7h14v8H3z"/><path fill="#e9deff" d="M5 4h10v2H5z"/><path fill="#302752" d="M1 9h18v2H1z"/><path fill="#ffd487" d="M8 8h4v5H8z"/></svg>Pony Town Redux</a><span class="subtitle">Техническое задание</span><div class="tools"><a id="language" lang="en" hreflang="en" href="framework.en.html" aria-label="English edition">EN</a><button id="print" type="button" aria-label="Печать"><svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z"/></svg><span>Печать</span></button><button id="menu" type="button" aria-expanded="false" aria-controls="toc" aria-label="Разделы"><svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M2 4h16M2 10h16M2 16h16"/></svg></button></div></div></header>
+<div class="frame"><aside id="toc"><nav aria-label="Разделы"><p>Проект</p><a href="#top" aria-current="location">Обзор</a>
+<a href="#baseline">Исходное состояние</a>
+<a href="#architecture">Архитектура</a>
+<a href="#asset-packs">Наборы ресурсов</a>
+<p>Этапы разработки</p><a href="#fw01"><small>FW01</small>Гид и SDK</a>
+<a href="#fw02"><small>FW02</small>Режимы игры</a>
+<a href="#fw03"><small>FW03</small>Контент и сохранения</a>
+<a href="#fw04"><small>FW04</small>Игровые модули</a>
+<a href="#fw05"><small>FW05</small>Редактор Studio</a>
+<a href="#fw06"><small>FW06</small>Blueprint</a>
+<a href="#fw07"><small>FW07</small>Физика и бой</a>
+<a href="#fw08"><small>FW08</small>Распространение</a>
+<p>Приёмка</p><a href="#expedition">Экспедиция</a>
+<a href="#estimates">Реализуемость</a>
+<a href="#verification">Проверка и откат</a>
+</nav></aside>
+<main>
+<section id="top"><div class="hero"><div><h1>Фреймворк<br>Redux</h1><p>По умолчанию Pony Town Redux остаётся интерактивным чатом. Один дополнительный режим, Expedition, покажет, как собирать игру из модулей. Для частых задач предусмотрен небольшой SDK на TypeScript. Сам движок можно изменять напрямую.</p><div class="buttons"><a href="#architecture" class="primary">Архитектура</a><a href="#fw01">С чего начать</a></div></div>
+<svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+<g id="islet">
+<defs>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#665280"/><stop offset="1" stop-color="#362e56"/></linearGradient>
+ <linearGradient id="river" x2="0" y2="1"><stop stop-color="#71f4ed"/><stop offset=".6" stop-color="#469ce5"/><stop offset="1" stop-color="#457dd9" stop-opacity="0"/></linearGradient>
+ <g id="tree">
+  <path fill="#382841" d="M-2 -9h5V2h-5z"/><path stroke="#ae6760" d="M0 -7V1"/>
+  <path fill="#16354b" d="M-12 -6v-4h3v-4h3v-3h-3v-3h3v-4h2v-4h2v-6h4v5h2v4h2v4h3v4H6v3h3v3h3v5h-4v2h-15v-2z"/>
+  <path fill="#167368" d="M-11 -8v-2h3v-4h4v-5h-4v-1h3v-4h2v-4h2v-5h2v5h2v4h2v4h2v2h-3v5h3v3h3v2H5v2h-7v-3h-3v2z"/>
+  <path fill="#36ae80" d="M-10 -9h3v-4h3v-3h4v-2h-7v-2h3v-4h2v-4h2v-4h1v6h2v4h2v2H1v-2h-2v5h4v4h3v2H1v-2h-4v2h-2v2z"/>
+  <path fill="#8ed379" d="M-6 -19v-1h3v-5h2v-4h1v6h2v1h-4v3zm0 9v-3h2v-2h2v2h-1v2z"/>
+ </g>
+ <g id="star" fill="#fff2b2"><path d="M-2 0h2v-2h1v2h2v1H1v2H0V1h-2z"/></g>
+ <g id="grass"><path fill="#307961" d="M0 0h5v1H0z"/><path fill="#caec7d" d="M1 0v-2h1v2h1v-3h1v3z"/></g>
+</defs>
+<path fill="#c3b8ed" d="M20 23h1v1h-1z M8 52h1v1H8z M77 4h1v1h-1z M85 14h1v1h-1z M142 18h1v1h-1z M151 61h1v1h-1z M9 84h1v1H9z M110 99h1v1h-1z M49 15h1v1h-1z M149 76h1v1h-1z M34 99h1v1h-1z"/>
+<use href="#star" x="35" y="14"/><use href="#star" x="123" y="23"/><use href="#star" x="130" y="89"/><use href="#star" x="16" y="71"/>
+<path fill="#ffe4a4" d="M111 4h6v1h-4v2h-2v6h2v2h6v-2h2v3h-2v2h-9v-2h-2v-2h-1V8h1V6h3z"/>
+<path fill="#655d9e" opacity=".5" d="M11 36h7v-3h4v-2h7v2h4v2h7v3H11zm111 6h8v-4h4v-3h8v3h4v2h9v3h-33z"/>
+<path fill="url(#rock)" d="M20 62h122v13h-6v5h-9v5h-8v4h-9v4h-8v4h-8v5h-9v6h-9v-5h-8v-3H53v-6H43v-5h-7v-7h-8v-4h-4v-6h-4z"/>
+<path fill="#322947" d="M20 68h6v9h-2v-5h-4zm10 5h5v10h-5zm10 4h5v12h-5zm29 12h4v11h-4zm10 1h6v18h-4v-6h-2zm9-1h5v10h-3v-4h-2zm10-4h7v8h-3v4h-4zm15-6h5v10h-5zm10-4h5v8h-5zm9-3h5v7h-5z"/>
+<path fill="#916080" d="M26 72h3v6h-3zm9 4h5v5h-5zm10 5h4v8h-4zm29 8h3v7h-3zm13-2h3v6h-3zm19-6h4v8h-4zm14-3h2v4h-2z"/>
+<path fill="#217467" d="M16 58h126v10h-6v4h-8v4h-11v4h-13v5H89v4H69v-3H55v-4H43v-4H31v-4h-8v-4h-7z"/>
+<path fill="#88c653" d="M16 57h8v-4h10v-5h12v-4h12v-4h12v-4h22v4h13v4h12v4h12v5h8v4h7v6h-7v4h-9v4h-12v4h-12v4H91v4H70v-3H57v-3H44v-4H33v-4H23v-4h-7z"/>
+<path fill="#aed75c" d="M33 57h17v-8h43v4h33v8h-6v5h-12v8H95v5H77v-3H62v-4H49v-4H39v-3h-6z"/>
+<path fill="#267668" d="M23 57h7v-3h17v4h7v4H25zm25-9h7v-5h20v12H48zm44 3h16v-3h18v6h11v5h-9v3h-14v-4H92z"/>
+<path fill="#e8b564" d="M76 54h12v4h-6v5H70v5h23v-4h10v4h-5v6H81v-3H65v-4h-9v-6h12v-3h8z"/>
+<path fill="#ffe090" d="M77 55h8v3h-6v4H66v4h9v2h-13v-5h7v-3h8zm0 13h13v2H77zm12 2h6v2h-6z"/>
+<path fill="#3381ac" d="M42 65h12v3h7v3h9v3h7v7h-6v4H52V74h-5v-3h-5z"/>
+<path fill="#59d9e0" d="M44 66h9v3h7v3h9v3h6v5h-7v4H53v-8h4v-3h-6v-3h-7z"/>
+<path fill="url(#river)" d="M52 78h17v37H52z"/>
+<path fill="#d6fff0" d="M49 69h5v1h-5zm13 5h5v1h-5zm-9 4h7v2h-5v10h-2zm7 2h8v10h-2v-8h-5v6h-1z"/>
+<path fill="#7adbf4" d="M58 84h2v15h-2zm6 0h1v20h-1zm-8 9h1v13h-1zm14-7h1v8h-1z"/>
+<use href="#tree" x="49" y="50"/><use href="#tree" x="61" y="49"/><use href="#tree" x="106" y="49"/>
+<path fill="#422f49" d="M62 36h41v19H62z"/><path fill="#925246" d="M63 39h38v14H63z"/>
+<path fill="#543442" d="M63 43h38v2H63zm0 5h38v2H63z"/>
+<path fill="#ed9e5b" d="M64 40h16v14H64z"/><path fill="#412a42" d="M68 43h9v11h-9zM84 43h12v9H84z"/>
+<path fill="#ffdc72" d="M86 44h3v3h-3zm5 0h3v3h-3zm0 4h3v3h-3zm-5 0h3v3h-3zM70 44h5v4h-5z"/>
+<path fill="#482f46" d="M56 40v-5h4v-5h4v-5h4v-5h4v-3h23v4h4v4h3v5h3v5h4v5z"/>
+<path fill="#cb5354" d="M59 37v-1h3v-5h4v-5h4v-5h4v-2h19v4h4v5h3v4h3v4h3v1z"/>
+<path fill="#ff9970" d="M59 37v-2h4v-5h4v-5h4v-5h3v-1h19v2H75v5h-4v5h-4v5h-4v1z"/>
+<path fill="#993957" d="M76 24h20v2H76zm4 5h19v2H80zm4 5h18v2H84z"/>
+<path fill="#73394b" d="M66 38v-3h4v-5h4v-4h2v4h3v5h4v3z"/><path fill="#ffd274" d="M73 33h4v4h-4z"/>
+<path fill="#593645" d="M85 13h8v12h-8z"/><path fill="#c78272" d="M86 14h4v9h-4z"/><path fill="#c5b6e3" opacity=".75" d="M86 9h5v2h-5zm4-4h6v2h-6zm4-5h8v2h-8z"/>
+<path fill="#b97652" d="M65 54h16v3H65zm-3 4h16v2H62z"/><path stroke="#ffcd77" d="M65 54h16m-19 4h16"/>
+<use href="#tree" x="35" y="59"/><use href="#tree" x="119" y="55"/><use href="#tree" x="130" y="62" transform="translate(26 12) scale(.8)"/>
+<use href="#grass" x="38" y="65"/><use href="#grass" x="52" y="60"/><use href="#grass" x="80" y="77"/><use href="#grass" x="110" y="72"/><use href="#grass" x="87" y="62"/>
+<path fill="#55364b" d="M96 57h3v-2h11v2h3v10H96z"/><path fill="#ffb441" d="M98 58h13v3H98zm0 5h13v3H98z"/><path fill="#aa504b" d="M100 58h8v3h-8zm0 5h8v3h-8z"/><path fill="#fff0ab" d="M103 61h3v3h-3z"/>
+<use href="#star" x="108" y="51"/><path fill="#ffe0b9" d="M32 63h2v2h-2zm85 1h2v2h-2zm-42 9h2v2h-2zm29 0h2v2h-2z"/>
+</g>
+</svg></div>
+<p class="note">Проект требований по ветке <code>dev</code>, ревизия <code>665c22c</code> от 29 декабря 2026 года. <a href="../docs/README.md">Руководство разработчика</a> показывает, что можно менять уже сейчас. Переключатель режима, SDK, новые пути, Studio и Blueprint ниже пока существуют только в плане. Приоритеты и статус ведутся в общем плане.</p>
+<p class="goal"><strong>Проверка первой версии.</strong> Владелец обновляет сервер без изменения настроек и видит привычную игру. Новичок меняет награду в одном месте. Автор режима добавляет ресурс через документированный SDK. Разработчик находит правило движения в исходниках, меняет его в своём форке и видит, какими тестами проверить влияние на других игроков.</p>
+</section>
+<section id="baseline">
+<h2>Исходное состояние</h2>
+<p>Браузерный, серверный и общий код уже разделены в рамках <a href="client-server.md#implementation-checkpoints">ARCH01–ARCH03</a>. Клиент и сервер по-прежнему выпускаются вместе. Сохраняем эту модель для прототипа. Независимое развёртывание рассматривается отдельно в <a href="client-server.md#arch04-build-and-deploy-independently">ARCH04</a>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Область</th>
+<th>Как работает сейчас</th>
+<th>Ограничение для расширений</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Область">Мир</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/server/start.ts"><code>start</code></a> создаёт основную карту и пещеру. Пример <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> подключается при <code>DEVELOPMENT</code>.</td>
+<td data-label="Ограничение для расширений"><a href="../src/ts/server/world.ts"><code>World.getMainMap</code></a> берёт первую карту. Для частных домов и островов действуют отдельные правила.</td>
+</tr>
+<tr>
+<td data-label="Область">Игровые правила</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/server/maps/mainMap.ts"><code>createMainMap</code></a> назначает обработчики. <a href="../src/ts/server/playerUtils.ts"><code>interactWith</code> и <code>useHeldItem</code></a> знают о конкретных предметах.</td>
+<td data-label="Ограничение для расширений">Предмет в руках и счётчики подарков пока не образуют универсальный API инвентаря, экономики и крафта.</td>
+</tr>
+<tr>
+<td data-label="Область">Сущности</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/common/entities.ts"><code>register</code></a> назначает типы по порядку. <a href="../src/ts/client/entities.ts"><code>attachEntityView</code></a> применяет соответствующую таблицу представлений.</td>
+<td data-label="Ограничение для расширений">При добавлении регистрации только на одной стороне одно число может означать разные объекты.</td>
+</tr>
+<tr>
+<td data-label="Область">Симуляция</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/server/world.ts"><code>World.update</code></a> перемещает сущности, обновляет подписки и вызывает контроллеры. <a href="../src/ts/common/constants.ts"><code>SERVER_FPS</code></a> равен 10.</td>
+<td data-label="Ограничение для расширений"><a href="../src/ts/server/move.ts"><code>createMove</code></a> проверяет координаты клиента. <a href="../src/ts/common/collision.ts"><code>updatePosition</code></a> рассчитывает столкновения с учётом размеров пони.</td>
+</tr>
+<tr>
+<td data-label="Область">Сохранения</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/server/serverMap.ts"><code>saveMap</code> и <code>parseSavedMap</code></a> используют имена типов размещённых объектов. <a href="../src/ts/server/mapSlots.ts"><code>manageMapSlot</code></a> проверяет права и ревизии.</td>
+<td data-label="Ограничение для расширений">Неизвестный тип может помешать загрузить карту. <a href="../src/ts/server/db.ts">Слоты аккаунта</a> хранятся в MongoDB. Миграция <a href="postgresql-migration.md">DB01</a> остаётся отдельной задачей.</td>
+</tr>
+<tr>
+<td data-label="Область">Инструменты</td>
+<td data-label="Как работает сейчас">В <a href="../src/ts/components/tools/tools.module.ts">маршрутах Tools</a> есть сущности, коллизии, карты, палитры, анимация и атласы. Действуют <a href="../README.md#additional-tools">ограничения доступа</a>.</td>
+<td data-label="Ограничение для расширений">В игре <a href="../src/ts/server/serverActions.ts"><code>editorAction</code></a> требует прав модератора и серверного флага редактора. Часть операций рисования зависит от <code>BETA</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Как сейчас проходит действие</h3>
+<figure class=""><figcaption>Путь действия в текущей сборке</figcaption><ol class="flow"><li>Ввод</li><li>ID цели</li><li>Проверка сервера</li><li>Обработчик</li><li>Обновление региона</li><li>Клиент</li></ol></figure>
+<p>Щелчок в <a href="../src/ts/client/game.ts"><code>game.ts</code></a>, вызов <a href="../src/ts/client/playerActions.ts"><code>interact</code></a> или <a href="../src/ts/client/worldMap.ts">клиентский триггер</a> передаёт ID цели. <a href="../src/ts/server/serverActions.ts"><code>ServerActions.interact</code></a> ищет объект в мире. <code>interactWith</code> выбирает обработчик, триггер или встроенное действие. Изменения для других игроков передаются через обновления регионов и <a href="../src/ts/common/encoders/updateEncoder.ts"><code>writeOneUpdate</code></a>. Каждый клиент отрисовывает результат.</p>
+<p><strong>Замеры при исследовании.</strong> Проверка охватила 447 модулей. Найдено 77 циклических путей в исходниках и 43 при исполнении. Нарушений границ нет. В каталоге было 713 записей со служебным слотом, 190 строительных позиций и 672 клиентских представления. Некоторые триггеры невидимы. Числа фиксируют состояние ветки и не задают пороги приёмки. Проверка типов и 122 выбранных теста прошли. В рамках исследования игру и интеграцию внешнего редактора не запускали.</p>
+<h3>Что влияет на архитектуру</h3>
+<ul>
+<li><a href="../src/ts/components/shared/play-box/play-box.pug">PlayBox</a> уже выбирает сервер. <a href="../src/ts/server/config.ts">Конфигурация</a> определяет запись сервера, а <a href="../src/ts/server/serverActionsManager.ts"><code>createServerActionsFactory</code></a> создаёт его мир. Достаточно одного необязательного параметра режима у игрового сервера. Используем существующий выбор в Play.</li>
+<li><a href="../src/ts/server/characterUtils.ts"><code>getCharacterState</code></a> читает позицию по ID сервера. <a href="../src/ts/server/playerUtils.ts"><code>createCharacterState</code></a> сохраняет ID карты и имя типа предмета в руках. Слоты домов и островов принадлежат аккаунту. Отдельный ID сервера разделяет позиции, но не все данные.</li>
+<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> вызывает <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a> с индексами тайлов исходного города. <a href="../src/ts/server/maps/caveMap.ts">Пещера</a> и <a href="../src/ts/server/maps/islandMap.ts">остров</a> возвращают игрока к именованным точкам города. Простая замена первой карты оставила бы эти зависимости.</li>
+</ul>
+</section>
+<section id="architecture">
+<h2>Архитектура</h2>
+<p><strong>Решение.</strong> Сохраняем текущий TypeScript-проект и совместную сборку. По умолчанию запускается привычная игра. Единственный дополнительный режим собирается из модулей в исходниках. Режим определяет карты и правила игрового сервера. Карта — локация, экземпляр — запущенная копия карты. «Плейсом» можно называть место, куда входит игрок. Вводить для этого ещё один тип в движке не требуется.</p>
+<figure class=""><figcaption>Один проект, две конфигурации сервера</figcaption><div class="stack"><a href="#fw02"><b>Play</b><span>Выбор сервера</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#baseline"><b>Pony Town</b><span>По умолчанию · Общение и строительство</span></a><a href="#expedition"><b>Expedition</b><span>По выбору · Три модуля через SDK</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw01"><b>Общие исходники</b><span>Можно изучать и изменять сам движок</span></a></div></figure>
+<h3>Режимы, модули и аддоны</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Вариант</th>
+<th>Что даёт</th>
+<th>Решение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Вариант">Один файл режима</td>
+<td data-label="Что даёт">Легко скопировать, но правила инвентаря придётся дублировать в примерах и тестах.</td>
+<td data-label="Решение">Оставить в точке входа выбор карты, правил и параметров.</td>
+</tr>
+<tr>
+<td data-label="Вариант">Режим с обычными модулями TypeScript</td>
+<td data-label="Что даёт">Явные импорты, проверка типов и переход к определению. Можно изменить одно правило или собрать несколько вместе.</td>
+<td data-label="Решение">Выбрать для Expedition. Модуль остаётся функцией или файлом внутри режима, пока не появится второй реальный потребитель.</td>
+</tr>
+<tr>
+<td data-label="Вариант">Независимый аддон</td>
+<td data-label="Что даёт">Владелец может установить и обновить чужую функцию без правок режима. Для этого нужны поиск пакетов, совместимость, права и откат.</td>
+<td data-label="Решение">Загрузчик отложить. Проверить спрос и более простые варианты на этапе <a href="#fw08">FW08</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Серверу только с Pony Town не нужны новые настройки, отдельный выбор режима, запуск SDK, интерпретатор графов или новый интерфейс. Общение, группы, редактор персонажа, строительство, острова, действующие события и модерация остаются частью базовой игры. Рабочий код остаётся на месте. Общую функцию выделяем при появлении второго конкретного применения.</p>
+<h3>Предлагаемая структура исходников</h3>
+<p>Сохраняем существующие каталоги клиента, общего кода, сервера и инструментов. Для примера добавляем одну папку. Новый автор начинает с предлагаемого файла <code>server/modes/expedition/index.ts</code>. Отдельный файл появляется вместе с конкретной обязанностью.</p>
+<pre><code class="language-text">src/ts/
+├── common/                 # сущности, контракты, движение
+├── client/                 # ввод, графика, локальное состояние
+├── components/tools/       # существующие редакторы
+└── server/
+    ├── start.ts
+    ├── maps/               # текущие карты Pony Town
+    ├── world.ts
+    └── modes/expedition/   # предлагаемый пример
+        ├── index.ts        # настройки и подключение модулей
+        ├── map.ts          # рельеф, старт и размещение объектов
+        ├── gathering.ts
+        ├── inventory.ts
+        └── chest.ts
+</code></pre>
+<h3>Порядок работ</h3>
+<figure class=""><figcaption>Первый рабочий пример и дальнейшие задачи</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Гид и SDK</a><a href="#fw02"><small>FW02</small>Режим</a><a href="#fw04"><small>FW04</small>Модули</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>Новые типы объектов</a><a href="#fw05"><small>FW05</small>Studio</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw07"><small>FW07</small>Испытания физики</a><a href="#fw08"><small>FW08</small>Аддоны при спросе</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Отдельная работа над наборами ресурсов</a></div></div></figure>
+<p>Сначала FW01 → FW02 → FW04 с существующей графикой. Номера задач сохранены для совместимости ссылок. Параллельно <a href="#asset-packs">FW03A и FW03B</a> отделяют выбор ресурсов от режима. FW03 нужен для новых игровых типов. Studio, Blueprint и физика развиваются отдельно. Распространение аддонов зависит от спроса владельцев серверов.</p>
+</section>
+<section id="asset-packs">
+<h2>Наборы ресурсов</h2>
+<p><strong>Правила игры и ресурсы выбираются независимо.</strong> И обычный Pony Town, и Expedition должны работать с нынешним оформлением или совместимой заменой. Сначала выбираем один набор для совместной сборки сайта, клиента и сервера. Все игровые серверы с общим клиентом используют один набор. Для двух разных наборов одновременно на первом этапе нужны отдельные развёртывания. Личные варианты оформления и переключение на лету можно рассмотреть позже.</p>
+<figure class=""><figcaption>Как сборка выбирает ресурсы</figcaption><div class="stack"><a href="#asset-packs"><b>Настройки сборки</b><span>assetPack</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03a-pack-selection"><b>По умолчанию</b><span>Прежние ресурсы</span></a><a href="#fw03a-pack-selection"><b>Частичная замена</b><span>Явная основа</span></a><a href="#fw03b-independent-release"><b>Самостоятельный</b><span>Без подстановок</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw03a-pack-selection"><b>Итоговый список</b><span>Источники · Ключи · Правила игры · Лицензии</span></a><span class="arrow" aria-hidden="true">↓</span><a href="#fw03b-independent-release"><b>Проверка выпуска</b><span>Сайт · Docker-образ · ZIP с исходниками</span></a></div></figure>
+<h3 id="fw03a-pack-selection">FW03A Выбор набора</h3>
+<p>Сейчас <a href="../config-template.json"><code>assetsPath</code></a> задаёт исходники для <a href="../src/ts/tools/create-sprites.ts"><code>create-sprites.ts</code></a>. <a href="../gulpfile.js">Gulp</a> помещает атласы в <code>assets/images</code> и копирует <code>assets/**/*</code> вместе с музыкой и звуками. Смена папки графики не изолирует выпуск от прежних ресурсов.</p>
+<p><strong>Проект фрагмента конфигурации.</strong> Владелец выбирает локальный файл данных перед сборкой. Изменение настроек уже запущенного контейнера само по себе не заменит файлы, включённые в клиент.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;assetPack&quot;: &quot;packs/orchard/pack.json&quot;
+}
+</code></pre>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Выбор</th>
+<th>Правило подстановки</th>
+<th>Результат</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Выбор">Существующая конфигурация</td>
+<td data-label="Правило подстановки">При отсутствии <code>assetPack</code> сохранить <code>assetsPath</code> и нынешние статические ресурсы.</td>
+<td data-label="Результат">После обновления оформление, звук и поведение прежние.</td>
+</tr>
+<tr>
+<td data-label="Выбор">Частичная замена</td>
+<td data-label="Правило подстановки">Набор явно указывает одну основу. Заменить только перечисленные ключи и отразить унаследованные источники в отчёте.</td>
+<td data-label="Результат">Новичок может заменить дерево и один звук. Если набор наследует ресурсы Pony Town, зависимость от них сохраняется.</td>
+</tr>
+<tr>
+<td data-label="Выбор">Самостоятельный набор</td>
+<td data-label="Правило подстановки">Без основы. Использовать только объявленные файлы. Отсутствие обязательного ресурса останавливает сборку. Необязательную музыку можно явно отключить.</td>
+<td data-label="Результат">Для пропавшей иконки указать ключ и источник ошибки. Отключённое аудио не запрашивается.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Формат набора.</strong> Указанное описание имеет приоритет над старыми путями. Если оно ошибочно, запретить скрытый возврат к старым ресурсам. Указать версию формата, ID и версию набора, необязательную основу, логические ключи, локальные файлы и авторство. Отклонять повторяющиеся ключи, выход за пределы каталога, неизвестные версии и отсутствующие ссылки. До сборки составить единый список для Studio, генераторов, копирования и упаковки. В наборе только данные, загрузчик аддонов не требуется.</p>
+<p><strong>Отделить внешний вид от правил.</strong> Заменять дерево по прежнему ключу. Сохранять ID, размещение, зоны попадания, масштаб клеток, слоты анимаций и порядок вариантов персонажа. Приводить исходные кадры, точки привязки и палитры к <a href="../src/ts/client/sheets.ts">структуре атласов</a>. <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> получает границы, <a href="../src/ts/client/terrainData.ts">данные рельефа</a> и <a href="../src/ts/common/compressPony.ts">число цветов частей персонажа</a> из графики. Сверять значимые для игры параметры с тем же набором правил. Изменения движения или чтения сохранений требуют отдельной версии.</p>
+<p class="accept"><strong>Приёмка.</strong> Описать первую замену на собственном тестовом примере. В одной рабочей папке собрать стандартный вариант, сменить только набор, пересобрать и вернуться обратно. Проверить, что <a href="../tools/dev-server.cjs">локальный менеджер</a> не использует устаревшие результаты. Проверить два клиента, старых персонажей и карты. При ошибке выбора прервать сборку до замены рабочей версии.</p>
+<h3 id="fw03b-independent-release">FW03B Независимый выпуск</h3>
+<ol>
+<li><strong>Проверить весь состав выпуска.</strong> Учесть персонажей, местность, объекты, интерфейс, шрифты, эффекты, <a href="../src/ts/components/services/audio.ts">музыку и звуки интерфейса</a>, <a href="../src/ts/components/services/hoofAudio.ts">шаги</a>, <a href="../src/ts/server/routes/index.ts">заставки</a>, логотипы, иконки сайта, превью и офлайн-страницы. Проверить встроенные ресурсы, карты и сгенерированные файлы на заимствования. Не включать в выпуск референсы и тестовые образцы.</li>
+<li><strong>Зафиксировать происхождение.</strong> Для файла или описанной группы указать автора, источник, лицензию или разрешение, изменения и сведения для атрибуции. Связать результаты сборки с исходниками, включая атласы и рельеф. Даже самостоятельный набор может содержать материалы с ограничением NC. Для выпуска без ресурсов Pony Town и материалов NC блокировать неизвестные, исключённые и унаследованные источники. Вручную сверить права и обязательные уведомления по <a href="../README.md#licensing">условиям проекта</a> и <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Отчёт сборки сам по себе не даёт прав.</li>
+<li><strong>Доказать независимость.</strong> Собрать проект в чистой среде без медиафайлов Pony Town, их производных и кэшей. Упаковать только одобренные файлы. По отдельности проверить сайт, <a href="../Dockerfile">Docker-образ</a> и <a href="../.github/release-archive.py">ZIP с исходниками</a>. Сейчас в ZIP входят целые каталоги ресурсов. Повторить сборку из независимого архива, затем проверить обновление существующей установки с заполненным <a href="../workbox-config.js">кэшем приложения и музыки</a>.</li>
+</ol>
+<p class="accept"><strong>Приёмка.</strong> Приложить перечни файлов, источники и результаты сравнения. Проверить вход, редактор персонажа, движение, строительство, звук и офлайн-перезагрузку. Исключённые файлы не передаются и не запрашиваются. До появления всех необходимых замен этап остаётся открытым. Частичной замены или выключенной музыки недостаточно.</p>
+</section>
+<section id="fw01">
+<h2><span>FW01</span>Движок и SDK</h2>
+<p><strong>Результат.</strong> Частые задачи решаются просто, а место для изменения движка легко найти. SDK начинается с документированных типизированных функций в этом репозитории. Используем существующую функцию напрямую, когда подходит её контракт. Добавляем небольшой адаптер там, где иначе пришлось бы зависеть от внутреннего состояния. Отдельный пакет, загрузчик, общая шина событий и новая иерархия каталогов для этого не требуются.</p>
+<h3>Три способа изменить игру</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Читатель</th>
+<th>Первая задача</th>
+<th>Что должно быть понятно</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Читатель">Новичок</td>
+<td data-label="Первая задача">Уже сейчас пройти <a href="../docs/README.md#first-change">пример с табличкой</a>. В Expedition изменить <code>woodPerHarvest</code> с 2 на 3, перезапустить и собрать древесину.</td>
+<td data-label="Что должно быть понятно">Где менять, как запускать, что увидеть и как отменить правку. Не требуется знание пакетов и сети.</td>
+</tr>
+<tr>
+<td data-label="Читатель">Автор режима</td>
+<td data-label="Первая задача">Добавить ресурс, обработать взаимодействие, выдать предмет, уведомить игрока и запланировать восстановление.</td>
+<td data-label="Что должно быть понятно">Описанные вызовы SDK, типы, примеры, область действия и ошибки. Эти задачи решаются без правки движка.</td>
+</tr>
+<tr>
+<td data-label="Читатель">Разработчик движка</td>
+<td data-label="Первая задача">По <a href="../docs/README.md#find-the-right-edit">карте исходников</a> изменить движение, отрисовку, сеть или сохранения в форке.</td>
+<td data-label="Что должно быть понятно">Где живёт логика, кто её вызывает, что нельзя нарушать, какие тесты и миграции нужны. Внутренние функции могут меняться при обновлении.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Документация входит в задачу</h3>
+<p>Начать с Markdown в <code>docs/</code> с перекрёстными ссылками, поиском по репозиторию и подсказками TypeScript в редакторе. Ориентиры для документации — <a href="https://wiki.facepunch.com/gmod/">обучающий раздел Facepunch</a>, <a href="https://wiki.facepunch.com/gmod/States">описание сред исполнения</a> и <a href="https://wiki.facepunch.com/gmod/hook.Add">карточка функции</a>. Термины и правила исполнения берём из Redux. Отдельный сервис вики можно отложить.</p>
+<ol>
+<li>Для каждого рецепта добавить ссылку из указателя задач, файл, символ, условия запуска, минимальную правку, команду, результат, частые ошибки и откат. Разделить первые шаги, справочник и разбор устройства движка.</li>
+<li>Для публичной операции указать краткое описание TSDoc, сторону исполнения, сигнатуру, параметры с единицами и значениями по умолчанию, результат, права, ошибки, срок жизни, версию и проверенный пример. Связать реализацию, тесты, события и соответствующий узел Blueprint при наличии. Будущие функции явно маркировать до реализации.</li>
+<li>Для правок движка описывать цепочку вызовов и владельца изменяемого состояния. Предпочитать именованные функции и явные импорты. В комментариях объяснять причины ограничений, например порядок ID, единицы координат или повторную проверку цели после задержки. Примеры и тесты обновлять вместе с кодом.</li>
+</ol>
+<h3>Охват SDK</h3>
+<p>Начать с размещения объекта, взаимодействия, личного уведомления и задержки, привязанной к карте. Правила инвентаря живут в Expedition. Передавать типизированные параметры и результаты без доступа к аккаунтам, сокетам и базе. Проверять охват по типичным задачам. Отмечать, где нужна внутренняя функция и почему. Добавлять в SDK повторяемые операции с понятным контрактом. Для особых задач сохранять полноценный путь через исходники.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Возможности по мере роста спроса</th>
+<th>Ответственность и ограничения</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Возможности по мере роста спроса"><code>events</code>, <code>commands</code>, <code>timers</code></td>
+<td data-label="Ответственность и ограничения">Регистрировать имена и типы данных. Возвращать функцию отписки, привязывать её к владельцу и проверять права при исполнении.</td>
+</tr>
+<tr>
+<td data-label="Возможности по мере роста спроса"><code>players</code>, <code>entities</code>, <code>maps</code>, <code>world</code></td>
+<td data-label="Ответственность и ограничения">Сервер проверяет актуальность ссылок. Поиск ограничен видимыми регионами и доступными экземплярами карт. Устаревшие ссылки отклоняются.</td>
+</tr>
+<tr>
+<td data-label="Возможности по мере роста спроса"><code>physics</code>, <code>input</code></td>
+<td data-label="Ответственность и ограничения">Регистрировать запросы к физике и именованные действия. Клиент переводит ввод клавиатуры, мыши, касания и геймпада в запросы.</td>
+</tr>
+<tr>
+<td data-label="Возможности по мере роста спроса"><code>ui</code>, <code>audio</code>, <code>assets</code></td>
+<td data-label="Ответственность и ограничения">Показывать разрешённые интерфейсы, эффекты и ресурсы. Клиентские эффекты не выдают награды.</td>
+</tr>
+<tr>
+<td data-label="Возможности по мере роста спроса"><code>network</code>, <code>storage</code></td>
+<td data-label="Ответственность и ограничения">Проверять схемы сообщений, частоту и размер. Запись ограничена областью модуля. Сокеты, учётные данные и записи базы остаются закрытыми.</td>
+</tr>
+</tbody>
+</table></div>
+<p class="accept"><strong>Приёмка.</strong> Новичок проходит пример с табличкой без личных подсказок. Проследить выполнение до <a href="../src/ts/server/controllerUtils.ts"><code>createSignWithText</code></a> и <a href="../src/ts/server/chat.ts"><code>sayTo</code></a>. Проверить первый пример SDK на движке и в изолированном тесте. Разработчик из того же указателя находит обработку движения и её проверки. При смене публичной сигнатуры приложить инструкцию перехода.</p>
+</section>
+<section id="fw02">
+<h2><span>FW02</span>Режимы и жизненный цикл</h2>
+<p><strong>Результат.</strong> Добавить одно необязательное поле в <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Без поля или с <code>town</code> остаётся нынешний запуск. Только <code>expedition</code> включает пример. Неизвестное значение отклоняется до входа игроков. Ниже проект фрагмента второй записи <a href="../config-template.json"><code>servers[]</code></a>. Для запуска также понадобятся обычные адрес, порт, путь и остальные параметры окружения.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;id&quot;: &quot;demo&quot;,
+  &quot;name&quot;: &quot;Expedition&quot;,
+  &quot;mode&quot;: &quot;expedition&quot;
+}
+</code></pre>
+<ol>
+<li>Сохранить действующую запись сервера и её ID. Запустить пример отдельно в рамках <a href="../README.md#starting-as-multiple-processes">текущей модели процессов</a>. Владелец выбирает режим. Игроки выбирают сервер через Play. На обычной установке без демо дополнительного пункта нет.</li>
+<li>В <a href="../src/ts/server/start.ts"><code>start</code></a> выбрать подготовку карт через явный импорт. Сохранить общими загрузку ландшафта, инициализацию, замеры и цикл обновления. Оставить порядок карт города, флаги и тестовые карты без изменений. Карту и контроллеры Expedition создавать только в демо. Не регистрировать обработчики и таймеры при импорте.</li>
+<li>Для Expedition выделить свою публичную карту, точку появления и мини-карту. Сезонные изменения тайлов города и его переходы ограничить городом. В <a href="../src/ts/server/world.ts"><code>joinClientToWorld</code></a> проверять доступность сохранённой карты до её поиска. Для недоступной карты выбрать безопасную точку демо. Не читать и не перезаписывать слоты домов и островов через действия демо.</li>
+<li>Использовать <a href="../src/ts/server/serverInterfaces.ts">жизненный цикл контроллеров</a>. Привязать таймеры и обработчики к карте, освобождать их при выгрузке, отклонять устаревшие ссылки после перехода. До каждого изменения и после ожидания проверять экземпляр карты, цель, игрока, разрешения, дистанцию и лимиты.</li>
+</ol>
+<p class="accept"><strong>Приёмка.</strong> Запустить обычную сборку со старой конфигурацией. Проверить чат, группы, доступ к редактору, сохранения островов, возврат из пещеры, смену сезона и возврат в игру. Добавить демо с отдельным ID. Одним персонажем посетить оба сервера, перезапустить и войти снова. Проверить независимость позиций и сохранность данных города. Отклонить опечатку в режиме. Удалить запись демо и проверить работу прежнего сервера.</p>
+</section>
+<section id="fw03">
+<h2><span>FW03</span>Контент и совместимость</h2>
+<p><strong>Результат.</strong> Добавить новый вид дерева со своей механикой через текущий общий каталог и клиентские представления. Простая смена вида относится к <a href="#asset-packs">наборам ресурсов</a>. В первом прототипе Expedition использовать стандартные типы. Изменение количества добываемых предметов не требует нового ID, сетевого поля, сборки графики или обработки зависимостей.</p>
+<h3>Три идентификатора объекта</h3>
+<figure class=""><figcaption>Согласование до входа в мир</figcaption><ol class="flow"><li>Определения</li><li>Общая сборка</li><li>Таблица типов</li></ol><span class="arrow" aria-hidden="true">↓</span><div class="pair"><b>Серверные правила</b><b>Графика клиента</b></div><span class="arrow" aria-hidden="true">↓</span><div class="pair"><div class="branch yes"><strong>Совпадают</strong>Войти в мир</div><div class="branch no"><strong>Расхождение</strong>Отменить вход и указать сборку</div></div></figure>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Идентификатор</th>
+<th>Пример</th>
+<th>Срок действия</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Идентификатор">Ключ контента</td>
+<td data-label="Пример"><code>expedition:apple_tree</code></td>
+<td data-label="Срок действия">Постоянный между сборками и сохранениями. Сохранить старые имена базовых объектов без префикса. При переименовании указать прежние ключи.</td>
+</tr>
+<tr>
+<td data-label="Идентификатор">Сетевой тип</td>
+<td data-label="Пример"><code>713</code> (пример)</td>
+<td data-label="Срок действия">Короткое значение для согласованного каталога. Сохранить базовую часть, предсказуемо добавлять новые типы, отклонять переполнение.</td>
+</tr>
+<tr>
+<td data-label="Идентификатор">Экземпляр</td>
+<td data-label="Пример"><code>entityId</code></td>
+<td data-label="Срок действия">Серверная ссылка на одно дерево в текущем мире. Перед каждым изменением заново проверять цель.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Сборка.</strong> Собирать игровые определения из <a href="../src/ts/common/mixins.ts">примесей</a> и <a href="../src/ts/common/colliders.ts">коллайдеров</a>. Связывать <a href="../src/ts/client/entityViews.ts">клиентскую графику</a> по тому же ключу. Обрабатывать исходную графику через <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> и <a href="../gulpfile.js">сборку спрайтов</a>. Вместе проверять атласы, точки привязки, границы, палитры, <code>gameplay.ts</code> и <code>terrain.bin</code>. Сервер должен запускаться без графики.</p>
+<p><strong>Сеть.</strong> Если тип 714 означает тележку на сервере и дерево на клиенте, стороны по-разному прочитают один пакет. При входе и переподключении сверять версии клиента и сервера. Проверять каталог и ссылки на ресурсы во время общей сборки. При несовместимости объяснять способ восстановления. Сохранить порядок <a href="../src/ts/common/serverContracts.ts">запросов</a> и <a href="../src/ts/common/clientContracts.ts">ответов</a>, значения перечислений и битовые поля. Новые методы добавлять в конец. При необходимости нового поля обновлять вместе <a href="../src/ts/common/encoders/updateEncoder.ts"><code>writeOneUpdate</code></a> и <a href="../src/ts/common/encoders/updateDecoder.ts"><code>readOneUpdate</code></a>.</p>
+<p><strong>Хранение.</strong> Сохранить существующие имена в картах и данных персонажа. Новым объектам назначать постоянные ключи. Перед сменой формата проверять вложенные ссылки. Проверять и преобразовывать копию. При неизвестном типе сохранить исходный слот и текущую карту, указать недостающий ключ и разрешить повтор после восстановления совместимой сборки.</p>
+<p class="accept"><strong>Приёмка.</strong> Проверить цикл загрузки и сохранения старой карты и нового объекта на тестовых данных. Сравнить базовые ID и представления двух клиентов. Проверить отсутствие контента, повтор ключа и несовпадение сборок. Сохранить исходные данные при отказе. Согласовывать каталог в общей сборке и через существующую проверку версии, пока независимая поставка не потребует нового протокола.</p>
+</section>
+<section id="fw04">
+<h2><span>FW04</span>Игровые модули</h2>
+<p><strong>Результат.</strong> Собрать <a href="#expedition">Expedition</a> из трёх обычных модулей TypeScript. Переиспользовать готовые функции карт, подбора и взаимодействия. Для первой проверки хранить состояние в памяти и описать, когда оно сбрасывается. Ниже пример прямой сборки режима в <code>index.ts</code>. Функции пока предложены как образец.</p>
+<pre tabindex="0"><code class="language-typescript"><span class="kw">import</span> { createInventory } <span class="kw">from</span> <span class="str">'./inventory'</span>;
+<span class="kw">import</span> { placeGatheringSpots } <span class="kw">from</span> <span class="str">'./gathering'</span>;
+<span class="kw">import</span> { placeChest } <span class="kw">from</span> <span class="str">'./chest'</span>;
+
+const woodPerHarvest = 2;
+
+<span class="kw">export</span> function setupExpedition(map: ModeMap) {
+	const inventory = createInventory();
+	placeGatheringSpots(map, inventory, { woodPerHarvest });
+	placeChest(map, inventory);
+}
+</code></pre>
+<p><strong>Как связаны части.</strong> Движок предоставляет контекст карты через SDK (в примере <code>ModeMap</code>). Модуль добычи отвечает за доступность и восстановление каждого ресурса. Инвентарь ведёт количество, вместимость и проверяет передачу. Сундук хранит общее состояние и вызывает операцию передачи инвентаря. Игрок получает личное сообщение. Наблюдателям видны только изменения в мире. Модули не обращаются к аккаунту напрямую.</p>
+<p><strong>Упражнение.</strong> Изменить одну константу и проверить количество. Убрать вызов <code>placeChest</code> и неиспользуемый импорт. Добыча и инвентарь продолжают работать, сундук не появляется. Вернуть вызов. Так автор видит пользу модулей ещё до появления системы плагинов.</p>
+<h3>Дальнейшие расширения того же примера</h3>
+<p>Ниже перечислены варианты для последующих итераций. Для первого игрового цикла достаточно трёх модулей. Остальные функции показываем в том же примере или оставляем авторам сторонних проектов.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Модуль</th>
+<th>Ответственность</th>
+<th>Обязательная проверка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Модуль">Инвентарь и экипировка</td>
+<td data-label="Ответственность">Стопки, вместимость, передача, предмет в руках, слоты инструментов и сохранение владельца.</td>
+<td data-label="Обязательная проверка">Переполнение и повторная передача не теряют и не дублируют предмет.</td>
+</tr>
+<tr>
+<td data-label="Модуль">Ресурсы и крафт</td>
+<td data-label="Ответственность">Инструменты, задержки, рецепты и восстановление в экземпляре карты.</td>
+<td data-label="Обязательная проверка">Списать материалы и выдать результат одной операцией. Восстановить ресурс один раз.</td>
+</tr>
+<tr>
+<td data-label="Модуль">Экономика и торговля</td>
+<td data-label="Ответственность">Баланс, цены, остатки, предложения и история операций.</td>
+<td data-label="Обязательная проверка">При подтверждении сверить цену, расстояние и баланс. Безопасно отменить операцию при выходе.</td>
+</tr>
+<tr>
+<td data-label="Модуль">NPC, квесты и профессии</td>
+<td data-label="Ответственность">Ветви диалога, этапы задания, развитие навыков и награды.</td>
+<td data-label="Обязательная проверка">После входа прогресс восстановлен. Повтор завершённого этапа не выдаёт награду снова.</td>
+</tr>
+<tr>
+<td data-label="Модуль">Характеристики, здоровье и бой</td>
+<td data-label="Ответственность">Серверные параметры, эффекты экипировки и правила урона режима.</td>
+<td data-label="Обязательная проверка">При отключённом бое игроки Pony Town не получают урон. Движение и оружие проверить в FW07.</td>
+</tr>
+</tbody>
+</table></div>
+<p class="accept"><strong>Приёмка.</strong> Два игрока собирают, кладут и забирают известное количество предметов. Оба пробуют забрать последний. Он достаётся одному, общее количество сходится. Игрок с другой карты не может использовать сундук. После отключения и выгрузки карты проверить очистку. В основной игре не появляются инвентарь, боевые кнопки и новые сохраняемые поля.</p>
+</section>
+<section id="fw05">
+<h2><span>FW05</span>Редактор Redux Studio</h2>
+<p><strong>Результат.</strong> Создать шаблон объекта, разместить его дважды и проверить результат без редактирования внутреннего TypeScript. Для предпросмотра и экспорта использовать выбранный <a href="#asset-packs">набор ресурсов</a> и его сведения о лицензиях. За основу взять <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, инструменты <a href="../src/ts/components/tools/tools-collisions/">коллизий</a>, <a href="../src/ts/components/tools/tools-map/">карт</a>, <a href="../src/ts/components/tools/tools-animation/">анимации</a>, <a href="../src/ts/components/tools/tools-palette/">палитр</a> и <a href="../src/ts/components/tools/tools-sheet/">атласов</a>.</p>
+<figure class=""><figcaption>Схема рабочего пространства Studio</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Рынок</span><b>▷ Тест</b></div><div class="panes"><div><b>Иерархия</b><p>Expedition</p>↳ Карта<br>↳ Дерево<strong>↳ Торговец</strong>↳ Сундук</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Инспектор</b><p>Позиция</p>Спрайт<br>Коллайдер<br>Действие<br>Диалог</div></div><div class="bar">Ресурсы　 Консоль　 Blueprint　 Анимация　 Профайлер</div></div></figure>
+<ol>
+<li><strong>Импорт.</strong> Выбрать изображение или элемент атласа. Задать точку привязки, порядок отрисовки, палитру, положение в руках, сезонные варианты, свет и кадры анимации. Проверить размеры, происхождение и комплект файлов.</li>
+<li><strong>Геометрия.</strong> Нарисовать или подправить коллизии, препятствия для полёта, платформы, области взаимодействия и триггеры. Предусмотреть автоматическую подсказку с ручной правкой. Проверить ходьбу, полёт и предмет в руках в игровом масштабе.</li>
+<li><strong>Поведение.</strong> Прикрепить компоненты, диалоги и графы. Сохранить торговца со спрайтом, зоной взаимодействия, беседой и ассортиментом в шаблон с версией. Разделить локальные изменения экземпляра и шаблон. Поддержать отмену, повтор, восстановление черновика и явную публикацию.</li>
+<li><strong>Проверка.</strong> Запустить и остановить изолированный предпросмотр. Показать неверные ссылки в инспекторе, ошибки исполнения в консоли. Перед публикацией сравнить освещение, перекрытия и коллизии с игрой. Следовать требованиям <a href="../SPEC_UI.md">интерфейса</a> и <a href="../SPEC_GAME_DESIGN.md">игрового дизайна</a>.</li>
+</ol>
+<p><strong>Два уровня доступа.</strong> Авторы Studio управляют локальным проектом, ресурсами, кодом и отладкой. Игрокам доступны только разрешённые шаблоны, карты и операции графов. При правке, публикации и выполнении сервер проверяет права владельца, гостя и группы. Право строить на острове не открывает инструменты разработчика.</p>
+<h3>Интеграция редактора спрайтов</h3>
+<p>Изучить <a href="https://github.com/zaxa651/pony-town-sprite-editor">редактор zaxa651</a> на ревизии <code>ac85517</code>. <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">Сборщик предпросмотра</a> рассчитан на другую структуру исходников и модифицирует <code>registerMix</code>. В Redux регистрация через <code>register</code> отделена от графики. Предпочтительный путь — независимый импорт <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">данных проекта версии 3</a>.</p>
+<ul>
+<li>Переносить только поддержанные поля, включая <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> и <code>fps</code>. Проверять координаты, размеры и ссылки. Показать неподдерживаемое поведение. Не исполнять <code>extraCode</code>, выражения примесей и импортированные скрипты. При ошибке сохранить черновик.</li>
+<li>Альтернативный путь — отдельный форк с соблюдением <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/LICENSE.md">лицензии редактора</a>. До заимствования проверить требования к авторству, доступности исходников, описанию изменений, сохранению лицензии и коммерческому использованию. Различать <a href="../README.md#licensing">условия на код и ресурсы Redux</a>. Указывать авторов и лицензию каждого набора. Предусмотреть замену встроенной графики и музыки.</li>
+</ul>
+<p class="accept"><strong>Приёмка.</strong> Импортировать, сохранить и повторно открыть пример. Сравнить точки привязки, области взаимодействия, маски коллизий и палитру на двух клиентах. Отклонить ошибочный файл без потери правок. Изменить одного торговца, не затронув другого. Остановить предпросмотр без изменений на рабочей карте. Проверить мышь, клавиатуру, касания, фокус и запрет чужих правок.</p>
+</section>
+<section id="fw06">
+<h2><span>FW06</span>Визуальные сценарии Blueprint</h2>
+<p><strong>Результат.</strong> Собрать наградной сундук с замком в Expedition в виде графа. Редактор различает соединения типизированных значений и порядок исполнения. Сервер интерпретирует проверенный JSON через те же операции, что TypeScript. Модуль один раз объявляет узлы, их права, типы данных и описания.</p>
+<figure class="demo"><figcaption>Общий сундук · интерактивный пример</figcaption><div class="controls" role="group" aria-label="Условия примера"><button type="button" aria-pressed="true" data-case="0">Есть ключ</button><button type="button" aria-pressed="false" data-case="1">Нет ключа</button><button type="button" aria-pressed="false" data-case="2">Рюкзак полон</button><button type="button" aria-pressed="false" data-case="3">Уже открыт</button></div><div class="graph" data-state="yes"><div class="event">Взаимодействие</div><span class="arrow" aria-hidden="true">↓</span><div class="decision">Можно открыть сундук?</div><div class="fork"></div><div class="pair"><div class="branch yes"><strong>Да · Одна операция</strong>Списать ключ + открыть + выдать награду</div><div class="branch no"><strong>Нет · Сохранить состояние</strong>Сообщить игроку причину</div></div></div><output aria-live="polite">Ключ списан. Оба игрока видят открытый сундук. Награда у одного.</output></figure>
+<p>Сундук общий в пределах экземпляра карты. Сервер одной операцией проверяет расстояние, права, наличие ключа, состояние крышки и место в инвентаре. Списание ключа, открытие и выдача награды фиксируются вместе. Звук и визуальные эффекты следуют за успехом. Два игрока не могут одновременно получить одну награду.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Группа узлов</th>
+<th>Первые операции и дальнейшие применения</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Группа узлов">События и время</td>
+<td data-label="Первые операции и дальнейшие применения">Взаимодействие, появление, вход в зону, задержка, перезарядка и таймер владельца.</td>
+</tr>
+<tr>
+<td data-label="Группа узлов">Логика и данные</td>
+<td data-label="Первые операции и дальнейшие применения">Ветвление, сравнение, И, ИЛИ, чтение и запись переменных, арифметика, расстояние и случайные значения в диапазоне.</td>
+</tr>
+<tr>
+<td data-label="Группа узлов">Игрок и мир</td>
+<td data-label="Первые операции и дальнейшие применения">Получить позицию, переместить, создать, удалить, изменить состояние, время и погоду при наличии прав.</td>
+</tr>
+<tr>
+<td data-label="Группа узлов">Модули и представление</td>
+<td data-label="Первые операции и дальнейшие применения">Проверить инвентарь, выдать или забрать предмет, завершить обмен, открыть диалог, показать сообщение и воспроизвести звук.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Формат.</strong> Хранить версию схемы, требуемые версии модулей, постоянные ID узлов, ключи операций, типизированные константы и связи портов. Отделить расположение на холсте от исполнения. Фрагмент показывает событие и разрешённую операцию.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;schema&quot;: 1,
+  &quot;requires&quot;: { &quot;expedition&quot;: &quot;1.0.0&quot; },
+  &quot;nodes&quot;: [
+    { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot; },
+    { &quot;id&quot;: &quot;open&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot; }
+  ],
+  &quot;edges&quot;: [
+    [&quot;use.next&quot;, &quot;open.exec&quot;],
+    [&quot;use.actor&quot;, &quot;open.player&quot;],
+    [&quot;use.target&quot;, &quot;open.chest&quot;]
+  ]
+}
+</code></pre>
+<p><strong>Исполнение.</strong> Проверять граф при импорте, публикации и загрузке. Отклонять неизвестные операции, неверные типы, бесконечные циклы и недоступные цели. Ограничивать размер, число шагов на событие, цепочки событий, таймеры и объекты владельца. Повторять проверки после задержек. Останавливать сбойный граф, освобождать ресурсы и показывать проблемный узел в трассировке. Добавить точки останова, пошаговую отладку, просмотр переменных и сброс теста. Не компилировать произвольный пользовательский текст в код.</p>
+<p class="accept"><strong>Приёмка.</strong> Воспроизвести одинаковые действия в TypeScript и Blueprint. Сравнить инвентарь, состояние сундука, уведомления и видимость при успехе, отсутствии ключа, полном рюкзаке, конкуренции и отключении. Отклонить слишком большой граф без задержки других карт. Автор также создаёт дверь, телепорт или диалог NPC без кода.</p>
+</section>
+<section id="fw07">
+<h2><span>FW07</span>Физика, бой и транспорт</h2>
+<p><strong>Результат.</strong> Расширить перемещение на объекты со своей геометрией. Проверить тир и двухместную тележку до решения о полной физике твёрдых тел. Сохранить существующую <a href="../src/ts/server/move.ts">обработку движения</a> для ходьбы до подтверждения совместимости.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Шаг</th>
+<th>Реализовать</th>
+<th>Проверить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Шаг">Кинематика</td>
+<td data-label="Реализовать">Запросы формы, ходьба, полёт, вода, ускорение, скольжение, места и управление.</td>
+<td data-label="Проверить">Велосипед, тележка или лодка учитывают свои размеры и поверхность. Пони могут стоять, сидеть и приземляться.</td>
+</tr>
+<tr>
+<td data-label="Шаг">Динамика</td>
+<td data-label="Реализовать">Отбрасывание, толкание, подвижные препятствия и проверка всего пути снаряда.</td>
+<td data-label="Проверить">Быстрый снаряд не проходит сквозь тонкую стену. Ближайшие игроки видят одинаковый результат попадания и движения.</td>
+</tr>
+<tr>
+<td data-label="Шаг">Твёрдые тела</td>
+<td data-label="Реализовать">Оценить массу, вращение, импульсы и соединения при подтверждённой потребности режима.</td>
+<td data-label="Проверить">Измерить нагрузку на процессор, сеть и устойчивость до выбора библиотеки или включения функции.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Эскизы показывают параметры игровых объектов для последующего эксперимента. Начать с обычных типизированных функций. О необходимости общего формата компонентов судить после сравнения оружия и тележки.</p>
+<pre tabindex="0"><code class="language-typescript">defineItem({
+	id: <span class="str">'combat:revolver'</span>,
+	components: [
+		Equippable(),
+		RangedWeapon({ damage: 20, range: 12, cooldown: 0.5 }),
+		Magazine({ capacity: 6, ammo: <span class="str">'combat:ammo'</span> })
+	]
+});
+
+defineEntity({
+	id: <span class="str">'vehicles:cart'</span>,
+	components: [
+		Sprite(<span class="str">'cart'</span>), Collider.rect(-24, -8, 48, 16),
+		Vehicle({ maxSpeed: 8, acceleration: 2 }),
+		Seats(2), Storage(12)
+	]
+});
+</code></pre>
+<p><strong>Бой.</strong> Начать с учебной мишени, затем реализовать ближний бой, мгновенные попадания по линии выстрела и летящие снаряды. Сервер проверяет экипировку, прицеливание, боезапас, задержку в секундах, дальность в клетках, препятствия, допустимость цели и правила режима. Клиенты получают подтверждённый результат и воспроизводят эффекты.</p>
+<p><strong>Транспорт.</strong> Скорость измерять в клетках в секунду, ускорение — в клетках в секунду за секунду. Машиной управляет один водитель. Пассажиры перемещаются вместе с ней и не могут рулить. Сервер разрешает конкуренцию за место, безопасную высадку, доступ к багажнику, переходы и выход водителя.</p>
+<p class="accept"><strong>Приёмка.</strong> До изменения интервала сервера в 100 мс провести измерения. При необходимости проверить фиксированный шаг физики с ограниченным числом догоняющих шагов. Испытать предсказание клиента, коррекцию по состоянию сервера и интерполяцию других игроков при задержках и их колебаниях. При одинаковой нагрузке записать перцентили тика и доставки, пропуски, процессор, память, трафик и частоту коррекций. С двух клиентов проверить выстрел в препятствие, одновременную посадку и выход водителя.</p>
+</section>
+<section id="fw08">
+<h2><span>FW08</span>Распространение и изоляция</h2>
+<p><strong>Решение до реализации.</strong> Первую версию выпускать без системы аддонов. Сначала описать копирование модуля, импорт и пересборку. Если двум независимым проектам понадобится общая логика, использовать обычную библиотеку TypeScript и действующие инструменты пакетов. Подключать графику через <a href="#asset-packs">набор ресурсов</a> без исполняемых расширений.</p>
+<p><strong>Когда нужен загрузчик.</strong> Зафиксировать реальную задачу владельца сервера, которому нужно независимо устанавливать, сочетать, обновлять и откатывать сторонние функции без правки кода режима. Сравнить действия и возможные отказы с прямым импортом. Только затем определять манифест, версии API, порядок зависимостей, обработку конфликтов, разрешения, авторство и откат. Подгрузка кода в игре, каталог и недоверенные скрипты требуют отдельных решений.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Уровень доверия</th>
+<th>Где исполняется</th>
+<th>Требования</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Уровень доверия">Проверенный TypeScript или JavaScript</td>
+<td data-label="Где исполняется">Установленный владельцем серверный пакет или проверенная клиентская сборка</td>
+<td data-label="Требования">Считать серверный код полноправной частью процесса. Проверять зависимости и доступ к данным клиента. Одни типы SDK не изолируют код.</td>
+</tr>
+<tr>
+<td data-label="Уровень доверия">Blueprint</td>
+<td data-label="Где исполняется">Серверный интерпретатор в пределах прав игрока или карты</td>
+<td data-label="Требования">Разрешать только операции из списка. Проверять права, лимиты и последствия даже после задержки.</td>
+</tr>
+<tr>
+<td data-label="Уровень доверия">Недоверенные скрипты игроков</td>
+<td data-label="Где исполняется">Будущая изолированная среда, по умолчанию отключена</td>
+<td data-label="Требования">Явно выдавать разрешения, ограничивать время, память, вывод и сообщения. Закрыть прямой доступ к файлам, сети, базе, секретам и движку.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Оценить отдельную ограниченную среду, например QuickJS в WebAssembly. <a href="https://nodejs.org/api/vm.html">Документация Node</a> исключает применение <code>node:vm</code> как границы безопасности. До включения чужого кода требуются модель угроз, испытания на исчерпание ресурсов и проверка изоляции. Lua остаётся возможным дополнительным языком поверх тех же операций.</p>
+<p class="accept"><strong>Приёмка.</strong> Описать решение и воспроизводимый сценарий установки или обновления. Если хватает обычных импортов, завершить исследование простым руководством. Если нужны пакеты, до открытия каталога проверить несовместимые версии, сбой обновления и возврат последнего рабочего набора. Недоверенное исполнение отключено до отдельной проверки изоляции.</p>
+</section>
+<section id="expedition">
+<h2>Экспедиция</h2>
+<p><strong>Один демонстрационный режим по выбору.</strong> Два игрока собирают древесину в личный инвентарь и обмениваются ею через общий сундук. В первой версии счётчики привязаны к персонажу на время жизни демо-карты и сохраняются при переподключении. Выгрузка карты или перезапуск сервера очищает их. Предупреждать об этом до входа. Не записывать данные демо в сохранения города.</p>
+<figure class=""><figcaption>Одна игровая сессия</figcaption><ol class="flow"><li>Вход</li><li>Добыча</li><li>Инвентарь</li><li>Вклад</li><li>Сундук</li><li>Получение</li></ol></figure>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Этап</th>
+<th>Задача автора</th>
+<th>Наблюдаемый результат</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Этап">FW02</td>
+<td data-label="Задача автора">Войти в демо через Play и прочитать табличку.</td>
+<td data-label="Наблюдаемый результат">Город не меняется. При повторном входе персонаж попадает на доступную карту.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW04</td>
+<td data-label="Задача автора">Собрать, положить, забрать и дождаться восстановления ресурса.</td>
+<td data-label="Наблюдаемый результат">Второй клиент видит исчезновение и возврат ресурса. Личные счётчики видит только владелец.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW03</td>
+<td data-label="Задача автора">Добавить новый тип дерева со своими правилами добычи.</td>
+<td data-label="Наблюдаемый результат">У обоих клиентов совпадают графика и коллизии. Сервер перезапускается с тем же каталогом.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW05–FW06</td>
+<td data-label="Задача автора">На той же карте добавить закрытый наградной сундук и повторить это поведение в Blueprint.</td>
+<td data-label="Наблюдаемый результат">Граф и TypeScript дают одинаковые результаты. Исходный сундук для обмена остаётся доступен.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Поздние эксперименты.</strong> Руду, рецепт топора, торговца или сохранение прогресса добавлять по одному для демонстрации конкретной операции. Сохранять один пример. Для постоянного прогресса отдельно спроектировать хранение и проверить миграцию.</p>
+<p><strong>Итоговое испытание.</strong> Дать независимому автору задачу добавить ресурс на основе существующего спрайта. По рецепту SDK он меняет только демо. Отдельно попросить разработчика найти и изменить правило движения в форке. Записать пропущенные шаги и измерить, для скольких обычных задач ещё приходится менять движок.</p>
+</section>
+<section id="estimates">
+<h2>Реализуемость и оценки</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Сложность</th>
+<th>Возможности</th>
+<th>Основные затраты</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Сложность">Низкая</td>
+<td data-label="Возможности">Свои карты, интерактивные объекты, телепорты</td>
+<td data-label="Основные затраты">Предоставить безопасный доступ к существующим функциям.</td>
+</tr>
+<tr>
+<td data-label="Сложность">Средняя</td>
+<td data-label="Возможности">Предметы, инвентарь, экономика, NPC, задания, профессии, ближний бой и импорт спрайтов</td>
+<td data-label="Основные затраты">Описать владение, неделимые операции, редакторы и сохранения.</td>
+</tr>
+<tr>
+<td data-label="Сложность">Высокая</td>
+<td data-label="Возможности">Стабильный SDK, режимы, Blueprint, дальний бой и транспорт</td>
+<td data-label="Основные затраты">Создать расширяемые контракты, отладку, симуляцию и синхронизацию.</td>
+</tr>
+<tr>
+<td data-label="Сложность">Очень высокая</td>
+<td data-label="Возможности">Загрузка пакетов в игре, чужие скрипты, твёрдые тела и публичный каталог</td>
+<td data-label="Основные затраты">Изолировать нагрузку, модерировать контент и сохранять совместимость версий.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Точка переоценки.</strong> Предыдущие оценки сроков охватывали более широкую платформу с независимым распространением пакетов. Уточнить сроки после FW04 по фактическому времени настройки, числу изменённых файлов, неожиданным правкам движка и результату проверки на двух клиентах. Отдельно оценить Studio, физику и возможную работу с пакетами.</p>
+</section>
+<section id="verification">
+<h2>Проверка и восстановление</h2>
+<p>Использовать <a href="../README.md#prerequisites">окружение проекта</a>, отдельную тестовую базу, временные аккаунты и два независимых клиента. Для каждого этапа записать ревизию, параметры сборки, включённые модули, команды, тестовые данные, результаты и оставшиеся риски. Перед закрытием задачи добавить ссылку на подтверждение в <a href="README.md#redux-framework">общий план</a>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Проверка</th>
+<th>Необходимые подтверждения</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Проверка">Архитектура и сборка</td>
+<td data-label="Необходимые подтверждения">Из корня проекта выполнить <code>npm run build-sprites</code> при изменениях спрайтов или метаданных, иначе <code>npm run build</code>. Затем <code>npm run check-architecture -- --compiled</code>, <code>node node_modules/typescript/bin/tsc --noEmit</code> и <code>npm test</code>.</td>
+</tr>
+<tr>
+<td data-label="Проверка">Каталог и сеть</td>
+<td data-label="Необходимые подтверждения">Сравнить <a href="../src/ts/tests/server/entityCatalog.spec.ts">каталог</a>, <a href="../src/ts/tests/client/entityViews.spec.ts">представления</a>, <a href="../src/ts/tests/server/protocolCompatibility.spec.ts">пакеты</a> и <a href="../src/ts/tests/common/encoders/updateEncoder.spec.ts">видимость для получателей</a>. При смене версии проверить Play, админку, переподключение и генератор нагрузки.</td>
+</tr>
+<tr>
+<td data-label="Проверка">Данные</td>
+<td data-label="Необходимые подтверждения">Перед сменой форматов пройти <a href="audits/A01-character-saves.md">A01</a> и <a href="audits/A02-house-saves.md">A02</a>. Расширить проверки <a href="../src/ts/tests/server/serverMap.spec.ts">карт</a> и <a href="../src/ts/tests/server/mapSlots.spec.ts">слотов</a> для старых, повреждённых, новых записей и отсутствующего контента.</td>
+</tr>
+<tr>
+<td data-label="Проверка">Игра и производительность</td>
+<td data-label="Необходимые подтверждения">Проверить <a href="../src/ts/tests/server/move.spec.ts">движение</a>, <a href="../src/ts/tests/common/collision.spec.ts">коллизии</a> и <a href="../src/ts/tests/server/world.spec.ts">жизненный цикл мира</a>. Проверить интерфейс и консоль на компьютере и сенсорном устройстве, второго наблюдателя и независимую карту. Повторить <a href="audits/PERF01-PERF02-baseline.md">PERF01–02</a> при сопоставимой нагрузке. Прежние короткие испытания с 2–4 клиентами не определяют предельную ёмкость.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Учебный откат.</strong> Хранить последнюю совместимую сборку, конфигурацию и резервную копию до миграции. При сбое остановить запись, вернуть согласованные версии и проверить копию сохранения. До открытия входа сверить инвентарь, карту и состояние игрока. Более новые записи сохранить отдельно для последующей сверки.</p>
+</section>
+<footer><a href="framework.md">Исходное ТЗ на английском</a><a href="README.md#redux-framework">План и приоритеты</a><a href="#top">Наверх ↑</a></footer></main></div>
+<script>
+const menu = document.querySelector('#menu');
+const toc = document.querySelector('#toc');
+const links = [...toc.querySelectorAll('a')];
+const chapters = [...document.querySelectorAll('section')];
+const language = document.querySelector('#language');
+function toggleMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  toc.classList.toggle('open', open);
+}
+menu.onclick = () => toggleMenu(!toc.classList.contains('open'));
+document.addEventListener('click', e => {
+  if (!menu.contains(e.target) && (!toc.contains(e.target) || e.target.closest('a'))) toggleMenu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && toc.classList.contains('open')) {
+    toggleMenu(false);
+    menu.focus();
+  }
+});
+document.querySelector('#print').onclick = () => window.print();
+function updateChapter() {
+  const last = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const i = last ? chapters.length - 1 : Math.max(0, chapters.findLastIndex(s => s.getBoundingClientRect().top <= 110));
+  if (links[i].hasAttribute('aria-current') && language.hash) return;
+  links.forEach(a => a.removeAttribute('aria-current'));
+  links[i].setAttribute('aria-current', 'location');
+  language.hash = chapters[i].id;
+  if (menu.offsetWidth === 0) {
+    const top = links[i].offsetTop;
+    if (top < toc.scrollTop || top + links[i].offsetHeight > toc.scrollTop + toc.clientHeight)
+      toc.scrollTop = top - toc.clientHeight / 2;
+  }
+}
+addEventListener('scroll', updateChapter, {passive:true});
+addEventListener('resize', updateChapter);
+updateChapter();
+const outcomes = ["Ключ списан. Оба игрока видят открытый сундук. Награда у одного.","Нет ключа. Сундук остаётся закрытым. Предметы не передаются.","Рюкзак полон. Ключ остаётся у игрока. Сундук закрыт.","Другой игрок успел первым. Повторной награды нет. Ключ остаётся у игрока."];
+const cases = document.querySelectorAll('[data-case]');
+cases.forEach(button => button.onclick = () => {
+  cases.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  document.querySelector('.graph').dataset.state = button.dataset.case === '0' ? 'yes' : 'no';
+  document.querySelector('output').textContent = outcomes[button.dataset.case];
+});
+</script>
+</body>
+</html>

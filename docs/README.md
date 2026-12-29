@@ -1,0 +1,65 @@
+# Developer guide
+
+Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [framework plan](../plans/framework.md) describes a proposed SDK and an optional Expedition example. Neither is needed for the steps here.
+
+## First change
+
+Change what one sign says without changing the rules for every sign.
+
+1. Open [mainMap.ts](../src/ts/server/maps/mainMap.ts). Find `formatAppleServerMessage` and change its local `subtitle` from `[under construction]` to `Welcome to the orchard!`. Keep the existing line break and centering logic.
+2. Stop your local test instance before rebuilding. On Windows with the local manager and an existing sprite build, run the following in PowerShell. Reuse your original database option if you selected one explicitly. On Linux or macOS use `./server.sh` in place of `.\server.cmd`.
+
+   ```powershell
+   .\server.cmd stop
+   .\server.cmd build
+   .\server.cmd start
+   ```
+
+3. Reload the site, join through Play and approach the sign named **The 🍏 Server** near the map's center at (70.5, 70.5). Click it from a nearby tile. The interacting player should see the new subtitle. A second player should see the sign and receive the text only when they interact with it.
+4. To undo, restore just the subtitle, repeat the build and restart, then reload. If the old text persists, check that the local manager is running the same checkout and configuration you built. If the name changed but the message did not, check which argument you edited below.
+
+## Reference for createSignWithText
+
+**Server** · [Definition](../src/ts/server/controllerUtils.ts) · [Map example](../src/ts/server/maps/mainMap.ts) · [Interaction tests](../src/ts/tests/server/playerUtils.spec.ts)
+
+```typescript
+const sign = createSignWithText(70.5, 70.5, 'Orchard', 'Welcome to the orchard!');
+world.addEntity(sign, map);
+```
+
+This is a placement example inside a map factory with `world` and `map` in scope. Import the helper from `../controllerUtils` when writing a factory under `server/maps/`. Replace an existing placement or choose a free position.
+
+| Argument | Meaning |
+| --- | --- |
+| `x`, `y` | World coordinates in tiles, including fractional tiles. |
+| `name` | Entity name shown to the player. |
+| `text` | System message sent to the player who interacts. |
+| `create` | Optional entity factory. Defaults to `entities.sign`. Its definition supplies the collider and interaction range. |
+
+**Returns** a server entity with an interaction handler. The helper creates it in memory. Adding it to a map registers it with the world. This placement comes from the factory each time it runs. It does not write an account save.
+
+**Behavior.** The built-in [sign definition](../src/ts/common/entities.ts) uses a range of five tiles. [`interactWith`](../src/ts/server/playerUtils.ts) uses a strict distance comparison, so exactly five tiles is outside the range. [`sayTo`](../src/ts/server/chat.ts) queues the message for one client. If the sign should do something else, use `createSign` with a handler. For a shared change, verify the player, current map, target, permissions and range on the server first.
+
+## Find the right edit
+
+| Goal | Start here | Follow the change |
+| --- | --- | --- |
+| Rename a server or change what Play offers | [Server entries](../config-template.json) and [configuration](../README.md#configuration) | [Server selection](../src/ts/server/config.ts) and [PlayBox](../src/ts/components/shared/play-box/play-box.pug). Keep the existing server ID when renaming. |
+| Change a spawn or place an object | [`createMainMap`](../src/ts/server/maps/mainMap.ts) or [`createCustomMap`](../src/ts/server/maps/customMap.ts) | [`start`](../src/ts/server/start.ts) registers maps. The sample custom map requires a development build. Returning characters can have a saved position. |
+| Change what a click does | [`interact`](../src/ts/client/playerActions.ts) and [mouse input](../src/ts/client/game.ts) | [Request](../src/ts/common/serverContracts.ts) → [`ServerActions.interact`](../src/ts/server/serverActions.ts) → [`interactWith`](../src/ts/server/playerUtils.ts) → the object's handler. |
+| Add an object type or change its appearance | [Gameplay definitions](../src/ts/common/entities.ts) and [client views](../src/ts/client/entityViews.ts) | Append types to preserve IDs. Match keys, rebuild [sprite data](../README.md#your-first-build) when inputs change, then check [catalog](../src/ts/tests/server/entityCatalog.spec.ts) and [views](../src/ts/tests/client/entityViews.spec.ts). |
+| Change walking or collision | [Client movement](../src/ts/client/game.ts) → [shared movement](../src/ts/common/movementUtils.ts) and [collision](../src/ts/common/collision.ts) | [Server checks](../src/ts/server/move.ts) and [world updates](../src/ts/server/world.ts). Run [movement](../src/ts/tests/server/move.spec.ts) and [collision](../src/ts/tests/common/collision.spec.ts) tests. Verify with a second player. |
+| Change character or map saves | [Character state](../src/ts/server/characterUtils.ts) and [map slots](../src/ts/server/mapSlots.ts) | Character position is keyed by server ID. House and island slots belong to accounts. Read [A01](../plans/audits/A01-character-saves.md) and [A02](../plans/audits/A02-house-saves.md) before changing formats. |
+
+## Working on the engine
+
+Start at the smallest owner in the table. Keep shared rules portable, DOM input in the browser and authoritative decisions on the server. If a change crosses the network, follow the [contracts and compatibility checks](../plans/client-server.md#arch03-preserve-the-network-contract) before changing a field. Keep one example and its test next to the rule they demonstrate. Explain surprising constraints in code and link the owning symbol from this guide.
+
+Follow the [contributor checks](../AGENTS.md#verification). For a change to interaction behavior, run the focused suite after generating the required sources.
+
+```powershell
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha -r ts-node/register --file src/ts/tests/lib.ts src/ts/tests/server/playerUtils.spec.ts --grep interactWith --exit
+```
+
+Load `tests/lib.ts` first to initialize the build flags this suite expects. This checks dispatch and range. Confirm the actual message, visibility and input in the running game separately.

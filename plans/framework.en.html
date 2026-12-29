@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redux framework · Technical specification | Pony Town Redux</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#101522;--pane:#171e30;--line:#313b53;--text:#d3dbea;--white:#f6f8ff;--muted:#a9b8d2;--lav:#c3afff;--gold:#ffcd84;--mint:#8fe0c0;--blue:#a6ccff;--header:66px;--side:262px}
+html{scroll-padding-top:calc(var(--header) + 22px)}
+body{padding-top:var(--header);margin:0;background:var(--base);color:var(--text);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+a{color:var(--blue);text-underline-offset:3px;text-decoration-color:#6083b2}
+a:hover{color:white;text-decoration-color:currentColor}
+button{color:inherit;font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,h3,b,strong,th{color:var(--white)}
+h1,h2,h3{line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(2.55rem,4.6vw,4.65rem);letter-spacing:-.046em;line-height:1.01;margin:0 0 .4em}
+h2{font-size:clamp(1.75rem,3.3vw,2.4rem);letter-spacing:-.032em;margin:0 0 22px}
+h2 span{display:block;color:var(--lav);font:600 15px/1.5 Consolas,monospace;letter-spacing:.05em;margin-bottom:8px}
+h3{font-size:1.4rem;margin:36px 0 14px;letter-spacing:-.012em}
+p,li{max-width:79ch}
+p{margin:0 0 1.18em}
+li+li{margin-top:.6em}
+li::marker{color:var(--lav);font-weight:600}
+ul,ol{padding-left:1.45em}
+svg{display:block}
+header{position:fixed;inset:0 0 auto;z-index:3;background:#121827;border-bottom:1px solid var(--line)}
+header>div,.frame{max-width:1460px;margin:auto;display:flex;align-items:center}
+header>div{height:var(--header);padding:0 3%;gap:20px}
+.brand,.tools,.buttons,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-size:18px;font-weight:700;text-decoration:none;letter-spacing:-.025em;color:white;white-space:nowrap}
+.brand svg{width:34px}
+.subtitle{color:var(--muted);border-left:1px solid #46506b;padding-left:20px;font-size:14px}
+.tools{margin-left:auto;gap:9px}
+.tools a,.tools button,.buttons a,.controls button{display:inline-flex;align-items:center;gap:7px;border:1px solid #41506b;text-decoration:none;padding:7px 13px;border-radius:8px;color:var(--text);font-size:14px;font-weight:600;background:#1d2539}
+.tools a:hover,.tools button:hover,.buttons a:hover,.controls button:hover{border-color:var(--lav);color:white}
+.tools svg{width:17px;height:17px}
+#menu{display:none}
+.frame{align-items:start;padding:0 3%}
+aside{position:sticky;top:calc(var(--header) + 1px);height:calc(100vh - var(--header) - 1px);width:var(--side);flex:none;padding:22px 20px 40px 0;overflow:auto;border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#455474 transparent}
+nav a{display:flex;align-items:baseline;gap:10px;padding:7px 10px;font-size:14px;line-height:1.4;color:#b9c6df;text-decoration:none;border-radius:7px;border-left:3px solid transparent}
+nav a:hover{background:#1c2437}
+nav a[aria-current]{background:#282440;color:#e5dcff;border-left-color:var(--lav)}
+nav small{color:#ab9ee5;font:13px/1.5 Consolas,monospace}
+nav p{margin:22px 12px 7px;color:var(--white);font-weight:650;font-size:14px}
+nav p:first-child{margin-top:3px}
+main{min-width:0;flex:1;padding:34px 0 64px clamp(25px,4vw,68px)}
+section{padding:42px 0 28px;border-bottom:1px solid var(--line)}
+#top{padding-top:0}
+.hero{position:relative;display:grid;grid-template-columns:1.28fr 1fr;align-items:center;background:radial-gradient(ellipse at 88% 20%,#38335e,transparent 62%),linear-gradient(135deg,#1b223a,#1c243a 58%,#182337);border:1px solid #414562;border-radius:19px;isolation:isolate;overflow:hidden;margin-bottom:26px}
+.hero:before,.scene{background-image:linear-gradient(#a6caff0b 1px,transparent 1px),linear-gradient(90deg,#a6caff0b 1px,transparent 1px);background-size:24px 24px}
+.hero:before{content:"";position:absolute;inset:0;mask-image:linear-gradient(90deg,transparent,#000);z-index:-1}
+.hero>div{padding:clamp(23px,3.1vw,50px) 0 clamp(24px,3.1vw,50px) clamp(23px,3.1vw,50px)}
+.hero>svg{width:105%;margin-left:-4%;pointer-events:none}
+.hero p{color:#d1d8ee;line-height:1.55;font-size:clamp(16px,1.28vw,18px);margin-bottom:24px}
+.buttons a{padding:10px 15px;letter-spacing:0}
+.buttons .primary,.controls button[aria-pressed=true]{background:#c6b5ff;color:#211c38;border-color:#c6b5ff}
+.buttons .primary:hover,.controls button[aria-pressed=true]:hover{background:#e0d7ff;color:#20183b}
+.note{color:var(--muted);font-size:15px}
+.goal,.accept{border-left:3px solid var(--mint);padding:13px 19px;background:#152b30;border-radius:0 10px 10px 0;max-width:none;margin:24px 0 14px}
+.goal strong,.accept strong{color:var(--mint)}
+code,pre{font-family:Consolas,"Liberation Mono",monospace;tab-size:3}
+code{font-size:.93em;color:#cfbefc;overflow-wrap:anywhere}
+pre,.table{border:1px solid var(--line);margin:20px 0 26px;border-radius:12px;overflow:auto;scrollbar-color:#455474 transparent}
+pre{background:#0c111d;color:#c8ddff;padding:18px 22px;line-height:1.55;font-size:15px}
+pre code{color:inherit;font-size:inherit}
+pre .language-text{color:var(--mint)}
+pre .str{color:#f7cf91}
+pre .kw{color:#c5a5ff}
+table{border-spacing:0;width:100%;border-collapse:collapse;font-size:15px;line-height:1.52}
+th,td{text-align:left;padding:13px 16px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#222b41;color:#eef1ff;font-weight:650}
+td{border-top:1px solid var(--line);background:#161e2e}
+td:first-child{color:#f0f1ff;font-weight:600;width:25%}
+tr:hover td{background:#1b2438}
+#estimates td:first-child{width:26%}
+#estimates .table:last-child td:first-child{width:62%}
+#estimates .table:last-child td:last-child{color:var(--gold)}
+figure{margin:25px 0 28px;padding:clamp(14px,2.2vw,27px);border:1px solid var(--line);border-radius:14px;background-color:#151d2f;background-image:radial-gradient(#2c3751 .85px,transparent 1px);background-size:16px 16px}
+figcaption{font-weight:650;font-size:17px;margin-bottom:20px;color:white}
+.flow,.pair,.road>div,.stack>div{display:flex;gap:21px;align-items:stretch;list-style:none;margin:0;padding:0}
+.flow li,.stack a,.road a,.pair b,.branch,.event,.decision{background:#252e46;border:1px solid #465779;color:#e3efff;border-radius:8px;display:flex;flex:1;align-items:center;justify-content:center;position:relative;padding:13px 8px;font-size:14px;line-height:1.38;font-weight:600;text-align:center;margin:0;text-decoration:none;overflow-wrap:anywhere}
+.flow li:nth-child(1),.stack>a:first-child,.event{background:#412e42;color:#ffd8be;border-color:#8c6060}
+.flow li:last-child,.stack>a:last-child,.branch.yes{background:#183537;border-color:#387869;color:#b7f1df}
+.flow li+li:before,.road>div:first-child a+a:before{content:'→';position:absolute;right:100%;width:23px;color:var(--muted);font:18px system-ui}
+.stack a{flex-wrap:wrap;gap:4px 15px;font-weight:400;font-size:15px}
+.stack a b{font-size:16px;color:inherit}
+.stack>div a,.decision{background:#332c52;border-color:#71609d;color:#e3daff}
+.stack a:hover,.road a:hover{border-color:white}
+.stack>div,.road>div,.pair{gap:12px}
+.arrow{display:block;color:#bbcadb;font:20px/1.3 system-ui;text-align:center}
+.road>div:first-child{gap:21px}
+.road a,.branch{flex-direction:column;gap:4px}
+.road small{color:var(--lav);font:15px Consolas,monospace}
+.road .right{width:calc(50% - 6px);margin-left:auto;display:block}
+.road .right a{background:#183537;border-color:#387869}
+.studio{background:#101626;border:1px solid #485675;border-radius:8px;overflow:hidden;font-size:14px}
+.bar,.panes>div{padding:12px 16px}
+.bar{background:#27324a;display:flex;gap:24px;flex-wrap:wrap}
+.bar b{color:var(--mint);margin-left:auto}
+.panes{display:grid;grid-template-columns:1fr 2.2fr 1fr;line-height:2}
+.panes p{margin:10px 0 0}
+.panes strong{display:block;background:#393057;color:#dfd3ff}
+.scene{display:grid;place-items:center;border-inline:1px solid var(--line);background-color:#1a2137}
+.scene svg{width:100%;max-width:330px}
+.controls{justify-content:center;margin-bottom:22px;gap:8px}
+.graph{max-width:640px;margin:auto}
+.event,.decision{margin:auto;max-width:68%}
+.decision{border-color:#a47d3f;background:#3e3324;color:#ffdb8e}
+.fork{height:18px;width:52%;border:1px solid #7583a2;border-bottom:0;margin:15px auto 0;position:relative}
+.fork:before{content:'';position:absolute;bottom:100%;height:16px;background:#7583a2;width:1px;left:50%}
+.branch{font-weight:400}
+.branch.no{background:#3e2736;border-color:#89546b;color:#ffd7df}
+.branch strong{color:inherit}
+.graph[data-state=yes] .yes,.graph[data-state=no] .no{box-shadow:0 0 0 2px currentColor}
+output{display:block;background:#111727;padding:13px 16px;margin-top:20px;border-radius:8px;font-size:15px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:30px auto;color:var(--muted);font-size:14px}
+@media screen and (max-width:1130px){
+ :root{--side:224px}
+ .frame,header>div{padding-inline:2%}
+ aside{padding-right:12px}
+ .flow li{font-size:13px}
+ .hero>div{padding-right:0}
+ .hero{grid-template-columns:1.5fr 1fr}
+}
+@media screen and (max-width:960px){
+ #menu{display:inline-flex}
+ .frame,header>div{padding-inline:4%}
+ main{padding:24px 0 45px}
+ aside{display:none;position:fixed;top:var(--header);z-index:2;left:0;width:min(90%,330px);padding:18px;background:#121927;box-shadow:0 15px 40px #0008}
+ aside.open{display:block}
+ .subtitle{display:none}
+ nav a{padding-block:11px}
+}
+@media screen and (max-width:720px){
+ :root{--header:59px}
+ .hero{display:flex;flex-direction:column;align-items:start}
+ .hero>div{padding:23px 21px 0}
+ .hero>svg{align-self:center;width:74%;max-width:300px;margin:4px auto}
+ .brand{font-size:15px;gap:6px}
+ .brand svg{width:27px}
+ .tools{gap:6px}
+ .tools button,.tools a{padding:9px;line-height:17px}
+ .tools span{display:none}
+ header>div{gap:3px}
+ main{padding-top:16px}
+ h1{font-size:clamp(2.35rem,10.7vw,3.4rem)}
+ .buttons a{padding:9px 11px}
+ .flow{flex-direction:column;gap:17px}
+ .flow li{font-size:14px;padding:9px}
+ .flow li+li:before{content:"↓";bottom:100%;right:auto;line-height:19px}
+ .stack>div{flex-direction:column;gap:6px}
+ .pair{gap:8px}
+ .branch{padding:10px 6px;font-size:13px}
+ .road a,.road small{font-size:13px;padding-inline:2px}
+ .panes{grid-template-columns:1fr 1fr}
+ .panes .scene{grid-row:1;grid-column:1/-1}
+ .scene svg{max-width:210px}
+ .bar,.panes>div{padding:10px;gap:8px}
+ .bar span{display:none}
+ pre{font-size:13px;padding:14px}
+ .table,table,tbody,tr,td{display:block}
+ .table{border:none;border-radius:0}
+ thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ tr{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ td:first-child,#estimates .table td:first-child,#estimates .table:last-child td:first-child{width:auto;background:#242e44;font-size:16px;border:none}
+ td{padding:10px 14px}
+ td:not(:first-child):before{content:attr(data-label);color:var(--muted);display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+}
+@media print{
+ :root{color-scheme:light}
+ body{font-size:10pt;padding:0}
+ header,aside,.buttons,.controls,output,footer,.hero>svg{display:none!important}
+ .frame,main,.table,pre{display:block;margin:0;padding:0;overflow:visible}
+ .table{margin:10pt 0}
+ pre{white-space:pre-wrap;font-size:9pt}
+ .hero,.hero>div{display:block;padding:0;border:0}
+ h1{font-size:26pt}
+ h2{font-size:19pt}
+ section{padding:12pt 0}
+ body *:not(svg,svg *){background:none!important;color:#111!important;box-shadow:none!important;border-color:#888!important}
+ h1,h2,h3,figcaption{break-after:avoid}
+ table{font-size:9pt}
+ tr,pre,figure{break-inside:avoid}
+ th,td{padding:5pt}
+}
+</style>
+</head>
+<body>
+<header><div><a href="#top" class="brand"><svg viewBox="0 0 20 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ab94f8" d="M1 5h2V3h4V1h6v2h4v2h2v10h-2v2H3v-2H1z"/><path fill="#6551ae" d="M3 7h14v8H3z"/><path fill="#e9deff" d="M5 4h10v2H5z"/><path fill="#302752" d="M1 9h18v2H1z"/><path fill="#ffd487" d="M8 8h4v5H8z"/></svg>Pony Town Redux</a><span class="subtitle">Technical specification</span><div class="tools"><a id="language" lang="ru" hreflang="ru" href="framework.ru.html" aria-label="Русская версия">RU</a><button id="print" type="button" aria-label="Print"><svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z"/></svg><span>Print</span></button><button id="menu" type="button" aria-expanded="false" aria-controls="toc" aria-label="Contents"><svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M2 4h16M2 10h16M2 16h16"/></svg></button></div></div></header>
+<div class="frame"><aside id="toc"><nav aria-label="Contents"><p>Project</p><a href="#top" aria-current="location">Overview</a>
+<a href="#baseline">Baseline</a>
+<a href="#architecture">Architecture</a>
+<a href="#asset-packs">Asset packs</a>
+<p>Implementation</p><a href="#fw01"><small>FW01</small>Guide and SDK</a>
+<a href="#fw02"><small>FW02</small>Game modes</a>
+<a href="#fw03"><small>FW03</small>Content and saves</a>
+<a href="#fw04"><small>FW04</small>Gameplay modules</a>
+<a href="#fw05"><small>FW05</small>Redux Studio</a>
+<a href="#fw06"><small>FW06</small>Blueprint</a>
+<a href="#fw07"><small>FW07</small>Physics and combat</a>
+<a href="#fw08"><small>FW08</small>Distribution</a>
+<p>Acceptance</p><a href="#expedition">Expedition</a>
+<a href="#estimates">Feasibility</a>
+<a href="#verification">Release checks</a>
+</nav></aside>
+<main>
+<section id="top"><div class="hero"><div><h1>Redux<br>Framework</h1><p>Keep Pony Town Redux as an interactive social space. Offer one optional example, Expedition, to show how to compose game rules. Support both a small TypeScript SDK for common tasks and direct changes to the game source.</p><div class="buttons"><a href="#architecture" class="primary">Architecture</a><a href="#fw01">Start here</a></div></div>
+<svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+<g id="islet">
+<defs>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#665280"/><stop offset="1" stop-color="#362e56"/></linearGradient>
+ <linearGradient id="river" x2="0" y2="1"><stop stop-color="#71f4ed"/><stop offset=".6" stop-color="#469ce5"/><stop offset="1" stop-color="#457dd9" stop-opacity="0"/></linearGradient>
+ <g id="tree">
+  <path fill="#382841" d="M-2 -9h5V2h-5z"/><path stroke="#ae6760" d="M0 -7V1"/>
+  <path fill="#16354b" d="M-12 -6v-4h3v-4h3v-3h-3v-3h3v-4h2v-4h2v-6h4v5h2v4h2v4h3v4H6v3h3v3h3v5h-4v2h-15v-2z"/>
+  <path fill="#167368" d="M-11 -8v-2h3v-4h4v-5h-4v-1h3v-4h2v-4h2v-5h2v5h2v4h2v4h2v2h-3v5h3v3h3v2H5v2h-7v-3h-3v2z"/>
+  <path fill="#36ae80" d="M-10 -9h3v-4h3v-3h4v-2h-7v-2h3v-4h2v-4h2v-4h1v6h2v4h2v2H1v-2h-2v5h4v4h3v2H1v-2h-4v2h-2v2z"/>
+  <path fill="#8ed379" d="M-6 -19v-1h3v-5h2v-4h1v6h2v1h-4v3zm0 9v-3h2v-2h2v2h-1v2z"/>
+ </g>
+ <g id="star" fill="#fff2b2"><path d="M-2 0h2v-2h1v2h2v1H1v2H0V1h-2z"/></g>
+ <g id="grass"><path fill="#307961" d="M0 0h5v1H0z"/><path fill="#caec7d" d="M1 0v-2h1v2h1v-3h1v3z"/></g>
+</defs>
+<path fill="#c3b8ed" d="M20 23h1v1h-1z M8 52h1v1H8z M77 4h1v1h-1z M85 14h1v1h-1z M142 18h1v1h-1z M151 61h1v1h-1z M9 84h1v1H9z M110 99h1v1h-1z M49 15h1v1h-1z M149 76h1v1h-1z M34 99h1v1h-1z"/>
+<use href="#star" x="35" y="14"/><use href="#star" x="123" y="23"/><use href="#star" x="130" y="89"/><use href="#star" x="16" y="71"/>
+<path fill="#ffe4a4" d="M111 4h6v1h-4v2h-2v6h2v2h6v-2h2v3h-2v2h-9v-2h-2v-2h-1V8h1V6h3z"/>
+<path fill="#655d9e" opacity=".5" d="M11 36h7v-3h4v-2h7v2h4v2h7v3H11zm111 6h8v-4h4v-3h8v3h4v2h9v3h-33z"/>
+<path fill="url(#rock)" d="M20 62h122v13h-6v5h-9v5h-8v4h-9v4h-8v4h-8v5h-9v6h-9v-5h-8v-3H53v-6H43v-5h-7v-7h-8v-4h-4v-6h-4z"/>
+<path fill="#322947" d="M20 68h6v9h-2v-5h-4zm10 5h5v10h-5zm10 4h5v12h-5zm29 12h4v11h-4zm10 1h6v18h-4v-6h-2zm9-1h5v10h-3v-4h-2zm10-4h7v8h-3v4h-4zm15-6h5v10h-5zm10-4h5v8h-5zm9-3h5v7h-5z"/>
+<path fill="#916080" d="M26 72h3v6h-3zm9 4h5v5h-5zm10 5h4v8h-4zm29 8h3v7h-3zm13-2h3v6h-3zm19-6h4v8h-4zm14-3h2v4h-2z"/>
+<path fill="#217467" d="M16 58h126v10h-6v4h-8v4h-11v4h-13v5H89v4H69v-3H55v-4H43v-4H31v-4h-8v-4h-7z"/>
+<path fill="#88c653" d="M16 57h8v-4h10v-5h12v-4h12v-4h12v-4h22v4h13v4h12v4h12v5h8v4h7v6h-7v4h-9v4h-12v4h-12v4H91v4H70v-3H57v-3H44v-4H33v-4H23v-4h-7z"/>
+<path fill="#aed75c" d="M33 57h17v-8h43v4h33v8h-6v5h-12v8H95v5H77v-3H62v-4H49v-4H39v-3h-6z"/>
+<path fill="#267668" d="M23 57h7v-3h17v4h7v4H25zm25-9h7v-5h20v12H48zm44 3h16v-3h18v6h11v5h-9v3h-14v-4H92z"/>
+<path fill="#e8b564" d="M76 54h12v4h-6v5H70v5h23v-4h10v4h-5v6H81v-3H65v-4h-9v-6h12v-3h8z"/>
+<path fill="#ffe090" d="M77 55h8v3h-6v4H66v4h9v2h-13v-5h7v-3h8zm0 13h13v2H77zm12 2h6v2h-6z"/>
+<path fill="#3381ac" d="M42 65h12v3h7v3h9v3h7v7h-6v4H52V74h-5v-3h-5z"/>
+<path fill="#59d9e0" d="M44 66h9v3h7v3h9v3h6v5h-7v4H53v-8h4v-3h-6v-3h-7z"/>
+<path fill="url(#river)" d="M52 78h17v37H52z"/>
+<path fill="#d6fff0" d="M49 69h5v1h-5zm13 5h5v1h-5zm-9 4h7v2h-5v10h-2zm7 2h8v10h-2v-8h-5v6h-1z"/>
+<path fill="#7adbf4" d="M58 84h2v15h-2zm6 0h1v20h-1zm-8 9h1v13h-1zm14-7h1v8h-1z"/>
+<use href="#tree" x="49" y="50"/><use href="#tree" x="61" y="49"/><use href="#tree" x="106" y="49"/>
+<path fill="#422f49" d="M62 36h41v19H62z"/><path fill="#925246" d="M63 39h38v14H63z"/>
+<path fill="#543442" d="M63 43h38v2H63zm0 5h38v2H63z"/>
+<path fill="#ed9e5b" d="M64 40h16v14H64z"/><path fill="#412a42" d="M68 43h9v11h-9zM84 43h12v9H84z"/>
+<path fill="#ffdc72" d="M86 44h3v3h-3zm5 0h3v3h-3zm0 4h3v3h-3zm-5 0h3v3h-3zM70 44h5v4h-5z"/>
+<path fill="#482f46" d="M56 40v-5h4v-5h4v-5h4v-5h4v-3h23v4h4v4h3v5h3v5h4v5z"/>
+<path fill="#cb5354" d="M59 37v-1h3v-5h4v-5h4v-5h4v-2h19v4h4v5h3v4h3v4h3v1z"/>
+<path fill="#ff9970" d="M59 37v-2h4v-5h4v-5h4v-5h3v-1h19v2H75v5h-4v5h-4v5h-4v1z"/>
+<path fill="#993957" d="M76 24h20v2H76zm4 5h19v2H80zm4 5h18v2H84z"/>
+<path fill="#73394b" d="M66 38v-3h4v-5h4v-4h2v4h3v5h4v3z"/><path fill="#ffd274" d="M73 33h4v4h-4z"/>
+<path fill="#593645" d="M85 13h8v12h-8z"/><path fill="#c78272" d="M86 14h4v9h-4z"/><path fill="#c5b6e3" opacity=".75" d="M86 9h5v2h-5zm4-4h6v2h-6zm4-5h8v2h-8z"/>
+<path fill="#b97652" d="M65 54h16v3H65zm-3 4h16v2H62z"/><path stroke="#ffcd77" d="M65 54h16m-19 4h16"/>
+<use href="#tree" x="35" y="59"/><use href="#tree" x="119" y="55"/><use href="#tree" x="130" y="62" transform="translate(26 12) scale(.8)"/>
+<use href="#grass" x="38" y="65"/><use href="#grass" x="52" y="60"/><use href="#grass" x="80" y="77"/><use href="#grass" x="110" y="72"/><use href="#grass" x="87" y="62"/>
+<path fill="#55364b" d="M96 57h3v-2h11v2h3v10H96z"/><path fill="#ffb441" d="M98 58h13v3H98zm0 5h13v3H98z"/><path fill="#aa504b" d="M100 58h8v3h-8zm0 5h8v3h-8z"/><path fill="#fff0ab" d="M103 61h3v3h-3z"/>
+<use href="#star" x="108" y="51"/><path fill="#ffe0b9" d="M32 63h2v2h-2zm85 1h2v2h-2zm-42 9h2v2h-2zm29 0h2v2h-2z"/>
+</g>
+</svg></div>
+<p class="note">Design revision based on <code>dev</code> at <code>665c22c</code>, 29 December 2026. Start with the <a href="../docs/README.md">developer guide</a> for code you can change today. The mode switch, SDK, new paths, Studio and Blueprint examples below are proposals. Priority and status live in the index.</p>
+<p class="goal"><strong>First release test.</strong> An existing operator updates without editing configuration and sees the same game. A beginner changes a harvest reward in one place. A mode author adds a resource using only the documented SDK. A maintainer traces an unusual movement rule into the engine, changes it in a fork and finds the tests that protect other players.</p>
+</section>
+<section id="baseline">
+<h2>Baseline</h2>
+<p>The project already separates browser, server and shared code. <a href="client-server.md#implementation-checkpoints">ARCH01–ARCH03</a> established these boundaries. Client and server still ship together. Keep this delivery model for the prototype. Independent deployment belongs to <a href="client-server.md#arch04-build-and-deploy-independently">ARCH04</a>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Current contract</th>
+<th>Constraint for extensions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Area">World</td>
+<td data-label="Current contract"><a href="../src/ts/server/start.ts"><code>start</code></a> installs the main map and cave. The sample <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> is gated by <code>DEVELOPMENT</code>.</td>
+<td data-label="Constraint for extensions"><a href="../src/ts/server/world.ts"><code>World.getMainMap</code></a> uses the first map. Private instances have special house and island paths.</td>
+</tr>
+<tr>
+<td data-label="Area">Game logic</td>
+<td data-label="Current contract"><a href="../src/ts/server/maps/mainMap.ts"><code>createMainMap</code></a> attaches handlers. <a href="../src/ts/server/playerUtils.ts"><code>interactWith</code> and <code>useHeldItem</code></a> know about specific items.</td>
+<td data-label="Constraint for extensions">A held item and gift counters do not provide a general inventory, economy or crafting API.</td>
+</tr>
+<tr>
+<td data-label="Area">Entities</td>
+<td data-label="Current contract"><a href="../src/ts/common/entities.ts"><code>register</code></a> assigns types by order. <a href="../src/ts/client/entities.ts"><code>attachEntityView</code></a> uses the matching view table.</td>
+<td data-label="Constraint for extensions">Adding a registration on just one side can change what the same number means.</td>
+</tr>
+<tr>
+<td data-label="Area">Simulation</td>
+<td data-label="Current contract"><a href="../src/ts/server/world.ts"><code>World.update</code></a> moves entities, updates subscriptions and runs controllers. <a href="../src/ts/common/constants.ts"><code>SERVER_FPS</code></a> is 10.</td>
+<td data-label="Constraint for extensions"><a href="../src/ts/server/move.ts"><code>createMove</code></a> checks client positions. <a href="../src/ts/common/collision.ts"><code>updatePosition</code></a> assumes pony geometry for collision.</td>
+</tr>
+<tr>
+<td data-label="Area">Saves</td>
+<td data-label="Current contract"><a href="../src/ts/server/serverMap.ts"><code>saveMap</code> and <code>parseSavedMap</code></a> use type names for placed objects. <a href="../src/ts/server/mapSlots.ts"><code>manageMapSlot</code></a> checks permissions and revisions.</td>
+<td data-label="Constraint for extensions">Unknown types can invalidate a layout. <a href="../src/ts/server/db.ts">Account slots</a> use MongoDB. Keep <a href="postgresql-migration.md">DB01</a> separate.</td>
+</tr>
+<tr>
+<td data-label="Area">Tools</td>
+<td data-label="Current contract"><a href="../src/ts/components/tools/tools.module.ts">Tools routes</a> include entity, collision, map, palette, animation and sheet views. <a href="../README.md#additional-tools">Access rules</a> restrict this area.</td>
+<td data-label="Constraint for extensions">In-game <a href="../src/ts/server/serverActions.ts"><code>editorAction</code></a> requires a moderator and the editor flag. Some painting paths also require <code>BETA</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>How an interaction travels today</h3>
+<figure class=""><figcaption>Interaction path in the current build</figcaption><ol class="flow"><li>Input</li><li>Target ID</li><li>Server check</li><li>Handler</li><li>Region update</li><li>Client view</li></ol></figure>
+<p>A click in <a href="../src/ts/client/game.ts"><code>game.ts</code></a>, <a href="../src/ts/client/playerActions.ts"><code>interact</code></a> or a <a href="../src/ts/client/worldMap.ts">client trigger</a> sends a target ID. <a href="../src/ts/server/serverActions.ts"><code>ServerActions.interact</code></a> resolves that ID through the world. <code>interactWith</code> chooses a handler, trigger or built-in action. Changes that affect other players travel through region updates and <a href="../src/ts/common/encoders/updateEncoder.ts"><code>writeOneUpdate</code></a>. Each client renders the resulting state.</p>
+<p><strong>Snapshot of the investigation.</strong> The architecture check covered 447 modules, with 77 source and 43 runtime cycle paths and zero boundary violations. The catalog had 713 entries including the reserved slot, 190 building choices and 672 client views. Some triggers are invisible. Use these observations to compare the same revision. Type checking and 122 selected tests passed. No gameplay or integration with the external editor was tested in that review.</p>
+<h3>What changes the design</h3>
+<ul>
+<li><a href="../src/ts/components/shared/play-box/play-box.pug">PlayBox</a> already selects a server. <a href="../src/ts/server/config.ts">Configuration</a> selects a server entry and <a href="../src/ts/server/serverActionsManager.ts"><code>createServerActionsFactory</code></a> constructs its world. One optional mode setting per game server fits this path. Reuse the existing Play menu.</li>
+<li><a href="../src/ts/server/characterUtils.ts"><code>getCharacterState</code></a> reads the saved position by server ID. <a href="../src/ts/server/playerUtils.ts"><code>createCharacterState</code></a> records map ID and held type name. House and island slots live on the account. A separate game server ID helps with positions but does not isolate every piece of data.</li>
+<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> calls <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a> with tile indices from the original town. The <a href="../src/ts/server/maps/caveMap.ts">cave</a> and <a href="../src/ts/server/maps/islandMap.ts">island</a> return to named town spawns. Swapping the first map alone would leave these assumptions in place.</li>
+</ul>
+</section>
+<section id="architecture">
+<h2>Architecture</h2>
+<p><strong>Decision.</strong> Keep the existing TypeScript project and coordinated build. Ship the current game unchanged by default. Offer a single opt-in mode composed in source. A mode is a choice of maps and rules for one game server. A map is a location. An instance is a running copy of a map. “Place” may be a player-facing name for a destination. It needs no separate runtime object.</p>
+<figure class=""><figcaption>One codebase, two server configurations</figcaption><div class="stack"><a href="#fw02"><b>Play</b><span>Choose a server</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#baseline"><b>Pony Town</b><span>Default · Existing social game</span></a><a href="#expedition"><b>Expedition</b><span>Optional · Three modules using the SDK</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw01"><b>Shared source</b><span>Read and change the engine directly</span></a></div></figure>
+<h3>Modes, modules and add-ons</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it buys</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Choice">One self-contained mode file</td>
+<td data-label="What it buys">Easy to copy, but inventory rules would be duplicated across examples and tests.</td>
+<td data-label="Decision">Keep the entry file short. It selects the map, rules and settings.</td>
+</tr>
+<tr>
+<td data-label="Choice">Mode with ordinary TypeScript modules</td>
+<td data-label="What it buys">Direct imports, type checking and navigation to definitions. A creator can change one rule or combine several.</td>
+<td data-label="Decision">Use this for Expedition. A module is a function or file owned by the mode until a second real caller needs it.</td>
+</tr>
+<tr>
+<td data-label="Choice">Independently distributed add-on</td>
+<td data-label="What it buys">An operator can install and update someone else's feature without editing a mode. Requires discovery, compatibility, permissions and rollback.</td>
+<td data-label="Decision">Defer the loader. Test demand and simpler alternatives at <a href="#fw08">FW08</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A server with only Pony Town needs no extra configuration, mode picker, SDK initialization, graph interpreter or new UI. Interactive chat, parties, character editing, building, islands, existing events and moderation remain part of the base game. Leave working code in place. Extract a shared function when a concrete second use appears.</p>
+<h3>Proposed source layout</h3>
+<p>Keep the current client, shared, server and tool directories. Add the example as one folder. The proposed <code>server/modes/expedition/index.ts</code> is the first file a new author opens. Create a new file only when it owns behavior.</p>
+<pre><code class="language-text">src/ts/
+├── common/                 # entities, contracts, movement
+├── client/                 # input, rendering, local state
+├── components/tools/       # existing editor tools
+└── server/
+    ├── start.ts
+    ├── maps/               # existing Pony Town maps
+    ├── world.ts
+    └── modes/expedition/   # proposed example
+        ├── index.ts        # settings and composition
+        ├── map.ts          # terrain, spawn and placements
+        ├── gathering.ts
+        ├── inventory.ts
+        └── chest.ts
+</code></pre>
+<h3>Delivery order</h3>
+<figure class=""><figcaption>First playable example and follow-up work</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Guide and SDK</a><a href="#fw02"><small>FW02</small>Mode</a><a href="#fw04"><small>FW04</small>Modules</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>New entity types</a><a href="#fw05"><small>FW05</small>Studio</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw07"><small>FW07</small>Separate physics trials</a><a href="#fw08"><small>FW08</small>Add-ons on demand</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Independent work on asset selection</a></div></div></figure>
+<p>Follow FW01 → FW02 → FW04 using existing graphics. The numeric references stay stable across revisions. In parallel, <a href="#asset-packs">FW03A and FW03B</a> separate the asset choice from game modes. FW03 adds new gameplay types when needed. Studio, Blueprint and physics are separate follow-ups. Distribution depends on operator demand.</p>
+</section>
+<section id="asset-packs">
+<h2>Asset packs</h2>
+<p><strong>Choose the rules and the assets separately.</strong> The same Pony Town or Expedition rules should work with the current art or a compatible replacement. Start with one pack per coordinated website, client and game server build. All game servers sharing that client use the same pack. Different simultaneous packs require separate deployments at first. Player-selected cosmetics and live switching remain later options.</p>
+<figure class=""><figcaption>How a build selects its resources</figcaption><div class="stack"><a href="#asset-packs"><b>Build configuration</b><span>assetPack</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03a-pack-selection"><b>Default</b><span>Existing sources</span></a><a href="#fw03a-pack-selection"><b>Partial</b><span>Explicit base</span></a><a href="#fw03b-independent-release"><b>Standalone</b><span>No fallback</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw03a-pack-selection"><b>Resolved files</b><span>Origins · Keys · Gameplay data · Licenses</span></a><span class="arrow" aria-hidden="true">↓</span><a href="#fw03b-independent-release"><b>Release checks</b><span>Website · Docker image · Source ZIP</span></a></div></figure>
+<h3 id="fw03a-pack-selection">FW03A Pack selection</h3>
+<p>The current <a href="../config-template.json"><code>assetsPath</code></a> supplies inputs to <a href="../src/ts/tools/create-sprites.ts"><code>create-sprites.ts</code></a>. <a href="../gulpfile.js">Gulp</a> puts generated sheets into <code>assets/images</code> and copies <code>assets/**/*</code>, including music and sounds. Changing only the graphics input cannot isolate a release.</p>
+<p><strong>Proposed configuration fragment.</strong> The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;assetPack&quot;: &quot;packs/orchard/pack.json&quot;
+}
+</code></pre>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Selection</th>
+<th>Resolution</th>
+<th>Expected outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Selection">Existing configuration</td>
+<td data-label="Resolution">With <code>assetPack</code> absent, keep <code>assetsPath</code> and current static sources.</td>
+<td data-label="Expected outcome">An update preserves the original look, sound and behavior.</td>
+</tr>
+<tr>
+<td data-label="Selection">Partial replacement</td>
+<td data-label="Resolution">The pack explicitly names one base. Override only listed keys and record inherited sources.</td>
+<td data-label="Expected outcome">A beginner can replace a tree and one sound. A pack inheriting Pony Town assets still depends on them.</td>
+</tr>
+<tr>
+<td data-label="Selection">Standalone replacement</td>
+<td data-label="Resolution">No base. Use only declared files. Missing required content stops the build. Optional music can be explicitly disabled.</td>
+<td data-label="Expected outcome">A missing icon produces a diagnostic with the key and source. Disabled audio produces no requests.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Pack contract.</strong> A selected manifest takes precedence over legacy paths. Never silently fall back if it is invalid. Record a schema version, pack ID and version, optional base, logical keys, local files and credits. Reject duplicate keys, files outside the pack, unsupported versions and missing references. Resolve once before building. Feed the same resolved list to Studio, generators, static copying and packaging. Packs contain data only and require no add-on loader.</p>
+<p><strong>Keep appearance separate from gameplay.</strong> Replace a tree under its existing key. Preserve object IDs, placement, hit areas, tile scale, animation slots and character option order. Adapt source frames, origins and palettes to the existing <a href="../src/ts/client/sheets.ts">sheet layout</a>. <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> derives bounds, <a href="../src/ts/client/terrainData.ts">terrain samples</a> and <a href="../src/ts/common/compressPony.ts">character color counts</a> from graphics. Validate gameplay-relevant values against the same ruleset. A change to movement or save interpretation needs a separate versioned change.</p>
+<p class="accept"><strong>Acceptance.</strong> Document a first replacement with an original fixture. Build the default, change only the selected pack, rebuild and revert in the same workspace. Verify that the <a href="../tools/dev-server.cjs">local manager</a> invalidates stale generated files. Test both clients, old characters and map saves. Fail on a broken selection before replacing a working build.</p>
+<h3 id="fw03b-independent-release">FW03B Independent release</h3>
+<ol>
+<li><strong>Inventory the full distribution.</strong> Include characters, terrain, objects, UI, fonts, effects, <a href="../src/ts/components/services/audio.ts">music and interface sounds</a>, <a href="../src/ts/components/services/hoofAudio.ts">hoofsteps</a>, <a href="../src/ts/server/routes/index.ts">loading images</a>, logos, favicons, previews and offline pages. Check embedded assets, map data and generated files for inherited material. Keep references and test fixtures outside the shipped set.</li>
+<li><strong>Track provenance.</strong> Keep author, source, license or permission, modifications and attribution for each file or documented group. Trace outputs to their inputs, including atlases and terrain. A standalone build may still include noncommercial material. For a release intended to exclude Pony Town and noncommercial assets, block unknown, excluded and inherited inputs, then review permissions and required notices. See the <a href="../README.md#licensing">project terms</a> and <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. A build report cannot grant usage rights.</li>
+<li><strong>Prove independence.</strong> Build from clean inputs with original Pony Town media, derived files and caches absent. Stage only approved files. Inspect the web build, <a href="../Dockerfile">Docker image</a> and <a href="../.github/release-archive.py">source ZIP</a> separately. The ZIP currently includes whole source asset directories. Rebuild from the independent ZIP, then test an upgrade over an existing installation with a warm <a href="../workbox-config.js">service worker and music cache</a>.</li>
+</ol>
+<p class="accept"><strong>Acceptance.</strong> Attach file inventories, provenance and comparison results. Verify login, character editing, movement, building, sound and offline reload with no excluded files served or requested. Missing approved replacements block this milestone. A partial pack or a muted soundtrack cannot establish independence.</p>
+</section>
+<section id="fw01">
+<h2><span>FW01</span>Engine and SDK</h2>
+<p><strong>Deliverable.</strong> Make common tasks easy and engine changes discoverable. The SDK begins as documented, typed exports in this repository. Reuse a working helper directly when its contract is suitable. Add a narrow adapter where the caller would otherwise depend on internal state. No separately published package, custom loader, universal event bus or new directory hierarchy is required.</p>
+<h3>Three ways to change the game</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Reader</th>
+<th>First task</th>
+<th>What must be clear</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Reader">Beginner</td>
+<td data-label="First task">Follow the <a href="../docs/README.md#first-change">sign tutorial</a> today. In Expedition change <code>woodPerHarvest</code> from 2 to 3, restart and pick up wood.</td>
+<td data-label="What must be clear">Where to edit, how to run, which result to expect and how to undo it. No package or network knowledge required.</td>
+</tr>
+<tr>
+<td data-label="Reader">Mode author</td>
+<td data-label="First task">Add a resource, handle its interaction, grant an item, notify the player and schedule its return.</td>
+<td data-label="What must be clear">Documented SDK calls, types, examples, scope and failure behavior. No engine edits for these tasks.</td>
+</tr>
+<tr>
+<td data-label="Reader">Engine developer</td>
+<td data-label="First task">Follow <a href="../docs/README.md#find-the-right-edit">the source map</a> to change movement, rendering, networking or saves in a fork.</td>
+<td data-label="What must be clear">Source owner, callers, invariants, tests and migration costs. Internal APIs can change on upgrade.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Documentation is part of the feature</h3>
+<p>Start with searchable, linked Markdown in <code>docs/</code> and TypeScript help in the editor. Use <a href="https://wiki.facepunch.com/gmod/">Facepunch’s learning index</a>, <a href="https://wiki.facepunch.com/gmod/States">execution contexts</a> and <a href="https://wiki.facepunch.com/gmod/hook.Add">function pages</a> as documentation examples. Keep Redux terminology and runtime rules. A dedicated wiki service can wait.</p>
+<ol>
+<li>Link each recipe from a task index with the file, symbol, prerequisites, smallest working edit, command, expected result, likely mistakes and recovery. Keep tutorials for first steps separate from reference entries and engine walkthroughs.</li>
+<li>Public operations need a short TSDoc summary, execution side, signature, parameters with units and defaults, return value, permissions, errors, lifetime, version and a tested example. Link the implementation, tests, related events and matching Blueprint node when available. Mark proposals clearly until executable.</li>
+<li>For source changes, document the call path and who owns mutable state. Prefer named functions and explicit imports. Comment why a constraint matters, such as numeric ID order, coordinate units or rechecking a target after a delay. Update the recipe and tests in the same change.</li>
+</ol>
+<h3>SDK coverage</h3>
+<p>Begin with map placement, interaction, a private message and a map-owned delay. Inventory rules live in Expedition. Expose typed inputs and results without exposing accounts, sockets or database handles. Measure coverage by running common recipes. Record each one that still requires internal imports and why. Promote recurring, stable operations only. Keep source modification a supported route for exceptional needs.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Potential operations as demand grows</th>
+<th>Owner and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Potential operations as demand grows"><code>events</code>, <code>commands</code>, <code>timers</code></td>
+<td data-label="Owner and limits">Register names and typed payloads. Return a disposer, bind it to the owning scope and check permissions at execution.</td>
+</tr>
+<tr>
+<td data-label="Potential operations as demand grows"><code>players</code>, <code>entities</code>, <code>maps</code>, <code>world</code></td>
+<td data-label="Owner and limits">Resolve current handles on the server. Scope queries to visible regions and authorized instances. Reject stale references.</td>
+</tr>
+<tr>
+<td data-label="Potential operations as demand grows"><code>physics</code>, <code>input</code></td>
+<td data-label="Owner and limits">Register movement queries and named actions. The client maps keys, mouse, touch and gamepad to intents.</td>
+</tr>
+<tr>
+<td data-label="Potential operations as demand grows"><code>ui</code>, <code>audio</code>, <code>assets</code></td>
+<td data-label="Owner and limits">Present approved local views, effects and resources. Client effects never grant rewards.</td>
+</tr>
+<tr>
+<td data-label="Potential operations as demand grows"><code>network</code>, <code>storage</code></td>
+<td data-label="Owner and limits">Validate named message schemas, rate and size. Restrict writes to the module namespace. Keep sockets, credentials and database records private.</td>
+</tr>
+</tbody>
+</table></div>
+<p class="accept"><strong>Acceptance.</strong> A newcomer completes the sign tutorial without private guidance. Trace its implementation to <a href="../src/ts/server/controllerUtils.ts"><code>createSignWithText</code></a> and <a href="../src/ts/server/chat.ts"><code>sayTo</code></a>. Verify the first SDK example with the real engine and an isolated test. A maintainer can find the movement path and its checks from the same index. Publish migration notes when changing a supported signature.</p>
+</section>
+<section id="fw02">
+<h2><span>FW02</span>Modes and lifecycle</h2>
+<p><strong>Deliverable.</strong> Add one optional field to <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Omitted or <code>town</code> selects the existing startup path. Only <code>expedition</code> opts in. Reject other explicit values before admission. The following proposed fragment belongs to a second entry in <a href="../config-template.json"><code>servers[]</code></a>. Supply the normal host, port, path and other deployment fields separately.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;id&quot;: &quot;demo&quot;,
+  &quot;name&quot;: &quot;Expedition&quot;,
+  &quot;mode&quot;: &quot;expedition&quot;
+}
+</code></pre>
+<ol>
+<li>Keep the existing server entry and ID. Run the demo separately using the current <a href="../README.md#starting-as-multiple-processes">multiple-process model</a>. The operator selects the mode. Players use Play to pick a server. A single town installation has no demo entry.</li>
+<li>In <a href="../src/ts/server/start.ts"><code>start</code></a>, select the appropriate map setup by direct import. Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.</li>
+<li>Give Expedition its own public map, spawn and minimap. Keep town seasonal tile edits and town-only travel destinations confined to town. Check <a href="../src/ts/server/world.ts"><code>joinClientToWorld</code></a> before resolving saved map IDs. Unavailable maps need a safe demo spawn. Never load or rewrite account house and island slots through demo actions.</li>
+<li>Reuse the <a href="../src/ts/server/serverInterfaces.ts">controller lifecycle</a>. Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.</li>
+</ol>
+<p class="accept"><strong>Acceptance.</strong> Boot an unchanged config in a normal build. Verify chat, parties, editor access, island saves, cave return, season change and reconnect. Add the demo with its own ID. Visit both servers with the same character, restart and rejoin. Verify independent spawns and untouched town saves. Reject a misspelled mode. Remove the demo entry and confirm the original server still works.</p>
+</section>
+<section id="fw03">
+<h2><span>FW03</span>Content and compatibility</h2>
+<p><strong>Deliverable.</strong> Add a new kind of tree with distinct gameplay using the existing shared catalog and client views. A reskin alone belongs to <a href="#asset-packs">asset selection</a>. Reuse standard types for the first Expedition prototype. A normal change to the number of items harvested must not require a new entity ID, protocol field, art build or dependency resolver.</p>
+<h3>One object, three identities</h3>
+<figure class=""><figcaption>Agreement before entering the world</figcaption><ol class="flow"><li>Definitions</li><li>Shared build</li><li>Type table</li></ol><span class="arrow" aria-hidden="true">↓</span><div class="pair"><b>Server rules</b><b>Client views</b></div><span class="arrow" aria-hidden="true">↓</span><div class="pair"><div class="branch yes"><strong>Match</strong>Join the world</div><div class="branch no"><strong>Mismatch</strong>Stop and identify the build</div></div></figure>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Identity</th>
+<th>Example</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Identity">Content key</td>
+<td data-label="Example"><code>expedition:apple_tree</code></td>
+<td data-label="Lifetime">Persistent across saves and builds. Preserve existing unqualified base names and document aliases when renaming content.</td>
+</tr>
+<tr>
+<td data-label="Identity">Wire type</td>
+<td data-label="Example"><code>713</code> (illustrative)</td>
+<td data-label="Lifetime">Compact agreed value for this catalog. Preserve the base prefix, append new types deterministically and reject overflow.</td>
+</tr>
+<tr>
+<td data-label="Identity">Live entity</td>
+<td data-label="Example"><code>entityId</code></td>
+<td data-label="Lifetime">Server-assigned reference to one tree in one live world. Re-resolve the target before each mutation.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Build.</strong> Compose gameplay definitions with <a href="../src/ts/common/mixins.ts">mixins</a> and <a href="../src/ts/common/colliders.ts">colliders</a>. Bind <a href="../src/ts/client/entityViews.ts">client views</a> by the same key. Feed source art through <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> and the <a href="../gulpfile.js">sprite pipeline</a>. Check atlas references, origins, bounds, palettes, generated <code>gameplay.ts</code> and <code>terrain.bin</code> together. The server must run without loading graphics.</p>
+<p><strong>Network.</strong> A server mapping 714 to a cart and a client mapping it to a tree would disagree about the same packet. Keep client and server on the same verified build for joins and reconnects. Check the catalog and asset references during that build. Reject incompatible builds with a recovery message. Keep <a href="../src/ts/common/serverContracts.ts">request</a> and <a href="../src/ts/common/clientContracts.ts">callback</a> order, enum values and existing bit layouts. Append any required methods. Update <a href="../src/ts/common/encoders/updateEncoder.ts"><code>writeOneUpdate</code></a> and <a href="../src/ts/common/encoders/updateDecoder.ts"><code>readOneUpdate</code></a> together if a new field is necessary.</p>
+<p><strong>Persistence.</strong> Reuse existing names in map and character saves. Keep new permanent keys stable. Audit nested references before any format change. Validate and migrate a copy. On unknown content, retain the original slot and current layout, report the missing key and offer retry after restoring the matching build.</p>
+<p class="accept"><strong>Acceptance.</strong> Round-trip an old map and a new object in a disposable fixture. Compare base IDs and two client views. Exercise missing content, duplicate keys and mismatched builds. Preserve original bytes on failure. Keep catalog agreement in the coordinated build and existing version checks until independent distribution justifies a new negotiation protocol.</p>
+</section>
+<section id="fw04">
+<h2><span>FW04</span>Gameplay modules</h2>
+<p><strong>Deliverable.</strong> Assemble <a href="#expedition">Expedition</a> from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. The example below illustrates direct composition in <code>index.ts</code>. The functions are proposals.</p>
+<pre tabindex="0"><code class="language-typescript"><span class="kw">import</span> { createInventory } <span class="kw">from</span> <span class="str">'./inventory'</span>;
+<span class="kw">import</span> { placeGatheringSpots } <span class="kw">from</span> <span class="str">'./gathering'</span>;
+<span class="kw">import</span> { placeChest } <span class="kw">from</span> <span class="str">'./chest'</span>;
+
+const woodPerHarvest = 2;
+
+<span class="kw">export</span> function setupExpedition(map: ModeMap) {
+	const inventory = createInventory();
+	placeGatheringSpots(map, inventory, { woodPerHarvest });
+	placeChest(map, inventory);
+}
+</code></pre>
+<p><strong>How the parts fit.</strong> The host supplies a map-scoped SDK context (<code>ModeMap</code> in the sketch). Gathering owns the availability and respawn of each resource. Inventory owns counts, capacity and validated transfers. The chest owns shared state and uses inventory for the transfer. A private message reports the result. Only visible changes go to observers. Neither feature reaches into a live account.</p>
+<p><strong>Exercise.</strong> Change one constant and verify the new count. Remove the <code>placeChest</code> call and its unused import. Gathering and inventory must still work, and no chest should appear. Reconnect the call. Demonstrate why composition is useful before adding any plugin mechanism.</p>
+<h3>Possible extensions to the same example</h3>
+<p>The following capabilities are candidates for later iterations. Keep the first playable loop small. Further features should reuse the same example or be left to downstream authors.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Responsibilities</th>
+<th>Required check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Module">Inventory and equipment</td>
+<td data-label="Responsibilities">Item stacks, capacity, transfers, held item, tool slots and persistent ownership.</td>
+<td data-label="Required check">A full bag or repeated transfer cannot lose or duplicate an item.</td>
+</tr>
+<tr>
+<td data-label="Module">Resources and crafting</td>
+<td data-label="Responsibilities">Harvest tools, cooldowns, recipes and respawn per map instance.</td>
+<td data-label="Required check">Consume materials and deliver the result together. Restore the resource once.</td>
+</tr>
+<tr>
+<td data-label="Module">Economy and traders</td>
+<td data-label="Responsibilities">Balances, prices, stock, offers and receipts.</td>
+<td data-label="Required check">Revalidate the quote, distance and balance at confirmation. Cancel safely on disconnect.</td>
+</tr>
+<tr>
+<td data-label="Module">NPC, quests and professions</td>
+<td data-label="Responsibilities">Dialogue branches, quest state, skill progress and rewards.</td>
+<td data-label="Required check">Rejoining restores progress. Replaying a completed step cannot issue another reward.</td>
+</tr>
+<tr>
+<td data-label="Module">Attributes, health and combat</td>
+<td data-label="Responsibilities">Server-owned stats, equipment effects and damage rules per mode.</td>
+<td data-label="Required check">Pony Town players take no damage with combat disabled. Test movement and weapons in FW07.</td>
+</tr>
+</tbody>
+</table></div>
+<p class="accept"><strong>Acceptance.</strong> Two players gather, deposit and withdraw a known quantity. Race for the last item. The total must balance with one successful withdrawal. A player on a different map cannot trigger the chest. Disconnect, dispose the map and verify cleanup. Confirm that the base game gained no inventory, combat controls or new persistent fields.</p>
+</section>
+<section id="fw05">
+<h2><span>FW05</span>Redux Studio</h2>
+<p><strong>Deliverable.</strong> Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected <a href="#asset-packs">asset pack</a>, including its license information. Start from the existing <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, <a href="../src/ts/components/tools/tools-collisions/">collision</a>, <a href="../src/ts/components/tools/tools-map/">map</a>, <a href="../src/ts/components/tools/tools-animation/">animation</a>, <a href="../src/ts/components/tools/tools-palette/">palette</a> and <a href="../src/ts/components/tools/tools-sheet/">sprite sheet</a> tools.</p>
+<figure class=""><figcaption>Studio workspace concept</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Market</span><b>▷ Test</b></div><div class="panes"><div><b>Hierarchy</b><p>Expedition</p>↳ Map<br>↳ Tree<strong>↳ Trader</strong>↳ Chest</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Inspector</b><p>Position</p>Sprite<br>Collider<br>Interaction<br>Dialogue</div></div><div class="bar">Assets　 Console　 Blueprint　 Animation　 Profiler</div></div></figure>
+<ol>
+<li><strong>Import.</strong> Select an image or atlas entry. Set the origin, draw order, palette, grip, seasonal variants, light and animation frames. Validate dimensions, provenance and required files.</li>
+<li><strong>Geometry.</strong> Draw or adjust collision shapes, flight blocking, platforms, interaction areas and triggers. Offer automatic suggestions with manual correction. Preview walking, flying and holding at game scale.</li>
+<li><strong>Behavior.</strong> Attach components, dialogues and graphs. Save a trader with a sprite, interaction area, conversation and stock as a versioned prefab. Keep instance overrides separate. Support undo, redo, draft recovery and explicit publishing.</li>
+<li><strong>Test.</strong> Start and stop an isolated preview. Show invalid references in the inspector and execution errors in the console. Compare lighting, occlusion and collisions with live play before publishing. Follow <a href="../SPEC_UI.md">UI</a> and <a href="../SPEC_GAME_DESIGN.md">game design</a> standards.</li>
+</ol>
+<p><strong>Two access levels.</strong> Studio authors can manage a local project, assets, scripts and debugging. In-game creators see only authorized prefabs, maps and graph operations. Check owner, guest and party permissions on the server at edit, publish and execution time. Do not expose developer tools by granting island editing rights.</p>
+<h3>Sprite editor integration</h3>
+<p>Evaluate <a href="https://github.com/zaxa651/pony-town-sprite-editor">zaxa651’s editor</a> at revision <code>ac85517</code>. The <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">preview builder</a> expects a different source layout and instruments <code>registerMix</code>. Redux separates <code>register</code> from view binding. Prefer an independent importer for the <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">version 3 project data</a>.</p>
+<ul>
+<li>Map only supported fields such as <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> and <code>fps</code>. Validate coordinates, sizes and references. Report unsupported behavior. Never evaluate <code>extraCode</code>, mixin expressions or imported scripts. Leave the draft intact on failure.</li>
+<li>A separate fork is an alternative subject to the <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/LICENSE.md">editor license</a>. Review attribution, public corresponding source, change notices, same-license distribution and commercial restrictions before reuse. Keep <a href="../README.md#licensing">Redux code and asset terms</a> distinct. Track credit and license per pack. Support replacement of the bundled artwork and music.</li>
+</ul>
+<p class="accept"><strong>Acceptance.</strong> Round-trip a supported fixture and compare anchors, interaction bounds, collision masks and palette on two clients. Reject an invalid file without losing edits. Edit one trader instance without changing its neighbor. Stop the preview without touching a live map. Test mouse, keyboard, touch, focus and unauthorized edits.</p>
+</section>
+<section id="fw06">
+<h2><span>FW06</span>Blueprint</h2>
+<p><strong>Deliverable.</strong> Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.</p>
+<figure class="demo"><figcaption>Shared chest · interactive example</figcaption><div class="controls" role="group" aria-label="Simulated input"><button type="button" aria-pressed="true" data-case="0">Has a key</button><button type="button" aria-pressed="false" data-case="1">No key</button><button type="button" aria-pressed="false" data-case="2">Bag full</button><button type="button" aria-pressed="false" data-case="3">Already open</button></div><div class="graph" data-state="yes"><div class="event">On interaction</div><span class="arrow" aria-hidden="true">↓</span><div class="decision">Can this player open the chest?</div><div class="fork"></div><div class="pair"><div class="branch yes"><strong>Yes · Commit together</strong>Use key + open + grant reward</div><div class="branch no"><strong>No · Keep state</strong>Explain why to the player</div></div></div><output aria-live="polite">Key consumed. Both players see an open chest. One receives the reward.</output></figure>
+<p>The chest is shared within one map instance. Validate range, permission, key ownership, unopened state and available inventory capacity as one server operation. Commit key consumption, the opened state and the reward together. Emit sound and visual effects after success. Two simultaneous users must never receive the same reward.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Node family</th>
+<th>Initial operations and later uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Node family">Events and time</td>
+<td data-label="Initial operations and later uses">Interact, spawn, enter area, delay, cooldown and owner-bound timer.</td>
+</tr>
+<tr>
+<td data-label="Node family">Logic and data</td>
+<td data-label="Initial operations and later uses">Branch, compare, AND, OR, scoped get/set, arithmetic, distance and bounded random values.</td>
+</tr>
+<tr>
+<td data-label="Node family">Player and world</td>
+<td data-label="Initial operations and later uses">Query position, teleport, spawn, destroy, set state, time and weather when allowed.</td>
+</tr>
+<tr>
+<td data-label="Node family">Modules and presentation</td>
+<td data-label="Initial operations and later uses">Check inventory, give or remove items, complete a trade, show a dialog, notify and play a sound.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Format.</strong> Store a schema version, required module versions, stable node IDs, operation keys, typed constants and port-to-port edges. Keep canvas positions separate from execution. The following fragment shows the event and the authorized operation.</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;schema&quot;: 1,
+  &quot;requires&quot;: { &quot;expedition&quot;: &quot;1.0.0&quot; },
+  &quot;nodes&quot;: [
+    { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot; },
+    { &quot;id&quot;: &quot;open&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot; }
+  ],
+  &quot;edges&quot;: [
+    [&quot;use.next&quot;, &quot;open.exec&quot;],
+    [&quot;use.actor&quot;, &quot;open.player&quot;],
+    [&quot;use.target&quot;, &quot;open.chest&quot;]
+  ]
+}
+</code></pre>
+<p><strong>Runtime.</strong> Validate on import, publish and load. Reject unknown operations, bad types, unbounded cycles and disallowed targets. Bound graph size, steps per event, event cascades, active timers and spawned entities per owner. Recheck after delays. Stop a failing graph, release its resources and identify the node in a trace. Provide breakpoints, step-through, variable inspection and a test reset. Never compile arbitrary user text into code.</p>
+<p class="accept"><strong>Acceptance.</strong> Replay the same input sequence against TypeScript and Blueprint. Compare inventory, chest state, notifications and observers for success, missing key, full inventory, a race and a disconnect. Reject an oversized graph without delaying other maps. A creator must also build a door, teleport or NPC dialog without writing code.</p>
+</section>
+<section id="fw07">
+<h2><span>FW07</span>Physics, combat and vehicles</h2>
+<p><strong>Deliverable.</strong> Extend movement to objects with their own shapes. Test a target range and a two-seat cart before committing to general rigid-body physics. Keep the existing <a href="../src/ts/server/move.ts">movement path</a> for normal walking until parity is proven.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Build</th>
+<th>Prove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Step">Kinematic</td>
+<td data-label="Build">Shape queries, walking, flight, water, acceleration, sliding, seats and steering.</td>
+<td data-label="Prove">A bicycle, cart or boat respects its footprint and travel surface. Existing ponies can still stand, sit and land.</td>
+</tr>
+<tr>
+<td data-label="Step">Dynamic</td>
+<td data-label="Build">Knockback, pushing, moving obstacles and swept projectile checks.</td>
+<td data-label="Prove">Fast projectiles do not skip a thin wall. Nearby observers agree on hit and movement results.</td>
+</tr>
+<tr>
+<td data-label="Step">Rigid bodies</td>
+<td data-label="Build">Evaluate mass, rotation, impulses and joints only for a demonstrated mode need.</td>
+<td data-label="Prove">Measure CPU, bandwidth and stability before choosing a library or enabling the feature.</td>
+</tr>
+</tbody>
+</table></div>
+<p>These sketches describe game parameters for a later trial. Start with ordinary typed functions. Decide whether a general component format is useful after comparing the weapon and the cart.</p>
+<pre tabindex="0"><code class="language-typescript">defineItem({
+	id: <span class="str">'combat:revolver'</span>,
+	components: [
+		Equippable(),
+		RangedWeapon({ damage: 20, range: 12, cooldown: 0.5 }),
+		Magazine({ capacity: 6, ammo: <span class="str">'combat:ammo'</span> })
+	]
+});
+
+defineEntity({
+	id: <span class="str">'vehicles:cart'</span>,
+	components: [
+		Sprite(<span class="str">'cart'</span>), Collider.rect(-24, -8, 48, 16),
+		Vehicle({ maxSpeed: 8, acceleration: 2 }),
+		Seats(2), Storage(12)
+	]
+});
+</code></pre>
+<p><strong>Combat.</strong> Start with a practice target, then melee, immediate line-of-sight hits and finally traveling projectiles. The server checks equipped item, aim, ammunition, cooldown in seconds, range in tiles, obstacles, target eligibility and mode rules. Replicate the confirmed outcome and play appropriate effects.</p>
+<p><strong>Vehicles.</strong> Define speed in tiles per second and acceleration in tiles per second squared. One driver controls the vehicle. Passengers inherit its position and cannot steer. Resolve competing seat requests, safe dismount, storage ownership, transitions and driver disconnect on the server.</p>
+<p class="accept"><strong>Acceptance.</strong> Measure before changing the 100 ms server interval. Test fixed physics substeps with bounded catch-up if needed. Compare client prediction, authoritative reconciliation and remote interpolation under latency and packet jitter. Record tick and delivery percentiles, missed deadlines, CPU, memory, traffic and correction frequency under matched workloads. Verify a blocked shot, simultaneous boarding and a driver disconnect from both clients.</p>
+</section>
+<section id="fw08">
+<h2><span>FW08</span>Distribution and isolation</h2>
+<p><strong>Decision before implementation.</strong> Keep add-ons out of the initial distribution. First document copying a module, importing it and rebuilding. Share a plain TypeScript library through the existing package tooling if two independent projects need it. Use the <a href="#asset-packs">asset pack</a> for artwork without introducing executable extensions.</p>
+<p><strong>When a loader is justified.</strong> Record an actual case where an operator must independently install, combine, update and roll back a third-party feature without editing mode source. Compare the steps and failure modes with a direct import. Only then specify a manifest, supported API versions, dependency order, conflict diagnostics, permissions, attribution and rollback. Runtime code downloads, a marketplace and untrusted scripting are separate decisions.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Trust level</th>
+<th>Runs where</th>
+<th>Required safeguards</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Trust level">Reviewed TypeScript or JavaScript</td>
+<td data-label="Runs where">Operator-installed server package or reviewed client bundle</td>
+<td data-label="Required safeguards">Treat server code as having process privileges. Review dependencies and client data access. SDK types alone cannot isolate code.</td>
+</tr>
+<tr>
+<td data-label="Trust level">Blueprint</td>
+<td data-label="Runs where">Server interpreter scoped to the owning player or map</td>
+<td data-label="Required safeguards">Allow listed operations only. Validate permissions, quotas and effects even after a delay.</td>
+</tr>
+<tr>
+<td data-label="Trust level">Untrusted user scripts</td>
+<td data-label="Runs where">Future isolated execution service, disabled by default</td>
+<td data-label="Required safeguards">Grant explicit capabilities, bound time, memory, output and messages. No direct filesystem, network, database, credential or engine access.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Evaluate a separately constrained runtime such as QuickJS in WebAssembly. <a href="https://nodejs.org/api/vm.html">Node’s VM documentation</a> rules out using <code>node:vm</code> as a security boundary. Require a threat model, resource exhaustion tests and a review before enabling untrusted code. Lua remains optional behind the same operation contracts.</p>
+<p class="accept"><strong>Acceptance.</strong> Publish a decision with a reproducible installation or upgrade scenario. If ordinary imports suffice, close the evaluation with the simpler guide. If packages are needed, prototype incompatible versions, failed updates and restoration of the last working set before opening a catalog. Keep untrusted execution disabled until its separate isolation checks pass.</p>
+</section>
+<section id="expedition">
+<h2>Expedition</h2>
+<p><strong>One optional demonstration.</strong> Two players gather wood into personal inventories and exchange it through a shared chest. The first version keeps counters per character in the demo map for its lifetime, including a reconnect. Map disposal or server restart clears them. Tell testers about the reset before entry. Do not write demo data into town saves.</p>
+<figure class=""><figcaption>One complete play session</figcaption><ol class="flow"><li>Enter</li><li>Gather</li><li>Inventory</li><li>Deposit</li><li>Chest</li><li>Withdraw</li></ol></figure>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Creator task</th>
+<th>Observable result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Milestone">FW02</td>
+<td data-label="Creator task">Join the demo through Play and interact with a sign.</td>
+<td data-label="Observable result">The town server stays unchanged. Rejoining places each character on a valid map.</td>
+</tr>
+<tr>
+<td data-label="Milestone">FW04</td>
+<td data-label="Creator task">Gather, store, withdraw and wait for a resource to return.</td>
+<td data-label="Observable result">A second client sees the resource disappear and return. Only the owner sees personal counts.</td>
+</tr>
+<tr>
+<td data-label="Milestone">FW03</td>
+<td data-label="Creator task">Add a new tree type with its own harvesting rules.</td>
+<td data-label="Observable result">Both clients agree on visuals and collision. The server can restart with the same catalog.</td>
+</tr>
+<tr>
+<td data-label="Milestone">FW05–FW06</td>
+<td data-label="Creator task">Use the same map to test a locked reward chest, then implement that variant in Blueprint.</td>
+<td data-label="Observable result">The graph and TypeScript give identical results. The original exchange chest stays available.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Later experiments.</strong> Add ore, an axe recipe, a trader or persistent progression one at a time if needed to teach an operation. Keep a single example. Any persistent variant needs a separate storage design and migration checks.</p>
+<p><strong>Final exercise.</strong> Ask an independent creator to add a harvestable using an existing sprite. The SDK recipe should require edits only to the demo. Separately ask a developer to trace and change a movement rule in a fork. Document each missing step and measure how many routine recipes still require engine changes.</p>
+</section>
+<section id="estimates">
+<h2>Feasibility and estimates</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Complexity</th>
+<th>Features</th>
+<th>Main cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Complexity">Low</td>
+<td data-label="Features">Custom maps, interactive objects, teleports</td>
+<td data-label="Main cost">Expose existing map and interaction paths safely.</td>
+</tr>
+<tr>
+<td data-label="Complexity">Moderate</td>
+<td data-label="Features">Items, inventory, economy, NPC, quests, professions, melee and sprite import</td>
+<td data-label="Main cost">Model ownership, atomic operations, authoring tools and saves.</td>
+</tr>
+<tr>
+<td data-label="Complexity">High</td>
+<td data-label="Features">Stable SDK, modes, Blueprint, ranged weapons and vehicles</td>
+<td data-label="Main cost">Define extensible contracts, debugging, simulation and replication.</td>
+</tr>
+<tr>
+<td data-label="Complexity">Very high</td>
+<td data-label="Features">Live packs, untrusted scripts, rigid bodies and a public catalog</td>
+<td data-label="Main cost">Isolate workloads, moderate content and preserve compatibility across releases.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Planning checkpoint.</strong> The earlier time ranges covered a broader platform, including independent package distribution. Re-estimate after FW04 using recorded setup time, files touched, unexpected engine edits and two-client results. Estimate Studio, physics and any package work separately.</p>
+</section>
+<section id="verification">
+<h2>Verification and recovery</h2>
+<p>Use the <a href="../README.md#prerequisites">repository setup</a>, a disposable database, synthetic accounts and two independent clients. For each milestone record the revision, build flags, enabled modules, exact commands, fixtures, observed behavior and unresolved risks. Link the evidence in the <a href="README.md#redux-framework">plan index</a> before closing a card.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Evidence required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Gate">Architecture and build</td>
+<td data-label="Evidence required">From the repository root run <code>npm run build-sprites</code> for changed sprite sources or metadata, otherwise <code>npm run build</code>. Run <code>npm run check-architecture -- --compiled</code>, <code>node node_modules/typescript/bin/tsc --noEmit</code> and <code>npm test</code>.</td>
+</tr>
+<tr>
+<td data-label="Gate">Catalog and network</td>
+<td data-label="Evidence required">Compare <a href="../src/ts/tests/server/entityCatalog.spec.ts">catalog fixtures</a>, <a href="../src/ts/tests/client/entityViews.spec.ts">views</a>, <a href="../src/ts/tests/server/protocolCompatibility.spec.ts">packet replay</a> and <a href="../src/ts/tests/common/encoders/updateEncoder.spec.ts">recipient visibility</a>. Test Play, admin, reconnect and the workload driver for version changes.</td>
+</tr>
+<tr>
+<td data-label="Gate">Persistence</td>
+<td data-label="Evidence required">Follow <a href="audits/A01-character-saves.md">A01</a> and <a href="audits/A02-house-saves.md">A02</a> before changing their formats. Extend <a href="../src/ts/tests/server/serverMap.spec.ts">map</a> and <a href="../src/ts/tests/server/mapSlots.spec.ts">slot tests</a> for legacy, corrupt, missing-content and current records.</td>
+</tr>
+<tr>
+<td data-label="Gate">Play and performance</td>
+<td data-label="Evidence required">Check <a href="../src/ts/tests/server/move.spec.ts">movement</a>, <a href="../src/ts/tests/common/collision.spec.ts">collision</a> and <a href="../src/ts/tests/server/world.spec.ts">world lifecycle</a>. Inspect the actual UI and console on desktop and touch, including a second observer and an unrelated instance. Repeat <a href="audits/PERF01-PERF02-baseline.md">PERF01–02</a> with comparable loads. The historical short runs with 2–4 live clients do not establish capacity.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Recovery drill.</strong> Retain the last compatible build, configuration and pre-migration backup. On a failed upgrade, suspend writes, restore the matching artifacts and inspect a copy of the save. Verify loaded inventory, map and player state before reopening admission. Preserve any newer records separately for reconciliation.</p>
+</section>
+<footer><a href="framework.md">Source specification</a><a href="README.md#redux-framework">Plan and priorities</a><a href="#top">Back to top ↑</a></footer></main></div>
+<script>
+const menu = document.querySelector('#menu');
+const toc = document.querySelector('#toc');
+const links = [...toc.querySelectorAll('a')];
+const chapters = [...document.querySelectorAll('section')];
+const language = document.querySelector('#language');
+function toggleMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  toc.classList.toggle('open', open);
+}
+menu.onclick = () => toggleMenu(!toc.classList.contains('open'));
+document.addEventListener('click', e => {
+  if (!menu.contains(e.target) && (!toc.contains(e.target) || e.target.closest('a'))) toggleMenu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && toc.classList.contains('open')) {
+    toggleMenu(false);
+    menu.focus();
+  }
+});
+document.querySelector('#print').onclick = () => window.print();
+function updateChapter() {
+  const last = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const i = last ? chapters.length - 1 : Math.max(0, chapters.findLastIndex(s => s.getBoundingClientRect().top <= 110));
+  if (links[i].hasAttribute('aria-current') && language.hash) return;
+  links.forEach(a => a.removeAttribute('aria-current'));
+  links[i].setAttribute('aria-current', 'location');
+  language.hash = chapters[i].id;
+  if (menu.offsetWidth === 0) {
+    const top = links[i].offsetTop;
+    if (top < toc.scrollTop || top + links[i].offsetHeight > toc.scrollTop + toc.clientHeight)
+      toc.scrollTop = top - toc.clientHeight / 2;
+  }
+}
+addEventListener('scroll', updateChapter, {passive:true});
+addEventListener('resize', updateChapter);
+updateChapter();
+const outcomes = ["Key consumed. Both players see an open chest. One receives the reward.","No key. The chest stays closed and no item changes hands.","Inventory full. The key stays in the bag. The chest stays closed.","Another player was first. No second reward is issued and the key stays in the bag."];
+const cases = document.querySelectorAll('[data-case]');
+cases.forEach(button => button.onclick = () => {
+  cases.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  document.querySelector('.graph').dataset.state = button.dataset.case === '0' ? 'yes' : 'no';
+  document.querySelector('output').textContent = outcomes[button.dataset.case];
+});
+</script>
+</body>
+</html>

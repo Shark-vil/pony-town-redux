@@ -1,0 +1,444 @@
+# Redux framework specification
+
+Keep Pony Town Redux as an interactive social space. Offer one optional example, Expedition, to show how to compose game rules. Support both a small TypeScript SDK for common tasks and direct changes to the game source.
+
+[Plan and priorities](README.md#redux-framework) · [Illustrated English edition](framework.en.html) · [Русская версия](framework.ru.html)
+
+Design revision based on `dev` at `665c22c`, 29 December 2026. Start with the [developer guide](../docs/README.md) for code you can change today. The mode switch, SDK, new paths, Studio and Blueprint examples below are proposals. Priority and status live in the index.
+
+**First release test.** An existing operator updates without editing configuration and sees the same game. A beginner changes a harvest reward in one place. A mode author adds a resource using only the documented SDK. A maintainer traces an unusual movement rule into the engine, changes it in a fork and finds the tests that protect other players.
+
+## Baseline
+
+The project already separates browser, server and shared code. [ARCH01–ARCH03](client-server.md#implementation-checkpoints) established these boundaries. Client and server still ship together. Keep this delivery model for the prototype. Independent deployment belongs to [ARCH04](client-server.md#arch04-build-and-deploy-independently).
+
+| Area | Current contract | Constraint for extensions |
+| --- | --- | --- |
+| World | [`start`](../src/ts/server/start.ts) installs the main map and cave. The sample [`createCustomMap`](../src/ts/server/maps/customMap.ts) is gated by `DEVELOPMENT`. | [`World.getMainMap`](../src/ts/server/world.ts) uses the first map. Private instances have special house and island paths. |
+| Game logic | [`createMainMap`](../src/ts/server/maps/mainMap.ts) attaches handlers. [`interactWith` and `useHeldItem`](../src/ts/server/playerUtils.ts) know about specific items. | A held item and gift counters do not provide a general inventory, economy or crafting API. |
+| Entities | [`register`](../src/ts/common/entities.ts) assigns types by order. [`attachEntityView`](../src/ts/client/entities.ts) uses the matching view table. | Adding a registration on just one side can change what the same number means. |
+| Simulation | [`World.update`](../src/ts/server/world.ts) moves entities, updates subscriptions and runs controllers. [`SERVER_FPS`](../src/ts/common/constants.ts) is 10. | [`createMove`](../src/ts/server/move.ts) checks client positions. [`updatePosition`](../src/ts/common/collision.ts) assumes pony geometry for collision. |
+| Saves | [`saveMap` and `parseSavedMap`](../src/ts/server/serverMap.ts) use type names for placed objects. [`manageMapSlot`](../src/ts/server/mapSlots.ts) checks permissions and revisions. | Unknown types can invalidate a layout. [Account slots](../src/ts/server/db.ts) use MongoDB. Keep [DB01](postgresql-migration.md) separate. |
+| Tools | [Tools routes](../src/ts/components/tools/tools.module.ts) include entity, collision, map, palette, animation and sheet views. [Access rules](../README.md#additional-tools) restrict this area. | In-game [`editorAction`](../src/ts/server/serverActions.ts) requires a moderator and the editor flag. Some painting paths also require `BETA`. |
+
+### How an interaction travels today
+
+```mermaid
+flowchart LR
+    Click["Click or trigger"] --> ID["interact(entityId)"] --> Lookup["Resolve target"]
+    Lookup --> Action["Handler, trigger or built-in action"]
+    Action --> Region["Region update"] --> Client["Client view"]
+```
+
+A click in [`game.ts`](../src/ts/client/game.ts), [`interact`](../src/ts/client/playerActions.ts) or a [client trigger](../src/ts/client/worldMap.ts) sends a target ID. [`ServerActions.interact`](../src/ts/server/serverActions.ts) resolves that ID through the world. `interactWith` chooses a handler, trigger or built-in action. Changes that affect other players travel through region updates and [`writeOneUpdate`](../src/ts/common/encoders/updateEncoder.ts). Each client renders the resulting state.
+
+**Snapshot of the investigation.** The architecture check covered 447 modules, with 77 source and 43 runtime cycle paths and zero boundary violations. The catalog had 713 entries including the reserved slot, 190 building choices and 672 client views. Some triggers are invisible. Use these observations to compare the same revision. Type checking and 122 selected tests passed. No gameplay or integration with the external editor was tested in that review.
+
+### What changes the design
+
+- [PlayBox](../src/ts/components/shared/play-box/play-box.pug) already selects a server. [Configuration](../src/ts/server/config.ts) selects a server entry and [`createServerActionsFactory`](../src/ts/server/serverActionsManager.ts) constructs its world. One optional mode setting per game server fits this path. Reuse the existing Play menu.
+- [`getCharacterState`](../src/ts/server/characterUtils.ts) reads the saved position by server ID. [`createCharacterState`](../src/ts/server/playerUtils.ts) records map ID and held type name. House and island slots live on the account. A separate game server ID helps with positions but does not isolate every piece of data.
+- [`World.setSeason`](../src/ts/server/world.ts) calls [`updateMainMapSeason`](../src/ts/server/maps/mainMap.ts) with tile indices from the original town. The [cave](../src/ts/server/maps/caveMap.ts) and [island](../src/ts/server/maps/islandMap.ts) return to named town spawns. Swapping the first map alone would leave these assumptions in place.
+
+## Architecture
+
+**Decision.** Keep the existing TypeScript project and coordinated build. Ship the current game unchanged by default. Offer a single opt-in mode composed in source. A mode is a choice of maps and rules for one game server. A map is a location. An instance is a running copy of a map. “Place” may be a player-facing name for a destination. It needs no separate runtime object.
+
+```mermaid
+flowchart TD
+    Play["Play · server selection"] --> Town["Pony Town · default"]
+    Play --> Demo["Expedition · optional server"]
+    Demo --> Files["Gathering · Inventory · Chest"]
+    Files --> SDK["Documented functions for common operations"]
+    SDK --> Core["Shared engine source"]
+    Town --> Core
+    Fork["Developer fork"] --> Core
+```
+
+### Modes, modules and add-ons
+
+| Choice | What it buys | Decision |
+| --- | --- | --- |
+| One self-contained mode file | Easy to copy, but inventory rules would be duplicated across examples and tests. | Keep the entry file short. It selects the map, rules and settings. |
+| Mode with ordinary TypeScript modules | Direct imports, type checking and navigation to definitions. A creator can change one rule or combine several. | Use this for Expedition. A module is a function or file owned by the mode until a second real caller needs it. |
+| Independently distributed add-on | An operator can install and update someone else's feature without editing a mode. Requires discovery, compatibility, permissions and rollback. | Defer the loader. Test demand and simpler alternatives at [FW08](#fw08-distribution-and-isolation). |
+
+A server with only Pony Town needs no extra configuration, mode picker, SDK initialization, graph interpreter or new UI. Interactive chat, parties, character editing, building, islands, existing events and moderation remain part of the base game. Leave working code in place. Extract a shared function when a concrete second use appears.
+
+### Proposed source layout
+
+Keep the current client, shared, server and tool directories. Add the example as one folder. The proposed `server/modes/expedition/index.ts` is the first file a new author opens. Create a new file only when it owns behavior.
+
+```text
+src/ts/
+├── common/                 # entities, contracts, movement
+├── client/                 # input, rendering, local state
+├── components/tools/       # existing editor tools
+└── server/
+    ├── start.ts
+    ├── maps/               # existing Pony Town maps
+    ├── world.ts
+    └── modes/expedition/   # proposed example
+        ├── index.ts        # settings and composition
+        ├── map.ts          # terrain, spawn and placements
+        ├── gathering.ts
+        ├── inventory.ts
+        └── chest.ts
+```
+
+### Delivery order
+
+```mermaid
+flowchart LR
+    FW01["FW01 · Source guide and SDK"] --> FW02["FW02 · Optional mode"] --> FW04["FW04 · Playable example"]
+    FW04 --> FW03["FW03 · New entity type"]
+    A["FW03A · Asset selection"] --> FW03
+    A --> B["FW03B · Independent release"]
+    A --> FW05
+    FW04 --> FW05["FW05 · Authoring tools"] --> FW06["FW06 · Blueprint"]
+    FW04 --> FW07["FW07 · Physics"]
+    FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
+```
+
+Follow FW01 → FW02 → FW04 using existing graphics. The numeric references stay stable across revisions. In parallel, [FW03A and FW03B](#asset-packs) separate the asset choice from game modes. FW03 adds new gameplay types when needed. Studio, Blueprint and physics are separate follow-ups. Distribution depends on operator demand.
+
+## Asset packs
+
+**Choose the rules and the assets separately.** The same Pony Town or Expedition rules should work with the current art or a compatible replacement. Start with one pack per coordinated website, client and game server build. All game servers sharing that client use the same pack. Different simultaneous packs require separate deployments at first. Player-selected cosmetics and live switching remain later options.
+
+```mermaid
+flowchart TD
+    Choice["Build configuration"] --> Legacy["Existing assets"]
+    Choice --> Overlay["Explicit base with overrides"]
+    Choice --> Independent["Standalone, no fallback"]
+    Legacy --> Inputs["Resolved files and origins"]
+    Overlay --> Inputs
+    Independent --> Inputs
+    Inputs --> Check["Validate keys, gameplay data and licenses"]
+    Check --> Build["Client and server build"]
+    Build --> Release["Audit web, image and source ZIP"]
+```
+
+### FW03A Pack selection
+
+The current [`assetsPath`](../config-template.json) supplies inputs to [`create-sprites.ts`](../src/ts/tools/create-sprites.ts). [Gulp](../gulpfile.js) puts generated sheets into `assets/images` and copies `assets/**/*`, including music and sounds. Changing only the graphics input cannot isolate a release.
+
+**Proposed configuration fragment.** The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.
+
+```json
+{
+  "assetPack": "packs/orchard/pack.json"
+}
+```
+
+| Selection | Resolution | Expected outcome |
+| --- | --- | --- |
+| Existing configuration | With `assetPack` absent, keep `assetsPath` and current static sources. | An update preserves the original look, sound and behavior. |
+| Partial replacement | The pack explicitly names one base. Override only listed keys and record inherited sources. | A beginner can replace a tree and one sound. A pack inheriting Pony Town assets still depends on them. |
+| Standalone replacement | No base. Use only declared files. Missing required content stops the build. Optional music can be explicitly disabled. | A missing icon produces a diagnostic with the key and source. Disabled audio produces no requests. |
+
+**Pack contract.** A selected manifest takes precedence over legacy paths. Never silently fall back if it is invalid. Record a schema version, pack ID and version, optional base, logical keys, local files and credits. Reject duplicate keys, files outside the pack, unsupported versions and missing references. Resolve once before building. Feed the same resolved list to Studio, generators, static copying and packaging. Packs contain data only and require no add-on loader.
+
+**Keep appearance separate from gameplay.** Replace a tree under its existing key. Preserve object IDs, placement, hit areas, tile scale, animation slots and character option order. Adapt source frames, origins and palettes to the existing [sheet layout](../src/ts/client/sheets.ts). [`generateGameData`](../src/ts/tools/game-data.ts) derives bounds, [terrain samples](../src/ts/client/terrainData.ts) and [character color counts](../src/ts/common/compressPony.ts) from graphics. Validate gameplay-relevant values against the same ruleset. A change to movement or save interpretation needs a separate versioned change.
+
+**Acceptance.** Document a first replacement with an original fixture. Build the default, change only the selected pack, rebuild and revert in the same workspace. Verify that the [local manager](../tools/dev-server.cjs) invalidates stale generated files. Test both clients, old characters and map saves. Fail on a broken selection before replacing a working build.
+
+### FW03B Independent release
+
+1. **Inventory the full distribution.** Include characters, terrain, objects, UI, fonts, effects, [music and interface sounds](../src/ts/components/services/audio.ts), [hoofsteps](../src/ts/components/services/hoofAudio.ts), [loading images](../src/ts/server/routes/index.ts), logos, favicons, previews and offline pages. Check embedded assets, map data and generated files for inherited material. Keep references and test fixtures outside the shipped set.
+2. **Track provenance.** Keep author, source, license or permission, modifications and attribution for each file or documented group. Trace outputs to their inputs, including atlases and terrain. A standalone build may still include noncommercial material. For a release intended to exclude Pony Town and noncommercial assets, block unknown, excluded and inherited inputs, then review permissions and required notices. See the [project terms](../README.md#licensing) and [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). A build report cannot grant usage rights.
+3. **Prove independence.** Build from clean inputs with original Pony Town media, derived files and caches absent. Stage only approved files. Inspect the web build, [Docker image](../Dockerfile) and [source ZIP](../.github/release-archive.py) separately. The ZIP currently includes whole source asset directories. Rebuild from the independent ZIP, then test an upgrade over an existing installation with a warm [service worker and music cache](../workbox-config.js).
+
+**Acceptance.** Attach file inventories, provenance and comparison results. Verify login, character editing, movement, building, sound and offline reload with no excluded files served or requested. Missing approved replacements block this milestone. A partial pack or a muted soundtrack cannot establish independence.
+
+## FW01 Engine and SDK
+
+**Deliverable.** Make common tasks easy and engine changes discoverable. The SDK begins as documented, typed exports in this repository. Reuse a working helper directly when its contract is suitable. Add a narrow adapter where the caller would otherwise depend on internal state. No separately published package, custom loader, universal event bus or new directory hierarchy is required.
+
+### Three ways to change the game
+
+| Reader | First task | What must be clear |
+| --- | --- | --- |
+| Beginner | Follow the [sign tutorial](../docs/README.md#first-change) today. In Expedition change `woodPerHarvest` from 2 to 3, restart and pick up wood. | Where to edit, how to run, which result to expect and how to undo it. No package or network knowledge required. |
+| Mode author | Add a resource, handle its interaction, grant an item, notify the player and schedule its return. | Documented SDK calls, types, examples, scope and failure behavior. No engine edits for these tasks. |
+| Engine developer | Follow [the source map](../docs/README.md#find-the-right-edit) to change movement, rendering, networking or saves in a fork. | Source owner, callers, invariants, tests and migration costs. Internal APIs can change on upgrade. |
+
+### Documentation is part of the feature
+
+Start with searchable, linked Markdown in `docs/` and TypeScript help in the editor. Use [Facepunch’s learning index](https://wiki.facepunch.com/gmod/), [execution contexts](https://wiki.facepunch.com/gmod/States) and [function pages](https://wiki.facepunch.com/gmod/hook.Add) as documentation examples. Keep Redux terminology and runtime rules. A dedicated wiki service can wait.
+
+1. Link each recipe from a task index with the file, symbol, prerequisites, smallest working edit, command, expected result, likely mistakes and recovery. Keep tutorials for first steps separate from reference entries and engine walkthroughs.
+2. Public operations need a short TSDoc summary, execution side, signature, parameters with units and defaults, return value, permissions, errors, lifetime, version and a tested example. Link the implementation, tests, related events and matching Blueprint node when available. Mark proposals clearly until executable.
+3. For source changes, document the call path and who owns mutable state. Prefer named functions and explicit imports. Comment why a constraint matters, such as numeric ID order, coordinate units or rechecking a target after a delay. Update the recipe and tests in the same change.
+
+### SDK coverage
+
+Begin with map placement, interaction, a private message and a map-owned delay. Inventory rules live in Expedition. Expose typed inputs and results without exposing accounts, sockets or database handles. Measure coverage by running common recipes. Record each one that still requires internal imports and why. Promote recurring, stable operations only. Keep source modification a supported route for exceptional needs.
+
+| Potential operations as demand grows | Owner and limits |
+| --- | --- |
+| `events`, `commands`, `timers` | Register names and typed payloads. Return a disposer, bind it to the owning scope and check permissions at execution. |
+| `players`, `entities`, `maps`, `world` | Resolve current handles on the server. Scope queries to visible regions and authorized instances. Reject stale references. |
+| `physics`, `input` | Register movement queries and named actions. The client maps keys, mouse, touch and gamepad to intents. |
+| `ui`, `audio`, `assets` | Present approved local views, effects and resources. Client effects never grant rewards. |
+| `network`, `storage` | Validate named message schemas, rate and size. Restrict writes to the module namespace. Keep sockets, credentials and database records private. |
+
+**Acceptance.** A newcomer completes the sign tutorial without private guidance. Trace its implementation to [`createSignWithText`](../src/ts/server/controllerUtils.ts) and [`sayTo`](../src/ts/server/chat.ts). Verify the first SDK example with the real engine and an isolated test. A maintainer can find the movement path and its checks from the same index. Publish migration notes when changing a supported signature.
+
+## FW02 Modes and lifecycle
+
+**Deliverable.** Add one optional field to [`ServerConfig`](../src/ts/server/adminInterfaces.ts). Omitted or `town` selects the existing startup path. Only `expedition` opts in. Reject other explicit values before admission. The following proposed fragment belongs to a second entry in [`servers[]`](../config-template.json). Supply the normal host, port, path and other deployment fields separately.
+
+```json
+{
+  "id": "demo",
+  "name": "Expedition",
+  "mode": "expedition"
+}
+```
+
+1. Keep the existing server entry and ID. Run the demo separately using the current [multiple-process model](../README.md#starting-as-multiple-processes). The operator selects the mode. Players use Play to pick a server. A single town installation has no demo entry.
+2. In [`start`](../src/ts/server/start.ts), select the appropriate map setup by direct import. Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.
+3. Give Expedition its own public map, spawn and minimap. Keep town seasonal tile edits and town-only travel destinations confined to town. Check [`joinClientToWorld`](../src/ts/server/world.ts) before resolving saved map IDs. Unavailable maps need a safe demo spawn. Never load or rewrite account house and island slots through demo actions.
+4. Reuse the [controller lifecycle](../src/ts/server/serverInterfaces.ts). Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.
+
+**Acceptance.** Boot an unchanged config in a normal build. Verify chat, parties, editor access, island saves, cave return, season change and reconnect. Add the demo with its own ID. Visit both servers with the same character, restart and rejoin. Verify independent spawns and untouched town saves. Reject a misspelled mode. Remove the demo entry and confirm the original server still works.
+
+## FW03 Content and compatibility
+
+**Deliverable.** Add a new kind of tree with distinct gameplay using the existing shared catalog and client views. A reskin alone belongs to [asset selection](#asset-packs). Reuse standard types for the first Expedition prototype. A normal change to the number of items harvested must not require a new entity ID, protocol field, art build or dependency resolver.
+
+### One object, three identities
+
+```mermaid
+flowchart LR
+    Packs["Source definitions"] --> Check["Build together"]
+    Check --> Map["Deterministic type table"]
+    Map --> Server["Server rules"]
+    Map --> Views["Client views"]
+    Server --> Match{"Compatible?"}
+    Views --> Match
+    Match -->|Yes| Join["Join"]
+    Match -->|No| Stop["Report mismatch"]
+```
+
+| Identity | Example | Lifetime |
+| --- | --- | --- |
+| Content key | `expedition:apple_tree` | Persistent across saves and builds. Preserve existing unqualified base names and document aliases when renaming content. |
+| Wire type | `713` (illustrative) | Compact agreed value for this catalog. Preserve the base prefix, append new types deterministically and reject overflow. |
+| Live entity | `entityId` | Server-assigned reference to one tree in one live world. Re-resolve the target before each mutation. |
+
+**Build.** Compose gameplay definitions with [mixins](../src/ts/common/mixins.ts) and [colliders](../src/ts/common/colliders.ts). Bind [client views](../src/ts/client/entityViews.ts) by the same key. Feed source art through [`generateGameData`](../src/ts/tools/game-data.ts) and the [sprite pipeline](../gulpfile.js). Check atlas references, origins, bounds, palettes, generated `gameplay.ts` and `terrain.bin` together. The server must run without loading graphics.
+
+**Network.** A server mapping 714 to a cart and a client mapping it to a tree would disagree about the same packet. Keep client and server on the same verified build for joins and reconnects. Check the catalog and asset references during that build. Reject incompatible builds with a recovery message. Keep [request](../src/ts/common/serverContracts.ts) and [callback](../src/ts/common/clientContracts.ts) order, enum values and existing bit layouts. Append any required methods. Update [`writeOneUpdate`](../src/ts/common/encoders/updateEncoder.ts) and [`readOneUpdate`](../src/ts/common/encoders/updateDecoder.ts) together if a new field is necessary.
+
+**Persistence.** Reuse existing names in map and character saves. Keep new permanent keys stable. Audit nested references before any format change. Validate and migrate a copy. On unknown content, retain the original slot and current layout, report the missing key and offer retry after restoring the matching build.
+
+**Acceptance.** Round-trip an old map and a new object in a disposable fixture. Compare base IDs and two client views. Exercise missing content, duplicate keys and mismatched builds. Preserve original bytes on failure. Keep catalog agreement in the coordinated build and existing version checks until independent distribution justifies a new negotiation protocol.
+
+## FW04 Gameplay modules
+
+**Deliverable.** Assemble [Expedition](#expedition) from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. The example below illustrates direct composition in `index.ts`. The functions are proposals.
+
+```typescript
+import { createInventory } from './inventory';
+import { placeGatheringSpots } from './gathering';
+import { placeChest } from './chest';
+
+const woodPerHarvest = 2;
+
+export function setupExpedition(map: ModeMap) {
+	const inventory = createInventory();
+	placeGatheringSpots(map, inventory, { woodPerHarvest });
+	placeChest(map, inventory);
+}
+```
+
+**How the parts fit.** The host supplies a map-scoped SDK context (`ModeMap` in the sketch). Gathering owns the availability and respawn of each resource. Inventory owns counts, capacity and validated transfers. The chest owns shared state and uses inventory for the transfer. A private message reports the result. Only visible changes go to observers. Neither feature reaches into a live account.
+
+**Exercise.** Change one constant and verify the new count. Remove the `placeChest` call and its unused import. Gathering and inventory must still work, and no chest should appear. Reconnect the call. Demonstrate why composition is useful before adding any plugin mechanism.
+
+### Possible extensions to the same example
+
+The following capabilities are candidates for later iterations. Keep the first playable loop small. Further features should reuse the same example or be left to downstream authors.
+
+| Module | Responsibilities | Required check |
+| --- | --- | --- |
+| Inventory and equipment | Item stacks, capacity, transfers, held item, tool slots and persistent ownership. | A full bag or repeated transfer cannot lose or duplicate an item. |
+| Resources and crafting | Harvest tools, cooldowns, recipes and respawn per map instance. | Consume materials and deliver the result together. Restore the resource once. |
+| Economy and traders | Balances, prices, stock, offers and receipts. | Revalidate the quote, distance and balance at confirmation. Cancel safely on disconnect. |
+| NPC, quests and professions | Dialogue branches, quest state, skill progress and rewards. | Rejoining restores progress. Replaying a completed step cannot issue another reward. |
+| Attributes, health and combat | Server-owned stats, equipment effects and damage rules per mode. | Pony Town players take no damage with combat disabled. Test movement and weapons in FW07. |
+
+**Acceptance.** Two players gather, deposit and withdraw a known quantity. Race for the last item. The total must balance with one successful withdrawal. A player on a different map cannot trigger the chest. Disconnect, dispose the map and verify cleanup. Confirm that the base game gained no inventory, combat controls or new persistent fields.
+
+## FW05 Redux Studio
+
+**Deliverable.** Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected [asset pack](#asset-packs), including its license information. Start from the existing [ToolsEntity](../src/ts/components/tools/tools-entity/tools-entity.ts), [collision](../src/ts/components/tools/tools-collisions/), [map](../src/ts/components/tools/tools-map/), [animation](../src/ts/components/tools/tools-animation/), [palette](../src/ts/components/tools/tools-palette/) and [sprite sheet](../src/ts/components/tools/tools-sheet/) tools.
+
+```mermaid
+flowchart LR
+    Assets["Assets and prefabs"] --> Scene["Map and hierarchy"]
+    Scene --> Edit["Inspector and Blueprint"]
+    Edit --> Preview["Preview in isolation"]
+    Preview -->|Fix| Edit
+    Preview -->|Publish| Build["Validated content pack"]
+```
+
+1. **Import.** Select an image or atlas entry. Set the origin, draw order, palette, grip, seasonal variants, light and animation frames. Validate dimensions, provenance and required files.
+2. **Geometry.** Draw or adjust collision shapes, flight blocking, platforms, interaction areas and triggers. Offer automatic suggestions with manual correction. Preview walking, flying and holding at game scale.
+3. **Behavior.** Attach components, dialogues and graphs. Save a trader with a sprite, interaction area, conversation and stock as a versioned prefab. Keep instance overrides separate. Support undo, redo, draft recovery and explicit publishing.
+4. **Test.** Start and stop an isolated preview. Show invalid references in the inspector and execution errors in the console. Compare lighting, occlusion and collisions with live play before publishing. Follow [UI](../SPEC_UI.md) and [game design](../SPEC_GAME_DESIGN.md) standards.
+
+**Two access levels.** Studio authors can manage a local project, assets, scripts and debugging. In-game creators see only authorized prefabs, maps and graph operations. Check owner, guest and party permissions on the server at edit, publish and execution time. Do not expose developer tools by granting island editing rights.
+
+### Sprite editor integration
+
+Evaluate [zaxa651’s editor](https://github.com/zaxa651/pony-town-sprite-editor) at revision `ac85517`. The [preview builder](https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs) expects a different source layout and instruments `registerMix`. Redux separates `register` from view binding. Prefer an independent importer for the [version 3 project data](https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js).
+
+- Map only supported fields such as `sprite`, `boxes`, `ox`, `oy`, `palette` and `fps`. Validate coordinates, sizes and references. Report unsupported behavior. Never evaluate `extraCode`, mixin expressions or imported scripts. Leave the draft intact on failure.
+- A separate fork is an alternative subject to the [editor license](https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/LICENSE.md). Review attribution, public corresponding source, change notices, same-license distribution and commercial restrictions before reuse. Keep [Redux code and asset terms](../README.md#licensing) distinct. Track credit and license per pack. Support replacement of the bundled artwork and music.
+
+**Acceptance.** Round-trip a supported fixture and compare anchors, interaction bounds, collision masks and palette on two clients. Reject an invalid file without losing edits. Edit one trader instance without changing its neighbor. Stop the preview without touching a live map. Test mouse, keyboard, touch, focus and unauthorized edits.
+
+## FW06 Blueprint
+
+**Deliverable.** Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.
+
+```mermaid
+flowchart TD
+    Click["Interact"] --> Open{"Server validates chest, key, range and capacity"}
+    Open -->|Allowed| Grant["Remove key, open chest and grant reward atomically"]
+    Grant --> Effects["Replicate state and play sound"]
+    Open -->|Rejected| Help["Explain denial and keep state unchanged"]
+```
+
+The chest is shared within one map instance. Validate range, permission, key ownership, unopened state and available inventory capacity as one server operation. Commit key consumption, the opened state and the reward together. Emit sound and visual effects after success. Two simultaneous users must never receive the same reward.
+
+| Node family | Initial operations and later uses |
+| --- | --- |
+| Events and time | Interact, spawn, enter area, delay, cooldown and owner-bound timer. |
+| Logic and data | Branch, compare, AND, OR, scoped get/set, arithmetic, distance and bounded random values. |
+| Player and world | Query position, teleport, spawn, destroy, set state, time and weather when allowed. |
+| Modules and presentation | Check inventory, give or remove items, complete a trade, show a dialog, notify and play a sound. |
+
+**Format.** Store a schema version, required module versions, stable node IDs, operation keys, typed constants and port-to-port edges. Keep canvas positions separate from execution. The following fragment shows the event and the authorized operation.
+
+```json
+{
+  "schema": 1,
+  "requires": { "expedition": "1.0.0" },
+  "nodes": [
+    { "id": "use", "op": "entity.interact" },
+    { "id": "open", "op": "expedition.tryOpenChest" }
+  ],
+  "edges": [
+    ["use.next", "open.exec"],
+    ["use.actor", "open.player"],
+    ["use.target", "open.chest"]
+  ]
+}
+```
+
+**Runtime.** Validate on import, publish and load. Reject unknown operations, bad types, unbounded cycles and disallowed targets. Bound graph size, steps per event, event cascades, active timers and spawned entities per owner. Recheck after delays. Stop a failing graph, release its resources and identify the node in a trace. Provide breakpoints, step-through, variable inspection and a test reset. Never compile arbitrary user text into code.
+
+**Acceptance.** Replay the same input sequence against TypeScript and Blueprint. Compare inventory, chest state, notifications and observers for success, missing key, full inventory, a race and a disconnect. Reject an oversized graph without delaying other maps. A creator must also build a door, teleport or NPC dialog without writing code.
+
+## FW07 Physics, combat and vehicles
+
+**Deliverable.** Extend movement to objects with their own shapes. Test a target range and a two-seat cart before committing to general rigid-body physics. Keep the existing [movement path](../src/ts/server/move.ts) for normal walking until parity is proven.
+
+| Step | Build | Prove |
+| --- | --- | --- |
+| Kinematic | Shape queries, walking, flight, water, acceleration, sliding, seats and steering. | A bicycle, cart or boat respects its footprint and travel surface. Existing ponies can still stand, sit and land. |
+| Dynamic | Knockback, pushing, moving obstacles and swept projectile checks. | Fast projectiles do not skip a thin wall. Nearby observers agree on hit and movement results. |
+| Rigid bodies | Evaluate mass, rotation, impulses and joints only for a demonstrated mode need. | Measure CPU, bandwidth and stability before choosing a library or enabling the feature. |
+
+These sketches describe game parameters for a later trial. Start with ordinary typed functions. Decide whether a general component format is useful after comparing the weapon and the cart.
+
+```typescript
+defineItem({
+	id: 'combat:revolver',
+	components: [
+		Equippable(),
+		RangedWeapon({ damage: 20, range: 12, cooldown: 0.5 }),
+		Magazine({ capacity: 6, ammo: 'combat:ammo' })
+	]
+});
+
+defineEntity({
+	id: 'vehicles:cart',
+	components: [
+		Sprite('cart'), Collider.rect(-24, -8, 48, 16),
+		Vehicle({ maxSpeed: 8, acceleration: 2 }),
+		Seats(2), Storage(12)
+	]
+});
+```
+
+**Combat.** Start with a practice target, then melee, immediate line-of-sight hits and finally traveling projectiles. The server checks equipped item, aim, ammunition, cooldown in seconds, range in tiles, obstacles, target eligibility and mode rules. Replicate the confirmed outcome and play appropriate effects.
+
+**Vehicles.** Define speed in tiles per second and acceleration in tiles per second squared. One driver controls the vehicle. Passengers inherit its position and cannot steer. Resolve competing seat requests, safe dismount, storage ownership, transitions and driver disconnect on the server.
+
+**Acceptance.** Measure before changing the 100 ms server interval. Test fixed physics substeps with bounded catch-up if needed. Compare client prediction, authoritative reconciliation and remote interpolation under latency and packet jitter. Record tick and delivery percentiles, missed deadlines, CPU, memory, traffic and correction frequency under matched workloads. Verify a blocked shot, simultaneous boarding and a driver disconnect from both clients.
+
+## FW08 Distribution and isolation
+
+**Decision before implementation.** Keep add-ons out of the initial distribution. First document copying a module, importing it and rebuilding. Share a plain TypeScript library through the existing package tooling if two independent projects need it. Use the [asset pack](#asset-packs) for artwork without introducing executable extensions.
+
+**When a loader is justified.** Record an actual case where an operator must independently install, combine, update and roll back a third-party feature without editing mode source. Compare the steps and failure modes with a direct import. Only then specify a manifest, supported API versions, dependency order, conflict diagnostics, permissions, attribution and rollback. Runtime code downloads, a marketplace and untrusted scripting are separate decisions.
+
+| Trust level | Runs where | Required safeguards |
+| --- | --- | --- |
+| Reviewed TypeScript or JavaScript | Operator-installed server package or reviewed client bundle | Treat server code as having process privileges. Review dependencies and client data access. SDK types alone cannot isolate code. |
+| Blueprint | Server interpreter scoped to the owning player or map | Allow listed operations only. Validate permissions, quotas and effects even after a delay. |
+| Untrusted user scripts | Future isolated execution service, disabled by default | Grant explicit capabilities, bound time, memory, output and messages. No direct filesystem, network, database, credential or engine access. |
+
+Evaluate a separately constrained runtime such as QuickJS in WebAssembly. [Node’s VM documentation](https://nodejs.org/api/vm.html) rules out using `node:vm` as a security boundary. Require a threat model, resource exhaustion tests and a review before enabling untrusted code. Lua remains optional behind the same operation contracts.
+
+**Acceptance.** Publish a decision with a reproducible installation or upgrade scenario. If ordinary imports suffice, close the evaluation with the simpler guide. If packages are needed, prototype incompatible versions, failed updates and restoration of the last working set before opening a catalog. Keep untrusted execution disabled until its separate isolation checks pass.
+
+## Expedition
+
+**One optional demonstration.** Two players gather wood into personal inventories and exchange it through a shared chest. The first version keeps counters per character in the demo map for its lifetime, including a reconnect. Map disposal or server restart clears them. Tell testers about the reset before entry. Do not write demo data into town saves.
+
+```mermaid
+flowchart LR
+    Spawn["Enter demo"] --> Gather["Gather wood"] --> Store["Inventory"]
+    Store --> Deposit["Deposit"] --> Chest["Shared chest"] --> Take["Withdraw once"]
+```
+
+| Milestone | Creator task | Observable result |
+| --- | --- | --- |
+| FW02 | Join the demo through Play and interact with a sign. | The town server stays unchanged. Rejoining places each character on a valid map. |
+| FW04 | Gather, store, withdraw and wait for a resource to return. | A second client sees the resource disappear and return. Only the owner sees personal counts. |
+| FW03 | Add a new tree type with its own harvesting rules. | Both clients agree on visuals and collision. The server can restart with the same catalog. |
+| FW05–FW06 | Use the same map to test a locked reward chest, then implement that variant in Blueprint. | The graph and TypeScript give identical results. The original exchange chest stays available. |
+
+**Later experiments.** Add ore, an axe recipe, a trader or persistent progression one at a time if needed to teach an operation. Keep a single example. Any persistent variant needs a separate storage design and migration checks.
+
+**Final exercise.** Ask an independent creator to add a harvestable using an existing sprite. The SDK recipe should require edits only to the demo. Separately ask a developer to trace and change a movement rule in a fork. Document each missing step and measure how many routine recipes still require engine changes.
+
+## Feasibility and estimates
+
+| Complexity | Features | Main cost |
+| --- | --- | --- |
+| Low | Custom maps, interactive objects, teleports | Expose existing map and interaction paths safely. |
+| Moderate | Items, inventory, economy, NPC, quests, professions, melee and sprite import | Model ownership, atomic operations, authoring tools and saves. |
+| High | Stable SDK, modes, Blueprint, ranged weapons and vehicles | Define extensible contracts, debugging, simulation and replication. |
+| Very high | Live packs, untrusted scripts, rigid bodies and a public catalog | Isolate workloads, moderate content and preserve compatibility across releases. |
+
+**Planning checkpoint.** The earlier time ranges covered a broader platform, including independent package distribution. Re-estimate after FW04 using recorded setup time, files touched, unexpected engine edits and two-client results. Estimate Studio, physics and any package work separately.
+
+## Verification and recovery
+
+Use the [repository setup](../README.md#prerequisites), a disposable database, synthetic accounts and two independent clients. For each milestone record the revision, build flags, enabled modules, exact commands, fixtures, observed behavior and unresolved risks. Link the evidence in the [plan index](README.md#redux-framework) before closing a card.
+
+| Gate | Evidence required |
+| --- | --- |
+| Architecture and build | From the repository root run `npm run build-sprites` for changed sprite sources or metadata, otherwise `npm run build`. Run `npm run check-architecture -- --compiled`, `node node_modules/typescript/bin/tsc --noEmit` and `npm test`. |
+| Catalog and network | Compare [catalog fixtures](../src/ts/tests/server/entityCatalog.spec.ts), [views](../src/ts/tests/client/entityViews.spec.ts), [packet replay](../src/ts/tests/server/protocolCompatibility.spec.ts) and [recipient visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts). Test Play, admin, reconnect and the workload driver for version changes. |
+| Persistence | Follow [A01](audits/A01-character-saves.md) and [A02](audits/A02-house-saves.md) before changing their formats. Extend [map](../src/ts/tests/server/serverMap.spec.ts) and [slot tests](../src/ts/tests/server/mapSlots.spec.ts) for legacy, corrupt, missing-content and current records. |
+| Play and performance | Check [movement](../src/ts/tests/server/move.spec.ts), [collision](../src/ts/tests/common/collision.spec.ts) and [world lifecycle](../src/ts/tests/server/world.spec.ts). Inspect the actual UI and console on desktop and touch, including a second observer and an unrelated instance. Repeat [PERF01–02](audits/PERF01-PERF02-baseline.md) with comparable loads. The historical short runs with 2–4 live clients do not establish capacity. |
+
+**Recovery drill.** Retain the last compatible build, configuration and pre-migration backup. On a failed upgrade, suspend writes, restore the matching artifacts and inspect a copy of the save. Verify loaded inventory, map and player state before reopening admission. Preserve any newer records separately for reconciliation.
