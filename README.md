@@ -51,7 +51,7 @@ docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
 
 The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
 
-[GitHub Actions](.github/workflows/docker.yml) builds, tests with MongoDB and publishes the image only on pushes to `master`. Each successful build gets the `latest` and `sha-<full-sha>` tags. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+[GitHub Actions](.github/workflows/docker.yml) builds, tests with MongoDB and publishes the image on pushes to `master` that include changes outside workflow files, the README or plans. Each successful build gets the `latest` and `sha-<full-sha>` tags. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
 ### Build from source
 

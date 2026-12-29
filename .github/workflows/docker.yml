@@ -3,6 +3,10 @@ name: Docker image
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'README.md'
+      - 'plans/**'
 
 permissions:
   contents: read
