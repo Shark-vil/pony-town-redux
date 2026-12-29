@@ -2,8 +2,13 @@ import { pine, rock, rock2, torchOn } from '../../../common/entities';
 import { MapType, TileType } from '../../../common/interfaces';
 import { rect } from '../../../common/rect';
 import { createServerMap, setTile } from '../../serverMap';
-import { createSignWithText } from '../../sdk';
+import { createInteractions, createSignWithText } from '../../sdk';
 import { World } from '../../world';
+import { placeChest } from './chest';
+import { placeGatheringSpots } from './gathering';
+import { createInventory } from './inventory';
+
+const woodPerHarvest = 2;
 
 export function createExpedition(world: World) {
 	const map = createServerMap('expedition', MapType.None, 4, 4, TileType.Grass);
@@ -16,7 +21,11 @@ export function createExpedition(world: World) {
 		world.addEntity(entity, map);
 	}
 
-	const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!');
+	const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take');
 	world.addEntity(sign, map);
+	const place = createInteractions(world, map);
+	const inventory = createInventory();
+	placeGatheringSpots(place, inventory, woodPerHarvest);
+	placeChest(place, inventory);
 	return map;
 }

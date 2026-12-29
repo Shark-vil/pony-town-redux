@@ -3,6 +3,8 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient } from '../../server/world';
+import { createInteractions } from '../../server/sdk';
+import { createInventory } from '../../server/modes/expedition/inventory';
 import { createExpedition } from '../../server/modes/expedition';
 import { interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
@@ -47,6 +49,116 @@ describe('World', () => {
 		client.map = world.getMainMap();
 	});
 
+	describe('Expedition', () => {
+		const named = (name: string) => map.regions.flatMap(r => r.entities).filter(e => e.name === name);
+		function connect(player: IClient) {
+			player.isConnected = true;
+			player.map = map;
+			Object.assign(player.pony, { x: 16, y: 17 });
+			world.clientsByAccount.set(player.accountId, player);
+		}
+
+		beforeEach(() => {
+			world.server.mode = 'expedition';
+			world.maps.push(map = createExpedition(world));
+			connect(client);
+		});
+
+		it('spends a tree once, preserves wood on rejoin and transfers the last item once', () => {
+			const peer = mockClient();
+			connect(peer);
+			const tree = named('Gather wood')[0];
+			interactWith(client, tree);
+			interactWith(peer, tree);
+			expect(peer.saysQueue).empty;
+			expect(client.saysQueue[0][1]).equal('Gathered 2 wood. Bag: 2.');
+			expect(world.getEntityById(tree.id)).undefined;
+			map.controllers.forEach(c => c.update(1, 7));
+			expect(named('Gather wood')).empty;
+			map.controllers.forEach(c => { c.update(1, 8); c.update(1, 9); });
+			expect(named('Gather wood')).length(1);
+			expect(named('Gather wood')[0].id).not.equal(tree.id);
+
+			const rejoined = mockClient({ accountId: client.accountId, characterId: client.characterId });
+			connect(rejoined);
+			const deposit = named('Store one wood')[0];
+			const take = named('Take one wood')[0];
+			interactWith(client, deposit);
+			expect(client.saysQueue.length).equal(1);
+			interactWith(rejoined, deposit);
+			interactWith(peer, take);
+			interactWith(rejoined, take);
+			expect(rejoined.saysQueue.map(q => q[1])).deep.equal([
+				'Bag: 1 wood. Shared chest: 1.', 'Bag: 1 wood. Shared chest: 0.',
+			]);
+			expect(peer.saysQueue.map(q => q[1])).deep.equal(['Bag: 1 wood. Shared chest: 0.']);
+		});
+
+		it('rejects distant, shadowed, switching and other-map users and cancels a disposed respawn', () => {
+			const tree = named('Gather wood')[0];
+			client.pony.x = 17;
+			interactWith(client, tree);
+			client.pony.x = 16;
+			client.shadowed = true;
+			interactWith(client, tree);
+			client.shadowed = false;
+			client.isSwitchingMap = true;
+			interactWith(client, tree);
+			client.isSwitchingMap = false;
+			client.map = world.getMainMap();
+			const chest = named('Take one wood')[0];
+			interactWith(client, chest);
+			expect(client.saysQueue).empty;
+			client.map = map;
+			interactWith(client, tree);
+			expect(client.saysQueue.length).equal(1);
+			map.instance = 'test';
+			map.lastUsed = 0;
+			world.sparseUpdate(Date.now());
+			expect(world.maps).not.include(map);
+			expect(world.getEntityById(chest.id)).undefined;
+			map.controllers.forEach(c => c.update(1, 10));
+			expect(named('Gather wood')).empty;
+		});
+
+		it('waits for the footprint to clear before restoring one collider', () => {
+			const tree = named('Gather wood')[0];
+			const region = tree.region!;
+			expect(region.colliders).to.include(tree);
+			interactWith(client, tree);
+			expect(region.colliders).not.to.include(tree);
+			Object.assign(client.pony, { id: 0, x: tree.x - 15 / 32, y: tree.y, client });
+			world.addEntity(client.pony, map);
+			map.controllers.forEach(c => c.update(1, 8));
+			expect(named('Gather wood')).empty;
+			world.removeEntity(client.pony, map);
+			map.controllers.forEach(c => c.update(1, 9));
+			expect(named('Gather wood')).length(1);
+			expect(region.colliders).to.include(named('Gather wood')[0]);
+		});
+
+		it('checks the full box footprint before a delayed return', () => {
+			const place = createInteractions(world, map);
+			place('box', 16, 19, 'Supply box', () => ({ message: 'Taken', respawnSeconds: 5 }));
+			interactWith(client, named('Supply box')[0]);
+			Object.assign(client.pony, { id: 0, x: 16, y: 18.25, client });
+			world.addEntity(client.pony, map);
+			map.controllers.forEach(c => c.update(1, 5));
+			expect(named('Supply box').length).equal(0);
+			world.removeEntity(client.pony, map);
+			map.controllers.forEach(c => c.update(1, 6));
+			expect(named('Supply box').length).equal(1);
+		});
+
+		it('keeps the previous count on a failed inventory change', () => {
+			const bag = createInventory();
+			expect(bag.change('a', 99)).true;
+			for (const change of [1, -100, NaN, -0.5]) expect(bag.change('a', change)).false;
+			expect(bag.count('a')).equal(99);
+			expect(bag.count('b')).equal(0);
+		});
+	});
+
 	describe('joinClientToWorld()', () => {
 		let client: IClient;
 
@@ -83,7 +195,7 @@ describe('World', () => {
 			const sign = map.regions.flatMap(r => r.entities).find(e => e.name === 'Trailhead')!;
 			world.setSeason(Season.Winter, Holiday.None);
 			interactWith(client, sign);
-			expect(client.saysQueue).deep.equal([[sign.id, 'Welcome to Expedition!', MessageType.System]]);
+			expect(client.saysQueue).deep.equal([[sign.id, 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take', MessageType.System]]);
 			client.pony.y = sign.y + 5;
 			interactWith(client, sign);
 			expect(client.saysQueue.length).equal(1);

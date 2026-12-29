@@ -238,7 +238,7 @@ flowchart LR
 
 ## FW04 Gameplay modules
 
-**Deliverable.** Assemble [Expedition](#expedition) from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. The example below illustrates direct composition in `index.ts`. The functions are proposals.
+**Deliverable.** Assemble [Expedition](#expedition) from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. See [the implementation](../src/ts/server/modes/expedition/index.ts). The original sketch below illustrates composition. The shipped SDK binds placements through `createInteractions`.
 
 ```typescript
 import { createInventory } from './inventory';

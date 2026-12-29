@@ -222,7 +222,7 @@ export class World {
 			season: this.season,
 			holiday: this.holiday,
 			flags: this.getSettings().filterSwears ? WorldStateFlags.Safe : WorldStateFlags.None,
-			featureFlags: this.featureFlags,
+			featureFlags: this.server.mode === 'expedition' ? { ...this.featureFlags, namedInteractions: true } : this.featureFlags,
 			timeFrozen: this.timeFrozen,
 			timeSpeed: this.timeSpeed !== 1.0 ? this.timeSpeed : undefined,
 			frozenHour: this.frozenHour,

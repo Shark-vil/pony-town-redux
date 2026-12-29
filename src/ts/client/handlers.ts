@@ -2,7 +2,7 @@ import { compact, escapeRegExp, repeat } from 'lodash';
 import { createBinaryReader, readUint8, readUint32, readUint16 } from 'ag-sockets/dist/browser';
 import { decodeString } from 'ag-sockets/dist/utf8';
 import {
-	Region, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState, EntityOrPonyOptions,
+	Region, EntityFlags, EntityState, PonyOptions, MessageType, isNonIgnorableMessage, EntityPlayerState, EntityOrPonyOptions,
 	isPublicMessage, Action, UpdateType, DecodedUpdate, PonyData, WorldStateFlags, FriendStatusData, FriendStatusFlags,
 	isWhisper, isWhisperTo, isTypingIndicatorMessage
 } from '../common/interfaces';
@@ -24,7 +24,7 @@ import { PonyTownGame } from './game';
 import { setupPlayer, savePlayerPosition } from './sec';
 import { PONY_INFO_KEY, FLY_DELAY, SECOND, PONY_TYPE } from '../common/constants';
 import { isChatlogRangeUnlimited } from './constants';
-import { getSaysTime, containsCyrillic } from './clientUtils';
+import { getSaysTime, containsCyrillic, hasFeatureFlag } from './clientUtils';
 import { decodeUpdate, readOneUpdate } from '../common/encoders/updateDecoder';
 import { decodePonyInfo } from './ponyPalette';
 import { mockPaletteManager } from '../graphics/paletteManager';
@@ -759,6 +759,10 @@ function createEntityOrPony(
 
 		if (name) {
 			entity.name = name;
+			if (hasFeatureFlag('namedInteractions') && !(entity.flags & EntityFlags.Interactive)) {
+				entity.flags |= EntityFlags.Interactive;
+				entity.interactRange = 4;
+			}
 		}
 
 		return entity;

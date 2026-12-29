@@ -77,6 +77,7 @@ export interface ChangelogResponse {
 }
 
 export interface ServerFeatureFlags {
+	namedInteractions?: boolean;
 	localDebug?: boolean;
 	test?: boolean; // test server
 	editor?: boolean; // editor
