@@ -11,7 +11,7 @@ Keep the existing sprite cadence and use the visible contacts to time local audi
 - [x] **SFX04 · Contacts.** Mark the ground contacts of the existing trot cycle. Check walk, trot, speed changes, loop wrap, skipped frames, spawn, pause and stopping. Keep sprite timing intact.
 - [x] **SFX05 · Surfaces and landing.** Select a sample for the visible terrain, including winter, shallow water, swimming transitions and landing from flight. Check both directions and avoid doubled hits.
 - [x] **SFX06 · Mixing.** Filter by audience, apply a radius, attenuation and pan relative to the local pony, bound simultaneous voices and add reverb indoors. Check movement, map changes, disconnect and muting.
-- [ ] **SFX07 · Timing verification.** Exercise contacts at 30, 60 and 144 Hz in tests. Compare actual browser playback with rendered frames and check transitions.
+- [x] **SFX07 · Timing verification.** Exercise contacts at 30, 60 and 144 Hz in tests. Compare actual browser playback with rendered frames and check transitions.
 - [ ] **SFX08 · Multiplayer verification.** Check two clients, friends, accepted and pending invitations, audience changes, distance, crowds and persistence. Record live checks separately from simulations.
 - [ ] **SFX09 · Release and report.** Update player help and release notes. Record results, limitations and relevant commits here.
 
@@ -28,3 +28,5 @@ The existing [audio service](../src/ts/components/services/audio.ts) plays UI an
 **SFX04–05.** Compared the bottom of each leg sprite plus body offsets with the standing baseline (71 pixels). Opposite pairs touch on zero-based frames 7 and 15. BrowserMCP observed running Web Audio sources for walk and trot, simultaneous wood and clop starts in the house, water transitions at the lake and a single landing after two /fly commands. 27 focused tests passed, including simulated frame rates and colored floors.
 
 **SFX06.** BrowserMCP measured a 0.45 s impulse in the house and 1.25 s in the cave. The open map created no additional convolver. With six moving workload clients, a stationary listener received 24 starts in 1.4 s near spawn and zero in 1.6 s beyond the eight-tile radius. The volume and stereo position changed with distance and direction. The voice-cap and shutdown tests passed. Updated the disconnect and settings fixtures to represent the new audio cleanup.
+
+**SFX07.** A regression test compares the contact markers to the generated front and rear leg sprite bounds. The 30, 60 and 144 Hz simulations each produced six impacts in two seconds across a speed change. In Chrome, BrowserMCP captured seven consecutive canvas samples around Web Audio starts during leftward walking and rightward trotting. The marked samples showed alternating grounded pairs. A separate walk recorded 333, 333 and 334 ms intervals. These checks measure source starts, excluding device output latency.

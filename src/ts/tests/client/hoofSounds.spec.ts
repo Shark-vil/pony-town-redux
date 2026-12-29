@@ -2,7 +2,9 @@ import '../lib';
 import { expect } from 'chai';
 import { floorId } from '../../common/buildMaterials';
 import { EntityPlayerState, MapType, Season, TileType } from '../../common/interfaces';
-import { Pony } from '../../client/interfaces';
+import { BodyAnimationFrame, Pony } from '../../client/interfaces';
+import { backLegs, frontLegs } from '../../generated/sprites';
+import { stand, trot } from '../../client/ponyAnimations';
 import { hoofContact, hoofMix, hoofSurface } from '../../client/hoofSounds';
 import { createAnimator, getAnimationFrame, setAnimatorState, updateAnimator } from '../../client/animator';
 import { flyingDown, flyingToSwimming, flyingToTrotting, standing, swimming, trotting } from '../../client/ponyStates';
@@ -13,6 +15,26 @@ describe('Hoof sounds', () => {
 		setAnimatorState(animator, trotting);
 		return { animator, vx: 2, vy: 0, ponyState: { animationFrame: 0 } } as Pony;
 	}
+
+	it('marks the first grounded frame of each diagonal pair in the sprite sheet', () => {
+		const pony = movingPony();
+		function feet(frame: BodyAnimationFrame) {
+			const front = frontLegs[frame.frontLeg]![0]![0].color;
+			const back = backLegs[frame.backLeg]![0]![0].color;
+			return [
+				front.oy + front.h + frame.bodyY + frame.frontLegY,
+				back.oy + back.h + frame.bodyY + frame.backLegY,
+			];
+		}
+		const ground = feet(stand.frames[0]);
+		trot.frames.forEach((frame, index) => {
+			const previous = (index + trot.frames.length - 1) % trot.frames.length;
+			const before = feet(trot.frames[previous]);
+			const touches = feet(frame).some((y, leg) => before[leg] < ground[leg] && y === ground[leg]);
+			pony.ponyState.animationFrame = index;
+			expect(hoofContact(pony, trotting, previous) === 'step', `frame ${index}`).equal(touches);
+		});
+	});
 
 	it('keeps self audible and excludes pending invitations, hidden and ignored players', () => {
 		const player = { x: 40, y: 28 } as Pony;
