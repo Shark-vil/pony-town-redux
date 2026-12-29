@@ -228,6 +228,10 @@ export interface BrowserSettings {
 	chatlogHeight?: number;
 	volume?: number;
 	soundEffects?: boolean;
+	uiSounds?: boolean;
+	playerSounds?: boolean;
+	playerSoundAudience?: 'self' | 'friends' | 'everyone';
+	playerSoundVolume?: number;
 	disableGamepad?: boolean;
 	disableFKeys?: boolean;
 	showStats?: boolean;

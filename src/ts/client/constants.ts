@@ -14,6 +14,7 @@ export const SAYS_TIME_MAX = 8; // sec
 export const LIGHT_VOLUME_SCALE = 0.81;
 
 export const DEFAULT_CHATLOG_OPACITY = 35;
+export const DEFAULT_PLAYER_SOUND_VOLUME = 60;
 export const CHAT_BUBBLES_LIMIT = 3;
 
 export function isChatlogRangeUnlimited(range: number | undefined) {

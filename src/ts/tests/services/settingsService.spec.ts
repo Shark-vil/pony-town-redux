@@ -25,7 +25,7 @@ describe('SettingsService', () => {
 
 	it('resets status and both highlights without publishing a hidden player', () => {
 		const dialog = Object.assign(Object.create(SettingsModal.prototype), {
-			settingsService: service, model: { supporter: 0 }, game: {},
+			settingsService: service, model: { supporter: 0 }, game: { audio: { hooves: { stop: stub() } } },
 			account: { hidden: true, status: PlayerStatus.Busy, highlightChat: true, highlightRoleplay: true },
 			applyBackgroundModeClass() { },
 		});
@@ -40,6 +40,17 @@ describe('SettingsService', () => {
 		service = new SettingsService(storage as any, model as any, document);
 
 		expect(service.browser).equal(settings);
+	});
+
+	it('defaults legacy sound settings and preserves independent mutes and zero volume', () => {
+		const dialog = Object.assign(Object.create(SettingsModal.prototype), { browser: { soundEffects: true } });
+		dialog.setupSoundDefaults();
+		expect(dialog.browser).deep.equal({
+			soundEffects: true, playerSounds: true, uiSounds: true, playerSoundAudience: 'self', playerSoundVolume: 60,
+		});
+		Object.assign(dialog.browser, { playerSoundVolume: 0, uiSounds: false, playerSoundAudience: 'friends' });
+		dialog.setupSoundDefaults();
+		expect(dialog.browser).include({ playerSoundVolume: 0, uiSounds: false, playerSoundAudience: 'friends' });
 	});
 
 	it('defaults to Auto for existing browser settings without a theme', () => {

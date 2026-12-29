@@ -174,13 +174,15 @@ describe('ClientActions', () => {
 			const disconnect = stub();
 			game.socket!.disconnect = disconnect;
 			game.settings.saving = stub();
-			Object.assign(game, { input: { release: stub() }, audio: { stop: stub() } });
+			const stopHooves = stub();
+			Object.assign(game, { input: { release: stub() }, audio: { stop: stub(), hooves: { stop: stopHooves } } });
 			clientActions.chatCommands(['map']);
 			game.playerId = 42;
 
 			PonyTownGame.prototype.release.call(game);
 
 			assert.calledOnce(disconnect);
+			assert.calledOnce(stopHooves);
 			expect(game.socket).undefined;
 			expect(game.chatCommands.value).eql([]);
 			expect(game.playerId).undefined;

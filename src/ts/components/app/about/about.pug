@@ -6,9 +6,6 @@ h1(focusTitle) About
 			h2 The Server
 			p.lead A Pony Town custom server
 			p This is a personal project focused on improving the visuals and making the game more comfortable for players.
-			p.
-				The project is a fork of #[a(href="https://github.com/kurobaaka/pony-town-next-gen") Pony Town Next Gen],
-				which is based on Pony Town 0.55.2 from 2019. The developers of Pony Town are not responsible for this custom server.
 			p(*ngIf="version")
 				strong Game Version
 				|  {{ version }}
@@ -40,21 +37,12 @@ h1(focusTitle) About
 			visit-pt-button
 
 		section.mb-4
-			h2 Credits
-			h3 Pony Town Next Gen Developers
-			.row.team-members
-				.col-md-6(*ngFor="let c of baseRepositoryCredits")
-					.team-member
-						.team-avatar.sprite-avatar.float-start(
-							[style.background-image]="c.background",
-							[style.background-position]="c.position"
-							style="background-size: 328px 246px")
-						b.text-truncate.sno {{c.name}}
-						.text-muted {{c.title}}
-
-			h3.mt-3 Contributors
+			h2 Contributors
+			p.
+				Pony Town Redux is based on #[a(href="https://github.com/kurobaaka/pony-town-next-gen") Pony Town Next Gen],
+				a fork of Pony Town 0.55.2 from 2019. The developers of Pony Town are not responsible for this custom server.
 			div(*ngFor="let g of contributors")
-				h4 {{g.group}}
+				h3 {{g.group}}
 				ul
 					li(*ngFor="let c of g.contributors")
 						strong {{c.name}}

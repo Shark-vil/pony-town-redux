@@ -103,7 +103,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	private dragStartByProfileId = new Map<number, { x: number; y: number; }>();
 	private documentMouseDownCapture = (event: MouseEvent) => this.onOutsideProfileMouseDown(event);
 	private playButtonClick = (event: MouseEvent) => {
-		if (!event.isTrusted || !this.game.soundEffectsEnabled || !(event.target instanceof Element)) return;
+		if (!event.isTrusted || !this.game.uiSoundsEnabled || !(event.target instanceof Element)) return;
 		const button = event.target.closest('button, [role="button"], a.btn[href]');
 		if (button && !button.matches(':disabled, [aria-disabled="true"], [data-no-click-sound]')) {
 			this.game.playEffect('click');

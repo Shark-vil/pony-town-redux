@@ -6,7 +6,8 @@
 !tools/styles.cjs
 !tools/build-assets.cjs
 !config-template.json
-!LICENSE_*.txt
+!LICENSE
+!licenses/
 !CHANGELOG.md
 !DEVCHANGELOG.md
 !gulpfile.js

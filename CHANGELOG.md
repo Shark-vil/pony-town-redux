@@ -1,5 +1,18 @@
 # Changelog
 
+## Season 3 — Patch 1 | Experimental
+
+- Turn on Sound effects in Settings → Game to hear hoofsteps on dirt, grass, snow, wood and stone, plus splashes and landings. Steps echo in houses and caves.
+- Adjust Player volume and choose Only me, Friends and party or Everyone. Other ponies fade out eight tiles away. You can switch off UI and other sounds separately.
+- The About page has a simpler Contributors section with a link to the base project.
+
+## Season 2 — Patch 2 | Experimental
+
+- Updated the sign-in integrations, including Patreon and X, and improved how accounts are linked.
+- Fixed game startup in WebKit, chat message sizing and late disconnects that could send you back to the home page after rejoining.
+- Building shortcuts work again after clicking back onto the game canvas from a building control.
+- Updated browser caching and fixed several admin controls. Desktop notifications ask for permission when an administrator turns on the Events bell.
+
 ## Season 2 — Patch 1 | Experimental
 
 ### Houses and islands

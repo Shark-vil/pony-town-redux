@@ -3,6 +3,7 @@ import { Howl } from 'howler';
 import { random, sample } from 'lodash';
 import { Season, Holiday, MapType } from '../../common/interfaces';
 import { getUrl } from '../../client/rev';
+import { HoofAudio } from './hoofAudio';
 
 const soundEffects = ['place', 'undo', 'rotate', 'click', 'hover'] as const;
 export type SoundEffect = typeof soundEffects[number];
@@ -101,6 +102,7 @@ interface Instance {
 
 @Injectable({ providedIn: 'root' })
 export class Audio {
+	readonly hooves = new HoofAudio();
 	private effects?: Map<SoundEffect, Howl>;
 	private tracks: Track[] = [];
 	private volume = 0;

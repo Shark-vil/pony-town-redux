@@ -27,6 +27,8 @@ import { PaletteManager } from '../graphics/paletteManager';
 import { timeEnd, timeStart } from './timing';
 import { playEffect } from './handlers';
 import { isFlyingDown } from './ponyStates';
+import { hoofContact, playHoofContact } from './hoofSounds';
+import { getAnimationFrame } from './animator';
 
 const defaultMapInfo: MapInfo = {
 	type: MapType.None,
@@ -513,6 +515,8 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 		updatePosition(entity, delta, map);
 	}
 
+	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
+	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -526,10 +530,18 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if (entity.type === PONY_TYPE) {
 			const pony = entity as Pony;
+			const previousState = pony.animator.state;
+			// Startup randomizes the animator after publishing the first visible frame.
+			const audible = nearby || (sounds && pony === game.player);
+			const previousFrame = audible ? getAnimationFrame(pony.animator) : 0;
 			updatePonyEntity(pony, delta, gameTime, safe);
 
 			const wasSwimming = pony.swimming;
 			pony.swimming = !isPonyFlying(pony) && isInWaterAt(map, pony.x, pony.y);
+			if (audible) {
+				const contact = hoofContact(pony, previousState, previousFrame);
+				if (contact) playHoofContact(game, pony, contact);
+			}
 
 			if (wasSwimming !== pony.swimming) {
 				if (isFlyingDown(pony.animator.state)) {

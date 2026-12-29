@@ -1,0 +1,29 @@
+Pony Town Redux — hoof sound library
+
+All 254 Ogg files in assets/sounds/hooves came through PPM G5 from
+DBotThePony and contributors' PPM/2 sound/player/ppm2 collection.
+https://github.com/DBotThePony/PPM2/tree/c19f853e730151e503d575511e2aaa58e29b5773/sound/player/ppm2
+https://steamcommunity.com/sharedfiles/filedetails/?id=933203381
+
+The 250 files in the material subdirectories match the sounds/footsteps
+files in Dynamic Surroundings. Its credits identify Presence Footsteps
+by Hurricaaane (Ha3) as the source and specify WTFPL v2.
+https://github.com/OreCruncher/DynamicSurroundings/blob/da70ed97da16a9dbd59274f8fa71cb98364d660f/CREDITS.md#sounds
+https://www.minecraftforum.net/forums/mapping-and-modding-java-edition/minecraft-mods/1290546-presence-footsteps-an-overly-complicated-sound
+
+The four root files hooves1.ogg, hooves2.ogg, hooves3.ogg and falldown.ogg
+match PPM/2. The upstream notices do not specify their individual licenses.
+
+DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+Version 2, December 2004
+
+Copyright (C) 2004 Sam Hocevar <sam@hocevar.net>
+
+Everyone is permitted to copy and distribute verbatim or modified
+copies of this license document, and changing it is allowed as long
+as the name is changed.
+
+DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+
+0. You just DO WHAT THE FUCK YOU WANT TO.

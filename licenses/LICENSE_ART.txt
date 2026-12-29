@@ -38,6 +38,8 @@ Pony Town's art assets are released under the CC BY-NC 4.0 non-commercial licens
 The assets cannot be used for commercial purposes in any way including crowdfunding such as Patreon or PayPal donations without permission.
 To discuss licensing, contact ponytownhelp@gmail.com.
 
+The Linden sprites created for Pony Town Redux are covered by
+LICENSE_LINDEN_SPRITES.txt.
 
 Creative Commons Attribution-NonCommercial 4.0 International Public
 License

@@ -75,7 +75,7 @@ describe('Building actions', () => {
 	it('cycles the selected finish or paired sprite without placing an object', () => {
 		let synced = 0;
 		const effects: string[] = [];
-		const browser = { soundEffects: true };
+		const browser = { soundEffects: true, uiSounds: true };
 		const select = (name: string) => placeableEntities.findIndex(item => item.name === name);
 		const game: PonyTownGame = Object.assign(Object.create(PonyTownGame.prototype), {
 			placeEntity: select('Bed (rose)'), placeDirection: 0, placeColor: 42, placeSeason: undefined,
@@ -104,7 +104,12 @@ describe('Building actions', () => {
 		expect(synced).equal(6);
 		expect(effects).deep.equal(Array(6).fill('rotate'));
 
+		browser.uiSounds = false;
+		game.playEffect('click');
+		expect(game.playerSoundsEnabled).true;
 		browser.soundEffects = false;
+		browser.uiSounds = true;
+		expect(game.playerSoundsEnabled).false;
 		game.placeEntity = table;
 		game.rotatePlaceEntity();
 		expect(effects).length(6);
