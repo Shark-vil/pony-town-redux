@@ -2,6 +2,11 @@
 
 ## Season 2 — Patch 1 | Experimental
 
+### Sound effects
+
+- Turn on Sound effects in Settings → Game to hear hoofsteps on dirt, grass, snow, wood and stone, plus splashes and landings. Steps echo in houses and caves.
+- Adjust Player volume and choose Only me, Friends and party or Everyone. Other ponies fade out eight tiles away. You can switch off UI and other sounds separately.
+
 ### Houses and islands
 
 - Open the searchable building catalog with the hammer or Tab. Browse by category or switch to a compact row of icons. Move, clone, recolor and rotate objects from the catalog or use R to turn the selected item before placing it.

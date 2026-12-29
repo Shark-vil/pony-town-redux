@@ -13,9 +13,7 @@ Keep the existing sprite cadence and use the visible contacts to time local audi
 - [x] **SFX06 · Mixing.** Filter by audience, apply a radius, attenuation and pan relative to the local pony, bound simultaneous voices and add reverb indoors. Check movement, map changes, disconnect and muting.
 - [x] **SFX07 · Timing verification.** Exercise contacts at 30, 60 and 144 Hz in tests. Compare actual browser playback with rendered frames and check transitions.
 - [x] **SFX08 · Multiplayer verification.** Check two clients, friends, accepted and pending invitations, audience changes, distance, crowds and persistence. Record live checks separately from simulations.
-- [ ] **SFX09 · Release and report.** Update player help and release notes. Record results, limitations and relevant commits here.
-
-Commit the plan first. Commit the library, preferences, contact and surface playback, spatial mix, and verification with documentation separately. Update this checklist with each milestone. Run focused tests and BrowserMCP checks before closing each implementation milestone.
+- [x] **SFX09 · Release and report.** Update player help and release notes. Record results, limitations and relevant commits here.
 
 ## Verification log
 
@@ -34,3 +32,22 @@ The existing [audio service](../src/ts/components/services/audio.ts) plays UI an
 **SFX08.** One Chrome client and two isolated socket clients ran the party and friend checks. Adapted the workload driver in memory to send invitations to the disposable listener. Friends and party yielded zero remote starts with both requests pending, seven in about two seconds after accepting the party, then two distinct pan values per beat after accepting the friend. Only me muted both. Disabling Player sounds also silenced the moving listener. A separate six-client motion run finished with zero unexpected disconnects. Browser preferences survived reload.
 
 **Idle audio follow-up.** The shared Howler context can suspend after inactivity. After resuming, the mixer keeps the first contact for at most one animation frame and drops it if muted. A regression test covers resume and cancellation. On the isolated winter server, Chrome played snow_run on a trot and snow_walk on a walk after a forced suspension. A synthetic touch drag moved the slider from 10% to 70%. Cancel restored the earlier gain.
+
+**SFX09.** BrowserMCP opened the updated [Help](../src/ts/components/app/help/help.pug) and [Changelog](../CHANGELOG.md) in the production build. The final winter game tab reported no console errors. See the [developer release notes](../DEVCHANGELOG.md) for the audio changes.
+
+## Implementation report
+
+Completed locally on `dev` on December 29, 2026. The plan landed in `4651f5c`, the library in `e67576d`, settings in `b93185d`, contacts and surfaces in `93f71d5`, and spatial mixing in `b9df42f`. Timing and multiplayer checks followed in `95bf531` and `8446f91`. The final runtime revision was `8f8ee7a`.
+
+### Playback and settings
+
+1. [PonyTownGame](../src/ts/client/game.ts) keeps the existing Sound effects switch. Older preferences keep their master setting. Both subgroups default to enabled, with Only me and 60% player volume. The [settings dialog](../src/ts/components/shared/settings-modal/settings-modal.ts) saves browser preferences on OK and restores the previous mix on Cancel. No server messages or save formats changed.
+2. [updateEntities](../src/ts/client/worldMap.ts) compares the animator before and after the pony update. [hoofContact](../src/ts/client/hoofSounds.ts) uses the existing 24 fps cycle. Walking and trotting share the same contact cadence. Speed changes the sample selection and gain. Hidden tabs and updates of 250 ms or longer skip contacts to avoid replaying a backlog.
+3. [hoofMix](../src/ts/client/hoofSounds.ts) measures from the local pony. Remote gain starts at 55% of the equivalent local hit and follows a quadratic fade to zero at eight tiles. Stereo position follows horizontal displacement. The mixer allows up to eight simultaneous remote sources. Local hits remain available.
+4. [HoofAudio](../src/ts/components/services/hoofAudio.ts) loads 39 variants for the six enabled surfaces. Wood and stone layer a short clop. Other surfaces stay silent. Houses and caves share one reverb per active map. Muting, switching maps or disconnecting stops the sources and disconnects the reverb.
+
+### Checks and limits
+
+- The production build, TypeScript check, lint and compiled architecture check passed with zero module boundary violations. The compiled suite had 3,260 passes and 25 pending. Tool tests had 32 passes and one skip. See [contacts and mixing](../src/ts/tests/client/hoofSounds.spec.ts), [audio lifecycle](../src/ts/tests/services/audio.spec.ts) and [settings](../src/ts/tests/services/settingsService.spec.ts).
+- Browser checks used desktop Chrome, disposable accounts and an isolated local server. Synthetic touch input and a narrow dialog covered the controls. Physical mobile devices, speaker latency and subjective balance still need listening checks. Playback depends on Web Audio and browser Ogg decoding. A sample that has yet to load is skipped.
+- [LICENSE_SFX.txt](../LICENSE_SFX.txt) records the WTFPL v2 attribution for 250 matching files. The individual terms for the three active PPM/2 clops and the unused falldown.ogg remain unconfirmed. Review those four files before public distribution.

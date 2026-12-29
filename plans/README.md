@@ -30,7 +30,7 @@ The [final report](audits/dependency-migration.md#final-review) compares the ver
 
 ### Sound effects
 
-- [ ] **P1** [SFX02–SFX09 · Hoofsteps and player sound settings](hoofsteps.md) · In progress · Final checks passed
+- [x] **P1** [SFX02–SFX09 · Hoofsteps and player sound settings](hoofsteps.md) · [Implementation report](hoofsteps.md#implementation-report)
 
 ### Local tools and island
 

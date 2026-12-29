@@ -2,6 +2,12 @@
 
 ## Season 2 — Patch 1 | Experimental
 
+### Player audio
+
+- Trigger client-side steps on the two diagonal contacts of the existing trot cycle. Select sounds by movement, floor and season. Handle water and flight transitions separately.
+- Route player sounds through Howler's Web Audio context with distance attenuation, stereo panning, eight remote voices and one shared indoor reverb per map. Browser settings control audience, player volume and UI feedback.
+- Added the PPM/2 hoof library through Git LFS. See LICENSE_SFX.txt for sources and attribution.
+
 ### Build, hosting and release
 
 - Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
