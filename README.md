@@ -10,9 +10,9 @@ Pony Town Redux is an independent [Pony Town](https://pony.town) custom server p
 
 ## Licensing
 
-Pony Town's code is released to public domain. The art and music assets are released under the CC BY-NC 4.0 non-commercial license.
+Pony Town Redux distributes its code under the [MIT License](LICENSE_CODE.txt). The art and music assets are released under the CC BY-NC 4.0 non-commercial license.
 The assets cannot be used for commercial purposes in any way including crowdfunding such as Patreon or PayPal donations without permission.
-See `LICENSE_CODE.txt`, `LICENSE_ART.txt` and `LICENSE_MUSIC.txt` files for definitions.
+See [LICENSE_ART.txt](LICENSE_ART.txt) and [LICENSE_MUSIC.txt](LICENSE_MUSIC.txt) for the asset license terms.
 To discuss licensing, contact `ponytownhelp@gmail.com`.
 
 ## Run with Docker Compose

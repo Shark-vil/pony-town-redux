@@ -2,6 +2,7 @@
   "name": "pony-town",
   "version": "1.2.0",
   "description": "A game of ponies building a town",
+  "license": "MIT",
   "main": "pony-town.js",
   "engines": {
     "node": "^24.15.0"
