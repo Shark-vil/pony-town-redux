@@ -8,7 +8,8 @@ export default {
   "navigationLinks": {
     "Guides": "/",
     "Place a sign": "/sign.html",
-    "Gather wood": "/gather.html"
+    "Gather wood": "/gather.html",
+    "Gather two branches": "/pine.html"
   },
   "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap"],
   "disableGit": true,

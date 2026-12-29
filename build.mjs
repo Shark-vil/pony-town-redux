@@ -8,6 +8,8 @@ const sources = ['sdk', 'controllerUtils', 'chat', 'serverActions', 'modes/exped
 	'modes/expedition/gathering', 'modes/expedition/inventory', 'modes/expedition/chest']
 const paths = sources.map(name => 'src/ts/server/' + name + '.ts')
 paths.push('src/ts/tests/server/playerUtils.spec.ts')
+paths.push('src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'src/ts/tools/game-data.ts',
+	'src/ts/server/serverMap.ts', 'src/ts/tests/server/mapSlots.spec.ts', 'src/ts/tests/server/world.spec.ts')
 paths.push('assets-source/packs/orchard/pack.json', 'tools/asset-pack.cjs', 'src/ts/tools/create-sprites.ts')
 for (const path of paths) {
 	const target = resolve(output, 'source', path + '.txt')

@@ -18,9 +18,11 @@ const woodPerHarvest = 3;
 
 Stop the processes, run `npm run build` from the game root, restart and reload. Your first harvest should now say **Gathered 3 wood. Bag: 3.** Restore 2 and repeat to undo. Use whole numbers from 1 through 99. A bag or chest holds 99 wood. Transfers that would overflow or overdraw leave both counts unchanged.
 
-## Add a second resource
+The [branch pine](./pine.md) southeast of spawn always gives one wood per branch. Its two branches are shared by everyone.
 
-Open [gathering.ts](/source/src/ts/server/modes/expedition/gathering.ts.txt) in the same directory. Inside `placeGatheringSpots`, name the existing callback `gather` and use it twice.
+## Add another one-click tree
+
+Open [gathering.ts](/source/src/ts/server/modes/expedition/gathering.ts.txt) in the same directory. Inside `placeGatheringSpots`, replace only the first `place('tree', ...)` call with the following lines. Leave the branch pine below it in place.
 
 ```ts
 function gather(id: string) {

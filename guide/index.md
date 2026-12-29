@@ -4,6 +4,7 @@ An Expedition server runs a small map on the same game engine as the social town
 
 - [Place a sign](./sign.md) and see a private reply.
 - [Gather and share wood](./gather.md) with a second player.
+- [Gather two branches](./pine.md) from one pine and change how fast it returns.
 - [Replace a tree and sound](./orchard.md) in a local build.
 - <a href="/api/index.html" target="_self">Browse the server SDK</a> for the TypeScript functions available to mode authors.
 - [Trace movement](./movement.md) to change the engine in a fork.

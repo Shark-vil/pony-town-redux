@@ -10,6 +10,7 @@ export default defineConfig({
 			{ text: 'Start here', link: '/' },
 			{ text: 'Place a sign', link: '/sign' },
 			{ text: 'Gather and share', link: '/gather' },
+			{ text: 'Gather two branches', link: '/pine' },
 			{ text: 'Replace a tree and sound', link: '/orchard' },
 			{ text: 'Trace movement', link: '/movement' }
 		]
