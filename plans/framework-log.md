@@ -124,3 +124,25 @@ The guides build followed the same two-checkout layout as CI. Verified 108 local
 **Open browser check.** BrowserMCP lost its Chrome connection during the fresh baseline. The desktop browser provider was also unavailable. Repeat Play, town chat, party, editor, island save/load, cave return, seasons, switching servers, reconnect and removal of the demo. Check console errors and the updated sign guide in the production preview. Socket checks alone do not verify these UI paths.
 
 Independent re-review **APPROVE** for this partial FW02 change. The reviewer reran 33 focused tests and checked 12 swaps, expiry, cancellation with zero writes, delayed requeue and one save on a normal kick. No deferred code findings. The browser check remains open.
+
+## Distribution inventory
+
+FW03B first step, 29 December 2026. Game `7b8ae39`, guides `f2776a5`. Windows, Node 24.22.1, npm 12.2.1, Docker 29.8.2 with Linux amd64 and Node 24.24.0 in the image. [Inventory, group notices, comparison and reproduction](audits/fw03b-assets.md). The [scanner](audits/fw03b-inventory.py) uses Python's standard library. No changes to the game, pack selection or release packaging.
+
+| Input and build | Expected and observed |
+| --- | --- |
+| Base `hFQWPV5dtF` and release ZIP rebuild `dN_qnNkH6r` | Created the real 1,886-file ZIP, checked its integrity and extracted it to a new folder. Copied the template config, ran `npm ci` and `npm run build-sprites`. All 337 logical assets matched by SHA-256. The 561 graphics and 334 static inputs matched the base directory listing. |
+| Docker `xEBTtl4QM5` | Built locally from the extracted ZIP. Exported a new container with no network. The [Dockerfile](../Dockerfile) skips image optimization. Compared all 14 images by decoding each frame, including the 16-frame loading pony. Pixel values matched. All 323 audio files matched by digest. Terrain, maps and public files matched too. No registry push. |
+| Orchard `tdj-CH5bWI`, tree only `SOqZY_Z-jv`, revert `d63-2ohx1E` | Rebuilt in the same checkout. Orchard changed the palette sheet and the click. Removing the sound entry restored the original click. Removing the selection restored every logical asset. The guide printed `orchard 561 333` and `legacy 561 334`. |
+
+The seven local CSV inventories are in `tools/output/fw03b-7b8ae39.zip` on the verification machine, outside Git. The archive holds only relative file metadata. Each CSV can be regenerated with the documented commands. Checked duplicate paths, missing references, duplicate or empty revision mappings, embedded data URLs and exclusion of account data in synthetic fixtures. Repeated the ZIP, Docker and clean rebuild scans byte for byte.
+
+The docs production build passed with 109 linked targets and 13 matching source listings. All 48 preview pages and resources returned HTTP 200. After revert, lint, no-emit TypeScript, both architecture checks, `npm test` (3,277 passed, 25 pending), 43 tooling tests and diff checks passed.
+
+**Still open.** The original source archive ships unselected media and test fixtures. The runtime image retains compiled tests and package media. The [inventory](audits/fw03b-assets.md#source-groups-and-credits) identifies inherited art, music and unconfirmed sources. An independently sourced pack, clean release build, permission review, offline and warm-cache upgrade checks remain outstanding. BrowserMCP still had no connected Chrome for the revised guide. The earlier [Orchard browser results](#select-an-asset-pack) cover the existing partial pack only.
+
+Independent pre-commit review **REQUEST CHANGES**. The repeat steps omitted copying the template configuration in the unpacked ZIP and the commands for the three pack changes. They now cover all seven scans and explain changing build IDs. A duplicate logical key in the revision manifest also passed through the default JSON parser. The scanner now rejects it before validating output paths. The synthetic duplicate-key fixture failed on the previous scanner and passed after the fix. Repeated ZIP, Docker, rebuilt directory and revert scans matched the previous CSV files exactly.
+
+Repeated the documented extraction in a new folder with Python's zipfile module, installed from the lockfile, copied the template and ran the full sprite build. The fresh build `LjJKF67xJh` matched all 337 logical assets and the sidecar files from `dN_qnNkH6r`. The three JavaScript entry bundles, client source map and service worker varied with the build ID.
+
+Independent re-review **APPROVE** for the inventory. The reviewer checked six invalid manifests, both diffs, the rebuilt assets and the saved CSV files. The main working build had different image encodings with matching pixels. Rescanning the isolated revert still reproduced its CSV exactly. No deferred code findings. FW03B remains open for the release and browser requirements above.
