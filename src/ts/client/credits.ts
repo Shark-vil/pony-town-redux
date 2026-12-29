@@ -1,9 +1,3 @@
-export interface Credit {
-	name: string;
-	title: string;
-	avatarIndex: number;
-}
-
 export interface Contributor {
 	name: string;
 	links?: string[];
@@ -13,19 +7,6 @@ export interface Contributors {
 	group: string;
 	contributors: Contributor[];
 }
-
-export const BASE_REPOSITORY_CREDITS: Credit[] = [
-	{
-		name: 'Kurobaaka',
-		title: 'Programmer',
-		avatarIndex: 0,
-	},
-	{
-		name: 'GameOver1666',
-		title: 'Programmer',
-		avatarIndex: 1,
-	},
-];
 
 export const CONTRIBUTORS: Contributors[] = [
 	{
