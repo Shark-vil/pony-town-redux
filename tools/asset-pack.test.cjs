@@ -20,6 +20,7 @@ function workspace(t) {
 	}
 	fs.cpSync(dir, path.join(tmp, dir), { recursive: true });
 	for (const file of catalogSources) fs.cpSync(file, path.join(tmp, file));
+	fs.cpSync('src/ts/modes', path.join(tmp, 'src/ts/modes'), { recursive: true });
 	fs.cpSync('assets-source/trees', path.join(tmp, 'assets-source/trees'), { recursive: true });
 	for (const file of fs.readdirSync('assets/sounds').filter(name => name.endsWith('.wav'))) {
 		fs.copyFileSync('assets/sounds/' + file, path.join(tmp, 'assets/sounds', file));
@@ -50,13 +51,20 @@ test('legacy, partial override, in-place edit and revert invalidate both caches'
 	stamp(legacy);
 	built(legacy);
 	assert.ok(hasBuild(legacy));
-	for (const file of ['src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'assets-source/trees/pine/palette_2_6.psd']) {
+	for (const file of [...catalogSources, 'src/ts/modes/expedition/shared/entities.ts',
+		'src/ts/modes/expedition/client/entities.ts', 'assets-source/trees/pine/palette_2_6.psd']) {
 		const original = fs.readFileSync(file);
 		fs.appendFileSync(file, '\n// new type');
 		assert.ok(!hasSprites(resolveAssetPack({})));
 		assert.ok(!hasBuild(resolveAssetPack({})));
 		fs.writeFileSync(file, original);
 	}
+	// Extra artwork inputs affect the cache. A server-only rule never needs new sprites.
+	const extra = 'src/ts/modes/expedition/client/season.ts';
+	fs.writeFileSync(extra, '');
+	assert.ok(!hasBuild(resolveAssetPack({})));
+	fs.unlinkSync(extra);
+	fs.appendFileSync('src/ts/modes/expedition/server/gathering.ts', '\n// new reward');
 	assert.ok(hasBuild(resolveAssetPack({})));
 	fs.writeFileSync(buildReport, '{');
 	assert.ok(!hasBuild(legacy));

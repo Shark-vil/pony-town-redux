@@ -380,7 +380,9 @@ npx gulp sprites
 
 The build detects PNG, JPEG and GIF assets by their contents and optimizes them before adding file hashes. Pass `--fast` to Gulp to skip optimization during development. The optional `gulp music` task requires FFmpeg on the system path.
 
-The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [base](src/ts/client/entityViews.ts) or [mode](src/ts/modes/client.ts) views that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+
+If a catalog or view check fails during sprite generation, keep the previous compiled build with its `terrain.bin`. The generator may already have written TypeScript for the rejected inputs. Fix or revert the change and run `npm run build-sprites` again before compiling or publishing new output.
 
 ### Select an asset pack
 
@@ -510,6 +512,7 @@ Start with the [developer guide](docs/README.md) to change a sign, trace a playe
 
 ### Custom map introduction
 
+- [Expedition](src/ts/modes/expedition/README.md) for a mode with its own map, rules, shared objects and seasonal views
 - [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
 - [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
 - [Town setup](src/ts/server/maps/town.ts) registers the sample map and its entrance under `DEVELOPMENT`.

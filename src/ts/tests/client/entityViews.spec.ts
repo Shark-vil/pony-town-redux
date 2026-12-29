@@ -3,13 +3,14 @@ import { expect } from 'chai';
 import { entityViews } from '../../client/entityViews';
 import { createAnEntity } from '../../client/entities';
 import { defaultDrawOptions } from '../../client/ponyHelpers';
-import { branchPine, createEntity, getEntityKeys } from '../../common/entities';
+import { createEntity, getEntityKeys, modeEntities } from '../../common/entities';
 import { defaultWorldState, Rect, Season } from '../../common/interfaces';
 import { Palette, PaletteSpriteBatch, Sprite } from '../../graphics/interfaces';
 import { mockPaletteManager } from '../../graphics/paletteManager';
 import { entityBounds } from '../../generated/gameplay';
 import { pine_1, pine_2 } from '../../generated/sprites';
-import { checkEntityViews, checkPine } from '../../tools/game-data';
+import { checkEntityViews } from '../../tools/game-data';
+import { checkPine } from '../../modes/expedition/client/entities';
 
 describe('entity views', () => {
 	it('pairs each visual type with one view and keeps generated bounds in sync', () => {
@@ -27,17 +28,17 @@ describe('entity views', () => {
 	});
 
 	it('rejects missing pine layers, mismatched art, palettes and moved origins during generation', () => {
-		checkPine(pine_2, entityBounds);
-		expect(() => checkPine({ ...pine_2, shadow: undefined }, entityBounds)).to.throw('pine_2');
-		expect(() => checkPine(pine_1, entityBounds)).to.throw('pine_2');
-		expect(() => checkPine({ ...pine_2, palettes: pine_2.palettes!.slice(0, 2) }, entityBounds)).to.throw('winter');
+		checkPine(entityBounds);
+		expect(() => checkPine(entityBounds, { ...pine_2, shadow: undefined })).to.throw('pine_2');
+		expect(() => checkPine(entityBounds, pine_1)).to.throw('pine_2');
+		expect(() => checkPine(entityBounds, { ...pine_2, palettes: pine_2.palettes!.slice(0, 2) })).to.throw('winter');
 		const key = 'expedition:branch_pine';
 		const moved = { ...entityBounds[key]!, x: -9 };
-		expect(() => checkPine(pine_2, { ...entityBounds, [key]: moved })).to.throw(key);
+		expect(() => checkPine({ ...entityBounds, [key]: moved })).to.throw(key);
 	});
 
 	it('draws the branch pine with the same origin and collision on two seasonal clients', () => {
-		const create = () => createAnEntity(branchPine.type, 5, 18, 20, {}, mockPaletteManager, { season: Season.Summer });
+		const create = () => createAnEntity(modeEntities.branchPine.type, 5, 18, 20, {}, mockPaletteManager, { season: Season.Summer });
 		const first = create();
 		const second = create();
 		const draw = (pine: typeof first) => {

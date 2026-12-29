@@ -3,7 +3,7 @@ import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
 import { EntityState, PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
-import { branchPine, triggerBoat } from '../../common/entities';
+import { modeEntities, triggerBoat } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
 import { PartyService } from '../../server/services/party';
@@ -181,7 +181,7 @@ describe('Named map saves', () => {
 	});
 
 	it('round trips the pine by key without adding an Expedition reward to a town map', async () => {
-		const pine = world.addEntity(branchPine(32, 22), client.map);
+		const pine = world.addEntity(modeEntities.branchPine(32, 22), client.map);
 		pine.state |= EntityState.Editable;
 		expect((await run('save')).message).equal('Saved.');
 		const saved = account.islandSlots.slots[0].data;
@@ -189,7 +189,7 @@ describe('Named map saves', () => {
 		world.removeEntity(pine, client.map);
 		client.lastMapLoadOrSave = 0;
 		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
-		const restored = client.map.regions.flatMap(r => r.entities).filter(e => e.type === branchPine.type);
+		const restored = client.map.regions.flatMap(r => r.entities).filter(e => e.type === modeEntities.branchPine.type);
 		expect(restored).length(1);
 		expect(restored[0].id).not.equal(pine.id);
 		expect(restored[0].colliders).deep.equal(pine.colliders);

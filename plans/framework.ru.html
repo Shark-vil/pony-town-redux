@@ -350,7 +350,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </table></div>
 <p>Серверу только с Pony Town не нужны новые настройки, отдельный выбор режима, запуск SDK, интерпретатор графов или новый интерфейс. Общение, группы, редактор персонажа, строительство, острова, действующие события и модерация остаются частью базовой игры. Рабочий код остаётся на месте. Общую функцию выделяем при появлении второго конкретного применения.</p>
 <h3>Предлагаемая структура исходников</h3>
-<p>Сейчас в <a href="../src/ts/modes/expedition/server/index.ts">папке Expedition</a> находятся серверные правила. В FW02B рядом с ними появятся общие описания объектов и клиентская графика. Сохраняем корень TypeScript <code>src/ts</code> и пути запуска движка.</p>
+<p>В <a href="../src/ts/modes/expedition/README.md">папке Expedition</a> находятся <a href="../src/ts/modes/expedition/server/index.ts">серверные правила</a>, <a href="../src/ts/modes/expedition/shared/entities.ts">общие описания объектов</a> и <a href="../src/ts/modes/expedition/client/entities.ts">клиентская графика</a>. Сохраняем корень TypeScript <code>src/ts</code> и пути запуска движка.</p>
 <pre><code class="language-text">src/ts/modes/
 ├── server.ts
 ├── shared.ts

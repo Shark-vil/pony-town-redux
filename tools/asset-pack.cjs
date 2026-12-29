@@ -9,7 +9,9 @@ const clickKey = 'sounds/click.wav';
 const catalogSources = [
 	'src/ts/common/entities.ts', 'src/ts/common/constants.ts', 'src/ts/client/entityViews.ts',
 	'src/ts/tools/game-data.ts', 'src/ts/tools/create-sprites.ts',
+	'src/ts/modes/shared.ts', 'src/ts/modes/client.ts',
 ];
+const modeCatalogGlobs = ['src/ts/modes/*/shared/**/*.ts', 'src/ts/modes/*/client/**/*.ts'];
 
 function requireFile(file, key) {
 	if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
@@ -47,7 +49,11 @@ function resolveAssetPack(config, root = '.') {
 	const sourcePath = path.resolve(root, selection === undefined ? config.assetsPath || 'assets-source' : 'assets-source');
 	const hash = createHash('sha256').update(JSON.stringify([selection, path.relative(root, sourcePath)]));
 	// A new catalog key or view can change generated bounds without changing a source image.
-	for (const file of catalogSources) hash.update(fs.readFileSync(path.join(root, file)));
+	const modeSources = fs.globSync(modeCatalogGlobs, { cwd: root }).map(file => file.split(path.sep).join('/')).sort();
+	for (const file of [...catalogSources, ...modeSources]) {
+		const data = fs.readFileSync(path.join(root, file));
+		hash.update(JSON.stringify([file, data.length])).update(data);
+	}
 	const report = { id: 'legacy', overrides: [] };
 	const pack = { sourcePath, report };
 	if (selection !== undefined) {
@@ -144,4 +150,4 @@ function hasBuild(pack) {
 	}
 }
 
-module.exports = { resolveAssetPack, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey, catalogSources };
+module.exports = { resolveAssetPack, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs };

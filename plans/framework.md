@@ -67,9 +67,9 @@ A server with only Pony Town needs no extra configuration, mode picker, SDK init
 
 ### Proposed source layout
 
-Today [`createExpedition`](../src/ts/modes/expedition/server/index.ts) groups the server rules. Adding the branch pine also required changes to the engine's catalog, renderer, SDK and sprite checks. [FW02B](#fw02b-mode-isolation) groups the code by mode first, then by where it runs.
+[Expedition](../src/ts/modes/expedition/README.md) groups [server rules](../src/ts/modes/expedition/server/index.ts), [object definitions](../src/ts/modes/expedition/shared/entities.ts) and [appearance](../src/ts/modes/expedition/client/entities.ts) in one folder. [FW02B](#fw02b-mode-isolation) keeps the three registrations separate.
 
-Use `src/ts/modes/<id>/` for the proposal. Keeping it under the [TypeScript root](../tsconfig.json) preserves the existing `src/scripts/server/server.js` entry point. A separate `src/modes/` root would also require changes to compilation and [dependency resolution](../tools/check-architecture.cjs).
+Use `src/ts/modes/<id>/` for each mode. Keeping it under the [TypeScript root](../tsconfig.json) preserves the existing `src/scripts/server/server.js` entry point. A separate `src/modes/` root would also require changes to compilation and [dependency resolution](../tools/check-architecture.cjs).
 
 ```text
 src/ts/
@@ -89,7 +89,7 @@ src/ts/
         └── client/entities.ts  # appearance and sprite requirements
 ```
 
-These filenames illustrate ownership. A server-only mode can start with one file and one static registration. Split out settings or maps when needed. Keep private settings on the server. Use existing asset keys and the [pack pipeline](#asset-packs) for artwork. Register only the sides a mode supplies. A shared import must never pull in the other two entry points.
+A server-only mode can start with one file and one static registration. Split out settings or maps when needed. Keep private settings on the server. Use existing asset keys and the [pack pipeline](#asset-packs) for artwork. Register only the sides a mode supplies. A shared import must never pull in the other two entry points.
 
 ### Delivery order
 

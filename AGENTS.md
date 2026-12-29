@@ -20,7 +20,7 @@ These rules apply throughout the repository. This custom server derives from Pon
 | `src/ts/components/` | Angular UI, Pug templates, SCSS and services |
 | `src/ts/client/`, `src/ts/graphics/` | Game input, client state, animation and rendering |
 | `src/ts/common/` | Shared types, game rules, entity definitions and codecs |
-| `src/ts/modes/` | Static mode registrations and mode-specific code. [Expedition](src/ts/modes/expedition/README.md) keeps its server rules in `server/`. |
+| `src/ts/modes/` | Static mode registrations and mode-specific code. [Expedition](src/ts/modes/expedition/README.md) groups rules in `server/`, portable definitions in `shared/` and views in `client/`. |
 | `src/ts/server/` | Authoritative actions, permissions, world state, APIs and MongoDB access |
 | `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
 | `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
@@ -46,7 +46,7 @@ Browser and server modules may import shared TypeScript. Keep browser callbacks 
 
 - Follow the [setup instructions](README.md#prerequisites) for Node.js 24.15 or later in the 24.x series, MongoDB and Git LFS. Use `npm ci` for a fresh install. See [package.json](package.json) and [gulpfile.js](gulpfile.js) for build commands.
 - Edit sprite sources in `assets-source/`. Use `npm run build-sprites` for the initial build or changed sprites. Use `npm run build` for a regular build. Follow the [asset license terms](README.md#licensing) when adding assets.
-- Append new types to the [shared catalog](src/ts/common/entities.ts) to preserve wire and save IDs. Bind graphics by the same key in [client views](src/ts/client/entityViews.ts). Run the [view checks](src/ts/tests/client/entityViews.spec.ts) after changing a key or sprite anchor.
+- Preserve the [base catalog](src/ts/common/entities.ts) and [base views](src/ts/client/entityViews.ts). Append mode types in [modes/shared.ts](src/ts/modes/shared.ts) in wire order. Register the matching views and artwork checks in [modes/client.ts](src/ts/modes/client.ts). Keep the same permanent keys on every server. Run the [view checks](src/ts/tests/client/entityViews.spec.ts) after changing a key or sprite anchor.
 - Keep the [gameplay metadata](src/ts/tools/game-data.ts) and `terrain.bin` in sync with the sprite sources. Run `npm run build-sprites` after changing the extractor or its inputs. Run `node --test tools/*.test.cjs` for local manager and architecture checks.
 - Change sources or generators for `build/`, `build-copy/`, `src/scripts/` and generated TypeScript. Preserve the tracked exception `src/ts/generated/gamepad-template.ts`.
 - Keep credentials, local `config.json`, logs and player data private. Put shareable defaults in `config-template.json`. Use disposable accounts and isolated test data for persistence checks.

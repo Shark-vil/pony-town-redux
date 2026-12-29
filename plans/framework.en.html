@@ -350,7 +350,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </table></div>
 <p>A server with only Pony Town needs no extra configuration, mode picker, SDK initialization, graph interpreter or new UI. Interactive chat, parties, character editing, building, islands, existing events and moderation remain part of the base game. Leave working code in place. Extract a shared function when a concrete second use appears.</p>
 <h3>Proposed source layout</h3>
-<p>Today the <a href="../src/ts/modes/expedition/server/index.ts">Expedition folder</a> holds the server rules. FW02B brings object definitions and client views into the same folder. Keep the <code>src/ts</code> compiler root and current engine entry points.</p>
+<p>The <a href="../src/ts/modes/expedition/README.md">Expedition folder</a> groups <a href="../src/ts/modes/expedition/server/index.ts">server rules</a>, <a href="../src/ts/modes/expedition/shared/entities.ts">object definitions</a> and <a href="../src/ts/modes/expedition/client/entities.ts">client views</a>. Keep the <code>src/ts</code> compiler root and current engine entry points.</p>
 <pre><code class="language-text">src/ts/modes/
 ├── server.ts
 ├── shared.ts

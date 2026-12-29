@@ -8,7 +8,9 @@ const gulpif = require('gulp-if');
 const rev = require('gulp-rev').default;
 const sass = require('gulp-sass')(require('sass'));
 const postcss = require('gulp-postcss');
-const { resolveAssetPack, hasSprites, baseFiles, spriteStamp, buildReport, clickKey } = require('./tools/asset-pack.cjs');
+const {
+	resolveAssetPack, hasSprites, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs,
+} = require('./tools/asset-pack.cjs');
 const { optimizeImages, parseChangelog } = require('./tools/build-assets.cjs');
 const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
 const sizereport = require('gulp-sizereport');
@@ -258,8 +260,8 @@ const serverDev = cb => {
 		'src/scripts/generated/**/*.js',
 		'src/scripts/graphics/**/*.js',
 		'src/scripts/server/**/*.js',
-		'src/scripts/modes/server.js',
-		'src/scripts/modes/*/server/**/*.js',
+		'src/scripts/modes/{shared,server}.js',
+		'src/scripts/modes/*/{shared,server}/**/*.js',
 		'views/index.pug',
 	], { delay: 1000 }, async () => {
 		if (server) {
@@ -319,13 +321,12 @@ const watch = cb => {
 };
 
 const watchTools = cb => {
+	const inputs = [...catalogSources, ...modeCatalogGlobs];
 	if (argv.sprites) {
-		// gulp.watch(['src/scripts/tools/**/*.js'], { debounceDelay: 1000 }, sprites);
-		gulp.watch(['src/ts/tools/trigger.txt'], sprites);
+		inputs.push('src/ts/tools/trigger.txt');
 		gulp.watch(['assets/**/*'], { debounceDelay: 1000, readDelay: 1000 }, assets);
-		// gulp.watch([path.join(config.assetsPath, 'assets/**/*')], { debounceDelay: 1000, readDelay: 1000 }, sprites);
 	}
-
+	gulp.watch(inputs, sprites);
 	cb();
 };
 

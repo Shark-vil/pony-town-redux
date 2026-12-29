@@ -20,7 +20,8 @@ function packageTarget(id) {
 }
 
 function owner(name) {
-	if (name === 'modes/server.ts' || /^modes\/[^/]+\/server\//.test(name)) return 'server';
+	const mode = /^modes\/(?:(server|shared|client)\.ts|[^/]+\/(server|shared|client)\/.+)$/.exec(name);
+	if (mode) return { server: 'server', shared: 'common', client: 'browser' }[mode[1] || mode[2]];
 	if (/^(client|graphics|components)\//.test(name) || /^bootstrap.*\.ts$/.test(name)) return 'browser';
 	if (/^generated\//.test(name)) {
 		if (name === 'generated/hash.ts' || name === 'generated/gameplay.ts') return 'common';

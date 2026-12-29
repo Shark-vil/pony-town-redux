@@ -11,4 +11,10 @@
 
 After each edit or undo, stop the game processes, run `npm run build` from the repository root, restart and reload both clients. Reconnecting preserves bags until the map closes or the process restarts. Each installation starts empty. Character positions are saved under the server ID.
 
+## Objects and appearance
+
+[shared/entities.ts](shared/entities.ts) defines the pine's permanent save key and collision. [client/entities.ts](client/entities.ts) selects seasonal palettes and checks the artwork. To change the color in spring and summer, change `palette: 0` in `summer` to `palette: 2`. Stop the processes, run `npm run build-sprites`, restart and reload. Look for the winter color on **Gather a branch** at (18, 20). You should still walk around the trunk and get one wood per branch. Restore 0 and repeat the build and restart.
+
+For a new object type, append a placement name and registration call in [shared.ts](../shared.ts) and add its view and any artwork checks in [client.ts](../client.ts). Keep the existing entries in order on every server. The pine uses slot 713 even with Expedition disabled. A saved tree has no gathering rule. Only the live placement in [gathering.ts](server/gathering.ts) awards wood.
+
 Follow [registration](../server.ts), the [SDK](../../server/sdk.ts) and the [lifecycle tests](../../tests/server/world.spec.ts) to trace the code. The [developer guide](../../../../docs/README.md#updating-a-fork) covers moved imports.

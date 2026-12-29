@@ -1,4 +1,5 @@
 import { compact, clamp } from 'lodash';
+import { registerModeObjects } from '../modes/shared';
 import {
 	Entity, ServerFlags, EntityDescriptor, EntityOptions, CreateEntityMethod, EntityFlags, MixinEntity,
 	EntityWorldState, defaultWorldState, InteractAction, Season, SignEntityOptions
@@ -1629,8 +1630,8 @@ placeableEntities.push(
 	softFurniture('Corner sofa', 'corner-sofa', 34, 25, 34, 25),
 );
 
-// Append new wire types here. The first 713 entries are used by existing clients and saves.
-export const branchPine = register('expedition:branch_pine', mixColliderRounded(-3, -2, 6, 4, 1));
+// The base catalog occupies slots 0–712. Append new types in modes/shared.ts to keep later IDs stable.
+export const modeEntities = registerModeObjects(register);
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,
