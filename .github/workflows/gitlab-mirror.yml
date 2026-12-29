@@ -1,0 +1,37 @@
+name: Mirror to GitLab
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitlab-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror GitHub repository to GitLab
+        shell: bash
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+        run: |
+          set -euo pipefail
+          : "${GITLAB_TOKEN:?Set the GITLAB_TOKEN repository secret}"
+          : "${GITLAB_PROJECT_PATH:?Set the GITLAB_PROJECT_PATH repository variable}"
+
+          git clone --mirror https://github.com/Shark-vil/pony-town-redux.git repository.git
+          cd repository.git
+          git lfs fetch --all origin
+          git remote add gitlab "https://gitlab.com/${GITLAB_PROJECT_PATH}.git"
+
+          auth=$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.https://gitlab.com/.extraHeader="Authorization: Basic $auth" lfs push --all gitlab
+          git -c http.https://gitlab.com/.extraHeader="Authorization: Basic $auth" push --mirror gitlab
