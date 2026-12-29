@@ -23,4 +23,6 @@ If you see no bubble, walk closer than five tiles. A returning character can sta
 
 ## Follow the click
 
-<a href="/api/functions/createSignWithText.html" target="_self">createSignWithText</a> constructs the sign and `world.addEntity` places it on this map. The server checks the distance in `interactWith`. The [sign handler](/source/src/ts/server/controllerUtils.ts.txt) calls [sayTo](/source/src/ts/server/chat.ts.txt), which queues the message for one client. The [Orchard test](/source/src/ts/tests/server/playerUtils.spec.ts.txt) checks the exact five-tile boundary and the message at spawn.
+<a href="/api/functions/createSignWithText.html" target="_self">createSignWithText</a> constructs the sign and `world.addEntity` places it on this map. [ServerActions.interact](/source/src/ts/server/serverActions.ts.txt) accepts a click from the active connection once the map loads. It checks that the target belongs to that exact map. After travel, click the sign in the new location.
+
+`interactWith` checks the distance. The [sign handler](/source/src/ts/server/controllerUtils.ts.txt) calls [sayTo](/source/src/ts/server/chat.ts.txt), which queues the message for one client. The [Orchard test](/source/src/ts/tests/server/playerUtils.spec.ts.txt) checks the exact five-tile boundary and the message at spawn.

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 
 const game = resolve(process.env.REDUX_GAME || '../game')
 const output = resolve('guide/public')
-const sources = ['sdk', 'controllerUtils', 'chat', 'modes/expedition/index', 'move',
+const sources = ['sdk', 'controllerUtils', 'chat', 'serverActions', 'modes/expedition/index', 'move',
 	'modes/expedition/gathering', 'modes/expedition/inventory', 'modes/expedition/chest']
 const paths = sources.map(name => 'src/ts/server/' + name + '.ts')
 paths.push('src/ts/tests/server/playerUtils.spec.ts')
