@@ -20,6 +20,7 @@ function packageTarget(id) {
 }
 
 function owner(name) {
+	if (name === 'modes/server.ts' || /^modes\/[^/]+\/server\//.test(name)) return 'server';
 	if (/^(client|graphics|components)\//.test(name) || /^bootstrap.*\.ts$/.test(name)) return 'browser';
 	if (/^generated\//.test(name)) {
 		if (name === 'generated/hash.ts' || name === 'generated/gameplay.ts') return 'common';

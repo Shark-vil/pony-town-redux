@@ -1,4 +1,5 @@
 import '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
@@ -47,7 +48,7 @@ describe('Saved data from 7d7ced4', () => {
 
 	it('loads a saved furnished house, preserves its serialized layers and reloads an edit', () => {
 		const unused = {} as any;
-		const world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
+		const world = new World({ flags: {} } as any, town, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		world.maps.push(createServerMap('', 0, 1, 1));
 		const map = createHouseMap(world, true);

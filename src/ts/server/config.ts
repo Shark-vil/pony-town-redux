@@ -112,23 +112,6 @@ Exiting here, as the security of your application cannot be guaranteed...
 const loginServer: ServerConfig = { id: 'login', filter: false, port: config.port } as any;
 const adminServer: ServerConfig = { id: 'admin', filter: false, port: config.adminPort || config.port } as any;
 
-export function validateServerModes(servers: Pick<ServerConfig, 'id' | 'mode'>[]) {
-	for (const server of servers) {
-		const { id, mode } = server;
-		if (mode === undefined || mode === 'town') continue;
-		if (mode !== 'expedition') {
-			throw new Error(`Unknown mode "${mode}" for server "${id}". Expected town or expedition.`);
-		}
-		// IDs are MongoDB path segments in state.<id> and keys in server settings.
-		if (typeof id !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(id) || id in Object.prototype ||
-			id === 'login' || id === 'admin' || servers.some(other => other !== server && String(other.id).split('.')[0] === id)) {
-			throw new Error(`Invalid Expedition server ID "${id}". Start with a letter or _, then use letters, digits, - or _. Choose a unique, non-reserved ID.`);
-		}
-	}
-}
-
-validateServerModes(config.servers);
-
 export const gameServers = config.servers.filter(s => !s.hidden);
 
 const allServers = [...gameServers, loginServer, adminServer];

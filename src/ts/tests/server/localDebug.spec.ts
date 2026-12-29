@@ -1,4 +1,5 @@
 import '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
 import { LocalDebug } from '../../server/localDebug';
@@ -22,7 +23,7 @@ describe('Local owner tools', () => {
 		client.account.roles = ['owner'];
 		sandbox.stub(db, 'findAccount').resolves(client.account);
 		const unused = {} as any;
-		world = new World({ flags: { localDebug: true } } as any, { partyChanged: { subscribe() { } } } as any,
+		world = new World({ flags: { localDebug: true } } as any, town, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		client.map = createServerMap('main', 0, 2, 2);
 		world.maps.push(client.map);

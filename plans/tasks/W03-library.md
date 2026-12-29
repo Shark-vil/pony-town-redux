@@ -6,7 +6,7 @@
 
 The registered destinations and main-map entrances have no library, reading room or lecture room.
 
-[start.ts#L35](../../src/ts/server/start.ts#L35) · [mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935) · [world.ts#L1006](../../src/ts/server/world.ts#L1006)
+[installTown](../../src/ts/server/maps/town.ts) · [mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935) · [world.ts#L1006](../../src/ts/server/world.ts#L1006)
 
 ## Acceptance checks
 

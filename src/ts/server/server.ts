@@ -60,6 +60,7 @@ import { InternalAdminApi } from './api/internal-admin';
 import { AdminService } from './services/adminService';
 import { createEndPoints } from './api/admin';
 import { World } from './world';
+import { validateServerModes } from '../modes/server';
 
 function getServiceWorker() {
 	try {
@@ -69,6 +70,7 @@ function getServiceWorker() {
 	}
 }
 
+validateServerModes(config.servers);
 const database = mongoose.connect(config.db);
 const app = express();
 const production = app.get('env') === 'production';

@@ -45,7 +45,7 @@ import { updateTileIndices } from '../common/terrain';
 import { removeEntityFromRegion } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
-import { updateMainMapSeason } from './maps/mainMap';
+import type { ServerMode } from '../modes/server';
 import { updateWorldPerfStats } from './worldPerfStats';
 
 interface MapSwitchOptions {
@@ -118,6 +118,7 @@ export class World {
 	private reservedIdsByKey = new Map<string, ReservedID>();
 	constructor(
 		public readonly server: ServerConfig,
+		public readonly mode: ServerMode,
 		private readonly partyService: PartyService,
 		private readonly friendsService: FriendsService,
 		public readonly hidingService: HidingService,
@@ -223,7 +224,7 @@ export class World {
 			season: this.season,
 			holiday: this.holiday,
 			flags: this.getSettings().filterSwears ? WorldStateFlags.Safe : WorldStateFlags.None,
-			featureFlags: this.server.mode === 'expedition' ? { ...this.featureFlags, namedInteractions: true } : this.featureFlags,
+			featureFlags: this.mode.namedInteractions ? { ...this.featureFlags, namedInteractions: true } : this.featureFlags,
 			timeFrozen: this.timeFrozen,
 			timeSpeed: this.timeSpeed !== 1.0 ? this.timeSpeed : undefined,
 			frozenHour: this.frozenHour,
@@ -233,9 +234,7 @@ export class World {
 		this.season = season;
 		this.holiday = holiday;
 		this.updateWorldState();
-		if (this.server.mode !== 'expedition') {
-			updateMainMapSeason(this, this.getMainMap(), season, holiday);
-		}
+		this.mode.updateSeason?.(this, this.getMainMap(), season, holiday);
 		this.mainMinimap = undefined;
 		for (const client of this.clients) {
 			if (client.map === this.getMainMap() && !client.isSwitchingMap) this.sendMinimap(client);
@@ -1123,7 +1122,7 @@ export function findOrCreateMapForClient(world: World, id: string, client: IClie
 export function resolveDestination(world: World, id: string, client: IClient) {
 	const map = world.maps.find(m => !m.instance && m.id === id);
 
-	if (map || world.server.mode === 'expedition' || (id !== 'house' && id !== 'island')) {
+	if (map || !world.mode.privateMaps || (id !== 'house' && id !== 'island')) {
 		return map;
 	}
 	if (client.party && !client.useOwnMap) {

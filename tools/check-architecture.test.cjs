@@ -38,6 +38,38 @@ test('both applications can share a contract and tools can exercise both sides',
 	assert.deepEqual(result.source.entries['bootstrap.ts'], ['bootstrap.ts', 'common/value.ts']);
 });
 
+test('mode registrations reach server implementations but never cross into the browser', t => {
+	const files = {
+		'server/server.ts': "import '../modes/server';",
+		'modes/server.ts': "import './demo/server';",
+		'modes/demo/server/index.ts': "import '../../../server/sdk';",
+		'server/sdk.ts': 'export {};',
+		'bootstrap.ts': 'export {};',
+	};
+	const compiled = {
+		'server/server.js': "require('../modes/server');",
+		'modes/server.js': "require('./demo/server');",
+		'modes/demo/server/index.js': "require('../../../server/sdk');",
+		'server/sdk.js': '',
+		'bootstrap.js': '',
+	};
+	const result = check(fixture(t, files, { compiled }));
+	assert.deepEqual(result.errors, []);
+	assert.deepEqual(result.runtime.entries['server/server.ts'],
+		['modes/demo/server/index.ts', 'modes/server.ts', 'server/sdk.ts', 'server/server.ts']);
+	assert.deepEqual(result.runtime.entries['bootstrap.ts'], ['bootstrap.ts']);
+	const bad = check(fixture(t, { ...files,
+		'bootstrap.ts': "import './modes/server';",
+		'server/sdk.ts': "import '../client/render';",
+		'client/render.ts': 'export {};',
+	}));
+	assert.equal(bad.errors.length, 2);
+	assert.match(bad.errors.join('\n'), /bootstrap\.ts -> modes\/server\.ts/);
+	assert.match(bad.errors.join('\n'), /server\/server\.ts -> modes\/server\.ts -> modes\/demo\/server\/index\.ts -> server\/sdk\.ts -> client/);
+	assert.throws(() => fixture(t, files, { compiled: { ...compiled, 'modes/demo/server.js': '' } }), /compiled dependencies differ/);
+	assert.throws(() => fixture(t, { 'modes/demo/misc.ts': 'export {};' }), /Unclassified/);
+});
+
 test('a re-export exposes the path into the other application, even in a cycle', t => {
 	const graphs = fixture(t, {
 		'server/server.ts': "import '../common/index';",

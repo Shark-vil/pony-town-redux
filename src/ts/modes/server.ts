@@ -1,0 +1,49 @@
+import type { Holiday, Season } from '../common/interfaces';
+import type { ServerConfig } from '../server/adminInterfaces';
+import type { ServerMap } from '../server/serverInterfaces';
+import type { World } from '../server/world';
+import { town } from '../server/maps/town';
+import { expedition } from './expedition/server';
+
+export interface ServerMode {
+	readonly id: string;
+	install(world: World): void;
+	readonly namedInteractions?: boolean;
+	readonly privateMaps?: boolean;
+	updateSeason?(world: World, map: ServerMap, season: Season, holiday: Holiday): void;
+}
+
+const modes = [town, expedition];
+export type ModeId = typeof modes[number]['id'];
+
+export function registerModes(entries: readonly ServerMode[]) {
+	const byId = new Map<string, ServerMode>();
+	for (const entry of entries) {
+		if (byId.has(entry.id)) throw new Error(`Duplicate mode "${entry.id}"`);
+		byId.set(entry.id, entry);
+	}
+	return byId;
+}
+
+const registered = registerModes(modes);
+type Selection = Pick<ServerConfig, 'id' | 'mode'>;
+
+export function selectMode({ id, mode = town.id }: Selection): ServerMode {
+	const selected = registered.get(mode);
+	if (!selected) {
+		throw new Error(`Unknown mode "${mode}" for server "${id}". Expected ${[...registered.keys()].join(' or ')}.`);
+	}
+	return selected;
+}
+
+export function validateServerModes(servers: Selection[]) {
+	for (const [index, server] of servers.entries()) {
+		if (selectMode(server) === town) continue;
+		// IDs are MongoDB path segments in state.<id> and keys in server settings.
+		const { id } = server;
+		if (typeof id !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(id) || id in Object.prototype ||
+			id === 'login' || id === 'admin' || servers.some((other, i) => i !== index && String(other.id).split('.')[0] === id)) {
+			throw new Error(`Invalid server ID "${id}". Start with a letter or _, then use letters, digits, - or _. Choose a unique, non-reserved ID.`);
+		}
+	}
+}

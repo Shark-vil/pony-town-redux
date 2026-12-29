@@ -305,11 +305,11 @@ Add `config.json` file in root directory with following content. You can use `co
 
 ### Optional Expedition server
 
-Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/server/modes/expedition/index.ts), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Run [separate processes](#starting-as-multiple-processes) and restart login and game servers after editing configuration. Play lists both entries. An unknown mode stops startup.
+Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Run [separate processes](#starting-as-multiple-processes) and restart login and game servers after editing configuration. Play lists both entries. An unknown mode stops startup.
 
-Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [mode entry point](src/ts/server/modes/expedition/index.ts), rebuild and restart to adjust that reward.
+Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [mode entry point](src/ts/modes/expedition/server/index.ts), rebuild and restart to adjust that reward.
 
-The [small pine](src/ts/server/modes/expedition/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
+The [small pine](src/ts/modes/expedition/server/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
 
 Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) for local setup and SDK examples.
 
@@ -501,7 +501,9 @@ Start with the [developer guide](docs/README.md) to change a sign, trace a playe
 - `favicons` - icons
 - `src/ts/common/constants.ts` - global settings
 - `src/ts/server/maps/*` - maps configuration and setup
-- `src/ts/server/start.ts` - world setup
+- [Server modes](src/ts/modes/server.ts) - static registration and configuration checks
+- [Expedition](src/ts/modes/expedition/README.md) - sample map, spawn and gathering rules
+- [World startup](src/ts/server/start.ts) - terrain, initialization and the game loop
 - `src/ts/components/services/audio.ts` - adding/removing sound tracks
 - `src/ts/client/credits` - credits and contributors
 - `src/style/partials/_variables.scss` - page style configuration
@@ -510,7 +512,7 @@ Start with the [developer guide](docs/README.md) to change a sign, trace a playe
 
 - [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
 - [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
-- [World setup](src/ts/server/start.ts) registers the sample map and its entrance under `DEVELOPMENT`.
+- [Town setup](src/ts/server/maps/town.ts) registers the sample map and its entrance under `DEVELOPMENT`.
 - [Sample map](src/ts/server/maps/customMap.ts) shows tile loading, spawn placement, signs and pickups.
 
 ## Adding assets

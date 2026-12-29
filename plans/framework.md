@@ -67,7 +67,7 @@ A server with only Pony Town needs no extra configuration, mode picker, SDK init
 
 ### Proposed source layout
 
-Today [`createExpedition`](../src/ts/server/modes/expedition/index.ts) groups the server rules. Adding the branch pine also required changes to the engine's catalog, renderer, SDK and sprite checks. [FW02B](#fw02b-mode-isolation) groups the code by mode first, then by where it runs.
+Today [`createExpedition`](../src/ts/modes/expedition/server/index.ts) groups the server rules. Adding the branch pine also required changes to the engine's catalog, renderer, SDK and sprite checks. [FW02B](#fw02b-mode-isolation) groups the code by mode first, then by where it runs.
 
 Use `src/ts/modes/<id>/` for the proposal. Keeping it under the [TypeScript root](../tsconfig.json) preserves the existing `src/scripts/server/server.js` entry point. A separate `src/modes/` root would also require changes to compilation and [dependency resolution](../tools/check-architecture.cjs).
 
@@ -203,7 +203,7 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 ```
 
 1. Keep the existing server entry and ID. Run the demo separately using the current [multiple-process model](../README.md#starting-as-multiple-processes). The operator selects the mode. Players use Play to pick a server. A single town installation has no demo entry.
-2. In [`start`](../src/ts/server/start.ts), select the appropriate map setup by direct import. Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.
+2. Select the mode from [static imports](../src/ts/modes/server.ts) and call its map setup in [`start`](../src/ts/server/start.ts). Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.
 3. Give Expedition its own public map, spawn and minimap. Keep town seasonal tile edits and town-only travel destinations confined to town. Check [`joinClientToWorld`](../src/ts/server/world.ts) before resolving saved map IDs. Unavailable maps need a safe demo spawn. Never load or rewrite account house and island slots through demo actions.
 4. Reuse the [controller lifecycle](../src/ts/server/serverInterfaces.ts). Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.
 
@@ -217,8 +217,8 @@ Use the [proposed layout](#proposed-source-layout) and [implementation prompt](f
 
 ### FW02B.1 Server and lifecycle
 
-1. Give [`validateServerModes`](../src/ts/server/config.ts), [`ServerConfig`](../src/ts/server/adminInterfaces.ts) and [`start`](../src/ts/server/start.ts) one source for valid mode IDs. Reject duplicate registrations and unknown modes before admission. Multiple servers may select the same mode. Preserve existing town IDs and the extra checks on optional server IDs. Selecting a mode must never change the server ID used for saves.
-2. Keep `installTown` as the default entry with its current map order and development, beta and test gates. Leave town maps in place. Move Expedition's server files together. Give the selected mode responsibility for map setup, named interactions, seasonal tile edits and access to private destinations. Keep common season updates, admission, authorization, timing and teardown in the engine. New modes start without town travel privileges.
+1. Give [`validateServerModes`](../src/ts/modes/server.ts), [`ServerConfig`](../src/ts/server/adminInterfaces.ts) and [`start`](../src/ts/server/start.ts) one source for valid mode IDs. Reject duplicate registrations and unknown modes before admission. Multiple servers may select the same mode. Preserve existing town IDs and the extra checks on optional server IDs. Selecting a mode must never change the server ID used for saves.
+2. Keep [`installTown`](../src/ts/server/maps/town.ts) as the default entry with its current map order and development, beta and test gates. Leave town maps in place. Move Expedition's server files together. Give the selected mode responsibility for map setup, named interactions, seasonal tile edits and access to private destinations. Keep common season updates, admission, authorization, timing and teardown in the engine. New modes start without town travel privileges.
 3. Resolve the mode once at startup. Never create maps, bags, handlers or timers on import. Scope state to the live map and revalidate interactions after travel or reconnect. Expose the operations for the walkthrough through documented server SDK exports. Start with creating a map, setting its spawn and placing a sign. Reuse existing helpers where their contracts fit.
 4. Extend [architecture checks](../tools/check-architecture.cjs) and their tests as each new path appears. Check source and emitted imports, including transitive dependencies and the actual server and browser entry points.
 
@@ -272,7 +272,7 @@ flowchart LR
 
 ## FW04 Gameplay modules
 
-**Deliverable.** Assemble [Expedition](#expedition) from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. See [the implementation](../src/ts/server/modes/expedition/index.ts). The original sketch below illustrates composition. The shipped SDK binds placements through `createInteractions`.
+**Deliverable.** Assemble [Expedition](#expedition) from three ordinary TypeScript modules. Use existing map, pickup and interaction helpers where appropriate. Keep the first test in memory and document when it resets. See [the implementation](../src/ts/modes/expedition/server/index.ts). The original sketch below illustrates composition. The shipped SDK binds placements through `createInteractions`.
 
 ```typescript
 import { createInventory } from './inventory';

@@ -1,4 +1,5 @@
 import '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, spy } from 'sinon';
 import { flatMap } from 'lodash';
@@ -42,7 +43,7 @@ describe('Player building', () => {
 	beforeEach(() => {
 		client = mockClient();
 		const unused = {} as any;
-		world = new World({ flags: {} } as any, { partyChanged: { subscribe(fn: typeof partyChanged) { partyChanged = fn; } } } as any,
+		world = new World({ flags: {} } as any, town, { partyChanged: { subscribe(fn: typeof partyChanged) { partyChanged = fn; } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		world.maps.push(createServerMap('', 0, 1, 1));
 		serverActions = actionsFor(client);

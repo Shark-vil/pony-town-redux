@@ -1,17 +1,25 @@
 import { pine, rock, rock2, torchOn } from '../../../common/entities';
 import { MapType, TileType } from '../../../common/interfaces';
 import { rect } from '../../../common/rect';
-import { createServerMap, setTile } from '../../serverMap';
-import { createInteractions, createSignWithText } from '../../sdk';
-import { World } from '../../world';
+import { createServerMap, setTile } from '../../../server/serverMap';
+import { createInteractions, createSignWithText } from '../../../server/sdk';
+import { World } from '../../../server/world';
 import { placeChest } from './chest';
 import { placeGatheringSpots } from './gathering';
 import { createInventory } from './inventory';
 
 const woodPerHarvest = 2;
 
+export const expedition = {
+	id: 'expedition',
+	namedInteractions: true,
+	install(world: World) {
+		world.maps.push(createExpedition(world));
+	},
+} as const;
+
 export function createExpedition(world: World) {
-	const map = createServerMap('expedition', MapType.None, 4, 4, TileType.Grass);
+	const map = createServerMap(expedition.id, MapType.None, 4, 4, TileType.Grass);
 	map.spawnArea = rect(16, 17, 0, 0);
 	for (let y = 15; y < map.height; y++) {
 		for (let x = 15; x <= 16; x++) setTile(map, x, y, TileType.Dirt);

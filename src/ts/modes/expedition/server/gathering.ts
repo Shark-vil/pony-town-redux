@@ -1,4 +1,4 @@
-import { Place } from '../../sdk';
+import { Place } from '../../../server/sdk';
 import { Inventory } from './inventory';
 
 export function placeGatheringSpots(place: Place, inventory: Inventory, woodPerHarvest: number) {

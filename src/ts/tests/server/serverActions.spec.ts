@@ -1,4 +1,5 @@
 import { stubClass, stubFromInstance, resetStubMethods } from '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, spy, SinonSpy, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { range } from 'lodash';
@@ -66,7 +67,7 @@ describe('ServerActions', () => {
 		execAction = stub(playerUtils, 'execAction');
 		client = mockClient();
 		world = new World(
-			{ flags: { friends: true } } as any, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any,
+			{ flags: { friends: true } } as any, town, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any,
 			{} as any, () => ({}), {} as any, {} as any);
 		const map = createServerMap('', 0, 1, 1);
 		client.map = map;

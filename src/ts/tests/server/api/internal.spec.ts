@@ -1,4 +1,5 @@
 import { stubClass, resetStubMethods } from '../../lib';
+import { town } from '../../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, SinonStub, SinonFakeTimers, useFakeTimers, SinonStubbedInstance } from 'sinon';
 import {
@@ -26,7 +27,7 @@ describe('api internal', () => {
 
 		beforeEach(() => {
 			world = new World(
-				{} as any, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any, {} as any,
+				{} as any, town, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any, {} as any,
 				() => ({}), {} as any, {} as any);
 			clearTokensForAccount = stub();
 			findAccount = stub();

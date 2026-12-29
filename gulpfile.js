@@ -258,6 +258,8 @@ const serverDev = cb => {
 		'src/scripts/generated/**/*.js',
 		'src/scripts/graphics/**/*.js',
 		'src/scripts/server/**/*.js',
+		'src/scripts/modes/server.js',
+		'src/scripts/modes/*/server/**/*.js',
 		'views/index.pug',
 	], { delay: 1000 }, async () => {
 		if (server) {
@@ -334,7 +336,9 @@ const setProd = cb => {
 
 const spritesTask = argv.sprites ? sprites : prepareAssets;
 
-const build = gulp.series(prepareAssets, clean, setProd, common, ts, webpackProd, sw, size, recordAssets);
+// tsc leaves renamed and removed mode modules in the output directory.
+const cleanModes = () => deleteAsync(['src/scripts/server/modes', 'src/scripts/modes']);
+const build = gulp.series(prepareAssets, clean, setProd, common, cleanModes, ts, webpackProd, sw, size, recordAssets);
 const admin = gulp.series(clearnAdmin, setProd, sassAdmin, ts, webpackAdmin);
 const dev = gulp.series(spritesTask, clean, common, recordAssets, gulp.parallel(serverDev, watch, watchTools));
 

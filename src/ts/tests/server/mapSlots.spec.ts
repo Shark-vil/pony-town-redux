@@ -1,4 +1,5 @@
 import '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
 import { EntityState, PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
@@ -23,7 +24,7 @@ describe('Named map saves', () => {
 
 	beforeEach(() => {
 		const unused = {} as any;
-		world = new World({ flags: {} } as any, { partyChanged: { subscribe() { } } } as any,
+		world = new World({ flags: {} } as any, town, { partyChanged: { subscribe() { } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		client.party = undefined;
 		client.partyPermissions = undefined;

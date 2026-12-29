@@ -10,7 +10,7 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) covers town and Expedition before the folder move. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
 
-1. **FW02B · Keep each mode in one folder.** Follow the [mode isolation prompt](framework-mode-isolation-prompt.md). Separate startup and lifecycle rules, move Expedition's content and views alongside its gameplay, then [prove the author workflow](framework.md#fw02b-mode-isolation) with a temporary second mode before expanding the SDK.
+1. **FW02B · Keep each mode in one folder.** Follow the [mode isolation prompt](framework-mode-isolation-prompt.md). With [server startup](framework-log.md#fw02b1-server-selection) separated, move Expedition's content and views alongside its gameplay, then [prove the author workflow](framework.md#fw02b-mode-isolation) with a temporary second mode before expanding the SDK.
 2. **FW03B · Collect independent assets.** This work can proceed separately. Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
@@ -89,7 +89,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 - [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
 - [x] **P1** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine and catalog](framework-log.md#branch-pine) · [Two browsers, guide edits and save recovery](framework-log.md#guide-edits-and-recovery)
 - [ ] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · [Comparison baseline](framework-log.md#baseline-checks)
-	- [ ] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle)
+	- [x] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle) · [Two servers and the town upgrade](framework-log.md#fw02b1-server-selection)
 	- [ ] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views)
 	- [ ] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)

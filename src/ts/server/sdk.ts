@@ -1,4 +1,5 @@
 import { box, branchPine, pine2, sign, tree3 } from '../common/entities';
+import { MapType, TileType } from '../common/interfaces';
 import { entityInRange } from '../common/entityUtils';
 import { isOutsideMap } from '../common/collision';
 import { getRegionGlobal } from '../common/region';
@@ -7,7 +8,7 @@ import { toWorldX, toWorldY } from '../common/positionUtils';
 import { rect } from '../common/rect';
 import { saySystem } from './chat';
 import { setEntityName } from './entityUtils';
-import { findEntitiesInBounds } from './serverMap';
+import { createServerMap, findEntitiesInBounds } from './serverMap';
 import { ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
@@ -16,7 +17,7 @@ export { createSignWithText } from './controllerUtils';
 const objects = { tree: tree3, pine: pine2, branchPine, box, sign };
 
 /**
- * Server SDK v1. Place a named object for the lifetime of one Expedition map.
+ * Server SDK v1. Place a named object for the lifetime of one map.
  * @param kind - Object type with a sprite and collider. Use branchPine for the Expedition pine.
  * @param x - Horizontal coordinate in tiles.
  * @param y - Vertical coordinate in tiles.
@@ -34,7 +35,7 @@ export type Place = (
  * Server SDK v1. Bind placement to one map. Only a connected, visible player on that map
  * within four tiles can use the object. A delayed return waits for a clear landing.
  * @param world - Running server world.
- * @param map - Expedition map being built.
+ * @param map - Map being built.
  * @returns A placement function. Invalid coordinates or an empty label throw at placement.
  * @example
  * ```ts
@@ -87,5 +88,37 @@ export function createInteractions(world: World, map: ServerMap): Place {
 				spawn();
 			},
 		});
+	};
+}
+
+/**
+ * Server SDK v1. Define a mode with a public 32 × 32 grass map. Each server builds its
+ * own map once at startup. Only nearby players on that map can use its placements.
+ * @param id - Unique mode and map name. The private names house and island are reserved.
+ * @param x - Spawn in tiles from the left, starting at zero.
+ * @param y - Spawn in tiles from the top, starting at zero.
+ * @param build - Place objects and initialize map-local state. Invalid placements throw at startup.
+ * @returns A static registration. An invalid name or spawn stops startup.
+ * @example
+ * ```ts
+ * export const meadow = createMode('meadow', 16, 17, place => {
+ *     place('sign', 16, 15, 'Meadow', () => ({ message: 'Welcome to the meadow!' }));
+ * });
+ * ```
+ */
+export function createMode<Id extends string>(id: Id, x: number, y: number, build: (place: Place) => void) {
+	if (!id.trim() || id === 'house' || id === 'island') throw new Error(`Invalid public map name "${id}"`);
+	return {
+		id,
+		namedInteractions: true,
+		install(world: World) {
+			const map = createServerMap(id, MapType.None, 4, 4, TileType.Grass);
+			if (!Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, map)) {
+				throw new Error(`Invalid spawn for ${id} at (${x}, ${y})`);
+			}
+			map.spawnArea = rect(x, y, 0, 0);
+			build(createInteractions(world, map));
+			world.maps.push(map);
+		},
 	};
 }

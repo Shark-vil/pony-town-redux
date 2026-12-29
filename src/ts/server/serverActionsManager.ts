@@ -4,6 +4,7 @@ import { HOUR, SECOND, MINUTE } from '../common/constants';
 import { SEASON, HOLIDAY, UNHIDE_TIMEOUT } from './constants';
 import { CharacterState, Settings } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
+import { selectMode } from '../modes/server';
 import {
 	updateAccountSafe, timeoutAccount, reportInviteLimitAccount, reportSwearingAccount, reportSpammingAccount,
 	reportFriendLimitAccount
@@ -51,7 +52,7 @@ export function createServerActionsFactory(
 	const friends = new FriendsService(notifications, reportFriendLimitFunc);
 	let world: World;
 	const hiding = new HidingService(UNHIDE_TIMEOUT, notifications, accountId => findClientByAccountId(world, accountId), log);
-	world = new World(server, party, friends, hiding, notifications, getSettings, liveSettings, socketStats);
+	world = new World(server, selectMode(server), party, friends, hiding, notifications, getSettings, liveSettings, socketStats);
 	const spamCounter = new CounterService<string>(2 * HOUR);
 	const rapidCounter = new CounterService<number>(1 * MINUTE);
 	const swearsCounter = new CounterService<string>(2 * HOUR);

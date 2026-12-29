@@ -3,10 +3,12 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
-import { createInteractions } from '../../server/sdk';
-import { createInventory } from '../../server/modes/expedition/inventory';
-import { placeGatheringSpots } from '../../server/modes/expedition/gathering';
-import { createExpedition } from '../../server/modes/expedition';
+import { createInteractions, createMode } from '../../server/sdk';
+import { createInventory } from '../../modes/expedition/server/inventory';
+import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
+import { expedition } from '../../modes/expedition/server';
+import { town } from '../../server/maps/town';
+import type { ServerMode } from '../../modes/server';
 import { interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
@@ -17,6 +19,7 @@ import { NotificationService } from '../../server/services/notification';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
 import { Holiday, MessageType, Season, NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
 import { PONY_TYPE } from '../../common/constants';
+import { getTile } from '../../common/worldMap';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../server/adminInterfaces';
@@ -38,17 +41,91 @@ describe('World', () => {
 	let map: ServerMap;
 	let client: IClient;
 
+	function createWorld(mode: ServerMode) {
+		return new World(
+			{ flags: {} } as any, mode, partyService as any, friendsService as any, hidingService as any,
+			notifications, getSettings, liveSettings, { stats() { return {}; } } as any);
+	}
+
 	beforeEach(() => {
 		resetStubMethods(partyService, 'leave');
 		resetStubMethods(notifications, 'rejectAll');
 		liveSettings = {} as any;
 		getSettings = stub().returns({});
 		client = mockClient();
-		world = new World(
-			{ flags: {} } as any, partyService as any, friendsService as any, hidingService as any,
-			notifications, getSettings, liveSettings, { stats() { return {}; } } as any);
+		world = createWorld(town);
 		world.maps.push(map = createServerMap('', 0, 1, 1));
 		client.map = world.getMainMap();
+	});
+
+	it('installs town maps in order and keeps mode features out of the server flags', () => {
+		const globals = global as any;
+		const development = DEVELOPMENT;
+		const beta = BETA;
+		try {
+			for (const [dev, preview, test, extra] of [
+				[false, false, false, []],
+				[true, false, false, ['custom']],
+				[false, true, false, ['palette']],
+				[false, false, true, ['public-island', 'public-house']],
+				[true, true, true, ['custom', 'public-island', 'public-house', 'palette']],
+			] as const) {
+				globals.DEVELOPMENT = dev;
+				globals.BETA = preview;
+				const townWorld = createWorld(town);
+				townWorld.server.flags.test = test;
+				townWorld.mode.install(townWorld);
+				expect(townWorld.maps.map(m => m.id)).deep.equal(['main', 'cave', ...extra]);
+				expect(townWorld.getState().featureFlags).deep.equal({ test });
+				const main = townWorld.getMainMap();
+				expect(getTile(main, 110, 37)).equal(TileType.WalkableWater);
+				townWorld.setSeason(Season.Winter, Holiday.None);
+				expect(getTile(main, 110, 37)).equal(TileType.WalkableIce);
+				townWorld.setSeason(Season.Spring, Holiday.None);
+				expect(getTile(main, 110, 37)).equal(TileType.WalkableWater);
+			}
+		} finally {
+			globals.DEVELOPMENT = development;
+			globals.BETA = beta;
+		}
+	});
+
+	it('builds a public SDK map only on install and limits its sign to the current player in range', () => {
+		const build = stub();
+		const mode = createMode('sample', 10, 11, place => {
+			build();
+			place('sign', 10, 9, 'Trail', () => ({ message: 'A private reply' }));
+		});
+		world = createWorld(mode);
+		assert.notCalled(build);
+		world.mode.install(world);
+		assert.calledOnce(build);
+		map = world.getMainMap();
+		expect(map.id).equal('sample');
+		expect(map.spawnArea).deep.equal({ x: 10, y: 11, w: 0, h: 0 });
+		expect(world.getState().featureFlags.namedInteractions).true;
+		expect(world.server.flags).deep.equal({});
+		client.map = map;
+		client.isConnected = true;
+		world.clientsByAccount.set(client.accountId, client);
+		const sign = map.regions.flatMap(r => r.entities).find(e => e.name === 'Trail')!;
+		Object.assign(client.pony, { x: 10, y: 13 });
+		interactWith(client, sign);
+		expect(client.saysQueue).empty;
+		client.pony.y = 11;
+		interactWith(client, sign);
+		expect(client.saysQueue.map(q => q[1])).deep.equal(['A private reply']);
+		for (const id of ['island', 'house']) expect(() => findOrCreateMapForClient(world, id, client)).to.throw('Invalid map id');
+	});
+
+	it('rejects a reserved public name and an invalid SDK spawn', () => {
+		for (const name of ['', 'house', 'island']) {
+			expect(() => createMode(name, 0, 0, () => { })).to.throw('Invalid public map name');
+		}
+		for (const [x, y] of [[0, -1], [NaN, 1], [32, 0], [2, Infinity]]) {
+			expect(() => createMode('sample', x, y, () => { }).install(world)).to.throw('Invalid spawn');
+		}
+		expect(world.maps).deep.equal([map]);
 	});
 
 	describe('Expedition', () => {
@@ -61,9 +138,36 @@ describe('World', () => {
 		}
 
 		beforeEach(() => {
-			world.server.mode = 'expedition';
-			world.maps.push(map = createExpedition(world));
+			world = createWorld(expedition);
+			world.maps.push(createServerMap('', 0, 1, 1));
+			world.mode.install(world);
+			map = world.maps[1];
 			connect(client);
+		});
+
+		it('keeps resources, inventories and pending returns separate across two installations', () => {
+			const first = map;
+			const tree = named('Gather wood')[0];
+			interactWith(client, tree);
+			expect(client.saysQueue[0][1]).equal('Gathered 2 wood. Bag: 2.');
+			const second = createWorld(expedition);
+			second.mode.install(second);
+			map = second.getMainMap();
+			client.map = map;
+			second.clientsByAccount.set(client.accountId, client);
+			expect(named('Gather wood')).length(1);
+			interactWith(client, named('Store one wood')[0]);
+			expect(client.saysQueue[1][1]).equal('Bag: 0 wood. Shared chest: 0.');
+			interactWith(client, named('Gather wood')[0]);
+			first.instance = 'old';
+			first.lastUsed = 0;
+			world.sparseUpdate(Date.now());
+			expect(world.maps).not.include(first);
+			first.controllers.forEach(c => c.update(1, 8));
+			second.update(1, 8000);
+			expect(named('Gather wood')).length(1);
+			map = first;
+			expect(named('Gather wood')).empty;
 		});
 
 		it('shares two branches and restores one solid pine with a fresh pair', () => {
@@ -337,8 +441,9 @@ describe('World', () => {
 		}
 
 		it('restores a valid Expedition position and rejects an unavailable map', () => {
-			world.server.mode = 'expedition';
-			world.maps[0] = map = createExpedition(world);
+			world = createWorld(expedition);
+			world.mode.install(world);
+			client.map = map = world.getMainMap();
 			client.characterState.map = map.id;
 			client.pony.x = 19;
 			client.pony.y = 18;
@@ -350,8 +455,9 @@ describe('World', () => {
 		});
 
 		it('keeps town saves out of Expedition and sends the sign text only in range', () => {
-			world.server.mode = 'expedition';
-			world.maps[0] = map = createExpedition(world);
+			world = createWorld(expedition);
+			world.mode.install(world);
+			client.map = map = world.getMainMap();
 			client.characterState.map = 'house';
 			client.pony.x = client.pony.y = 5;
 			world.joinClientToWorld(client);

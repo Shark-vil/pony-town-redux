@@ -350,7 +350,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </table></div>
 <p>A server with only Pony Town needs no extra configuration, mode picker, SDK initialization, graph interpreter or new UI. Interactive chat, parties, character editing, building, islands, existing events and moderation remain part of the base game. Leave working code in place. Extract a shared function when a concrete second use appears.</p>
 <h3>Proposed source layout</h3>
-<p>Today the <a href="../src/ts/server/modes/expedition/index.ts">Expedition folder</a> holds the server rules. FW02B brings object definitions and client views into the same folder. Keep the <code>src/ts</code> compiler root and current engine entry points.</p>
+<p>Today the <a href="../src/ts/modes/expedition/server/index.ts">Expedition folder</a> holds the server rules. FW02B brings object definitions and client views into the same folder. Keep the <code>src/ts</code> compiler root and current engine entry points.</p>
 <pre><code class="language-text">src/ts/modes/
 ├── server.ts
 ├── shared.ts
@@ -499,7 +499,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </code></pre>
 <ol>
 <li>Keep the existing server entry and ID. Run the demo separately using the current <a href="../README.md#starting-as-multiple-processes">multiple-process model</a>. The operator selects the mode. Players use Play to pick a server. A single town installation has no demo entry.</li>
-<li>In <a href="../src/ts/server/start.ts"><code>start</code></a>, select the appropriate map setup by direct import. Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.</li>
+<li>Select the mode from <a href="../src/ts/modes/server.ts">static imports</a> and call its map setup in <a href="../src/ts/server/start.ts"><code>start</code></a>. Share terrain loading, initialization, timing and the update loop. Preserve the original town order, flags and sample development maps. Only create the Expedition map and its controllers in the demo. Avoid import-time registration or timers.</li>
 <li>Give Expedition its own public map, spawn and minimap. Keep town seasonal tile edits and town-only travel destinations confined to town. Check <a href="../src/ts/server/world.ts"><code>joinClientToWorld</code></a> before resolving saved map IDs. Unavailable maps need a safe demo spawn. Never load or rewrite account house and island slots through demo actions.</li>
 <li>Reuse the <a href="../src/ts/server/serverInterfaces.ts">controller lifecycle</a>. Keep timers and handlers with their map, remove them on teardown and invalidate stale references after travel. Check the actual map instance, target, player, permissions, range and limits before each mutation and again after a delay.</li>
 </ol>

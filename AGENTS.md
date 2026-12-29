@@ -20,11 +20,14 @@ These rules apply throughout the repository. This custom server derives from Pon
 | `src/ts/components/` | Angular UI, Pug templates, SCSS and services |
 | `src/ts/client/`, `src/ts/graphics/` | Game input, client state, animation and rendering |
 | `src/ts/common/` | Shared types, game rules, entity definitions and codecs |
+| `src/ts/modes/` | Static mode registrations and mode-specific code. [Expedition](src/ts/modes/expedition/README.md) keeps its server rules in `server/`. |
 | `src/ts/server/` | Authoritative actions, permissions, world state, APIs and MongoDB access |
 | `src/maps/`, `src/ts/server/maps/` | Map data, construction and interactions |
 | `src/ts/tests/` | Mocha specs and fixtures organized by subsystem |
 
 Use [shared interfaces](src/ts/common/interfaces.ts) for gameplay and the wire format. Extend them in [client interfaces](src/ts/client/interfaces.ts) for local state. Keep sprites, palettes and batches in [graphics interfaces](src/ts/graphics/interfaces.ts). Read DOM events in the browser. Keep queue and cleanup limits in [server constants](src/ts/server/constants.ts).
+
+Register server modes in [modes/server.ts](src/ts/modes/server.ts). Keep the [town entry](src/ts/server/maps/town.ts) as the default. Install maps and state per world. Keep new mode choices out of the engine and preserve the server IDs used for saves.
 
 Keep admin responses in [shared types](src/ts/common/adminInterfaces.ts). Put process APIs and caches in [server types](src/ts/server/adminInterfaces.ts). Project only the fields a subscriber needs in [AdminService](src/ts/server/services/adminService.ts). Verify updates and disposal with the [admin tests](src/ts/tests/server/adminFilters.spec.ts).
 

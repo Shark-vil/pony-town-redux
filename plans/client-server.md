@@ -57,7 +57,7 @@ At that revision the emitted graph from [server.ts](../src/ts/server/server.ts) 
 
 ## PERF02 Reproduce multiplayer load
 
-[PerfController](../src/ts/server/controllers/perfController.ts) creates moving entities. [FakeClientsController](../src/ts/server/controllers/fakeClientController.ts) simulates clients in process. Both registrations are commented out in [start.ts](../src/ts/server/start.ts). The controllers and [CLI](../cli.js) assume specific database records. In-process clients cannot establish actual socket throughput.
+[PerfController](../src/ts/server/controllers/perfController.ts) creates moving entities. [FakeClientsController](../src/ts/server/controllers/fakeClientController.ts) simulates clients in process. The [town entry](../src/ts/server/maps/town.ts) starts neither controller. The controllers and [CLI](../cli.js) assume specific database records. In-process clients cannot establish actual socket throughput.
 
 1. Provide a local test command that needs no edits to startup code. Reuse useful controller logic with seeded traffic, synthetic character fixtures and configurable counts. Remove dependence on specific account IDs for the harness. Keep the harness out of production startup. Bound duration and concurrency, stop on overload and clean up clients, timers and fixtures on interruption.
 2. Run a simulation workload and a separate end-to-end workload through [game join](../src/ts/server/routes/api-game.ts) and [GameService](../src/ts/components/services/gameService.ts) socket semantics. Respect authentication, rate limits and normal admission. Report requested, admitted, queued, failed and disconnected clients separately. Check that the load generator has headroom.
