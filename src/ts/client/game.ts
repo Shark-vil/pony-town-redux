@@ -335,6 +335,7 @@ export class PonyTownGame implements Game {
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.setVolume(this.volume);
 		if (this.uiSoundsEnabled) this.audio.prepareEffects();
+		if (this.playerSoundsEnabled) this.audio.hooves.prepare();
 		this.debug = storage.getJSON('debug', {});
 		this.showLookClickZones = !!this.settings.browser.showLookClickZones;
 		this.drawOptions.error = message => errorReporter.reportError(message);

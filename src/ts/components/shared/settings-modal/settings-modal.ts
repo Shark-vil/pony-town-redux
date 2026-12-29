@@ -349,6 +349,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 	}
 	prepareSoundEffects() {
 		if (this.game.uiSoundsEnabled) this.game.audio.prepareEffects();
+		if (this.game.playerSoundsEnabled) this.game.audio.hooves.prepare();
 	}
 	private setupSoundDefaults() {
 		const settings = this.browser;

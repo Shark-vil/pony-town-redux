@@ -109,7 +109,9 @@
 						help="Sound preferences are stored in this browser.")
 						| Sound effects
 					.ms-4
-						custom-checkbox([(checked)]="browser.playerSounds", [disabled]="!browser.soundEffects") Player sounds
+						custom-checkbox(
+							[(checked)]="browser.playerSounds", [disabled]="!browser.soundEffects",
+							(checkedChange)="prepareSoundEffects()") Player sounds
 						.ms-4.mb-2
 							.btn-group.dropdown.mb-2(dropdown)
 								button.btn.btn-sm.btn-default.dropdown-toggle(

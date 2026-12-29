@@ -8,8 +8,8 @@ Keep the existing sprite cadence and use the visible contacts to time local audi
 
 - [x] **SFX02 · Sound library.** Import all 254 Ogg files through Git LFS, document provenance and check built asset delivery and browser decoding. Activate only dirt, grass, water, snow, wood and stone.
 - [x] **SFX03 · Settings.** Under Sound effects add Player sounds, audience, volume and UI and other sounds. Default to Only me. Friends and party includes self, friends and accepted party members. Check legacy settings, keyboard, pointer, narrow layout, OK, Cancel, Reset and reload against the adjacent invitation menu.
-- [ ] **SFX04 · Contacts.** Mark the ground contacts of the existing trot cycle. Check walk, trot, speed changes, loop wrap, skipped frames, spawn, pause and stopping. Keep sprite timing intact.
-- [ ] **SFX05 · Surfaces and landing.** Select a sample for the visible terrain, including winter, shallow water, swimming transitions and landing from flight. Check both directions and avoid doubled hits.
+- [x] **SFX04 · Contacts.** Mark the ground contacts of the existing trot cycle. Check walk, trot, speed changes, loop wrap, skipped frames, spawn, pause and stopping. Keep sprite timing intact.
+- [x] **SFX05 · Surfaces and landing.** Select a sample for the visible terrain, including winter, shallow water, swimming transitions and landing from flight. Check both directions and avoid doubled hits.
 - [ ] **SFX06 · Mixing.** Filter by audience, apply a radius, attenuation and pan relative to the local pony, bound simultaneous voices and add reverb indoors. Check movement, map changes, disconnect and muting.
 - [ ] **SFX07 · Timing verification.** Exercise contacts at 30, 60 and 144 Hz in tests. Compare actual browser playback with rendered frames and check transitions.
 - [ ] **SFX08 · Multiplayer verification.** Check two clients, friends, accepted and pending invitations, audience changes, distance, crowds and persistence. Record live checks separately from simulations.
@@ -24,3 +24,5 @@ The existing [audio service](../src/ts/components/services/audio.ts) plays UI an
 **SFX02.** The production manifest contained 254 byte-identical Ogg copies. BrowserMCP fetched and decoded all 254 on the isolated local server. [Source and license details](../LICENSE_SFX.txt) cover the material directories and the four files credited only to PPM/2.
 
 **SFX03.** 21 focused tests passed. BrowserMCP verified the disabled master state, audience dropdown, slider by pointer and keyboard, separate UI mute, OK, Reset followed by Cancel, and reload. Checked the invitation dropdown alongside these controls and constrained the dialog to 320 CSS pixels.
+
+**SFX04–05.** Compared the bottom of each leg sprite plus body offsets with the standing baseline (71 pixels). Opposite pairs touch on zero-based frames 7 and 15. BrowserMCP observed running Web Audio sources for walk and trot, simultaneous wood and clop starts in the house, water transitions at the lake and a single landing after two /fly commands. 27 focused tests passed, including simulated frame rates and colored floors.
