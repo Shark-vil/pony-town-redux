@@ -1,4 +1,5 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { saveAs } from 'file-saver';
 import { Subscription } from 'rxjs';
 import {
 	createButtionActionActions, expressionButtonAction, createButtonCommandActions,
@@ -24,6 +25,8 @@ function eyeSprite(e: PonyEye | undefined) {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'actions-modal',
 	templateUrl: 'actions-modal.pug',
 	styleUrls: ['actions-modal.scss'],

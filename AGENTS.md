@@ -41,7 +41,7 @@ Browser and server modules may import shared TypeScript. Keep browser callbacks 
 
 ## Builds, assets and data
 
-- Follow the [setup instructions](README.md#prerequisites) for Node.js 24, MongoDB and Git LFS. Use `npm ci` for a fresh install. See [package.json](package.json) and [gulpfile.js](gulpfile.js) for build commands.
+- Follow the [setup instructions](README.md#prerequisites) for Node.js 24.15 or later in the 24.x series, MongoDB and Git LFS. Use `npm ci` for a fresh install. See [package.json](package.json) and [gulpfile.js](gulpfile.js) for build commands.
 - Edit sprite sources in `assets-source/`. Use `npm run build-sprites` for the initial build or changed sprites. Use `npm run build` for a regular build. Follow [LICENSE_ART.txt](LICENSE_ART.txt) and [LICENSE_MUSIC.txt](LICENSE_MUSIC.txt) when adding assets.
 - Append new types to the [shared catalog](src/ts/common/entities.ts) to preserve wire and save IDs. Bind graphics by the same key in [client views](src/ts/client/entityViews.ts). Run the [view checks](src/ts/tests/client/entityViews.spec.ts) after changing a key or sprite anchor.
 - Keep the [gameplay metadata](src/ts/tools/game-data.ts) and `terrain.bin` in sync with the sprite sources. Run `npm run build-sprites` after changing the extractor or its inputs. Run `node --test tools/*.test.cjs` for local manager and architecture checks.

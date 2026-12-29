@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { hasFlag } from '../../../../common/utils';
 import { CharacterFlags, Account } from '../../../../common/adminInterfaces';
 import { isForbiddenName } from '../../../../common/security';
@@ -7,6 +7,8 @@ import { AdminCharacter, AdminModel } from '../../../services/adminModel';
 import { Subscription } from '../../../../common/interfaces';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'pony-info',
 	templateUrl: 'pony-info.pug',
 	styleUrls: ['pony-info.scss'],

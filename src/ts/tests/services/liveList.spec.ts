@@ -318,16 +318,7 @@ describe('LiveList', () => {
 		function createQuery<T>(items: T[]) {
 			return {
 				cursor() {
-					return {
-						on(event: string, callback: any) {
-							if (event === 'data') {
-								items.forEach(callback);
-							} else if (event === 'end') {
-								callback();
-							}
-							return this;
-						}
-					};
+					return items;
 				}
 			};
 		}
@@ -375,50 +366,50 @@ describe('LiveList', () => {
 			assert.notCalled(onAddedOrUpdated);
 		});
 
-		it('calls onAdd event when adding', () => {
+		it('calls onAdd event when adding', async () => {
 			const item = { _id: 'foo' };
 			const onAdd = stub();
 			config.onAdd = onAdd;
 			setupFind([item]);
 
-			liveList.update();
+			await liveList.update();
 
 			assert.calledWith(onAdd, item);
 		});
 
-		it('updates existing item', () => {
+		it('updates existing item', async () => {
 			const item = { _id: 'foo', value: 1 };
 			liveList.add(item);
 			setupFind([{ _id: 'foo', value: 2 }]);
 
-			liveList.update();
+			await liveList.update();
 
 			expect(item.value).equal(2);
 		});
 
-		it('fixes documents before updating', () => {
+		it('fixes documents before updating', async () => {
 			const item = { _id: 'foo', value: 1 };
 			config.fix = item => item.field = 'bar';
 			liveList.add(item);
 			setupFind([{ _id: 'foo', value: 2 }]);
 
-			liveList.update();
+			await liveList.update();
 
 			expect(item).eql({ _id: 'foo', value: 2, field: 'bar' });
 		});
 
-		it('triggers listeners updates existing item', () => {
+		it('triggers listeners updates existing item', async () => {
 			const trigger = stub(liveList, 'trigger');
 			const item = { _id: 'foo', value: 1 };
 			liveList.add(item);
 			setupFind([{ _id: 'foo', value: 2 }]);
 
-			liveList.update();
+			await liveList.update();
 
 			assert.calledWith(trigger, 'foo', item);
 		});
 
-		it('calls onUpdate event when updating', () => {
+		it('calls onUpdate event when updating', async () => {
 			const item = { _id: 'foo', value: 1 };
 			const update = { _id: 'foo', value: 2 };
 			const onUpdate = stub();
@@ -426,7 +417,7 @@ describe('LiveList', () => {
 			liveList.add(item);
 			setupFind([update]);
 
-			liveList.update();
+			await liveList.update();
 
 			assert.calledWith(onUpdate, item, update);
 		});

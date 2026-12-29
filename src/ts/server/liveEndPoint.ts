@@ -1,4 +1,4 @@
-import * as Promise from 'bluebird';
+import Promise from 'bluebird';
 import { Model } from 'mongoose';
 import { remove, noop } from 'lodash';
 import { LiveResponse, BaseValues } from '../common/adminInterfaces';
@@ -51,8 +51,9 @@ export function createLiveEndPoint<T extends Doc>(
 			.tap(item => {
 				if (item) {
 					removedItem(item._id.toString());
-					return item.remove() as any;
+					return item.deleteOne().exec();
 				}
+				return undefined;
 			})
 			.tap(item => item && afterDelete && afterDelete(item))
 			.then(noop);
@@ -93,7 +94,7 @@ export function createLiveEndPoint<T extends Doc>(
 	}
 
 	function hasItem(items: T[], id: string) {
-		return items.some(i => i._id === id);
+		return items.some(i => i._id.toString() === id);
 	}
 
 	function addTailItems(items: T[]): Promise<{ items: T[]; more: boolean; }> {
@@ -110,7 +111,7 @@ export function createLiveEndPoint<T extends Doc>(
 		}
 
 		return findItemsExact(items[items.length - 1].updatedAt)
-			.then(other => other.filter(i => !hasItem(items, i._id)))
+			.then(other => other.filter(i => !hasItem(items, i._id.toString())))
 			.then(other => [...items, ...other])
 			.then(items => ({ items, more: true }));
 	}

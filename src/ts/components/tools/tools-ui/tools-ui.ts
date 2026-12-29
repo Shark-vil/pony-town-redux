@@ -1,4 +1,4 @@
-import { Component, OnInit, NgZone, TemplateRef, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, NgZone, TemplateRef, OnDestroy } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { random } from 'lodash';
 import { OFFLINE_PONY, CM_SIZE } from '../../../common/constants';
@@ -17,7 +17,7 @@ import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
 import { SettingsService } from '../../services/settingsService';
 import { faHome, faStar, faLock, faHeart } from '../../../client/icons';
 import { decompressPonyString } from '../../../common/compressPony';
-import { getAllTags } from '../../../client/tags';
+import { emptyTag, getAllTags } from '../../../client/tags';
 import { Model, Friend } from '../../services/model';
 import { isPartyLeader } from '../../../client/partyUtils';
 import { createPony, getPaletteInfo } from '../../../client/pony';
@@ -47,6 +47,8 @@ tails.forEach((t, i) => t ? t[0].label = labels[i] : undefined);
 const colors = Object.values(colorNames);
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-ui',
 	templateUrl: 'tools-ui.pug',
 })
@@ -78,7 +80,8 @@ export class ToolsUI implements OnInit, OnDestroy {
 	initialized = false;
 	customChecked = false;
 	actionBarEditable = true;
-	tags = ['', ...getAllTags().map(t => t.id)];
+	tags = [emptyTag, ...getAllTags()];
+	tag = emptyTag;
 	animationFrame: any;
 	virtualItems = times(1000, i => ({ value: i, name: `This is item ${i}`, color: colors[i % colors.length] }));
 	virtualItems2 = [{ name: 'An item 0' }];
@@ -123,6 +126,7 @@ export class ToolsUI implements OnInit, OnDestroy {
 		game.onClock.next('00:00');
 		game.send = <T>(action: (server: any) => T) => action({
 			action() { },
+			actionParam() { },
 			select() { },
 			say() { },
 			expression() { },

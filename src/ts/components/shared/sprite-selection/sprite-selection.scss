@@ -1,4 +1,5 @@
-@import '../../../../styles/partials/variables';
+@use 'sass:color';
+@use 'partials/variables' as *;
 
 :host {
 	display: block;
@@ -34,7 +35,7 @@
 	}
 
 	&:hover {
-		background: var(--ui-hover, #{lighten($input-bg, 10%)});
+		background: var(--ui-hover, #{color.adjust($input-bg, $lightness: 10%, $space: hsl)});
 		text-decoration: none;
 	}
 

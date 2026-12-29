@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, Output, EventEmitter, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, Output, EventEmitter, Input } from '@angular/core';
 import { signUpProviders, signInProviders, local, passwordAuth, captchaProvider, captchaKey } from '../../../client/data';
 import { emptyIcon, oauthIcons } from '../../../client/icons';
 import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
@@ -40,6 +40,8 @@ export function getProviderIcon(id: string) {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'sign-in-box',
 	templateUrl: 'sign-in-box.pug',
 	styleUrls: ['sign-in-box.scss'],

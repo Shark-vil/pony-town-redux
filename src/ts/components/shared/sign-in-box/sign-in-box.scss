@@ -1,5 +1,6 @@
-@import '../../../../styles/partials/variables';
-@import '../../../../styles/partials/mixins';
+@use 'sass:color';
+@use 'partials/variables' as *;
+@use 'partials/mixins' as *;
 
 .sign-in-box {
 	max-width: 400px;
@@ -17,9 +18,9 @@
 }
 
 .sign-in-heading {
-	color: var(--ui-muted, #{lighten($text-muted, 10%)});
+	color: var(--ui-muted, #{color.adjust($text-muted, $lightness: 10%, $space: hsl)});
 	margin-bottom: 20px;
-	border-bottom: solid 1px var(--ui-divider, #{darken($text-muted, 20%)});
+	border-bottom: solid 1px var(--ui-divider, #{color.adjust($text-muted, $lightness: -20%, $space: hsl)});
 	text-transform: uppercase;
 	text-align: center;
 	line-height: 0;
@@ -29,7 +30,7 @@
 		padding: 0 15px;
 
 		> i {
-			color: var(--ui-muted, #{darken($text-muted, 10%)});
+			color: var(--ui-muted, #{color.adjust($text-muted, $lightness: -10%, $space: hsl)});
 			margin: 0 5px;
 			text-transform: lowercase;
 		}

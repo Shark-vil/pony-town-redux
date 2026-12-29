@@ -1,45 +1,45 @@
-const { HASH } = require('./src/ts/generated/hash.json');
-const ignore = /^\/((a(pi(\d?|-tools)|uth|dm(in)?)|(bl|m)ep)|tools|reload)\/|\.html|^\/sw\.js$/;
-
-module.exports = {
-	globDirectory: 'build/',
-	globPatterns: [
-		'**/*.{js,css,png,jpg,wasm}',
-	],
-	globIgnores: [
-		'**/assets-admin/**',
-		'**/bootstrap-es*',
-		'**/bootstrap-tools*',
-		'**/style-tools*',
-		'**/style-inline*',
-		'**/sw.min.js',
-	],
-	dontCacheBustURLsMatching: /-[a-f0-9]{10}\./,
-	swDest: 'build/sw.js',
-	navigateFallback: '/',
-	navigateFallbackBlacklist: [ignore],
-	maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10 MB
-	// importWorkboxFrom: 'local',
-	skipWaiting: true,
-	clientsClaim: true,
-	templatedURLs: {
-		'/': HASH,
-	},
-	directoryIndex: '/',
-	runtimeCaching: [
-		{
-			urlPattern: ignore,
-			handler: 'NetworkOnly',
-		},
-		{
-			urlPattern: /^\/assets\/music/,
-			handler: 'CacheOnly',
+function workerConfig(hash) {
+	return {
+		mode: 'production',
+		swDest: 'build/sw.min.js',
+		inlineWorkboxRuntime: true,
+		sourcemap: false,
+		globDirectory: 'build/',
+		globPatterns: ['assets/**/*.{js,css,png,jpg,wasm}'],
+		globIgnores: ['**/bootstrap-tools*', '**/style-tools*', '**/style-inline*'],
+		dontCacheBustURLsMatching: /-[a-f0-9]{10}\./,
+		maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+		templatedURLs: { '/': hash },
+		cleanupOutdatedCaches: true,
+		skipWaiting: true,
+		clientsClaim: true,
+		navigateFallback: '/',
+		// Only public app navigations use the shell. Unmatched requests go directly to the network.
+		navigateFallbackDenylist: [
+			/^\/(?:api(?:\d+|-[\w-]+)?|auth|adm(?:in)?|assets(?:-admin)?|blep|mep|tools|reload|sw\.js)(?:[/?]|$)/i,
+			/\.html(?:\?|$)/i,
+		],
+		runtimeCaching: [{
+			urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/assets\/music\/[^/]+-[a-f0-9]{10}\.(mp3|webm)$/.test(url.pathname),
+			handler: 'CacheFirst',
 			options: {
 				cacheName: 'music-cache',
-				expiration: {
-					maxAgeSeconds: 1000 * 3600 * 24 * 30, // 30 days
-				},
+				// Keep only complete responses. Serve byte ranges from a complete cached track.
+				cacheableResponse: { statuses: [200] },
+				rangeRequests: true,
+				expiration: { maxAgeSeconds: 30 * 24 * 60 * 60 },
 			},
-		},
-	],
-};
+		}],
+	};
+}
+
+module.exports = workerConfig;
+
+if (require.main === module) {
+	const { generateSW } = require('workbox-build');
+	const { HASH } = require('./src/ts/generated/hash.json');
+	generateSW(workerConfig(HASH)).then(({ count, size, warnings }) => {
+		for (const warning of warnings) console.warn(warning);
+		console.log('Service worker precache: %d files, %d bytes', count, size);
+	});
+}

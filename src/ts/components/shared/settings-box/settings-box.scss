@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/mixins';
+@use 'partials/mixins' as *;
 
 .settings-box {
 	> div {
@@ -11,9 +11,9 @@
 }
 
 .settings-box-menu {
-	@include nipple(9px);
 	width: min(300px, calc(100vw - 16px));
 	min-width: 0;
+	@include nipple(9px);
 }
 
 .settings-menu-scroll {

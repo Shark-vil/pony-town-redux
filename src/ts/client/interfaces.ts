@@ -1,3 +1,4 @@
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { Animator } from './animator';
 import {
 	Action, Entity as SharedEntity, Expression, Eye, IMap, Iris, MapFlags, MapState, MapType, MessageType, ModInfo,
@@ -197,7 +198,7 @@ export interface CharacterTag {
 	className: string;
 	tagClass: string;
 	color: number;
-	icon?: unknown;
+	icon?: IconDefinition;
 }
 
 export interface SocialSiteInfo {

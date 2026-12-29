@@ -1,5 +1,5 @@
 import {
-	Component, ViewChild, ElementRef, NgZone, AfterViewInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
+	ChangeDetectionStrategy, Component, ViewChild, ElementRef, NgZone, OnInit, OnDestroy, HostListener, Output, EventEmitter, DoCheck,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { clamp, escapeRegExp } from 'lodash';
@@ -24,7 +24,7 @@ import { sampleMessages } from './debugData';
 import { findEntityById } from '../../../client/worldMap';
 import { isFriend } from '../../../common/entityUtils';
 import { colorToRGBA, rgb2hsl, HSL, hsl2CSS } from '../../../common/color';
-import * as moment from 'moment';
+import moment from 'moment';
 import { isMobile } from '../../../client/data';
 
 interface IndexEntryUser {
@@ -138,7 +138,7 @@ export function createChatLogLineDOM(clickLabel: ClickHandler, clickName: ClickH
 		]),
 		line.label = element(
 			'span',
-			'chat-line-label mr-1',
+			'chat-line-label me-1',
 			[
 				textNode('['),
 				line.labelIcon = element('span', 'chat-line-label-icon'),
@@ -373,11 +373,13 @@ function findUserIndex(users: IndexEntryUser[], id: number, crc: number | undefi
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'chat-log',
 	templateUrl: 'chat-log.pug',
 	styleUrls: ['chat-log.scss'],
 })
-export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
+export class ChatLog implements OnInit, OnDestroy, DoCheck {
 	readonly toBottomIcon = faArrowDown;
 	readonly resizeIcon = faCaretUp;
 	readonly searchIcon = faSearch;
@@ -401,11 +403,10 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@ViewChild('toggleButton', { static: true }) toggleButton!: ElementRef;
 	@ViewChild('count', { static: true }) countElement!: ElementRef;
 	@ViewChild('content', { static: true }) contentElement!: ElementRef;
-	@Output() toggleType = new EventEmitter<string>();
+	@Output() toggleType = new EventEmitter<'say' | 'party' | 'whisper'>();
 	@Output() whisperTargetChange = new EventEmitter<FakeEntity | undefined>();
 	@Output() nameClick = new EventEmitter<ChatLogMessage>();
 	@Output() chatSettings = new EventEmitter<void>();
-	innerWidth = 0;
 	// TODO: move to game ?
 	local: ChatLogMessage[] = [];
 	party: ChatLogMessage[] = [];
@@ -502,8 +503,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			this.filterMenu.close();
 			this.clearList();
 		}
-
-		this.updateInnerWidth();
 	}
 	private updateChatlog() {
 		const element = this.chatLog.nativeElement as HTMLElement;
@@ -514,7 +513,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 			element.style.height = `${this.height}px`;
 		}
 	}
-	ngAfterViewInit() {
+	ngOnInit() {
 		this.game.findEntityFromChatLog = this.findEntityFromMessages;
 		this.game.findEntityFromChatLogByName = this.findEntityFromMessagesByName;
 
@@ -534,11 +533,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 					this.scrolledToEnd = scroll.scrollTop >= (scroll.scrollHeight - clientHeight - SCROLL_END_THRESHOLD);
 				}
 			});
-		});
-
-		setTimeout(() => {
-			this.scrollToEnd();
-			this.updateInnerWidth();
 		});
 
 		if (DEVELOPMENT) {
@@ -574,20 +568,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	@HostListener('document:visibilitychange')
 	onVisibilityChange() {
 		if (!document.hidden) this.markConversationRead();
-	}
-	@HostListener('window:resize')
-	updateInnerWidth() {
-		const maxWidth = (this.element.nativeElement as HTMLElement).getBoundingClientRect().width;
-		const innerWidth = Math.min(maxWidth || this.width, this.width) - 40;
-
-		if (this.innerWidth !== innerWidth) {
-			this.innerWidth = innerWidth;
-			this.linesElement.style.width = `${innerWidth}px`;
-		}
-
-		if (!maxWidth) {
-			setTimeout(() => this.updateInnerWidth(), 10);
-		}
 	}
 	get messages() {
 		const tab = this.activeTab;
@@ -993,7 +973,7 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 	}
 	clickLabel = (message: ChatLogMessage) => {
 		this.zone.run(() => {
-			if (message.label) {
+			if (message.label === 'party' || message.label === 'whisper' || message.label === 'say') {
 				this.toggleType.emit(message.label);
 			}
 		});
@@ -1038,7 +1018,6 @@ export class ChatLog implements AfterViewInit, OnDestroy, DoCheck {
 		}
 
 		this.updateChatlog();
-		this.updateInnerWidth();
 
 		if (type === 'end') {
 			this.settingsService.saveBrowserSettings();

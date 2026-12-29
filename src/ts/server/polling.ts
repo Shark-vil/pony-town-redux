@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as Bluebird from 'bluebird';
+import Bluebird from 'bluebird';
 import { BannedMuted, SupporterFlags } from '../common/adminInterfaces';
 import { InternalGameServerState, InternalLoginServerState } from './adminInterfaces';
 import { fromNow, delay } from '../common/utils';

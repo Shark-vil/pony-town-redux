@@ -1,5 +1,4 @@
 // generated file
-/* tslint:disable */
 
 import {
 	Sprite, SpriteBorder, PonyNose, PonyEye, ColorExtra, ColorExtraSets, Shadow, ColorShadow, TileSprites

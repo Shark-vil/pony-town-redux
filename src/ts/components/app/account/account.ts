@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy } from '@angular/core';
 import { ACCOUNT_NAME_MAX_LENGTH, ACCOUNT_NAME_MIN_LENGTH, HIDES_PER_PAGE } from '../../../common/constants';
 import { UpdateAccountData, OAuthProvider, HiddenPlayer, PonyInfo } from '../../../common/interfaces';
 import { SocialSiteInfo } from '../../../client/interfaces';
@@ -16,6 +16,8 @@ import { AccountDataFlags } from '../../../common/interfaces';
 import { hasFlag } from '../../../common/utils';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 
 	selector: 'account',
 	templateUrl: 'account.pug',

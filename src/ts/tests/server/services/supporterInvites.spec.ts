@@ -1,10 +1,8 @@
 import { stubClass, resetStubMethods } from '../../lib';
-import { assert, SinonStub, stub, SinonStubbedInstance, SinonFakeTimers, useFakeTimers, match } from 'sinon';
-import { Model } from 'mongoose';
+import { assert, SinonStub, stub, SinonFakeTimers, useFakeTimers, match } from 'sinon';
 import { expect } from 'chai';
 import { SupporterInvitesService, updateSupporterInvites } from '../../../server/services/supporterInvites';
 import { NotificationService } from '../../../server/services/notification';
-import { ISupporterInvite } from '../../../server/db';
 import { mockClient } from '../../mocks';
 import { SupporterFlags } from '../../../common/adminInterfaces';
 import { IClient } from '../../../server/serverInterfaces';
@@ -17,7 +15,7 @@ function exec(value: any): any {
 }
 
 describe('SupporterInvitesService', () => {
-	let model: SinonStubbedInstance<Model<ISupporterInvite>> & { countDocuments: SinonStub; };
+	let model: Record<'find' | 'countDocuments' | 'deleteOne' | 'updateMany' | 'deleteMany' | 'create', SinonStub>;
 	let notifications = stubClass(NotificationService);
 	let log: SinonStub;
 	let service: SupporterInvitesService;
@@ -31,7 +29,7 @@ describe('SupporterInvitesService', () => {
 			deleteOne: stub(),
 			deleteMany: stub(),
 			updateMany: stub(),
-		} as any;
+		};
 		log = stub();
 		service = new SupporterInvitesService(model as any, notifications, log);
 	});

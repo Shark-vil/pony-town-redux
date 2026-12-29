@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { debounce } from 'lodash';
 import { Account } from '../../../common/adminInterfaces';
@@ -8,10 +8,12 @@ import { faSync, faComment, faFilter, faEraser, faSpinner } from '../../../clien
 let autoRefresh = false;
 let showOnly = 'all';
 let search = '';
-let currentPage = 0;
+let currentPage = 1;
 let not = false;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-accounts',
 	templateUrl: 'admin-accounts.pug',
 })

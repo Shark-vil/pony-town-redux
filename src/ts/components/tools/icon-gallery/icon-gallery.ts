@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import {
 	// Social
@@ -44,6 +44,8 @@ export interface IconCategory {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'icon-gallery',
 	templateUrl: 'icon-gallery.pug',
 	styleUrls: ['icon-gallery.scss'],

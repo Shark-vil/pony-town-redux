@@ -5,6 +5,7 @@ import { font } from '../../../client/fonts';
 import { getCharacterSprite } from '../../../graphics/spriteFont';
 
 @Component({
+	standalone: false,
 	selector: 'emote-box',
 	template: '<img #image class="emote-box pixelart" />',
 	styles: ['.emote-box { pointer-events: none; }'],

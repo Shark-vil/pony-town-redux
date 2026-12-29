@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import { ACCESS_ERROR, NOT_FOUND_ERROR, OFFLINE_ERROR, PROTECTION_ERROR } from '../../common/errors';
 
 export type RequestError = Error & { status?: number; text?: string; };
@@ -19,7 +19,7 @@ function createError(status: number, data: string | { error: string; }): Error {
 }
 
 export function observableToPromise<T>(observable: Observable<T>) {
-	return observable.toPromise()
+	return firstValueFrom(observable)
 		.catch(({ status, error }: HttpErrorResponse) => {
 			const text = error && error.text;
 

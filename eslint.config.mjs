@@ -1,0 +1,50 @@
+import style from '@stylistic/eslint-plugin';
+import ts from 'typescript-eslint';
+
+export default [{
+	files: ['src/ts/**/*.ts'],
+	ignores: ['src/ts/generated/**', '!src/ts/generated/gamepad-template.ts'],
+	languageOptions: { parser: ts.parser },
+	plugins: { '@typescript-eslint': ts.plugin, '@stylistic': style },
+	rules: {
+		'no-restricted-syntax': [
+			'error',
+			{
+				selector: 'CallExpression[callee.type="Identifier"][callee.name=/^(name|length|focus)$/]',
+				message: 'Use the method on the intended object.',
+			},
+			{
+				selector: 'MemberExpression[object.name="console"][property.name=/^(debug|info|time|timeEnd|trace)$/]',
+				message: 'Remove debug logging.',
+			},
+		],
+		'guard-for-in': 'error',
+		'no-labels': ['error', { allowLoop: true, allowSwitch: true }],
+		'no-caller': 'error',
+		'no-new-wrappers': 'error',
+		'no-debugger': 'error',
+		'no-eval': 'error',
+		radix: 'error',
+		eqeqeq: ['error', 'always', { null: 'ignore' }],
+		'@typescript-eslint/naming-convention': ['error', { selector: ['class', 'interface'], format: ['PascalCase'] }],
+		'@typescript-eslint/adjacent-overload-signatures': 'error',
+		'@typescript-eslint/prefer-namespace-keyword': 'error',
+		'@typescript-eslint/no-namespace': 'error',
+		'@typescript-eslint/no-redeclare': 'error',
+		'@typescript-eslint/array-type': ['error', { default: 'array', readonly: 'array-simple' }],
+		'@stylistic/indent': ['error', 'tab', { SwitchCase: 1, ignoreComments: true }],
+		'@stylistic/no-multiple-empty-lines': ['error', { max: 2 }],
+		'@stylistic/no-trailing-spaces': 'error',
+		'@stylistic/linebreak-style': ['error', 'unix'],
+		'@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: true }],
+		'@stylistic/space-before-blocks': 'error',
+		'@stylistic/semi': ['error', 'always'],
+		'@stylistic/keyword-spacing': 'error',
+		'@stylistic/space-infix-ops': 'error',
+		'@stylistic/comma-spacing': 'error',
+		'@stylistic/semi-spacing': 'error',
+		'@stylistic/type-annotation-spacing': 'error',
+		'@stylistic/eol-last': 'error',
+		'@stylistic/quotes': ['error', 'single', { avoidEscape: true, allowTemplateLiterals: 'always' }],
+	},
+}];

@@ -75,7 +75,7 @@ describe('NotificationService', () => {
 
 			notificationService.addNotification(client, notification);
 
-			assert.calledWith(addNotification, 1, 0, 'name', 'test', 'note', 123);
+			assert.calledWith(addNotification, 1, 0, 'name', 'test', 'note', notification.flags);
 		});
 
 		it('does not add notification to client if limit is reached', () => {

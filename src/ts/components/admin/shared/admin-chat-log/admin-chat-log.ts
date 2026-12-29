@@ -1,5 +1,5 @@
-import { Component, Input, OnDestroy, ElementRef } from '@angular/core';
-import * as moment from 'moment';
+import { ChangeDetectionStrategy, Component, Input, OnDestroy, ElementRef } from '@angular/core';
+import moment from 'moment';
 import { AdminModel } from '../../../services/adminModel';
 import { Account } from '../../../../common/adminInterfaces';
 import { ChatDate, createChatDate, createDateRange, replaceSwears } from '../../../../client/adminFormatting';
@@ -8,6 +8,8 @@ import { removeAllNodes, appendAllNodes, showTextInNewTab } from '../../../../cl
 import { includes } from '../../../../common/utils';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-chat-log',
 	templateUrl: 'admin-chat-log.pug',
 	styleUrls: ['admin-chat-log.scss'],
@@ -69,7 +71,8 @@ export class AdminChatLog implements OnDestroy {
 		this.accounts = [];
 		this.refresh();
 	}
-	add(account: Account) {
+	add(account?: Account) {
+		if (!account) return;
 		if (!this.account) {
 			this.show(account);
 		} else if (account !== this.account && !includes(this.accounts, account)) {

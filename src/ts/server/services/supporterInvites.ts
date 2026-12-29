@@ -93,15 +93,15 @@ export class SupporterInvitesService {
 	}
 }
 
-type LeanInvite = ISupporterInvite & { source: IAccount };
+type LeanInvite = Pick<ISupporterInvite, '_id' | 'active' | 'createdAt'> & { source: IAccount };
 
 export async function updateSupporterInvites(model: Model<ISupporterInvite>) {
-	const invites: LeanInvite[] = await model.find({}, '_id active')
+	const invites = await model.find({}, '_id active')
 		.populate('source', '_id supporter patreon roles')
-		.lean()
+		.lean<LeanInvite[]>()
 		.exec();
 
-	const itemsBySource = toPairs(groupBy(invites, i => i.source._id as string));
+	const itemsBySource = toPairs(groupBy(invites, i => String(i.source._id)));
 	const itemsToUpdate = itemsBySource
 		.map(([_, items]) => {
 			const source = items[0].source;

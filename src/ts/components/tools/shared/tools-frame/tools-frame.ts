@@ -1,10 +1,12 @@
-import { Component, Input, Output, EventEmitter, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, ElementRef } from '@angular/core';
 import { PonyInfo } from '../../../../common/interfaces';
-import { Sprite } from '../../../../graphics/interfaces';
+import { ColorExtraSet } from '../../../../graphics/interfaces';
 
 let openedPopover: ToolsFrame;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-frame',
 	templateUrl: 'tools-frame.pug',
 	styleUrls: ['tools-frame.scss'],
@@ -12,20 +14,20 @@ let openedPopover: ToolsFrame;
 export class ToolsFrame {
 	@Input() x = 0;
 	@Input() y = 0;
-	@Input() sprites!: Sprite[];
-	@Input() frame!: number;
+	@Input() sprites?: ColorExtraSet;
+	@Input({ transform: (frame: number | undefined) => frame ?? 0 }) frame = 0;
 	@Input() pony!: PonyInfo;
 	@Input() reverseExtra = false;
 	@Input() circle?: string;
 	@Output() frameChange = new EventEmitter<number>();
 	popoverIsOpen = false;
-	placement = 'right';
+	placement: 'right' | 'left' = 'right';
 	private savedFrame = 0;
 	private selected = false;
 	constructor(private element: ElementRef) {
 	}
 	get sprite() {
-		return this.sprites[this.frame];
+		return this.sprites?.[this.frame];
 	}
 	closePopover = () => {
 		if (this.popoverIsOpen) {

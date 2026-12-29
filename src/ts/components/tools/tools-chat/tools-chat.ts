@@ -1,4 +1,4 @@
-import { Component, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import {
 	drawSpeechBaloon, drawNamePlate, createCommonPalettes, drawBaloon, DrawNameFlags
 } from '../../../graphics/graphicsUtils';
@@ -27,6 +27,8 @@ interface Message {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-chat',
 	templateUrl: 'tools-chat.pug',
 })
@@ -174,7 +176,6 @@ export class ToolsChat implements AfterViewInit {
 		});
 
 		const canvas3 = drawCanvas(900, 400, sprites.paletteSpriteSheet, undefined, batch => {
-			/* tslint:disable */
 			const loremIpsum = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Fusce scelerisque interdum scelerisque. Suspendisse malesuada, enim in viverra ornare, dui ex laoreet ipsum, at mollis orci felis vitae ipsum. In faucibus venenatis augue, ac ornare libero. Etiam vitae aliquet neque.';
 			const text = lineBreak(loremIpsum, fontPal, 200);
 

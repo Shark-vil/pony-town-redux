@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, AfterViewInit, ViewChild, OnDestroy, Input, HostListener } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, NgZone, AfterViewInit, ViewChild, OnDestroy, Input, HostListener } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ChatType, MessageType, isPartyChat, isTypingIndicatorMessage } from '../../../common/interfaces';
 import { Entity, FakeEntity } from '../../../client/interfaces';
@@ -75,6 +75,8 @@ const chatTypeTooltipDuration = 5000;
 const chatTypeTouchHoldDelay = 450;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'chat-box',
 	templateUrl: 'chat-box.pug',
 	styleUrls: ['chat-box.scss'],

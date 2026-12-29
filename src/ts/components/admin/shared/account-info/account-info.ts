@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { compact } from 'lodash';
 import { DAY, MINUTE, HOUR } from '../../../../common/constants';
@@ -55,6 +55,8 @@ const alertExpires = [
 ];
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'account-info',
 	templateUrl: 'account-info.pug',
 	styleUrls: ['account-info.scss'],
@@ -81,7 +83,7 @@ export class AccountInfo implements OnInit, OnChanges {
 	alertMessage = '';
 	@Input() account!: Account;
 	@Input() extendedAuths = false;
-	@Input() popoverPlacement?: string;
+	@Input() popoverPlacement?: 'top' | 'right';
 	@Input() showDuplicates = false;
 	@ViewChild('alertModal', { static: true }) alertModal!: TemplateRef<any>;
 	note?: string;

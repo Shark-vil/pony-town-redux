@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { getUrl } from '../../../client/rev';
 import { BASE_REPOSITORY_CREDITS, CONTRIBUTORS, Credit } from '../../../client/credits';
 import { ChangelogResponse } from '../../../common/interfaces';
@@ -14,6 +14,8 @@ function toCredit(credit: Credit) {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'about',
 	templateUrl: 'about.pug',
 	styleUrls: ['about.scss'],

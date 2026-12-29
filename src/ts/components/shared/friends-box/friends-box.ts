@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Output, EventEmitter, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { faCog, faUserFriends, faUserCog, faCircle, faUserCheck, faThumbtack, faPlug, faCircleUser, faNote, faSlash, faUserMinus, faBan, faCheck, faChevronDown, faChevronRight, faComment, faStar } from '../../../client/icons';
 import { Model, Friend } from '../../services/model';
@@ -37,6 +37,8 @@ function addSupporterStarsToWords(text: string, levels: number[]): string {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'friends-box',
 	templateUrl: 'friends-box.pug',
 	styleUrls: ['friends-box.scss'],

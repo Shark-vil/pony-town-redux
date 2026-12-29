@@ -5,7 +5,7 @@
 	p.mb-3 Are you sure you want to delete <strong>{{name}}</strong>? This will permanently remove the character without possibility of recovery.
 
 	.character-preview-wrapper
-		character-preview.delete-modal-preview([pony]="pony" [noBackground]="true" [noShadow]="true" [scale]="3")
+		character-preview.delete-modal-preview([pony]="pony", [noBackground]="true", [noShadow]="true", [scale]="3")
 
 .modal-footer.justify-content-end
 	button.btn.btn-outline-secondary((click)="closeModal()") Cancel

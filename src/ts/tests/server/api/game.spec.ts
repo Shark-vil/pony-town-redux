@@ -148,6 +148,13 @@ describe('api game', () => {
 				.rejectedWith('Invalid data');
 		});
 
+		it('rejects malformed URLs before saving a character or issuing a token', async () => {
+			await expect(joinGame(account({ _id: genObjectId() }), { ...valid, url: 'invalid' }, {} as any))
+				.rejectedWith('Invalid data');
+			assert.notCalled(findCharacter);
+			assert.notCalled(join);
+		});
+
 		it('rejects if server is not found', async () => {
 			await expect(joinGame(account({ _id: genObjectId() }), { ...valid, serverId: 'doesnotexist' }, {} as any))
 				.rejectedWith('Invalid data');

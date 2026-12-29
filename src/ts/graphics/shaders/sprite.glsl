@@ -5,7 +5,6 @@ attribute vec2 texcoords;
 attribute vec4 vertexColor;
 
 uniform mat4 transform;
-uniform vec4 lighting;
 uniform vec2 textureSize;
 
 varying vec2 textureCoord;
@@ -13,7 +12,7 @@ varying vec4 vColor;
 
 void main() {
 	textureCoord = texcoords / textureSize;
-	vColor = vertexColor * lighting;
+	vColor = vertexColor;
 	gl_Position = transform * vec4(position, 1);
 }
 

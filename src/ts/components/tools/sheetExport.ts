@@ -253,7 +253,7 @@ function createPsdPatternLayers(sheet: Sheet, rows: number, cols: number, layer:
 			name: 'color',
 			canvas: drawPsdLayer(sheet, rows, cols, layer),
 		},
-		...times(patterns, i => ({
+		...times<Layer>(patterns, i => ({
 			name: `pattern ${i}`,
 			canvas: drawPsdLayer(sheet, rows, cols, layer, i),
 			hidden: true,

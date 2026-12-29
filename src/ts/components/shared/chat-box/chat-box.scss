@@ -1,4 +1,6 @@
-@import '../../../../styles/partials/variables';
+@use 'sass:color';
+@use 'sass:map';
+@use 'partials/variables' as *;
 
 .chat-box {
 	max-width: 500px;
@@ -59,7 +61,7 @@
 	}
 
 	.chat-party-think > & {
-		color: darken($chat-party, 15%);
+		color: color.adjust($chat-party, $lightness: -15%, $space: hsl);
 	}
 
 	.chat-say > & {
@@ -67,7 +69,7 @@
 	}
 
 	.chat-think > & {
-		color: darken($chat-color, 15%);
+		color: color.adjust($chat-color, $lightness: -15%, $space: hsl);
 	}
 
 	.chat-sup > & {
@@ -95,11 +97,11 @@
 	}
 
 	.chat-mod > & {
-		color: map-get($chat-colors, mod);
+		color: map.get($chat-colors, mod);
 	}
 
 	.chat-admin > & {
-		color: map-get($chat-colors, admin);
+		color: map.get($chat-colors, admin);
 	}
 }
 
@@ -175,7 +177,7 @@
 	}
 
 	&.chat-party-think {
-		color: darken($chat-party, 15%);
+		color: color.adjust($chat-party, $lightness: -15%, $space: hsl);
 	}
 
 	&.chat-say {
@@ -183,7 +185,7 @@
 	}
 
 	&.chat-think {
-		color: darken($chat-color, 15%);
+		color: color.adjust($chat-color, $lightness: -15%, $space: hsl);
 	}
 
 	&.chat-sup,
@@ -208,11 +210,11 @@
 	}
 
 	&.chat-mod {
-		color: map-get($chat-colors, mod);
+		color: map.get($chat-colors, mod);
 	}
 
 	&.chat-admin {
-		color: map-get($chat-colors, admin);
+		color: map.get($chat-colors, admin);
 	}
 }
 
@@ -232,9 +234,9 @@
 
 .command-options {
 	max-height: 35vh;
-	@media (min-height: 620px) { max-height: 216px; }
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	@media (min-height: 620px) { max-height: 216px; }
 }
 
 .command-option {

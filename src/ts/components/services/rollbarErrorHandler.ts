@@ -1,6 +1,6 @@
 import { CookieChoices } from './cookieChoices';
 import { ErrorHandler, Injectable, Injector, InjectionToken } from '@angular/core';
-import * as Rollbar from 'rollbar';
+import Rollbar from 'rollbar';
 import { version } from '../../client/data';
 import { HASH } from '../../generated/hash';
 import { ROLLBAR_ENV, ROLLBAR_TOKEN } from '../../generated/rollbarConfig';
@@ -12,14 +12,13 @@ const rollbarConfig = {
 	environment: ROLLBAR_ENV,
 	accessToken: ROLLBAR_TOKEN,
 	ignoredMessages: ['disconnected'],
-	hostWhiteList: [host],
+	hostSafeList: [host],
 	captureUncaught: true,
-	captureUnhandleRejections: true,
-	// checkIgnore,
+	captureUnhandledRejections: true,
 	enabled: true,
 	payload: {
 		environment: ROLLBAR_ENV,
-		version: version, // NOTE: workaround for compilation issue
+		version,
 		client: {
 			javascript: {
 				source_map_enabled: true,

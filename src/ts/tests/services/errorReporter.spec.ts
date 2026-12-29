@@ -1,10 +1,33 @@
-import '../lib';
+import { stubClass } from '../lib';
+import Rollbar from 'rollbar';
+import { expect } from 'chai';
+import { CookieChoices } from '../../components/services/cookieChoices';
+import { rollbarFactory } from '../../components/services/rollbarErrorHandler';
 import { SinonStub, stub, assert } from 'sinon';
 import { ClientErrorHandler, ClientOptions } from 'ag-sockets';
 import { ErrorReporter } from '../../components/services/errorReporter';
 import { times } from '../../common/utils';
 
 describe('ErrorReporter', () => {
+	it('keeps Rollbar disabled until diagnostics are enabled and responds to withdrawal', () => {
+		const reporter = stubClass(Rollbar);
+		const init = stub(Rollbar, 'init').returns(reporter);
+		try {
+			expect(rollbarFactory({ diagnosticsAvailable: false } as CookieChoices)).undefined;
+			assert.notCalled(init);
+
+			const choices = { diagnosticsAvailable: true, reportErrors: false } as CookieChoices;
+			expect(rollbarFactory(choices)).equal(reporter);
+			assert.calledWithMatch(init, { enabled: false, autoInstrument: false, captureUnhandledRejections: true });
+			choices.onDiagnostics!(true);
+			assert.calledWithExactly(reporter.configure, { enabled: true });
+			choices.onDiagnostics!(false);
+			assert.calledWithExactly(reporter.configure, { enabled: false });
+		} finally {
+			init.restore();
+		}
+	});
+
 	describe('createClientErrorHandler()', () => {
 		let socketOptions: ClientOptions;
 		let errorReporter: ErrorReporter;

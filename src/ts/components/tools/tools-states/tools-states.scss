@@ -1,3 +1,4 @@
+@use 'sass:math';
 $state-size: 100px;
 $time-size: 20px;
 
@@ -18,8 +19,8 @@ $time-size: 20px;
 	
 	> div {
 		position: absolute;
-		left: -$state-size / 2;
-		top: -$state-size / 2;
+		left: math.div(-$state-size, 2);
+		top: math.div(-$state-size, 2);
 		width: $state-size;
 		height: $state-size;
 		background: gray;
@@ -43,8 +44,8 @@ $time-size: 20px;
 
 	> div {
 		position: absolute;
-		left: -$time-size / 2;
-		top: -$time-size / 2;
+		left: math.div(-$time-size, 2);
+		top: math.div(-$time-size, 2);
 		width: $time-size;
 		height: $time-size;
 		background: gray;

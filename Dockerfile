@@ -15,7 +15,7 @@ RUN apt-get -o Acquire::Retries=4 update && apt-get -o Acquire::Retries=4 instal
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json .npmrc ./
 COPY tools/patch-ag-sockets.cjs ./tools/
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 COPY . .
 RUN cp config-template.json config.json && mkdir -p tools/output/images \
     && npx --no-install gulp sprites --fast && npm run build -- --fast

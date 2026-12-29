@@ -1,8 +1,10 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { ChangelogRawEntry } from '../../../common/interfaces';
 import { ChangelogSeasonGroup, ChangelogParsedEntry, buildSeasonGroups } from '../../../client/changelogUtils';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'changelog-view',
 	templateUrl: 'changelog-view.pug',
 	styleUrls: ['changelog-view.scss'],

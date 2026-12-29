@@ -3,8 +3,10 @@
 const assert = require('node:assert/strict');
 const { once, getEventListeners } = require('node:events');
 const { test } = require('node:test');
+const { createServer } = require('node:http');
 const { setTimeout: delay } = require('node:timers/promises');
 const WebSocket = require('ws');
+const { createServerRaw } = require('ag-sockets');
 const { createClientSocket } = require('ag-sockets/dist/browser');
 
 test('disconnect closes the transport before version validation and isolates the next session', { timeout: 6000 }, async t => {
@@ -77,3 +79,29 @@ test('disconnect closes the transport before version validation and isolates the
 	assert.equal(attempts.length, 4);
 	assert.equal(listeners(), 0);
 });
+
+for (const forceBinary of [false, true]) {
+	const description = forceBinary ? 'game socket rejects text frames' : 'admin socket decodes JSON text frames';
+	test(description, { timeout: 5000 }, async t => {
+		const http = createServer();
+		const result = Promise.withResolvers();
+		const actions = { subscribe: (...args) => result.resolve(args) };
+		const socket = createServerRaw(http, () => actions, {
+			server: ['subscribe'], client: [], forceBinary,
+		}, {
+			handleError: (_, error) => result.reject(error),
+			handleRecvError: (_, error) => result.resolve(error.message),
+		});
+		t.after(() => {
+			socket.close();
+			http.close();
+		});
+		http.listen(0, '127.0.0.1');
+		await once(http, 'listening');
+		const peer = new WebSocket('ws://127.0.0.1:' + http.address().port + '/ws');
+		t.after(() => peer.terminate());
+		await once(peer, 'open');
+		peer.send('[0,"accounts","example-id"]');
+		assert.deepEqual(await result.promise, forceBinary ? 'String message while forced binary' : ['accounts', 'example-id']);
+	});
+}

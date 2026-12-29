@@ -1,4 +1,5 @@
-@import './variables';
+@use 'sass:color';
+@use 'variables' as *;
 
 body {
 	overflow-y: scroll;
@@ -21,15 +22,15 @@ b, strong, th {
 }
 
 ::-webkit-scrollbar-thumb {
-	background: lighten($body-bg, 7%);
+	background: color.adjust($body-bg, $lightness: 7%, $space: hsl);
 	border-radius: 3px;
 
 	&:hover {
-		background: lighten($body-bg, 12%);
+		background: color.adjust($body-bg, $lightness: 12%, $space: hsl);
 	}
 
 	&:active {
-		background: lighten($body-bg, 17%);
+		background: color.adjust($body-bg, $lightness: 17%, $space: hsl);
 	}
 }
 
@@ -133,14 +134,6 @@ b, strong, th {
 		background: #eee;
 		border-radius: 7px;
 		overflow: hidden;
-	}
-
-	&.bs-tooltip-top .arrow::before {
-		border-top-color: #eee;
-	}
-
-	&.bs-tooltip-bottom .arrow::before {
-		border-bottom-color: #eee;
 	}
 }
 
@@ -268,7 +261,7 @@ b, strong, th {
 	}
 
 	.server-safe {
-		color: theme-color('success');
+		color: $success;
 	}
 
 	.server-test {
@@ -408,6 +401,10 @@ b, strong, th {
 	}
 }
 
+.well .btn-close {
+	--bs-btn-close-filter: invert(1);
+}
+
 .well {
   min-height: 20px;
   padding: 15px;
@@ -422,5 +419,5 @@ b, strong, th {
 }
 
 @each $color, $value in $theme-colors {
-  @include table-row-variant($color, fade-out(theme-color-level($color, 6), 0.8));
+	@include table-variant($color, rgba(color.mix(black, $value, 48%), .2));
 }

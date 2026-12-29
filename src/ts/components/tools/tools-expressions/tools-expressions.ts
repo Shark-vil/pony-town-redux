@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { PonyInfo } from '../../../common/interfaces';
 import { PonyState } from '../../../client/interfaces';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
@@ -15,6 +15,8 @@ import { faHome } from '../../../client/icons';
 import { paletteSpriteSheet } from '../../../generated/sprites';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-expressions',
 	templateUrl: 'tools-expressions.pug',
 })

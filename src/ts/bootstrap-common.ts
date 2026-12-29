@@ -1,20 +1,18 @@
 import 'focus-visible';
-import 'core-js/es';
-import 'core-js/stable/promise/finally';
-import 'core-js/proposals/reflect-metadata';
-import 'zone.js/dist/zone';
-import 'zone.js/dist/long-stack-trace-zone';
-import 'canvas-toBlob';
-import './client/polyfils';
-import { enableProdMode } from '@angular/core';
+import 'zone.js';
+import { enableProdMode, provideZoneChangeDetection, Type } from '@angular/core';
+import { platformBrowser } from '@angular/platform-browser';
 
-if (document.body.getAttribute('data-debug') !== 'true' || localStorage.production) {
+if (!DEVELOPMENT || localStorage.production) {
 	enableProdMode();
 }
 
-// Webpack supplies the hot module API in development.
-declare const module: { hot?: { accept(): void; }; };
+export function bootstrap(app: Type<unknown>) {
+	return platformBrowser().bootstrapModule(app, { applicationProviders: [provideZoneChangeDetection()] });
+}
 
-if (typeof module !== 'undefined' && module.hot) {
+// Webpack can update this module without bootstrapping a second application.
+declare const module: { hot?: { accept(): void; }; };
+if (DEVELOPMENT && module.hot) {
 	module.hot.accept();
 }

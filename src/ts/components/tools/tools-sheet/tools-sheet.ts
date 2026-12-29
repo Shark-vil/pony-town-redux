@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { compact } from 'lodash';
 import { getCols, getRows, createPsd, savePsd, drawPsd } from '../sheetExport';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
@@ -9,6 +9,8 @@ import { at } from '../../../common/utils';
 import { sheets, Sheet } from '../../../client/sheets';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-sheet',
 	templateUrl: 'tools-sheet.pug',
 	styleUrls: ['tools-sheet.scss'],

@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import moment from 'moment';
 import { compact, escape, range } from 'lodash';
 import { includes } from '../common/utils';
 import { LogEntry } from '../common/adminInterfaces';
@@ -75,7 +75,6 @@ function formatChatLine(l: string): HTMLElement {
 	// 00:00:01 [merged][dev][Autumn Leafs][ignored] hello world
 	// 00:00:01 [merged][dev][main][Autumn Leafs][ignored] hello world
 
-	/* tslint:disable:max-line-length */
 	const regex = /^([0-9:]+) (\[(?:merged|\d+|\d+:merged|[a-z0-9]{24})\])?\[([a-z0-9_-]+)\](?:\[([a-z0-9_-]+)\])?((?:\[.*?\])?)(?:\[(muted|ignored|ignorepub)\])?\t(.*)$/;
 	const m = regex.exec(l);
 
@@ -166,7 +165,7 @@ export function createSupporterChanges(entries: LogEntry[]): SupporterChange[] {
 		const current = changes[i];
 
 		if (current.date.getMonth() !== prev.date.getMonth()) {
-			current.class += ' border-left border-success pl-2';
+			current.class += ' border-start border-success ps-2';
 		}
 
 		if (current.added && prev.added) {

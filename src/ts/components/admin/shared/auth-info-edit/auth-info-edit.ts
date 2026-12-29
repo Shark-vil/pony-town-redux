@@ -1,10 +1,12 @@
-import { Component, OnDestroy, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, Input } from '@angular/core';
 import { Auth, DuplicateResult } from '../../../../common/adminInterfaces';
 import { Subscription } from '../../../../common/interfaces';
 import { AdminModel } from '../../../services/adminModel';
 import { faInfo, faLock, faTrash, faEyeSlash, faArrowRight } from '../../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'auth-info-edit',
 	templateUrl: 'auth-info-edit.pug',
 })

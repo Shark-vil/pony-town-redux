@@ -1,8 +1,10 @@
-import { Component, Input, HostListener, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, HostListener, ElementRef } from '@angular/core';
 import { Notification } from '../../../client/interfaces';
 import { faBell } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'notification-list',
 	templateUrl: 'notification-list.pug',
 	styleUrls: ['notification-list.scss'],
@@ -23,7 +25,7 @@ export class NotificationList {
 		if (this.open && !event.composedPath().includes(this.element.nativeElement)) this.open = false;
 	}
 	@HostListener('document:keydown.escape', ['$event'])
-	close(event: KeyboardEvent) {
+	close(event: Event) {
 		if (this.open) {
 			event.stopPropagation();
 			this.open = false;

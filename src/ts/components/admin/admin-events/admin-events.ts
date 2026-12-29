@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
 import { fromNow } from '../../../common/utils';
 import { Event } from '../../../common/adminInterfaces';
 import { ChatEvent } from '../shared/events-table/events-table';
@@ -12,6 +12,8 @@ import {
 let state: BaseTableState;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-events',
 	templateUrl: 'admin-events.pug',
 })
@@ -54,6 +56,9 @@ export class AdminEvents extends BaseTable<Event> implements OnInit, OnDestroy {
 	}
 	get notifications() {
 		return this.model.notifications;
+	}
+	get requestingNotifications() {
+		return this.model.requestingNotifications;
 	}
 	ngOnInit() {
 		this.model.updated = () => this.updateItems();

@@ -1,5 +1,5 @@
 import {
-	Directive, DoCheck, Input, ViewContainerRef, TemplateRef, IterableDiffers, IterableDiffer,
+	ChangeDetectionStrategy, Directive, DoCheck, Input, ViewContainerRef, TemplateRef, IterableDiffers, IterableDiffer,
 	EmbeddedViewRef, Component, ElementRef, ViewChild, NgZone, OnDestroy, ChangeDetectorRef, AfterViewInit
 } from '@angular/core';
 
@@ -11,6 +11,8 @@ interface Context<T> {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'virtual-list',
 	template: '<div #padStart></div><ng-content></ng-content><div #padEnd></div>',
 	styleUrls: ['virtual-list.scss'],
@@ -27,6 +29,7 @@ export class VirtualList {
 }
 
 @Directive({
+	standalone: false,
 	selector: '[virtualFor][virtualForOf]',
 })
 export class VirtualFor<T> implements DoCheck, OnDestroy, AfterViewInit {

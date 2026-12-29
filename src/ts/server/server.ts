@@ -1,23 +1,24 @@
 import './boot';
 import { captchaSources, createFailureIndex } from './passwordProtection';
 import * as fs from 'fs';
-import * as Bluebird from 'bluebird';
-import * as mongoose from 'mongoose';
+import Bluebird from 'bluebird';
+import mongoose from 'mongoose';
 import * as http from 'http';
-import * as morgan from 'morgan';
-import * as bodyParser from 'body-parser';
-import * as expressSession from 'express-session';
-import * as serveFavicon from 'serve-favicon';
-import * as Rollbar from 'rollbar';
-import * as passport from 'passport';
-import * as connectMongo from 'connect-mongo';
-import * as express from 'express';
+import morgan from 'morgan';
+import expressSession from 'express-session';
+import serveFavicon from 'serve-favicon';
+import Rollbar from 'rollbar';
+import hsts from 'hsts';
+import frameguard from 'frameguard';
+import passport from 'passport';
+import { MongoStore } from 'connect-mongo';
+import express from 'express';
 import { Server as WebSocketServer } from 'ws';
 import { compact, once } from 'lodash';
 import { copySync, removeSync, ensureDirSync } from 'fs-extra';
 import { createServerHost, createClientOptions, ServerOptions, ClientExtensions, Packet } from 'ag-sockets';
 import { config, port, server, args, version, localHost } from './config';
-import { YEAR, WEEK } from '../common/constants';
+import { YEAR, WEEK, SECOND } from '../common/constants';
 import { rollbarCheckIgnore } from '../common/rollbar';
 import { isBanned } from './adminUtils';
 import { includes } from '../common/utils';
@@ -68,18 +69,7 @@ function getServiceWorker() {
 	}
 }
 
-mongoose.connect(config.db, {
-	reconnectTries: Number.MAX_VALUE,
-	useNewUrlParser: true,
-	useCreateIndex: true,
-	useFindAndModify: false,
-});
-
-if (args.login && config.passwordAuth) {
-	mongoose.connection.once('open', () => createFailureIndex().catch(error => logger.error(error)));
-}
-
-const MongoStore = connectMongo(expressSession);
+const database = mongoose.connect(config.db);
 const app = express();
 const production = app.get('env') === 'production';
 const maxAge = production ? YEAR : 0;
@@ -91,11 +81,10 @@ Bluebird.config({ warnings: false, longStackTraces: !production });
 const rollbar = config.rollbar && Rollbar.init({
 	accessToken: config.rollbar.serverToken,
 	environment: config.rollbar.environment,
-	handleUncaughtExceptions: true,
-	handleUnhandledRejections: true,
+	captureUnhandledRejections: true,
 	captureUncaught: true,
 	checkIgnore: rollbarCheckIgnore,
-} as any);
+});
 
 let assetsPath = pathTo('build', 'assets');
 let adminAssetsPath = pathTo('build', 'assets-admin');
@@ -128,8 +117,8 @@ if (config.proxy) {
 }
 
 if (production) {
-	app.use(require('hsts')({ maxAge }));
-	app.use(require('frameguard')({ action: 'sameorigin' }));
+	app.use(hsts({ maxAge: YEAR / SECOND }));
+	app.use(frameguard({ action: 'sameorigin' }));
 	// app.use(require('shrink-ray-current')());
 }
 
@@ -161,14 +150,19 @@ if (args.login || args.admin) {
 	app.use(express.static(pathTo('favicons'), { maxAge, etag }));
 }
 
-app.use(bodyParser.json({ type: ['json', 'application/csp-report'], limit }));
-app.use(bodyParser.urlencoded({ extended: true, limit }));
+app.use(express.json({ type: ['json', 'application/csp-report'], limit }));
+app.use(express.urlencoded({ extended: true, limit }));
+// Express 5 leaves unparsed bodies undefined. Older API handlers read fields on an empty object.
+app.use((req, _res, next) => {
+	if (req.body === undefined) req.body = {};
+	next();
+});
 app.use(require('cookie-parser')());
 
 if (args.login || args.admin) {
-	passport.serializeUser<IAccount, string>((account, done) => done(null, account._id.toString()));
-	passport.deserializeUser<IAccount | false, string>((id, done) =>
-		Account.findById(id, (err, a) => done(err, a && !isBanned(a) ? a : false)));
+	passport.serializeUser<string>((account, done) => done(null, (account as IAccount)._id.toString()));
+	passport.deserializeUser<string>((id, done) =>
+		Account.findById(id).exec().then(a => done(null, a && !isBanned(a) ? a : false), done));
 }
 
 const ignore = [
@@ -201,8 +195,10 @@ const createSession = () => expressSession({
 	saveUninitialized: false,
 	cookie: {
 		maxAge: WEEK * 2,
+		sameSite: 'lax',
+		secure: 'auto',
 	},
-	store: new MongoStore({ mongooseConnection: mongoose.connection }),
+	store: MongoStore.create({ clientPromise: database.then(db => db.connection.getClient()) }),
 });
 
 const statsPath = pathTo('logs', `stats-${server.id}.csv`);
@@ -283,7 +279,7 @@ const index = createIndex(assetsPath, adminAssetsPath);
 if (args.admin) {
 	if (args.standaloneadmin) {
 		app.use('/admin/assets-admin', ...adminMiddlewares(), express.static(adminAssetsPath, { maxAge, etag }));
-		app.get('/admin/assets-admin/*', (_, res) => res.sendStatus(404));
+		app.get('/admin/assets-admin/{*rest}', (_, res) => res.sendStatus(404));
 
 		const adminApi = new InternalAdminApi(adminService!, endPoints!);
 		app.use('/api-internal-admin', internal(config, server), wrapApi(server, adminApi));
@@ -299,28 +295,27 @@ if (args.admin) {
 	const sendAdminPage = index.admin(production, `${base}/`, assetsBase, 'bootstrap-admin.js', adminSocket);
 
 	app.get(`${base}`, ...adminMiddlewares(), sendAdminPage);
-	app.get(`${base}/*`, ...adminMiddlewares(), sendAdminPage);
+	app.get(`${base}/{*rest}`, ...adminMiddlewares(), sendAdminPage);
 }
 
 if (args.tools) {
 	const toolsPage = index.user(
-		production, '/tools/', 'style-tools.css', 'bootstrap-tools.js', 'bootstrap-tools.js', undefined, true, !!args.local, false);
+		production, '/tools/', 'style-tools.css', 'bootstrap-tools.js', undefined, true, !!args.local, false);
 
 	app.get('/tools', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
-	app.get('/tools/*', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
+	app.get('/tools/{*rest}', ...sessionMiddlewares(), auth, (_, res) => res.send(toolsPage.page));
 
 	app.use('/api-tools', ...sessionMiddlewares(), apiTools(server, settings, theWorld));
-	app.get('/api-tools/*', (_, res) => res.sendStatus(404));
+	app.get('/api-tools/{*rest}', (_, res) => res.sendStatus(404));
 }
 
 if (args.login) {
 	const socketOptions = createClientOptions(GameServer, GameClient, socketOptionsBase);
 	const userPage = index.user(
-		production, '/', 'style.css', 'bootstrap.js', 'bootstrap-es.js', socketOptions, false, !!args.local, !production);
+		production, '/', 'style.css', 'bootstrap.js', socketOptions, false, !!args.local, !production);
 	const offlinePage = fs.readFileSync(pathTo('public', 'offline.html'), 'utf8');
 
 	const script = `${config.host}${index.getRevScript('bootstrap.js')}`;
-	const scriptES = `${config.host}${index.getRevScript('bootstrap-es.js')}`;
 	const canonical = new URL(config.host);
 	const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
 	const loopbackAliases = canonical.protocol === 'http:' && loopbackHosts.includes(canonical.hostname)
@@ -328,14 +323,13 @@ if (args.login) {
 			.map(host => canonical.port ? `${host}:${canonical.port}` : host)
 		: [];
 	const analytics = config.analytics ? 'https://www.google-analytics.com' : '';
-	// const workbox = 'https://storage.googleapis.com/workbox-cdn';
 	// const rollbarScripts =
 	// rollbar ? 'https://d37gvrvc0wt4s1.cloudfront.net https://cdnjs.cloudflare.com/ajax/libs/rollbar.js/' : '';
 	const csp = `object-src 'none';`
 		+ `frame-src 'self' ${captchaSources.frames};`
 		+ `frame-ancestors 'self';`
 		+ `worker-src ${config.host}sw.js;`
-		+ `script-src 'unsafe-eval' ${script} ${scriptES} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
+		+ `script-src 'unsafe-eval' ${script} ${canonical.origin}/loading-screen.js ${analytics} ${captchaSources.scripts};`
 		// + `report-uri /api2/csp`
 		;
 
@@ -355,14 +349,14 @@ if (args.login) {
 	const loginApi = createInternalLoginApi(settings, liveSettings, stats, reloadSettings, removedDocument);
 	app.use('/api-internal-login', internal(config, server), wrapApi(server, loginApi));
 
-	app.get('/assets-admin/*', notFound);
-	app.get('/assets/*', notFound);
-	app.get('/auth/*', notFound);
-	app.get('/api/*', notFound);
-	app.get('/api1/*', notFound);
-	app.get('/api2/*', notFound);
+	app.get('/assets-admin/{*rest}', notFound);
+	app.get('/assets/{*rest}', notFound);
+	app.get('/auth/{*rest}', notFound);
+	app.get('/api/{*rest}', notFound);
+	app.get('/api1/{*rest}', notFound);
+	app.get('/api2/{*rest}', notFound);
 
-	app.get('/*', (req, res) => {
+	app.get('/{*rest}', (req, res) => {
 		if (loopbackAliases.includes(req.get('Host') || '')) {
 			const path = req.originalUrl.startsWith('/') ? req.originalUrl : '/';
 			res.redirect(`${canonical.origin}${path}`);
@@ -396,7 +390,12 @@ app.use((err: any, req: any, res: express.Response, next: any) => {
 	}
 });
 
-reloadSettings().then(() => {
+database.then(async () => {
+	if (args.login && config.passwordAuth) {
+		await createFailureIndex();
+	}
+	await reloadSettings();
+
 	if (args.login || args.game) {
 		stats.startStatTracking();
 	}
@@ -437,4 +436,7 @@ reloadSettings().then(() => {
 		logger.info(`Listening on port ${port} (${options.join(', ')})`);
 		if (process.env.PONY_DEV_BIND && process.connected && process.send) process.send(config.host);
 	});
+}).catch(error => {
+	logger.error(error);
+	process.exit(1);
 });

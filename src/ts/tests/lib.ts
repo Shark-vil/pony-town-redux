@@ -1,13 +1,16 @@
 /// <reference path="../../typings/my.d.ts" />
 
 import '../server/boot';
-import * as mongoose from 'mongoose';
+// Tests import Angular libraries directly, outside of the webpack linker.
+import '@angular/compiler';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as del from 'del';
+import { deleteAsync } from 'del';
 import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
-import { createStubInstance, SinonStubbedInstance, stub } from 'sinon';
+import { use } from 'chai';
+import chaiAsPromised from 'chai-as-promised';
+import sinon from 'sinon';
 import { loadAndInitSheets } from '../client/spriteUtils';
 import { setPaletteManager } from '../client/mixins';
 import { mockPaletteManager } from '../graphics/paletteManager';
@@ -15,13 +18,10 @@ import { spriteSheets } from '../generated/sprites';
 import { pathTo } from '../server/paths';
 import { loadImage, loadImageSync, createCanvas } from './canvasUtilsNode';
 
-require('chai').use(require('chai-as-promised'));
+use(chaiAsPromised);
 
-(mongoose as any).models = {};
-(mongoose as any).modelSchemas = {};
 (global as any).TESTS = true;
 (global as any).TOOLS = true;
-(global as any).performance = Date;
 
 setPaletteManager(mockPaletteManager);
 
@@ -50,7 +50,7 @@ export function generateDiff(expectedPath: string, actualPath: string) {
 }
 
 export async function clearCompareResults(group: string) {
-	await del([pathTo('tools', 'temp', group, '*.png').replace(/\\/g, '/')]);
+	await deleteAsync([pathTo('tools', 'temp', group, '*.png').replace(/\\/g, '/')]);
 }
 
 export function compareCanvases(
@@ -119,15 +119,15 @@ export function createFunctionWithPromiseHandler(ctor: any, ...deps: any[]): any
 	};
 }
 
-export function stubClass<T>(ctor: new (...args: any[]) => T): SinonStubbedInstance<T> {
-	return createStubInstance(ctor) as any;
+export function stubClass<T>(ctor: new (...args: any[]) => T): sinon.SinonStubbedInstance<T> {
+	return sinon.createStubInstance(ctor);
 }
 
-export function stubFromInstance<T>(instance: any): SinonStubbedInstance<T> {
-	return mapValues(instance, () => stub()) as any;
+export function stubFromInstance<T>(instance: any): sinon.SinonStubbedInstance<T> {
+	return mapValues(instance, () => sinon.stub()) as any;
 }
 
-export function resetStubMethods<T>(stub: SinonStubbedInstance<T>, ...methods: (keyof T)[]) {
+export function resetStubMethods<T>(stub: sinon.SinonStubbedInstance<T>, ...methods: (keyof T)[]) {
 	methods.forEach(method => {
 		(stub[method] as any).resetBehavior();
 		(stub[method] as any).reset();

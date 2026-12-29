@@ -1,8 +1,10 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { faDesktop, faSun, faMoon } from '../../../client/icons';
 import { SettingsService } from '../../services/settingsService';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'theme-switch',
 	templateUrl: 'theme-switch.pug',
 	styles: [`

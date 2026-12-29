@@ -26,29 +26,14 @@ declare const TIMING: boolean;
 declare const TESTS: boolean;
 
 declare module '*.json';
-declare module 'connect-mongo';
 
-declare module 'passport-google-oauth20' { export const Strategy: any; }
-declare module 'passport-twitter' { export const Strategy: any; }
-declare module 'passport-facebook' { export const Strategy: any; }
+declare module '@passport-next/passport-twitter' { export const Strategy: any; }
 declare module '@passport-next/passport-google-oauth2' { export const Strategy: any; }
 declare module '@passport-next/passport-facebook' { export const Strategy: any; }
-declare module 'passport-github2' { export const Strategy: any; }
 declare module 'passport-vkontakte' { export const Strategy: any; }
-declare module 'passport-yahoo-oauth' { export const Strategy: any; }
-declare module 'passport-tumblr' { export const Strategy: any; }
-declare module 'passport-deviantart' { export const Strategy: any; }
-declare module 'passport-steam' { export const Strategy: any; }
-declare module 'passport-patreon' { export const Strategy: any; }
 
 declare module 'timsort' {
 	export function sort<T>(array: T[], compare: (a: T, b: T) => number): void;
-}
-
-declare module 'color-convert' {
-	export const hex: {
-		lab(color: string): [number, number, number];
-	};
 }
 
 declare module 'delta-e' {

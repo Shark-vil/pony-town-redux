@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import moment from 'moment';
 import { SocketServer, ClientExtensions } from 'ag-sockets';
 import { AccountCounters, Subscription } from '../common/interfaces';
 import { fromNow, removeItem, formatDuration } from '../common/utils';
@@ -249,12 +249,15 @@ export class AdminServerActions implements AdminServer, SocketServer {
 		const character = await findCharacterById(id);
 		return toPonyObjectAdmin(character);
 	}
-	async getPoniesCreators(account: string) {
+	async getPoniesCreators(account: string): Promise<PonyCreator[]> {
 		const items: ICharacter[] = await Character.find({ account }, '_id name creator').lean().exec();
-		return items.map(({ _id, name, creator }) => <PonyCreator>{ _id, name, creator });
+		return items.map(({ _id, name, creator }) => ({ _id: _id.toString(), name, creator: creator || '' }));
 	}
 	async getPoniesForAccount(account: string) {
-		return await Character.find({ account }).lean().exec();
+		const items = await Character.find({ account }).lean().exec();
+		return items.map(c => ({
+			...c, _id: c._id.toString(), account: c.account.toString(), site: c.site && c.site.toString(),
+		}));
 	}
 	async getDetailsForAccount(accountId: string) {
 		return await getAccountDetails(accountId);
@@ -460,7 +463,7 @@ export class AdminServerActions implements AdminServer, SocketServer {
 	}
 	async setTimingEnabled(serverId: string, isEnabled: boolean) {
 		const server = getServer(serverId);
-		server.api.setTimingEnabled(isEnabled);
+		return server.api.setTimingEnabled(isEnabled);
 	}
 	async getWorldPerfStats(serverId: string) {
 		const server = getServer(serverId);

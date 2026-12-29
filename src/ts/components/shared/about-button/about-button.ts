@@ -1,7 +1,9 @@
-import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { AboutPony } from '../about-pony/about-pony';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'about-button',
 	templateUrl: 'about-button.pug',
 	styleUrls: ['about-button.scss'],

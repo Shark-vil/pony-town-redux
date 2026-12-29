@@ -10,7 +10,10 @@ html(lang="en")
 
 		base(href=base)
 		title=title
-		style!=inlineStyle
+		if production
+			style!=inlineStyle
+		else
+			link(rel="stylesheet" href="/assets/styles/style-inline.css")
 
 		link(rel="stylesheet" href=style)
 
@@ -44,6 +47,7 @@ html(lang="en")
 
 		//- other
 		meta(name="theme-color" content="#5b6ee1")
+		meta(name="mobile-web-app-capable" content="yes")
 		meta(name="apple-mobile-web-app-capable" content="yes")
 
 	body(
@@ -98,5 +102,5 @@ html(lang="en")
 		else
 			- const devServer = new URL(host)
 			- devServer.port = '8091'
-			script(src=devServer.origin + "/assets/scripts/vendor.js")
-			script(src=devServer.origin + script.replace('/adm/', '/'))
+			script(crossorigin="anonymous" src=devServer.origin + "/assets/scripts/vendor.js")
+			script(crossorigin="anonymous" src=devServer.origin + script.replace('/adm/', '/'))

@@ -1,16 +1,16 @@
 .modal-header.d-sm-block
 	h4.modal-title.d-flex.justify-content-between.w-100
 		| {{ headerTitle }}
-		button.px-2(type='button' aria-label='Close' (click)='closeModal()')
+		button.px-2(type='button' aria-label='Close', (click)='closeModal()')
 			span(aria-hidden='true') ×
 
 .modal-body.text-large
 	.changelog-container
-		changelog-view(*ngIf="entries.length" [rawEntries]="entries")
+		changelog-view(*ngIf="entries.length", [rawEntries]="entries")
 
 	//- Debug option: always show after loading
 	.mt-4(*ngIf="debug")
-		custom-checkbox([(checked)]="alwaysShowAfterLoad" (checkedChange)="settingsService.browser.hideChangelogModal = !$event; settingsService.saveBrowserSettings()")
+		custom-checkbox([(checked)]="alwaysShowAfterLoad", (checkedChange)="settingsService.browser.hideChangelogModal = !$event; settingsService.saveBrowserSettings()")
 			| Always show window after loading
 
 	//- Link to about page for full changelog
@@ -19,4 +19,4 @@
 
 .modal-footer.d-flex
 	.div(class='flex-grow-1')
-	button.btn.btn-wide.btn-outline-secondary(type='button' (click)='closeModal()') Continue
+	button.btn.btn-wide.btn-outline-secondary(type='button', (click)='closeModal()') Continue

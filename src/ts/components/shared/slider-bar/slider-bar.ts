@@ -6,6 +6,7 @@ import { AgDragEvent } from '../directives/agDrag';
 import { Key } from '../../../client/input/input';
 
 @Component({
+	standalone: false,
 	selector: 'slider-bar',
 	templateUrl: 'slider-bar.pug',
 	styleUrls: ['slider-bar.scss'],
@@ -25,7 +26,7 @@ export class SliderBar {
 	@Input() step = 0;
 	@Input() largeStep = 10;
 	@Input() disabled = false;
-	@Input() value = 0;
+	@Input({ transform: (value: number | undefined) => value ?? 0 }) value = 0;
 	@Output() started = new EventEmitter<void>();
 	@Output() valueChange = new EventEmitter<number>();
 	@Output() changed = new EventEmitter<number>();

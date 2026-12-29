@@ -132,7 +132,7 @@ async function merge(
 	};
 
 	await Promise.all([
-		Account.updateOne({ _id: account._id }, update).exec(),
+		Account.updateOne({ _id: account._id }, update, { overwriteImmutable: true }).exec(),
 		Account.updateMany({ ignores: { $exists: true, $ne: [], $in: [withId] } }, { $addToSet: { ignores: id } }).exec()
 			.then(() => Account.updateMany({ ignores: { $exists: true, $ne: [], $in: [withId] } }, { $pull: { ignores: withId } }).exec()),
 		Auth.updateMany({ account: merge._id }, { account: account._id }).exec(),
@@ -141,19 +141,19 @@ async function merge(
 		Promise.all([
 			SupporterInvite.updateMany({ source: merge._id }, { source: account._id }).exec(),
 			SupporterInvite.updateMany({ target: merge._id }, { target: account._id }).exec(),
-		]).then(() => SupporterInvite.remove({ target: account._id, source: account._id }).exec()),
+		]).then(() => SupporterInvite.deleteMany({ target: account._id, source: account._id }).exec()),
 		Promise.all([
 			FriendRequest.updateMany({ source: merge._id }, { source: account._id }).exec(),
 			FriendRequest.updateMany({ target: merge._id }, { target: account._id }).exec(),
-		]).then(() => FriendRequest.remove({ target: account._id, source: account._id }).exec()),
+		]).then(() => FriendRequest.deleteMany({ target: account._id, source: account._id }).exec()),
 		Promise.all([
 			HideRequest.updateMany({ source: merge._id }, { source: account._id }).exec(),
 			HideRequest.updateMany({ target: merge._id }, { target: account._id }).exec(),
-		]).then(() => HideRequest.remove({ target: account._id, source: account._id }).exec()),
+		]).then(() => HideRequest.deleteMany({ target: account._id, source: account._id }).exec()),
 	]);
 
 	await removeDuplicateFriendRequests(id);
-	await merge.remove();
+	await merge.deleteOne();
 	await kickFromAllServers(withId);
 	await removedDocument('accounts', withId);
 	await updateCharacterCount(id);
@@ -179,7 +179,7 @@ async function removeDuplicateFriendRequests(id: string) {
 	}
 
 	if (removeRequests.length) {
-		await FriendRequest.remove({ _id: { $in: removeRequests } }).exec();
+		await FriendRequest.deleteMany({ _id: { $in: removeRequests } }).exec();
 	}
 }
 
@@ -205,10 +205,10 @@ export async function split(
 		state: keep.state,
 	};
 
-	const removeIgnores = difference(split.ignores, account.ignores || []);
+	const removeIgnores = difference(split.ignores, keep.ignores || []);
 
 	if (removeIgnores.length) {
-		accountUpdate.$pull = { ignores: removeIgnores };
+		accountUpdate.$pull = { ignores: { $in: removeIgnores } };
 	}
 
 	const newCounters = split.counters || {};
@@ -243,20 +243,11 @@ export async function split(
 		...(split.friends || []).map(id => ({ source: unmerge._id, target: id }))
 	]);
 
-	// hides
-
-	const hidesToRemove = [...(keep.hides || []), ...(split.hides || [])].map(hide => hide.id);
-
-	await HideRequest.deleteMany({
-		$or: [
-			{ source: account._id, target: { $in: hidesToRemove } },
-		],
-	}).exec();
-
-	await HideRequest.create([
-		...(keep.hides || []).map(hide => ({ source: account._id, target: hide.id, name: hide.name, date: new Date(hide.date) })),
-		...(split.hides || []).map(hide => ({ source: unmerge._id, target: hide.id, name: hide.name, date: new Date(hide.date) }))
-	]);
+	// Merge snapshots store hide request IDs. Move the surviving rows back with their original targets.
+	const hideIds = (split.hides || []).map(hide => hide.id);
+	if (hideIds.length) {
+		await HideRequest.updateMany({ source: account._id, _id: { $in: hideIds } }, { source: unmerge._id }).exec();
+	}
 
 	// other
 

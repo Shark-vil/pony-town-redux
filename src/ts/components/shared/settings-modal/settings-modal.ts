@@ -1,4 +1,5 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
+import { saveAs } from 'file-saver';
 import { Dropdown } from '../directives/dropdown';
 import { Subscription } from 'rxjs';
 import { AccountSettings, PlayerStatus, isPlayerStatus } from '../../../common/interfaces';
@@ -24,6 +25,8 @@ const DEFAULT_AFK_SLEEP_MINUTES = 5;
 const DEFAULT_AFK_KICK_MINUTES = 15;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'settings-modal',
 	templateUrl: 'settings-modal.pug',
 	styleUrls: ['settings-modal.scss'],
@@ -296,7 +299,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.setupDefaults();
 		this.applyBackgroundModeClass();
 	}
-	dismiss(event: KeyboardEvent & { isComposing?: boolean }) {
+	dismiss(event: Event & { repeat?: boolean; isComposing?: boolean; }) {
 		if (event.defaultPrevented || event.repeat || event.isComposing) return;
 		event.preventDefault();
 		const menu = this.dropdowns.find(d => d.isOpen);

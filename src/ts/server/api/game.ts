@@ -1,4 +1,3 @@
-import { parse } from 'url';
 import { STAMP } from '../../generated/hash';
 import { VERSION_ERROR } from '../../common/errors';
 import { IAccount, IOriginInfo, ICharacter, FindCharacter, HasActiveSupporterInvites } from '../db';
@@ -53,7 +52,8 @@ export const createJoinGame =
 			const server = await getJoinServer(request, version, findServer);
 			const { ponyId: characterId, url } = request;
 
-			if (parse(url).host !== parse(host).host && !debug && !local)
+			const parsed = typeof url === 'string' && URL.parse(url);
+			if (!debug && !local && (!parsed || parsed.host !== new URL(host).host))
 				throw new UserError('Invalid data', { message: 'Invalid host', desc: url });
 
 			if (server.state.settings.blockJoining)

@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { AccountData, OAuthProvider } from '../../../common/interfaces';
 import { signUpProviders, signInProviders, passwordAuth } from '../../../client/data';
 import { getProviderIcon } from '../sign-in-box/sign-in-box';
@@ -9,6 +9,8 @@ import { SettingsService } from '../../services/settingsService';
 import { REQUEST_DATE_OF_BIRTH } from '../../../client/constants';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'menu-bar',
 	templateUrl: 'menu-bar.pug',
 	styleUrls: ['menu-bar.scss'],

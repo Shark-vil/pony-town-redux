@@ -1,9 +1,11 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { times, formatISODate, parseISODate, createValidBirthDate } from '../../../common/utils';
 import { MONTH_NAMES_EN } from '../../../client/constants';
 import { getLocale } from '../../../client/clientUtils';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'date-picker',
 	templateUrl: 'date-picker.pug',
 })

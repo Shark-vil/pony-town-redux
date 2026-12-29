@@ -1,10 +1,12 @@
-import { Component, ViewChild, TemplateRef, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, TemplateRef, OnInit, OnDestroy } from '@angular/core';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { telegramLink } from '../../../client/data';
 import { faTelegram } from '../../../client/icons';
 import { TelegramPony } from '../telegram-pony/telegram-pony';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'telegram-button',
 	templateUrl: 'telegram-button.pug',
 	styleUrls: ['telegram-button.scss'],

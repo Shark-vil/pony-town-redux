@@ -3,9 +3,9 @@ const { createRequire, isBuiltin } = require('node:module');
 const ts = require('typescript');
 
 const configPath = "resolve(__dirname, '../../..', process.env.PONY_DEV_CONFIG || 'config.json')";
-const portable = new Set(['base64-js', 'core-js', 'lodash', 'moment', 'rollbar', 'rxjs', 'timsort', 'tslib']);
+const portable = new Set(['base64-js', 'lodash', 'moment', 'rollbar', 'rxjs', 'timsort', 'tslib']);
 const browser = new Set([
-	'@angular', '@fortawesome', 'ag-psd', 'canvas-toBlob', 'file-saver', 'focus-visible', 'howler', 'ngx-bootstrap',
+	'@angular', '@fortawesome', 'ag-psd', 'file-saver', 'focus-visible', 'howler', 'ngx-bootstrap',
 	'transliteration', 'ua-parser-js', 'webgl-debug', 'zone.js',
 ]);
 
@@ -78,6 +78,8 @@ function checkGlobal(node, checker, name) {
 	const declarations = symbol?.declarations;
 	// A local augmentation does not make a platform type portable. Standard ES globals can be augmented too.
 	if (!declarations || declarations.some(d => /\/lib\.es\d/.test(d.getSourceFile().fileName))) return;
+	// Node 24 also declares browser APIs such as localStorage. Use the DOM declaration in browser code.
+	if (owner(name) === 'browser' && declarations.some(d => d.getSourceFile().fileName.endsWith('/lib.dom.d.ts'))) return;
 	for (const d of declarations) {
 		if (ts.isMethodSignature(d) || ts.isPropertySignature(d)) continue;
 		const file = d.getSourceFile().fileName;
@@ -103,7 +105,7 @@ function dependencies(file, name, resolve, checker) {
 			spec = node.arguments[0];
 			if (!spec || !ts.isStringLiteralLike(spec)) {
 				// The private server config is a JSON file selected at startup.
-				if (name === 'server/config.ts' && spec?.getText(file).replace(/^path_1\./, '') === configPath) return;
+				if (name === 'server/config.ts' && spec?.getText(file).replace(/^\(0, path_1\.resolve\)/, 'resolve') === configPath) return;
 				throw new Error(name + ': cannot verify ' + node.getText(file));
 			}
 		}

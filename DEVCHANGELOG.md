@@ -5,6 +5,25 @@
 ### Build, hosting and release
 
 - Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
+- Updated Gulp, Browserslist data, core-js, Express within the 4.x line and Passport. Preserved binary assets through the Gulp upgrade and verified local password sessions across the Passport upgrade.
+- Moved the HTTP server to Express 5 and its built-in body parsers. Updated cookie and session handling and replaced express-brute while preserving progressive request delays.
+- Moved to Mongoose 9, MongoDB driver 7 and connect-mongo 6. Updated the manager and CLI, retained existing session and map formats, and fixed sign-out across devices, account dates and restoring ignores and hides after a split.
+- Replaced request and request-promise with Node HTTP fetch for internal calls. Added deadlines and blocked redirects. Moved Patreon sign-in to OAuth 2 with the v2 identity endpoint, session state and verified email matching.
+- Moved all three browser applications to Angular 22, TypeScript 6 and webpack 5. Updated Pug, RxJS, ngx-bootstrap and Font Awesome, unified development and production template compilation and restricted development assets to the configured origin. Fixed cross-port hot updates and stale character search results after admin deletion.
+- Moved global and component styles to Sass 2, Bootstrap 5 and one PostCSS pipeline. Updated utility classes and controls, kept the existing grid breakpoints and fixed tooltip contrast on dark backgrounds.
+- Moved the service worker to Workbox 7 with a local runtime. Kept admin, tools and server routes outside navigation fallback, enabled range requests for cached music and updated the mobile web app metadata.
+- Updated Mocha, Chai and Sinon. Isolated test reruns in fresh processes and replaced the ES5 coverage build with c8 reports mapped to TypeScript.
+- Enabled strict dependency resolution and removed unused runtime and build packages. Updated shared and server libraries, WebSockets, browser detection and error reporting. Preserved text and binary frame handling and corrected the one-year HSTS duration.
+- Updated Google, Facebook, GitHub, VK, Discord and Twitter sign-in. Added X OAuth 2.0 with PKCE and retained existing provider IDs. Bound account linking to one browser session and provider and set secure session cookies on HTTPS.
+- Updated sprite extraction, image optimization, asset revisioning and command line parsing. Replaced shell interpolation in the FFmpeg task. The development manager waits for matching build identifiers and webpack reloads the page after Gulp finishes all four stylesheets.
+- Replaced TSLint with ESLint for TypeScript. Updated dependencies for Mocha, coverage and service worker builds and kept development-only lint packages out of the Docker image.
+- Ask for desktop notification permission only when an administrator enables the Events bell. Show the active state only while permission is granted.
+- Fixed a WebKit startup failure in the sprite shader when entering the game.
+- Fixed the first daily log write on Windows when starting without a logs directory.
+- Fixed the delayed disconnect from an earlier Play session clearing a new minimap and kicking the player back to the home page.
+- Fixed chat initialization in development and sized the message lines and tab captions from the available chat width. Removed repeated measurements when the chat is hidden.
+- Fixed a premature account list request when opening the admin page before its socket connected.
+- Corrected the admin character removal and ignore controls, the character limit warning and the tag preview in Tools.
 - Added Docker Compose with external runtime configuration and persistent MongoDB data. Added Windows and Linux test-server managers with development watchers, Docker or local MongoDB, and live console output.
 - Build and smoke-test the server image for GitHub Container Registry. The master release workflow uses the package version for the release, tag, image and source ZIP. About and the server use the same package version.
 - Updated generated asset and service-worker versions for local game loading. Grouped player and developer release notes under About and kept developer notes behind the server role check.

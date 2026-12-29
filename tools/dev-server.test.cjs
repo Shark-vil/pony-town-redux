@@ -17,7 +17,7 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 	const command = async (...args) => (await exec(process.execPath, [script, ...args], { env, timeout: 10000 })).stdout;
 
 	try {
-		for (const dir of ['tools', 'docker', 'node_modules/mongoose']) {
+		for (const dir of ['tools', 'docker', 'node_modules/mongodb']) {
 			await fs.mkdir(path.join(root, dir), { recursive: true });
 		}
 		await fs.copyFile(path.join(__dirname, 'dev-server.cjs'), script);
@@ -25,11 +25,12 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify({
 			host: 'http://localhost:8092/', port: 8092, db: 'mongodb://localhost/test',
 		}));
-		await fs.writeFile(path.join(root, 'node_modules/mongoose/index.js'), `
-			exports.mongo = { MongoClient: { async connect(uri) {
+		await fs.writeFile(path.join(root, 'node_modules/mongodb/index.js'), `
+			exports.MongoClient = { async connect(uri, options) {
+				if (JSON.stringify(options) !== '{"serverSelectionTimeoutMS":5000}') throw new Error('Unexpected options');
 				if (uri !== 'mongodb://localhost/test') throw new Error('Unexpected URI');
 				return { db: () => ({ command: async () => {} }), close: async () => {} };
-			} } };
+			} };
 		`);
 		for (const file of [
 			'src/scripts/server/server.js', 'build/sw.min.js', 'assets/images/pony.png',

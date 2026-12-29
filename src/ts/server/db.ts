@@ -1,9 +1,8 @@
-import { model, Schema, Types, Document, Query } from 'mongoose';
+import { model, Schema, Types, Document, QueryFilter, UpdateQuery } from 'mongoose';
 import {
 	TimestampsBase, EventBase, CharacterBase, AccountBase, AuthBase, OriginBase, OriginInfoBase, CharacterState,
 	SupporterInviteBase, MergeHideData
 } from '../common/adminInterfaces';
-import { logger } from './consoleLogger';
 import { isAdmin } from '../common/accountUtils';
 import { FriendData } from '../common/interfaces';
 import { replaceEmojis } from '../common/emoji';
@@ -12,7 +11,8 @@ import { filterName } from '../common/swears';
 
 //set('debug', true); // debug mongoose
 
-export interface Doc extends Document {
+export interface Doc extends Document<Types.ObjectId> {
+	id: string;
 	updatedAt: Date;
 }
 
@@ -54,7 +54,8 @@ export interface IAccount extends AccountBase<Types.ObjectId>, Doc {
 	characters?: ICharacter[];
 }
 
-export interface ISession extends Doc {
+export interface ISession {
+	_id: string;
 	session: string;
 }
 
@@ -232,14 +233,14 @@ export const Origin = model<IOrigin>('Origin', originSchema);
 export const Session = model<ISession>('session', sessionSchema);
 export const Character = model<ICharacter>('Character', characterSchema);
 
-accountSchema.post('remove', function (doc: Document) {
-	Promise.all([
-		Character.deleteMany({ account: doc._id }).exec(),
-		Event.deleteMany({ account: doc._id }).exec(),
-		Auth.deleteMany({ account: doc._id }).exec(),
-		FriendRequest.deleteMany({ $or: [{ target: doc._id }, { source: doc._id }] }).exec(),
-		HideRequest.deleteMany({ $or: [{ target: doc._id }, { source: doc._id }] }).exec(),
-	]).catch(logger.error);
+accountSchema.post('deleteOne', { document: true, query: false }, async function () {
+	await Promise.all([
+		Character.deleteMany({ account: this._id }).exec(),
+		Event.deleteMany({ account: this._id }).exec(),
+		Auth.deleteMany({ account: this._id }).exec(),
+		FriendRequest.deleteMany({ $or: [{ target: this._id }, { source: this._id }] }).exec(),
+		HideRequest.deleteMany({ $or: [{ target: this._id }, { source: this._id }] }).exec(),
+	]);
 });
 
 export const Account = model<IAccount>('Account', accountSchema);
@@ -251,46 +252,8 @@ export const HideRequest = model<IHideRequest>('HideRequest', hideRequestSchema)
 
 export type ID = Types.ObjectId | string;
 
-export interface MongoQueryExpr<T> {
-	$exists?: boolean;
-	$ne?: T;
-	$in?: T | T[];
-	$gt?: T;
-	$lt?: T;
-	$not?: MongoQueryExpr<T>;
-	$size?: number;
-	$regex?: RegExp;
-}
-
-export interface MongoUpdateExprField<T> {
-	$inc?: any;
-	$dec?: any;
-	$pull?: any;
-	$push?: any;
-	$unset?: {
-		[P in keyof T]?: any;
-	};
-}
-
-export interface MongoUpdateExpr<T> extends MongoUpdateExprField<T> {
-	$addToSet?: any;
-}
-
-export type MongoQuery<T> = {
-	[P in keyof T]?: T[P] | MongoQueryExpr<T[P]>;
-};
-
-export type MongoUpdate<T> = {
-	[P in keyof T]?: T[P] | MongoUpdateExprField<T[P]>;
-} & MongoUpdateExpr<T>;
-
-export function iterate<T>(query: Query<T>, onData: (doc: T) => void) {
-	return new Promise<void>(resolve => {
-		query.cursor()
-			.on('data', onData)
-			.on('end', resolve);
-	});
-}
+export type MongoQuery<T> = QueryFilter<T>;
+export type MongoUpdate<T> = UpdateQuery<T>;
 
 function throwOnEmpty<T>(message: string): (item: T | undefined) => T {
 	return item => {
@@ -351,14 +314,15 @@ export function findLatestCharacters(account: ID, count: number): Promise<IChara
 }
 
 export function removeCharacter(id: ID, account: ID): Promise<ICharacter | undefined> {
-	return Character.findOneAndRemove({ _id: id, account }).exec().then(nullToUndefined);
+	return Character.findOneAndDelete({ _id: id, account }).exec().then(nullToUndefined);
 }
 
-export const updateCharacterState: UpdateCharacterState = (characterId, serverName, state) =>
-	Character.updateOne({ _id: characterId }, { [`state.${serverName}`]: state }).exec().then(nullToUndefined);
+export const updateCharacterState: UpdateCharacterState = async (characterId, serverName, state) => {
+	await Character.updateOne({ _id: characterId }, { [`state.${serverName}`]: state }).exec();
+};
 
 export const queryCharacter: QueryCharacter = (query, fields) =>
-	Character.findOne(query, fields).exec() as any;
+	Character.findOne(query, fields).exec().then(nullToUndefined);
 
 // auths
 
@@ -378,7 +342,7 @@ export const findAuth: FindAuth = (auth, account, fields) =>
 	Auth.findOne({ _id: auth, account }, fields).exec().then(nullToUndefined);
 
 export const findAllAuths: FindAuths = (account, fields) =>
-	Auth.find({ account, fields }).exec();
+	Auth.find({ account }, fields).exec();
 
 export const findAllVisibleAuths: FindAuths = (account, fields) =>
 	Auth.find({ account, disabled: { $ne: true }, banned: { $ne: true } }, fields).lean().exec();
@@ -389,8 +353,9 @@ export const countAllVisibleAuths: CountAuths = (account) =>
 export const queryAuths: QueryAuths = (query, fields) =>
 	Auth.find(query, fields).lean().exec();
 
-export const updateAuth: UpdateAuth = (id, update) =>
-	Auth.updateOne({ _id: id }, update).exec();
+export const updateAuth: UpdateAuth = async (id, update) => {
+	await Auth.updateOne({ _id: id }, update).exec();
+};
 
 // accounts
 
@@ -405,7 +370,7 @@ export const findAccount = (account: ID, projection?: string): Promise<IAccount 
 
 export function checkIfAdmin(account: ID): Promise<boolean> {
 	return Account.findOne({ _id: account }, 'roles').lean().exec()
-		.then(a => a && isAdmin(a));
+		.then(a => !!a && isAdmin(a));
 }
 
 export function findAccountSafe(account: ID, projection?: string): Promise<IAccount> {
@@ -413,11 +378,13 @@ export function findAccountSafe(account: ID, projection?: string): Promise<IAcco
 		.then(checkAccountExists);
 }
 
-export const updateAccount: UpdateAccount = (accountId, update) =>
-	Account.updateOne({ _id: accountId }, update).exec();
+export const updateAccount: UpdateAccount = async (accountId, update) => {
+	await Account.updateOne({ _id: accountId }, update).exec();
+};
 
-export const updateAccounts: UpdateAccounts = (query, update) =>
-	Account.updateMany(query, update).exec();
+export const updateAccounts: UpdateAccounts = async (query, update) => {
+	await Account.updateMany(query, update).exec();
+};
 
 export const queryAccounts: QueryAccounts = (query, fields) =>
 	Account.find(query, fields).lean().exec();
@@ -455,7 +422,7 @@ export async function findFriends(accountId: ID, withCharacters: boolean): Promi
 	let characters: ICharacter[] = [];
 
 	if (withCharacters) {
-		const characterIds = accounts.map(a => a.lastCharacter).filter(id => id);
+		const characterIds = accounts.map(a => a.lastCharacter).filter(id => id !== undefined);
 		characters = await Character.find({ _id: { $in: characterIds } }, '_id name info').lean().exec();
 	}
 

@@ -2,6 +2,9 @@
 !.npmrc
 !package*.json
 !tools/patch-ag-sockets.cjs
+!tools/angular-resource.cjs
+!tools/styles.cjs
+!tools/build-assets.cjs
 !config-template.json
 !LICENSE_*.txt
 !CHANGELOG.md

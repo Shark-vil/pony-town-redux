@@ -1,14 +1,15 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { BsModalRef } from 'ngx-bootstrap/modal';
-import { faTimes, faPlay } from '../../../client/icons';
+import { faPlay } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'game-character-modal',
 	templateUrl: 'game-character.pug',
 	styleUrls: ['game-character.scss'],
 })
 export class GameCharacterModal {
-	readonly closeIcon = faTimes;
 	readonly playIcon = faPlay;
 
 	@Input() modalRef?: BsModalRef;

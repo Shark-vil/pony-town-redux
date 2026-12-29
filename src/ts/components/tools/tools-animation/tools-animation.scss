@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/variables';
+@use 'partials/variables' as *;
 
 $frame-size: 79px;
 
@@ -32,7 +32,7 @@ td, th {
 .table-frames-header {
 	width: auto;
 	margin: 0;
-	color: $text-muted;
+	--bs-table-color: #{$text-muted};
 
 	td, th {
 		text-align: right;
@@ -82,7 +82,7 @@ character-preview {
 	max-width: none;
 	margin: 0;
 	border: none;
-	color: $inverse-color;
+	--bs-table-color: #{$inverse-color};
 
 	td, th {
 		width: $frame-size;

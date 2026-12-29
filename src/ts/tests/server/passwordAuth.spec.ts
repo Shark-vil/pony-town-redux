@@ -35,7 +35,7 @@ describe('password authentication', () => {
 
 	it('retries a concurrent first registration without granting a second owner', async () => {
 		const init = stub(Account, 'init').resolves();
-		const exists = stub(Account, 'exists').resolves(false);
+		const exists = stub(Account, 'exists').resolves(null);
 		const local = stub(settings, 'localHost').value(true);
 		const original = settings.config.firstAccountOwner;
 		settings.config.firstAccountOwner = true;

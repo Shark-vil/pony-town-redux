@@ -1,8 +1,10 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { Point } from '../../../../common/interfaces';
 import { faChevronRight, faChevronLeft, faChevronDown, faChevronUp } from '../../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-offset',
 	templateUrl: 'tools-offset.pug',
 	styleUrls: ['tools-offset.scss'],

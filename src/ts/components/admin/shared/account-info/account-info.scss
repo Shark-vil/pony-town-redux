@@ -1,4 +1,4 @@
-@import 'partials/variables';
+@use 'partials/variables' as *;
 
 .account-info {
 	display: flex;
@@ -49,10 +49,10 @@
 }
 
 .badge-duplicates {
-	@include badge-variant(#bf6060);
+	background-color: #bf6060;
 
 	&.none {
-		@include badge-variant(#63a367);
+		background-color: #63a367;
 	}
 }
 

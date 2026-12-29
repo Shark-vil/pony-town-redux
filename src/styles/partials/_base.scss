@@ -1,4 +1,8 @@
-@import "./variables";
+@use 'variables' as *;
+
+:root {
+	--grass-color: #{$grass-color};
+}
 
 html, body {
 	margin: 0;

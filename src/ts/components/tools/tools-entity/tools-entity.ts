@@ -1,4 +1,4 @@
-import { Component, OnInit, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { findLastIndex, compact } from 'lodash';
 import { removeItem, containsPoint, cloneDeep, att } from '../../../common/utils';
 import { isKeyEventInvalid } from '../../../client/input/keyboard';
@@ -85,6 +85,8 @@ interface EntityData {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-entity',
 	templateUrl: 'tools-entity.pug',
 })

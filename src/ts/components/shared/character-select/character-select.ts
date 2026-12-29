@@ -1,6 +1,7 @@
-import { Component, Input, EventEmitter, Output, ViewChild, ElementRef, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, EventEmitter, Output, ViewChild, ElementRef, TemplateRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
+import { createDefaultPony } from '../../../common/ponyInfo';
 import { PonyObject } from '../../../common/interfaces';
 import { PLAYER_NAME_MAX_LENGTH } from '../../../common/constants';
 import { VERSION_ERROR } from '../../../common/errors';
@@ -16,6 +17,8 @@ import { toPalette } from '../../../client/ponyPalette';
 import { sample } from 'lodash';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'character-select',
 	templateUrl: 'character-select.pug',
 	styleUrls: ['character-select.scss'],
@@ -42,6 +45,7 @@ export class CharacterSelect {
 	@Input() emojiButton = true;
 	readonly emotes = emojis;
 	readonly toPalette = toPalette;
+	readonly createDefaultPony = createDefaultPony;
 	emojiBoxState = 'none';
 	btnEmoji = emojis[0].names[0];
 	removing = false;
@@ -62,7 +66,7 @@ export class CharacterSelect {
 		return this.model.pony;
 	}
 	get canNew() {
-		return !this.joining && this.model.account && this.model.account.characterCount < this.model.characterLimit;
+		return !this.joining && !!this.model.account && this.model.account.characterCount < this.model.characterLimit;
 	}
 	get canEdit() {
 		return !this.joining;

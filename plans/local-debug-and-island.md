@@ -59,7 +59,7 @@ Changing modes clears the previous position. Visiting the house after restoratio
 ## D04 Verification and handoff
 
 - Cover owner, ordinary player, owner in Player mode, revoked owner and disabled local tools. Check entry and denial through the panel, console, chat commands and server actions. Test invalid coordinates, repeated clicks, simultaneous transfers, fresh and existing islands, party changes, reconnect and stale console handles.
-- Run the focused specs, `node node_modules/typescript/bin/tsc --noEmit`, `npm test` and the affected build. Compare failures against the fresh baseline. Rebuild only the local service when needed. Use Browser MCP to compare both modes with a separate ordinary test client. Verify UI and actual server effects, including what another client sees.
+- Run the focused specs, `npm run ts -- --noEmit`, `npm test` and the affected build. Compare failures against the fresh baseline. Rebuild only the local service when needed. Use Browser MCP to compare both modes with a separate ordinary test client. Verify UI and actual server effects, including what another client sees.
 - Link an English operator and automation guide from the [README](../README.md). Cover activation, role grant and rollback with placeholders, UI navigation, every console call, return values, errors, recovery and limits of Player mode. Test the published examples from a clean page load.
 - **Gate before A10** — Demonstrate a repeatable round trip from main spawn to island to house and back, switch modes without changing accounts, verify denial and restoration, and record evidence and outstanding risks. Resolve blockers before the live island audit.
 

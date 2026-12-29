@@ -1,0 +1,310 @@
+{
+  "src/ts/client/buttonActions.ts": {
+    "@stylistic/indent": {
+      "count": 21
+    }
+  },
+  "src/ts/client/commandSuggestions.ts": {
+    "@stylistic/brace-style": {
+      "count": 1
+    }
+  },
+  "src/ts/client/entityViews.ts": {
+    "@stylistic/indent": {
+      "count": 9
+    }
+  },
+  "src/ts/client/game.ts": {
+    "@stylistic/brace-style": {
+      "count": 3
+    },
+    "@stylistic/indent": {
+      "count": 2
+    },
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/client/handlers.ts": {
+    "@stylistic/brace-style": {
+      "count": 2
+    },
+    "@stylistic/indent": {
+      "count": 3
+    }
+  },
+  "src/ts/client/input/gamepad.ts": {
+    "@stylistic/semi": {
+      "count": 2
+    }
+  },
+  "src/ts/client/input/keyboard.ts": {
+    "@stylistic/semi": {
+      "count": 3
+    }
+  },
+  "src/ts/client/input/mouse.ts": {
+    "@stylistic/semi": {
+      "count": 7
+    }
+  },
+  "src/ts/client/input/touch.ts": {
+    "@stylistic/semi": {
+      "count": 4
+    }
+  },
+  "src/ts/client/lighting.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    },
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/client/pony.ts": {
+    "@stylistic/indent": {
+      "count": 3
+    }
+  },
+  "src/ts/common/colliders.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 8
+    }
+  },
+  "src/ts/common/ponyInfo.ts": {
+    "@stylistic/indent": {
+      "count": 6
+    }
+  },
+  "src/ts/common/region.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/common/terrain.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/common/text.ts": {
+    "@stylistic/indent": {
+      "count": 3
+    }
+  },
+  "src/ts/components/admin/admin-account-details/admin-account-details.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/admin/admin-reports/admin-reports-perf/admin-reports-perf.ts": {
+    "@stylistic/brace-style": {
+      "count": 1
+    }
+  },
+  "src/ts/components/app/app.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/app/character/character.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/components/services/adminModel.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/services/audio.ts": {
+    "@stylistic/indent": {
+      "count": 3
+    }
+  },
+  "src/ts/components/shared/action-bar/action-bar.ts": {
+    "@stylistic/brace-style": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/build-box/build-box.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/character-preview/character-preview.ts": {
+    "@stylistic/indent": {
+      "count": 17
+    },
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/character-select/character-select.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/chat-box/chat-box.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/chat-log/chat-log.ts": {
+    "@stylistic/semi": {
+      "count": 5
+    }
+  },
+  "src/ts/components/shared/directives/agDrag.ts": {
+    "@stylistic/indent": {
+      "count": 3
+    }
+  },
+  "src/ts/components/shared/directives/dropdown.ts": {
+    "@stylistic/semi": {
+      "count": 2
+    }
+  },
+  "src/ts/components/shared/directives/focusTrap.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/settings-modal/settings-modal.ts": {
+    "@stylistic/brace-style": {
+      "count": 5
+    }
+  },
+  "src/ts/components/shared/virtual-list/virtual-list.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/components/shared/visit-pt-pony/visit-pt-pony.ts": {
+    "@stylistic/brace-style": {
+      "count": 2
+    }
+  },
+  "src/ts/components/tools/shared/tools-frame/tools-frame.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/components/tools/tools-collisions/tools-collisions.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 3
+    }
+  },
+  "src/ts/components/tools/tools-map/tools-map.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 2
+    }
+  },
+  "src/ts/components/tools/tools-regions/tools-regions.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/graphics/contextSpriteBatch.ts": {
+    "@stylistic/type-annotation-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/graphics/webgl/frameBuffer.ts": {
+    "@stylistic/brace-style": {
+      "count": 1
+    }
+  },
+  "src/ts/graphics/webgl/texture2d.ts": {
+    "@stylistic/brace-style": {
+      "count": 3
+    }
+  },
+  "src/ts/server/api/admin.ts": {
+    "@stylistic/indent": {
+      "count": 7
+    }
+  },
+  "src/ts/server/commands.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    },
+    "@stylistic/indent": {
+      "count": 190
+    }
+  },
+  "src/ts/server/config.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  },
+  "src/ts/server/controllerUtils.ts": {
+    "@stylistic/indent": {
+      "count": 15
+    }
+  },
+  "src/ts/server/controllers/collectableController.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/server/controllers/plantController.ts": {
+    "@stylistic/semi": {
+      "count": 1
+    }
+  },
+  "src/ts/server/playerUtils.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 2
+    }
+  },
+  "src/ts/server/serverMap.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 3
+    }
+  },
+  "src/ts/server/stats.ts": {
+    "@stylistic/semi": {
+      "count": 5
+    }
+  },
+  "src/ts/server/world.ts": {
+    "@stylistic/indent": {
+      "count": 6
+    }
+  },
+  "src/ts/tests/common/compressPony.spec.ts": {
+    "@stylistic/indent": {
+      "count": 190
+    }
+  },
+  "src/ts/tests/common/encoders/updateEncoder.spec.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  },
+  "src/ts/tests/graphics/spriteSheetUtils.spec.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  },
+  "src/ts/tests/server/cmUtils.spec.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/tests/server/mapUtils.spec.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 1
+    }
+  },
+  "src/ts/tools/canvas-utils.ts": {
+    "@stylistic/comma-spacing": {
+      "count": 3
+    }
+  },
+  "src/ts/tools/name-tester.ts": {
+    "@stylistic/indent": {
+      "count": 1
+    }
+  }
+}

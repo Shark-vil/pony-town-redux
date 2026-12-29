@@ -1,28 +1,27 @@
 {
-	"extends": "./tsconfig.json",
-	"compilerOptions": {
-		"target": "es5",
-		"module": "es2015",
-		"baseUrl": ".",
-		"preserveConstEnums": false,
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [
+      "google.analytics"
+    ],
+    "emitDecoratorMetadata": false,
     "paths": {
-			"lodash": ["src/ts/lodash.ts"]
+      "lodash": [
+        "./src/ts/lodash.ts"
+      ]
     }
-	},
-	"include": ["src/ts/bootstrap*.ts", "src/typings/**/*.d.ts"],
-	"exclude": [
-		"build",
-		"tools",
-		"src/scripts",
-		"src/ts/server",
-		"src/ts/tests",
-		"src/ts/tools",
-		"src/ts/experiments",
-		"node_modules"
-	],
-	"angularCompilerOptions": {
-		"genDir": "src/ts",
-		"skipMetadataEmit": true,
-		"preserveWhitespaces": true
-	}
+  },
+  "include": [
+    "src/typings/**/*.d.ts"
+  ],
+  "angularCompilerOptions": {
+    "preserveWhitespaces": true
+  },
+  "files": [
+    "src/ts/bootstrap.ts",
+    "src/ts/bootstrap-admin.ts",
+    "src/ts/bootstrap-tools.ts"
+  ]
 }

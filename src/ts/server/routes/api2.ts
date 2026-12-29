@@ -63,7 +63,7 @@ export default function (settings: Settings, live: ServerLiveSettings, statsTrac
 	const checkVersion: RequestHandler = (req, res, next) => req.get('api-version') === undefined ? next() : hash(req, res, next);
 
 	app.get('/game/status', offline(settings), checkVersion, (req, res) => {
-		const status = getGameStatus(servers, live, req.query.short === 'true', req.query.d | 0);
+		const status = getGameStatus(servers, live, req.query.short === 'true', Number(req.query.d) | 0);
 		res.json(status);
 		statsTracker.logRequest(req, status);
 	});

@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { saveCanvas, disableImageSmoothing, createCanvas } from '../../../client/canvasUtils';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
@@ -31,6 +31,8 @@ import { getFloorColor } from '../../../common/buildMaterials';
 import { colorToCSS } from '../../../common/color';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-map',
 	templateUrl: 'tools-map.pug',
 })

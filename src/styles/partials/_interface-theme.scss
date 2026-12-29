@@ -1,5 +1,8 @@
+@use 'variables' as *;
+
 @mixin light-interface {
 	color-scheme: light;
+	--bs-btn-close-filter: none;
 	--ui-background: #f2f0ed;
 	--ui-surface: #fff;
 	--ui-field: #fcfcfc;
@@ -20,6 +23,7 @@
 
 :root {
 	color-scheme: dark;
+	--bs-btn-close-filter: invert(1);
 	--ui-background: #{$body-bg};
 	--ui-surface: #{$dark-bg};
 	--ui-field: #1b1b1b;
@@ -100,17 +104,13 @@ hr, .dropdown-divider { border-color: var(--ui-divider); }
 	border-color: var(--ui-divider);
 }
 
-@each $side in top, right, bottom, left {
-	.bs-popover-#{$side}, .bs-popover-auto[x-placement^='#{$side}'] {
-		> .arrow::before { border-#{$side}-color: var(--ui-divider); }
-		> .arrow::after { border-#{$side}-color: var(--ui-surface); }
-	}
+.popover {
+	--bs-popover-bg: var(--ui-surface);
+	--bs-popover-border-color: var(--ui-divider);
+	--bs-popover-header-bg: var(--ui-hover);
 }
 
-.bs-popover-bottom .popover-header::before, .bs-popover-auto[x-placement^='bottom'] .popover-header::before { border-bottom-color: var(--ui-hover); }
-
 .modal-header, .modal-footer { border-color: var(--ui-divider); }
-.modal-header .close, .modal-header .close:hover { color: var(--ui-text); opacity: 1; text-shadow: none; }
 .dropdown-header { color: var(--ui-muted); }
 .dropdown-item {
 	color: var(--ui-text);
@@ -125,21 +125,21 @@ hr, .dropdown-divider { border-color: var(--ui-divider); }
 	&.disabled::before, &:disabled::before { background: transparent; }
 }
 
-.form-control, .custom-select {
+.form-control, .form-select {
 	&, &:focus { background-color: var(--ui-field); color: var(--ui-text); border-color: var(--ui-border); }
 	&:focus { border-color: var(--ui-focus); }
 	&:disabled, &[readonly] { background-color: var(--ui-control); color: var(--ui-muted); }
 	&::placeholder { color: var(--ui-muted); opacity: 1; }
 }
 
-.input-group-text, .custom-control-label::before {
+.input-group-text, .form-check-input:not(:checked) {
 	color: var(--ui-text);
 	background-color: var(--ui-control);
 	border-color: var(--ui-border);
 }
 
-.custom-control-input:disabled ~ .custom-control-label { color: var(--ui-muted); }
-.custom-control-input:disabled ~ .custom-control-label::before { background-color: var(--ui-surface); }
+.form-check-input:disabled ~ .form-check-label { color: var(--ui-muted); }
+.form-check-input:focus { border-color: var(--ui-focus); }
 
 .btn.btn-default, .btn.btn-outline-secondary {
 	color: var(--ui-text);

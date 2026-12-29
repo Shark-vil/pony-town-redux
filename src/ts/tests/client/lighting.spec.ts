@@ -15,6 +15,7 @@ import { DAY_LENGTH, HOUR_LENGTH } from '../../common/timeUtils';
 import { entity } from '../mocks';
 import { PONY_TYPE } from '../../common/constants';
 import { PaletteSpriteBatch } from '../../graphics/paletteSpriteBatch';
+import { spriteShader } from '../../generated/shaders';
 import { crystalHeld, crystalLantern, gardenLanternPost, jackoLanternOn, lanternOn, lanternOnWall, window1, woodenWalls } from '../../common/entities';
 import { createPony, drawPonyEntityLight, updatePonyHold } from '../../client/pony';
 import { mockPaletteManager } from '../../graphics/paletteManager';
@@ -75,6 +76,14 @@ describe('carried lights', () => {
 		updatePonyHold(pony, game);
 		expect(pony.lightBounds).equal(original);
 		expect(game.map.entitiesLight).empty;
+	});
+});
+
+describe('sprite shader', () => {
+	it('only declares uniforms used by both the plain and tinted passes', () => {
+		// WebKit can list a color-only uniform with no location in the plain pass.
+		const uniforms = Array.from(spriteShader.matchAll(/\buniform\s+\w+\s+(\w+)/g), match => match[1]);
+		expect(uniforms).to.have.members(['transform', 'textureSize', 'sampler1']);
 	});
 });
 

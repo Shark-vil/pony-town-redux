@@ -85,10 +85,10 @@ async function configureDatabase(mode) {
 		throw new Error('Local mode needs a host-accessible MongoDB URI. Set db in config.json or use --db=docker.');
 	}
 
-	const { MongoClient } = require('mongoose').mongo;
+	const { MongoClient } = require('mongodb');
 	try {
 		const client = await MongoClient.connect(process.env.PONY_DEV_DB || config.db, {
-			useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 5000,
+			serverSelectionTimeoutMS: 5000,
 		});
 		try {
 			await client.db().command({ ping: 1 });
@@ -215,9 +215,8 @@ async function launch(mode, sprites, tests, dev) {
 			await Promise.race([
 				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
 					'--outDir', 'src/scripts', '--watch']),
-				run(process.execPath, ['node_modules/webpack-dev-server/bin/webpack-dev-server.js', '--config',
-					'webpack.dev.js', '--host', '127.0.0.1', '--port', '8091', '--debug', '--local']),
-				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--port', String(config.port),
+				run(process.execPath, ['node_modules/webpack/bin/webpack.js', 'serve', '--config', 'webpack.dev.js']),
+				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--wait-for-compile', '--port', String(config.port),
 					...(sprites ? ['--sprites', '--fast'] : []), ...(tests ? ['--tests'] : [])]),
 			]);
 			throw new Error('A development watcher stopped.');

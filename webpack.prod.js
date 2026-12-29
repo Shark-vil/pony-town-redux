@@ -1,10 +1,7 @@
 const path = require('path');
 const webpack = require('webpack');
-const merge = require('webpack-merge');
 const TerserPlugin = require('terser-webpack-plugin');
-const WrapperPlugin = require('wrapper-webpack-plugin');
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
-const { AngularCompilerPlugin } = require('@ngtools/webpack');
 const common = require('./webpack.common.js');
 const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 
@@ -22,75 +19,41 @@ const analytics = config.analytics ? `
 	window.stopAnalytics = function() { window['ga-disable-${config.analytics.trackingID}'] = true; };
 ` : ``;
 
-const compilerOptions = require('./tsconfig-aot.json').compilerOptions;
-const compilerOptionsES = require('./tsconfig-aot-es.json').compilerOptions;
+const entries = ['app', 'admin', 'tools'];
 
-const scripts = [
-	['bootstrap', 'app/app.module#AppModule', 'assets', compilerOptions, 'tsconfig-aot.json', 5, false],
-	// ['bootstrap-es', 'app/app.module#AppModule', 'assets', compilerOptionsES, 'tsconfig-aot-es.json', 7, false],
-	['bootstrap-admin', 'admin/admin.module#AdminAppModule', 'assets-admin', compilerOptions, 'tsconfig-aot.json', 5, true],
-	['bootstrap-tools', 'tools/tools.module#ToolsAppModule', 'assets', compilerOptions, 'tsconfig-aot.json', 5, true],
-];
-
-function getScripts(args) {
-	const { analyze, main, admin } = args;
-
-	if (analyze || main) {
-		return [scripts[0]];
-	} else if (admin) {
-		return [scripts[2]];
-	} else {
-		return scripts;
-	}
-}
-
-module.exports = (args = {}) =>
-	getScripts(args)
-		.map(([script, entry, outDir, compilerOptions, tsConfigPath, ecma, TOOLS]) => merge(common, {
+module.exports = (args = {}) => {
+	const scripts = args.main || args.analyze ? [entries[0]] : args.admin ? [entries[1]] : entries;
+	const builds = scripts.map(role => {
+		const script = role === 'app' ? 'bootstrap' : 'bootstrap-' + role;
+		const flags = { TOOLS: role !== 'app', BETA: !!args.beta, TIMING: !!args.timing };
+		const base = common(false, flags, 'tsconfig-aot-' + role + '.json');
+		const assets = role === 'admin' ? 'assets-admin' : 'assets';
+		return {
+			...base,
+			name: script,
 			mode: 'production',
-			performance: {
-				maxEntrypointSize: 10000000,
-				maxAssetSize: 10000000,
+			performance: { maxEntrypointSize: 10000000, maxAssetSize: 10000000 },
+			entry: { [script]: './ts/' + script },
+			output: {
+				filename: '[name]-[contenthash:10].js',
+				path: path.resolve(__dirname, 'build', assets, 'scripts'),
+				publicPath: '/' + assets + '/scripts/',
 			},
-			entry: {
-				[script]: `./ts/${script}`,
-			},
-			output: Object.assign({}, common.output, {
-				filename: '[name]-[chunkhash:10].js',
-				path: path.resolve(__dirname, 'build', outDir, 'scripts'),
-			}),
 			devtool: script === 'bootstrap' ? 'source-map' : false,
-			node: { Buffer: false },
-			module: {
-				rules: [
-					{
-						test: /(?:\.ngfactory\.js|\.ngstyle\.js|\.ts)$/,
-						use: [
-							{ loader: '@ngtools/webpack', options: { sourcemap: true, compilerOptions } },
-						],
-					},
-				],
-			},
 			optimization: {
-				minimizer: [
-					new TerserPlugin({
-						parallel: 1,
-						extractComments: false,
-						sourceMap: true,
-						terserOptions: {
-							ecma,
-							mangle: !args.debug,
-							output: { comments: false },
-							compress: ecma !== 5 ? { inline: 1 } : {},
-						},
-					}),
-				],
+				minimizer: [new TerserPlugin({
+					parallel: 1,
+					extractComments: false,
+					terserOptions: { ecma: 2022, mangle: !args.debug, format: { comments: false } },
+				})],
 			},
 			plugins: [
-				new AngularCompilerPlugin({ tsConfigPath, entryModule: `src/ts/components/${entry}` }),
-				(script === 'bootstrap' && !args.analyze) ? new WrapperPlugin({ test: /\.js$/, header: analytics }) : undefined,
-				args.analyze ? new BundleAnalyzerPlugin({ analyzerMode: 'static' }) : undefined,
-				new webpack.DefinePlugin({ DEVELOPMENT: false, TOOLS, SERVER: false, BETA: !!args.beta, TIMING: !!args.timing, TESTS: false }),
-				new webpack.IgnorePlugin(/^\.\/locale$/, /moment$/),
-			].filter(x => x),
-		}));
+				...base.plugins,
+				analytics && script === 'bootstrap' && !args.analyze && new webpack.BannerPlugin({ banner: analytics, raw: true }),
+				args.analyze && new BundleAnalyzerPlugin({ analyzerMode: 'static', openAnalyzer: false }),
+			].filter(Boolean),
+		};
+	});
+	if (!args.parallel) builds.parallelism = 1;
+	return builds;
+};

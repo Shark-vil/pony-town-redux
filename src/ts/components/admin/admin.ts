@@ -1,4 +1,4 @@
-import { Component, HostListener } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener } from '@angular/core';
 import { Router } from '@angular/router';
 import { TooltipConfig } from 'ngx-bootstrap/tooltip';
 import { PopoverConfig } from 'ngx-bootstrap/popover';
@@ -17,6 +17,8 @@ export function popoverConfig() {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'pony-town-app',
 	templateUrl: 'admin.pug',
 	styleUrls: ['admin.scss'],
@@ -66,8 +68,10 @@ export class AdminApp {
 		return hasRole(this.model.account, 'owner');
 	}
 	@HostListener('window:go-to-account', ['$event'])
-	goToAccount({ detail }: CustomEvent) {
-		this.router.navigate(['/accounts', detail]);
+	goToAccount(event: Event) {
+		if (event instanceof CustomEvent && typeof event.detail === 'string') {
+			this.router.navigate(['/accounts', event.detail]);
+		}
 	}
 	signOut() {
 		window.location.href = '/';

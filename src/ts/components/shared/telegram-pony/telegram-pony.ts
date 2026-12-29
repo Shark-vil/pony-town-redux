@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, ViewChild, Input } from '@angular/core';
 import { defaultExpression } from '../../../client/ponyUtils';
 import { defaultPonyState } from '../../../client/ponyHelpers';
 import { Expression, Muzzle, Eye, Iris, ExpressionExtra } from '../../../common/interfaces';
@@ -44,6 +44,8 @@ const YAWN: Expression = {
 const MENO = 'GBV0io+sSiA6ERFQZKJrH7cftE9x9msm7NNdr0F113/Yolg+THpLj1zjtymXJtJRYWU1NTW/Hh6ULxCvOzs75xuzAAAkAFYQCAAAAAANWAE/AAYADdGAIUx0VjYpUuSMCxrnwQFBAIQQCAAhChGU4YllkAKVAAFKApUAAUoCtAABSgA=';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'telegram-pony',
 	templateUrl: 'telegram-pony.pug',
 })

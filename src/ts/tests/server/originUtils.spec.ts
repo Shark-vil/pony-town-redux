@@ -12,7 +12,7 @@ describe('originUtils', () => {
 
 		beforeEach(() => {
 			clock = useFakeTimers();
-			update = stub(Account, 'update').returns({ exec: () => Promise.resolve() } as any);
+			update = stub(Account, 'updateOne').returns({ exec: () => Promise.resolve() } as any);
 		});
 
 		afterEach(() => {

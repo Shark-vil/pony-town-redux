@@ -1,9 +1,9 @@
-@import '../../../../styles/partials/variables';
-@import '../../../../styles/partials/mixins';
+@use 'partials/variables' as *;
+@use 'partials/mixins' as *;
 
 .swap-box-menu {
-	@include nipple(9px);
 	min-width: 220px;
+	@include nipple(9px);
 }
 
 .timer-icon {

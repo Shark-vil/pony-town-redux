@@ -1,15 +1,17 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnDestroy } from '@angular/core';
 import { Account } from '../../../../common/adminInterfaces';
 import { Subscription } from '../../../../common/interfaces';
 import { AdminModel } from '../../../services/adminModel';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'account-info-remote',
 	templateUrl: 'account-info-remote.pug',
 })
 export class AccountInfoRemote implements OnDestroy {
 	@Input() extendedAuths = false;
-	@Input() popoverPlacement?: string;
+	@Input() popoverPlacement?: 'top' | 'right';
 	@Input() showDuplicates = false;
 	@Input() basic = false;
 	account?: Account;

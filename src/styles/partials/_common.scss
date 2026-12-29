@@ -1,5 +1,6 @@
-@import './variables';
-@import './mixins';
+@use 'sass:color';
+@use 'variables' as *;
+@use 'mixins' as *;
 
 .js-focus-visible :focus:not(.focus-visible) {
 	box-shadow: none !important;
@@ -11,7 +12,8 @@ html {
 }
 
 label {
-  font-weight: 600;
+	font-weight: 600;
+	margin-bottom: .5rem;
 }
 
 a, button:not([disabled]), .cursor-pointer {
@@ -54,11 +56,11 @@ h1, h2 {
 }
 
 .text-dev {
-	color: lighten($dev, 20%);
+	color: color.adjust($dev, $lightness: 20%, $space: hsl);
 }
 
 .text-mod {
-	color: lighten($mod, 10%);
+	color: color.adjust($mod, $lightness: 10%, $space: hsl);
 }
 
 .text-safe {
@@ -70,7 +72,7 @@ h1, h2 {
 }
 
 .text-fading {
-	color: mix($body-color, $text-muted, 40%);
+	color: color.mix($body-color, $text-muted, 40%);
 }
 
 .text-faded {
@@ -113,7 +115,7 @@ character-preview {
 	height: 400px;
 	border-radius: $border-radius-lg;
 
-	@include media-breakpoint-down(sm) {
+	@include media-breakpoint-down(md) {
 		width: 280px;
 		height: 280px;
 	}
@@ -129,7 +131,7 @@ character-preview {
 }
 
 .list-rules {
-	color: theme-color(danger) !important;
+	color: $danger !important;
 	font-weight: 600;
 }
 
@@ -138,7 +140,7 @@ character-preview {
 }
 
 .accessories-tabset .nav-link {
-	@include media-breakpoint-down(lg) {
+	@include media-breakpoint-down(xl) {
 		padding-left: 10px;
 		padding-right: 10px;
 	}
@@ -287,12 +289,12 @@ $argentina-blue: #74acdf;
 	}
 	
 	.modal-dialog {
+		align-items: flex-end;
+		padding-bottom: 20px;
+
 		@media screen and (max-height: 600px) {
 			height: auto;
 		}
-
-		align-items: flex-end;
-		padding-bottom: 20px;
 	}
 }
 
@@ -306,12 +308,12 @@ $argentina-blue: #74acdf;
 	}
 
 	.modal-dialog {
+		align-items: flex-end;
+		padding-bottom: 20px;
+
 		@media screen and (max-height: 600px) {
 			height: auto;
 		}
-
-		align-items: flex-end;
-		padding-bottom: 20px;
 	}
 
 	.modal-content {
@@ -334,6 +336,7 @@ $argentina-blue: #74acdf;
 }
 
 .tooltip.tooltip-pony {
+	--bs-tooltip-bg: #eee;
 	opacity: 1;
 
 	.tooltip-inner {
@@ -342,22 +345,6 @@ $argentina-blue: #74acdf;
 		border-radius: 7px;
 		padding: 0;
 		overflow: hidden;
-	}
-
-	&.bs-tooltip-left .arrow::before {
-		border-left-color: #eee;
-	}
-
-	&.bs-tooltip-right .arrow::before {
-		border-right-color: #eee;
-	}
-
-	&.bs-tooltip-top .arrow::before {
-		border-top-color: #eee;
-	}
-
-	&.bs-tooltip-bottom .arrow::before {
-		border-bottom-color: #eee;
 	}
 }
 

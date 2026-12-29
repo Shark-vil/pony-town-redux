@@ -100,7 +100,7 @@ export function execAsync(command: string, options?: ExecOptions) {
 			if (error) {
 				reject(error);
 			} else {
-				resolve({ stdout, stderr });
+				resolve({ stdout: stdout.toString(), stderr: stderr.toString() });
 			}
 		});
 	});
@@ -137,7 +137,7 @@ export function handlePromiseDefault(promise: Promise<any>, errorHandler: any = 
 	Promise.resolve(promise).catch(errorHandler);
 }
 
-export function cached<TResult, T extends Function>(func: T, cacheTimeout = 1000): T & { clear(...args: any[]): void; } {
+export function cached<TResult, T extends Function>(func: T, cacheTimeout = 1000): T & { clear(): void; } {
 	const cacheMap = new Map<string, { timeout: any; result: TResult; }>();
 
 	const cachedFunc: any = (...args: any[]) => {
@@ -156,8 +156,9 @@ export function cached<TResult, T extends Function>(func: T, cacheTimeout = 1000
 		}
 	};
 
-	cachedFunc.clear = (...args: any[]) => {
-		cacheMap.delete(JSON.stringify(args));
+	cachedFunc.clear = () => {
+		for (const entry of cacheMap.values()) clearTimeout(entry.timeout);
+		cacheMap.clear();
 	};
 
 	return cachedFunc;

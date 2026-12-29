@@ -1,4 +1,4 @@
-import { argv } from 'yargs';
+import { argv } from './boot';
 import { resolve } from 'path';
 import { ServerConfig } from './adminInterfaces';
 

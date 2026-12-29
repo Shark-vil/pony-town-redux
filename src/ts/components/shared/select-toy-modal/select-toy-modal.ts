@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Output, EventEmitter } from '@angular/core';
 import { Model } from '../../services/model';
 import { Action } from '../../../common/interfaces';
 import { ColorExtra, Palette } from '../../../graphics/interfaces';
@@ -11,6 +11,8 @@ const labels = ['', '', 'Hat', 'Snowpony', 'Snowpony', 'Bell', 'Gift', 'Mistleto
 	'Spider', 'Christmas tree', 'Deer', 'Candy horns', 'Star', 'Halo', 'Deer', 'Cookie'];
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'select-toy-modal',
 	templateUrl: 'select-toy-modal.pug',
 	styleUrls: ['select-toy-modal.scss'],

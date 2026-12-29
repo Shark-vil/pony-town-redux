@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import * as sprites from '../../../generated/sprites';
 import { setPaletteManager } from '../../../client/mixins';
 import { parseColor, colorToCSS } from '../../../common/color';
@@ -17,6 +17,8 @@ const paletteManager = new PaletteManager();
 const defaultPalette = paletteManager.add(DEFAULT_PALETTE);
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-palette',
 	templateUrl: 'tools-palette.pug',
 })

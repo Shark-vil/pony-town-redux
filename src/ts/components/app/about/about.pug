@@ -45,8 +45,8 @@ h1(focusTitle) About
 			.row.team-members
 				.col-md-6(*ngFor="let c of baseRepositoryCredits")
 					.team-member
-						.team-avatar.sprite-avatar.float-left(
-							[style.background-image]="c.background"
+						.team-avatar.sprite-avatar.float-start(
+							[style.background-image]="c.background",
 							[style.background-position]="c.position"
 							style="background-size: 328px 246px")
 						b.text-truncate.sno {{c.name}}
@@ -71,7 +71,7 @@ h1(focusTitle) About
 
 	.col-lg-5
 		h2#changelog Changelog
-		changelog-view(*ngIf="changelogResponse" [rawEntries]="changelogResponse.public")
+		changelog-view(*ngIf="changelogResponse", [rawEntries]="changelogResponse.public")
 
 		ng-container(*ngIf="changelogResponse?.dev.length")
 			hr

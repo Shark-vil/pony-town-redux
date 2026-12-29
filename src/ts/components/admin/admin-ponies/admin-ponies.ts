@@ -1,14 +1,16 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { isEqual, debounce } from 'lodash';
-import { Character, FindPonyQuery } from '../../../common/adminInterfaces';
+import { FindPonyQuery } from '../../../common/adminInterfaces';
 import { AdminModel } from '../../services/adminModel';
 import { faSync, faFilter, faTrash, faComment, faSpinner } from '../../../client/icons';
-import { cloneDeep, delay } from '../../../common/utils';
+import { cloneDeep } from '../../../common/utils';
 
 let currentPage = 1;
 let query: FindPonyQuery = {};
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'admin-ponies',
 	templateUrl: 'admin-ponies.pug',
 	styleUrls: ['admin-ponies.scss'],
@@ -66,11 +68,9 @@ export class AdminPonies implements OnInit {
 	refresh() {
 		this.fetchPonies(false);
 	}
-	remove(pony: Character) {
+	remove(ponyId: string) {
 		if (confirm('Are you sure?')) {
-			this.model.removePony(pony._id)
-				.then(() => delay(500))
-				.then(() => this.refresh());
+			this.model.removePony(ponyId).then(() => this.refresh());
 		}
 	}
 	private fetchPonies(skipTotalCount: boolean) {

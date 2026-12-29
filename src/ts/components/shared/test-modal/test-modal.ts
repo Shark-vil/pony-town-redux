@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { cloneDeep } from '../../../common/utils';
 import { BrowserSettings } from '../../../client/interfaces';
@@ -7,6 +7,8 @@ import { SettingsService } from '../../services/settingsService';
 import { PonyTownGame } from '../../../client/game';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'test-modal',
 	templateUrl: 'test-modal.pug',
 	styleUrls: ['test-modal.scss'],

@@ -116,9 +116,9 @@ export const createSavePony =
 			}
 
 			if (created) {
-				log(account._id, `created pony "${character.name}"`);
+				log(account._id.toString(), `created pony "${character.name}"`);
 			} else if (nameChanged) {
-				log(account._id, `renamed pony "${oldName}" => "${character.name}"`);
+				log(account._id.toString(), `renamed pony "${oldName}" => "${character.name}"`);
 			}
 
 			return toPonyObject(character);

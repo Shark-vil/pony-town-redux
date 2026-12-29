@@ -1,4 +1,4 @@
-@import 'partials/variables';
+@use 'partials/variables' as *;
 
 .limit-length {
 	max-width: 350px;

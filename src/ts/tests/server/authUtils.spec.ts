@@ -12,15 +12,16 @@ function profile(options: Partial<Profile>): Profile {
 
 describe('authUtils', () => {
 	describe('updateAuthInfo()', () => {
+		const id = new Types.ObjectId();
 		it('updates url and name fields', async () => {
 			const updateAuth = stub();
-			const a = auth({ _id: 'bar' });
+			const a = auth({ _id: id });
 
 			await updateAuthInfo(updateAuth, a, profile({ username: 'foo', url: 'bar' }), undefined);
 
 			expect(a.name).eql('foo');
 			expect(a.url).eql('bar');
-			assert.calledWith(updateAuth, 'bar', { name: 'foo', url: 'bar' });
+			assert.calledWith(updateAuth, id, { name: 'foo', url: 'bar' });
 		});
 
 		it('updates email field', async () => {
@@ -33,20 +34,20 @@ describe('authUtils', () => {
 
 		it('updates email field (from empty)', async () => {
 			const updateAuth = stub();
-			const a = auth({ _id: 'bar' });
+			const a = auth({ _id: id });
 
 			await updateAuthInfo(updateAuth, a, profile({ emails: ['b', 'c'] }), undefined);
 
 			expect(a.emails).eql(['b', 'c']);
-			assert.calledWith(updateAuth, 'bar', { emails: ['b', 'c'] });
+			assert.calledWith(updateAuth, id, { emails: ['b', 'c'] });
 		});
 
 		it('saves updated auth', async () => {
 			const updateAuth = stub();
 
-			await updateAuthInfo(updateAuth, auth({ _id: 'bar' }), profile({ username: 'foo' }), undefined);
+			await updateAuthInfo(updateAuth, auth({ _id: id }), profile({ username: 'foo' }), undefined);
 
-			assert.calledWith(updateAuth, 'bar', { name: 'foo' });
+			assert.calledWith(updateAuth, id, { name: 'foo' });
 		});
 
 		it('updates account if passed account ID', async () => {
@@ -55,20 +56,20 @@ describe('authUtils', () => {
 
 			await updateAuthInfo(stub(), a, profile({ username: 'foo', url: 'bar' }), accountId);
 
-			expect(a.account).eql(Types.ObjectId(accountId));
+			expect(a.account).eql(new Types.ObjectId(accountId));
 		});
 
 		it('does not save auth if nothing changed', async () => {
 			const updateAuth = stub();
 
-			await updateAuthInfo(updateAuth, auth({ _id: 'bar', name: 'foo' }), profile({ username: 'foo' }), undefined);
+			await updateAuthInfo(updateAuth, auth({ _id: id, name: 'foo' }), profile({ username: 'foo' }), undefined);
 
 			assert.notCalled(updateAuth);
 		});
 
 		it('does nothing if email list is the same', async () => {
 			const updateAuth = stub();
-			const a = auth({ _id: 'bar', emails: ['a', 'b'] });
+			const a = auth({ _id: id, emails: ['a', 'b'] });
 
 			await updateAuthInfo(updateAuth, a, profile({ emails: ['b', 'a'] }), undefined);
 

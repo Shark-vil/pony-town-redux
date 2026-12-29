@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { PonyInfo, Eye, Muzzle, Iris } from '../../../common/interfaces';
 import { PonyState } from '../../../client/interfaces';
 import { createDefaultPony } from '../../../common/ponyInfo';
@@ -71,6 +71,8 @@ const ALL_MOUTHS: { name: string; value: Muzzle }[] = [
 ];
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'tools-eyes-mouths',
 	templateUrl: 'tools-eyes-mouths.pug',
 })

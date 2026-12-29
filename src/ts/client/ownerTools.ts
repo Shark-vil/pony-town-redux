@@ -10,7 +10,7 @@ declare global {
 }
 
 export class OwnerTools {
-	readonly destinations = ['spawn', 'harbor', 'island', 'house'];
+	readonly destinations = ['spawn', 'harbor', 'island', 'house'] as const;
 	readonly tabs = ['objects', 'floors', 'walls', 'settings'];
 	player = false;
 	regions = false;
@@ -23,6 +23,10 @@ export class OwnerTools {
 	y?: number;
 	private closed = false;
 	constructor(private game: PonyTownGame, private zone: NgZone) { }
+
+	teleport() {
+		if (this.x != null && this.y != null) this.run({ action: 'tp', x: this.x, y: this.y });
+	}
 
 	publish() {
 		const state = () => this.run({ action: 'state' });

@@ -1,6 +1,6 @@
 import { stubClass, resetStubMethods } from '../../lib';
 import { expect } from 'chai';
-import { stub, assert, SinonStub, SinonFakeTimers, useFakeTimers, SinonStubbedInstance, createStubInstance } from 'sinon';
+import { stub, assert, SinonStub, SinonFakeTimers, useFakeTimers, SinonStubbedInstance } from 'sinon';
 import {
 	createAccountChanged, createAccountStatus, createJoin, createGetServerState, createKick, createKickAll,
 	createGetServerStats, createAccountMerged, createAccountAround, createAction, createShutdownServer,
@@ -132,7 +132,7 @@ describe('api internal', () => {
 		let hiding: SinonStubbedInstance<HidingService>;
 
 		beforeEach(() => {
-			hiding = createStubInstance(HidingService);
+			hiding = stubClass(HidingService);
 			hiddenStats = createHiddenStats(hiding as any);
 		});
 
@@ -429,7 +429,7 @@ describe('api internal', () => {
 		let func: ReturnType<typeof createGetServerStats>;
 
 		beforeEach(() => {
-			stats = createStubInstance(StatsTracker);
+			stats = stubClass(StatsTracker);
 			func = createGetServerStats(stats as any);
 		});
 

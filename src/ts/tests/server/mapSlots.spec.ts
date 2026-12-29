@@ -41,7 +41,7 @@ describe('Named map saves', () => {
 			exec: async () => {
 				expect([client.accountId, other.accountId]).to.include(filter._id);
 				Object.assign(filter._id === client.accountId ? account : secondAccount, update.$set);
-				return { n: 1 };
+				return { matchedCount: 1 };
 			},
 		})) as any);
 	});

@@ -1,9 +1,11 @@
-import { Component, OnInit, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, Input, OnChanges } from '@angular/core';
 import { AdminModel } from '../../../services/adminModel';
 import { Account, AccountStatus as IAccountStatus } from '../../../../common/adminInterfaces';
 import { faUserSecret } from '../../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'account-status',
 	templateUrl: 'account-status.pug',
 })

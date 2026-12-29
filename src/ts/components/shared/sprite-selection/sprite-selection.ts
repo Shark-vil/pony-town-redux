@@ -1,12 +1,14 @@
-import { Component, Input, Output, EventEmitter, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, ElementRef } from '@angular/core';
 import { uniqueId } from 'lodash';
-import { ColorExtra } from '../../../graphics/interfaces';
+import { ColorExtraSet } from '../../../graphics/interfaces';
 import { Key } from '../../../client/input/input';
 import { focusElementAfterTimeout } from '../../../client/htmlUtils';
 
 const MAX = 999999;
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'sprite-selection',
 	templateUrl: 'sprite-selection.pug',
 	styleUrls: ['sprite-selection.scss'],
@@ -18,11 +20,11 @@ const MAX = 999999;
 	},
 })
 export class SpriteSelection {
-	@Input() selected = 0;
+	@Input({ transform: (index: number | undefined) => index ?? 0 }) selected = 0;
 	@Output() selectedChange = new EventEmitter<number>();
-	@Input() sprites?: ColorExtra[];
-	@Input() fill?: string | string[];
-	@Input() outline?: string | string[];
+	@Input() sprites?: ColorExtraSet;
+	@Input() fill?: string | (string | undefined)[];
+	@Input() outline?: string | (string | undefined)[];
 	@Input() circle?: string;
 	@Input() reverseExtra = false;
 	@Input() limit = MAX;

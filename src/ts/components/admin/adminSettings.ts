@@ -49,7 +49,7 @@ export const accountCounters = [
 	{ name: 'timeouts', label: 'timeouts' },
 	{ name: 'inviteLimit', label: 'party limits' },
 	{ name: 'friendLimit', label: 'friend limits' },
-];
+] as const;
 
 export const accountFlags = [
 	{ value: AccountFlags.BlockPartyInvites, name: 'BlockPartyInvites', label: 'block party invites' },

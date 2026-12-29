@@ -14,7 +14,8 @@ export function openPsd(filePath: string) {
 		const dir = path.basename(path.dirname(filePath));
 		const psd = readPsd(buffer, {
 			skipCompositeImageData: true,
-			skipThumbnail: true,
+			// Read layers without unrelated Photoshop resources such as the legacy color samplers in horns.psd.
+			imageResourcesWhitelist: [],
 			throwForMissingFeatures: true,
 			logMissingFeatures: true,
 		});

@@ -1,9 +1,8 @@
 import { NgModule, NO_ERRORS_SCHEMA } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { BrowserModule } from '@angular/platform-browser';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { PopoverModule } from 'ngx-bootstrap/popover';
@@ -64,15 +63,13 @@ export const routes: Routes = [
 		RouterModule,
 		FormsModule,
 		ReactiveFormsModule,
-		HttpClientModule,
 		SharedModule,
-		TooltipModule.forRoot(),
-		PopoverModule.forRoot(),
-		TypeaheadModule.forRoot(),
-		ButtonsModule.forRoot(),
+		TooltipModule,
+		PopoverModule,
+		TypeaheadModule,
+		ButtonsModule,
 		RouterModule.forRoot(routes),
 		FontAwesomeModule,
-		NoopAnimationsModule,
 	],
 	schemas: [NO_ERRORS_SCHEMA],
 	declarations: [
@@ -100,6 +97,7 @@ export const routes: Routes = [
 		ToolsApp,
 	],
 	providers: [
+		provideHttpClient(withXhr()),
 		ErrorReporter,
 	],
 	bootstrap: [ToolsApp],

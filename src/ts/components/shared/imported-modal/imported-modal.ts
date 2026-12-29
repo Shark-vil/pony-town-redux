@@ -1,8 +1,10 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { PonyObject } from '../../../common/interfaces';
 import { EditablePony, getPonyTag } from '../../services/model';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'imported-modal',
 	templateUrl: 'imported-modal.pug',
 	styleUrls: ['imported-modal.scss'],

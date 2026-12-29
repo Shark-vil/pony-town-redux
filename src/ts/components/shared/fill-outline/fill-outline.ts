@@ -1,7 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
 import { faLock } from '../../../client/icons';
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'fill-outline',
 	templateUrl: 'fill-outline.pug',
 	styleUrls: ['fill-outline.scss'],
@@ -18,7 +20,7 @@ export class FillOutline {
 	@Input() locked?: boolean;
 	@Output() lockedChange = new EventEmitter<boolean>();
 	@Input() nonLockable = false;
-	@Input() outlineLocked = false;
+	@Input() outlineLocked?: boolean = false;
 	@Output() outlineLockedChange = new EventEmitter<boolean>();
 	@Input() outlineHidden = false;
 	@Output() change = new EventEmitter<void>();

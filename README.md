@@ -58,7 +58,7 @@ docker compose up -d --build
 docker compose logs -f server
 ```
 
-The initial build generates the sprites and browser bundles.
+The initial build generates the sprites and browser bundles. All three applications target [Angular 22's browser baseline](https://angular.dev/reference/versions#browser-support). The build emits modern JavaScript without a separate ES5 bundle.
 
 ### Server configuration and data
 
@@ -80,8 +80,8 @@ Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it
 
 ## Prerequisites
 
-* [Node.js](https://nodejs.org/) (version 24)
-* MongoDB: [download link](https://www.mongodb.com/download-center/community) and [installation instructions](https://docs.mongodb.com/manual/administration/install-community/) (version 5.0.24)
+* [Node.js](https://nodejs.org/) 24.15.0 or newer in the 24.x series
+* [MongoDB Community](https://www.mongodb.com/docs/manual/administration/install-community/) and [mongosh](https://www.mongodb.com/docs/mongodb-shell/connect/). The test environment and Compose use MongoDB 8.0.
 * [ImageMagick](https://imagemagick.org/script/download.php#windows) (optional, required for generating preview gifs in animation tool)
 * [Git LFS](https://git-lfs.github.com/)
 
@@ -97,15 +97,13 @@ Once you have the project cloned, open your terminal of choice (Command Prompt, 
 npm ci
 ```
 
-Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake in ag-sockets 4.7.0. If install scripts are disabled, run `npm run postinstall` before building.
+Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake and restores text frame handling for ag-sockets 4.7.0 with ws 8. If install scripts are disabled, run `npm run postinstall` before building.
 
 ## Setting up Database
 
-- Install MongoDB
-- Start `mongo` from command line (you may need to go to `C:\Program Files\MongoDB\Server\4.0\bin` path on windows to run the command)
-- Type `use your_database_name` to create database
-- Type `db.new_collection.insert({ some_key: "some_value" })` to initialize database
-- Type
+- Start the MongoDB service. Connect with `mongosh` as a user who can create the application user.
+- Select the application database with `use your_database_name`.
+- Create the user in that database.
   ```javascript
   db.createUser(
     {
@@ -115,8 +113,9 @@ Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall s
     }
   )
   ```
-  to create database user.
-- Type `quit()` to exit mongo
+- Type `quit()` to exit mongosh. Set `db` in `config.json` to the connection URL for that database.
+
+Before upgrading a live database, take a backup and verify a restore on a separate instance. The [MongoDB tests](tools/mongo.test.cjs) run after `npm run ts` with `node --test tools/mongo.test.cjs`. Set `PONY_TEST_MONGO` to an isolated server URL with permission to create and drop a temporary database. Without that variable the test is skipped.
 
 ## Nickname and password
 
@@ -125,6 +124,8 @@ Set `"passwordAuth": true` in `config.json` to show the nickname and password fo
 Login nicknames are unique within password accounts, ignore letter case, and use 3–24 Latin or Russian letters, digits, or underscores. Passwords must be 15–128 characters. Registration creates an account with a permanent MongoDB ID. Changing the display name in account settings leaves the login nickname and characters tied to that ID.
 
 Registration requires the same password twice. The form keeps the fields on errors. Three failed password sign-ins across nicknames from one IP in a rolling 15-minute window block password sign-in for five minutes. CAPTCHA failures and service errors do not count. Registration and OAuth use their own checks. The existing request throttles also apply. MongoDB stores a keyed digest of the IP and timestamps in `passwordFailures`. Share the database and server secret across login instances. Allow creation of the TTL index. Expiry checks run at request time.
+
+Each login process also throttles requests in memory. Login and registration share an IP limit of one request plus eight retries. Login allows one request plus twelve retries per normalized nickname across IPs. Subsequent requests must wait at least half a second, with increasing delays up to 15 minutes. Only accepted requests advance the delay. The counters expire after 15 minutes of inactivity. Each limiter tracks up to 65,536 keys and returns HTTP 429 with `Retry-After` for new keys at capacity.
 
 Leave `proxy` disabled for direct connections. Behind a reverse proxy configure the trusted hop count only if every path has the same length and the edge overwrites forwarded headers. Verify the client IP from two different networks. A shared public IP means a shared lockout. See [Express proxy configuration](https://expressjs.com/guide/behind-proxies/).
 
@@ -150,13 +151,13 @@ Players can reopen Cookie settings in the footer. Optional tab memory, configure
 
 ## Setting up OAuth keys
 
-Get OAuth keys for authentication platform of your choice (github, google, twitter, facebook, vkontakte)
+Keep provider credentials in the private `oauth` object in `config.json`. Register the exact callback URL for the public HTTPS `host`. For local tests, use the same loopback hostname for the game and the callback so the browser sends the session cookie. Check sign-in, denied consent and linking with a dedicated test account before enabling each provider for players. Start a new login after upgrading if a previous callback was still in flight.
 
-### Github
+The server matches an existing provider ID first. When linking another provider from the account page, complete the request in the same browser session within ten minutes. A new sign-in for that provider cancels the pending link.
 
-- Go to https://github.com/settings/developers create new OAuth app.
-- Set authorization callback URL to `http://<your domain>/auth/github/callback` or `http://localhost:8090/auth/github/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+### GitHub
+
+Create a [GitHub OAuth app](https://github.com/settings/developers) with `https://<your domain>/auth/github/callback`. Sign-in uses [PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) and requests [user:email](https://docs.github.com/en/rest/users/emails) to match only a verified primary address.
 
 ```json
 "github": {
@@ -167,23 +168,22 @@ Get OAuth keys for authentication platform of your choice (github, google, twitt
 
 ### Twitter
 
-- Go to https://developer.twitter.com/en/apps create new app.
-- Set callback URL to `http://<your domain>/auth/twitter/callback` or `http://localhost:8090/auth/twitter/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+Register a confidential web app in the [X Developer Console](https://developer.x.com/) with `https://<your domain>/auth/twitter/callback`. Use [OAuth 2.0 with PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token). Keep the `twitter` key and callback path so existing X user IDs continue to match.
 
 ```json
 "twitter": {
-  "consumerKey": "<your_consumer_key>",
-  "consumerSecret": "<your_consumer_secret>"
+  "clientID": "<your_client_id>",
+  "clientSecret": "<your_client_secret>"
 }
 ```
 
+The server requests `tweet.read` and `users.read`. Set `includeEmail` to `true` only if the app can request `users.email` and needs the [confirmed email field](https://docs.x.com/x-api/users/get-my-user) for matching.
+
+Existing apps with `consumerKey` and `consumerSecret` can still use OAuth 1.0a. [X schedules retirement for March 31, 2027](https://docs.x.com/fundamentals/authentication/overview). Replace both values with the OAuth 2.0 credentials before that date. A configured `clientID` selects OAuth 2.0.
+
 ### Google
 
-- Go to https://console.developers.google.com/apis/dashboard create new project from dropdown at the top, go to credentials and create new entry.
-- Add to Authorized JavaScript origins `http://<your domain>` or `http://localhost:8090/` for localhost server.
-- Add to Authorized redirect URIs `http://<your domain>/auth/google/callback` or `http://localhost:8090/auth/google/callback` for localhost server.
-- Add this to `oauth` field in your `config.json`
+Register a web client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) with `https://<your domain>/auth/google/callback`. The server requests [openid and email](https://developers.google.com/identity/openid-connect/openid-connect) and uses the Google subject ID and verified email.
 
 ```json
 "google": {
@@ -198,43 +198,45 @@ Get OAuth keys for authentication platform of your choice (github, google, twitt
 - Add "Facebook Login" product to your app
 - Enable "Web OAuth Login"
 - Add `https://<your domain>/auth/facebook/callback` to Valid OAuth Redirect URIs
-- Add this to `oauth` field in your `config.json` (You can find App ID and App Secret in Settings > Basic section)
+- Copy the app ID and secret from Settings → Basic and select a [supported Graph API version](https://developers.facebook.com/docs/graph-api/changelog/). Update older configurations that still specify `v3.1`.
 
 ```json
 "facebook": {
   "clientID": "<your_app_id>",
   "clientSecret": "<your_app_secret>",
-  "graphApiVersion": "v3.1"
+  "graphApiVersion": "v27.0"
 }
 ```
 
 ### VKontakte
 
 - Go to https://vk.com/apps?act=manage and create new app
-- Set Authorized redirect URI to `http://<your domain>/auth/vkontakte/callback` or `http://localhost:8090/auth/vkontakte/callback` for localhost server.
+- Set Authorized redirect URI to `https://<your domain>/auth/vkontakte/callback` or `http://localhost:8090/auth/vkontakte/callback` for localhost server.
 - Add this to `oauth` field in your `config.json`
 
 ```json
 "vkontakte": {
   "clientID": "<your_app_id>",
   "clientSecret": "<secure_key>"
-},
+}
 ```
 
 ### Discord
 
-- Go to https://discordapp.com/developers/applications/ and create a new app
-- Navigate to the OAuth2 tab
-- Add `http://<your domain>/auth/discord/callback` (or `http://localhost:8090/auth/discord/callback` for your localhost server) as a redirect URI
-- Navigate back to the General Information tab
-- Add this to the `oauth` field in your `config.json`
+Register a [Discord application](https://discord.com/developers/applications) with `https://<your domain>/auth/discord/callback`. Sign-in requests [identify and email](https://docs.discord.com/developers/topics/oauth2). Only a [verified address](https://docs.discord.com/developers/resources/user) can match an account by email.
 
 ```json
 "discord": {
   "clientID": "<your_client_id>",
   "clientSecret": "<your_client_secret>"
-},
+}
 ```
+
+### Patreon
+
+Use a [Patreon API v2 client](https://docs.patreon.com/#migrating-from-api-v1-to-api-v2). Register the exact redirect URI `https://<your domain>/auth/patreon/callback`. Set `oauth.patreon` in the private `config.json` to an object with `clientID` and `clientSecret` from that client. Replace v1 credentials before deployment.
+
+The strategy requests `identity` and `identity[email]` for the [v2 identity endpoint](https://docs.patreon.com/#get-api-oauth2-v2-identity). It checks the session state on callback, looks up the existing Patreon ID and uses only confirmed email addresses for account matching. Test sign-in and account linking with a dedicated provider account before enabling the route for players.
 
 ### Other
 
@@ -312,7 +314,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 
 ### Manage a local test server
 
-Install Node.js 24, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
 
 ```powershell
 .\server.cmd start
@@ -361,6 +363,8 @@ npm start
 npx gulp sprites
 ```
 
+The build detects PNG, JPEG and GIF assets by their contents and optimizes them before adding file hashes. Pass `--fast` to Gulp to skip optimization during development. The optional `gulp music` task requires FFmpeg on the system path.
+
 The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
 
 ### Production environment
@@ -374,7 +378,13 @@ npm start
 
 **This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
 
-To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
+Run `npm run lint` after a full `npm ci`. [ESLint](eslint.config.mjs) checks the tracked TypeScript sources before or after generation, including the gamepad template. The [style baseline](eslint-suppressions.json) records existing counts per file and rule. Additional violations fail lint. After reducing a count, run `npm run lint -- --prune-suppressions` and review the changes. The Docker build omits the lint packages.
+
+To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled`, `node --test tools/pending-socket.test.cjs` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
+
+After the first build, run `npm test` to compile and test or `npm run test-ts` to run the TypeScript sources directly. Use `npm run test-ts-watch` for source edits. With a separate `npm run ts-watch` process, `npm run test-watch` watches the compiled files. Each change starts a fresh test process.
+
+Run `npm run coverage` for the TypeScript HTML report in `coverage-remapped/index.html`. To refresh it as the compiler writes files, run `npx --no-install gulp test --coverage` alongside `npm run ts-watch`. The coverage task uses the normal build's source maps.
 
 ### Beta environment (with dev tools and in-development features)
 
@@ -393,6 +403,8 @@ node pony-town.js --admin --standaloneadmin  # admin server
 ```
 
 Use an HTTP proxy to route game and admin paths to their respective ports on the same origin. Route `/api1/account` to the login server. Opening the standalone admin port directly without a login route returns HTTP 404 for that request.
+
+Keep the internal HTTP ports on a trusted private network and route only public paths through the proxy. Do not expose `/api-internal`, `/api-internal-admin` or `/api-internal-login` to the public. Peers use the same `token` in `config.json`. State polls time out after five seconds and resume on the next cycle. Other calls time out after 30 seconds. A timeout can occur after a write has reached the peer. Check its state before repeating the operation.
 
 It is recommended to run processes with larger memory pool for large user bases (especially admin and game processes), example:
 
@@ -415,7 +427,7 @@ Use the same build for the site, login, game and admin processes. Each full buil
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 ### Adding/removing roles
 

@@ -3,6 +3,7 @@ node_modules/
 
 /build/
 /build-copy/
+/coverage-remapped/
 /logs/
 *.log
 /temp_replace_superadmin.py

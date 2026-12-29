@@ -18,6 +18,8 @@ export const HIDE_LIMIT = 1000;
 export const UNHIDE_TIMEOUT = HOUR;
 export const MAX_HIDE_TIME = 10 * DAY;
 
+export const MAX_REQUEST_LIMIT_KEYS = 65536; // per middleware instance
+
 export const SWAP_TIMEOUT = 1000;
 export const MAP_LOAD_SAVE_TIMEOUT = 5000;
 

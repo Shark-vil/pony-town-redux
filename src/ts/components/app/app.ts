@@ -1,5 +1,5 @@
 import { CookieChoices } from '../services/cookieChoices';
-import { Component, OnInit, OnDestroy, DoCheck, HostListener, ViewChild, ElementRef, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, DoCheck, HostListener, ViewChild, ElementRef, TemplateRef } from '@angular/core';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { TooltipConfig } from 'ngx-bootstrap/tooltip';
 import { PopoverConfig } from 'ngx-bootstrap/popover';
@@ -44,6 +44,8 @@ export function popoverConfig() {
 }
 
 @Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
 	selector: 'pony-town-app',
 	templateUrl: 'app.pug',
 	styleUrls: ['app.scss'],
