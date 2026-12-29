@@ -720,6 +720,7 @@ timingStart('updateCamera + updateSubscriptions');
 		}
 	}
 	joinClientToQueue(client: IClient) {
+		if (client.offline) return;
 		if (this.liveSettings.shutdown) {
 			client.leaveReason = 'shutdown';
 			client.disconnect(false, true);
@@ -755,7 +756,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		if (reserved) {
 			client.pony.id = reserved.id;
-			this.reservedIdsByKey.delete(client.accountId);
+			this.reservedIdsByKey.delete(key);
 			this.reservedIds.delete(reserved.id);
 		} else {
 			client.pony.id = this.getNewEntityId();
@@ -874,6 +875,10 @@ timingStart('updateCamera + updateSubscriptions');
 		return undefined;
 	}
 	leaveClient(client: IClient) {
+		removeItem(this.joinQueue, client);
+		// A kick leaves immediately. Its later socket close can arrive after the pony ID was reused.
+		if (!removeItem(this.clients, client)) return;
+
 		const friends = findAllOnlineFriends(this, client);
 
 		if (!client.accountSettings.hidden && !client.shadowed) {
@@ -882,8 +887,12 @@ timingStart('updateCamera + updateSubscriptions');
 			}
 		}
 
+		const key = `${client.accountId}:${client.characterId}`;
+		// A character swap can replace an earlier reservation for the same character.
+		const previous = this.reservedIdsByKey.get(key);
+		if (previous) this.reservedIds.delete(previous.id);
 		this.reservedIds.set(client.pony.id, client.accountId);
-		this.reservedIdsByKey.set(`${client.accountId}:${client.characterId}`, { id: client.pony.id, time: Date.now() });
+		this.reservedIdsByKey.set(key, { id: client.pony.id, time: Date.now() });
 
 		if (!this.removeEntity(client.pony, client.map)) {
 			const map = this.removeEntityFromAnyMap(client.pony);
@@ -893,9 +902,7 @@ timingStart('updateCamera + updateSubscriptions');
 		}
 
 		unsubscribeFromAllRegions(client, true);
-		removeItem(this.joinQueue, client);
-		removeItem(this.clients, client);
-		this.clientsByAccount.delete(client.accountId);
+		if (this.clientsByAccount.get(client.accountId) === client) this.clientsByAccount.delete(client.accountId);
 		this.offlineClients.push(client);
 
 		const index = this.mapSwitchQueue.findIndex(x => x.client === client);
@@ -919,7 +926,6 @@ timingStart('updateCamera + updateSubscriptions');
 	}
 	kick(client: IClient | undefined, leaveReason = 'kicked', reason = LeaveReason.None, force = false) {
 		if (client) {
-			removeItem(this.joinQueue, client);
 			this.notifications.rejectAll(client);
 			this.leaveClient(client);
 			client.leaveReason = leaveReason;

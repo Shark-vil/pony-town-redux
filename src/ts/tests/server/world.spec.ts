@@ -169,6 +169,70 @@ describe('World', () => {
 			client.characterState = {} as any;
 		});
 
+		it('removes a cancelled join without disturbing the live session', () => {
+			world.joinClientToWorld(client);
+			const queued = mockClient({ accountId: client.accountId, tokenId: 'queued' });
+			world.joinClientToQueue(queued);
+			world.leaveClient(queued);
+			expect(world.joinQueue).empty;
+			expect(world.clientsByAccount.get(client.accountId)).equal(client);
+			expect(world.getEntityById(client.pony.id)).equal(client.pony);
+		});
+
+		it('keeps the rejoined pony when a kicked session finishes disconnecting', () => {
+			world.joinClientToWorld(client);
+			world.kick(client, 'rejoining', undefined, true);
+			const returning = mockClient({
+				accountId: client.accountId, characterId: client.characterId, map, characterState: {},
+			});
+			world.joinClientToWorld(returning);
+			expect(returning.pony.id).equal(client.pony.id);
+			world.leaveClient(client);
+			expect(world.clientsByAccount.get(client.accountId)).equal(returning);
+			expect(world.getEntityById(returning.pony.id)).equal(returning.pony);
+		});
+
+		it('consumes a reconnect reservation before a character swap reuses the live pony', () => {
+			function rejoin(characterId: string) {
+				const player = mockClient({ accountId: client.accountId, characterId, map, characterState: {} });
+				world.joinClientToWorld(player);
+				return player;
+			}
+
+			world.joinClientToWorld(client);
+			const id = client.pony.id;
+			world.leaveClient(client);
+			const returning = rejoin(client.characterId);
+			expect(returning.pony.id).equal(id);
+
+			// Swapping changes the character but keeps the same pony in the world.
+			returning.characterId = 'second';
+			world.leaveClient(returning);
+			const original = rejoin(client.characterId);
+			expect(original.pony.id).not.equal(id);
+			world.leaveClient(original);
+			expect(rejoin('second').pony.id).equal(id);
+		});
+
+		it('releases superseded IDs when swapping into a reserved character', () => {
+			const clock = useFakeTimers();
+			try {
+				for (let i = 0; i < 3; i++) {
+					const player = mockClient({ accountId: client.accountId, characterId: 'first', map, characterState: {} });
+					world.joinClientToWorld(player);
+					player.characterId = 'second';
+					world.leaveClient(player);
+					expect([...world['reservedIds'].keys()]).deep.equal([player.pony.id]);
+				}
+				clock.tick(6 * 60 * 1000);
+				world.sparseUpdate(Date.now());
+				expect(world['reservedIds'].size).equal(0);
+				expect(world['reservedIdsByKey'].size).equal(0);
+			} finally {
+				clock.restore();
+			}
+		});
+
 		it('restores a valid Expedition position and rejects an unavailable map', () => {
 			world.server.mode = 'expedition';
 			world.maps[0] = map = createExpedition(world);

@@ -94,14 +94,39 @@ describe('ServerActions', () => {
 
 	describe('disconnected()', () => {
 		let clock: SinonFakeTimers;
+		let playtime: SinonStub;
 
 		beforeEach(() => {
-			resetStubMethods(accountService, 'updateAccount');
+			resetStubMethods(accountService, 'updateAccount', 'updateCharacterState');
+			resetStubMethods(states, 'add');
+			resetStubMethods(partyService, 'clientDisconnected');
+			resetStubMethods(friends, 'clientDisconnected');
+			playtime = stub(db, 'updateAccount').resolves();
 			clock = useFakeTimers();
 		});
 
 		afterEach(() => {
+			playtime.restore();
 			clock.restore();
+		});
+
+		it('preserves a saved island and active account when a queued connection closes', async () => {
+			client.pony.id = 0;
+			client.characterState = { map: 'island', x: 5, y: 6 };
+			client.map = createServerMap('main', 0, 1, 1);
+			serverActions.connected();
+			expect(world.joinQueue).to.include(client);
+			await serverActions.disconnected();
+			expect(world.joinQueue).empty;
+			expect(client.offline).true;
+			assert.notCalled(states.add);
+			assert.notCalled(accountService.updateCharacterState);
+			assert.notCalled(accountService.updateAccount);
+			assert.notCalled(playtime);
+			assert.notCalled(partyService.clientDisconnected);
+			assert.notCalled(friends.clientDisconnected);
+			world.joinClientToQueue(client);
+			expect(world.joinQueue).empty;
 		});
 
 		it('sets client offline flag to true', () => {
@@ -269,14 +294,35 @@ describe('ServerActions', () => {
 	});
 
 	describe('interact()', () => {
-		it('calls interaction with client and entity', () => {
-			const entity = serverEntity(1);
+		beforeEach(() => {
+			client.isConnected = true;
+			world.clientsByAccount.set(client.accountId, client);
+		});
+
+		it('ignores a stale click after travel between two instances of the same map', () => {
+			const first = createServerMap('island', 0, 1, 1);
+			const second = createServerMap('island', 0, 1, 1);
+			world.maps.push(first, second);
+			client.map = first;
 			const interact = stub();
-			entity.interact = interact;
-			stub(world, 'getEntityById').withArgs(123).returns(entity);
+			const target = world.addEntity(serverEntity(0, 1, 1, 2, { interact, interactRange: 4 }), first);
+			serverActions.interact(target.id);
+			client.map = second;
+			serverActions.interact(target.id);
+			assert.calledOnce(interact);
+		});
 
-			serverActions.interact(123);
+		it('only routes a click from the active session after the map loads', () => {
+			const interact = stub();
+			const entity = world.addEntity(serverEntity(0, 1, 1, 2, { interact }), client.map);
+			client.loading = true;
+			serverActions.interact(entity.id);
+			client.loading = false;
+			serverActions.interact(entity.id);
+			assert.calledOnceWithExactly(interact, entity, client);
 
+			world.clientsByAccount.set(client.accountId, mockClient({ accountId: client.accountId }));
+			serverActions.interact(entity.id);
 			assert.calledOnce(interact);
 		});
 

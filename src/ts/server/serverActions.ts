@@ -35,6 +35,7 @@ import { logger } from './logger';
 import { findFriends, updateAccount } from './db';
 import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
+import { getRegionUnsafe } from '../common/region';
 import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
 import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
@@ -133,7 +134,6 @@ export class ServerActions implements GameServer, SocketServer {
 	}
 	async disconnected() {
 		if (this.debug) this.debug.cancel();
-		const state = createCharacterState(this.pony, this.client.map);
 		const duration = Date.now() - this.client.connectedTime;
 		const leaveReason = this.client.leaveReason || 'disconnected';
 
@@ -144,6 +144,10 @@ export class ServerActions implements GameServer, SocketServer {
 		this.client.offline = true;
 		this.client.offlineAt = new Date();
 		this.client.reporter.systemLog(`left [${this.server.id}] (${leaveReason}) (${formatDuration(duration)})`);
+		// Before admission the main map is a placeholder, even for a saved island position.
+		if (this.pony.id === 0) return this.world.leaveClient(this.client);
+
+		const state = createCharacterState(this.pony, this.client.map);
 		const visible = !this.client.accountSettings.hidden && !this.client.shadowed;
 		if (visible) {
 			this.account.lastOnline = this.client.offlineAt;
@@ -228,10 +232,16 @@ export class ServerActions implements GameServer, SocketServer {
 		validateNumber(entityId, 'entityId');
 		this.updateLastAction();
 
-		if (this.client.isSwitchingMap)
+		const { client, world } = this;
+		if (!client.isConnected || client.offline || client.loading || client.isSwitchingMap ||
+			world.clientsByAccount.get(client.accountId) !== client)
 			return;
 
-		interactWith(this.client, this.world.getEntityById(entityId));
+		const target = world.getEntityById(entityId);
+		const region = target && target.region;
+		// Two private maps can have the same ID and tile coordinates.
+		if (region && getRegionUnsafe(client.map, region.x, region.y) === region)
+			interactWith(client, target);
 	}
 	use() {
 		this.updateLastAction();
