@@ -20,6 +20,8 @@ module.exports = {
 		hot: true,
 		devMiddleware: { publicPath: '/assets/scripts/' },
 		liveReload: true,
+		// Gulp writes the admin stylesheet last. Reload once after the four stylesheets are ready.
+		watchFiles: ['build/assets-admin/styles/style-admin.css', 'build/**/*.js'],
 	},
 	stats: 'minimal',
 	output: {

@@ -6,7 +6,7 @@ const { decompressPony } = require('./src/scripts/common/compressPony');
 const ponyInfo = require('./src/scripts/common/ponyInfo');
 const db = require('./src/scripts/server/db');
 const config = require('./src/scripts/server/config').config;
-const argv = require('yargs').option('addrole', { type: 'array' }).option('removerole', { type: 'array' }).argv;
+const argv = require('yargs')(process.argv.slice(2)).array(['addrole', 'removerole']).parseSync();
 
 async function iterate(query, onData) {
 	for await (const doc of query.cursor()) {

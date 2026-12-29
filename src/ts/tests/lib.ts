@@ -5,7 +5,7 @@ import '../server/boot';
 import '@angular/compiler';
 import * as fs from 'fs';
 import * as path from 'path';
-import del from 'del';
+import { deleteAsync } from 'del';
 import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
 import { use } from 'chai';
@@ -50,7 +50,7 @@ export function generateDiff(expectedPath: string, actualPath: string) {
 }
 
 export async function clearCompareResults(group: string) {
-	await del([pathTo('tools', 'temp', group, '*.png').replace(/\\/g, '/')]);
+	await deleteAsync([pathTo('tools', 'temp', group, '*.png').replace(/\\/g, '/')]);
 }
 
 export function compareCanvases(

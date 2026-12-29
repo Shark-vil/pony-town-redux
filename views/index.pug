@@ -10,7 +10,10 @@ html(lang="en")
 
 		base(href=base)
 		title=title
-		style!=inlineStyle
+		if production
+			style!=inlineStyle
+		else
+			link(rel="stylesheet" href="/assets/styles/style-inline.css")
 
 		link(rel="stylesheet" href=style)
 

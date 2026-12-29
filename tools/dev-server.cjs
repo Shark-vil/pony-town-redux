@@ -216,7 +216,7 @@ async function launch(mode, sprites, tests, dev) {
 				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
 					'--outDir', 'src/scripts', '--watch']),
 				run(process.execPath, ['node_modules/webpack/bin/webpack.js', 'serve', '--config', 'webpack.dev.js']),
-				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--port', String(config.port),
+				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--wait-for-compile', '--port', String(config.port),
 					...(sprites ? ['--sprites', '--fast'] : []), ...(tests ? ['--tests'] : [])]),
 			]);
 			throw new Error('A development watcher stopped.');

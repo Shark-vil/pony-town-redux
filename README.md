@@ -363,6 +363,8 @@ npm start
 npx gulp sprites
 ```
 
+The build detects PNG, JPEG and GIF assets by their contents and optimizes them before adding file hashes. Pass `--fast` to Gulp to skip optimization during development. The optional `gulp music` task requires FFmpeg on the system path.
+
 The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
 
 ### Production environment
@@ -423,7 +425,7 @@ Use the same build for the site, login, game and admin processes. Each full buil
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 ### Adding/removing roles
 

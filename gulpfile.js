@@ -5,19 +5,17 @@ const path = require('path');
 const gulp = require('gulp');
 const _ = require('lodash');
 const gulpif = require('gulp-if');
-const rev = require('gulp-rev');
+const rev = require('gulp-rev').default;
 const sass = require('gulp-sass')(require('sass'));
-const shell = require('gulp-shell');
 const postcss = require('gulp-postcss');
-const imagemin = require('gulp-imagemin');
+const { optimizeImages, parseChangelog } = require('./tools/build-assets.cjs');
 const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
-const liveServer = require('gulp-live-server');
 const sizereport = require('gulp-sizereport');
-const markdownTree = require('markdown-tree');
-const del = require('del');
+const { deleteAsync } = require('del');
+const { once } = require('node:events');
 const spawn = require('child_process').spawn;
 const { pipeline } = require('stream/promises');
-const argv = require('yargs').argv;
+const argv = require('yargs')(process.argv.slice(2)).parseSync();
 const config = require(path.resolve(__dirname, process.env.PONY_DEV_CONFIG || 'config.json'));
 const stamp = Math.floor(Math.random() * 0xffffffff);
 const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -58,13 +56,13 @@ const npmScript = (name, args = []) => {
 	return func;
 };
 
-const clean = () => del([
+const clean = () => deleteAsync([
 	'build/*',
 	'temp/*',
 	'!temp/.gitignore',
 ]);
 
-const clearnAdmin = () => del([
+const clearnAdmin = () => deleteAsync([
 	'build/assets-admin',
 ]);
 
@@ -100,29 +98,12 @@ const sprites = async () => {
 	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
-		gulpif(!argv.fast, imagemin()),
+		gulpif(!argv.fast, optimizeImages()),
 		gulp.dest('assets/images'));
 };
 
 const changelog = cb => {
-	const parseFile = (path) => {
-		if (!fs.existsSync(path)) {
-			return [];
-		}
-
-		const text = readFile(path);
-		const tree = markdownTree(text);
-		const releases = tree.children.flatMap(c => /^(Dev )?Changelog$/i.test(c.text) ? c.children : [c]);
-		const tokens = section => section.tokens.concat(section.children.flatMap(tokens));
-		return releases.map(c => ({
-			version: (c.text || '').trim(),
-			changes: tokens(c)
-				.map(t => t.text)
-				.filter(x => x)
-				.map(x => x.replace(/^\[test\]/, '<span class="badge badge-secondary">test</span>')),
-		}));
-	};
-
+	const parseFile = file => fs.existsSync(file) ? parseChangelog(readFile(file)) : [];
 	const publicEntries = config.nochangelog ? [] : parseFile('CHANGELOG.md');
 	const devEntries = config.nochangelog ? [] : parseFile('DEVCHANGELOG.md');
 
@@ -164,12 +145,13 @@ const assetsRev = cb => {
 	fs.writeFile('src/ts/generated/rev.ts', lintCode(code), 'utf8', cb);
 };
 
-const assetsCopy = () => gulp.src('assets/**/*', { encoding: false })
-	.pipe(gulpif(!argv.fast, imagemin()))
-	.pipe(rev())
-	.pipe(gulp.dest('build/assets'))
-	.pipe(rev.manifest())
-	.pipe(gulp.dest('build'));
+const assetsCopy = () => pipeline(
+	gulp.src('assets/**/*', { encoding: false }),
+	gulpif(!argv.fast, optimizeImages()),
+	rev(),
+	gulp.dest('build/assets'),
+	rev.manifest(),
+	gulp.dest('build'));
 
 function buildSass(name, src, dest) {
 	const result = () => {
@@ -211,43 +193,58 @@ const size = () => gulp.src([
 	'build/assets-admin/styles/*.css',
 ], { encoding: false }).pipe(sizereport({ gzip: true, total: true }));
 
-const music = () => gulp.src(path.join(config.assetsPath, 'assets/music/*.wav'), { read: false })
-	.pipe(shell([
-		'ffmpeg -y -i "<%= file.path %>" -acodec libmp3lame "<%= out(file.path, ".mp3") %>"',
-		'ffmpeg -y -i "<%= file.path %>" -acodec libvorbis "<%= out(file.path, ".webm") %>"',
-	], {
-			templateData: {
-				out: (file, ext) => path.join('assets', 'music', path.basename(file, '.wav') + ext),
-			}
-		}));
+const music = async () => {
+	const dir = path.join(config.assetsPath, 'assets/music');
+	for await (const file of fs.promises.glob('*.wav', { cwd: dir })) {
+		const input = path.join(dir, file);
+		const output = path.join('assets/music', path.basename(file, '.wav'));
+		await runAsync('ffmpeg', ['-y', '-i', input, '-acodec', 'libmp3lame', output + '.mp3']);
+		await runAsync('ffmpeg', ['-y', '-i', input, '-acodec', 'libvorbis', output + '.webm']);
+	}
+};
 
 const serverDev = cb => {
-	if (!argv.noserver) {
-		const serverPath = path.join('src', 'scripts', 'server', 'server.js');
-		const options = { env: { NODE_OPTIONS: '--inspect' } };
-		const commonArgs = [serverPath, '--inspect', '--color', '--beta', '--admin'];
-		if (argv.port) commonArgs.push('--port', String(argv.port));
-		const server = argv.adm ?
-			liveServer([...commonArgs, '--adm'], options) :
-			liveServer([...commonArgs, '--login', '--game', '--tools'], options);
-		server.start();
+	if (argv.noserver) return cb();
+	const args = ['--inspect', 'src/scripts/server/server.js', '--color', '--beta', '--admin'];
+	if (argv.port) args.push('--port', String(argv.port));
+	if (argv.adm) args.push('--adm');
+	else args.push('--login', '--game', '--tools');
 
-		const restart = cb => {
-			server.start();
-			cb();
-		};
-
-		gulp.watch(['build/**/*.css']).on('change', path => server.notify({ path }));
-		gulp.watch(['build/**/*.js']).on('change', path => server.notify({ path }));
-		gulp.watch([
-			'src/scripts/common/**/*.js',
-			'src/scripts/generated/**/*.js',
-			'src/scripts/graphics/**/*.js',
-			'src/scripts/server/**/*.js',
-			'views/index.pug',
-		], { debounceDelay: 1000 }, restart);
+	let server;
+	function start() {
+		// The manager starts tsc --watch alongside Gulp. Its first emit may still use the previous build.
+		const hashFile = 'src/scripts/generated/hash.js';
+		if (argv.waitForCompile && (!fs.existsSync(hashFile) || !readFile(hashFile).includes(HASH))) return;
+		const child = spawn(process.execPath, args, {
+			stdio: 'inherit', env: { ...process.env, NODE_ENV: 'development' },
+		});
+		server = child;
+		child.once('close', code => {
+			if (server === child) process.exit(code ?? 1);
+		});
 	}
 
+	process.once('exit', () => server?.kill());
+	process.once('SIGINT', () => process.exit(0));
+	process.once('SIGTERM', () => process.exit(0));
+	gulp.watch([
+		'src/scripts/common/**/*.js',
+		'src/scripts/generated/**/*.js',
+		'src/scripts/graphics/**/*.js',
+		'src/scripts/server/**/*.js',
+		'views/index.pug',
+	], { delay: 1000 }, async () => {
+		if (server) {
+			const previous = server;
+			server = undefined;
+			const closed = once(previous, 'close');
+			previous.kill();
+			await closed;
+		}
+		start();
+	}).once('ready', () => {
+		if (!server) start();
+	});
 	cb();
 };
 

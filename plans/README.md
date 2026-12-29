@@ -26,7 +26,7 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations) · [Decisions](audits/dependency-exceptions.md#dep08)
 	- [x] DEP08a · Runtime, peer resolution and WebSocket compatibility · [Verification](audits/dependency-migration.md#dep08a)
 	- [x] DEP08b · Authentication strategies · [Verification](audits/dependency-migration.md#dep08b)
-	- [ ] DEP08c · Build tools, sprite extraction and image optimizers
+	- [x] DEP08c · Build tools, sprite extraction and image optimizers · [Verification](audits/dependency-migration.md#dep08c)
 	- [ ] DEP08d · Remaining advisories and clean installation checks
 
 ### Local tools and island
@@ -181,6 +181,10 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 
 ## Confirmed defects
+
+- [ ] **P2** [F13 · Set chat tab width before the first view check](tasks/F13-chat-log-width.md) · [Reproduction](audits/dependency-migration.md#dep08c)
+
+- [x] **P2** [F12 · Serve the current development build](tasks/F12-dev-generation.md) · [Verification](audits/dependency-migration.md#dep08c)
 
 - [x] **P2** [F11 · Request the first account page after admin sign-in](tasks/F11-admin-account-page.md) · [Verification](audits/dependency-migration.md#dep08a)
 

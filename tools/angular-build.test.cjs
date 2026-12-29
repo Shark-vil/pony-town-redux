@@ -9,6 +9,16 @@ process.env.PONY_DEV_CONFIG = 'config-template.json';
 const production = require('../webpack.prod.js');
 const development = require('../webpack.dev.js');
 
+test('only production embeds the loading styles in the cached page', () => {
+	const render = require('pug').compileFile(path.resolve(__dirname, '../views/index.pug'));
+	const page = production => render({
+		host: 'http://localhost:8092/', script: '/assets/scripts/bootstrap.js', production, inlineStyle: '.loading{}',
+	});
+	assert.match(page(true), /<style>\.loading\{\}<\/style>/);
+	assert.doesNotMatch(page(false), /\.loading\{\}/);
+	assert.match(page(false), /href="\/assets\/styles\/style-inline\.css"/);
+});
+
 test('Angular resource entries return the rendered template and track included Pug files', async t => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pony-template-'));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

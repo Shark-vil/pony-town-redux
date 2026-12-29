@@ -5,7 +5,9 @@ require('source-map-support').install();
 import 'reflect-metadata';
 import Promise from 'bluebird';
 import fs from 'fs';
-import { argv } from 'yargs';
+import yargs from 'yargs';
+
+export const argv = yargs(process.argv.slice(2)).parseSync();
 
 (global as any).DEVELOPMENT = process.env.NODE_ENV !== 'production';
 (global as any).BETA = !!argv.beta;
