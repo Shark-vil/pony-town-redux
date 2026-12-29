@@ -383,6 +383,10 @@ npm start
 
 To repeat the [CI checks](.github/workflows/push.yml) after a successful build, run `npm run check-architecture -- --compiled` and `npm run test-js`. If the checker reports a missing or stale compiled dependency, verify the import and rebuild. See [module ownership](AGENTS.md#code-ownership).
 
+After the first build, run `npm test` to compile and test or `npm run test-ts` to run the TypeScript sources directly. Use `npm run test-ts-watch` for source edits. With a separate `npm run ts-watch` process, `npm run test-watch` watches the compiled files. Each change starts a fresh test process.
+
+Run `npm run coverage` for the TypeScript HTML report in `coverage-remapped/index.html`. To refresh it as the compiler writes files, run `npx --no-install gulp test --coverage` alongside `npm run ts-watch`. The coverage task uses the normal build's source maps.
+
 ### Beta environment (with dev tools and in-development features)
 
 ```bash

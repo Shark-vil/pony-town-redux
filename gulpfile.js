@@ -15,7 +15,6 @@ const liveServer = require('gulp-live-server');
 const sizereport = require('gulp-sizereport');
 const markdownTree = require('markdown-tree');
 const del = require('del');
-const mocha = require('gulp-spawn-mocha');
 const spawn = require('child_process').spawn;
 const { pipeline } = require('stream/promises');
 const argv = require('yargs').argv;
@@ -25,11 +24,6 @@ const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'
 const HASH = _.range(0, 10).map(() => chars[Math.floor(Math.random() * chars.length)]).join('');
 
 let development = true;
-
-function swallowError(e) {
-	console.log(e.message);
-	this.emit('end');
-}
 
 const runAsync = (command, args) => new Promise((resolve, reject) => {
 	const proc = spawn(command, args)
@@ -197,29 +191,17 @@ const sassTools = buildSass('tools', 'src/styles/style-tools.scss', 'build/asset
 const sassAdmin = buildSass('admin', 'src/styles/style-admin.scss', 'build/assets-admin');
 const sassTasks = gulp.series(sassMain, sassInline, sassTools, sassAdmin);
 
-const testScripts = ['src/scripts/tests/**/*.js'];
 const ts = npmScript('ts');
 
-const tests = () => gulp.src(testScripts, { read: false })
-	.pipe(mocha({
-		exit: true,
-		reporter: 'progress',
-		timeout: 10000,
-	}))
-	.on('error', swallowError);
-
-const coverage = () => gulp.src(testScripts, { read: false })
-	.pipe(mocha({
-		exit: true,
-		reporter: 'progress',
-		timeout: 10000,
-		istanbul: {
-			print: 'none',
-		},
-	}));
-
-const remap = () => gulp.src('coverage/coverage.json')
-	.pipe(require('remap-istanbul/lib/gulpRemapIstanbul')({ reports: { html: 'coverage-remapped' } }));
+const watchTests = cb => {
+	// Rerun in a fresh process. Reloading modules in place registers Mongoose models twice.
+	const args = ['--', '--timeout', '10000'];
+	if (argv.debugTests) args.push('--inspect');
+	const run = argv.coverage ? npmScript('coverage-js') : npmScript(argv.typescript ? 'test-ts' : 'test-js', args);
+	const files = [argv.typescript ? 'src/ts/**/*.ts' : 'src/scripts/**/*.js', 'src/tests/**/*.{json,txt,png}'];
+	gulp.watch(files, { delay: 1000, ignoreInitial: !argv.initial }, () => run().catch(error => console.error(error.message)));
+	cb();
+};
 
 const size = () => gulp.src([
 	'build/assets/*.js',
@@ -298,7 +280,6 @@ const sw = npmScript('sw');
 
 const assets = gulp.series(assetsCopy, assetsRev);
 const common = gulp.series(manifest, hash, rollbar, changelog, shaders, assets, sassTasks);
-const covRemap = gulp.series(coverage, remap);
 
 const watch = cb => {
 	gulp.watch(['CHANGELOG.md', 'DEVCHANGELOG.md'], changelog);
@@ -306,7 +287,7 @@ const watch = cb => {
 	gulp.watch(['src/ts/graphics/shaders/*.glsl'], shaders);
 
 	if (argv.coverage || argv.tests) {
-		gulp.watch(['src/scripts/**/*.js'], { debounceDelay: 1000 }, argv.coverage ? covRemap : tests);
+		return watchTests(cb);
 	}
 
 	cb();
@@ -320,12 +301,6 @@ const watchTools = cb => {
 		// gulp.watch([path.join(config.assetsPath, 'assets/**/*')], { debounceDelay: 1000, readDelay: 1000 }, sprites);
 	}
 
-	cb();
-};
-
-const watchTests = cb => {
-	const task = argv.coverage ? covRemap : tests;
-	gulp.watch(['src/scripts/**/*.js', 'src/tests/**/*.txt', 'src/tests/**/*.png'], { debounceDelay: 1000 }, task);
 	cb();
 };
 

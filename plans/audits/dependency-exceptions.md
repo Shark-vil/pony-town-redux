@@ -18,3 +18,10 @@ Use this record with the [migration log](dependency-migration.md). Recheck the r
 
 - Remove the direct `uglify-js` dependency and its separate worker minification task. [Workbox Build](https://developer.chrome.com/docs/workbox/modules/workbox-build) emits the production worker including its runtime in one operation. Repository callers use `npm run sw` and [build/sw.min.js](../../src/ts/server/server.ts). Revisit if an additional build target needs a separate JavaScript minifier.
 - Leave the externally added Permissions-Policy header alone. Chrome reported unrecognized browsing-topics, join-ad-interest-group and run-ad-auction directives. Two independent loopback probes served the same HTML from a plain Node HTTP server. The response had no policy header at the server's finish event. A local HTTP client received five directives only with a text/html content type. The application and installed server libraries contained no matching directives. The external source is unknown. Recheck the deployed origin and proxy if these warnings persist there. Do not weaken the browser policy to suppress a local warning.
+
+## DEP07
+
+2026-12-29. Independent technical and security review accepted both replacements before implementation.
+
+- Retire `gulp-spawn-mocha` 5.0.1. Its peers require Mocha 5 and Istanbul 0.4. The [Gulp watchers](../../gulpfile.js) can run the same npm tasks as the command line with the existing subprocess helper. Preserve their ten-second test timeout, log the failure and rerun on the next change. Revisit if a future runner requires Gulp stream processing.
+- Retire `remap-istanbul`. [c8](https://github.com/bcoe/c8) reads the source maps that the TypeScript build already emits. Keep the HTML report in `coverage-remapped`. Reconsider a separate remapper only if a future transform breaks the mapping back to the TypeScript sources.

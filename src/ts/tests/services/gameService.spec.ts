@@ -23,7 +23,7 @@ describe('GameService', () => {
 	const storage = stubClass(StorageService);
 
 	beforeEach(() => {
-		clock = sandbox.useFakeTimers();
+		clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		sandbox.stub(data, 'socketOptions').returns({ hash: 1729, client: [], server: [] });
 		model.savePony.reset();
 		model.join.reset();

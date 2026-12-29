@@ -8,6 +8,8 @@ import * as path from 'path';
 import del from 'del';
 import { once, mapValues } from 'lodash';
 import { spawnSync } from 'child_process';
+import { use } from 'chai';
+import chaiAsPromised from 'chai-as-promised';
 import sinon from 'sinon';
 import { loadAndInitSheets } from '../client/spriteUtils';
 import { setPaletteManager } from '../client/mixins';
@@ -16,7 +18,7 @@ import { spriteSheets } from '../generated/sprites';
 import { pathTo } from '../server/paths';
 import { loadImage, loadImageSync, createCanvas } from './canvasUtilsNode';
 
-require('chai').use(require('chai-as-promised'));
+use(chaiAsPromised);
 
 (global as any).TESTS = true;
 (global as any).TOOLS = true;

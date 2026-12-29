@@ -34,7 +34,7 @@ describe('liveEndPoint', () => {
 	}
 
 	beforeEach(() => {
-		clock = useFakeTimers();
+		clock = useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 		model = {
 			findByIdAndUpdate() { },
 			findById() { },
@@ -50,20 +50,21 @@ describe('liveEndPoint', () => {
 	});
 
 	afterEach(() => {
-		clock.restore();
 		liveEndPoint.destroy();
+		clock.restore();
 	});
 
-	it('clears removed items after 10 minutes', () => {
+	it('clears removed items after 10 minutes', async () => {
 		const item = { _id: 'foo', deleteOne: stub().returns({ exec: stub().resolves() }) };
 		(stub(model, 'findById') as any).withArgs('foo').returns({ exec: () => Promise.resolve(item) });
 		clock.setSystemTime(10000);
 		stubFind([]);
 
-		return liveEndPoint.removeItem('foo')
-			.then(() => clock.tick(1 * MINUTE + 100))
-			.then(() => liveEndPoint.getAll())
-			.then(result => expect(result.deletes).eql(['foo']));
+		await liveEndPoint.removeItem('foo');
+		clock.tick(10 * MINUTE);
+		expect((await liveEndPoint.getAll()).deletes).eql(['foo']);
+		clock.tick(MINUTE);
+		expect((await liveEndPoint.getAll()).deletes).eql([]);
 	});
 
 	describe('get()', () => {

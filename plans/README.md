@@ -22,7 +22,7 @@ The [review of `9fba467`](audits/9fba467-review.md) records the Docker and relea
 - [x] **P1** [DEP04 · Migrate Angular, TypeScript and webpack](dependency-migration.md#dep04-angular-build-stack) · [Verification](audits/dependency-migration.md#dep04) · [Decisions](audits/dependency-exceptions.md#dep04)
 - [x] **P2** [DEP05 · Migrate Sass, Bootstrap and PostCSS](dependency-migration.md#dep05-stylesheets) · [Verification](audits/dependency-migration.md#dep05)
 - [x] **P2** [DEP06 · Update Workbox and browser metadata](dependency-migration.md#dep06-browser-delivery) · [Verification](audits/dependency-migration.md#dep06) · [Decisions](audits/dependency-exceptions.md#dep06)
-- [ ] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage)
+- [x] **P2** [DEP07 · Update test and coverage tooling](dependency-migration.md#dep07-tests-and-coverage) · [Verification](audits/dependency-migration.md#dep07) · [Decisions](audits/dependency-exceptions.md#dep07)
 - [ ] **P3** [DEP08 · Review remaining install deprecations](dependency-migration.md#dep08-install-deprecations)
 
 ### Local tools and island
