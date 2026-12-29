@@ -29,24 +29,25 @@ jobs:
           git lfs fetch --all origin
           git remote add gitlab "https://gitlab.com/${GITLAB_PROJECT_PATH}.git"
 
-          auth=$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          gitlab=(git -c "http.https://gitlab.com/.extraHeader=Authorization: Basic $auth")
+          git config credential.https://gitlab.com.helper '!f() { if [ "$1" = get ]; then printf "username=oauth2\npassword=%s\n" "$GITLAB_TOKEN"; fi; }; f'
+          export GIT_TERMINAL_PROMPT=0
           lfs_log="$RUNNER_TEMP/gitlab-lfs.log"
 
           for attempt in {1..18}; do
             echo "Uploading missing LFS objects (attempt $attempt of 18)"
-            if "${gitlab[@]}" -c lfs.concurrenttransfers=2 lfs push --all gitlab >"$lfs_log" 2>&1; then
-              cat "$lfs_log"
-              "${gitlab[@]}" push --mirror gitlab
+            if GIT_CURL_VERBOSE=1 git -c lfs.concurrenttransfers=4 lfs push --all gitlab >"$lfs_log" 2>&1; then
+              grep -oE "Uploading LFS objects: *[0-9]+% \([0-9]+/[0-9]+\)" "$lfs_log" | tail -n 1 || true
+              git push --mirror gitlab
               git for-each-ref --format='%(objectname)%09%(refname)' refs/heads refs/tags | LC_ALL=C sort >"$RUNNER_TEMP/source-refs"
-              "${gitlab[@]}" ls-remote --refs --heads --tags gitlab | LC_ALL=C sort >"$RUNNER_TEMP/mirror-refs"
+              git ls-remote --refs --heads --tags gitlab | LC_ALL=C sort >"$RUNNER_TEMP/mirror-refs"
               diff -u "$RUNNER_TEMP/source-refs" "$RUNNER_TEMP/mirror-refs"
               exit 0
             fi
 
-            if (( attempt == 18 )) || ! grep -qiE 'rate limit exceeded|HTTP (status )?429|status code:? 429' "$lfs_log"; then
-              cat "$lfs_log"
+            echo 'Git LFS HTTP response counts:'
+            grep -oiE "HTTP/[0-9.]+ [0-9]{3}" "$lfs_log" | sort | uniq -c || true
+            if (( attempt == 18 )) || ! grep -qiE 'rate limit exceeded|HTTP(/[0-9.]+| status)? 429|status code:? 429' "$lfs_log"; then
+              grep -oE "Uploading LFS objects: *[0-9]+% \([0-9]+/[0-9]+\)" "$lfs_log" | tail -n 1 || true
               exit 1
             fi
 
