@@ -504,6 +504,7 @@ Start with the [developer guide](docs/README.md) to change a sign, trace a playe
 - `src/ts/common/constants.ts` - global settings
 - `src/ts/server/maps/*` - maps configuration and setup
 - [Server modes](src/ts/modes/server.ts) - static registration and configuration checks
+- [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blob/docs/guide/mode.md) - make a map with a spawn and a private sign reply
 - [Expedition](src/ts/modes/expedition/README.md) - sample map, spawn and gathering rules
 - [World startup](src/ts/server/start.ts) - terrain, initialization and the game loop
 - `src/ts/components/services/audio.ts` - adding/removing sound tracks

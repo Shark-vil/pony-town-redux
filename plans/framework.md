@@ -105,7 +105,7 @@ flowchart LR
     FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
 ```
 
-Repeat the [FW02](framework-log.md#travel-and-reconnect) and [FW03](framework-log.md#branch-pine) browser checks on the foundation before moving code. Follow the [next implementation prompt](framework-mode-isolation-prompt.md) through FW02B. Finish the author walkthrough before expanding the SDK or building Studio. Independent asset sourcing can proceed in parallel.
+Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, Studio and later stages.
 
 ## Asset packs
 
@@ -211,7 +211,7 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 
 ## FW02B Mode isolation
 
-**Proposed outcome.** An author can add a server with a map, spawn and clickable sign by editing one mode folder, one static registration and a local server entry. Editing a reward or adding a resource with existing art stays inside the folder. A new object type also needs explicit shared and client registration under `modes/`. The engine supplies the operations. It has no list of Expedition rules or objects.
+An author can add a server with a map, spawn and clickable sign by editing one mode folder, one static registration and a local server entry. Editing a reward or adding a resource with existing art stays inside the folder. A new object type also needs explicit shared and client registration under `modes/`. The engine supplies the operations. It has no list of Expedition rules or objects.
 
 Use the [proposed layout](#proposed-source-layout) and [implementation prompt](framework-mode-isolation-prompt.md). Keep direct TypeScript imports, the current Play selector and one coordinated build. Reviewed mode code runs with the privileges of its host. Folder boundaries provide organization and build checks. Runtime discovery, sandboxing and independent installation belong to [FW08](#fw08-distribution-and-isolation).
 
@@ -234,7 +234,7 @@ Use the [proposed layout](#proposed-source-layout) and [implementation prompt](f
 
 ### FW02B.3 Author walkthrough
 
-Follow the guide from the local production preview in a disposable checkout. Use documented SDK exports to add a temporary server-only mode with a spawn and sign. Register it, rebuild and enter it through Play. Verify a private reply, reconnect and isolation from both existing servers. Then remove the test mode, registration and server entry, rebuild and rejoin town and Expedition.
+Follow [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blob/docs/guide/mode.md) from the local production preview in a disposable checkout. Use documented SDK exports to add a temporary server-only mode with a spawn and sign. Register it, rebuild and enter it through Play. Verify a private reply, reconnect and isolation from both existing servers. Then remove the test mode, registration and server entry, rebuild and rejoin town and Expedition.
 
 **Acceptance.** Record the exact files touched. The new mode needs no engine, SDK, generator, build configuration or client edits. Change the Expedition reward and pine delay independently inside its folder and undo both. Verify the [guide, API and source links](#documentation-is-part-of-the-feature) in the production preview. Keep the recipe and regression coverage. Ship only town and Expedition.
 

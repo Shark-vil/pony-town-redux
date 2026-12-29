@@ -8,7 +8,7 @@ import { createInventory } from '../../modes/expedition/server/inventory';
 import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
 import { expedition } from '../../modes/expedition/server';
 import { town } from '../../server/maps/town';
-import type { ServerMode } from '../../modes/server';
+import { registerModes, ServerMode } from '../../modes/server';
 import { interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
@@ -116,6 +116,37 @@ describe('World', () => {
 		interactWith(client, sign);
 		expect(client.saysQueue.map(q => q[1])).deep.equal(['A private reply']);
 		for (const id of ['island', 'house']) expect(() => findOrCreateMapForClient(world, id, client)).to.throw('Invalid map id');
+	});
+
+	it('keeps the SDK walkthrough sign private when the same character rejoins', () => {
+		const meadow = createMode('meadow', 16, 17, place => {
+			place('sign', 16, 15, 'Meadow', () => ({ message: 'Welcome to the meadow!' }));
+		});
+		const modes = registerModes([town, expedition, meadow]);
+		world = createWorld(modes.get('meadow')!);
+		world.mode.install(world);
+		const sign = world.getMainMap().regions.flatMap(r => r.entities).find(e => e.name === 'Meadow')!;
+		client = mockClient({ isConnected: true, characterState: {} });
+		const peer = mockClient({ isConnected: true, characterState: {} });
+		world.joinClientToWorld(client);
+		world.joinClientToWorld(peer);
+		expect(client.map.id).equal('meadow');
+		interactWith(client, sign);
+		expect(client.saysQueue.map(q => q[1])).deep.equal(['Welcome to the meadow!']);
+		expect(peer.saysQueue).empty;
+
+		world.leaveClient(client);
+		const returning = mockClient({
+			accountId: client.accountId, characterId: client.characterId, isConnected: true, characterState: {},
+		});
+		world.joinClientToWorld(returning);
+		expect(returning.pony.id).equal(client.pony.id);
+		interactWith(client, sign);
+		expect(client.saysQueue).length(1);
+		expect(returning.saysQueue).empty;
+		interactWith(returning, sign);
+		expect(returning.saysQueue.map(q => q[1])).deep.equal(['Welcome to the meadow!']);
+		expect(peer.saysQueue).empty;
 	});
 
 	it('rejects a reserved public name and an invalid SDK spawn', () => {

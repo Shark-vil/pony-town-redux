@@ -8,10 +8,9 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) covers town and Expedition before the folder move. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
+The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) and the [author walkthrough](framework-log.md#fw02b3-author-walkthrough) cover the mode folder change. See the [framework cards](#redux-framework) for the next steps.
 
-1. **FW02B · Keep each mode in one folder.** Follow the [mode isolation prompt](framework-mode-isolation-prompt.md). With [server startup](framework-log.md#fw02b1-server-selection) and [content](framework-log.md#fw02b2-content-and-views) separated, [prove the author workflow](framework.md#fw02b3-author-walkthrough) with a temporary second mode before expanding the SDK.
-2. **FW03B · Collect independent assets.** This work can proceed separately. Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
+1. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -79,21 +78,21 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 
 ### Redux framework
 
-Keep the social game as the default and [Expedition](framework.md#expedition) as the only bundled example. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. This stream is separate from the upstream gap count. Card IDs stay stable when priorities change.
+Keep the social game as the default and [Expedition](framework.md#expedition) as the only bundled example. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. Town maps stay behind [their default entry](../src/ts/server/maps/town.ts). Full town extraction remains future work. Framework cards do not count toward the upstream gaps. Card IDs stay stable when priorities change.
 
-[Implementation prompt for the next cycle](framework-mode-isolation-prompt.md)
+[FW02B implementation and verification instructions](framework-mode-isolation-prompt.md)
 
 - [x] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · [Sign and source checks](framework-log.md#enter-expedition) · [Independent first run](framework-log.md#first-sign-walkthrough)
 - [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Session fixes](framework-log.md#travel-and-reconnect) · [Travel, restart and saves in Chrome](framework-log.md#town-and-expedition)
 - [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
 - [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
 - [x] **P1** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine and catalog](framework-log.md#branch-pine) · [Two browsers, guide edits and save recovery](framework-log.md#guide-edits-and-recovery)
-- [ ] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · [Comparison baseline](framework-log.md#baseline-checks)
+- [x] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · [Comparison baseline](framework-log.md#baseline-checks)
 	- [x] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle) · [Two servers and the town upgrade](framework-log.md#fw02b1-server-selection)
 	- [x] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views) · [Catalog, save recovery and artwork](framework-log.md#fw02b2-content-and-views)
-	- [ ] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough)
+	- [x] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough) · [Temporary mode and teardown](framework-log.md#fw02b3-author-walkthrough)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
-- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · After FW02B, preview the selected FW03A pack
+- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload
 - [ ] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · Only on demonstrated demand, subject to [release checks](framework.md#verification-and-recovery)
