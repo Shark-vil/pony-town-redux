@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/variables';
+@use 'partials/variables' as *;
 
 .modal-body {
 	max-height: 72vh;

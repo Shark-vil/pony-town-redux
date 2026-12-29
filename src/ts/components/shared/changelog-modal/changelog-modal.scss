@@ -1,4 +1,5 @@
-@import 'partials/variables';
+@use 'sass:color';
+@use 'partials/variables' as *;
 
 :host {
 	display: block;
@@ -84,7 +85,7 @@
 }
 
 .changelog-list code {
-	background: var(--ui-control, #{darken($body-bg, 5%)});
+	background: var(--ui-control, #{color.adjust($body-bg, $lightness: -5%, $space: hsl)});
 	padding: 0 4px;
 	border-radius: 3px;
 	font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;

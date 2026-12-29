@@ -2,5 +2,5 @@
 	button.game-button.dropdown-toggle.no-arrow(dropdownToggle title="Swap")
 		fa-icon([icon]="swapIcon", [fixedWidth]="true")
 		fa-icon.timer-icon([icon]="timerIcon", [style.display]="timeout ? 'block' : 'none'")
-	.dropdown-menu.dropdown-menu-right.swap-box-menu(*dropdownMenu)
+	.dropdown-menu.dropdown-menu-end.swap-box-menu(*dropdownMenu)
 		character-list((selectCharacter)="swapPony($event)", (close)="dropdown.close()", [inGame]="true")

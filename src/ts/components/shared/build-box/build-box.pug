@@ -86,8 +86,8 @@ section.catalog(*ngIf="open" aria-label="Building", [class.compact]="compact && 
 			ng-container(*ngSwitchCase="'floor'")
 				button(type="button" title="Paint area", [attr.aria-pressed]="game.floorArea",
 					(click)="game.floorArea = !game.floorArea; game.floorStart = undefined") Paint area
-				span.ml-2(*ngIf="game.floorArea") Drag with the mouse or tap two corners (max {{maxArea}} tiles). Esc cancels.
-				span.ml-2(*ngIf="!game.floorArea") Click or drag to paint · Shift samples · Wheel changes material · Space changes color
+				span.ms-2(*ngIf="game.floorArea") Drag with the mouse or tap two corners (max {{maxArea}} tiles). Esc cancels.
+				span.ms-2(*ngIf="!game.floorArea") Click or drag to paint · Shift samples · Wheel changes material · Space changes color
 			span(*ngSwitchDefault) {{root ? 'Choose a category' : items.length + ' choices'}}
 		.settings(*ngIf="tab === 'Settings'")
 			button(type="button", [disabled]="!canSave", (click)="command('savemap', 'Overwrite your save for this map?')")

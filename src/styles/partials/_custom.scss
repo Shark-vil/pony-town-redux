@@ -1,5 +1,7 @@
-@import './variables';
-@import './mixins';
+@use 'sass:color';
+@use 'sass:map';
+@use 'variables' as *;
+@use 'mixins' as *;
 
 // container
 
@@ -9,10 +11,8 @@
 
 // links
 
-a.text-muted {
-  @include hover {
-    color: $link-hover-color !important;
-  }
+a.text-muted:hover {
+	color: $link-hover-color !important;
 }
 
 .alert-link {
@@ -58,28 +58,14 @@ code {
 	text-transform: uppercase;
 }
 
-.badge-none {
-	@include badge-variant($none);
-}
-
-.badge-test {
-	@include badge-variant($dev);
-}
-
-.badge-dev {
-	@include badge-variant($dev);
-}
-
-.badge-mod {
-	@include badge-variant($mod);
-}
-
-.badge-owner {
-	@include badge-variant($owner);
-}
-
-.badge-forbidden {
-	@include badge-variant($forbidden);
+// The server labels and character tag picker both select a badge by name.
+@each $name, $value in map.merge($theme-colors, (
+	"none": $none, "test": $dev, "dev": $dev, "mod": $mod, "owner": $owner, "forbidden": $forbidden
+)) {
+	.badge-#{$name} {
+		color: color-contrast($value);
+		background-color: $value;
+	}
 }
 
 // dropdown / popover
@@ -89,12 +75,21 @@ code {
 	z-index: 100;
 }
 
+// The local dropdown directive and color picker position menus without Bootstrap's Popper attributes.
+.dropdown-menu {
+	top: 100%;
+	left: 0;
+	margin-top: var(--bs-dropdown-spacer);
+}
+
 .dropup > .dropdown-menu {
 	top: auto;
 	bottom: 100%;
+	margin-top: 0;
+	margin-bottom: var(--bs-dropdown-spacer);
 }
 
-.dropdown-menu-right {
+.dropdown-menu-end {
 	right: 0;
 	left: auto;
 }
@@ -159,6 +154,7 @@ code {
 
 .dropdown-in-outlet {
 	position: absolute;
+	margin-top: 0;
 	left: 0;
 	top: 0;
 }
@@ -196,7 +192,8 @@ code {
 }
 
 .btn-xs {
-  @include button-size($btn-padding-y-xs, $btn-padding-x-xs, $font-size-xs, $line-height-xs, $border-radius-xs);
+	@include button-size($btn-padding-y-xs, $btn-padding-x-xs, $font-size-xs, $border-radius-xs);
+	--bs-btn-line-height: #{$line-height-xs};
 }
 
 .btn-dark {
@@ -214,11 +211,11 @@ code {
 @each $color, $value in $theme-colors {
   .btn-group, .input-group-append, .input-group-prepend {
 		> .btn-#{$color}:not(:last-child) {
-			border-right-color: darken($value, 10%);
+			border-right-color: color.adjust($value, $lightness: -10%, $space: hsl);
 		}
 
 		> .btn-#{$color}:not(:first-child) {
-			border-left-color: darken($value, 10%);
+			border-left-color: color.adjust($value, $lightness: -10%, $space: hsl);
 		}
 	}
 }
@@ -239,6 +236,58 @@ code {
 }
 
 // form
+
+input.form-control, .form-select {
+	height: $input-height;
+}
+
+.form-group {
+	margin-bottom: 1rem;
+}
+
+.form-text {
+	display: block;
+}
+
+.form-inline {
+	display: flex;
+	flex-flow: row wrap;
+	align-items: center;
+
+	@include media-breakpoint-up(sm) {
+		label, .form-group {
+			display: flex;
+			align-items: center;
+			margin-bottom: 0;
+		}
+
+		> .form-control, .form-group > .form-control, .input-group {
+			width: auto;
+		}
+	}
+}
+
+// Dropdown hosts and button groups stay together next to the input.
+.input-group-append, .input-group-prepend {
+	display: flex;
+
+	> .btn + .btn { margin-left: -1px; }
+}
+
+.input-group-append > .btn:not(:last-child),
+.input-group-prepend > .btn:not(:first-child) {
+	border-radius: 0;
+}
+
+.input-group-append > .btn:last-child {
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
+.input-group-prepend > .btn:first-child {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
 
 .form-control[disabled] {
 	color: $input-disabled-color;
@@ -303,7 +352,7 @@ small.form-text {
 		margin-bottom: 1rem;
 		
 		.nav-link {
-			color: darken($body-color, 40%);
+			color: color.adjust($body-color, $lightness: -40%, $space: hsl);
 			margin-right: 0.5rem;
 
 			&:hover {
@@ -364,20 +413,16 @@ tabset.fixed-height {
 
 // alert
 
-.alert-success {
-	@include alert-variant($alert-success-bg, $alert-success-bg, $alert-success-color);
-}
-
-.alert-info {
-	@include alert-variant($alert-info-bg, $alert-info-bg, $alert-info-color);
-}
-
-.alert-warning {
-	@include alert-variant($alert-warning-bg, $alert-warning-bg, $alert-warning-color);
-}
-
-.alert-danger {
-	@include alert-variant($alert-danger-bg, $alert-danger-bg, $alert-danger-color);
+@each $name, $bg, $text in
+	(success, $alert-success-bg, $alert-success-color),
+	(info, $alert-info-bg, $alert-info-color),
+	(warning, $alert-warning-bg, $alert-warning-color),
+	(danger, $alert-danger-bg, $alert-danger-color) {
+	.alert-#{$name} {
+		--bs-alert-bg: #{$bg};
+		--bs-alert-border-color: #{$bg};
+		--bs-alert-color: #{$text};
+	}
 }
 
 // modal
@@ -407,7 +452,7 @@ tabset.fixed-height {
 body.modal-open {
 	overflow-y: scroll; /* Always show scrollbar space */
 	
-	@include media-breakpoint-down(xs) {
+	@include media-breakpoint-down(sm) {
 		overflow-y: auto; /* Hide on mobile */
 	}
 }
@@ -434,18 +479,4 @@ body.modal-open::-webkit-scrollbar-thumb {
 body.modal-open {
 	scrollbar-color: rgba(200, 200, 200, 0.3) transparent;
 	scrollbar-width: thin;
-}
-
-// custom controls
-
-.custom-control-label {
-	vertical-align: middle;
-}
-
-.modal-checkboxes {
-	.custom-checkbox > .custom-control-label {
-		&::before, &::after {
-			margin-top: 2px;
-		}
-	}
 }

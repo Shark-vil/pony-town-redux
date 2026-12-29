@@ -1,7 +1,7 @@
 button.game-button((keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()" type="button" title="Notifications", [attr.aria-label]="'Notifications (' + count + ')'",
 	[attr.aria-expanded]="open", (click)="open = !open")
 	fa-icon([icon]="bellIcon", [fixedWidth]="true")
-	span.badge.badge-pill.badge-danger(*ngIf="count" aria-live="polite") {{count}}
+	span.badge.rounded-pill.badge-danger(*ngIf="count" aria-live="polite") {{count}}
 .dropdown-menu.show((keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()", *ngIf="open" role="region" aria-label="Notifications")
 	.px-3.py-2.text-muted(*ngIf="!count") No notifications
 	notification-item(*ngFor="let n of notifications", [notification]="n")

@@ -1,4 +1,5 @@
-@import '../../../../styles/partials/variables';
+@use 'sass:color';
+@use 'partials/variables' as *;
 
 :host ::ng-deep #chat-log {
 	position: fixed;
@@ -73,11 +74,11 @@ action-button {
 				border: 2px solid rgba($body-bg, 0.2);
 
 				&:hover {
-					background: lighten($body-bg, 8%);
+					background: color.adjust($body-bg, $lightness: 8%, $space: hsl);
 				}
 
 				&:active {
-					background: lighten($body-bg, 12%);
+					background: color.adjust($body-bg, $lightness: 12%, $space: hsl);
 				}
 			}
 		}

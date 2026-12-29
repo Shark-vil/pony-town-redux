@@ -1,3 +1,6 @@
+@use 'sass:color';
+@use 'sass:math';
+
 // bootstrap
 
 $primary: #ca7e4e;
@@ -25,10 +28,6 @@ $border-color: #555;
 $focus-color: #50a5ff;
 $headers-color: #ddbb74;
 $grass-color: #90ee90;
-
-:root {
-	--grass-color: #{$grass-color};
-} 
 
 $friends-color: #40bf19;
 $party-color: #50b5ff;
@@ -68,23 +67,30 @@ $chat-whisper: #ffa1df;
 $chat-announcement: #F0E68C;
 
 $chat-colors: (
-	system: lighten(#bbb, 5%),
-	admin: lighten(#ff69b4, 7%),
-	mod: lighten(#b689ff, 7%),
+	system: color.adjust(#bbb, $lightness: 5%, $space: hsl),
+	admin: color.adjust(#ff69b4, $lightness: 7%, $space: hsl),
+	mod: color.adjust(#b689ff, $lightness: 7%, $space: hsl),
 	party: $chat-party,
-	thinking: darken($chat-color, 15%),
-	party-thinking: darken($chat-party, 15%),
+	thinking: color.adjust($chat-color, $lightness: -15%, $space: hsl),
+	party-thinking: color.adjust($chat-party, $lightness: -15%, $space: hsl),
 	announcement: $chat-announcement,
 	party-announcement: $chat-party,
-	supporter-1: lighten($supporter-1, 7%),
-	supporter-2: lighten($supporter-2, 7%),
-	supporter-3: lighten($supporter-3, 7%),
-	supporter-4: lighten($supporter-4, 7%),
+	supporter-1: color.adjust($supporter-1, $lightness: 7%, $space: hsl),
+	supporter-2: color.adjust($supporter-2, $lightness: 7%, $space: hsl),
+	supporter-3: color.adjust($supporter-3, $lightness: 7%, $space: hsl),
+	supporter-4: color.adjust($supporter-4, $lightness: 7%, $space: hsl),
 	whisper: $chat-whisper,
 	whisper-announcement: $chat-whisper
 );
 
-$enable-print-styles: false;
+$enable-dark-mode: false;
+$enable-rfs: false;
+$grid-breakpoints: (xs: 0, sm: 576px, md: 768px, lg: 992px, xl: 1200px);
+$container-max-widths: (sm: 540px, md: 720px, lg: 960px, xl: 1140px);
+$grid-gutter-width: 30px;
+$container-padding-x: $grid-gutter-width;
+$border-radius: .25rem;
+$input-btn-focus-width: .2rem;
 
 $spacer: 16px;
 
@@ -95,24 +101,33 @@ $body-color: #eee;
 $inverse-bg: #eee;
 $inverse-color: #444;
 
-$dark-bg: darken($body-bg, 7%);
+$dark-bg: color.adjust($body-bg, $lightness: -7%, $space: hsl);
 
 // links
+$link-decoration: none;
+$link-hover-decoration: underline;
 $link-color: #d88856;
-$link-hover-color: lighten($link-color, 15%);
+$link-hover-color: color.adjust($link-color, $lightness: 15%, $space: hsl);
 
 // fonts
-// $font-family-sans-serif: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+$font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
+	"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+$small-font-size: 80%;
 $font-size: 14px;
 
 $headings-font-weight: 600;
 
 $text-muted: #9C9C9C;
+$body-secondary-color: $text-muted;
 $text-smuted: #ccc;
 
 $hr-border-color: $border-color;
+$hr-opacity: 1;
 
 // alerts
+$alert-padding-y: .75rem;
+$alert-padding-x: 1.25rem;
+$alert-margin-bottom: 1rem;
 $alert-success-color: #b3e9b4;
 $alert-success-bg: #519f52;
 $alert-info-color: #dce5f7;
@@ -129,7 +144,7 @@ $nav-tabs-link-active-border-color: $border-color;
 $nav-tabs-link-active-color: #eee;
 
 // navbar
-$nav-link-hover-bg: fade-out(#000, 0.7);
+$nav-link-hover-bg: rgba(#000, .3);
 
 // components
 $border-radius-base: 3px;
@@ -139,7 +154,7 @@ $border-radius-xs: 2px;
 
 // buttons
 $input-btn-focus-color: rgba($focus-color, .3);
-$input-focus-border-color: lighten($focus-color, 10);
+$input-focus-border-color: color.adjust($focus-color, $lightness: 10%, $space: hsl);
 $input-btn-padding-y-sm: .375rem;
 $input-btn-padding-x-sm: .65rem;
 $btn-padding-x-xs: 5px;
@@ -147,37 +162,57 @@ $btn-padding-y-xs: 1px;
 $font-size-xs: 0.858rem;
 $line-height-xs: 17px;
 $btn-default-color: #333;
+$btn-close-opacity: .8;
 
 // dropdown
+$dropdown-bg: white;
+$dropdown-color: #212529;
+$dropdown-link-color: #212529;
+$dropdown-link-hover-color: #16181b;
+$dropdown-link-hover-bg: #f8f9fa;
+$dropdown-item-padding-x: 1.5rem;
 $dropdown-link-disabled-color: #a6acb1;
+$tooltip-color: white;
+$popover-bg: white;
+$popover-header-bg: #f7f7f7;
+$popover-header-color: $inverse-color;
+$popover-body-color: $inverse-color;
+$popover-body-padding-x: .75rem;
+$popover-body-padding-y: .5rem;
+$progress-bg: #e9ecef;
 
 // forms
 $input-bg: #222;
 $input-color: #ddd;
-$input-disabled-bg: lighten($input-bg, 5%);
-$input-disabled-color: darken($input-color, 35%);
+$input-disabled-bg: color.adjust($input-bg, $lightness: 5%, $space: hsl);
+$input-disabled-color: color.adjust($input-color, $lightness: -35%, $space: hsl);
 $input-border-color: $border-color;
+$form-select-indicator-color: #858585;
 
 // custom controls
-$custom-control-indicator-focus-box-shadow: 0 0 0 3px rgba($focus-color, .5);
-$custom-control-indicator-size: 1.2rem;
-// $custom-control-gutter: 1.7rem;
-$custom-control-indicator-checked-bg: $secondary;
-$custom-control-indicator-checked-disabled-bg: rgba($secondary, .5);
-$custom-control-label-disabled-color: $text-muted;
-$custom-control-indicator-active-bg: rgba($secondary, .6);
-$custom-control-indicator-checked-color: white;
-$custom-control-indicator-bg-size: 65% 65%;
-$custom-control-indicator-border-color: $border-color;
+$form-check-input-width: 1.2rem;
+$form-check-padding-start: 1.7rem;
+$form-check-input-bg: $input-bg;
+$form-check-input-border: 1px solid $border-color;
+$form-check-input-checked-bg-color: $secondary;
+$form-check-input-focus-box-shadow: 0 0 0 3px rgba($focus-color, .5);
 
 // modals
 $modal-content-bg: $dark-bg;
+$modal-inner-padding: 1rem;
+$modal-footer-margin-between: .5rem;
 // $modal-content-border-color: #666;
 $modal-header-border-color: #444;
 $modal-footer-border-color: $modal-header-border-color;
 
 // tables
-$table-sm-cell-padding: 0.4rem;
+$table-cell-padding-y: .75rem;
+$table-cell-padding-x: .75rem;
+$table-cell-padding-y-sm: .3rem;
+$table-cell-padding-x-sm: .3rem;
+$table-bg: transparent;
+$table-color: $body-color;
+$table-hover-color: $body-color;
 $table-border-color: #6c757d;
 $table-hover-bg: #3a3a3a;
 
@@ -186,6 +221,7 @@ $badge-padding-x: 0.4rem;
 $badge-padding-y: 0.27rem;
 
 // code
+$code-font-size: 87.5%;
 $code-color: #d2b28f;
 $code-bg: #292929;
 
@@ -211,6 +247,13 @@ $flag-black: #3e4347;
 $flag-yellow: #ffe62e;
 $flag-green: #00aa00;
 
-@import "node_modules/bootstrap/scss/functions";
-@import "node_modules/bootstrap/scss/variables";
-@import "node_modules/bootstrap/scss/mixins";
+// Bootstrap 5.3 uses integer RGB channels to look up luminance. Sass 2 removed its three channel helpers.
+@function red($value) { @return math.round(color.channel($value, "red", $space: rgb)); }
+@function green($value) { @return math.round(color.channel($value, "green", $space: rgb)); }
+@function blue($value) { @return math.round(color.channel($value, "blue", $space: rgb)); }
+
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";

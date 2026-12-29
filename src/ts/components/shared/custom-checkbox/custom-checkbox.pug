@@ -1,11 +1,11 @@
-.custom-control.custom-checkbox.mb-2([class.disabled]="disabled")
+.form-check.mb-2([class.disabled]="disabled")
 	label
-		input.custom-control-input(
+		input.form-check-input(
 			type="checkbox",
 			[disabled]="disabled",
 			[(ngModel)]="checked",
 			(ngModelChange)="checkedChange.emit(checked)",
 			[attr.aria-describedby]="help ? helpId : undefined")
-		.custom-control-label
+		.form-check-label
 			ng-content
 	small.form-text.text-muted.mt-0(*ngIf="help", [id]="helpId") {{help}}

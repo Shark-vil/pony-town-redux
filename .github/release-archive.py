@@ -10,7 +10,7 @@ archive = Path(sys.argv[2])
 build_paths = (
     ".dockerignore", ".npmrc", "Dockerfile", "compose.yaml", "compose.ghcr.yaml",
     "docker/init-config.cjs", "docker/init-mongo.js", "config-template.json",
-    "tools/patch-ag-sockets.cjs", "tools/angular-resource.cjs",
+    "tools/patch-ag-sockets.cjs", "tools/angular-resource.cjs", "tools/styles.cjs",
     "package.json", "package-lock.json", "gulpfile.js", "tsconfig*.json",
     "webpack*.js", "workbox-config.js", "pony-town.js", "cli.js",
     "LICENSE_*.txt", "CHANGELOG.md", "DEVCHANGELOG.md",

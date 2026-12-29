@@ -31,7 +31,7 @@ button.game-button(type="button" title="Minimap (N)" aria-label="Minimap" aria-k
 		label Nearby players
 			input(type="color", [(ngModel)]="prefs.other", (change)="save()")
 		button.btn.btn-default.btn-sm(type="button", (click)="save(true)") Reset
-		button.btn.btn-primary.btn-sm.float-right(type="button", (click)="options = false") Done
+		button.btn.btn-primary.btn-sm.float-end(type="button", (click)="options = false") Done
 	.legend(*ngIf="expanded && !options")
 		span(*ngFor="let place of places")
 			i([style.background]="place.color")

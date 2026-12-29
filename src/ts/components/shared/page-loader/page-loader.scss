@@ -1,5 +1,5 @@
-@import "../../../../styles/partials/variables";
-@import "../../../../styles/partials/page-loader";
+@use 'partials/variables' as *;
+@use 'partials/page-loader';
 
 // legacy overrides (minimal)
 .page-loader {

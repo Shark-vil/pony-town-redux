@@ -1,4 +1,5 @@
-@import '../../../../styles/partials/variables';
+@use 'sass:color';
+@use 'partials/variables' as *;
 
 .pony-box {
 	color: var(--ui-text, #333);
@@ -82,7 +83,7 @@
 	}
 
 	&.tag-owner {
-		background: darken($owner, 7%);
+		background: color.adjust($owner, $lightness: -7%, $space: hsl);
 		background: linear-gradient(to bottom, #ff9999, #ff4444 10%, #cc0000);
 		color: #3b2f1a;
 	}
@@ -92,18 +93,18 @@
 	}
 
 	&.tag-sup2 {
-		background: darken($supporter-2, 7%);
+		background: color.adjust($supporter-2, $lightness: -7%, $space: hsl);
 		background: linear-gradient(to bottom, #ffcd99, #ffaa3b 10%, #c77305);
 		color: #3b2f1a;
 	}
 
 	&.tag-sup3 {
-		background: darken($supporter-3, 7%);
+		background: color.adjust($supporter-3, $lightness: -7%, $space: hsl);
 		background: linear-gradient(to bottom, #fffda4, #ffde3b 10%, #fdbb0b);
 		color: #49391c;
 	}
 	&.tag-sup4 {
-		background: darken($supporter-4, 7%);
+		background: color.adjust($supporter-4, $lightness: -7%, $space: hsl);
 		background: linear-gradient(to bottom, #b8f2c8, #8ae6a0 12.5%, #5cd98c 25%, #2ecc71 37.5%, #27ae60 50%, #229954 62.5%, #1e8449 75%, #196f3d);
 		color: #0d4d2a;
 	}
@@ -112,7 +113,7 @@
 	}
 
 	&.tag-party-pending {
-		background: desaturate(lighten($party-color, 8%), 35%);
+		background: color.adjust($party-color, $lightness: 8%, $saturation: -35%, $space: hsl);
 		color: #fff;
 		opacity: 0.85;
 	}
@@ -123,7 +124,7 @@
 	}
 
 	&.tag-friend-request {
-		background: desaturate(lighten($friends-color, 8%), 35%);
+		background: color.adjust($friends-color, $lightness: 8%, $saturation: -35%, $space: hsl);
 		color: #fff;
 		opacity: 0.85;
 	}
@@ -366,7 +367,6 @@
 	display: none;
 }
 
-::ng-deep .pony-box.pony-box-wide.pony-box-compact .site-info .mr-1,
 ::ng-deep .pony-box.pony-box-wide.pony-box-compact .site-info .me-1 {
 	margin-right: 0 !important;
 }
@@ -409,7 +409,6 @@
 		display: none;
 	}
 
-	:host ::ng-deep .pony-box.pony-box-wide .site-info .mr-1,
 	:host ::ng-deep .pony-box.pony-box-wide .site-info .me-1 {
 		margin-right: 0 !important;
 	}

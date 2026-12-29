@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/mixins';
+@use 'partials/mixins' as *;
 
 .pony-info-preview {
 	display: flex;

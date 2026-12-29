@@ -1,15 +1,17 @@
-@import '../../../../styles/partials/variables';
+@use 'sass:color';
+@use 'sass:math';
+@use 'partials/variables' as *;
 
 $slider-bg: #aaa;
 $slider-fill: #eaeaea;
 
 $bar-height: 8px;
 $bar-control-size: 20px;
-$bar-border-radius: $bar-height / 2;
+$bar-border-radius: math.div($bar-height, 2);
 
 :host {
 	display: inline-block;
-	padding: 2px ($bar-control-size - $bar-height + 10px) / 2;
+	padding: 2px math.div($bar-control-size - $bar-height + 10px, 2);
 	width: 100%;
 	
 	&:focus {
@@ -26,14 +28,14 @@ $bar-border-radius: $bar-height / 2;
 	border-radius: $bar-border-radius;
 
 	&.disabled {
-		background: darken($slider-bg, 20%);
+		background: color.adjust($slider-bg, $lightness: -20%, $space: hsl);
 
 		.slider-bar-fill {
-			background: darken($progress-bg, 20%);
+			background: color.adjust($progress-bg, $lightness: -20%, $space: hsl);
 		}
 
 		.slider-bar-control {
-			background: darken(theme-color('default'), 20%);
+			background: color.adjust($default, $lightness: -20%, $space: hsl);
 		}
 	}
 }
@@ -61,12 +63,12 @@ $bar-border-radius: $bar-height / 2;
 
 .slider-bar-control {
 	position: absolute;
-	left: -$bar-control-size / 2;
-	top: -($bar-control-size - $bar-height) / 2;
+	left: math.div(-$bar-control-size, 2);
+	top: math.div($bar-height - $bar-control-size, 2);
 	width: $bar-control-size;
 	height: $bar-control-size;
 	border-radius: 50%;
-	background: var(--ui-text, #{theme-color('default')});
+	background: var(--ui-text, #{$default});
 	box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
 	
 	:host:focus & {

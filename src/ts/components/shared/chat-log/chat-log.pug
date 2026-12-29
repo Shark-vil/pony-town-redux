@@ -41,23 +41,23 @@
 					fa-icon([icon]="chatMenuIcon", [fixedWidth]="true")
 				.dropdown-menu.chat-tabs-menu(*dropdownMenu (keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 					button.dropdown-item(*ngFor="let channel of channels" type="button", [class.active]="activeTab === channel.id", (click)="switchTab(channel.id)")
-						fa-icon.mr-2([icon]="channel.icon", [fixedWidth]="true")
+						fa-icon.me-2([icon]="channel.icon", [fixedWidth]="true")
 						| {{ channel.label }}
 					.dropdown-divider(*ngIf="conversations.length")
 					.chat-menu-conversation(*ngFor="let conversation of conversations")
 						button.dropdown-item(type="button", [class.active]="activeTab === 'whisper' && activeConversation === conversation",
 							(click)="selectConversation(conversation)")
-							fa-icon.mr-2([icon]="whisperIcon", [fixedWidth]="true")
+							fa-icon.me-2([icon]="whisperIcon", [fixedWidth]="true")
 							span.chat-menu-name {{ conversationLabel(conversation) }}
 							span.chat-tab-count(*ngIf="conversation.unread") {{ conversation.unread }}
 						button.dropdown-item.chat-menu-close(type="button", [attr.aria-label]="'Close conversation with ' + conversationLabel(conversation)",
 							(click)="chatMenu.close(); closeConversation(conversation)") ×
 					.dropdown-divider
 					button.dropdown-item(*ngIf="conversations.length" type="button", (click)="chatMenu.close(); closeWhispers()")
-						fa-icon.mr-2([icon]="closeWhispersIcon", [fixedWidth]="true")
+						fa-icon.me-2([icon]="closeWhispersIcon", [fixedWidth]="true")
 						| Close whispers…
 					button.dropdown-item(type="button", (click)="chatMenu.close(); chatSettings.emit()")
-						fa-icon.mr-2([icon]="chatSettingsIcon", [fixedWidth]="true")
+						fa-icon.me-2([icon]="chatSettingsIcon", [fixedWidth]="true")
 						| Chat settings…
 		.chat-log-body
 			.chat-log-scroll-outer()

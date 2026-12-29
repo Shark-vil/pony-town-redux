@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/variables';
+@use 'partials/variables' as *;
 
 $character-list-width: 300px;
 $character-list-max-width: calc(100vw - 70px);
@@ -124,6 +124,12 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 			padding: $character-list-item-padding;
 			flex: 1;
 			position: relative;
+			font-weight: normal;
+			color: var(--ui-text, #{$dropdown-link-color});
+			cursor: pointer;
+			text-decoration: none;
+			overflow: hidden;
+			transition: background-color .2s, color .2s;
 
 			&:before {
 				content: '';
@@ -140,12 +146,6 @@ $character-list-selected-bg: $nav-tabs-link-active-color;
 			> portrait-box {
 				margin-right: 6px !important;
 			}
-			font-weight: normal;
-			color: var(--ui-text, #{$dropdown-link-color});
-			cursor: pointer;
-			text-decoration: none;
-			overflow: hidden;
-			transition: background-color .2s, color .2s;
 
 			&:hover,
 			&:focus {

@@ -1,4 +1,4 @@
-@import 'partials/variables';
+@use 'partials/variables' as *;
 
 .icon-gallery {
 	padding: 15px;

@@ -4,7 +4,7 @@
 
 	div(*ngIf="showLoginWarning")
 		.alert.alert-warning.mb-3(role="alert")
-			fa-icon.mr-1.text-center([icon]="warningIcon" size="lg")
+			fa-icon.me-1.text-center([icon]="warningIcon" size="lg")
 			strong Важно:
 			
 			div([class.collapse]="!showFullWarning", [class.show]="showFullWarning")
@@ -31,7 +31,7 @@
 
 				hr
 
-				fa-icon.mr-1.text-center([icon]="warningIcon" size="lg")
+				fa-icon.me-1.text-center([icon]="warningIcon" size="lg")
 				strong Notice:
 				|  You are entering the main development build of the server.
 
@@ -70,7 +70,7 @@
 		small.form-text.text-muted.mb-2(*ngIf="registering") Use 3–24 Latin or Russian letters, digits or underscores for your nickname and 15–128 characters for your password.
 		div(#challenge)
 		.border.border-danger.rounded.p-2.my-2(*ngIf="error" role="alert") {{error}}
-		button.btn.btn-primary.mr-2(type="submit", [disabled]="pending") {{registering ? 'Create account' : 'Sign in'}}
+		button.btn.btn-primary.me-2(type="submit", [disabled]="pending") {{registering ? 'Create account' : 'Sign in'}}
 		button.btn.btn-link(type="button", [disabled]="pending", (click)="registering = !registering; error = ''") {{registering ? 'Back to sign in' : 'Create an account'}}
 
 	div(*ngIf="signUpProviders.length")
@@ -85,7 +85,7 @@
 				[style.border-bottom-color]="p.color"
 				title="Sign in using {{p.name}}")
 				fa-icon([icon]="icon(p.id)", [fixedWidth]="true" size="lg")
-				.sr-only Sign in or sign up using {{p.name}}
+				.visually-hidden Sign in or sign up using {{p.name}}
 
 	div(*ngIf="signInProviders.length")
 		.sign-in-heading.text-center
@@ -101,7 +101,7 @@
 				[style.border-bottom-color]="p.color"
 				title="Sign in using {{p.name}}")
 				fa-icon([icon]="icon(p.id)", [fixedWidth]="true" size="lg")
-				.sr-only Sign in using {{p.name}}
+				.visually-hidden Sign in using {{p.name}}
 
 	div.text-center(*ngIf="local")
 		.btn-group.dropdown(dropdown)

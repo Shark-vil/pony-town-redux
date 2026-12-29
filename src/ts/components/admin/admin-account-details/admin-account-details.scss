@@ -1,4 +1,4 @@
-@import 'partials/variables';
+@use 'partials/variables' as *;
 
 .spoiler-text {
 	background: $body-color;

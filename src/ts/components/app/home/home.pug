@@ -6,7 +6,7 @@ div(*ngIf="!playing")
 		page-loader
 
 		div(*ngIf="!loading")
-			h1.sr-only(focusTitle) Home
+			h1.visually-hidden(focusTitle) Home
 
 			.form-group(*ngIf="authError")
 				.alert.alert-danger(role="alert")
@@ -35,7 +35,7 @@ div(*ngIf="!playing")
 				// 👉 ВОТ ТУТ теперь правильно вставлен warning
 				.form-group(*ngIf="showLoginWarning")
 					.alert.alert-warning(role="alert")
-						fa-icon.mr-1([icon]="warningIcon" size="lg")
+						fa-icon.me-1([icon]="warningIcon" size="lg")
 						strong Важно:
 						
 						div([class.collapse]="!showFullWarning", [class.show]="showFullWarning")
@@ -62,7 +62,7 @@ div(*ngIf="!playing")
 
 							hr
 
-							fa-icon.mr-1([icon]="warningIcon" size="lg")
+							fa-icon.me-1([icon]="warningIcon" size="lg")
 							strong Notice:
 							|  You are entering the main development build of the server.
 

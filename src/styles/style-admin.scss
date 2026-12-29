@@ -1,4 +1,3 @@
-@import 'partials/variables';
-@import 'partials/bootstrap-admin';
-@import 'partials/shared';
-@import 'partials/admin';
+@use 'partials/bootstrap-admin';
+@use 'partials/shared';
+@use 'partials/admin';

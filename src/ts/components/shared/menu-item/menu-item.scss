@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/variables';
+@use 'partials/variables' as *;
 
 .navbar-link {
 	border-top: solid $navbar-link-border transparent;

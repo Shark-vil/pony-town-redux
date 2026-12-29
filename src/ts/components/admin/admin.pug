@@ -4,7 +4,7 @@
 		.admin-initializing
 			version-notice(*ngIf="model.versionError || model.connectionFailed", [connectionFailed]="model.connectionFailed")
 			div(*ngIf="loading && !model.versionError && !model.connectionFailed")
-				fa-icon.mr-1([icon]="spinnerIcon", animation="spin")
+				fa-icon.me-1([icon]="spinnerIcon", animation="spin")
 				| {{loading}}...
 
 		menu-bar([loading]="model.loading", [account]="model.account", (signOut)="signOut()")
@@ -21,5 +21,5 @@
 
 .admin-error(*ngIf="model.error")
 	.alert.alert-danger
-		button.close.ml-2((click)="model.error = undefined") &times;
+		button.btn-close.float-end.ms-2(type="button", aria-label="Close", (click)="model.error = undefined")
 		| {{model.error}}

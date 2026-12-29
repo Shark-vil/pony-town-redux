@@ -36,17 +36,17 @@ ng-template(#gameCharacterModal)
 		(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 		button.game-button.dropdown-toggle.no-arrow(type="button" dropdownToggle [title]="'Status — ' + currentStatus.name" aria-label="Player status")
 			fa-icon([icon]="currentStatus.icon", [style.color]="currentStatus.color", [fixedWidth]="true")
-		.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+		.dropdown-menu.dropdown-menu-end(*dropdownMenu)
 			button.dropdown-item.padded(type="button", *ngFor="let s of statuses", [attr.aria-pressed]="s.id === currentStatus.id",
 				(click)="setStatus(s.id); statusMenu.close()")
-				fa-icon.mr-2([icon]="s.icon", [style.color]="s.color", [fixedWidth]="true")
+				fa-icon.me-2([icon]="s.icon", [style.color]="s.color", [fixedWidth]="true")
 				|  {{s.name}}
 			.dropdown-divider
 			label.dropdown-item.padded.mb-0
-				input.mr-2(type="checkbox", [(ngModel)]="game.settings.account.highlightChat", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				input.me-2(type="checkbox", [(ngModel)]="game.settings.account.highlightChat", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
 				| Highlight looking for chat
 			label.dropdown-item.padded.mb-0
-				input.mr-2(type="checkbox", [(ngModel)]="game.settings.account.highlightRoleplay", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
+				input.me-2(type="checkbox", [(ngModel)]="game.settings.account.highlightRoleplay", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
 				| Highlight looking for roleplay
 	notification-list#notifications([notifications]="notifications", [notificationsLength]="notifications.length")
 	chat-log#chat-log(
@@ -83,20 +83,20 @@ div
 			|  #[a(href="/privacypolicy.html" target="_blank" rel="noopener") Privacy policy]
 		div(*ngIf="cookies.settings")
 			label.d-block
-				input.mr-2(type="checkbox" checked disabled)
+				input.me-2(type="checkbox" checked disabled)
 				| Required for sessions, security and your choices
 			label.d-block
-				input.mr-2(type="checkbox", [(ngModel)]="cookies.preferences")
+				input.me-2(type="checkbox", [(ngModel)]="cookies.preferences")
 				| Remember the last tabs in the character editor and actions panel
 			label.d-block(*ngIf="cookies.analyticsAvailable")
-				input.mr-2(type="checkbox", [(ngModel)]="cookies.analytics")
+				input.me-2(type="checkbox", [(ngModel)]="cookies.analytics")
 				| Share page visits with Google Analytics
 			label.d-block(*ngIf="cookies.diagnosticsAvailable")
-				input.mr-2(type="checkbox", [(ngModel)]="cookies.diagnostics")
+				input.me-2(type="checkbox", [(ngModel)]="cookies.diagnostics")
 				| Send browser error reports to Rollbar
 		.d-flex.flex-wrap
-			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(true)") Accept all
-			button.btn.btn-default.mr-2.mb-1((click)="cookies.save(false)") Reject optional
+			button.btn.btn-default.me-2.mb-1((click)="cookies.save(true)") Accept all
+			button.btn.btn-default.me-2.mb-1((click)="cookies.save(false)") Reject optional
 			button.btn.btn-default.mb-1(*ngIf="!cookies.settings", (click)="cookies.settings = true") Customize
 			button.btn.btn-primary.mb-1(*ngIf="cookies.settings", (click)="cookies.save()") Save choices
 
@@ -107,15 +107,15 @@ div
 		.app-version
 			| Status #[b {{version}}] | 
 			a.changelog-link((click)="openChangelog()") Changelog
-		.text-right
+		.text-end
 			.d-flex.flex-wrap
-				.text-nowrap.mr-2
+				.text-nowrap.me-2
 					| &copy; 2024-{{date | date:'yyyy'}}
-					|  #[a.text-muted.mr-1([href]="twitterLink" target="_blank") {{copyright}}] | 
+					|  #[a.text-muted.me-1([href]="twitterLink" target="_blank") {{copyright}}] |
 				.text-nowrap
-					a.text-muted.mr-2(*ngIf="twitterLink", [href]="twitterLink" target="_blank" title="Twitter")
+					a.text-muted.me-2(*ngIf="twitterLink", [href]="twitterLink" target="_blank" title="Twitter")
 					fa-icon([icon]="twitterIcon", [fixedWidth]="true") |
-				a.text-muted.mr-2(*ngIf="contactEmail" href="mailto:{{contactEmail}}" target="_blank" title="Email")
+				a.text-muted.me-2(*ngIf="contactEmail" href="mailto:{{contactEmail}}" target="_blank" title="Email")
 						fa-icon([icon]="emailIcon", [fixedWidth]="true")
 			div
 				button.btn.btn-link.btn-sm.p-0((click)="showCookies()") Cookie settings

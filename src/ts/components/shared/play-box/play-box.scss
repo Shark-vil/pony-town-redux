@@ -1,4 +1,4 @@
-@import '../../../../styles/partials/variables';
+@use 'partials/variables' as *;
 
 .btn-group.d-flex {
 	display: flex;

@@ -4,7 +4,7 @@
 	button.game-button.dropdown-toggle.no-arrow(dropdownToggle (click)="false" title="Friends",
 		(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 		fa-icon([icon]="friendsIcon", [fixedWidth]="true")
-	.friends-dropdown-menu.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+	.friends-dropdown-menu.dropdown-menu.dropdown-menu-end(*dropdownMenu)
 		.dropdown.character-select-search.input-group.rounded-0(
 			[class.has-supporter-icon]="getSupporterLevel() > 0",
 			(mousedown)="$event.stopPropagation()", (mouseup)="$event.stopPropagation()",
@@ -18,7 +18,7 @@
 				.dropdown(dropdown #settingsDropdown="ag-dropdown")
 					button.btn.btn-secondary.rounded-0(type="button" dropdownToggle title="Friends settings", (click)="$event.stopPropagation()")
 						fa-icon([icon]="cogIcon")
-					.dropdown-menu.dropdown-menu-right.shadow(*dropdownMenu)
+					.dropdown-menu.dropdown-menu-end.shadow(*dropdownMenu)
 						form.px-2.pb-2(*ngIf="canJoin", (ngSubmit)="joinParty(code.value); settingsDropdown.close()", (click)="$event.stopPropagation()")
 							input.form-control.form-control-sm(#code placeholder="Party invite code" aria-label="Party invite code" maxlength="18")
 							button.btn.btn-sm.btn-primary.mt-1(type="submit") Join party
@@ -61,7 +61,7 @@
 					[focusOnOpen]="false",
 					[focusOnClose]="false")
 					button.d-flex(type="button" dropdownToggle)
-						portrait-box.mr-2([pony]="f.ponyInfo" size="small", [noBorder]="true")
+						portrait-box.me-2([pony]="f.ponyInfo" size="small", [noBorder]="true")
 						.flex-grow-1.friends-item-details
 							.friends-item-name {{f.actualName}}&#160;
 								span.text-muted.ms-3(*ngIf="getNote(f)", [tooltip]="getNote(f)" title="Note")
@@ -70,10 +70,10 @@
 									fa-icon([icon]="faThumbtack")
 							.friends-item-more
 								.text-muted.friends-item-account {{f.accountName}}
-						.friends-presence.text-muted.ml-2(*ngIf="f.online")
+						.friends-presence.text-muted.ms-2(*ngIf="f.online")
 							div {{f.location}}
 							div(*ngIf="statuses[f.presence || 0] as status", [style.color]="status.text") {{status.name}}
-						.friends-presence.text-muted.ml-2(*ngIf="!f.online")
+						.friends-presence.text-muted.ms-2(*ngIf="!f.online")
 							div {{formatLastSeen(f.lastSeenAt) || 'Offline'}}
 							.text-truncate([title]="f.lastServer || ''") {{f.lastServer}}
 					.options-dropdown-menu.pony-menu.dropdown-menu.shadow(*dropdownMenu)

@@ -5,7 +5,7 @@
 			fa-icon(*ngIf="isLeader", [icon]="leaderIcon", [fixedWidth]="true" title="You are party leader")
 		.dropdown-menu.party-options(*dropdownMenu)
 			ng-container(*ngIf="details as party")
-				.px-3.py-1.font-weight-bold {{party.name}}
+				.px-3.py-1.fw-bold {{party.name}}
 				form.px-2.py-1(*ngIf="canRename", (ngSubmit)="manage('rename', name.value)", (click)="$event.stopPropagation()", (keydown)="$event.key !== 'Escape' && $event.stopPropagation()")
 					input.form-control.form-control-sm(#name aria-label="Party name" maxlength="32", [value]="party.name")
 					button.btn.btn-sm.btn-primary.mt-1(type="submit") Rename party

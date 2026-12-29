@@ -1,5 +1,5 @@
 ng-template(#effectsTooltip)
-	.text-left
+	.text-start
 		p Preview effects for your character: Blush, Zzz, Tears, Cry, Hearts and Magic.
 		p Magic effect requires a horn to be selected.
 		p.mb-0
@@ -9,7 +9,7 @@ ng-template(#effectsTooltip)
 			|  and above.
 
 ng-template(#descriptionTooltip)
-	.text-left
+	.text-start
 		p Description and tags help you organize and search for your ponies.
 		p Use # tags to be able to quickly find specific ponies like #oc #winter or #unicorn
 		p
@@ -17,11 +17,11 @@ ng-template(#descriptionTooltip)
 			| and @1 @2 @3 ... to order them manually.
 
 ng-template(#backgroundTooltip)
-	.text-left
+	.text-start
 		p Sets the background color used in the preview for this character. The Reset button restores the default green.
 
 ng-template(#previewTooltip)
-	.text-left
+	.text-start
 		p Controls how your character preview is shown.
 		p You can change scale, toggle background, turn head, flip, and hide/show name or tag.
 
@@ -29,8 +29,8 @@ page-loader(*ngIf="!playing")
 
 .row(*ngIf="!playing && !loading")
 	.col-lg-6.text-center
-		h1.sr-only(focusTitle) Characters
-		h2.sr-only Character selection
+		h1.visually-hidden(focusTitle) Characters
+		h2.visually-hidden Character selection
 		.mx-auto(style="max-width: 400px;")
 			about-button.mb-3
 			character-select(
@@ -47,16 +47,16 @@ page-loader(*ngIf="!playing")
 			.form-group.text-center
 				button.btn.btn-lg.btn-default([disabled]="!canDuplicate", (click)="duplicate()" aria-label="Duplicate character")
 					| Duplicate
-				button.btn.btn-lg.btn-default.ml-2([disabled]="!canRevert", (click)="revert()" aria-label="Revert changes")
+				button.btn.btn-lg.btn-default.ms-2([disabled]="!canRevert", (click)="revert()" aria-label="Revert changes")
 					| Revert
-				button.btn.btn-lg.btn-default.ml-2([disabled]="!canSave", (click)="save()" aria-label="Save character")
+				button.btn.btn-lg.btn-default.ms-2([disabled]="!canSave", (click)="save()" aria-label="Save character")
 					| Save
 
 			play-box(*ngIf="!inGameMode" label="Save & Play", [(error)]="error")
 			play-notice(*ngIf="!inGameMode")
 
 	.col-lg-6.character-tabs([setOutlineHidden]="!customOutlines", [class.character-tab-warning]="updateWarning")
-		h2.sr-only Character customization
+		h2.visually-hidden Character customization
 		.character-tabs-undo-wrap
 			.character-tabs-undo-btns
 				button.nav-link([class.disabled]="!canUndo", [disabled]="!canUndo", (click)="undo()", [tooltip]="isMobile ? 'Undo' : 'Undo (Ctrl+Z)'" aria-label="Undo")
@@ -81,13 +81,13 @@ page-loader(*ngIf="!playing")
 							.dropdown.btn-group(dropdown)
 								button.btn.btn-default.dropdown-toggle(
 									dropdownToggle aria-labelledby="social-site-label" aria-describedby="social-site-help")
-									fa-icon.mr-1(
+									fa-icon.me-1(
 										*ngIf="site?.icon", [icon]="icon(site.icon)", [fixedWidth]="true", [style.color]="site.color"
 										size="lg", [attr.aria-label]="site.icon")
 									strong {{site?.name}}
 								.dropdown-menu(*dropdownMenu)
 									a.dropdown-item(*ngFor="let s of sites", (click)="site = s")
-										fa-icon.mr-1(
+										fa-icon.me-1(
 											*ngIf="s.icon", [icon]="icon(s.icon)", [fixedWidth]="true", [style.color]="s.color"
 											size="lg", [attr.aria-label]="s.icon")
 										strong {{s.name}}
@@ -95,16 +95,16 @@ page-loader(*ngIf="!playing")
 					.row.form-group(*ngIf="tags.length > 1")
 						label#social-site-label.col-sm-4.col-form-label Show tags
 						.col-sm-8
-							.dropdown.btn-group.ml-1(dropdown *ngIf="tags.length > 1")
+							.dropdown.btn-group.ms-1(dropdown *ngIf="tags.length > 1")
 								button.btn.btn-default.dropdown-toggle(dropdownToggle aria-label="Show tag")
 									span.badge.character-tag-badge(*ngIf="tag.id", [ngClass]="'badge-' + tag.className")
-										fa-icon.mr-1(*ngIf="tag.icon", [icon]="tag.icon", [fixedWidth]="true")
+										fa-icon.me-1(*ngIf="tag.icon", [icon]="tag.icon", [fixedWidth]="true")
 										span {{tag.id}}
 									strong(*ngIf="!tag.id") {{tag.name}}
 								.dropdown-menu(*dropdownMenu)
 									a.dropdown-item(*ngFor="let t of tags", (click)="tag = t")
 										span.badge.character-tag-badge(*ngIf="t.id", [ngClass]="'badge-' + t.className")
-											fa-icon.mr-1(*ngIf="t.icon", [icon]="t.icon", [fixedWidth]="true")
+											fa-icon.me-1(*ngIf="t.icon", [icon]="t.icon", [fixedWidth]="true")
 											span {{t.id}}
 										strong(*ngIf="!t.id") {{t.name}}
 
@@ -131,8 +131,8 @@ page-loader(*ngIf="!playing")
 						label.col-sm-4.col-form-label Export/Import options
 						.col-sm-8
 							button.btn.btn-sm.btn-default((click)="exportPony()") Export pony
-							button.btn.btn-sm.btn-default.ml-1((click)="exportPonies()") Export all ponies
-							button.btn.btn-sm.btn-default.ml-1((click)="importFile.click()") Import ponies
+							button.btn.btn-sm.btn-default.ms-1((click)="exportPonies()") Export all ponies
+							button.btn.btn-sm.btn-default.ms-1((click)="importFile.click()") Import ponies
 							input.d-none(#importFile type="file", (change)="importPonies(importFile.files?.[0])")
 
 
@@ -140,7 +140,7 @@ page-loader(*ngIf="!playing")
 						.col-sm-4.col-lock-box
 							label.col-form-label
 								| Effects
-								fa-icon.text-muted.ml-2([icon]="infoIcon", [tooltip]="effectsTooltip" containerClass="tooltip-desc")
+								fa-icon.text-muted.ms-2([icon]="infoIcon", [tooltip]="effectsTooltip" containerClass="tooltip-desc")
 							check-box.lock-box(
 								[icon]="eraserIcon",
 								[checked]="hasCustomEffects",
@@ -168,7 +168,7 @@ page-loader(*ngIf="!playing")
 						.col-sm-4.col-lock-box
 							label.col-form-label
 								| Preview
-								fa-icon.text-muted.ml-2([icon]="infoIcon", [tooltip]="previewTooltip" containerClass="tooltip-desc")
+								fa-icon.text-muted.ms-2([icon]="infoIcon", [tooltip]="previewTooltip" containerClass="tooltip-desc")
 							check-box.lock-box(
 								[icon]="resetIcon",
 								[checked]="hasCustomPreviewSettings",
@@ -182,7 +182,7 @@ page-loader(*ngIf="!playing")
 									.dropdown(dropdown #previewScaleDropdown="ag-dropdown", [focusOnOpen]="false")
 										button.btn.btn-default.dropdown-toggle(type="button" dropdownToggle [tooltip]="isMobile ? 'Preview scale' : 'Preview scale (G / F)'" aria-haspopup="true" style="border-top-right-radius: 0; border-bottom-right-radius: 0;")
 											fa-icon([icon]="searchIcon")
-											span.ml-1 x{{previewScale}}
+											span.ms-1 x{{previewScale}}
 										.dropdown-menu(style="min-width: 120px;", *dropdownMenu)
 											button.dropdown-item((click)="previewScale = 1; previewScaleDropdown.close(); changed()") x1
 											button.dropdown-item((click)="previewScale = 2; previewScaleDropdown.close(); changed()") x2
@@ -221,7 +221,7 @@ page-loader(*ngIf="!playing")
 					.row.form-group
 						label.col-sm-4.col-form-label(for="description")
 							| Description
-							fa-icon.text-muted.ml-2([icon]="infoIcon", [tooltip]="descriptionTooltip" containerClass="tooltip-desc")
+							fa-icon.text-muted.ms-2([icon]="infoIcon", [tooltip]="descriptionTooltip" containerClass="tooltip-desc")
 						.col-sm-8
 							input.form-control#description(
 							[(ngModel)]="pony.desc" placeholder="example: with a hat #oc #winter", [maxlength]="maxDescLength")
@@ -239,7 +239,7 @@ page-loader(*ngIf="!playing")
 								.input-group-append.dropdown(*ngIf="canSaveFiles" dropdown)
 									button.btn.btn-default.dropdown-toggle(dropdownToggle *ngIf="canExport" aria-label="Export / Import")
 										fa-icon([icon]="codeIcon")
-									.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+									.dropdown-menu.dropdown-menu-end(*dropdownMenu)
 										a.dropdown-item((click)="export()") export all
 										a.dropdown-item((click)="import()") import data
 										a.dropdown-item((click)="testSize()") print compressed
@@ -251,7 +251,7 @@ page-loader(*ngIf="!playing")
 										fa-icon([icon]="saveIcon")
 									button.btn.btn-default.dropdown-toggle(dropdownToggle style="min-width: 80px")
 										strong {{animations[activeAnimation]().name}}
-									.dropdown-menu.dropdown-menu-right(*dropdownMenu)
+									.dropdown-menu.dropdown-menu-end(*dropdownMenu)
 										a.dropdown-item(*ngFor="let a of animations; let i = index", (click)="setActiveAnimation(i)")
 											| {{a().name}}
 
@@ -715,7 +715,7 @@ page-loader(*ngIf="!playing")
 							.accessory-tab(*tabContent)
 								.form-group.d-flex.justify-content-center.pt-2
 									custom-checkbox([(checked)]="previewExtra") show preview
-									em.text-muted.ml-2
+									em.text-muted.ms-2
 										| (you have to enable these accessories in-game)
 								set-selection(
 									label="Extra accessories", [set]="info.extraAccessory", [sets]="extraAccessories",

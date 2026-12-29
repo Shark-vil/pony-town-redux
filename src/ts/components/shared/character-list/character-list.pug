@@ -1,4 +1,4 @@
-.sr-only(#ariaAnnounce aria-live="assertive")
+.visually-hidden(#ariaAnnounce aria-live="assertive")
 
 .character-list([class.character-list-searchable]="searchable", [class.in-game]="inGame")
 
@@ -15,14 +15,14 @@
 			.dropdown(dropdown #tagsDropdown="ag-dropdown", *ngIf="tags.length")
 				button.btn.btn-secondary.rounded-0(type="button" dropdownToggle title="Search by tags", (click)="$event.stopPropagation()")
 					fa-icon([icon]="hashIcon")
-				.dropdown-menu.dropdown-menu-right.shadow.tag-list(*dropdownMenu)
+				.dropdown-menu.dropdown-menu-end.shadow.tag-list(*dropdownMenu)
 					ng-container(*ngIf="tags.length")
 						button.dropdown-item(*ngFor="let tag of tags", (click)="search = tag; tagsDropdown.close(); updatePonies(); $event.stopPropagation()")
 							| {{tag}}
 			.dropdown(dropdown #sortDropdown="ag-dropdown")
 				button.btn.btn-secondary.rounded-0(type="button" dropdownToggle title="Sort options", (click)="$event.stopPropagation()")
 					fa-icon([icon]="ellipsisIcon")
-				.dropdown-menu.dropdown-menu-right.shadow(*dropdownMenu)
+				.dropdown-menu.dropdown-menu-end.shadow(*dropdownMenu)
 					div.dropdown-header Sort by
 					button.dropdown-item(type="button", [class.active]="sortMode==='default'", (click)="setSortMode('default'); sortDropdown.close(); $event.stopPropagation()")
 						| Default

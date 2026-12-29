@@ -1,4 +1,3 @@
-@import 'partials/variables';
-@import 'partials/bootstrap';
-@import 'partials/shared';
-@import 'partials/interface-theme';
+@use 'partials/bootstrap';
+@use 'partials/shared';
+@use 'partials/interface-theme';

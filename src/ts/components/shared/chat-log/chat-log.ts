@@ -138,7 +138,7 @@ export function createChatLogLineDOM(clickLabel: ClickHandler, clickName: ClickH
 		]),
 		line.label = element(
 			'span',
-			'chat-line-label mr-1',
+			'chat-line-label me-1',
 			[
 				textNode('['),
 				line.labelIcon = element('span', 'chat-line-label-icon'),

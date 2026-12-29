@@ -36,7 +36,7 @@ ng-template(#ownerPanel)
 			small Building
 			.owner-row
 				button.btn.btn-sm.btn-outline-secondary.text-capitalize(*ngFor="let tab of t.tabs", (click)="t.build(tab)") {{tab}}
-			button.btn.btn-sm.btn-primary.btn-block((click)="t.run({action:'mode', mode:'player'})") Preview as player
+			button.btn.btn-sm.btn-primary.w-100((click)="t.run({action:'mode', mode:'player'})") Preview as player
 		small.d-block.mt-1(role="status") {{t.pending ? 'Waiting for server…' : t.message}}
 
 .settings-box.unselectable
@@ -44,7 +44,7 @@ ng-template(#ownerPanel)
 		button.game-button.dropdown-toggle.no-arrow(dropdownToggle type="button" title="Settings", (keydown)="editorShortcut($event, true)",
 			(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 			fa-icon([icon]="cogIcon", [fixedWidth]="true")
-		.dropdown-menu.dropdown-menu-right.settings-box-menu(*dropdownMenu)
+		.dropdown-menu.dropdown-menu-end.settings-box-menu(*dropdownMenu)
 			.settings-menu-scroll
 				ng-container(*ngIf="tools?.expanded; else settings")
 					ng-container(*ngTemplateOutlet="ownerPanel")
@@ -114,5 +114,5 @@ ng-template(#ownerPanel)
 						small.d-block.px-3(*ngIf="tools?.player && tools.message !== 'Ready'" role="status") {{tools.message}}
 					.settings-section
 						button.dropdown-item(type="button", (click)="leave()")
-							fa-icon.mr-2([icon]="signOutIcon", [fixedWidth]="true")
+							fa-icon.me-2([icon]="signOutIcon", [fixedWidth]="true")
 							| Leave

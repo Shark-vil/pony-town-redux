@@ -8,9 +8,9 @@ const gulpif = require('gulp-if');
 const rev = require('gulp-rev');
 const sass = require('gulp-sass')(require('sass'));
 const shell = require('gulp-shell');
-const cssnano = require('gulp-cssnano');
+const postcss = require('gulp-postcss');
 const imagemin = require('gulp-imagemin');
-const autoprefixer = require('gulp-autoprefixer');
+const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
 const liveServer = require('gulp-live-server');
 const sizereport = require('gulp-sizereport');
 const markdownTree = require('markdown-tree');
@@ -179,12 +179,11 @@ const assetsCopy = () => gulp.src('assets/**/*', { encoding: false })
 
 function buildSass(name, src, dest) {
 	const result = () => {
-		const compile = sass({ includePaths: ['src/styles/'] });
+		const compile = sass(sassOptions);
 		if (development) compile.on('error', sass.logError);
 		return gulp.src([src], { base: 'src' })
 			.pipe(compile)
-			.pipe(autoprefixer('last 2 versions'))
-			.pipe(gulpif(!development, cssnano({ discardComments: { removeAll: true } })))
+			.pipe(postcss(postcssPlugins(development)))
 			.pipe(gulpif(!development, rev()))
 			.pipe(gulp.dest(dest));
 	};

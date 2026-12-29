@@ -2,6 +2,7 @@ const path = require('path');
 const webpack = require('webpack');
 const { AngularWebpackPlugin } = require('@ngtools/webpack');
 
+const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
 const resource = require.resolve('./tools/angular-resource.cjs');
 
 module.exports = (development, flags, tsconfig = 'tsconfig-aot.json') => ({
@@ -30,13 +31,13 @@ module.exports = (development, flags, tsconfig = 'tsconfig-aot.json') => ({
 						loader: 'postcss-loader',
 						options: {
 							postcssOptions: {
-								plugins: [require('autoprefixer')(), require('cssnano')()],
+								plugins: postcssPlugins(development),
 							},
 						},
 					},
 					{
 						loader: 'sass-loader',
-						options: { sassOptions: { loadPaths: [__dirname, path.resolve(__dirname, 'src/styles')] } },
+						options: { sassOptions },
 					},
 				],
 			},
