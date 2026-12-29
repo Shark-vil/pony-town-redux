@@ -11,6 +11,7 @@
 ### Build, hosting and release
 
 - Keep the MIT code license at the repository root and include the separate asset notices from `licenses/` in the Docker image and source release. The synthesized UI and building sounds use CC BY 4.0.
+- License the 16 AI-generated Linden furniture and decor sprites under CC BY 4.0. See `licenses/LICENSE_LINDEN_SPRITES.txt` for the source files and attribution.
 
 - Updated the build and server startup for Node.js 24. Expanded Git LFS coverage for binary assets and updated dependency installation and CI.
 - Updated Gulp, Browserslist data, core-js, Express within the 4.x line and Passport. Preserved binary assets through the Gulp upgrade and verified local password sessions across the Passport upgrade.

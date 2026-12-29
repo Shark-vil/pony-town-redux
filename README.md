@@ -12,7 +12,8 @@ Pony Town Redux is an independent [Pony Town](https://pony.town) custom server p
 
 Pony Town Redux distributes its code under the [MIT License](LICENSE).
 
-- Art and music use CC BY-NC 4.0. Commercial use, including crowdfunding through Patreon or PayPal donations, requires permission. See [art terms](licenses/LICENSE_ART.txt) and [music terms](licenses/LICENSE_MUSIC.txt).
+- Pony Town art and music use CC BY-NC 4.0. Commercial use, including crowdfunding through Patreon or PayPal donations, requires permission. See [art terms](licenses/LICENSE_ART.txt) and [music terms](licenses/LICENSE_MUSIC.txt).
+- The 16 AI-generated Linden furniture and decor sprites use [CC BY 4.0](licenses/LICENSE_LINDEN_SPRITES.txt). Commercial use and modification are allowed with attribution.
 - The imported hoofstep library has [its own credits and license terms](licenses/LICENSE_HOOFSTEPS.txt).
 - The five synthesized interface and building sound effects use [CC BY 4.0](licenses/LICENSE_UI_SFX.txt). Commercial use and modification are allowed with attribution.
 

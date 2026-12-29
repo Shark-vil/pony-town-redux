@@ -1,0 +1,35 @@
+Pony Town Redux — Linden furniture and decor sprites
+
+These AI-generated sprites are licensed under the Creative Commons
+Attribution 4.0 International license (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+This notice covers the sprites in these source files, including their
+rendered copies in generated sprite sheets:
+
+  assets-source/objects/linden_bed_lagoon.psd
+  assets-source/objects/linden_bed_plum.psd
+  assets-source/objects/linden_bed_rose.psd
+  assets-source/objects/linden_bench.psd
+  assets-source/objects/linden_chair_lagoon.psd
+  assets-source/objects/linden_chair_plum.psd
+  assets-source/objects/linden_chair_rose.psd
+  assets-source/objects/linden_desk.psd
+  assets-source/objects/linden_dresser.psd
+  assets-source/objects/linden_hutch.psd
+  assets-source/objects/linden_nightstand.psd
+  assets-source/objects/linden_planter.psd
+  assets-source/objects/linden_sofa_lagoon.psd
+  assets-source/objects/linden_sofa_plum.psd
+  assets-source/objects/linden_sofa_rose.psd
+  assets-source/objects/linden_tea.psd
+
+You may use, copy, adapt and redistribute these sprites in any project,
+including commercial projects. Credit Pony Town Redux contributors, link
+to CC BY 4.0 and indicate any changes. The license is non-exclusive.
+You may not impose legal terms or effective technological measures that
+restrict others from exercising the rights granted by the license.
+
+Suggested credit
+Linden furniture and decor sprites by Pony Town Redux contributors,
+licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
