@@ -8,7 +8,13 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
+The immediate goal is to join Expedition through Play while existing installations still start in the social town. Follow the [framework cards](#redux-framework) in this order. Each step describes a reviewable change. Close a card only after its full acceptance checks pass.
+
+1. **Now · FW01 + FW02.** Use the [sign example](../docs/README.md#first-change) for the first documented operation. Connect a small map, spawn and sign to a second server ID through the existing Play selector. Test the default configuration, an invalid mode, a season change and reconnecting the same character to both servers. Verify that town saves survive and unavailable destinations resolve to a safe demo spawn.
+2. **Next · FW04.** Start with one tree and a configurable wood reward. Check that two clients see the tree disappear and return once, while only the collector receives the reward. Then add the shared chest and test simultaneous withdrawal of the last item. Document each SDK operation as the example uses it.
+3. **Then · FW03A.** Replace that tree and one sound through a selected pack. Rebuild, revert and compare IDs, collisions, saved characters and the harvest result. Record asset keys and provenance when choosing the fixtures in step 2.
+
+For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -77,9 +83,9 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 Keep today's social game as the default. Build one [optional Expedition example](framework.md#expedition) with three ordinary TypeScript modules. The [design decision](framework.md#architecture) keeps direct source edits supported alongside the SDK. [Asset selection](framework.md#asset-packs) applies to either mode and can proceed independently of Expedition. This stream is separate from the upstream gap count and current game queue. IDs remain stable when dependencies change.
 
 - [ ] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · **In progress** · [First change and source guide](../docs/README.md)
-- [ ] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · Preserve existing installations, define the asset contract before extending the catalog or Studio
-- [ ] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · After FW01
+- [ ] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · Use the first FW01 operation on the demo map
 - [ ] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · After FW02, using existing sprites
+- [ ] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · Use the first working resource as the replacement fixture before extending the catalog or Studio
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · After FW03A and a complete independently sourced pack
 - [ ] **P2** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · After FW03A and FW04, when new gameplay types are needed
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · After FW04, preview the selected FW03A pack
