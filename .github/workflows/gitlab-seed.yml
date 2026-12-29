@@ -1,0 +1,55 @@
+name: Seed GitLab mirror
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitlab-mirror
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Upload LFS history and mirror refs
+        shell: bash
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH }}
+        run: |
+          set -euo pipefail
+          : "${GITLAB_TOKEN:?Set the GITLAB_TOKEN repository secret}"
+          : "${GITLAB_PROJECT_PATH:?Set the GITLAB_PROJECT_PATH repository variable}"
+
+          git clone --mirror https://github.com/Shark-vil/pony-town-redux.git repository.git
+          cd repository.git
+          git lfs fetch --all origin
+          git remote add gitlab "https://gitlab.com/${GITLAB_PROJECT_PATH}.git"
+
+          auth=$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          gitlab=(git -c "http.https://gitlab.com/.extraHeader=Authorization: Basic $auth")
+          lfs_log="$RUNNER_TEMP/gitlab-lfs.log"
+
+          for attempt in {1..18}; do
+            echo "Uploading missing LFS objects (attempt $attempt of 18)"
+            if "${gitlab[@]}" -c lfs.concurrenttransfers=2 lfs push --all gitlab >"$lfs_log" 2>&1; then
+              cat "$lfs_log"
+              "${gitlab[@]}" push --mirror gitlab
+              git for-each-ref --format='%(objectname)%09%(refname)' refs/heads refs/tags | LC_ALL=C sort >"$RUNNER_TEMP/source-refs"
+              "${gitlab[@]}" ls-remote --refs --heads --tags gitlab | LC_ALL=C sort >"$RUNNER_TEMP/mirror-refs"
+              diff -u "$RUNNER_TEMP/source-refs" "$RUNNER_TEMP/mirror-refs"
+              exit 0
+            fi
+
+            if (( attempt == 18 )) || ! grep -qiE 'rate limit exceeded|HTTP (status )?429|status code:? 429' "$lfs_log"; then
+              cat "$lfs_log"
+              exit 1
+            fi
+
+            echo "GitLab rate limited LFS. Waiting 65 seconds before resuming."
+            sleep 65
+          done
