@@ -21,6 +21,7 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 			await fs.mkdir(path.join(root, dir), { recursive: true });
 		}
 		await fs.copyFile(path.join(__dirname, 'dev-server.cjs'), script);
+		await fs.copyFile(path.join(__dirname, 'asset-pack.cjs'), path.join(root, 'tools/asset-pack.cjs'));
 		await fs.writeFile(path.join(root, 'docker/init-config.cjs'), "module.exports = () => { throw new Error('Docker selected'); };");
 		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify({
 			host: 'http://localhost:8092/', port: 8092, db: 'mongodb://localhost/test',
@@ -32,13 +33,21 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 				return { db: () => ({ command: async () => {} }), close: async () => {} };
 			} };
 		`);
+		const trees = 'assets-source/trees/tree';
+		await fs.cp(trees, path.join(root, trees), { recursive: true });
 		for (const file of [
-			'src/scripts/server/server.js', 'build/sw.min.js', 'assets/images/pony.png',
+			'src/scripts/server/server.js', 'build/sw.min.js', 'assets/sounds/click.wav',
+			'assets/sounds/place.wav', 'assets/sounds/undo.wav', 'assets/sounds/rotate.wav', 'assets/sounds/hover.wav',
+			'assets/images/pony.png', 'assets/images/pony2.png', 'assets/images/pony2a.png',
 			'src/ts/generated/sprites.ts', 'src/ts/generated/gameplay.ts', 'src/ts/generated/terrain.bin',
 		]) {
 			await fs.mkdir(path.join(root, path.dirname(file)), { recursive: true });
 			await fs.writeFile(path.join(root, file), '');
 		}
+		const { resolveAssetPack, buildReport, spriteStamp } = require('./asset-pack.cjs');
+		const { report } = resolveAssetPack({}, root);
+		await fs.writeFile(path.join(root, buildReport), JSON.stringify(report));
+		await fs.writeFile(path.join(root, spriteStamp), report.fingerprint);
 		await fs.writeFile(path.join(root, 'pony-town.js'), "process.send('http://localhost:8092/');");
 
 		assert.match(await command('db'), /ready \(local\)/);

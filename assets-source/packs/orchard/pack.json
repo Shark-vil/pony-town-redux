@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "orchard",
+  "version": "1.0.0",
+  "base": "legacy",
+  "overrides": [
+    {
+      "key": "tree_3",
+      "file": "tree.png",
+      "credit": "Original pixel art drawn with Codex for the Redux Orchard example. Base shadow and other inherited art retain their existing terms in licenses/LICENSE_ART.txt."
+    },
+    {
+      "key": "sounds/click.wav",
+      "file": "click.wav",
+      "credit": "Pony Town Redux contributors, assets/sounds/rotate.wav, unchanged. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"
+    }
+  ]
+}

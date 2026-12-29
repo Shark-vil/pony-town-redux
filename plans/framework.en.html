@@ -375,9 +375,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <figure class=""><figcaption>How a build selects its resources</figcaption><div class="stack"><a href="#asset-packs"><b>Build configuration</b><span>assetPack</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03a-pack-selection"><b>Default</b><span>Existing sources</span></a><a href="#fw03a-pack-selection"><b>Partial</b><span>Explicit base</span></a><a href="#fw03b-independent-release"><b>Standalone</b><span>No fallback</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw03a-pack-selection"><b>Resolved files</b><span>Origins · Keys · Gameplay data · Licenses</span></a><span class="arrow" aria-hidden="true">↓</span><a href="#fw03b-independent-release"><b>Release checks</b><span>Website · Docker image · Source ZIP</span></a></div></figure>
 <h3 id="fw03a-pack-selection">FW03A Pack selection</h3>
 <p>The current <a href="../config-template.json"><code>assetsPath</code></a> supplies inputs to <a href="../src/ts/tools/create-sprites.ts"><code>create-sprites.ts</code></a>. <a href="../gulpfile.js">Gulp</a> puts generated sheets into <code>assets/images</code> and copies <code>assets/**/*</code>, including music and sounds. Changing only the graphics input cannot isolate a release.</p>
-<p><strong>Proposed configuration fragment.</strong> The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.</p>
+<p><strong>Orchard configuration fragment.</strong> FW03A supports the existing configuration and partial replacement. Standalone packs remain future work. The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.</p>
 <pre tabindex="0"><code class="language-json">{
-  &quot;assetPack&quot;: &quot;packs/orchard/pack.json&quot;
+  &quot;assetPack&quot;: &quot;assets-source/packs/orchard/pack.json&quot;
 }
 </code></pre>
 <div class="table"><table>

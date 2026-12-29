@@ -123,11 +123,11 @@ flowchart TD
 
 The current [`assetsPath`](../config-template.json) supplies inputs to [`create-sprites.ts`](../src/ts/tools/create-sprites.ts). [Gulp](../gulpfile.js) puts generated sheets into `assets/images` and copies `assets/**/*`, including music and sounds. Changing only the graphics input cannot isolate a release.
 
-**Proposed configuration fragment.** The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.
+**Orchard configuration fragment.** FW03A supports the existing configuration and partial replacement. Standalone packs remain future work. The operator selects a local data file before building. Changing a running container’s configuration alone cannot replace files already bundled with the client.
 
 ```json
 {
-  "assetPack": "packs/orchard/pack.json"
+  "assetPack": "assets-source/packs/orchard/pack.json"
 }
 ```
 

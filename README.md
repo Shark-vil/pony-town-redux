@@ -272,6 +272,7 @@ Add `config.json` file in root directory with following content. You can use `co
   },
   "facebookAppId": "<facebook_id>", // optional facebook app link
   "assetsPath": "<path_to_graphics_assets>", // optional, for asset generation
+  "assetPack": "assets-source/packs/orchard/pack.json", // optional build setting, omit for the existing assets
   "season": "spring", // optional, defaults to spring; season for all servers, seasons are "spring", "summer", "autumn" and "winter"
   "holiday": "none", // optional, defaults to none; holiday for all servers, holidays are "none", "halloween", "christmas", "stpatricks" and "easter"
   "oauth": {
@@ -308,7 +309,7 @@ Leave `servers[].mode` unset or set it to `town` for the existing town. To offer
 
 Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. Click the small tree west of spawn for two wood. The box to the east deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts. Change `woodPerHarvest` in the [mode entry point](src/ts/server/modes/expedition/index.ts), rebuild and restart to adjust the reward.
 
-Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. See the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) for local setup and SDK examples.
+Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) for local setup and SDK examples.
 
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
@@ -342,7 +343,7 @@ Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and
 ./server.sh stop
 ```
 
-`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
+`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
 
 By default, the manager uses Docker when both the daemon and Compose are available. It creates `.pony-dev/config.json` on first use and starts or reuses a dedicated MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for this configuration. MongoDB keeps its data in a named volume and stays running when the game stops. Keep the generated config with that volume because it contains the database credentials. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start. Compose reuses the container's original port on subsequent starts.
 
@@ -379,6 +380,14 @@ The build detects PNG, JPEG and GIF assets by their contents and optimizes them 
 
 The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
 
+### Select an asset pack
+
+Stop the servers. To try [Orchard](assets-source/packs/orchard/pack.json), add `"assetPack": "assets-source/packs/orchard/pack.json"` to the top level of the build configuration. Run `npm run build` from the repository root, restart and reload the browsers. The [local manager](#manage-a-local-test-server) also checks the pack on build and start. Use the same configuration for both. Changing a running container's settings alone cannot update its bundled files.
+
+Every server sharing this client gets the orange tree and the longer button sound. Enable **Sound effects** and **UI and other sounds** in Settings to hear it. The [Expedition](#optional-expedition-server) harvest still gives two wood. To revert, remove `assetPack` and repeat the build and restart. With no selection, the generator uses `assetsPath` and the usual static files.
+
+The [resolver](tools/asset-pack.cjs) accepts schema 1 manifests with a lowercase ID, version, explicit `legacy` base and credited overrides for `tree_3` and `sounds/click.wav`. This base uses the repository's `assets-source` and `assets` directories. Keep each pack in its own folder under `assets-source/packs/`. Use a repository-relative manifest path and pack-relative file paths with forward slashes. Use regular files and directories without symbolic links. If validation fails, fix the named file or remove the selection before rebuilding. Check `build/asset-pack.json` for the selection, checksums, credits and inherited files. Orchard includes original tree art and an unchanged copy of [rotate.wav](licenses/LICENSE_UI_SFX.txt). It still relies on the original shadow, characters, terrain and music. [Existing licenses](#licensing) apply.
+
 ### Production environment
 
 After your initial build (see above), you can use the following commands to generate a fresh production build of the site.
@@ -388,7 +397,7 @@ npm run build
 npm start
 ```
 
-**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
+This reuses existing sprite sheets unless the pack selection, manifest or an override changed, or generated files are missing. After editing the underlying art or generator, run `npm run build-sprites` or use the [server manager](#manage-a-local-test-server) with `build --sprites`.
 
 Run `npm run lint` after a full `npm ci`. [ESLint](eslint.config.mjs) checks the tracked TypeScript sources before or after generation, including the gamepad template. The [style baseline](eslint-suppressions.json) records existing counts per file and rule. Additional violations fail lint. After reducing a count, run `npm run lint -- --prune-suppressions` and review the changes. The Docker build omits the lint packages.
 

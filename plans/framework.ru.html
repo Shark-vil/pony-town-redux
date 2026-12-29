@@ -375,9 +375,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <figure class=""><figcaption>Как сборка выбирает ресурсы</figcaption><div class="stack"><a href="#asset-packs"><b>Настройки сборки</b><span>assetPack</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03a-pack-selection"><b>По умолчанию</b><span>Прежние ресурсы</span></a><a href="#fw03a-pack-selection"><b>Частичная замена</b><span>Явная основа</span></a><a href="#fw03b-independent-release"><b>Самостоятельный</b><span>Без подстановок</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw03a-pack-selection"><b>Итоговый список</b><span>Источники · Ключи · Правила игры · Лицензии</span></a><span class="arrow" aria-hidden="true">↓</span><a href="#fw03b-independent-release"><b>Проверка выпуска</b><span>Сайт · Docker-образ · ZIP с исходниками</span></a></div></figure>
 <h3 id="fw03a-pack-selection">FW03A Выбор набора</h3>
 <p>Сейчас <a href="../config-template.json"><code>assetsPath</code></a> задаёт исходники для <a href="../src/ts/tools/create-sprites.ts"><code>create-sprites.ts</code></a>. <a href="../gulpfile.js">Gulp</a> помещает атласы в <code>assets/images</code> и копирует <code>assets/**/*</code> вместе с музыкой и звуками. Смена папки графики не изолирует выпуск от прежних ресурсов.</p>
-<p><strong>Проект фрагмента конфигурации.</strong> Владелец выбирает локальный файл данных перед сборкой. Изменение настроек уже запущенного контейнера само по себе не заменит файлы, включённые в клиент.</p>
+<p><strong>Пример выбора набора Orchard.</strong> FW03A поддерживает текущую конфигурацию и частичную замену. Независимые наборы пока остаются в планах. Владелец выбирает локальный файл данных перед сборкой. Изменение настроек уже запущенного контейнера само по себе не заменит файлы, включённые в клиент.</p>
 <pre tabindex="0"><code class="language-json">{
-  &quot;assetPack&quot;: &quot;packs/orchard/pack.json&quot;
+  &quot;assetPack&quot;: &quot;assets-source/packs/orchard/pack.json&quot;
 }
 </code></pre>
 <div class="table"><table>

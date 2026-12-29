@@ -5,6 +5,7 @@
 !tools/angular-resource.cjs
 !tools/styles.cjs
 !tools/build-assets.cjs
+!tools/asset-pack.cjs
 !config-template.json
 !LICENSE
 !licenses/

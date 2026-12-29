@@ -11,7 +11,7 @@ build_paths = (
     ".dockerignore", ".npmrc", "Dockerfile", "compose.yaml", "compose.ghcr.yaml",
     "docker/init-config.cjs", "docker/init-mongo.js", "config-template.json",
     "tools/patch-ag-sockets.cjs", "tools/angular-resource.cjs", "tools/styles.cjs",
-    "tools/build-assets.cjs", "eslint.config.mjs", "eslint-suppressions.json",
+    "tools/build-assets.cjs", "tools/asset-pack.cjs", "eslint.config.mjs", "eslint-suppressions.json",
     "package.json", "package-lock.json", "gulpfile.js", "tsconfig*.json",
     "webpack*.js", "workbox-config.js", "pony-town.js", "cli.js",
     "LICENSE", "licenses", "CHANGELOG.md", "DEVCHANGELOG.md",

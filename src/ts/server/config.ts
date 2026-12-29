@@ -32,6 +32,7 @@ export interface AppConfig {
 		trackingID: string;
 	};
 	assetsPath?: string;
+	assetPack?: string;
 	season?: string;
 	holiday?: string;
 	oauth: { [key: string]: any };

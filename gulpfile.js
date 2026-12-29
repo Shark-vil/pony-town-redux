@@ -8,6 +8,7 @@ const gulpif = require('gulp-if');
 const rev = require('gulp-rev').default;
 const sass = require('gulp-sass')(require('sass'));
 const postcss = require('gulp-postcss');
+const { resolveAssetPack, hasSprites, baseFiles, spriteStamp, buildReport, clickKey } = require('./tools/asset-pack.cjs');
 const { optimizeImages, parseChangelog } = require('./tools/build-assets.cjs');
 const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
 const sizereport = require('gulp-sizereport');
@@ -92,14 +93,33 @@ const manifest = cb => {
 	fs.writeFile('src/ts/generated/changelog.ts', JSON.stringify(json, null, 2), 'utf8', cb);
 };
 
-const sprites = async () => {
+let pack;
+const generateSprites = async () => {
+	fs.mkdirSync('tools/output/images', { recursive: true });
+	fs.rmSync(spriteStamp, { force: true });
 	await runAsync(process.execPath, [
-		'-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts',
+		'-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts', pack.sourcePath, pack.tree || '',
 	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
 		gulpif(!argv.fast, optimizeImages()),
 		gulp.dest('assets/images'));
+	fs.writeFileSync(spriteStamp, pack.report.fingerprint);
+};
+
+const sprites = async () => {
+	pack = resolveAssetPack(config);
+	await generateSprites();
+};
+
+const prepareAssets = async () => {
+	pack = resolveAssetPack(config);
+	if (!hasSprites(pack)) await generateSprites();
+};
+
+const recordAssets = async () => {
+	const report = { ...pack.report, baseFiles: baseFiles(pack) };
+	fs.writeFileSync(buildReport, JSON.stringify(report, null, 2) + '\n');
 };
 
 const changelog = cb => {
@@ -147,6 +167,12 @@ const assetsRev = cb => {
 
 const assetsCopy = () => pipeline(
 	gulp.src('assets/**/*', { encoding: false }),
+	async function* (files) {
+		for await (const file of files) {
+			if (pack.click && file.relative.split(path.sep).join('/') === clickKey) file.contents = pack.click;
+			yield file;
+		}
+	},
 	gulpif(!argv.fast, optimizeImages()),
 	rev(),
 	gulp.dest('build/assets'),
@@ -306,12 +332,11 @@ const setProd = cb => {
 	cb();
 };
 
-const empty = cb => cb();
-const spritesTask = argv.sprites ? sprites : empty;
+const spritesTask = argv.sprites ? sprites : prepareAssets;
 
-const build = gulp.series(clean, setProd, common, ts, webpackProd, sw, size);
+const build = gulp.series(prepareAssets, clean, setProd, common, ts, webpackProd, sw, size, recordAssets);
 const admin = gulp.series(clearnAdmin, setProd, sassAdmin, ts, webpackAdmin);
-const dev = gulp.series(clean, spritesTask, common, gulp.parallel(serverDev, watch, watchTools));
+const dev = gulp.series(spritesTask, clean, common, recordAssets, gulp.parallel(serverDev, watch, watchTools));
 
 module.exports = {
 	music,

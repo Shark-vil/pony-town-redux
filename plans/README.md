@@ -8,11 +8,10 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-The immediate goal is to join Expedition through Play while existing installations still start in the social town. Follow the [framework cards](#redux-framework) in this order. Each step describes a reviewable change. Close a card only after its full acceptance checks pass.
+The [Expedition foundation](framework-log.md) now runs alongside the default town. See the [framework cards](#redux-framework) for acceptance checks and follow-ups.
 
-1. **Now · FW01 + FW02.** Use the [sign example](../docs/README.md#first-change) for the first documented operation. Connect a small map, spawn and sign to a second server ID through the existing Play selector. Test the default configuration, an invalid mode, a season change and reconnecting the same character to both servers. Verify that town saves survive and unavailable destinations resolve to a safe demo spawn.
-2. **Next · FW04.** Start with one tree and a configurable wood reward. Check that two clients see the tree disappear and return once, while only the collector receives the reward. Then add the shared chest and test simultaneous withdrawal of the last item. Document each SDK operation as the example uses it.
-3. **Then · FW03A.** Replace that tree and one sound through a selected pack. Rebuild, revert and compare IDs, collisions, saved characters and the harvest result. Record asset keys and provenance when choosing the fixtures in step 2.
+1. **FW01 · Test the first walkthrough.** Ask a newcomer to place a sign using `guide/sign.md` on the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) without private guidance. Record any missing steps and repeat after fixes.
+2. **FW03B · Collect independent assets.** Start with a source and license inventory. The [Orchard example](../assets-source/packs/orchard/pack.json) still inherits the base art and audio. Verify an independent release only after all required replacements are available.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -85,7 +84,7 @@ Keep today's social game as the default. Build one [optional Expedition example]
 - [ ] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · **In progress** · [Sign and source checks](framework-log.md#enter-expedition) · Independent newcomer exercise remains
 - [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Play, saves and fallback checks](framework-log.md#enter-expedition)
 - [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
-- [ ] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · Use the first working resource as the replacement fixture before extending the catalog or Studio
+- [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · After FW03A and a complete independently sourced pack
 - [ ] **P2** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · After FW03A and FW04, when new gameplay types are needed
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · After FW04, preview the selected FW03A pack

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { parseArgs } = require('node:util');
 const createConfig = require('../docker/init-config.cjs');
+const { resolveAssetPack, hasBuild } = require('./asset-pack.cjs');
 
 const root = path.join(__dirname, '..');
 process.chdir(root);
@@ -178,21 +179,11 @@ async function manage(status, work, mode = '') {
 	}
 }
 
-function hasSprites() {
-	return ['src/ts/generated/terrain.bin', 'src/ts/generated/gameplay.ts', 'src/ts/generated/sprites.ts', 'assets/images/pony.png']
-		.every(file => fs.existsSync(file));
-}
-
 async function build(sprites) {
-	if (sprites || !hasSprites()) {
-		fs.mkdirSync('tools/output/images', { recursive: true });
+	if (sprites) {
 		await npm('exec', '--no', '--', 'gulp', 'sprites', '--fast');
 	}
 	await npm('run', 'build', '--', '--fast');
-}
-
-function hasBuild(dev) {
-	return hasSprites() && fs.existsSync('src/scripts/server/server.js') && (dev || fs.existsSync('build/sw.min.js'));
 }
 
 async function launch(mode, sprites, tests, dev) {
@@ -207,10 +198,10 @@ async function launch(mode, sprites, tests, dev) {
 		process.env.PONY_DEV_BIND = '127.0.0.1';
 		delete process.env.PONY_DOCKER_LOOPBACK;
 		if (dev && config.port === 8091) throw new Error('Use a different game port. Webpack uses port 8091.');
-		if (!hasBuild(dev)) await build(false);
+		if (!hasBuild(resolveAssetPack(config)) || !fs.existsSync('src/scripts/server/server.js') ||
+			(!dev && !fs.existsSync('build/sw.min.js'))) await build(false);
 
 		if (dev) {
-			if (sprites) fs.mkdirSync('tools/output/images', { recursive: true });
 			status = `Development watchers at ${origin.href}`;
 			await Promise.race([
 				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
