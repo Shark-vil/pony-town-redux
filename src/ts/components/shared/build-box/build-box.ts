@@ -455,7 +455,7 @@ export class BuildBox implements OnDestroy {
 		this.game.floorStart = undefined;
 	}
 	hoverButton(event: PointerEvent) {
-		if (event.pointerType !== 'mouse' || event.buttons || !this.game.soundEffectsEnabled ||
+		if (event.pointerType !== 'mouse' || event.buttons || !this.game.uiSoundsEnabled ||
 			!(event.target instanceof Element) || !document.hasFocus()) return;
 		const button = event.target.closest('button');
 		if (!button || button.matches(':disabled') ||

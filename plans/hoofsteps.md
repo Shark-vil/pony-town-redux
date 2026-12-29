@@ -7,7 +7,7 @@ Keep the existing sprite cadence and use the visible contacts to time local audi
 ## Milestones
 
 - [x] **SFX02 · Sound library.** Import all 254 Ogg files through Git LFS, document provenance and check built asset delivery and browser decoding. Activate only dirt, grass, water, snow, wood and stone.
-- [ ] **SFX03 · Settings.** Under Sound effects add Player sounds, audience, volume and UI and other sounds. Default to Only me. Friends and party includes self, friends and accepted party members. Check legacy settings, keyboard, pointer, narrow layout, OK, Cancel, Reset and reload against the adjacent invitation menu.
+- [x] **SFX03 · Settings.** Under Sound effects add Player sounds, audience, volume and UI and other sounds. Default to Only me. Friends and party includes self, friends and accepted party members. Check legacy settings, keyboard, pointer, narrow layout, OK, Cancel, Reset and reload against the adjacent invitation menu.
 - [ ] **SFX04 · Contacts.** Mark the ground contacts of the existing trot cycle. Check walk, trot, speed changes, loop wrap, skipped frames, spawn, pause and stopping. Keep sprite timing intact.
 - [ ] **SFX05 · Surfaces and landing.** Select a sample for the visible terrain, including winter, shallow water, swimming transitions and landing from flight. Check both directions and avoid doubled hits.
 - [ ] **SFX06 · Mixing.** Filter by audience, apply a radius, attenuation and pan relative to the local pony, bound simultaneous voices and add reverb indoors. Check movement, map changes, disconnect and muting.
@@ -22,3 +22,5 @@ Commit the plan first. Commit the library, preferences, contact and surface play
 The existing [audio service](../src/ts/components/services/audio.ts) plays UI and building sounds. The [pony update](../src/ts/client/pony.ts) selects the rendered frame. The [settings dialog](../src/ts/components/shared/settings-modal/settings-modal.pug) already provides the master switch.
 
 **SFX02.** The production manifest contained 254 byte-identical Ogg copies. BrowserMCP fetched and decoded all 254 on the isolated local server. [Source and license details](../LICENSE_SFX.txt) cover the material directories and the four files credited only to PPM/2.
+
+**SFX03.** 21 focused tests passed. BrowserMCP verified the disabled master state, audience dropdown, slider by pointer and keyboard, separate UI mute, OK, Reset followed by Cancel, and reload. Checked the invitation dropdown alongside these controls and constrained the dialog to 320 CSS pixels.

@@ -334,7 +334,7 @@ export class PonyTownGame implements Game {
 		this.scale = this.getScale();
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.setVolume(this.volume);
-		if (this.soundEffectsEnabled) this.audio.prepareEffects();
+		if (this.uiSoundsEnabled) this.audio.prepareEffects();
 		this.debug = storage.getJSON('debug', {});
 		this.showLookClickZones = !!this.settings.browser.showLookClickZones;
 		this.drawOptions.error = message => errorReporter.reportError(message);
@@ -351,8 +351,14 @@ export class PonyTownGame implements Game {
 	get soundEffectsEnabled() {
 		return this.settings.browser.soundEffects === true;
 	}
+	get uiSoundsEnabled() {
+		return this.soundEffectsEnabled && this.settings.browser.uiSounds !== false;
+	}
+	get playerSoundsEnabled() {
+		return this.soundEffectsEnabled && this.settings.browser.playerSounds !== false;
+	}
 	playEffect(effect: SoundEffect) {
-		if (this.soundEffectsEnabled) this.audio.playEffect(effect);
+		if (this.uiSoundsEnabled) this.audio.playEffect(effect);
 	}
 	get disableLighting() {
 		if (this.settings.browser.graphicsQuality === GraphicsQuality.Low) {

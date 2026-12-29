@@ -106,8 +106,29 @@
 					custom-checkbox(
 						[(checked)]="browser.soundEffects",
 						(checkedChange)="prepareSoundEffects()"
-						help="Play sounds for building and buttons. Stored in this browser.")
+						help="Sound preferences are stored in this browser.")
 						| Sound effects
+					.ms-4
+						custom-checkbox([(checked)]="browser.playerSounds", [disabled]="!browser.soundEffects") Player sounds
+						.ms-4.mb-2
+							.btn-group.dropdown.mb-2(dropdown)
+								button.btn.btn-sm.btn-default.dropdown-toggle(
+									type="button" dropdownToggle, [disabled]="!browser.soundEffects || !browser.playerSounds",
+									[attr.aria-label]="'Whose sounds to play: ' + audienceText") {{audienceText}}
+								.dropdown-menu.dropdown-narrow(*dropdownMenu)
+									button.dropdown-item.dropdown-item-radio(
+										*ngFor="let option of audiences", type="button",
+										(click)="browser.playerSoundAudience = option.value",
+										[class.checked]="browser.playerSoundAudience === option.value") {{option.label}}
+							div
+								label#player-volume-label.me-2 Player volume
+								| {{browser.playerSoundVolume}}%
+							slider-bar.d-block(
+								[(value)]="browser.playerSoundVolume", [step]="1", style="max-width: 300px",
+								[disabled]="!browser.soundEffects || !browser.playerSounds", aria-labelledby="player-volume-label")
+						custom-checkbox(
+							[(checked)]="browser.uiSounds", [disabled]="!browser.soundEffects",
+							(checkedChange)="prepareSoundEffects()") UI and other sounds
 				.form-group
 					custom-checkbox(
 						[(checked)]="account.seeThroughObjects"

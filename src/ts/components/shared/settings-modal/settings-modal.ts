@@ -7,7 +7,7 @@ import { BrowserSettings, GraphicsQuality } from '../../../client/interfaces';
 import { SettingsService } from '../../services/settingsService';
 import { Model } from '../../services/model';
 import { MAX_CHATLOG_RANGE, MIN_CHATLOG_RANGE } from '../../../common/constants';
-import { DEFAULT_CHATLOG_OPACITY, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH } from '../../../client/constants';
+import { DEFAULT_CHATLOG_OPACITY, DEFAULT_PLAYER_SOUND_VOLUME, isChatlogRangeUnlimited, MAX_FILTER_WORDS_LENGTH } from '../../../client/constants';
 import { StorageService } from '../../services/storageService';
 import { cloneDeep, clamp } from '../../../common/utils';
 import { PonyTownGame } from '../../../client/game';
@@ -44,6 +44,11 @@ export class SettingsModal implements OnInit, OnDestroy {
 	readonly exportIcon = faDownload;
 	readonly importIcon = faUpload;
 	readonly starIcon = faStar;
+	readonly audiences = [
+		{ value: 'self', label: 'Only me' },
+		{ value: 'friends', label: 'Friends and party' },
+		{ value: 'everyone', label: 'Everyone' },
+	] as const;
 	readonly afkKickOptions: AfkOption[] = [
 		{ value: 5, label: '5' },
 		{ value: 10, label: '10' },
@@ -146,6 +151,9 @@ export class SettingsModal implements OnInit, OnDestroy {
 	}
 	get partyInvitesPolicy() {
 		return this.account.ignorePartyInvites ? 'friends' : 'everyone';
+	}
+	get audienceText() {
+		return this.audiences.find(option => option.value === this.browser.playerSoundAudience)?.label ?? 'Only me';
 	}
 	get partyInvitesPolicyText() {
 		return this.partyInvitesPolicy === 'friends' ? 'Friends only' : 'Everyone';
@@ -340,7 +348,18 @@ export class SettingsModal implements OnInit, OnDestroy {
 		this.applyBackgroundModeClass();
 	}
 	prepareSoundEffects() {
-		if (this.game.soundEffectsEnabled) this.game.audio.prepareEffects();
+		if (this.game.uiSoundsEnabled) this.game.audio.prepareEffects();
+	}
+	private setupSoundDefaults() {
+		const settings = this.browser;
+		settings.playerSounds ??= true;
+		settings.uiSounds ??= true;
+		if (settings.playerSoundAudience !== 'friends' && settings.playerSoundAudience !== 'everyone') {
+			settings.playerSoundAudience = 'self';
+		}
+		const volume = settings.playerSoundVolume;
+		settings.playerSoundVolume = typeof volume === 'number' && Number.isFinite(volume)
+			? clamp(Math.round(volume), 0, 100) : DEFAULT_PLAYER_SOUND_VOLUME;
 	}
 	switchTimestamp(state?: string) {
 		if (!state) this.browser.timestamp = undefined;
@@ -356,6 +375,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 		updateRangeIndicator(undefined, this.game);
 	}
 	private setupDefaults() {
+		this.setupSoundDefaults();
 		if (this.account.powerSaveModeInBackground === undefined) {
 			this.account.powerSaveModeInBackground = true;
 		}
@@ -422,6 +442,7 @@ export class SettingsModal implements OnInit, OnDestroy {
 			if (typeof highlightChat === 'boolean') this.account.highlightChat = highlightChat;
 			if (typeof highlightRoleplay === 'boolean') this.account.highlightRoleplay = highlightRoleplay;
 			Object.assign(this.browser, browser);
+			this.setupSoundDefaults();
 			this.settingsService.applyInterfaceTheme();
 			this.prepareSoundEffects();
 		}
