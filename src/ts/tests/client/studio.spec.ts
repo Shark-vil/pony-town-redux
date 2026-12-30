@@ -187,6 +187,8 @@ describe('Studio', () => {
 			return [red(0, 0), red(25, 0), red(0, 25)];
 		};
 		const night = sample(0);
+		const dawn = sample(5);
+		const dusk = sample(20.25);
 		const day = sample(12);
 		project.light = light;
 		const lit = sample(0);
@@ -198,6 +200,32 @@ describe('Studio', () => {
 		light.glow = true;
 		expect(sample(0)[0]).to.be.greaterThan(lit[0]);
 		expect(sample(12)).to.deep.equal(day);
+		expect(sample(5)).not.to.deep.equal(dawn);
+		project.autoLight = true;
+		expect(sample(0)[0]).to.be.greaterThan(lit[0]);
+		expect(sample(5)).to.deep.equal(dawn);
+		expect(sample(20.25)).to.deep.equal(dusk);
+		preview.dispose();
+	});
+
+	it('follows the torch controller animation through midnight, frame steps and dawn', () => {
+		const preview = new StudioPreview(createCanvas(256, 192), atlas);
+		const { project } = new StudioDraft(atlas, fingerprint);
+		const light = { x: 0, y: -12, radius: 40, color: '#ffca73', glow: true };
+		Object.assign(project, atlas.layer('lantern'), { first: 1, last: 2, active: { first: 4, last: 6 } });
+		const frame = (hour: number, time: number) => {
+			preview.draw(project, 'edit', hour, time, false);
+			return createHash('sha256').update(preview.canvas.getContext('2d')!.getImageData(0, 0, 256, 192).data).digest('hex');
+		};
+		preview.set(project, Season.Summer, TileType.Grass);
+		const dawn = [frame(5, 0), frame(5, 125)];
+		project.light = light;
+		preview.set(project, Season.Summer, TileType.Grass, undefined, true);
+		const midnight = [frame(0, 0), frame(0, 125), frame(0, 250)];
+		project.autoLight = true;
+		preview.set(project, Season.Summer, TileType.Grass);
+		expect([frame(0, 0), frame(0, 125), frame(0, 250), frame(0, 375)]).deep.equal([...midnight, midnight[0]]);
+		expect([frame(5, 0), frame(5, 125), frame(5, 250)]).deep.equal([...dawn, dawn[0]]);
 		preview.dispose();
 	});
 

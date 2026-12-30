@@ -55,6 +55,7 @@ export interface SpriteProject extends SpriteLayer {
 	order?: number;
 	grip?: { x: number; y: number; batX: number; batY: number };
 	light?: { x: number; y: number; radius: number; color: string; glow: boolean };
+	autoLight?: boolean;
 	bobbing?: { fps: number; values: number[] };
 	boxes: SpriteProjectBox[];
 	name: string;
@@ -282,7 +283,8 @@ function readBobbing(value: unknown) {
 }
 
 function readBehavior(value: unknown, result: SpriteProject) {
-	const data = record(value, 'behavior', 'order pickable light bobbing');
+	const data = record(value, 'behavior', 'order pickable light autoLight bobbing');
+	if (toggle(data.autoLight, 'behavior.autoLight', false)) result.autoLight = true;
 	if (data.bobbing !== undefined) result.bobbing = readBobbing(data.bobbing);
 	const offset = (n: unknown) => number(n, 'behavior.offset', -512, 512);
 	if (data.order !== undefined) result.order = number(data.order, 'behavior.order', -128, 127);
@@ -310,7 +312,7 @@ function readProject(value: unknown, atlas: SpriteProjectAtlas, pack?: string): 
 	if (version !== 1 && !legacy) invalid('version', 'expected Redux version 1 or Sprite Editor version 3');
 	const project = record(value, 'project', 'version ox oy palette fps boxes ' + (legacy
 		? 'sprite varName strName regType selectedBox gameFunctions extraCode engineSource behavior preview'
-		: 'provenance name pack layers order grip light bobbing ' + layerFields));
+		: 'provenance name pack layers order grip light autoLight bobbing ' + layerFields));
 	const spriteKey = legacy ? (project.sprite === null ? null : readLegacySprite(project.sprite)) : project.spriteKey;
 	const provenance = legacy ? 'sprite-editor-v3' : project.provenance;
 	if (provenance !== 'redux' && provenance !== 'sprite-editor-v3') invalid('provenance', 'unsupported origin');
@@ -360,6 +362,8 @@ function readProject(value: unknown, atlas: SpriteProjectAtlas, pack?: string): 
 			color: token(light.color, 'light color', /^#[0-9a-fA-F]{6}$/), glow: toggle(light.glow, 'glow', false),
 		};
 	}
+	if (toggle(project.autoLight, 'autoLight', false)) result.autoLight = true;
+	if (result.autoLight && !result.light) invalid('autoLight', 'choose a light first');
 	return result;
 }
 
@@ -416,7 +420,9 @@ function fields(options: object): string {
 export function exportSpriteProjectSource(project: SpriteProject, atlas: SpriteProjectAtlas) {
 	const data = readProject(project, atlas);
 	const { name, boxes, order } = data;
-	const imports = ["import type { MixinEntity } from '../../../common/interfaces';"];
+	const imports = [data.autoLight
+		? "import { EntityFlags, MixinEntity } from '../../../common/interfaces';"
+		: "import type { MixinEntity } from '../../../common/interfaces';"];
 	const parts: string[] = [];
 	const segments = projectColliders(boxes);
 	if (segments.length) {
@@ -445,6 +451,7 @@ export function exportSpriteProjectSource(project: SpriteProject, atlas: SpriteP
 	}
 	if (mixins.length) imports.push('import { ' + mixins.join(', ') + " } from '../../../common/mixins';");
 	if (order) parts.push('base => { base.order = ' + order + '; }');
+	if (data.autoLight) parts.push('base => { base.flags |= EntityFlags.OnOff; }');
 	one('cover', 'cover area');
 	one('bounds', 'bounds rectangle');
 	const platforms = boxes.filter(box => box.type === 'walkable').map(bounds);

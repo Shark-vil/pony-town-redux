@@ -84,6 +84,22 @@ describe('Studio sprite project', () => {
 		]) expect(() => parse({ behavior: bad })).to.throw('behavior');
 	});
 
+	it('exports only the automatic switch for a bounded light and rejects untyped flags', () => {
+		const light = { color: 0xffca73ff, dx: 14, dy: 26, w: 80, h: 60 };
+		const draft = parse({ behavior: { light, autoLight: true } });
+		expect(parseSpriteProject(exportSpriteProject(draft, atlas), atlas)).to.deep.equal(draft);
+		const source = exportSpriteProjectSource(draft, atlas);
+		expect(source.catalog).to.contain('base.flags |= EntityFlags.OnOff');
+		expect(source.view).not.to.contain('EntityFlags');
+		const fixed = parse({ behavior: { light, autoLight: false } });
+		expect(exportSpriteProjectSource(fixed, atlas).catalog).not.to.contain('OnOff');
+		expect(() => parse({ behavior: { autoLight: true } })).to.throw('autoLight');
+		for (const autoLight of ['EntityFlags.Light', 1, null, {}]) {
+			expect(() => parse({ behavior: { light, autoLight } })).to.throw('autoLight');
+			expect(() => parseSpriteProject(JSON.stringify({ ...draft, autoLight }), atlas)).to.throw('autoLight');
+		}
+	});
+
 	it('keeps bounded vertical motion in the client view and refuses expressions in either project format', () => {
 		const bobbing = { fps: 6, values: [0, -1, -2, -1] };
 		const draft = parse({ behavior: { bobbing } });

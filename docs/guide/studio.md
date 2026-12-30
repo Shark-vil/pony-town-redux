@@ -49,13 +49,28 @@ An invalid file keeps the current draft. Try a missing sprite, `../bench` or a n
 
 Each painted collision pixel must be within 256 pixels horizontally and 192 vertically of the origin. The check includes pony padding unless you choose an exact rectangle. Otherwise the engine can miss collisions beyond the neighboring map regions. Version 3 resolves names against the current pack on import. A saved Redux v1 file must have the same `pack` fingerprint as the active artwork, even after conversion from version 3. Reopen the original in its own pack if recovery fails.
 
-Version 3 projects can carry display preferences. Studio validates those fields and keeps your local preview settings. It can convert `behavior.order`, `behavior.pickable` with optional bat offsets and enabled, opaque 4∶3 lights with an even width from 8 to 512 pixels. For example, a light at `dx: 14, dy: 26, w: 80, h: 60` appears at (−14, −26) with radius 40 in **Effects**. Studio refuses scripts, engine flags and automatic light switching on import.
+Version 3 projects can carry display preferences. Studio validates those fields and keeps your local preview settings. It can convert `behavior.order`, `behavior.pickable` with optional bat offsets and enabled, opaque 4∶3 lights with an even width from 8 to 512 pixels. For example, a light at `dx: 14, dy: 26, w: 80, h: 60` appears at (−14, −26) with radius 40 in **Effects**. A boolean `behavior.autoLight` enables or disables [night switching](#switch-a-light-at-night). Enabling it requires a valid light. Studio refuses scripts and arbitrary engine flags.
 
 ### Copy a seasonal object
 
 Choose **Objects** and search for `tree_3`. Select `tree3-2`. Switch the preview to autumn and check palette `4`. **Copy art to layer** takes all the palettes when the sprite and origin stay the same across seasons. On **Layers**, check base `0`, autumn `4` and winter `1`. Cycle the seasons again and compare the colors. **Undo** restores your previous layer.
 
 For `sign` the winter artwork comes from `sign_winter`. Choose winter before copying that image. Studio tells you when it can copy only the selected season. Search `cushion_1` to compare three front views. Copying art leaves out furniture rotation, tint controls, window lighting and gameplay rules. When the object is drawn in code or has no artwork, **Preview only** explains why the copy button is absent. You can still copy supported areas.
+
+### Switch a light at night
+
+1. In **Effects** enable **Light**, **Glow** and **Night only**. Compare 5 h with 0 h. The preview uses the game's clock. Night runs from just after 20:15 through 04:45. The clock also selects the animation state. Try lantern frames 1–2 for **Default** and 4–6 for **Active**. At midnight the arrows step through 4, 5, 6 and back to 4. At 5 h they use 1 and 2. Clear **Night only** for a fixed light.
+2. [Build the bench in Meadow](#build-the-bench-in-meadow) with the new catalog and view downloads. The catalog sets `EntityFlags.OnOff`. For this example use a permanent placement. The map's [TorchController](/source/src/ts/server/controllers/torchController.ts.txt) collects the switchable lights at startup. Town already has one.
+3. In the Meadow server file import the controller. Change the build callback to `(place, world, map) => {` and add the last line inside it after placing the bench.
+
+```ts
+import { TorchController } from '../../../server/controllers/torchController';
+
+// Inside the build callback, once per map
+map.controllers.push(new TorchController(world, map));
+```
+
+4. Rebuild and restart. On a disposable local server an admin can run `/time 00:00` and `/time 05:00`. At midnight both nearby players should see the light and glow. At dawn they should fade. Allow a few server updates. The controller staggers changes. Restore the original time after testing.
 
 ### Preview vertical motion
 

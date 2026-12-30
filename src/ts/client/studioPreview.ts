@@ -6,10 +6,10 @@ import { decompressPonyString } from '../common/compressPony';
 import { OFFLINE_PONY, PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
 import { createBaseEntity, getEntityType } from '../common/entities';
 import { compareEntities, entityInRange } from '../common/entityUtils';
-import { EntityState, MapType, Point, Season, setAnimationToEntityState, TileType } from '../common/interfaces';
+import { EntityFlags, EntityState, MapType, Point, Season, setAnimationToEntityState, TileType } from '../common/interfaces';
 import { mixInteract, mixTrigger } from '../common/mixins';
 import { rectToScreen, toScreenX, toScreenY, toScreenYWithZ, toWorldX, toWorldY, toWorldZ } from '../common/positionUtils';
-import { HOUR_LENGTH } from '../common/timeUtils';
+import { HOUR_LENGTH, isNight } from '../common/timeUtils';
 import { containsPoint, loopingFrame } from '../common/utils';
 import { isInWaterAt, paintPlatforms } from '../common/worldMap';
 import * as sprites from '../generated/sprites';
@@ -223,6 +223,10 @@ export class StudioPreview {
 		const { batch, player, options, map, entity: e, canvas } = this;
 		if (!e) return;
 		options.gameTime = time;
+		const automatic = library ? e.flags & EntityFlags.OnOff : project.autoLight;
+		const night = isNight(HOUR_LENGTH * hour);
+		// TorchController sets the animation and the light together when it switches a placement.
+		if (automatic) e.state = night ? setAnimationToEntityState(EntityState.On, 1) : EntityState.None;
 		options.shadowColor = getShadowColor(this.light, HOUR_LENGTH * hour);
 		options.lightColor = getLightColor(this.light, HOUR_LENGTH * hour);
 		const walking = test === 'walk' || test === 'fly';
@@ -268,7 +272,7 @@ export class StudioPreview {
 		const ctx = canvas.getContext('2d')!;
 		ctx.save();
 		ctx.globalCompositeOperation = 'multiply';
-		if (!holding && (e.lightOn || e.lightSpriteOn)) this.drawLight(ctx, e);
+		if (!holding && (e.lightOn || e.lightSpriteOn) && (!automatic || night)) this.drawLight(ctx, e);
 		else {
 			ctx.fillStyle = colorToCSS(options.lightColor);
 			ctx.fillRect(0, 0, canvas.width, canvas.height);

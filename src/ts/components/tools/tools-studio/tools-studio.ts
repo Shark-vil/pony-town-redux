@@ -3,6 +3,7 @@ import { saveAs } from 'file-saver';
 import { tileHeight, tileWidth, WATER_FPS, WATER_HEIGHT } from '../../../common/constants';
 import { getEntityKeys } from '../../../common/entities';
 import { Point, Rect, Season, TileType } from '../../../common/interfaces';
+import { HOUR_LENGTH, isNight } from '../../../common/timeUtils';
 import { TRADER_FILE_BYTES } from '../../../common/trader';
 import { containsPoint, loopingFrame } from '../../../common/utils';
 import { selectedPack } from '../../../generated/pack';
@@ -93,7 +94,8 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	get target() { return this.isTrader ? this.trader.sprite : this.object; }
 	get source() { return this.atlas.objectArt(this.target, this.season); }
 	get hasActive() { return this.layers.some(l => !!l.active); }
-	get clip() { return (this.active && this.layer.active) || this.layer; }
+	get activeClip() { return this.project.autoLight ? isNight(HOUR_LENGTH * this.hour) : this.active; }
+	get clip() { return (this.activeClip && this.layer.active) || this.layer; }
 	get motion() { return this.tab === 'effects' && !this.target ? this.project.bobbing : undefined; }
 	get firstFrame() { return this.motion ? 0 : this.clip.first || 0; }
 	get frameRate() { return this.motion?.fps ?? this.layer.fps; }
@@ -179,8 +181,10 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	}
 	toggleEffect(key: 'light' | 'grip' | 'bobbing', on: boolean) {
 		this.edit(() => {
-			if (!on) delete this.project[key];
-			else if (key === 'light') this.project.light = { x: 0, y: -12, radius: 40, color: '#ffca73', glow: true };
+			if (!on) {
+				delete this.project[key];
+				if (key === 'light') delete this.project.autoLight;
+			} else if (key === 'light') this.project.light = { x: 0, y: -12, radius: 40, color: '#ffca73', glow: true };
 			else if (key === 'bobbing') this.project.bobbing = { fps: WATER_FPS, values: WATER_HEIGHT.slice() };
 			else this.project.grip = { x: 29, y: 47, batX: 0, batY: 14 };
 		});

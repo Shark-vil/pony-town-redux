@@ -508,6 +508,8 @@ For local authoring, start the login process with `--tools` and open **Tools →
 
 On [Expedition](#optional-expedition-server), use **Inspect → Blueprint** to [connect a locked chest](docs/guide/blueprint.md). Try a local breakpoint, apply and publish, then race another player. Keys, claims, remaining stock and wood last for one map load. Published copy IDs and bindings survive restart. Back up `settings/map-editor` with the matching build before changing a registration or its version.
 
+Follow [Two players and one reward](docs/guide/index.md#two-players-and-one-reward) to build a temporary mode, export artwork, race for stock, and compare a visual rule with the same direct action.
+
 ### Additional tools
 
 The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.

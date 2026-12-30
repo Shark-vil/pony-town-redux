@@ -73,7 +73,7 @@
 				button.btn.btn-default.btn-sm((click)="next(-1)", [attr.aria-label]="t('Previous frame','Предыдущий кадр')") ◀
 				button.btn.btn-default.btn-sm((click)="toggle()") {{playing ? t('Pause','Пауза') : t('Animate','Анимация')}}
 				button.btn.btn-default.btn-sm((click)="next(1)", [attr.aria-label]="t('Next frame','Следующий кадр')") ▶
-				select.form-control(*ngIf="!target && hasActive", [(ngModel)]="active", (ngModelChange)="time=0;refresh()", [attr.aria-label]="t('Animation state','Состояние анимации')")
+				select.form-control(*ngIf="!target && hasActive", [ngModel]="activeClip", [disabled]="!!project.autoLight", (ngModelChange)="active=$event;time=0;refresh()", [attr.aria-label]="t('Animation state','Состояние анимации')")
 					option([ngValue]="false") {{t('Default · 0','Основное · 0')}}
 					option([ngValue]="true") {{t('Active · 1','Активное · 1')}}
 				small(*ngIf="!target && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{frameRate}} FPS
@@ -170,6 +170,8 @@
 						label.bar {{t('Color','Цвет')}}
 							input(type="color", [value]="light.color", (change)="field(light,'color',$event)")
 						custom-checkbox([checked]="light.glow", (checkedChange)="check(light,'glow',$event)") {{t('Glow','Свечение')}}
+					custom-checkbox([checked]="!!project.autoLight", (checkedChange)="check(project,'autoLight',$event)") {{t('Night only','Только ночью')}}
+					.small(*ngIf="project.autoLight") {{t('The clock selects Active at night. Add TorchController to the map for Play.', 'Ночью включается активная анимация. Для игры добавьте TorchController на карту.')}}
 			ng-container(*ngIf="isTrader")
 				small {{trader.operation}} · v{{trader.operationVersion}}
 				label ID

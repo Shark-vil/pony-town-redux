@@ -23,6 +23,7 @@ Open [Find an API](guide/reference.md) in the [local site preview](#build-the-do
 | Install, upgrade and roll back a reviewed mode | [Direct imports and recovery](guide/distribution.md) |
 | Change the result of a click | [UseResult and PrepareUse](../src/ts/server/sdk.ts), [rule lifecycle](#reload-a-rule) and [registered actions](#how-the-server-runs-use) |
 | Prepare artwork, a trader and a locked chest | [Studio](guide/studio.md), [Blueprint](guide/blueprint.md) and the [Use tests](../src/ts/tests/server/mapEditor.spec.ts) |
+| Run the full two-player exercise | [Typed interaction, Studio, Blueprint and rollback](guide/index.md#two-players-and-one-reward) |
 | Send game data and choose who sees it | [Network messages](#network-messages) and [socket compatibility](../plans/client-server.md#arch03-preserve-the-network-contract) |
 | Change a built-in feature directly | [Source map by task](#find-the-right-edit) and [updating a fork](#updating-a-fork) |
 
