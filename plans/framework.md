@@ -466,7 +466,9 @@ The chest is shared within one map instance. Validate range, permission, key own
 | Dynamic | Knockback, pushing, moving obstacles and swept projectile checks. | Fast projectiles do not skip a thin wall. Nearby observers agree on hit and movement results. |
 | Rigid bodies | Evaluate mass, rotation, impulses and joints only for a demonstrated mode need. | Measure CPU, bandwidth and stability before choosing a library or enabling the feature. |
 
-These sketches describe game parameters for a later trial. Start with ordinary typed functions. Decide whether a general component format is useful after comparing the weapon and the cart.
+The [disposable range](../src/ts/tests/server/fixtures/range.ts) uses ordinary typed functions. [Two Play sessions](audits/fw07-range.md#moving-obstacle-and-map-transfer) checked shots, a moving obstacle, boarding, private storage, travel and driver disconnect. [Matched trials](audits/fw07-range.md#matched-replay-with-separated-seats) kept the 100 ms interval. The cart follows a straight lane and the practice target moves on a short rail. Neither needs a rigid body. No weapons, vehicle controls or physics library ship in town.
+
+The following sketches illustrate possible component syntax. The [tests](../src/ts/tests/server/range.spec.ts) use the fixture directly.
 
 ```typescript
 defineItem({
