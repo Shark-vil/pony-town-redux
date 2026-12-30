@@ -13,7 +13,7 @@ const BinEntityPlayerState = Bin.U8;
 const BinNotificationId = Bin.U16;
 const BinSayDatas = [BinEntityId, Bin.Str, Bin.U8];
 
-// ag-sockets assigns method IDs in declaration order. Append new callbacks at the end.
+// ag-sockets assigns IDs in registration order. Append game callbacks after modeMessage below.
 /** Game callbacks sent to a single connection. The server chooses recipients before calling a method on each client. */
 export class GameClient {
 	/** Update this connection’s place in the join queue. */
@@ -90,11 +90,10 @@ export class GameClient {
 	/** Set this player’s map target and grants. A null value clears editor access. */
 	@Method({ binary: [Bin.Obj] })
 	editorAccess!: (access: EditorAccess | null) => void;
-	/** A map channel opens at sequence zero. Empty ID closes it. */
-	@Method({ binary: [Bin.Str, Bin.U32, Bin.Str, Bin.Str] })
-	modeMessage!: (ticket: string, sequence: number, id: string, data: string) => void;
 	/** Development only. Report a rule revision to eligible dev sessions on the affected map. */
 	scriptReport?: (report: ScriptReport) => void;
+	/** A map channel opens at sequence zero. Empty ID closes it. */
+	modeMessage!: (ticket: string, sequence: number, id: string, data: string) => void;
 }
 
 export interface ClientUpdate {
@@ -111,8 +110,13 @@ export class AdminClient {
 
 /* istanbul ignore next */
 if (DEVELOPMENT) {
-	// Register last so the development channel never changes a permanent callback ID.
+	// Keep the original development report at 24. Production has no report slot.
 	Method({ binary: [Bin.Obj] })(GameClient.prototype, 'scriptReport');
+}
+Method({ binary: [Bin.Str, Bin.U32, Bin.Str, Bin.Str] })(GameClient.prototype, 'modeMessage');
+
+/* istanbul ignore next */
+if (DEVELOPMENT) {
 	getMethods(GameClient)
 		.filter(m => !m.options.binary)
 		.forEach(m => console.error(`Missing binary encoding for GameClient.${m.name}()`));

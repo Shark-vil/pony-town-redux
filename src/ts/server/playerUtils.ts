@@ -41,6 +41,7 @@ import { withBorder } from '../common/rect';
 import { isIgnored, getPlayerState } from './playerVisibility';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
+import { closeChannel } from './modeNetwork';
 
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);
@@ -70,6 +71,8 @@ export function createClientAndPony(
 }
 
 export function updateClientCharacter(client: IClient, character: ICharacter) {
+	// A swap away and back can finish before the next world tick.
+	closeChannel(client);
 	client.character = character;
 	client.characterId = client.character._id.toString();
 	client.characterName = replaceEmojis(client.character.name);

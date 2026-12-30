@@ -62,13 +62,13 @@ describe('Socket compatibility with 7d7ced4', () => {
 		expected.ClientActions.methods.push(['editorAccess', { binary: [10] }]);
 		expected.ServerActions.methods.push(['modeCommand', { rateLimit: '8/s', serverRateLimit: '10/s', binary: [9] }]);
 		expected.ServerActions.methods.push(['modeRequest', { promise: true, rateLimit: '8/s', serverRateLimit: '10/s', binary: [9] }]);
-		expected.ClientActions.methods.push(['modeMessage', { binary: [9, 5, 9, 9] }]);
 		if (DEVELOPMENT) {
 			expected.ClientActions.methods.push(['scriptReport', { binary: [10] }]);
 			const tile = expected.ServerActions.methods[22];
 			expect(tile[0]).equal('changeTile');
 			tile[1].rateLimit = tile[1].serverRateLimit = '1000/s';
 		}
+		expected.ClientActions.methods.push(['modeMessage', { binary: [9, 5, 9, 9] }]);
 		function check(label: string, ctor: Function, handler: Function) {
 			const methods = getMethods(ctor);
 			expect(getMethodMetadata(handler)).undefined;

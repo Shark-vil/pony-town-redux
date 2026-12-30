@@ -9,6 +9,7 @@ import { box } from '../../common/entities';
 import { createServerMap } from '../../server/serverMap';
 import { closeChannel, createChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
 import { IClient, ServerEntity } from '../../server/serverInterfaces';
+import { updateClientCharacter } from '../../server/playerUtils';
 import { World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -89,6 +90,50 @@ describe('Mode network', () => {
 		expect(received(b)).deep.equal(['team', 'near', 'here', 'all']);
 		expect(received(outside)).deep.equal(['all']);
 		expect(received(foreign)).empty;
+	});
+	it('revokes the old ticket and clears owner state on a character round trip between ticks', () => {
+		const { channel, a, b } = setup();
+		const original = a.actor.character;
+		original.name = a.actor.characterName;
+		b.actor.character.name = b.actor.characterName;
+		channel.on(capacity, () => 1);
+		channel.state(bag, id => id === original._id.toString() ? 7 : 1);
+		a.tick();
+		updateClientCharacter(a.actor, b.actor.character);
+		updateClientCharacter(a.actor, original);
+		expect(a.call(1, capacity.id, {})).deep.equal({ error: 'refused' });
+		expect(a.frames.slice(1)).deep.equal([[a.ticket, 1, bag.id, '7'], [a.ticket, 2, '', '']]);
+		a.tick();
+		const ticket = a.frames[3][0];
+		expect(ticket).not.equal(a.ticket);
+		expect(a.frames[4]).deep.equal([ticket, 1, bag.id, '7']);
+		expect(a.call(2, capacity.id, {})).deep.equal({ error: 'refused' });
+	});
+	it('keeps per-connection inbound, per-ID and delivery budgets across a new ticket', () => {
+		const { world, a, channel } = setup();
+		channel.on(ready, () => undefined);
+		channel.on(capacity, () => 1);
+		channel.on(take, () => true);
+		const command = (ticket: string, n: number) =>
+			receiveMode(world, a.actor, frame([ticket, n, ready.id, 1, {}]), 'command');
+		for (let n = 1; n <= 4; n++) expect(command(a.ticket, n)).deep.equal({ data: '' });
+		for (let n = 0; n < 8; n++) channel.send(a.actor, a.actor, effect, 'ok');
+		closeChannel(a.actor);
+		a.tick();
+		const ticket = a.frames.at(-1)![0];
+		expect(ticket).not.equal(a.ticket);
+		expect(command(ticket, 1)).deep.equal({ error: 'refused' });
+		const call = (n: number, id = capacity.id, input = {}) =>
+			receiveMode(world, a.actor, frame([ticket, n, id, 1, input]), 'request');
+		for (let n = 2; n <= 4; n++) expect(call(n)).deep.equal({ data: '1' });
+		expect(call(5, take.id, { revision: 1 })).deep.equal({ error: 'refused' });
+		for (let n = 0; n < 8; n++) channel.send(a.actor, a.actor, effect, 'over');
+		expect(a.frames.filter(f => f[2] === effect.id)).length(8);
+		world.now += 1000;
+		expect(command(ticket, 6)).deep.equal({ data: '' });
+		expect(call(7, take.id, { revision: 1 })).deep.equal({ data: 'true' });
+		channel.send(a.actor, a.actor, effect, 'again');
+		expect(a.frames.at(-1)![3]).equal('"again"');
 	});
 	it('uses the connection as sender, rejects replays, wrong directions, versions, bad frames and stale tickets', () => {
 		const { world, a, channel } = setup();

@@ -18,12 +18,15 @@ interface Session {
 	ticket: string;
 	last: number;
 	next: number;
+	cursor: number;
+	values: Map<string, string>;
+}
+
+interface Budget {
 	start: number;
 	received: number;
 	sent: number;
 	calls: Map<string, number>;
-	cursor: number;
-	values: Map<string, string>;
 }
 
 const channels = new WeakMap<ServerMap, ModeChannel>();
@@ -34,13 +37,16 @@ function ready(world: World, actor: IClient) {
 		world.clientsByAccount.get(actor.accountId) === actor && actor.pony.client === actor && world.maps.includes(actor.map);
 }
 
-function budget(session: Session, now: number) {
-	if (now >= session.start + 1000) {
-		session.start = now;
-		session.received = session.sent = 0;
-		session.calls.clear();
+// A new map or character changes the ticket, never the socket's allowance.
+const budgets = new WeakMap<IClient, Budget>();
+
+function budget(client: IClient, now: number) {
+	let current = budgets.get(client);
+	if (!current || now >= current.start + 1000) {
+		current = { start: now, received: 0, sent: 0, calls: new Map() };
+		budgets.set(client, current);
 	}
-	return session;
+	return current;
 }
 
 /**
@@ -113,25 +119,27 @@ export class ModeChannel {
 			if (!session || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
 				session.character !== recipient.characterId || session.pony !== recipient.pony || !ready(world, recipient) ||
 				recipient.map !== map && audience !== 'world' || isHiddenBy(recipient, actor) ||
-				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region)) ||
-				budget(session, world.now).sent >= 8) continue;
-			session.sent++;
+				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region))) continue;
+			const traffic = budget(recipient, world.now);
+			if (traffic.sent >= 8) continue;
+			traffic.sent++;
 			recipient.modeMessage(session.ticket, ++session.next, m.id, json);
 		}
 	}
 
 	/** @internal */
 	sync(client: IClient, session: Session) {
+		const traffic = budget(client, this.world.now);
 		for (const id of session.values.keys()) {
-			if (!this.readers.has(id) && session.sent < 12) {
-				session.sent++;
+			if (!this.readers.has(id) && traffic.sent < 12) {
+				traffic.sent++;
 				client.modeMessage(session.ticket, ++session.next, id, '');
 				session.values.delete(id);
 			}
 		}
-		if (!this.readers.size || session.sent >= 12) return;
+		if (!this.readers.size || traffic.sent >= 12) return;
 		const ids = [...this.readers.keys()];
-		for (let i = 0; i < ids.length && session.sent < 12; i++) {
+		for (let i = 0; i < ids.length && traffic.sent < 12; i++) {
 			const id = ids[session.cursor % ids.length];
 			session.cursor = (session.cursor + 1) % ids.length;
 			const read = this.readers.get(id)!;
@@ -144,11 +152,11 @@ export class ModeChannel {
 				if (!session.values.has(id)) continue;
 				session.values.delete(id);
 				client.modeMessage(session.ticket, ++session.next, id, '');
-				session.sent++;
+				traffic.sent++;
 				continue;
 			}
 			if (session.values.get(id) === json) continue;
-			session.sent++;
+			traffic.sent++;
 			client.modeMessage(session.ticket, ++session.next, id, json);
 			session.values.set(id, json);
 		}
@@ -195,20 +203,20 @@ export function syncChannel(world: World, client: IClient) {
 	if (!channel || !ready(world, client)) return;
 	if (!session) {
 		session = { channel, character: client.characterId, pony: client.pony, ticket: randomUUID(),
-			last: 0, next: 0, start: world.now, received: 0, sent: 0,
-			cursor: 0, calls: new Map(), values: new Map() };
+			last: 0, next: 0, cursor: 0, values: new Map() };
 		sessions.set(client, session);
 		client.modeMessage(session.ticket, 0, channel.schema.mode, channel.schema.signature);
 	}
-	channel.sync(client, budget(session, world.now));
+	channel.sync(client, session);
 }
 
 export function receiveMode(world: World, actor: IClient, data: string, kind: 'command' | 'request'): ModeReply {
 	const session = sessions.get(actor);
 	const refused = { error: 'refused' } as const;
 	if (!session || session.character !== actor.characterId || session.pony !== actor.pony ||
-		!ready(world, actor) || channels.get(actor.map) !== session.channel ||
-		++budget(session, world.now).received > 8 || !boundedFrame(data)) return refused;
+		!ready(world, actor) || channels.get(actor.map) !== session.channel) return refused;
+	const traffic = budget(actor, world.now);
+	if (++traffic.received > 8 || !boundedFrame(data)) return refused;
 	try {
 		const input = JSON.parse(data);
 		if (!Array.isArray(input) || input.length !== 5) return refused;
@@ -218,8 +226,8 @@ export function receiveMode(world: World, actor: IClient, data: string, kind: 'c
 		if (!m || m.kind !== kind) return refused;
 		if (m.version !== version) return { error: 'version' };
 		session.last = sequence;
-		const count = (session.calls.get(id) || 0) + 1;
-		session.calls.set(id, count);
+		const count = (traffic.calls.get(id) || 0) + 1;
+		traffic.calls.set(id, count);
 		if (count > 4) return refused;
 		return session.channel.dispatch(actor, m, value);
 	} catch {

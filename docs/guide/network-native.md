@@ -1,6 +1,6 @@
 # Build the token chest with Native methods
 
-This exercise is for a fork that owns both ends of the game socket. Use the same sign, one token and two players as [the mode channel](./network-sdk.md). Here you will add three permanent request IDs and two callback IDs to a disposable build. The development-only callback follows them. Keep your original build, server IDs and saves.
+This exercise is for a fork that owns both ends of the game socket. Use the same sign, one token and two players as [the mode channel](./network-sdk.md). Here you will add three permanent request IDs and two callback IDs to a disposable build. The development report keeps its original slot. Keep your original build, server IDs and saves.
 
 ## 1. Extend the game contracts
 
@@ -17,13 +17,18 @@ Append inside `GameServer` in [common/serverContracts.ts](/source/src/ts/common/
 	meadowTake!: (ticket: string, expected: number) => Promise<boolean>;
 ```
 
-Insert inside `GameClient` in [common/clientContracts.ts](/source/src/ts/common/clientContracts.ts.txt), after `modeMessage` and before the optional development report.
+Insert inside `GameClient` in [common/clientContracts.ts](/source/src/ts/common/clientContracts.ts.txt), after `modeMessage`.
 
 ```ts
-	@Method({ binary: [Bin.Str, Bin.U8, Bin.U8] })
 	meadowTotals!: (ticket: string, mine: number, stock: number) => void;
-	@Method({ binary: [Bin.Str] })
 	meadowNotice!: (line: string) => void;
+```
+
+In the same file insert the following lines directly after the `Method` call that registers `modeMessage`. This appends the two new callback IDs after every existing callback in both builds. Decorating the two declarations inside the class would shift the existing IDs.
+
+```ts
+Method({ binary: [Bin.Str, Bin.U8, Bin.U8] })(GameClient.prototype, 'meadowTotals');
+Method({ binary: [Bin.Str] })(GameClient.prototype, 'meadowNotice');
 ```
 
 Add `meadowTotals() { },` and `meadowNotice() { },` alongside `modeMessage` in [the fake client](/source/src/ts/server/controllers/fakeClientController.ts.txt). Leave the admin contracts alone.
@@ -112,7 +117,7 @@ export const meadow = createMode('meadow', 16, 17, (_place, world, map) => {
 });
 ```
 
-In [server/world.ts](/source/src/ts/server/world.ts.txt) import `{ syncMeadow, views }` from `'./meadow'`. Add `syncMeadow(this, client);` just after `syncChannel(this, client);`. Add `views.delete(client);` after each `closeChannel(client);`. This illustration checks one small record per player per tick. Larger modes need a measured budget.
+In [server/world.ts](/source/src/ts/server/world.ts.txt) import `{ syncMeadow, views }` from `'./meadow'`. Add `syncMeadow(this, client);` just after `syncChannel(this, client);`. Add `views.delete(client);` after each `closeChannel(client);`. In [server/playerUtils.ts](/source/src/ts/server/playerUtils.ts.txt), import `{ views }` from `'./meadow'` and also call `views.delete(client);` right after `closeChannel(client);` in `updateClientCharacter`. This covers a switch away and back within one tick. This illustration checks one small record per player per tick. Larger modes need a measured budget.
 
 In [server/serverActions.ts](/source/src/ts/server/serverActions.ts.txt) import `{ room, take }` from `'./meadow'`. Add these methods inside `ServerActions`. The connection supplies the actor. A capacity reply describes a moment in time and never reserves the token.
 
@@ -191,7 +196,7 @@ Call `this.forgetMeadow();` first in `disconnected`, `mapSwitching` and `mapStat
 
 ## 4. Check the wire and play
 
-In [protocolCompatibility.spec.ts](/source/src/ts/tests/server/protocolCompatibility.spec.ts.txt), append these expectations right after the `modeMessage` expectation, before `if (DEVELOPMENT)`. Keep all original fixtures.
+In [protocolCompatibility.spec.ts](/source/src/ts/tests/server/protocolCompatibility.spec.ts.txt), append these expectations right after the `modeMessage` expectation, after the development block. Keep all original fixtures.
 
 ```ts
 		expected.ServerActions.methods.push(['meadowReady', { rateLimit: '2/s', serverRateLimit: '4/s', binary: [] }]);
@@ -205,6 +210,6 @@ In [protocolCompatibility.spec.ts](/source/src/ts/tests/server/protocolCompatibi
 2. Both players select Meadow and see **Ready**, **Bag 0** and **Chest 1/1**. The denominator is the server's answer to the capacity query. Walk over four tiles away from the sign, press **Take** and confirm that both totals stay put. Walk back.
 3. Press **Take** together. One player sees **Bag 1**, the other **Bag 0**. Both see **Chest 0/1**. A later claim is refused. The temporary **Token claimed** notice can be replaced by a request result. Compare the [other Native audiences](./network.md#choose-who-receives-an-update).
 4. Leave, rejoin with the same character and check for the same counts. Switch to town. The counter disappears. Restart the Meadow process to reset its in-memory stock. For a stale-click check, insert `await new Promise(resolve => setTimeout(resolve, 5000));` before the call to `meadowTake` in the button handler, rebuild and reload both clients and switch characters immediately after clicking. The old ticket must fail. Verify both characters still have **Bag 0** and that **Chest 1/1** remains. Remove the delay and rebuild. The one-way events do not restore totals.
-5. Stop the test processes. Remove the extra files, imports, registration, server entry, clock and disconnect hooks, methods and fixture additions together. Rebuild the original checkout, restart the original servers and refresh both pages. Check town and Expedition through Play.
+5. Stop the test processes. Remove the extra files, imports, registration, server entry, clock, character and disconnect hooks, methods and fixture additions together. Rebuild the original checkout, restart the original servers and refresh both pages. Check town and Expedition through Play.
 
 The Native socket correlates replies by message number. Requests must reach the server in the order the socket sends them. To simulate latency before a request, delay the call in the handler. To test replies arriving in reverse order, delay a server result after receiving the request. This fork adds one busy button and uses the socket's rate limits. If a reply never arrives, reconnect and read the next snapshot. The [mode channel](./network-sdk.md#delivery-and-errors) supplies a five-second timeout, map-bound handles and schema checks. Neither example promises a durable save.
