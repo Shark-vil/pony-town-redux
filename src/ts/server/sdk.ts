@@ -1,18 +1,19 @@
 import { box, modeEntities, pine2, sign, tree3 } from '../common/entities';
-import { MapType, TileType } from '../common/interfaces';
+import { MapType, Rect, TileType } from '../common/interfaces';
+import { paintPlatforms } from '../common/worldMap';
 import { isOutsideMap } from '../common/collision';
 import { ponyCollidersBounds } from '../common/colliders';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { rect } from '../common/rect';
 import { saySystem } from './chat';
 import { canUseObject, setEntityName } from './entityUtils';
-import { createServerMap, findEntitiesInBounds } from './serverMap';
+import { createServerMap, findEntitiesInBounds, setTile } from './serverMap';
 import { ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
-export { createChannel, ModeChannel } from './modeNetwork';
 export type { RegisteredOperation } from './mapActions';
+export { createChannel, ModeChannel } from './modeNetwork';
 export type { MapOperation } from '../common/mapEditor';
 
 const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };
@@ -31,14 +32,15 @@ export interface UseResult {
 /**
  * Server SDK v1. Prepare a deferred interaction. Call accept with a function that checks
  * current resource availability and commits the change. The SDK runs it at most once,
- * after rechecking the player, target, distance and map revision. Keep all mutations
+ * after rechecking the player, target, distance and map revision. Travel or a character swap cancels the request,
+ * even on a return to the original character and map. Keep all mutations
  * inside that function. Omit the call to accept when the rule fails.
  */
 export type PrepareUse = (accept: (commit: () => UseResult) => void) => void;
 
 /**
  * Server SDK v1. Place a named object for the lifetime of one map.
- * @param kind - Placement name for an object with a sprite and collider.
+ * @param kind - Registered placement name. Non-blocking objects can omit their collider.
  * @param x - Horizontal coordinate in tiles.
  * @param y - Vertical coordinate in tiles.
  * @param name - Label shown on hover.
@@ -54,7 +56,8 @@ export type Place = (
 
 /**
  * Server SDK v1. Bind placement to one map. Only a connected, visible player on that map
- * within four tiles can use the object. A delayed return waits for a clear landing.
+ * within four tiles (or a shorter range set by the catalog) can use the object.
+ * A delayed return waits for a clear landing.
  * @param world - Running server world.
  * @param map - Map being built.
  * @returns A placement function. Invalid coordinates or an empty label throw at placement.
@@ -74,11 +77,12 @@ export function createInteractions(world: World, map: ServerMap): Place {
 		function spawn() {
 			const entity = objects[kind](placement.x, placement.y) as ServerEntity;
 			setEntityName(entity, name);
-			entity.interactRange = 4;
+			entity.interactRange = Math.min(4, entity.interactRange || 4);
 			entity.interact = (target, client) => {
-				const { accountId, characterId, pony } = client;
+				const { accountId, characterId, pony, interactionRevision } = client;
 				const revision = map.editor;
-				const valid = () => map.editor === revision && target === entity && client.pony === pony &&
+				const valid = () => client.interactionRevision === interactionRevision && map.editor === revision &&
+					target === entity && client.pony === pony &&
 					client.characterId === characterId && client.accountId === accountId && canUseObject(world, map, client, entity);
 				if (!valid()) return;
 
@@ -103,7 +107,7 @@ export function createInteractions(world: World, map: ServerMap): Place {
 
 		let due: number | undefined;
 		const first = spawn();
-		const bounds = first.collidersBounds!;
+		const bounds = first.collidersBounds || rect(0, 0, 0, 0);
 		const pony = ponyCollidersBounds;
 		// generateRegionCollider includes left/top pixels but findEntitiesInBounds uses strict edges.
 		const footprint = placement.footprint = rect(first.x + toWorldX(bounds.x + pony.x - 1), first.y + toWorldY(bounds.y + pony.y - 1),
@@ -122,6 +126,19 @@ export function createInteractions(world: World, map: ServerMap): Place {
 			},
 		});
 	};
+}
+
+/**
+ * Paint static platform tiles when building a map. Pass the object's tile position and the
+ * pixel rectangles from its Studio export. Water and ice become walkable. Removing a sprite
+ * later does not undo this terrain change.
+ * @example
+ * ```ts
+ * placePlatforms(map, 18, 17, [{ x: -32, y: -24, w: 64, h: 48 }]);
+ * ```
+ */
+export function placePlatforms(map: ServerMap, x: number, y: number, platforms: readonly Rect[]) {
+	paintPlatforms(map, x, y, platforms, setTile);
 }
 
 /**

@@ -8,11 +8,12 @@ import { World } from '../../../server/world';
 import { placeChest } from './chest';
 import { gatheringRules, placeGatheringSpots } from './gathering';
 import { createInventory } from './inventory';
+import { cutKey, installRewards, keyTrader, openChest } from './rewards';
 
 export const expedition = {
 	id: 'expedition',
 	namedInteractions: true,
-	operations: [readSign],
+	operations: [readSign, cutKey, openChest, keyTrader],
 	install(world: World) {
 		world.maps.push(createExpedition(world));
 	},
@@ -33,6 +34,7 @@ export function createExpedition(world: World) {
 	world.addEntity(sign, map);
 	const place = createInteractions(world, map);
 	const inventory = createInventory();
+	installRewards(map, inventory);
 	placeGatheringSpots(place, inventory, gatheringRules(world, map));
 	placeChest(place, inventory);
 	return map;

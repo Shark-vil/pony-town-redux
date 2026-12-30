@@ -1,5 +1,5 @@
 import {
-	OnInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, OnDestroy, Output, ViewChild
+	OnInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, OnDestroy, Output, ViewChild
 } from '@angular/core';
 import { isEqual } from 'lodash';
 import { Subscription } from 'rxjs';
@@ -9,8 +9,11 @@ import { MapPreview } from '../../../client/mapPreview';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { getEntityKeys, placeableEntities } from '../../../common/entities';
 import { houseTiles, Point } from '../../../common/interfaces';
-import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, MapObject, MapOperation } from '../../../common/mapEditor';
-import { clamp } from '../../../common/utils';
+import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation } from '../../../common/mapEditor';
+import { clamp, cloneDeep } from '../../../common/utils';
+import { directUse } from '../../../common/blueprint';
+import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
+import { selectedPack } from '../../../generated/pack';
 
 type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 
@@ -43,6 +46,8 @@ export class MapEditor implements OnInit, OnDestroy {
 	impact?: EditorImpact;
 	publishAction?: 'publish' | 'rollback';
 	selected?: MapObject;
+	graphOpen = false;
+	trader?: TraderPrefab;
 	operations: MapOperation[] = [];
 	private original?: MapObject;
 	dirty = false;
@@ -65,8 +70,9 @@ export class MapEditor implements OnInit, OnDestroy {
 	private changes?: Subscription;
 	private token?: string;
 	private disposed = false;
+	private traderRead = 0;
 
-	constructor(private game: PonyTownGame) {
+	constructor(private game: PonyTownGame, private cd: ChangeDetectorRef) {
 		this.access = game.mapEditorAccess.value!;
 		if (this.access?.manage) this.tools.push('Access');
 		if (this.palette.some(item => item.key === game.editor.type)) this.sprite = game.editor.type;
@@ -161,6 +167,11 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	cancel() {
 		if (this.busy) return;
+		if (this.graphOpen) {
+			this.graphOpen = false;
+			this.draw();
+			return;
+		}
 		if (this.publishAction) {
 			this.publishAction = undefined;
 			return;
@@ -207,8 +218,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	private inspect(item?: MapObject) {
 		this.original = item;
-		this.selected = item && { ...item };
-		if (item?.binding) this.selected!.binding = { ...item.binding, args: { ...item.binding.args } };
+		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
 		return !this.access.bind && !!this.selected?.binding;
@@ -219,14 +229,57 @@ export class MapEditor implements OnInit, OnDestroy {
 	get operation() {
 		return this.operations.find(op => op.id === this.selected?.binding?.operation);
 	}
+	get offer() {
+		const op = this.operation;
+		return op?.type === 'offer' ? this.selected!.binding!.args[op.field] as Offer : undefined;
+	}
+	get trade() {
+		return this.access.bind && this.operations.some(op => op.type === 'offer');
+	}
+	async loadTrader(input: HTMLInputElement) {
+		const file = input.files?.[0];
+		if (!file || !this.trade || this.pendingObject || this.busy) return;
+		input.value = '';
+		const current = this.selected;
+		const read = ++this.traderRead;
+		try {
+			if (file.size > TRADER_FILE_BYTES) throw new Error('Trader file exceeds 4 KiB.');
+			const trader = readTrader(await file.text(), selectedPack.fingerprint,
+				sprite => this.palette.some(p => p.key === sprite), this.operations);
+			if (this.disposed || read !== this.traderRead || this.selected !== current || this.pendingObject || this.busy || !this.trade) return;
+			this.trader = trader;
+			this.applyTrader();
+		} catch (e) {
+			if (!this.disposed && read === this.traderRead && this.selected === current)
+				this.error = e.message || 'Cannot read this trader. Your draft is unchanged.';
+		} finally {
+			if (!this.disposed) this.cd.markForCheck();
+		}
+	}
+	applyTrader() {
+		const { trader, selected } = this;
+		if (!this.access.bind || !trader || !selected || this.pendingObject || this.busy) return;
+		const trade = traderOperation(trader, this.operations);
+		if (!trade) {
+			this.error = 'This trade or its version is unavailable.';
+			return;
+		}
+		const { label, range, sprite, offer } = trader;
+		Object.assign(selected, { label, range, sprite });
+		selected.binding = directUse(trade, { ...offer });
+		this.error = '';
+	}
+	finishGraph(binding?: GraphBinding) {
+		if (binding && this.selected && this.access.bind) this.selected.binding = binding;
+		this.graphOpen = false;
+		this.draw();
+	}
 	setOperation(id: string) {
 		if (!this.selected || !this.access.bind) return;
 		this.message = this.error = '';
 		const op = this.operations.find(o => o.id === id);
 		if (op) {
-			this.selected.binding = {
-				event: 'entity.interact', operation: op.id, args: { [op.field]: op.type === 'integer' ? op.min : '' },
-			};
+			this.selected.binding = directUse(op);
 		} else delete this.selected.binding;
 	}
 	grant(person: EditorGrant) {
@@ -334,7 +387,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.graphOpen || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;

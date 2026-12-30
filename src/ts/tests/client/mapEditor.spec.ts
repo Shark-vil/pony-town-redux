@@ -1,23 +1,173 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub } from 'sinon';
+import { lockedChest } from '../../modes/expedition/shared/reward';
+import { selectedPack } from '../../generated/pack';
+import type { BlueprintEditor } from '../../components/shared/map-editor/blueprint-editor';
 import type { MapEditor } from '../../components/shared/map-editor/map-editor';
 
 describe('Map editor', () => {
 	const globals = global as any;
 	const { KeyboardEvent } = globals;
+	const cd = { markForCheck: stub() } as any;
 	let Editor: typeof MapEditor;
+	let Blueprint: typeof BlueprintEditor;
 	try {
 		// Angular emits the constructor of the keydown event in its decorator metadata.
 		globals.KeyboardEvent = Event;
+		Blueprint = require('../../components/shared/map-editor/blueprint-editor').BlueprintEditor;
 		Editor = require('../../components/shared/map-editor/map-editor').MapEditor;
 	} finally {
 		globals.KeyboardEvent = KeyboardEvent;
 	}
 
+	it('keeps graph edits, errors and steps away from the original copy and rejects unsafe files', async () => {
+		const board = new Blueprint(cd);
+		const op = { id: 'test.take', name: 'Take', type: 'integer', field: 'amount', min: 1, max: 3 } as const;
+		board.operations = [op];
+		board.item = {
+			id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', collision: 'sprite', range: 2,
+			binding: { event: 'entity.interact', operation: op.id, args: { amount: 2 } },
+		};
+		board.ngOnInit();
+		expect(board.problem).undefined;
+		board.input(5);
+		expect(board.problem).match(/amount/);
+		board.go(0);
+		board.delay(2);
+		board.toggle('values', board.ports.values[0]);
+		expect(board.problem).match(/actor/);
+		board.advance(true);
+		expect(board.step).equal(-1);
+		board.go(1);
+		board.advance(false);
+		expect(board.trace[board.step]).equal('use');
+		board.advance(true);
+		expect(board.trace[board.step]).equal('action');
+		const before = board.binding;
+		const file = (data: unknown, size = 100) => ({ files: [{ text: async () => JSON.stringify(data), size }] } as any);
+		await board.load(file(before, 4097));
+		expect(board.error).match(/Cannot import/);
+		for (const bad of [{ args: { amount: 0 } }, { run: 1 }, { graph: { ...before.graph, values: [] } }]) {
+			await board.load(file({ ...before, ...bad }));
+			expect(board.binding).equal(before);
+		}
+		await board.load(file({ ...before, graph: { ...before.graph, id: 'other' } }));
+		expect(board.binding.graph.id).equal('copy');
+		expect(board.error).equal('');
+		expect(board.item.binding!.operation).equal(op.id);
+		expect(board.item.binding!.args).eql({ amount: 2 });
+	});
+
+	it('steps a delayed graph by its edges and runs chest examples without a live connection', async () => {
+		const board = new Blueprint(cd);
+		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: 'Chest', collision: 'sprite', range: 2 };
+		board.operations = [lockedChest];
+		board.ngOnInit();
+		board.input(3);
+		board.toggle('values', board.ports.values[2]);
+		board.delay(2);
+		expect(board.problem).includes('action.wood');
+		board.toggle('values', board.ports.values[2]);
+		const json = JSON.parse(JSON.stringify(board.binding));
+		json.graph.execution.reverse();
+		json.graph.nodes.reverse();
+		json.graph.values.reverse();
+		const file = () => ({ files: [{ size: 500, text: async () => JSON.stringify(json) }] } as any);
+		await board.load(file());
+		expect(board.error).empty;
+		expect(board.trace).eql(['use', 'wait', 'input', 'action']);
+		board.breakpoint = 'wait';
+		for (const [index, line] of ['Open · no key · 4 wood', 'You need a key.', 'Make room', 'already open'].entries()) {
+			board.step = -1;
+			board.example = index;
+			board.advance(true);
+			expect(board.trace[board.step]).equal('wait');
+			board.advance(false);
+			expect(board.trace[board.step]).equal('input');
+			board.advance(false);
+			expect(board.result).undefined;
+			board.advance(false);
+			expect(board.result).includes(line);
+		}
+		expect(board.item.binding).undefined;
+		json.graph.requires.version++;
+		await board.load(file());
+		expect(board.error).contains('Action · Incompatible');
+		const before = board.binding;
+		json.graph.requires.version--;
+		json.args.wood = 7;
+		const load = board.load(file());
+		board.ngOnDestroy();
+		await load;
+		expect(board.binding).equal(before);
+	});
+
+	it('binds a trader to the named operation and module versions when several trades are registered', async () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const market = { type: 'offer', field: 'offer', name: 'Local', id: 'market.trade', version: 2, moduleVersion: 3 } as const;
+		editor.operations = [{ ...market, id: 'other.trade' }, market];
+		const item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', range: 2, collision: 'pass' } as const;
+		const data = {
+			version: 1, kind: 'trader', pack: selectedPack.fingerprint, id: 'post', sprite: 'barrel', label: 'Merchant', range: 3,
+			operation: market.id, operationVersion: 2, moduleVersion: 3, offer: { stock: 1, dialogue: 'At the market.' },
+		};
+		const file = (patch = {}) => ({ files: [{ size: 500, text: async () => JSON.stringify({ ...data, ...patch }) }] } as any);
+		editor.select(item);
+		for (const wrong of [{ operation: 'other.sale' }, { operation: undefined }, { operationVersion: 1 }, { moduleVersion: 2 }]) {
+			await editor.loadTrader(file(wrong));
+			expect(editor.selected).eql(item);
+			expect(editor.trader).undefined;
+		}
+		await editor.loadTrader(file());
+		expect(editor.selected!.binding).include({ operation: market.id, operationVersion: 2, moduleVersion: 3 });
+		editor.resetFields();
+		editor.select({ ...item, id: 'copy-2' });
+		editor.operations = [editor.operations[0]];
+		editor.applyTrader();
+		expect(editor.selected!.binding).undefined;
+	});
+
+	it('applies a validated trader twice and keeps overrides separate from the local file', async () => {
+		const access = { bind: true };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		editor.operations = [{ type: 'offer', field: 'offer', name: 'Trade', id: 'test.trade' }];
+		const copy = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', range: 2, collision: 'pass' } as const;
+		const trader = {
+			version: 1, kind: 'trader', pack: selectedPack.fingerprint, id: 'post', sprite: 'barrel', label: 'Merchant', range: 3,
+			operation: 'test.trade', operationVersion: 1, moduleVersion: 1,
+			offer: { stock: 2, dialogue: 'Here you are.' },
+		};
+		const file = (data: unknown, size = 500) => ({ files: [{ size, text: async () => JSON.stringify(data) }] } as any);
+		editor.select(copy);
+		for (const bad of [{ pack: 'stale' }, { sprite: '../other' }, { id: 'bad id' }, { version: 2 },
+			{ offer: { ...trader.offer, stock: 0 } }, { extraCode: 'bad' }, { label: 'x'.repeat(49) }]) {
+			await editor.loadTrader(file({ ...trader, ...bad }));
+			expect(editor.error).not.empty;
+			expect(editor.selected).eql(copy);
+		}
+		await editor.loadTrader(file(trader, 4097));
+		expect(editor.trader).undefined;
+		await editor.loadTrader(file(trader));
+		expect(editor.offer).eql(trader.offer);
+		editor.offer!.stock = 1;
+		expect(editor.trader!.offer.stock).equal(2);
+		editor.resetFields();
+		editor.select({ ...copy, id: 'second' });
+		editor.applyTrader();
+		expect(editor.offer!.stock).equal(2);
+		expect(editor.selected).include({ label: 'Merchant', range: 3, id: 'second' });
+		editor.resetFields();
+		access.bind = false;
+		editor.applyTrader();
+		expect(editor.pendingObject).false;
+	});
+
 	it('edits a copy of the Use arguments and resets them when the author changes the operation', () => {
 		const access = { bind: true };
-		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any);
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
 		stub(editor, 'draw');
 		editor.operations = [
 			{ id: 'core.readSign', type: 'text', name: 'Read sign', field: 'text', maxLength: 96 },
@@ -56,7 +206,7 @@ describe('Map editor', () => {
 		const mapEditor = stub().resolves({ layout });
 		const editor = new Editor({
 			mapEditorAccess: { value: { bind: true } }, editor: {}, send: (fn: Function) => fn({ mapEditor }),
-		} as any);
+		} as any, cd);
 		stub(editor, 'draw');
 		editor.layout = layout;
 		editor.operations = [{ id: 'core.readSign', type: 'text', name: 'Read sign', field: 'text', maxLength: 96 }];
@@ -100,7 +250,7 @@ describe('Map editor', () => {
 			mapEditorAccess: { value: { key: 'town', revision: 3 } }, editor: {},
 			send: (action: Function) => action({ mapEditor }),
 		};
-		const editor = new Editor(game as any);
+		const editor = new Editor(game as any, cd);
 		const closed = stub();
 		editor.close.subscribe(closed);
 		await editor.send({ action: 'open' });

@@ -6,9 +6,10 @@ import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResu
 import { toScreenX, toScreenY } from '../common/positionUtils';
 import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { findAccount } from './db';
+import { logger } from './consoleLogger';
 import { IClient, ServerMap } from './serverInterfaces';
 import { prepareLayout, published, resize, scene, validObject } from './editorLayout';
-import { resolveBinding } from './mapActions';
+import { describeOperation, resolveBinding } from './mapActions';
 import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
@@ -98,18 +99,25 @@ function publish(world: World, map: ServerMap, access: EditorAccess, layout: Edi
 	world.editorCheckAt = world.now;
 	const install = prepareLayout(world, map, layout, access.revision + 1, published(map));
 	if (typeof install === 'string') return { error: install };
-	const error = saveEditor(world, map, access.key, layout);
-	if (error) return { error };
-	install();
-	world.refreshPublishedMap(map);
-	return {};
+	try {
+		const error = install(() => saveEditor(world, map, access.key, layout));
+		if (error) return { error };
+		world.refreshPublishedMap(map);
+		return {};
+	} catch (cause) {
+		// The durable revision already includes its predecessor. Never overwrite a later writer on recovery.
+		logger.error('Failed to finish map publication', cause);
+		map.editorIssue = 'Revision saved but not fully installed. Restart the map before publishing again.';
+		world.cancelMapInteractions(map);
+		return { error: map.editorIssue };
+	}
 }
 
 function edit(world: World, map: ServerMap, client: IClient, access: EditorAccess, request: EditorRequest): EditorResult {
 	if (request.action === 'open') {
 		const initial = published(map);
 		client.editorDraft = { map, token: randomUUID(), cursor: 0, initial, history: [initial] };
-		const operations = access.bind ? world.mode.operations?.map(({ run: _, ...op }) => op) : undefined;
+		const operations = access.bind ? world.mode.operations?.map(describeOperation) : undefined;
 		return { token: client.editorDraft.token, scene: scene(world, map, client, initial), layout: initial, operations };
 	}
 	const draft = client.editorDraft;
@@ -232,11 +240,12 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 }
 
 export async function manageEditor(world: World, client: IClient, request: EditorRequest): Promise<EditorResult> {
-	const { map, accountId, characterId, pony, party } = client;
+	const { map, accountId, characterId, pony, party, interactionRevision } = client;
 	const current = () => client.isConnected && !client.offline && !client.loading && !client.isSwitchingMap &&
 		client.accountId === accountId && client.characterId === characterId && client.pony === pony && pony.client === client &&
+		client.interactionRevision === interactionRevision &&
 		world.clientsByAccount.get(accountId) === client && client.party === party && client.map === map && world.maps.includes(map);
-	if (!request || !current() || client.editorPending) return stale;
+	if (!request || Object.getPrototypeOf(request) !== Object.prototype || !current() || client.editorPending) return stale;
 	const before = editorAccess(world, map, client);
 	if (!before) return denied;
 	if (request.key !== before.key || request.revision !== before.revision) return stale;

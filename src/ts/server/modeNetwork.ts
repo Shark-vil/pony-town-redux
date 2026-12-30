@@ -33,7 +33,7 @@ const channels = new WeakMap<ServerMap, ModeChannel>();
 const sessions = new WeakMap<IClient, Session>();
 
 function ready(world: World, actor: IClient) {
-	return actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
+	return !actor.map.editorInterrupted && actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
 		world.clientsByAccount.get(actor.accountId) === actor && actor.pony.client === actor && world.maps.includes(actor.map);
 }
 
@@ -187,7 +187,7 @@ export function closeChannel(client: IClient) {
 	const session = sessions.get(client);
 	if (!session) return;
 	sessions.delete(client);
-	if (client.isConnected) client.modeMessage(session.ticket, ++session.next, '', '');
+	if (client.isConnected && !client.offline) client.modeMessage(session.ticket, ++session.next, '', '');
 }
 
 /** Flush after region updates. Slow state changes coalesce to the latest snapshot. */

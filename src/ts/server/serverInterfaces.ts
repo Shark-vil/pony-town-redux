@@ -133,8 +133,11 @@ export interface ServerMap extends IMap<ServerRegion> {
 		baseTiles: Uint8Array;
 		paint: Set<number>;
 		claimed: Set<string>;
+		exchanges: Map<string, number>;
 	};
 	editorIssue?: string;
+	// Invalid files leave the base scene usable. A partially activated layout cannot safely serve new interactions.
+	editorInterrupted?: boolean;
 	editorStamp?: string;
 	partyLayouts?: Map<string, string>;
 	editorGrants?: EditorGrant[];
@@ -170,7 +173,9 @@ export interface IClient extends GameClient, ClientExtensions {
 		preview?: { edge: string; regions: number };
 	};
 	editorPending?: boolean;
+	interactionRevision?: number;
 	nextMapAction?: number;
+	pendingMapAction?: { due: number; run(): void };
 	// origin info
 	ip: string;
 	country: string;

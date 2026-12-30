@@ -1,4 +1,4 @@
-import type { Holiday, Season } from '../common/interfaces';
+import { BuildSound, Holiday, Season } from '../common/interfaces';
 import type { ServerConfig } from '../server/adminInterfaces';
 import type { RegisteredOperation } from '../server/mapActions';
 import type { ServerMap } from '../server/serverInterfaces';
@@ -27,9 +27,16 @@ export function registerModes(entries: readonly ServerMode[]) {
 			if (typeof op.id !== 'string' || ids.has(op.id) || !/^[a-z][a-zA-Z0-9.]{0,79}$/.test(op.id) ||
 				typeof op.name !== 'string' || !op.name.trim() || op.name.length > 48 || typeof op.run !== 'function' ||
 				(op.once !== undefined && typeof op.once !== 'boolean') || typeof op.field !== 'string' ||
+				(op.onClaim !== undefined && (!op.once || !op.onClaim ||
+					![BuildSound.Place, BuildSound.Undo, BuildSound.Rotate].includes(op.onClaim.sound) ||
+					[op.onClaim.label, op.onClaim.suffix, op.onClaim.notice, op.onClaim.repeat]
+						.some(s => typeof s !== 'string' || !s.trim() || s.length > 96))) ||
+				[op.version, op.moduleVersion].some(v => v !== undefined && (!Number.isSafeInteger(v) || v < 1)) ||
+				(op.help !== undefined && (typeof op.help !== 'string' || op.help.length > 160)) ||
 				!/^[a-z][a-zA-Z0-9]{0,31}$/.test(op.field) || ['actor', 'target', 'constructor'].includes(op.field) ||
 				(op.type === 'text' ? !Number.isInteger(op.maxLength) || op.maxLength < 1 || op.maxLength > 96 :
-					op.type !== 'integer' || !Number.isSafeInteger(op.min) || !Number.isSafeInteger(op.max) || op.min > op.max)) {
+					op.type === 'offer' ? !!op.once :
+						op.type !== 'integer' || !Number.isSafeInteger(op.min) || !Number.isSafeInteger(op.max) || op.min > op.max)) {
 				throw new Error('Invalid or duplicate operation ' + op.id + ' in ' + entry.id);
 			}
 			ids.add(op.id);

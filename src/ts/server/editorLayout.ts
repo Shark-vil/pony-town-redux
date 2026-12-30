@@ -10,6 +10,7 @@ import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
+import { logger } from './consoleLogger';
 import { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { createServerMap, encodeTiles, mapTiles, snapshotTiles, translateY, validMapSize } from './serverMap';
 import { addEntityToRegion } from './serverRegion';
@@ -26,7 +27,7 @@ function inside(x: number, y: number, bounds: Pick<EditorBounds, 'width' | 'heig
 }
 
 export function validObject(item: MapObject, layout: EditorBounds) {
-	return !!item && typeof item.id === 'string' && /^[\da-f-]{36}$/.test(item.id) &&
+	return !!item && Object.getPrototypeOf(item) === Object.prototype && typeof item.id === 'string' && /^[\da-f-]{36}$/.test(item.id) &&
 		typeof item.sprite === 'string' && available.has(getEntityType(item.sprite)) &&
 		Number.isFinite(item.x) && Number.isFinite(item.y) && inside(item.x, item.y, layout) &&
 		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
@@ -228,16 +229,18 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		paint.add(index);
 	}
 	const next = createServerMap(map.id, map.type, width / REGION_SIZE, height / REGION_SIZE, TileType.Grass, map.usage);
+	const copies: ServerEntity[] = [];
 	const add = (e: ServerEntity) => addEntityToRegion(getRegionGlobal(next, e.x, e.y), e, next);
 	for (const item of layout.objects) {
 		const { collision, range } = item;
 		const editor = { collision, range, use: !!item.binding };
 		const entity: ServerEntity = createEntity(getEntityType(item.sprite), 0, item.x, item.y, { editor }, world);
 		roundPosition(entity);
+		copies.push(entity);
 		entity.editorId = item.id;
-		if (item.binding) bindObject(world, map, layout, item, entity);
 		entity.serverFlags! |= ServerFlags.DoNotSave;
 		if (item.label) setEntityName(entity, item.label);
+		if (item.binding) bindObject(world, map, layout, item, entity);
 		add(entity);
 	}
 	const issue = obstruction(map, next, tiles, dx, dy);
@@ -298,7 +301,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		replace(region.movables);
 		replace(region.colliders);
 	}
-	return () => {
+	const activate = () => {
 		for (const entity of retired) {
 			entity.onCrop?.();
 			world.removeEntity(entity, map);
@@ -310,8 +313,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		for (const region of next.regions) {
 			for (const e of region.entities) {
-				if (e.editorId) world.registerEntity(e);
-				else move(e);
+				if (!e.editorId) move(e);
 				e.region = region;
 			}
 		}
@@ -331,10 +333,37 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		Object.assign(map, { width, height, regionsX, regionsY, regions, lockedTiles, buildHistory: undefined });
 		// Only IDs in these two versions can return. A fresh map load starts a new session.
 		const claimed = map.editor?.claimed || new Set<string>();
-		if (claimed.size) {
+		const exchanges = map.editor?.exchanges || new Map<string, number>();
+		if (claimed.size || exchanges.size) {
 			const ids = new Set(layout.objects.concat(previous?.objects || []).map(o => o.id));
 			for (const id of claimed) if (!ids.has(id)) claimed.delete(id);
+			for (const id of exchanges.keys()) if (!ids.has(id)) exchanges.delete(id);
 		}
-		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed };
+		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed, exchanges };
+	};
+	return (persist?: () => string | undefined) => {
+		// Reserve IDs synchronously before replacing the file or touching the old regions.
+		let saved = false;
+		try {
+			for (const entity of copies) world.registerEntity(entity);
+			const error = persist?.();
+			if (error) return error;
+			saved = true;
+			activate();
+			return undefined;
+		} catch (cause) {
+			if (saved) {
+				map.editorInterrupted = true;
+				throw cause;
+			}
+			logger.error('Failed to stage map objects', cause);
+			return 'Could not prepare the map objects. Check the server log and retry.';
+		} finally {
+			if (map.regions !== next.regions) {
+				for (const entity of copies) {
+					if (world.getEntityById(entity.id) === entity) world.removeEntity(entity, next);
+				}
+			}
+		}
 	};
 }

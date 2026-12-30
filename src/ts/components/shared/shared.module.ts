@@ -52,6 +52,7 @@ import { InstallButton } from './install-button/install-button';
 import { KbdKey } from './kbd-key/kbd-key';
 import { PlayBox } from './play-box/play-box';
 import { ChatBox } from './chat-box/chat-box';
+import { BlueprintEditor } from './map-editor/blueprint-editor';
 import { MapEditor } from './map-editor/map-editor';
 import { BuildBox, FurniturePreview } from './build-box/build-box';
 import { MinimapBox } from './minimap-box/minimap-box';
@@ -152,6 +153,7 @@ const declarations = [
 	PageLoader,
 	ChatBox,
 	MapEditor,
+	BlueprintEditor,
 	BuildBox,
 	FurniturePreview,
 	MinimapBox,

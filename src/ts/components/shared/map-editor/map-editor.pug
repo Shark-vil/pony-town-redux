@@ -11,7 +11,8 @@
 		fa-icon([icon]="icons.faTimes")
 
 .modal-body.p-2
-	.controls.mb-2
+	blueprint-editor(*ngIf="graphOpen && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="finishGraph()")
+	.controls.mb-2(*ngIf="!graphOpen")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faUndo")
@@ -26,7 +27,7 @@
 			button.btn.btn-sm.btn-default((click)="pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
 			button.btn.btn-sm.btn-default((click)="grid = !grid; draw()", [attr.aria-pressed]="grid", [class.active]="grid") Grid
 		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
-	.workspace([class.test]="playing")
+	.workspace([class.test]="playing", [class.d-none]="graphOpen")
 		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
 			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
 			(pointerup)="up($event)", (lostpointercapture)="lost()", (contextmenu)="$event.preventDefault()",
@@ -55,6 +56,10 @@
 						option(*ngFor="let item of layout.objects", [value]="item.id") {{item.label || item.sprite}} · {{item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
 					small(*ngIf="locked") You need Bind permission to edit this copy.
 					fieldset.properties(*ngIf="selected as item", [disabled]="busy || locked")
+						.pair(*ngIf="trade")
+							button.btn.btn-sm.btn-default((click)="traderFile.click()", [disabled]="pendingObject") Load trader
+							input.d-none(#traderFile type="file" accept=".json", (change)="loadTrader(traderFile)")
+							button.btn.btn-sm.btn-default(*ngIf="trader", (click)="applyTrader()", [disabled]="pendingObject") Use {{trader.id}}
 						label Sprite
 							select.form-select.form-select-sm([(ngModel)]="item.sprite")
 								option(*ngFor="let entry of palette", [value]="entry.key") {{entry.name}}
@@ -73,7 +78,7 @@
 									option(value="block") Solid tile
 							label Use range (tiles)
 								input.form-control.form-control-sm(type="number" min="1" max="5", [(ngModel)]="item.range")
-						.pair.binding(*ngIf="access.bind && operations.length")
+						.pair.binding(*ngIf="access.bind && operations.length && !item.binding?.graph")
 							label Event
 								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
 									option(value="") Decorative
@@ -81,10 +86,19 @@
 							label(*ngIf="item.binding as use") Operation
 								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
+						.pair(*ngIf="access.bind && operations.length")
+							button.btn.btn-sm.btn-default((click)="graphOpen = true") {{item.binding?.graph ? 'Edit Blueprint' : 'Blueprint'}}
+							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
 						ng-container(*ngIf="operation as op")
-							label(*ngIf="item.binding as use") {{op.field | titlecase}}
+							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
 								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")
 								input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [maxlength]="op.maxLength", [(ngModel)]="use.args[op.field]")
+							ng-container(*ngIf="offer as sale")
+								label Dialogue
+									input.form-control.form-control-sm(type="text" maxlength="64", [(ngModel)]="sale.dialogue")
+								label Stock per map load
+									input.form-control.form-control-sm(type="number" min="1" max="99" step="1", [(ngModel)]="sale.stock")
+							small(*ngIf="op.help") {{op.help}}
 							small The player who uses this copy is the actor.{{op.once ? ' One use per map load.' : ''}}
 						.pair
 							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy") Apply
@@ -129,7 +143,7 @@
 							custom-checkbox([(checked)]="person.publish", [disabled]="!person.edit") Publish
 						button.btn.btn-sm.btn-default((click)="grant(person)", [disabled]="busy") Save access
 
-.modal-footer.py-2
+.modal-footer.py-2(*ngIf="!graphOpen")
 	ng-container(*ngIf="publishAction as action; else closing")
 		span.me-auto(role="alert") {{action === 'publish' ? 'Publish this draft' : 'Restore the previous map'}} and refresh this map for all players? Other drafts will close.
 		button.btn.btn-default((click)="publishAction = undefined", [disabled]="busy") Keep editing

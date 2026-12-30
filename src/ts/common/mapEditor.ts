@@ -1,4 +1,6 @@
 import type { MapType, Season, TileType, WallStyle } from './interfaces';
+import type { Offer } from './trader';
+import type { Blueprint } from './blueprint';
 
 export interface EditorRights {
 	edit: boolean;
@@ -31,12 +33,28 @@ export type MapOperation = {
 	name: string;
 	field: string;
 	once?: boolean;
-} & ({ type: 'integer'; min: number; max: number } | { type: 'text'; maxLength: number });
+	version?: number;
+	moduleVersion?: number;
+	help?: string;
+} & ({ type: 'integer'; min: number; max: number } | { type: 'text'; maxLength: number } | { type: 'offer' });
+
+export type UseValue = string | number | Offer;
 
 export interface UseBinding {
 	event: 'entity.interact';
 	operation: string;
-	args: Record<string, string | number>;
+	/** Original direct bindings without versions use v1 of both the operation and module. */
+	operationVersion?: number;
+	moduleVersion?: number;
+	graph?: never;
+	args: Record<string, UseValue>;
+}
+
+export interface GraphBinding {
+	event: 'entity.interact';
+	graph: Blueprint;
+	operation?: never;
+	args: Record<string, UseValue>;
 }
 
 export interface MapObject {
@@ -47,7 +65,7 @@ export interface MapObject {
 	label: string;
 	collision: 'sprite' | 'pass' | 'block';
 	range: number;
-	binding?: UseBinding;
+	binding?: UseBinding | GraphBinding;
 }
 
 export type EditorEdge = 'north' | 'south' | 'east' | 'west';

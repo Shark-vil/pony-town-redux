@@ -20,7 +20,7 @@ import { grapesPurple, grapesGreen } from '../common/entities';
 import type { World } from './world';
 
 export function canUseObject(world: World, map: ServerMap, client: IClient, entity: ServerEntity) {
-	return client.isConnected && !client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
+	return !map.editorInterrupted && client.isConnected && !client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
 		world.clientsByAccount.get(client.accountId) === client && client.pony.client === client &&
 		client.map === map && world.maps.includes(map) && world.getEntityById(entity.id) === entity &&
 		entity.region === getRegionGlobal(map, entity.x, entity.y) && entityInRange(entity, client.pony);

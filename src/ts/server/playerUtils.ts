@@ -70,9 +70,15 @@ export function createClientAndPony(
 	centerCameraOn(client.camera, pony);
 }
 
-export function updateClientCharacter(client: IClient, character: ICharacter) {
-	// A swap away and back can finish before the next world tick.
+// A round trip can finish before a deferred operation resumes, even with the same pony, map and IDs.
+export function cancelInteractions(client: IClient) {
+	client.interactionRevision = (client.interactionRevision || 0) + 1;
+	client.pendingMapAction = undefined;
 	closeChannel(client);
+}
+
+export function updateClientCharacter(client: IClient, character: ICharacter) {
+	if (client.character) cancelInteractions(client);
 	client.character = character;
 	client.characterId = client.character._id.toString();
 	client.characterName = replaceEmojis(client.character.name);

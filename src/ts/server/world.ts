@@ -25,7 +25,7 @@ import { fixPosition, updateEntity, pushRemoveEntityToClient, pushUpdateEntityTo
 import { isBanned, isShadowed } from './adminUtils';
 import {
 	createAndUpdateCharacterState, setEntityExpression, reloadFriends, updateEntityPlayerState, resetClientUpdates,
-	isMutedOrShadowed, playerSleep
+	isMutedOrShadowed, playerSleep, cancelInteractions
 } from './playerUtils';
 import {
 	sparseRegionUpdate, addToRegion, removeFromRegion, unsubscribeFromOutOfRangeRegions,
@@ -48,7 +48,7 @@ import { removeEntityFromRegion, resetRegionUpdates } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
 import type { ServerMode } from '../modes/server';
-import { closeChannel, disposeChannel, syncChannel } from './modeNetwork';
+import { disposeChannel, syncChannel } from './modeNetwork';
 import { updateWorldPerfStats } from './worldPerfStats';
 
 interface MapSwitchOptions {
@@ -322,7 +322,7 @@ export class World {
 		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
-		closeChannel(client);
+		cancelInteractions(client);
 		client.mapState(info, map.state);
 		refreshEditorAccess(this, client, map);
 		this.sendChatCommands(client, map);
@@ -341,7 +341,7 @@ export class World {
 
 		this.mapSwitchQueue.push({ client, map, x, y, ...options });
 
-		closeChannel(client);
+		cancelInteractions(client);
 		client.isSwitchingMap = true;
 		client.pony.vx = 0;
 		client.pony.vy = 0;
@@ -389,10 +389,35 @@ export class World {
 		client.lastCameraH = 0;
 		client.isSwitchingMap = false;
 	}
+	private forPublishedPlayers(map: ServerMap, send: (client: IClient) => void) {
+		// A failed send can precede the socket close by several ticks. Stop sending to this player immediately.
+		for (const client of this.clients.slice()) {
+			if (client.map !== map) continue;
+			try {
+				send(client);
+			} catch (cause) {
+				logger.error('Failed to send published map', cause);
+				client.offline = true;
+				client.offlineAt = new Date();
+				this.leaveClient(client);
+				resetClientUpdates(client);
+				try {
+					client.disconnect(true, true);
+				} catch (error) {
+					logger.error('Failed to disconnect map recipient', error);
+				}
+			}
+		}
+	}
+	cancelMapInteractions(map: ServerMap) {
+		this.forPublishedPlayers(map, client => {
+			client.editorDraft = undefined;
+			cancelInteractions(client);
+		});
+	}
 	refreshPublishedMap(map: ServerMap) {
 		if (map === this.getMainMap()) this.mainMinimap = undefined;
-		const players = this.clients.filter(client => client.map === map);
-		for (const client of players) {
+		this.forPublishedPlayers(map, client => {
 			unsubscribeFromAllRegions(client, true);
 			// Keep chat in order. A committed Use may have replied from a copy that was just retired.
 			for (const line of client.saysQueue) {
@@ -405,16 +430,16 @@ export class World {
 			this.sendMapState(client, map);
 			fixPosition(client.pony, map, client.safeX, client.safeY, true);
 			saySystem(client, 'Published map revision ' + map.editor!.revision + '.');
-		}
+		});
 		// Restore local chat before the next tick. Send snapshots now, before the encoder reuses its buffer.
 		map.regions.forEach(resetRegionUpdates);
-		for (const client of players) {
+		this.forPublishedPlayers(map, client => {
 			updateClientCamera(client);
 			client.subscribes.length = 0;
 			subscribeToRegionsInRange(client);
 			client.update([], client.subscribes, null, [], client.saysQueue);
 			resetClientUpdates(client);
-		}
+		});
 	}
 	// main
 	initialize(now: number) {
@@ -550,6 +575,11 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingStart('timeoutEntityExpression + inTheAirDelay');
 		for (const client of this.clients) {
+			const pending = client.pendingMapAction;
+			if (pending && pending.due <= this.now) {
+				client.pendingMapAction = undefined;
+				pending.run();
+			}
 			// timeout expressions
 			if (client.pony.exprTimeout && client.pony.exprTimeout < now) {
 				setEntityExpression(client.pony, undefined); // NOTE: creates updates
@@ -941,7 +971,7 @@ timingStart('updateCamera + updateSubscriptions');
 		removeItem(this.joinQueue, client);
 		// A kick leaves immediately. Its later socket close can arrive after the pony ID was reused.
 		if (!removeItem(this.clients, client)) return;
-		closeChannel(client);
+		cancelInteractions(client);
 
 		const friends = findAllOnlineFriends(this, client);
 

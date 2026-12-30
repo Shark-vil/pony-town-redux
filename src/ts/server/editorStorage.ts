@@ -67,7 +67,8 @@ export function restoreEditor(world: World, map: ServerMap) {
 				map.editorIssue = install + ' Saved revision preserved.';
 				return;
 			}
-			install();
+			const error = install();
+			if (error) throw new Error(error);
 		}
 		map.editorGrants = grants;
 		map.editorGrantRevision = grantRevision;

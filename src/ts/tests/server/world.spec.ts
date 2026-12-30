@@ -5,13 +5,13 @@ import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap, refreshMap } from '../../server/world';
 import { sayToEveryone } from '../../server/chat';
 import { prepareLayout, published, resize } from '../../server/editorLayout';
-import { createInteractions, createMode } from '../../server/sdk';
+import { createInteractions, createMode, placePlatforms } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { placeGatheringSpots, sendScriptReport, validHarvest } from '../../modes/expedition/server/gathering';
 import { expedition } from '../../modes/expedition/server';
 import { town } from '../../server/maps/town';
 import { registerModes, ServerMode } from '../../modes/server';
-import { createCharacterState, interactWith, teleportTo } from '../../server/playerUtils';
+import { createCharacterState, interactWith, teleportTo, updateClientCharacter } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
 import { isStaticCollision } from '../../common/collision';
@@ -25,7 +25,7 @@ import { getTile } from '../../common/worldMap';
 import { getTileColor } from '../../common/colors';
 import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion, tickTilesRestoration } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../server/adminInterfaces';
-import { createServerMap, ownsMapInstance, saveMap, snapshotTiles } from '../../server/serverMap';
+import { createServerMap, ownsMapInstance, saveMap, setTile, snapshotTiles } from '../../server/serverMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';
@@ -58,6 +58,21 @@ describe('World', () => {
 		world = createWorld(town);
 		world.maps.push(map = createServerMap('', 0, 1, 1));
 		client.map = world.getMainMap();
+	});
+
+	it('paints Studio platforms on water and ice without affecting dry or boundary tiles', () => {
+		setTile(map, 3, 4, TileType.Water);
+		setTile(map, 4, 3, TileType.Ice);
+		setTile(map, 4, 4, TileType.Water);
+		setTile(map, 5, 4, TileType.Grass);
+		const area = { x: -16, y: -24, w: 80, h: 48 };
+		expect(() => placePlatforms(map, 4, 4, [area, { ...area, w: 2049 }])).to.throw('Invalid platform');
+		expect(getTile(map, 4, 4)).equal(TileType.Water);
+		placePlatforms(map, 4, 4, [area, area]);
+		expect(getTile(map, 4, 3)).equal(TileType.WalkableIce);
+		expect(getTile(map, 4, 4)).equal(TileType.WalkableWater);
+		expect(getTile(map, 3, 4)).equal(TileType.Water);
+		expect(getTile(map, 5, 4)).equal(TileType.Grass);
 	});
 
 	it('sends script reports only to the current developer session on that map in development', () => {
@@ -420,6 +435,34 @@ describe('World', () => {
 			expect(named('Gather wood')).length(1);
 			expect(region.colliders).to.include(named('Gather wood')[0]);
 		});
+
+		for (const trip of ['character', 'map']) {
+			it('rejects a deferred delivery after leaving and returning to the same ' + trip, () => {
+				let finish!: () => void;
+				createInteractions(world, map)('box', 16, 18, 'Delivery', () => accept => {
+					finish = () => accept(() => ({ message: 'Received' }));
+				});
+				const box = named('Delivery')[0];
+				interactWith(client, box);
+				if (trip === 'character') {
+					const original = client.character;
+					original.name = 'West';
+					const other = mockClient().character;
+					other.name = 'East';
+					updateClientCharacter(client, other);
+					updateClientCharacter(client, original);
+				} else {
+					world.actualSwitchToMap(client, world.getMainMap(), 2, 2);
+					world.actualSwitchToMap(client, map, 16, 17);
+					client.loading = false;
+				}
+				finish();
+				expect(client.saysQueue).empty;
+				interactWith(client, box);
+				finish();
+				expect(client.saysQueue.map(q => q[1])).eql(['Received']);
+			});
+		}
 
 		it('rechecks the session, character, instance, range and target before a deferred mutation', () => {
 			const queued: (() => void)[] = [];
