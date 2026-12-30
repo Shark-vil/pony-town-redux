@@ -2,8 +2,9 @@ import '../../lib';
 import { STAMP } from '../../../generated/hash';
 import { SinonStub, stub, assert } from 'sinon';
 import { expect } from 'chai';
+import { toServerStateShort } from '../../../server/routes/api2';
 import { createJoinGame, JoinGame } from '../../../server/api/game';
-import { VERSION_ERROR } from '../../../common/errors';
+import { SERVER_VERSION_ERROR, VERSION_ERROR } from '../../../common/errors';
 import { PatreonFlags } from '../../../common/adminInterfaces';
 import { InternalGameServerState } from '../../../server/adminInterfaces';
 import { delay, fromNow } from '../../../common/utils';
@@ -128,6 +129,17 @@ describe('api game', () => {
 			assert.notCalled(join);
 		});
 
+		it('reports incompatible games as unavailable and clears the flag after a matching restart', () => {
+			for (const stamp of [undefined, STAMP + 1]) {
+				server.state.stamp = stamp;
+				expect(toServerStateShort(server)).include({ offline: true, incompatible: true });
+			}
+			server.state.stamp = STAMP;
+			expect(toServerStateShort(server)).include({ offline: false, incompatible: false });
+			server.state.dead = true;
+			expect(toServerStateShort(server)).include({ offline: true, incompatible: false });
+		});
+
 		it('checks the current game process before replacing a session even when cached state matches', async () => {
 			const player = account({ _id: genObjectId() });
 			findCharacter.resolves({});
@@ -136,8 +148,8 @@ describe('api game', () => {
 			state.onSecondCall().resolves({});
 			join.resolves('new');
 
-			await expect(joinGame(player, valid, {} as any)).rejectedWith(VERSION_ERROR);
-			await expect(joinGame(player, valid, {} as any)).rejectedWith(VERSION_ERROR);
+			await expect(joinGame(player, valid, {} as any)).rejectedWith(SERVER_VERSION_ERROR);
+			await expect(joinGame(player, valid, {} as any)).rejectedWith(SERVER_VERSION_ERROR);
 			assert.notCalled(addOrigin);
 			assert.notCalled(join);
 			expect(await joinGame(player, valid, {} as any)).deep.equal({ token: 'new' });

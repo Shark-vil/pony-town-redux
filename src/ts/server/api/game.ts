@@ -1,5 +1,5 @@
 import { STAMP } from '../../generated/hash';
-import { VERSION_ERROR } from '../../common/errors';
+import { SERVER_VERSION_ERROR, VERSION_ERROR } from '../../common/errors';
 import { IAccount, IOriginInfo, ICharacter, FindCharacter, HasActiveSupporterInvites } from '../db';
 import { UserError } from '../userError';
 import { InternalGameServerState } from '../adminInterfaces';
@@ -35,7 +35,7 @@ export async function getJoinServer(target: JoinTarget, version: string, findSer
 
 	const state = await server.api.state();
 	if (state.stamp !== target.stamp)
-		throw new UserError(VERSION_ERROR);
+		throw new UserError(SERVER_VERSION_ERROR);
 
 	return server;
 }

@@ -448,7 +448,7 @@ node --max_old_space_size=8192 pony-town.js --game main
 
 You do not need to shut down the server to build.
 
-Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. If players keep seeing **Reload to update**, check that all running processes and the files served by the proxy come from that build. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
+Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. For an outdated tab, choose **Reload to update** on Play. This loads the current home page without clearing cookies. If a world shows **update required**, players can choose another world while the operator checks the running processes and the files served by the proxy. Restart separately launched worlds such as Expedition too. Play checks their status automatically. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
 
 ### Running in development (compiles faster and has extra tools)
 

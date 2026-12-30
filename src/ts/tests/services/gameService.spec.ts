@@ -6,7 +6,7 @@ import { Subject } from 'rxjs';
 import * as sockets from 'ag-sockets/dist/browser';
 import * as data from '../../client/data';
 import * as loop from '../../client/gameLoop';
-import { CONNECTION_ERROR, VERSION_ERROR } from '../../common/errors';
+import { CONNECTION_ERROR, SERVER_VERSION_ERROR, VERSION_ERROR } from '../../common/errors';
 import { ClientSocketService, GameService } from '../../components/services/gameService';
 import { Model } from '../../components/services/model';
 import { PonyTownGame } from '../../client/game';
@@ -53,6 +53,28 @@ describe('GameService', () => {
 		assert.calledOnce(model.join);
 		assert.calledWith(model.join, { serverId: 'serverid', stamp: 1729, version: data.version }, 'ponyid');
 		assert.calledOnce(game.release);
+	});
+
+	it('keeps other servers playable and recovers on a short poll when one game needs an update', async () => {
+		const demo = gameService.server!;
+		gameService.servers = [demo];
+		model.account = { roles: [], settings: {} } as any;
+		model.savePony.rejects(new Error(SERVER_VERSION_ERROR));
+		await expect(gameService.join()).rejectedWith(SERVER_VERSION_ERROR);
+		clock.tick(0);
+		expect(gameService.versionError).false;
+		expect(demo).include({ incompatible: true, offline: true });
+		await gameService.join();
+		assert.calledOnce(model.savePony);
+		gameService.server = { id: 'town', offline: false } as any;
+		model.join.resolves({ alert: 'confirm' });
+		await gameService.join('ponyid');
+		assert.calledOnce(model.join);
+		model.status.resolves({ version: data.version, servers: [{ id: demo.id, offline: false, incompatible: false, online: 0 }] });
+		await Promise.resolve();
+		clock.tick(500);
+		await Promise.resolve();
+		expect(demo).include({ incompatible: false, offline: false });
 	});
 
 	it('passes the same contract to the Play save and token request', async () => {

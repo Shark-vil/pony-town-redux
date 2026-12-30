@@ -11,6 +11,7 @@ import { TokenService } from './serverInterfaces';
 import { World } from './world';
 import { InternalAdminApi } from './api/internal-admin';
 import { EndPoints } from './api/admin';
+import { SERVER_VERSION_ERROR, VERSION_ERROR } from '../common/errors';
 import { STAMP } from '../generated/hash';
 import { isUserError, UserError } from './userError';
 import { AdminService } from './services/adminService';
@@ -134,6 +135,8 @@ async function join(joinServer: InternalGameServerState, account: IAccount, char
 		return await joinServer.api.join(account._id.toString(), character._id.toString(), STAMP);
 	} catch (error) {
 		if (isUserError(error)) {
+			// A game process can restart between the live state check and token creation.
+			if (error.message === VERSION_ERROR) throw new UserError(SERVER_VERSION_ERROR);
 			throw error;
 		} else {
 			logger.error(error);

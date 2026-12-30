@@ -1092,6 +1092,7 @@ export interface GameStatus {
 
 export interface ServerInfoShort {
 	id: string;
+	incompatible?: boolean;
 	offline: boolean;
 	online: number;
 }
