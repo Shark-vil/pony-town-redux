@@ -97,7 +97,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
 - [x] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing) · [Compiler and lifecycle](framework-log.md#fw02c-compiler-and-lifecycle) · [Developer feedback](framework-log.md#fw02c-developer-feedback) · [Import resolution and recovery](framework-log.md#fw02c-import-resolution-and-recovery)
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
-	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · Final permission check with FW05.2
+	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · [Rejoin and queued updates](framework-log.md#fw051-rejoin-and-queued-updates) · Final permission check with FW05.2
 	- [ ] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · Reuse the same operations in FW06
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload
@@ -215,8 +215,11 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A08 · Reproduce the flickering harbor boat](audits/A08-harbor-boat.md) · Reproduced
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
+- [x] **P1** [A16 · Check queued frames during map publication](audits/queued-map-updates.md) · Reproduced
 
 ## Confirmed defects
+
+- [x] **P1** [F18 · Preserve queued map updates for each player](tasks/F18-queued-map-updates.md) · [Reproduction](audits/queued-map-updates.md) · [Verification](framework-log.md#fw051-rejoin-and-queued-updates)
 
 - [x] **P2** [F17 · Request admin notifications from the Events button](tasks/F17-admin-notifications.md) · [Reproduction](audits/dependency-migration.md#f16) · [Verification](audits/dependency-migration.md#f17)
 

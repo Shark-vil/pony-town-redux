@@ -13,7 +13,7 @@ import { MAP_DISCARD_TIMEOUT, JOINS_PER_UPDATE, REMOVE_INTERVAL, REMOVE_TIMEOUT,
 import {
 	IClient, ServerEntity, Controller, GetSettings, ServerNotification, SocketStats, ServerMap, MapUsage
 } from './serverInterfaces';
-import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding, parseSavedMap, loadMap } from './serverMap';
+import { isTileLocked, getMapInfo, setTile, hasAnyClients, createMinimap, ownsMapInstance, refreshBuilding, parseSavedMap, loadMap, translateY } from './serverMap';
 import { hasRole, isMod } from '../common/accountUtils';
 import { getModInfo } from './accountUtils';
 import { IAccount } from './db';
@@ -817,7 +817,7 @@ timingStart('updateCamera + updateSubscriptions');
 		let map = resolveDestination(this, id, client);
 		if (map) {
 			client.pony.x += (map.editor?.layout.offsetX || 0) - (client.characterState.offsetX || 0);
-			client.pony.y += (map.editor?.layout.offsetY || 0) - (client.characterState.offsetY || 0);
+			client.pony.y = translateY(client.pony.y, (map.editor?.layout.offsetY || 0) - (client.characterState.offsetY || 0));
 			if ((map.editor || client.characterState.offsetX || client.characterState.offsetY) &&
 				isOutsideMap(client.pony.x, client.pony.y, map)) Object.assign(client.pony, randomPoint(map.spawnArea));
 		}
@@ -1102,7 +1102,7 @@ function updateNotification(): ServerNotification {
 
 function translateInstance(from: ServerMap, to: ServerMap, x: number, y: number) {
 	x += (to.editor?.layout.offsetX || 0) - (from.editor?.layout.offsetX || 0);
-	y += (to.editor?.layout.offsetY || 0) - (from.editor?.layout.offsetY || 0);
+	y = translateY(y, (to.editor?.layout.offsetY || 0) - (from.editor?.layout.offsetY || 0));
 	return isOutsideMap(x, y, to) ? randomPoint(to.spawnArea) : { x, y };
 }
 

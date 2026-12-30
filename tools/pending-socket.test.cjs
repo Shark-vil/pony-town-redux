@@ -105,3 +105,43 @@ for (const forceBinary of [false, true]) {
 		assert.deepEqual(await result.promise, forceBinary ? 'String message while forced binary' : ['accounts', 'example-id']);
 	});
 }
+
+test('queued map and region frames keep their original bytes when the packet writer is reused', { timeout: 5000 }, async t => {
+	const { Bin } = require('ag-sockets/dist/interfaces');
+	const http = createServer();
+	const connected = once(http, 'connection');
+	const clients = [];
+	const socket = createServerRaw(http, client => {
+		clients.push(client);
+		return {};
+	}, {
+		server: [], forceBinary: true, perMessageDeflate: false,
+		client: [['map', { binary: [Bin.U8Array] }], ['update', { binary: [Bin.U8] }]],
+	});
+	t.after(() => {
+		for (const client of clients) client.disconnect(true);
+		socket.close();
+		http.close();
+	});
+	http.listen(0, '127.0.0.1');
+	await once(http, 'listening');
+	async function join() {
+		const peer = new WebSocket('ws://127.0.0.1:' + http.address().port + '/ws');
+		t.after(() => peer.terminate());
+		await once(peer, 'message'); // version
+		return peer;
+	}
+	const first = await join();
+	const second = await join();
+	const [connection] = await connected;
+	const map = once(first, 'message');
+	const update = once(second, 'message');
+	// Hold the first write while a different recipient receives an update.
+	connection.cork();
+	clients[0].map(Uint8Array.of(42, 43, 44));
+	clients[1].update(9);
+	connection.uncork();
+	const [[frame], [next]] = await Promise.all([map, update]);
+	assert.deepEqual([...frame], [0, 3, 42, 43, 44]);
+	assert.deepEqual([...next], [1, 9]);
+});

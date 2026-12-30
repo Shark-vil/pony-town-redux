@@ -250,7 +250,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 			if (inside(rx, ry, layout)) {
 				const dest = getRegionGlobal(next, rx, ry);
 				for (let i = 0; i < region.tilesTimeouts.length; i++) {
-					if (!region.tilesTimeouts[i] || paint.has(rx + (i & 7) + (ry + (i >> 3)) * width)) continue;
+					// Preserve temporary changes until their deadline unless the underlying tile changed.
+					if (!region.tilesTimeouts[i] || dest.tiles[i] !== region.tilesSnapshot?.[i]) continue;
 					dest.tiles[i] = region.tiles[i];
 					dest.tilesTimeouts![i] = region.tilesTimeouts[i];
 				}

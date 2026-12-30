@@ -2,7 +2,7 @@ import { stubClass, resetStubMethods } from '../lib';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
-import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
+import { World, findOrCreateMapForClient, goToMap, refreshMap } from '../../server/world';
 import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createInteractions, createMode } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
@@ -19,12 +19,12 @@ import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
 import { Holiday, MessageType, Season, NotificationFlags, WorldState, MapState, EntityFlags, UpdateFlags, MapType, MapFlags, TileType, ChatType } from '../../common/interfaces';
-import { PONY_TYPE } from '../../common/constants';
+import { PONY_TYPE, REGION_SIZE, tileHeight } from '../../common/constants';
 import { getTile } from '../../common/worldMap';
 import { getTileColor } from '../../common/colors';
-import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion } from '../../server/serverRegion';
+import { addEntityToRegion, createServerRegion, pushUpdateEntityToRegion, tickTilesRestoration } from '../../server/serverRegion';
 import { ServerLiveSettings } from '../../server/adminInterfaces';
-import { createServerMap, ownsMapInstance, saveMap } from '../../server/serverMap';
+import { createServerMap, ownsMapInstance, saveMap, snapshotTiles } from '../../server/serverMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { FriendsService } from '../../server/services/friends';
 import { HidingService } from '../../server/services/hiding';
@@ -95,6 +95,30 @@ describe('World', () => {
 		} finally {
 			(global as any).DEVELOPMENT = dev;
 		}
+	});
+
+	it('keeps temporary changes on unchanged paint through resize and replaces them when repainted', () => {
+		const publish = (layout: ReturnType<typeof published>) => {
+			const apply = prepareLayout(world, map, layout, (map.editor?.revision || 0) + 1, published(map));
+			if (typeof apply === 'string') throw new Error(apply);
+			apply();
+		};
+		snapshotTiles(map);
+		publish({ ...published(map), tiles: [[6, 6, TileType.Grass]] });
+		world.setTile(map, 6, 6, TileType.Dirt);
+		const index = 6 + 6 * REGION_SIZE;
+		const remaining = map.regions[0].tilesTimeouts![index];
+		expect(remaining).greaterThan(0);
+		publish(resize(map, published(map), 'west', 1)!.next);
+		const dest = getRegionGlobal(map, 14, 6);
+		expect(getTile(map, 14, 6)).equal(TileType.Dirt);
+		expect(dest.tilesTimeouts![index]).equal(remaining);
+		for (let i = 0; i < remaining; i++) tickTilesRestoration(map, dest);
+		expect(getTile(map, 14, 6)).equal(TileType.Grass);
+		world.setTile(map, 14, 6, TileType.Dirt);
+		publish({ ...published(map), tiles: [[14, 6, TileType.Wood]] });
+		expect(getTile(map, 14, 6)).equal(TileType.Wood);
+		expect(getRegionGlobal(map, 14, 6).tilesTimeouts![index]).equal(0);
 	});
 
 	it('installs town maps in order and keeps mode features out of the server flags', () => {
@@ -505,6 +529,29 @@ describe('World', () => {
 			client.accountId = 'foobar';
 			client.map = world.getMainMap();
 			client.characterState = {} as any;
+		});
+
+		it('keeps the same vertical pixel on legacy rejoin and live north expansion', () => {
+			world = createWorld(expedition);
+			world.mode.install(world);
+			map = world.getMainMap();
+			const y = 193 / tileHeight;
+			Object.assign(client.pony, { x: 10, y });
+			client.characterState.map = map.id;
+			const connected = mockClient({ map });
+			Object.assign(connected.pony, { id: 0, x: 10, y });
+			world.addEntity(connected.pony, map);
+			const north = resize(map, published(map), 'north', 1)!.next;
+			const apply = prepareLayout(world, map, north, 1);
+			if (typeof apply === 'string') throw new Error(apply);
+			apply();
+			world.joinClientToWorld(client);
+			expect(Math.floor(client.pony.y * tileHeight)).equal(Math.floor(connected.pony.y * tileHeight)).and.equal(385);
+
+			const other = mockClient({ map: createServerMap(map.id, 0, 4, 4) });
+			Object.assign(other.pony, { x: 10, y });
+			refreshMap(world, other);
+			expect(world.mapSwitchQueue[0].y).equal(connected.pony.y);
 		});
 
 		it('removes a cancelled join without disturbing the live session', () => {
