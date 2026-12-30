@@ -237,7 +237,7 @@ Use the [proposed layout](#proposed-source-layout) and [original implementation 
 
 ### FW02B.3 Author walkthrough
 
-Follow [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blob/docs/guide/mode.md) from the local production preview in a disposable checkout. Use documented SDK exports to add a temporary server-only mode with a spawn and sign. Register it, rebuild and enter it through Play. Verify a private reply, reconnect and isolation from both existing servers. Then remove the test mode, registration and server entry, rebuild and rejoin town and Expedition.
+Follow [Add a server-only mode](../docs/guide/mode.md) from the [local production preview](../docs/README.md#build-the-documentation) in a disposable checkout. Use documented SDK exports to add a temporary server-only mode with a spawn and sign. Register it, rebuild and enter it through Play. Verify a private reply, reconnect and isolation from both existing servers. Then remove the test mode, registration and server entry, rebuild and rejoin town and Expedition.
 
 **Acceptance.** Record the exact files touched. The new mode needs no engine, SDK, generator, build configuration or client edits. Change the Expedition reward and pine delay independently inside its folder and undo both. Verify the [guide, API and source links](#documentation-is-part-of-the-feature) in the production preview. Keep the recipe and regression coverage. Ship only town and Expedition.
 

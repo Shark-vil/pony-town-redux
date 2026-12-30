@@ -1,5 +1,7 @@
 # Add development script reload and an in-game map editor
 
+> Historical instructions for FW02C and FW05.1–FW05.2. The separate site checkout below applied to those revisions. For current work, [build and edit the guides](../docs/README.md#build-the-documentation) in the game checkout.
+
 Continue the Pony Town Redux foundation after mode isolation. Before editing, read [AGENTS.md](../AGENTS.md), [SPEC_DOCS.md](../SPEC_DOCS.md), [SPEC_UI.md](../SPEC_UI.md), [SPEC_GAME_DESIGN.md](../SPEC_GAME_DESIGN.md), the [priority queue](README.md#next-work-in-order), [FW02C](framework.md#fw02c-script-hot-reload-in-development), [FW05.1](framework.md#fw051-in-game-map-editor), [FW05.2](framework.md#fw052-object-actions), the [Blueprint operation contract](framework.md#fw06-blueprint), the [verification log](framework-log.md) and the [developer guide](../docs/README.md). Start from the working town and Expedition servers.
 
 **Deliverable.** A developer saves an Expedition rule and sees its effect in Play while both players stay connected. Compilation progress, success, warnings and errors appear in an in-game notification, with source diagnostics in the developer's browser console. A broken script leaves the last working behavior available. An admin can open the map editor on any map in development or production. Authorized creators can edit assigned maps, resize the playable area and bind a registered action to an individual object through its inspector. Older characters, furnished maps and town saves remain usable.

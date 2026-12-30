@@ -85,6 +85,7 @@ function encodeRegion(region: ServerRegion, client: IClient): Uint8Array {
 	return result;
 }
 
+/** Subscribe to regions around the camera and queue a viewer-specific snapshot for each new subscription. */
 export function subscribeToRegionsInRange(client: IClient) {
 	timingStart('subscribeToRegionsInRange()');
 
@@ -199,6 +200,7 @@ export function updateRegions(maps: ServerMap[]) {
 	timingEnd();
 }
 
+/** Encode each changed region once for all subscribers, then clear its pending changes. Keep private fields in per-client updates. */
 export function commitRegionUpdates(regions: ServerRegion[]) {
 	timingStart('commitRegionUpdates()');
 

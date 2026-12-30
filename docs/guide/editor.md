@@ -1,0 +1,38 @@
+# Edit a map
+
+Join the intended server in **Play**. Start on a disposable map with two accounts. The first needs the `admin` or `owner` role. Either role opens **Settings → Map editor** on any map in development and production, including the current house or island. No tools site, beta flag or developer role is required.
+
+## Give a creator access
+
+Check the server ID, map, instance and revision in the header. Bring the creator to that instance. Choose **Access**, find their character, check **Edit**, then **Save access**. They can open Map editor here. To change their rights, select **Bind** or **Publish** separately. Clear Edit and save to revoke the grant. Saving closes their private draft, so let them finish first. Existing party, house and building permissions remain independent.
+
+Edit allows private drafts. Add Publish to apply a revision or roll it back. Add Bind to [set a Use action](./actions.md), move or edit a bound copy, or remove one by cropping. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
+
+## Try a private draft
+
+1. Turn on **Pan** and drag the view, or move with the arrow keys. Hold Shift to jump eight tiles. Use the zoom buttons or scroll. Turn off Pan.
+2. Choose **Terrain → Brick** and drag across two tiles. In **Objects**, search for a table, select it and tap the grid. With keyboard focus on the grid, press Enter to use the tool at the white square.
+3. In **Inspect**, name the copy, select **Solid tile** and set Use range to 2 tiles. Click **Apply**. Drag the copy, or type coordinates and click **Apply**. Choose **Reset fields** to cancel unapplied changes. Try Remove, Undo and Redo. The selector identifies each copy even if two overlap.
+4. Choose **Playtest** and walk up to the table with the arrow keys. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
+5. Choose **End playtest**, then **Cancel → Discard**. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
+
+## Resize and publish
+
+1. Choose **Resize → East**, enter `1` in **Regions** and select **Expand → Preview resize**. A green strip shows the extra eight tiles. **Apply resize** changes your draft. Try Undo and Redo. West and north move the original coordinates by eight per region. East and south leave them unchanged.
+2. Place a barrel on the new strip. Choose **Shrink → Preview resize** on the same edge. Review the red strip, tile counts and copies by name or ID. **Cancel resize** keeps the strip. **Confirm crop** removes it in one undoable step. Move any affected player clear first. Pick another edge if it cuts a fixed object, spawn, door, trigger, return point or private building area.
+3. Leave an expansion in the draft. Choose **Publish → Confirm publication** with Publish permission. Everyone on this instance gets a fresh map and any other drafts there close. Walk the new edge with a second player. On town or Expedition press N to check the minimap. Reconnect and check the new size.
+4. To undo a publication, open a fresh draft and choose **Resize → Roll back last publication → Confirm rollback**. This publishes the previous layout as a new revision. It rechecks players and exits and leaves current grants in place.
+
+Keep spawns and doorways clear of solid objects. If a player moves into the crop or is changing maps, wait for them to clear it and try again. A rejected publication leaves the draft open. Reopen after a competing publication. The editor allows 1,024 regions in total, 150 placed copies and 4,096 painted tiles. Region dimensions must fit signed 16-bit pixel coordinates.
+
+## Recover a saved map
+
+Public and personal layouts and grants survive restarts in `settings/map-editor`. Back up this directory along with the database. The key covers server, mode, map and instance. A party layout lasts for the party’s lifetime, including an idle map unloading. A later party with the same number starts fresh.
+
+The server builds the mode map first. It then applies the published dimensions, paint and placed objects. Seasonal terrain changes underneath the paint. A temporary change such as missing grass keeps its remaining time across publication. Repainting that cell with a different tile replaces it immediately. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
+
+If a save fails, check write access and free space. Stop the server before inspecting the revision and any leftover `.tmp` file. Copy both to a backup first. Restore a matching build and a valid record for that instance, then restart. A rejected record leaves the original file untouched and the base map playable. Resolve the load warning before publishing or changing grants.
+
+Follow the [bounds and collision checks](/source/src/ts/server/editorLayout.ts.txt), [versioned storage](/source/src/ts/server/editorStorage.ts.txt) and [furnished slot regression](/source/src/ts/tests/server/mapSlots.spec.ts.txt).
+
+See the [editor controls](/source/src/ts/components/shared/map-editor/map-editor.ts.txt), [map preview](/source/src/ts/client/mapPreview.ts.txt), [request types](/source/src/ts/common/mapEditor.ts.txt), [server checks](/source/src/ts/server/mapEditor.ts.txt) and [tests](/source/src/ts/tests/server/mapEditor.spec.ts.txt). Return to the [guide index](./index.md) or <a href="/api/index.html" target="_self">browse the server SDK</a>.

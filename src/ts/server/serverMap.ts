@@ -62,6 +62,11 @@ export function validMapSize(width: number, height: number) {
 		width % REGION_SIZE === 0 && height % REGION_SIZE === 0 && width * height <= MAP_REGION_LIMIT * REGION_SIZE ** 2;
 }
 
+/**
+ * Construct a map in memory. Supply region counts on each axis. The resulting width
+ * and height are in tiles. Invalid dimensions throw before regions are allocated.
+ * The mode sets the spawn and adds the map to its world.
+ */
 export function createServerMap(
 	id: string, type: MapType, regionsX: number, regionsY: number, defaultTile = TileType.None, usage = MapUsage.Public,
 	initRegions = true
@@ -643,6 +648,7 @@ export function refreshBuilding(map: ServerMap) {
 	}
 }
 
+/** Merge top-level settings and send the complete state once to each client subscribed to any region of this map instance. */
 export function updateMapState(map: ServerMap, update: Partial<MapState>) {
 	Object.assign(map.state, update);
 

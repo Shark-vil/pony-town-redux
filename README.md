@@ -311,7 +311,7 @@ Set the demo's `desc` to warn players before Play that progress resets when the 
 
 The [small pine](src/ts/modes/expedition/server/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
 
-Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) for local setup and SDK examples.
+Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [local guides](docs/guide/index.md) for setup and SDK examples.
 
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
@@ -515,7 +515,9 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ## Customization
 
-Start with the [developer guide](docs/README.md) to change a sign, trace a player interaction or find the code that owns a feature. The [framework proposal](plans/framework.md) describes future extension points.
+Start with the [developer guide](docs/README.md) to change a sign or [find an API](docs/README.md#find-an-api). Follow [network messages](docs/README.md#network-messages) to trace a request, its reply and who sees the result. The [framework proposal](plans/framework.md) describes future extension points.
+
+After the first game build, run `npm ci --prefix docs` once and `npm run docs:dev` from the game root to [preview the guides and API](docs/README.md#build-the-documentation).
 
 - `package.json` - settings for title and description of the website
 - `changelog.md` - your public updates
@@ -526,7 +528,7 @@ Start with the [developer guide](docs/README.md) to change a sign, trace a playe
 - `src/ts/common/constants.ts` - global settings
 - `src/ts/server/maps/*` - maps configuration and setup
 - [Server modes](src/ts/modes/server.ts) - static registration and configuration checks
-- [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blob/docs/guide/mode.md) - make a map with a spawn and a private sign reply
+- [Add a server-only mode](docs/guide/mode.md) - make a map with a spawn and a private sign reply
 - [Expedition](src/ts/modes/expedition/README.md) - sample map, spawn and gathering rules
 - [World startup](src/ts/server/start.ts) - terrain, initialization and the game loop
 - `src/ts/components/services/audio.ts` - adding/removing sound tracks

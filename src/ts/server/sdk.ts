@@ -19,12 +19,20 @@ const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };
 /** @inline */
 type PlacementKind = keyof typeof objects;
 
+/** Server SDK v1. Result of a successful interaction with a live placement. */
 export interface UseResult {
+	/** Private system message for the player who used the object. */
 	message: string;
+	/** A finite positive delay in seconds removes the object until its return spot is clear. */
 	respawnSeconds?: number;
 }
 
-// A deferred rule may only change game state inside the accepted commit.
+/**
+ * Server SDK v1. Prepare a deferred interaction. Call accept with a function that checks
+ * current resource availability and commits the change. The SDK runs it at most once,
+ * after rechecking the player, target, distance and map revision. Keep all mutations
+ * inside that function. Omit the call to accept when the rule fails.
+ */
 export type PrepareUse = (accept: (commit: () => UseResult) => void) => void;
 
 /**

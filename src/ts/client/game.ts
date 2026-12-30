@@ -617,6 +617,14 @@ export class PonyTownGame implements Game {
 	debugAreLookClickZonesEnabled() {
 		return this.showLookClickZones;
 	}
+	/**
+	 * Call a GameServer method on the current game socket. Returns the callback's
+	 * result, or undefined when disconnected. A one-way send also returns undefined.
+	 * @example
+	 * ```ts
+	 * game.send(server => server.interact(entity.id));
+	 * ```
+	 */
 	send<T>(action: (server: GameServer) => T) {
 		if (this.socket && this.socket.isConnected) {
 			return action(this.socket.server);

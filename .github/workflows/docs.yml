@@ -11,28 +11,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-          path: game
           lfs: true
-      - uses: actions/checkout@v4
-        with:
-          ref: docs
-          path: site
       - uses: actions/setup-node@v4
         with:
           node-version: '24.x'
       - name: Generate game sources
-        working-directory: game
         run: |
           npm ci
           cp .github/ci-config.json config.json
           npm run build-sprites
       - name: Build guides and API
-        working-directory: site
         run: |
-          npm ci
-          npm run build
+          npm ci --prefix docs
+          npm run docs:build
       - uses: actions/upload-artifact@v4
         with:
           name: redux-docs
-          path: site/guide/.vitepress/dist
+          path: docs/guide/.vitepress/dist
           if-no-files-found: error

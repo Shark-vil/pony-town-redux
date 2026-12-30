@@ -1,6 +1,42 @@
 # Developer guide
 
-Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [docs branch](https://github.com/Shark-vil/pony-town-redux/tree/docs) contains the VitePress site and SDK examples for [Expedition](../README.md#optional-expedition-server). The town walkthrough below works without the demo.
+Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [site sources](guide/index.md) live alongside the game. The town walkthrough works without [Expedition](../README.md#optional-expedition-server).
+
+## Build the documentation
+
+Use Node.js 24.15 or later in the 24.x series. Complete the game's [first build](../README.md#your-first-build) once to generate the TypeScript inputs. From the repository root, install the documentation tools with `npm ci --prefix docs` on first use and after changes to [their lockfile](package-lock.json).
+
+- Run `npm run docs:dev` to generate both API references and edit the Markdown in [docs/guide](guide/index.md) with live preview. Restart this command after TypeScript changes to refresh the references and source listings.
+- Run `npm run docs:build` followed by `npm run docs:preview` to check the production site. Open the local address printed by VitePress. Press Ctrl+C to stop the preview.
+
+Keep changes to guides, TSDoc and the corresponding code together. [TypeDoc](typedoc.mjs) reads the server SDK from this checkout. Add selected engine modules to [the engine index](typedoc-engine.mjs) and link their tasks in [Find an API](guide/reference.md). The [generator](build.mjs) publishes their source alongside the reference. Check each new listing before publishing.
+
+The [docs workflow](../.github/workflows/docs.yml) builds both the guides and API from the commit pushed to `master`. It uploads `docs/guide/.vitepress/dist` as the `redux-docs` artifact. Generated pages, source listings and caches stay outside Git.
+
+## Find an API
+
+Open [Find an API](guide/reference.md) in the [local site preview](#build-the-documentation). **Server SDK** searches the supported exports from [sdk.ts](../src/ts/server/sdk.ts). **Engine API** searches selected client, server, mode and shared modules for work in a fork. Each reference links to the source version used for the build.
+
+| Task | Start here |
+| --- | --- |
+| Create a public map or attach a private reply | [Server-only mode](guide/mode.md), [sign example](#reference-for-createsignwithtext) and [SDK tests](../src/ts/tests/server/world.spec.ts) |
+| Change the result of a click | [UseResult and PrepareUse](../src/ts/server/sdk.ts), [rule lifecycle](#reload-a-rule) and [registered actions](#how-the-server-runs-use) |
+| Send game data and choose who sees it | [Network messages](#network-messages) and [socket compatibility](../plans/client-server.md#arch03-preserve-the-network-contract) |
+| Change a built-in feature directly | [Source map by task](#find-the-right-edit) and [updating a fork](#updating-a-fork) |
+
+## Network messages
+
+To reply privately from a mode, return `{ message: 'Welcome!' }` from a [placement](../src/ts/server/sdk.ts). For an existing object, [the browser](../src/ts/client/playerActions.ts) calls `game.send(server => server.interact(entity.id))`. [ServerActions.interact](../src/ts/server/serverActions.ts) identifies the sender from the current connection and checks the exact map instance. [interactWith](../src/ts/server/playerUtils.ts) dispatches the click. [saySystem](../src/ts/server/chat.ts) queues the SDK reply for that player.
+
+| Direction | Contract and handler | Example |
+| --- | --- | --- |
+| Browser → game server | [GameServer](../src/ts/common/serverContracts.ts) → [ServerActions](../src/ts/server/serverActions.ts) | [Map editor](../src/ts/components/shared/map-editor/map-editor.ts) awaits an [EditorResult](../src/ts/common/mapEditor.ts). Check for disconnection, refusal and stale replies. |
+| Game server → browser | [GameClient](../src/ts/common/clientContracts.ts) → [ClientActions](../src/ts/client/clientActions.ts) | [Developer reports](../src/ts/modes/expedition/server/gathering.ts) filter by connection, map and role. [World](../src/ts/server/world.ts) distributes season changes to its clients. |
+| Admin page ↔ admin server | [AdminServerActions](../src/ts/server/adminServerActions.ts) and [ClientAdminActions](../src/ts/client/clientAdminActions.ts) | The admin socket has its own contracts and subscriptions. |
+
+The engine sends [region snapshots and changes](../src/ts/server/regionUtils.ts) to subscribers. A shared region buffer reaches every subscriber. Send private data separately. For example, [Expedition](../src/ts/modes/expedition/server/gathering.ts) shares tree removal and reports the bag count only to the collector.
+
+For a new RPC in a fork, follow the [network guide](guide/network.md). Append to the contract, validate on the receiving side and run the [packet](../src/ts/tests/server/protocolCompatibility.spec.ts) and [visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) checks. Rebuild the client and servers together. [Named messages for modes](../plans/framework.md#sdk-coverage) remain a proposal.
 
 ## Reload a rule
 
@@ -151,7 +187,7 @@ This is a placement example inside a map factory with `world` and `map` in scope
 | Trace a click after travel or reconnect | [`World.joinClientToWorld` and `leaveClient`](../src/ts/server/world.ts) | A reconnect can reuse a live ID. [Interaction dispatch](../src/ts/server/serverActions.ts) checks the active connection and the target region on the player's current map. See [session tests](../src/ts/tests/server/world.spec.ts) and [map checks](../src/ts/tests/server/serverActions.spec.ts). |
 | Replace the small tree or a button sound | [Select an asset pack](../README.md#select-an-asset-pack) and copy the [Orchard manifest](../assets-source/packs/orchard/pack.json). | [Pack validation](../tools/asset-pack.cjs) → [sprite generation](../src/ts/tools/create-sprites.ts) and [static files](../gulpfile.js). Compare the [pack tests](../tools/asset-pack.test.cjs). |
 | Add a mode object or change its appearance | Follow the [pine definition](../src/ts/modes/expedition/shared/entities.ts) and [seasonal view](../src/ts/modes/expedition/client/entities.ts). | Append the definition in [wire order](../src/ts/modes/shared.ts) and register its [view and artwork checks](../src/ts/modes/client.ts). Rebuild [sprite data](../README.md#your-first-build), then check the [catalog](../src/ts/tests/server/entityCatalog.spec.ts) and [views](../src/ts/tests/client/entityViews.spec.ts). |
-| Add a server-only mode | Follow [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blob/docs/guide/mode.md) in the local [guide preview](https://github.com/Shark-vil/pony-town-redux/blob/docs/README.md). | Create `src/ts/modes/<id>/server/index.ts` with [`createMode`](../src/ts/server/sdk.ts), add a [static registration](../src/ts/modes/server.ts) and a [local server entry](../README.md#optional-expedition-server) with a fresh ID. Rebuild, restart and join through Play. |
+| Add a server-only mode | Follow [Add a server-only mode](guide/mode.md) in the local [guide preview](#build-the-documentation). | Create `src/ts/modes/<id>/server/index.ts` with [`createMode`](../src/ts/server/sdk.ts), add a [static registration](../src/ts/modes/server.ts) and a [local server entry](../README.md#optional-expedition-server) with a fresh ID. Rebuild, restart and join through Play. |
 | Change Expedition or select a mode | [Expedition](../src/ts/modes/expedition/README.md) and [server registrations](../src/ts/modes/server.ts) | [Startup](../src/ts/server/start.ts) installs one mode. The [world](../src/ts/server/world.ts) keeps its flags, season rules and private travel policy. |
 | Change the branch pine's delay | In [rules/pine.ts](../src/ts/modes/expedition/server/rules/pine.ts) change `respawnSeconds`. [Save in development](#reload-a-rule) or rebuild and restart in production. | [Place](../src/ts/server/sdk.ts) attaches the rule to one live tree. [Saved maps](../src/ts/server/serverMap.ts) store `expedition:branch_pine` as decoration. If a key is missing, restore the matching build and retry the [same slot](../src/ts/tests/server/mapSlots.spec.ts). |
 | Change walking or collision | [Client movement](../src/ts/client/game.ts) → [shared movement](../src/ts/common/movementUtils.ts) and [collision](../src/ts/common/collision.ts) | [Server checks](../src/ts/server/move.ts) and [world updates](../src/ts/server/world.ts). Run [movement](../src/ts/tests/server/move.spec.ts) and [collision](../src/ts/tests/common/collision.spec.ts) tests. Verify with a second player. |

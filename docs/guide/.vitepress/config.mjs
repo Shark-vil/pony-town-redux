@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitepress'
+
+export default defineConfig({
+	title: 'Pony Town Redux',
+	description: 'Build a game mode with the Redux server SDK',
+	themeConfig: {
+		search: { provider: 'local' },
+		nav: [
+			{ text: 'Server SDK', link: '/api/index.html', target: '_self' },
+			{ text: 'Engine API', link: '/engine/index.html', target: '_self' }
+		],
+		sidebar: [
+			{ text: 'Start here', link: '/' },
+			{ text: 'Find an API', link: '/reference' },
+			{ text: 'Network messages', link: '/network' },
+			{ text: 'Place a sign', link: '/sign' },
+			{ text: 'Gather and share', link: '/gather' },
+			{ text: 'Gather two branches', link: '/pine' },
+			{ text: 'Reload a rule', link: '/reload' },
+			{ text: 'Edit a map', link: '/editor' },
+			{ text: 'Bind an action', link: '/actions' },
+			{ text: 'Add a server-only mode', link: '/mode' },
+			{ text: 'Replace a tree and sound', link: '/orchard' },
+			{ text: 'Trace movement', link: '/movement' }
+		]
+	}
+})

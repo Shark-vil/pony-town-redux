@@ -1,0 +1,37 @@
+import { relative, resolve } from 'node:path'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import engine from './typedoc-engine.mjs'
+import sdk from './typedoc.mjs'
+
+const game = sdk.basePath
+const output = resolve(import.meta.dirname, 'guide/public')
+const paths = engine.entryPoints.map(file => relative(game, file))
+paths.push('src/ts/server/sdk.ts', 'src/ts/server/start.ts', 'src/ts/server/maps/town.ts',
+	'src/ts/server/scripts/host.ts', 'src/ts/server/scripts/compiler.ts', 'src/ts/server/scripts/worker.ts',
+	'src/ts/modes/expedition/shared/entities.ts', 'src/ts/modes/expedition/client/entities.ts')
+for (const name of ['rules/index', 'rules/pine', 'ruleWorker']) {
+	paths.push('src/ts/modes/expedition/server/' + name + '.ts')
+}
+paths.push('src/ts/tests/server/playerUtils.spec.ts', 'src/ts/tests/server/protocolCompatibility.spec.ts',
+	'src/ts/tests/common/encoders/updateEncoder.spec.ts', 'src/ts/components/shared/notification/notification-list.pug')
+paths.push('src/ts/components/shared/map-editor/map-editor.ts',
+	'src/ts/tests/server/mapEditor.spec.ts', 'src/ts/tests/server/fixtures/coin.ts')
+paths.push('src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'src/ts/tools/game-data.ts',
+	'src/ts/tests/server/mapSlots.spec.ts', 'src/ts/tests/server/world.spec.ts')
+paths.push('assets-source/packs/orchard/pack.json', 'tools/asset-pack.cjs', 'src/ts/tools/create-sprites.ts')
+// Do not publish old listings after a file moves.
+rmSync(resolve(output, 'source'), { recursive: true, force: true })
+for (const path of paths) {
+	const target = resolve(output, 'source', path + '.txt')
+	mkdirSync(resolve(target, '..'), { recursive: true })
+	// Static hosts can serve .txt without a charset. Let browsers detect UTF-8 even then.
+	const source = readFileSync(resolve(game, path), 'utf8')
+	writeFileSync(target, '\uFEFF' + source.replace(/^\uFEFF/, ''))
+}
+for (const [name, options] of [['api', 'typedoc.mjs'], ['engine', 'typedoc-engine.mjs']]) {
+	execFileSync(process.execPath, [
+		resolve(import.meta.dirname, 'node_modules/typedoc/bin/typedoc'), '--options', resolve(import.meta.dirname, options),
+		'--out', resolve(output, name)
+	], { stdio: 'inherit' })
+}
