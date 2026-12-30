@@ -5,6 +5,7 @@ import {
 	MapState, PonyData, FriendStatusData, BuildSound,
 } from './interfaces';
 import { ModelTypes } from './adminInterfaces';
+import type { ScriptReport } from './scriptReport';
 
 const BinEntityId = Bin.U32;
 const BinEntityPlayerState = Bin.U8;
@@ -61,6 +62,7 @@ export class GameClient {
 	partyDetails!: (details: PartyDetails) => void;
 	@Method({ binary: [[Bin.Str]] })
 	chatCommands!: (names: string[]) => void;
+	scriptReport?: (report: ScriptReport) => void;
 }
 
 export interface ClientUpdate {
@@ -76,6 +78,8 @@ export class AdminClient {
 
 /* istanbul ignore next */
 if (DEVELOPMENT) {
+	// Register last so the development channel never changes a permanent callback ID.
+	Method({ binary: [Bin.Obj] })(GameClient.prototype, 'scriptReport');
 	getMethods(GameClient)
 		.filter(m => !m.options.binary)
 		.forEach(m => console.error(`Missing binary encoding for GameClient.${m.name}()`));

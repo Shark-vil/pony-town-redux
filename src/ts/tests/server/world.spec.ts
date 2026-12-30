@@ -5,7 +5,7 @@ import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
 import { createInteractions, createMode } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
-import { placeGatheringSpots, validHarvest } from '../../modes/expedition/server/gathering';
+import { placeGatheringSpots, sendScriptReport, validHarvest } from '../../modes/expedition/server/gathering';
 import { expedition } from '../../modes/expedition/server';
 import { town } from '../../server/maps/town';
 import { registerModes, ServerMode } from '../../modes/server';
@@ -56,6 +56,44 @@ describe('World', () => {
 		world = createWorld(town);
 		world.maps.push(map = createServerMap('', 0, 1, 1));
 		client.map = world.getMainMap();
+	});
+
+	it('sends script reports only to the current developer session on that map in development', () => {
+		const dev = DEVELOPMENT;
+		const receive = stub();
+		const send = () => sendScriptReport(world, map, {
+			mode: 'expedition', revision: 2, active: 1, status: 'Compiling', diagnostics: [],
+		});
+		try {
+			(global as any).DEVELOPMENT = true;
+			client = mockClient({ map, isConnected: true, scriptReport: receive });
+			world.clients.push(client);
+			world.clientsByAccount.set(client.accountId, client);
+			for (const roles of [[], ['owner'], ['admin', 'mod']]) {
+				client.account.roles = roles;
+				send();
+			}
+			client.account.roles = ['dev'];
+			client.playerView = true;
+			send();
+			client.playerView = false;
+			client.map = createServerMap(map.id, 0, 1, 1);
+			send();
+			client.map = map;
+			world.clientsByAccount.set(client.accountId, mockClient());
+			send();
+			world.clientsByAccount.set(client.accountId, client);
+			(global as any).DEVELOPMENT = false;
+			send();
+			assert.notCalled(receive);
+			(global as any).DEVELOPMENT = true;
+			send();
+			client.account.roles = [];
+			send();
+			assert.calledOnce(receive);
+		} finally {
+			(global as any).DEVELOPMENT = dev;
+		}
 	});
 
 	it('installs town maps in order and keeps mode features out of the server flags', () => {

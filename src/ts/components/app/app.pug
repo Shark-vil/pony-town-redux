@@ -48,7 +48,7 @@ ng-template(#gameCharacterModal)
 			label.dropdown-item.padded.mb-0
 				input.me-2(type="checkbox", [(ngModel)]="game.settings.account.highlightRoleplay", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
 				| Highlight looking for roleplay
-	notification-list#notifications([notifications]="notifications", [notificationsLength]="notifications.length")
+	notification-list#notifications([notifications]="notifications", [notificationsLength]="notifications.length", [scriptReport]="game.scriptReport")
 	chat-log#chat-log(
 		*ngIf="playing && !editingActions", (toggleType)="chatBox.setChatType($event)",
 		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)", (nameClick)="chatLogNameClick(chatBox, $event)",

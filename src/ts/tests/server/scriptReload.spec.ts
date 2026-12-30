@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathTo } from '../../server/paths';
-import { Report } from '../../server/scripts/contract';
+import { ScriptReport as Report } from '../../common/scriptReport';
 import { RuleHost } from '../../server/scripts/host';
 import { validHarvest } from '../../modes/expedition/server/gathering';
 
@@ -58,7 +58,8 @@ describe('Development script processes', function () {
 		mkdirSync(pathTo('.pony-dev'), { recursive: true });
 		project = mkdtempSync(pathTo('.pony-dev', 'test-rules-'));
 		const mode = 'src/ts/modes/expedition/server';
-		for (const file of ['tsconfig.json', mode + '/ruleWorker.ts', 'src/ts/server/scripts/contract.ts', 'src/ts/server/scripts/worker.ts']) {
+		for (const file of ['tsconfig.json', mode + '/ruleWorker.ts', 'src/ts/common/scriptReport.ts',
+			'src/ts/server/scripts/contract.ts', 'src/ts/server/scripts/worker.ts']) {
 			mkdirSync(dirname(join(project, file)), { recursive: true });
 			copyFileSync(pathTo(file), join(project, file));
 		}
@@ -101,7 +102,11 @@ describe('Development script processes', function () {
 		const peer = start(peerLog);
 		await until(() => { peer.update(); return !!peer.active; });
 		expect(await harvest()).equal(2);
-		await edit(() => writeFileSync(pine, leaf.replace('Seconds: 8', 'Seconds: 5')), 'Success');
+		const saved = await edit(() => writeFileSync(pine, leaf.replace('Seconds: 8', 'Seconds: 5')), 'Success');
+		for (const report of reports.slice(-2)) {
+			expect(report).include({ mode: 'expedition', revision: saved.revision });
+			expect(report.diagnostics[0]).include({ file: 'pine.ts', line: 1, column: 1 });
+		}
 		expect(await harvest('branchPine')).equal(5);
 		const active = host.active;
 		const other = join(dirname(pine), 'other.ts');
@@ -125,6 +130,29 @@ describe('Development script processes', function () {
 		let amount = 0;
 		peer.request('tree', p => amount = p.amount);
 		await until(() => amount === 12);
+	});
+
+	it('maps dotted helper paths for progress, type errors and throws', async () => {
+		const helper = join(dirname(pine), 'pine.reward.ts');
+		const bad = await edit(() => writeFileSync(helper, 'export const reward: number = "x";'), 'Error');
+		for (const report of reports.slice(-2)) expect(report.diagnostics[0].file).equal('pine.reward.ts');
+		expect(bad.diagnostics[0].line).equal(1);
+		await edit(() => {
+			writeFileSync(helper, 'export function branch(): never {\nthrow Error("private-test-value");\n}');
+			writeFileSync(index, script().replace('./pine', './pine.reward'));
+		}, 'Success');
+		host.request('branchPine', () => { throw new Error('Unexpected result'); });
+		await until(() => { host.update(); return reports.at(-1)?.status === 'Error'; });
+		const error = reports.at(-1)!.diagnostics[0];
+		expect(error).include({ file: 'pine.reward.ts', line: 2 });
+		expect(error.stack).to.match(/^pine\.reward\.ts:2:\d+\nindex\.ts:/);
+	});
+
+	it('reports a stopped watcher without deactivating the working revision', async () => {
+		const active = host.active;
+		host['watcher']!.emit('error', new Error('private-test-value'));
+		expect(reports.at(-1)).include({ status: 'Error', active, revision: active, watcherStopped: true });
+		expect(await harvest()).equal(2);
 	});
 
 	it('rejects compiler and initialization failures without loading partial output or leaking source', async () => {

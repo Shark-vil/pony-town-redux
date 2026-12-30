@@ -15,6 +15,7 @@ import {
 } from './interfaces';
 import { TileSets, Matrix4 } from '../graphics/interfaces';
 import { GameServer } from '../common/serverContracts';
+import type { ScriptReport } from '../common/scriptReport';
 import { defaultDrawOptions } from './ponyHelpers';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
 import {
@@ -209,6 +210,7 @@ export class PonyTownGame implements Game {
 	selected: Pony | undefined = undefined;
 	party: PartyInfo | undefined = undefined;
 	notifications: Notification[] = [];
+	scriptReport?: ScriptReport;
 	map = createWorldMap();
 	camera = createCamera();
 	paletteManager = new PaletteManager();
@@ -908,6 +910,7 @@ export class PonyTownGame implements Game {
 		this.headTurnedOverride = undefined;
 		this.stateOverride = undefined;
 		this.notifications = [];
+		this.scriptReport = undefined;
 		this.map = createWorldMap();
 		this.camera = createCamera();
 
@@ -1329,6 +1332,7 @@ export class PonyTownGame implements Game {
 	}
 	setPlayerView(player: boolean) {
 		this.model.setPlayerView(player);
+		if (player) this.scriptReport = undefined;
 		this.mod = this.model.isMod;
 		this.selected = undefined;
 		this.editor.selectedEntities.length = 0;

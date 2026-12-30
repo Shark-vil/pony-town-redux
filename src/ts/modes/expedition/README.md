@@ -11,11 +11,11 @@
 
 ## Live rules
 
-[Start both servers in development](../../../../README.md#try-an-expedition-rule). Enter through Play with two characters. Keep both clients connected for these edits.
+[Start both servers in development](../../../../README.md#try-an-expedition-rule). Give the developer the [dev role](../../../../README.md#addingremoving-roles) and leave the other account unprivileged. Enter through Play with two characters. Keep both clients connected for these edits.
 
-1. Change the reward in [rules/index.ts](server/rules/index.ts). Use whole numbers from 1 to 99. Save and watch the Expedition terminal for **Compiling**, then **Success** with the active revision. Gather again. The new reward adds to your previous bag. Only the collector sees the total. Restore 2.
+1. Change the reward in [rules/index.ts](server/rules/index.ts). Use whole numbers from 1 to 99. Save and watch the developer’s in-game bell for **Compiling**, then **Success** with the active revision. Gather again. The new reward adds to your previous bag. Only the collector sees the total. Restore 2.
 2. Gather both branches, then set `respawnSeconds` to 5 in [rules/pine.ts](server/rules/pine.ts). That pine still returns on the original eight-second deadline. Gather both again and step clear. Both players should see one return after five seconds. Restore 8. Use whole delays from 1 to 3,600 seconds. A blocked spot retries after one second.
-3. For a warning, try a reward of 12. For a type error, try `const woodPerHarvest: number = 'three';`. An error leaves the previous revision active. Restore `const woodPerHarvest = 2;` and save. If no version has worked yet, gathering waits for the first successful check.
+3. For a warning, try a reward of 12. **Warning** stays in the menu and the change applies. For a type error, try `const woodPerHarvest: number = 'three';`. **Error** shows the failed revision and the active one. Search the browser console for `[scripts]` and open the indicated TypeScript file at the reported line and column. The other player should see no report. Restore `const woodPerHarvest = 2;` and save. If no version has worked yet, gathering waits for the first successful check.
 
 A failed Use drops the request and restores the previous working snapshot when available. Save a fix to retry. Bags, the chest, remaining branches, positions and scheduled returns belong to the game. Reconnecting keeps the bag until the map closes or the process restarts. Positions are saved under the server ID.
 

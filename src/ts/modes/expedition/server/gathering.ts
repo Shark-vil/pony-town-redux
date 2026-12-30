@@ -1,4 +1,7 @@
+import { isDev } from '../../../common/accountUtils';
+import type { ScriptReport } from '../../../common/scriptReport';
 import type { Place } from '../../../server/sdk';
+import type { World } from '../../../server/world';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { Initialize, Proposal, RequestRule } from '../../../server/scripts/contract';
 import { RuleHost } from '../../../server/scripts/host';
@@ -12,11 +15,20 @@ export function validHarvest(kind: Resource, proposal: Proposal) {
 		proposal.respawnSeconds >= 1 && proposal.respawnSeconds <= 3600;
 }
 
-export function gatheringRules(map: ServerMap): RequestRule<Resource> {
+export function sendScriptReport(world: World, map: ServerMap, report: ScriptReport) {
+	if (!DEVELOPMENT) return;
+	for (const client of world.clients) {
+		if (client.map === map && client.isConnected && !client.playerView && !client.offline && isDev(client.account) &&
+			world.clientsByAccount.get(client.accountId) === client) client.scriptReport?.(report);
+	}
+}
+
+export function gatheringRules(world: World, map: ServerMap): RequestRule<Resource> {
 	const description = { id: map.id, width: map.width, height: map.height };
 	if (DEVELOPMENT && !TESTS) {
 		const host = new RuleHost(description, validHarvest, report => {
 			console.log(`[${map.id}] ${report.status} #${report.revision}, active #${report.active}`, ...report.diagnostics);
+			sendScriptReport(world, map, report);
 		});
 		map.controllers.push(host);
 		return host.request;

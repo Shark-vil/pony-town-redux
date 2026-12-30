@@ -12,6 +12,7 @@ import { Pony } from '../../client/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
+import { ScriptReport } from '../../common/scriptReport';
 import { ClientSocketService, GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
 import { mock, entity, mockSubject, MockSubject } from '../mocks';
@@ -65,6 +66,40 @@ describe('ClientActions', () => {
 		model.ponies = [];
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
 		game.socket = { client: clientActions } as ClientSocketService;
+	});
+
+	it('updates one script report and ignores feedback from a previous connection', () => {
+		const dev = DEVELOPMENT;
+		const info = stub(console, 'info');
+		const warn = stub(console, 'warn');
+		const error = stub(console, 'error');
+		try {
+			(global as any).DEVELOPMENT = true;
+			const report: ScriptReport = {
+				mode: 'expedition', revision: 2, active: 1, status: 'Compiling',
+				diagnostics: [{ file: 'pine.ts', line: 4, column: 5, message: 'Review this rule.' }],
+			};
+			clientActions.scriptReport(report);
+			expect(game.scriptReport).equal(report);
+			expect(info.firstCall.args[0]).include('expedition #2 Compiling (active #1) src/ts/modes/expedition/server/rules/pine.ts:4:5');
+			clientActions.scriptReport({ ...report, status: 'Warning', active: 2 });
+			expect(game.scriptReport).include({ status: 'Warning', active: 2 });
+			assert.calledOnce(warn);
+			clientActions.scriptReport({ ...report, status: 'Error' });
+			expect(game.scriptReport).include({ status: 'Error', active: 1 });
+			expect(game.notifications).empty;
+			clientActions.disconnected();
+			game.socket = undefined;
+			clientActions.scriptReport(report);
+			assert.calledOnce(error);
+			assert.calledOnce(info);
+			expect(game.scriptReport).undefined;
+		} finally {
+			info.restore();
+			warn.restore();
+			error.restore();
+			(global as any).DEVELOPMENT = dev;
+		}
 	});
 
 	it('clears command access on disconnect', () => {

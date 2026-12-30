@@ -1,6 +1,7 @@
 import { NgZone } from '@angular/core';
 import { SocketClient } from 'ag-sockets/dist/browser';
 import { GameClient } from '../common/clientContracts';
+import type { ScriptReport } from '../common/scriptReport';
 import {
 	PartyDetails, MapInfo, WorldState, PartyFlags, Action, NotificationFlags, LeaveReason, SayData, MapState,
 	defaultMapState, InfoFlags, PonyData, FriendStatusData, BuildSound
@@ -63,11 +64,26 @@ export class ClientActions implements SocketClient, GameClient {
 	chatCommands(names: string[]) {
 		this.apply(() => this.game.chatCommands.next(names));
 	}
+	scriptReport(report: ScriptReport) {
+		if (!DEVELOPMENT || this.game.socket?.client !== this) return;
+		const { mode, status, revision, active, diagnostics } = report;
+		for (const { file, line, column, message, stack } of diagnostics) {
+			const source = `src/ts/modes/${mode}/server/rules/${file}:${line}:${column}`;
+			const text = `[scripts] ${mode} #${revision} ${status} (active #${active}) ${source} ${message}` +
+				(report.watcherStopped ? ' Restart development to watch for edits.' : '') + (stack ? '\n' + stack : '');
+			if (status === 'Error') console.error(text);
+			else if (status === 'Warning') console.warn(text);
+			// eslint-disable-next-line no-restricted-syntax -- developers can filter informational build messages
+			else console.info(text);
+		}
+		this.apply(() => this.game.scriptReport = report);
+	}
 	worldState(state: WorldState, initial: boolean) {
 		this.game.placeInQueue = 0;
 		this.game.setWorldState(state, initial);
 	}
 	mapState(info: MapInfo, state: MapState) {
+		this.game.scriptReport = undefined;
 		this.game.minimap = undefined;
 		this.game.map = createWorldMap(info, state);
 		this.game.player = undefined;

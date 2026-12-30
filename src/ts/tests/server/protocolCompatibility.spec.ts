@@ -58,6 +58,7 @@ describe('Socket compatibility with 7d7ced4', () => {
 	it('keeps method IDs, field widths, options and server-only limits', () => {
 		const expected = JSON.parse(readFileSync(pathTo('src', 'tests', 'compatibility', 'socket-methods.json'), 'utf8'));
 		if (DEVELOPMENT) {
+			expected.ClientActions.methods.push(['scriptReport', { binary: [10] }]);
 			const tile = expected.ServerActions.methods[22];
 			expect(tile[0]).equal('changeTile');
 			tile[1].rateLimit = tile[1].serverRateLimit = '1000/s';

@@ -31,7 +31,7 @@ export function createExpedition(world: World) {
 	world.addEntity(sign, map);
 	const place = createInteractions(world, map);
 	const inventory = createInventory();
-	placeGatheringSpots(place, inventory, gatheringRules(map));
+	placeGatheringSpots(place, inventory, gatheringRules(world, map));
 	placeChest(place, inventory);
 	return map;
 }

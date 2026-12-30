@@ -3,7 +3,8 @@ import { FSWatcher, mkdtempSync, rm, rmSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from '../paths';
-import { CompileRequest, CompileResult, diagnostic, Diagnostic, Proposal, Report, RequestRule, ScriptMap, WorkerReply, WorkerRequest } from './contract';
+import type { ScriptReport } from '../../common/scriptReport';
+import { CompileRequest, CompileResult, diagnostic, Diagnostic, Proposal, RequestRule, ScriptMap, WorkerReply, WorkerRequest } from './contract';
 
 interface Revision {
 	id: number;
@@ -39,10 +40,12 @@ function stop(process: ChildProcess) {
 export class RuleHost<T extends string> {
 	private readonly directory = mkdtempSync(join(process.env.PONY_DEV_RUNTIME || tmpdir(), 'redux-rules-'));
 	private watcher?: FSWatcher;
+	private watcherStopped = false;
 	private compiler?: ChildProcess;
 	private debounce?: NodeJS.Timeout;
 	private checking?: { revision: number; timer: NodeJS.Timeout };
 	private latest = 0;
+	private source = 'index.ts';
 	private queued = false;
 	private candidate?: Revision;
 	private current?: Revision;
@@ -54,17 +57,23 @@ export class RuleHost<T extends string> {
 	constructor(
 		private readonly map: ScriptMap,
 		private readonly validate: (target: T, proposal: Proposal) => boolean,
-		private readonly notify: (report: Report) => void,
+		private readonly notify: (report: ScriptReport) => void,
 		private readonly project = root,
 	) { }
 
 	initialize() {
 		if (this.closed || this.watcher) return;
 		const source = join(this.project, 'src/ts/modes', this.map.id, 'server');
-		this.watcher = watch(source, { recursive: true }, (_, name) => {
-			if (!name || /^rules([\\/]|$)|^ruleWorker\.ts$/.test(name)) this.changed();
+		this.watcher = watch(source, { recursive: true }, (event, name) => {
+			// Windows can send a later directory timestamp change for the same save.
+			if (event === 'change' && name && !name.endsWith('.ts')) return;
+			if (!name || /^rules([\\/]|$)|^ruleWorker\.ts$/.test(name)) this.changed(name);
 		});
-		this.watcher.on('error', () => this.report(this.latest, 'Error', diagnostic('Watcher stopped. Restart development.')));
+		this.watcher.on('error', () => {
+			this.watcher?.close();
+			this.watcherStopped = true;
+			this.report(this.latest, 'Error', diagnostic('Watcher stopped.'));
+		});
 		process.once('exit', this.dispose);
 		this.changed();
 	}
@@ -73,12 +82,16 @@ export class RuleHost<T extends string> {
 		return this.current?.ready && !this.current.recovery ? this.current.id : 0;
 	}
 
-	private report(revision: number, status: Report['status'], ...diagnostics: Diagnostic[]) {
-		this.notify({ revision, active: this.active, status, diagnostics });
+	private report(revision: number, status: ScriptReport['status'], ...diagnostics: Diagnostic[]) {
+		if (!diagnostics.length) {
+			diagnostics.push(diagnostic(status === 'Compiling' ? 'Checking rule.' : 'Changes applied.', this.source));
+		}
+		this.notify({ mode: this.map.id, revision, active: this.active, status, diagnostics, watcherStopped: this.watcherStopped });
 	}
 
-	private changed() {
+	private changed(name?: string | null) {
 		if (this.closed) return;
+		this.source = name?.replace(/\\/g, '/').replace(/^rules\//, '') || 'index.ts';
 		if (this.candidate) this.retire(this.candidate);
 		this.candidate = undefined;
 		this.queued = false;

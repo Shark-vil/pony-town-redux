@@ -12,6 +12,7 @@ export function removeNotification({ notifications }: PonyTownGame, id: number) 
 
 export function resetGameFields(game: PonyTownGame) {
 	game.minimap = undefined;
+	game.scriptReport = undefined;
 	game.loaded = false;
 	game.placeInQueue = 0;
 	game.playerId = undefined;

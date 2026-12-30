@@ -462,7 +462,7 @@ Use a working [two-server configuration](#optional-expedition-server) in `config
 node src/scripts/server/server.js --game demo --local
 ```
 
-Select Expedition in Play. Change `woodPerHarvest` from 2 to 3 in [rules/index.ts](src/ts/modes/expedition/server/rules/index.ts). Wait for **Success** in the demo terminal and gather at the leafy tree. Your private total should rise by three. Restore 2 and save again. Follow the [rule walkthrough](src/ts/modes/expedition/README.md#live-rules) to test the pine and recover from errors.
+Give only the test developer [the `dev` role](#addingremoving-roles). Rejoin and select Expedition in Play. Change `woodPerHarvest` from 2 to 3 in [rules/index.ts](src/ts/modes/expedition/server/rules/index.ts). Watch the notification bell change from **Compiling** to **Success**, then gather at the leafy tree. Filter the browser console by `[scripts]` for source locations. The demo terminal also shows the result. Your private total should rise by three. Restore 2 and save again. Follow the [rule walkthrough](src/ts/modes/expedition/README.md#live-rules) to test the pine and recover from errors.
 
 Only trusted rules and their local TypeScript helpers reload. Other server edits can restart the managed game. Restart a separately launched game yourself after those edits. Keep all processes on the same build when changing registration, the protocol or artwork. Stop the extra terminal with Ctrl+C when done.
 
@@ -490,7 +490,7 @@ With Compose, run the command inside the server container using `docker compose 
 | `owner` | Owner commands plus admin and moderator privileges |
 | `admin` | Admin site, admin commands and moderator privileges |
 | `mod` | Moderator commands and actions. The editor also requires the server editor flag. Editor data and some painting actions require a beta build. |
-| `dev` | Separate developer checks. Roles do not enable beta or development builds. |
+| `dev` | Receives rule diagnostics while playing the affected map in development. Owner and admin roles alone do not grant this access. |
 
 ### Additional tools
 

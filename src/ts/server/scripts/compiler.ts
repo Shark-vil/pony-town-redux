@@ -34,7 +34,7 @@ function describe(issue: ts.Diagnostic, rules: string) {
 		2345: 'Invalid argument type.', 2554: 'Wrong argument count.', 6133: 'Unused declaration.',
 	};
 	return diagnostic('TS' + issue.code + ' ' + (reasons[issue.code] || 'Check this line with tsc --noEmit.'),
-		/^[\w/-]{1,100}\.ts$/.test(file) ? file : 'index.ts', (start?.line ?? 0) + 1, (start?.character ?? 0) + 1);
+		file, (start?.line ?? 0) + 1, (start?.character ?? 0) + 1);
 }
 
 function loader(node: ts.Node): ts.Node | undefined {

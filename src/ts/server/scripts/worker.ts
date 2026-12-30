@@ -1,4 +1,4 @@
-import { diagnostic, Diagnostic, Initialize, Rule, WorkerReply, WorkerRequest } from './contract';
+import { diagnostic, Diagnostic, Initialize, isRuleFile, Rule, WorkerReply, WorkerRequest } from './contract';
 
 // Only mapped rule frames cross IPC. Errors can contain local paths, source text and secrets.
 function location(message: string, error: unknown): Diagnostic {
@@ -6,8 +6,8 @@ function location(message: string, error: unknown): Diagnostic {
 	if (!(error instanceof Error) || typeof error.stack !== 'string') return result;
 	const frames: string[] = [];
 	for (const frame of error.stack.replace(/\\/g, '/').split('\n').slice(1, 12)) {
-		const match = /\/server\/rules\/([\w/-]{1,100}\.ts):(\d+):(\d+)\)?$/.exec(frame);
-		if (!match) continue;
+		const match = /\/server\/rules\/([^:]{1,160}\.ts):(\d+):(\d+)\)?$/.exec(frame);
+		if (!match || !isRuleFile(match[1])) continue;
 		const [, file, line, column] = match;
 		if (!frames.length) Object.assign(result, { file, line: +line, column: +column });
 		frames.push(file + ':' + line + ':' + column);
