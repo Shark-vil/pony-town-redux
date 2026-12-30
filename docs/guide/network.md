@@ -4,7 +4,7 @@ Use an existing interaction to respond to a click, or follow a typed socket call
 
 ## Network API tutorials
 
-**Native** is the supported engine API for direct changes in a fork. It uses the existing `ag-sockets` contracts. The server SDK covers simple interactions. A general mode messaging API is still planned.
+[Build a mode channel](./network-sdk.md) for typed messages, requests and private or shared counters in a mode. **Native** remains the engine API for direct changes in a fork. Both use the existing game socket. The three permanent mode methods extend the previous table. The development-only `scriptReport` moves one callback slot to stay last. Rebuild both processes and reload every client together. [Build the same token chest with Native methods](./network-native.md) to compare the handlers, packet slots and cleanup in a fork.
 
 1. [Give one player a reply](#give-one-player-a-reply) with the server SDK.
 2. [Trace a Native RPC](./network-rpc.md) through a private editor draft and handle failed replies.
@@ -73,7 +73,7 @@ for (const client of world.clients) {
 
 Try two players on the same map with one in the set. Only that player should receive the line. Remove the membership check to reach every ready player on that instance. Run this once at the end of a round. A scan of the entire world on every frame would scale with the number of players.
 
-These are engine code paths. The mode SDK currently exposes private interaction replies. A general `net.send`, mode message registry and automatic `SyncVar` fields would require engine changes.
+In a mode, [send an event](./network-sdk.md#_2-own-the-transfer-on-the-server) to these audiences or register a reader for an owner or instance value. Use the Native paths above for engine changes.
 
 ### Synchronize state
 

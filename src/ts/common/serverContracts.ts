@@ -1,6 +1,7 @@
 import { Method, Socket, getMethods } from 'ag-sockets/dist/method';
 import { Bin } from 'ag-sockets/dist/interfaces';
 import { HOUR } from './constants';
+import type { ModeReply } from './modeNetwork';
 import type { EditorRequest, EditorResult } from './mapEditor';
 import {
 	ChatType, MessageType, SelectFlags, Action, SupporterInvite, PlayerAction, ModAction, AccountSettings, TileType,
@@ -129,6 +130,12 @@ export class GameServer {
 	/** Submit a command for the current instance and revision. Use the draft token after opening. Check the returned error before using the layout. */
 	@Method({ promise: true, rateLimit: '6/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
 	mapEditor!: (request: EditorRequest) => Promise<EditorResult>;
+	/** One-way, schema-checked mode command on this session. */
+	@Method({ rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Str] })
+	modeCommand!: (data: string) => void;
+	/** A mode request uses Native correlation and a bounded result. */
+	@Method({ promise: true, rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Str] })
+	modeRequest!: (data: string) => Promise<ModeReply>;
 }
 
 /** Requests on the separate admin socket. The admin page uses its own session and access checks. */

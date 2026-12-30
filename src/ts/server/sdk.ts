@@ -11,6 +11,7 @@ import { ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
+export { createChannel, ModeChannel } from './modeNetwork';
 export type { RegisteredOperation } from './mapActions';
 export type { MapOperation } from '../common/mapEditor';
 
@@ -129,7 +130,8 @@ export function createInteractions(world: World, map: ServerMap): Place {
  * @param id - Unique mode and map name. The private names house and island are reserved.
  * @param x - Spawn in tiles from the left, starting at zero.
  * @param y - Spawn in tiles from the top, starting at zero.
- * @param build - Place objects and initialize map-local state. Invalid placements throw at startup.
+ * @param build - Place objects and initialize map-local state. Use the optional world and map parameters to
+ *   register a channel with {@link createChannel} before players arrive. Invalid placements throw at startup.
  * @returns A static registration. An invalid name or spawn stops startup.
  * @example
  * ```ts
@@ -138,7 +140,9 @@ export function createInteractions(world: World, map: ServerMap): Place {
  * });
  * ```
  */
-export function createMode<Id extends string>(id: Id, x: number, y: number, build: (place: Place) => void) {
+export function createMode<Id extends string>(
+	id: Id, x: number, y: number, build: (place: Place, world: World, map: ServerMap) => void
+) {
 	if (!id.trim() || id === 'house' || id === 'island') throw new Error(`Invalid public map name "${id}"`);
 	return {
 		id,
@@ -149,7 +153,7 @@ export function createMode<Id extends string>(id: Id, x: number, y: number, buil
 				throw new Error(`Invalid spawn for ${id} at (${x}, ${y})`);
 			}
 			map.spawnArea = rect(x, y, 0, 0);
-			build(createInteractions(world, map));
+			build(createInteractions(world, map), world, map);
 			world.maps.push(map);
 		},
 	};

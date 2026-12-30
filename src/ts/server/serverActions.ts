@@ -27,6 +27,7 @@ import {
 import { isHiddenBy, getPlayerState } from './playerVisibility';
 import { EditorRequest } from '../common/mapEditor';
 import { manageEditor } from './mapEditor';
+import { receiveMode } from './modeNetwork';
 import { CounterService } from './services/counter';
 import { decodeExpression, isCancellableExpression } from '../common/encoders/expressionEncoder';
 import { updateEntityOptions, pushUpdateEntityToClient, pushUpdateTileToClient } from './entityUtils';
@@ -842,6 +843,12 @@ export class ServerActions implements GameServer, SocketServer {
 	}
 	// Reserve the old wire slot. Global entity IDs cannot identify an authorized draft.
 	editorAction(_action: EditorAction) { }
+	modeCommand(data: string) {
+		receiveMode(this.world, this.client, data, 'command');
+	}
+	async modeRequest(data: string) {
+		return receiveMode(this.world, this.client, data, 'request');
+	}
 	mapEditor(request: EditorRequest) {
 		return manageEditor(this.world, this.client, request);
 	}

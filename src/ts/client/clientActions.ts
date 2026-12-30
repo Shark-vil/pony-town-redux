@@ -1,6 +1,8 @@
 import { NgZone } from '@angular/core';
 import { SocketClient } from 'ag-sockets/dist/browser';
 import { GameClient } from '../common/clientContracts';
+import { clientModes } from '../modes/client';
+import { ModeConnection } from './modeNetwork';
 import type { ScriptReport } from '../common/scriptReport';
 import {
 	PartyDetails, MapInfo, WorldState, PartyFlags, Action, NotificationFlags, LeaveReason, SayData, MapState,
@@ -31,6 +33,21 @@ function findPonyById(map: WorldMap, id: number) {
 }
 
 export class ClientActions implements SocketClient, GameClient {
+	readonly modes = new ModeConnection(clientModes);
+
+	modeMessage(ticket: string, sequence: number, id: string, data: string) {
+		const socket = this.game.socket;
+		if (socket?.client === this && socket.isConnected) {
+			try {
+				this.apply(() => {
+					if (!this.modes.receive(socket.server, ticket, sequence, id, data)) this.invalidVersion();
+				});
+			} catch {
+				this.modes.close();
+				console.error('Could not open or update mode view');
+			}
+		}
+	}
 	constructor(private gameService: GameService, private game: PonyTownGame, private model: Model, private zone: NgZone) {
 	}
 	private apply: Apply = func => this.zone.run(func);
@@ -50,6 +67,7 @@ export class ClientActions implements SocketClient, GameClient {
 		this.game.send(server => server.actionParam2(Action.Info, info));
 	}
 	disconnected() {
+		this.modes.close();
 		// A previous WebSocket can finish closing after the next Play session has started.
 		if (this.game.socket?.client !== this) return;
 		if (this.game.ownerTools) this.game.ownerTools.close();
@@ -88,6 +106,7 @@ export class ClientActions implements SocketClient, GameClient {
 		this.game.setWorldState(state, initial);
 	}
 	mapState(info: MapInfo, state: MapState) {
+		this.modes.close();
 		this.editorAccess(null);
 		this.game.scriptReport = undefined;
 		this.game.minimap = undefined;
@@ -108,6 +127,7 @@ export class ClientActions implements SocketClient, GameClient {
 		updateMapState(this.game.map, prevState, this.game.map.state);
 	}
 	mapSwitching() {
+		this.modes.close();
 		this.apply(() => this.game.minimap = undefined);
 		this.game.loaded = false;
 		this.game.placeInQueue = 0;

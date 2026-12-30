@@ -12,6 +12,7 @@ Use the <a href="/api/index.html" target="_self">server SDK</a> for the supporte
 | Reply to the player and schedule a return | <a href="/api/interfaces/UseResult.html" target="_self">UseResult</a> | [Gather two branches](./pine.md) |
 | Commit after an asynchronous rule finishes | <a href="/api/types/PrepareUse.html" target="_self">PrepareUse</a> | [Reload a rule](./reload.md) |
 | Expose a Use action in the inspector | <a href="/api/types/MapOperation.html" target="_self">MapOperation</a> describes the field. <a href="/api/types/RegisteredOperation.html" target="_self">RegisteredOperation</a> adds the handler. | [Bind an action](./actions.md) |
+| Send typed messages and replicate values | <a href="/api/functions/createChannel.html" target="_self">createChannel</a> · <a href="/api/classes/ModeChannel.html" target="_self">ModeChannel</a> | [Build a mode channel](./network-sdk.md) |
 
 ## Expedition example
 

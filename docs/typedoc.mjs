@@ -18,7 +18,8 @@ export default {
     "Gather two branches": "/pine.html",
     "Add a server-only mode": "/mode.html"
   },
-  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient"],
+  "excludeInternal": true,
+  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Contract", "Message"],
   "disableGit": true,
   "sourceLinkTemplate": "/source/src/ts/server/{path}.txt",
   "basePath": game

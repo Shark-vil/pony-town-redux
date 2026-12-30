@@ -16,6 +16,8 @@ export default defineConfig({
 				text: 'Network API',
 				items: [
 					{ text: 'Messages and Native contracts', link: '/network' },
+					{ text: 'Build a mode channel', link: '/network-sdk' },
+					{ text: 'Build the Native chest', link: '/network-native' },
 					{ text: 'Trace a Native RPC', link: '/network-rpc' },
 					{ text: 'Recipients and state', link: '/network-state' }
 				]

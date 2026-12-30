@@ -2,6 +2,8 @@
 
 Open and discard a private map draft to see a request with a reply. Use [two Play sessions](./editor.md) on the same disposable map. Sign in as an admin or owner in one browser and an ordinary player in the other. The game socket works in development and production.
 
+For the same request and reply pattern inside a mode, [query capacity and claim a token](./network-sdk.md#_2-own-the-transfer-on-the-server). The mode channel uses the Native promise mechanism and adds a map lifetime and validated result.
+
 ## Follow the request
 
 1. In the first browser, choose **Settings → Map editor**. In [MapEditor.ngOnInit](/source/src/ts/components/shared/map-editor/map-editor.ts.txt), find `this.send({ action: 'open' })`. The component takes the map key and revision from its current access grant.

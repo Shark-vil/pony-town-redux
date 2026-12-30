@@ -1,0 +1,144 @@
+import { boundedFrame, Contract, frame, Message } from '../common/modeNetwork';
+import type { GameServer } from '../common/serverContracts';
+
+/** A static mode entry. Return a cleanup function for the view and any DOM listeners. */
+export interface ClientMode {
+	schema: Contract;
+	open(channel: ClientChannel): () => void;
+}
+
+type Listener = (data: unknown) => void;
+
+// Keep private payloads out of the socket error reporter even when a mode view fails.
+function notify(run: () => void) {
+	try { run(); } catch { console.error('Mode view callback failed'); }
+}
+
+/** A single live map session. Old handles cannot send after travel. */
+export class ClientChannel {
+	private listeners = new Map<string, Listener>();
+	private pending = new Set<() => void>();
+	private sent = 0;
+	// A later notice cannot invalidate an in-flight snapshot for an unrelated field.
+	private received = new Map<string, number>();
+	private closed = false;
+
+	constructor(private schema: Contract, readonly ticket: string, private server: Pick<GameServer, 'modeCommand' | 'modeRequest'>,
+		private outstanding: Set<Promise<unknown>>, private traffic: { time: number; bytes: number }[]) { }
+
+	private encode<T>(m: Message, data: T) {
+		if (this.closed) throw new Error('disconnect');
+		if (this.schema.find(m.id) !== m) throw new Error('version');
+		const json = frame([this.ticket, ++this.sent, m.id, m.version, m.data.read(data)]);
+		const time = performance.now();
+		while (this.traffic.length && time - this.traffic[0].time >= 1000) this.traffic.shift();
+		const bytes = new TextEncoder().encode(json).length + 8;
+		if (this.traffic.reduce((total, item) => total + item.bytes, bytes) > 2048) throw new Error('busy');
+		this.traffic.push({ time, bytes });
+		return json;
+	}
+
+	/** Send one validated command to this game server. There is no acknowledgement. */
+	send<T>(m: Message<'command', T>, data: NoInfer<T>) {
+		this.server.modeCommand(this.encode(m, data));
+	}
+
+	/** A timeout leaves the outcome unknown. Refresh state before attempting another mutation. */
+	async call<T, R>(m: Message<'request', T, R>, data: NoInfer<T>): Promise<R> {
+		if (this.outstanding.size >= 4) throw new Error('busy');
+		const response = this.server.modeRequest(this.encode(m, data));
+		this.outstanding.add(response);
+		return new Promise<R>((resolve, reject) => {
+			const cancel = () => finish('disconnect');
+			const timer = setTimeout(() => finish('timeout'), 5000);
+			this.pending.add(cancel);
+			const finish = (error?: string, value?: R) => {
+				if (!this.pending.delete(cancel)) return;
+				clearTimeout(timer);
+				if (error) reject(new Error(error));
+				else resolve(value!);
+			};
+			response.then(result => {
+				this.outstanding.delete(response);
+				if (!this.pending.has(cancel)) return;
+				try {
+					if (!result || typeof result !== 'object' || Object.keys(result).length !== 1) return finish('version');
+					if ('error' in result) {
+						return finish(Object.hasOwn(result, 'error') && result.error === 'refused' ? 'refused' : 'version');
+					}
+					if (!Object.hasOwn(result, 'data') || !boundedFrame(result.data)) return finish('version');
+					finish(undefined, m.reply!.read(JSON.parse(result.data)));
+				} catch {
+					finish('version');
+				}
+			}, () => {
+				this.outstanding.delete(response);
+				finish(this.closed ? 'disconnect' : 'refused');
+			});
+		});
+	}
+
+	/** Register during open. State observers receive undefined when visibility ends. */
+	on<T>(m: Message<'event', T>, listener: (value: T) => void): () => void;
+	on<T>(m: Message<'instance' | 'owner', T>, listener: (value: T | undefined) => void): () => void;
+	on(m: Message, listener: Listener) {
+		if (this.closed || this.schema.find(m.id) !== m || this.listeners.has(m.id)) throw new Error('Invalid listener');
+		this.listeners.set(m.id, listener);
+		return () => {
+			if (this.listeners.get(m.id) === listener) this.listeners.delete(m.id);
+		};
+	}
+
+	receive(sequence: number, id: string, data: string) {
+		if (this.closed || !Number.isSafeInteger(sequence) || sequence <= (this.received.get(id) || 0) || !boundedFrame(data)) return;
+		const m = this.schema.find(id);
+		const listener = this.listeners.get(id);
+		if (!listener || !m || m.kind === 'request' || m.kind === 'command') return;
+		const value = !data && m.kind !== 'event' ? undefined : m.data.read(JSON.parse(data));
+		this.received.set(id, sequence);
+		notify(() => listener(value));
+	}
+
+	close() {
+		if (this.closed) return;
+		this.closed = true;
+		for (const cancel of this.pending) cancel();
+		for (const [id, listener] of this.listeners) {
+			if (this.schema.find(id)?.kind !== 'event') notify(() => listener(undefined));
+		}
+		this.listeners.clear();
+		this.received.clear();
+	}
+}
+
+/** Owned by ClientActions, including Native requests still waiting after an SDK timeout. */
+export class ModeConnection {
+	private traffic: { time: number; bytes: number }[] = [];
+	private outstanding = new Set<Promise<unknown>>();
+	private channel?: ClientChannel;
+	private dispose?: () => void;
+
+	constructor(private modes: readonly ClientMode[]) { }
+
+	receive(server: GameServer, ticket: string, sequence: number, id: string, data: string) {
+		if (!sequence) {
+			this.close();
+			const mode = this.modes.find(entry => entry.schema.mode === id);
+			if (!mode || mode.schema.signature !== data) return false;
+			this.channel = new ClientChannel(mode.schema, ticket, server, this.outstanding, this.traffic);
+			this.dispose = mode.open(this.channel);
+		} else if (ticket === this.channel?.ticket) {
+			if (!id) this.close();
+			else this.channel.receive(sequence, id, data);
+		}
+		return true;
+	}
+
+	close() {
+		const { channel, dispose } = this;
+		this.channel = undefined;
+		this.dispose = undefined;
+		channel?.close();
+		if (dispose) notify(dispose);
+	}
+}

@@ -48,6 +48,7 @@ import { removeEntityFromRegion, resetRegionUpdates } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
 import type { ServerMode } from '../modes/server';
+import { closeChannel, disposeChannel, syncChannel } from './modeNetwork';
 import { updateWorldPerfStats } from './worldPerfStats';
 
 interface MapSwitchOptions {
@@ -321,6 +322,7 @@ export class World {
 		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
+		closeChannel(client);
 		client.mapState(info, map.state);
 		refreshEditorAccess(this, client, map);
 		this.sendChatCommands(client, map);
@@ -339,6 +341,7 @@ export class World {
 
 		this.mapSwitchQueue.push({ client, map, x, y, ...options });
 
+		closeChannel(client);
 		client.isSwitchingMap = true;
 		client.pony.vx = 0;
 		client.pony.vy = 0;
@@ -599,6 +602,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 				resetClientUpdates(client);
 			}
+			syncChannel(this, client);
 		}
 		timingEnd();
 
@@ -705,6 +709,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 			if (map.instance && map.lastUsed < mapDiscardThreshold) {
 				this.maps.splice(i, 1);
+				disposeChannel(map);
 				for (const controller of map.controllers) controller.dispose?.();
 				// const pool = this.mapPools.get(map.id);
 
@@ -936,6 +941,7 @@ timingStart('updateCamera + updateSubscriptions');
 		removeItem(this.joinQueue, client);
 		// A kick leaves immediately. Its later socket close can arrive after the pony ID was reused.
 		if (!removeItem(this.clients, client)) return;
+		closeChannel(client);
 
 		const friends = findAllOnlineFriends(this, client);
 

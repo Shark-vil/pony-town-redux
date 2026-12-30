@@ -22,6 +22,8 @@ Match the actual map object. Two houses can share a template ID. For a world-wid
 
 ## Decide what a late joiner needs
 
+[Build the SDK counter](./network-sdk.md#_3-show-the-current-values) to compare an owner-only value with an instance snapshot.
+
 A sound can be a one-time event. A chest display needs the current total on entry and after reconnect, then changes after each accepted transfer. For a custom display, clear old state on travel and keep bag contents out of shared buffers. The [example chest](/source/src/ts/modes/expedition/server/chest.ts.txt) reports counts on use and has no live counter.
 
 Return to the [Network API](./network.md) or [trace a Native RPC](./network-rpc.md).

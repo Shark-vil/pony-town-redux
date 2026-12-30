@@ -9,7 +9,7 @@ An Expedition server runs a small map on the same game engine as the social town
 - [Bind an action](./actions.md) to one of two identical barrels.
 - [Gather two branches](./pine.md) from one pine and change how fast it returns.
 - [Add a server-only mode](./mode.md) with its own map, spawn and sign.
-- [Network API tutorials](./network.md#network-api-tutorials) cover private replies, Native RPC, recipients and state.
+- [Network API tutorials](./network.md#network-api-tutorials) cover [typed mode channels](./network-sdk.md), [the equivalent Native chest](./network-native.md), recipients and state.
 - [Replace a tree and sound](./orchard.md) in a local build.
 - [Find an API](./reference.md) by task or search the server SDK and engine reference by name.
 - [Trace movement](./movement.md) to change the engine in a fork.

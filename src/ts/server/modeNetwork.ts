@@ -1,0 +1,228 @@
+import { randomUUID } from 'crypto';
+import { boundedFrame, Contract, frame, Message, ModeReply } from '../common/modeNetwork';
+import { canUseObject } from './entityUtils';
+import { isHiddenBy } from './playerVisibility';
+import { isSubscribedToRegion } from './regionUtils';
+import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
+import type { World } from './world';
+
+/** @inline */
+type Audience = IClient | readonly IClient[] | 'instance' | 'nearby' | 'world';
+type Handler = (actor: IClient, value: unknown) => unknown;
+type Reader = (characterId: string) => unknown;
+
+interface Session {
+	channel: ModeChannel;
+	character: string;
+	pony: ServerEntity;
+	ticket: string;
+	last: number;
+	next: number;
+	start: number;
+	received: number;
+	sent: number;
+	calls: Map<string, number>;
+	cursor: number;
+	values: Map<string, string>;
+}
+
+const channels = new WeakMap<ServerMap, ModeChannel>();
+const sessions = new WeakMap<IClient, Session>();
+
+function ready(world: World, actor: IClient) {
+	return actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
+		world.clientsByAccount.get(actor.accountId) === actor && actor.pony.client === actor && world.maps.includes(actor.map);
+}
+
+function budget(session: Session, now: number) {
+	if (now >= session.start + 1000) {
+		session.start = now;
+		session.received = session.sent = 0;
+		session.calls.clear();
+	}
+	return session;
+}
+
+/**
+ * Install one server-owned channel on a live map. The mode and contract IDs must agree.
+ * Register handlers before players arrive. Map disposal closes all its sessions.
+ * @see [Build a mode channel](/network-sdk.html)
+ */
+export function createChannel(world: World, map: ServerMap, schema: Contract) {
+	if (world.mode.id !== schema.mode || channels.has(map)) throw new Error('Invalid mode channel');
+	const channel = new ModeChannel(world, map, schema);
+	channels.set(map, channel);
+	return channel;
+}
+
+export function disposeChannel(map: ServerMap) {
+	channels.get(map)?.dispose();
+}
+
+/**
+ * A registered map channel. Call {@link createChannel} to install one.
+ * Define messages in the mode's shared directory with the [contract helpers](/engine/modules/common_modeNetwork.html).
+ */
+export class ModeChannel {
+	private handlers = new Map<string, Handler>();
+	private readers = new Map<string, Reader>();
+
+	/** @internal */
+	constructor(private world: World, private map: ServerMap, readonly schema: Contract) { }
+
+	private register<T>(table: Map<string, T>, m: Message, handler: T) {
+		if (channels.get(this.map) !== this || this.schema.find(m.id) !== m || table.has(m.id))
+			throw new Error('Unknown or duplicate handler ' + m.id);
+		table.set(m.id, handler);
+		return () => {
+			if (table.get(m.id) === handler) table.delete(m.id);
+		};
+	}
+
+	/** Synchronous command or request. With a target, the live object and a positive finite range are required before every call. */
+	on<T, R>(m: Message<'request', T, R>, run: (actor: IClient, data: T) => R | undefined, target?: ServerEntity): () => void;
+	on<T>(m: Message<'command', T>, run: (actor: IClient, data: T) => undefined, target?: ServerEntity): () => void;
+	on(m: Message, run: Handler, target?: ServerEntity) {
+		return this.register(this.handlers, m, (actor, data) => {
+			if (target && (!target.interactRange || target.interactRange < 0 || !Number.isFinite(target.interactRange) ||
+				!canUseObject(this.world, this.map, actor, target))) return;
+			return run(actor, data);
+		});
+	}
+
+	/** Owner readers receive only the current character ID. Instance readers supply one public value. */
+	state<T>(m: Message<'owner', T>, read: (characterId: string) => T): () => void;
+	state<T>(m: Message<'instance', T>, read: () => T): () => void;
+	state(m: Message, read: Reader) {
+		return this.register(this.readers, m, m.kind === 'owner' ? read : () => (read as () => unknown)());
+	}
+
+	/**
+	 * Send one transient effect. Select a client, an instance-local list or a named audience.
+	 * Nearby follows the actor's region subscribers. Only world delivery crosses instances.
+	 * Hidden, stale and over-budget recipients are skipped.
+	 */
+	send<T>(actor: IClient, audience: Audience, m: Message<'event', T>, data: T) {
+		const { world, map } = this;
+		if (channels.get(map) !== this || actor.map !== map || !ready(world, actor) || this.schema.find(m.id) !== m) return;
+		const recipients = audience === 'nearby' ? actor.pony.region?.clients || [] :
+			typeof audience === 'string' ? world.clients : Array.isArray(audience) ? new Set(audience) : [audience as IClient];
+		const json = frame(m.data.read(data));
+		for (const recipient of recipients) {
+			const session = sessions.get(recipient);
+			if (!session || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
+				session.character !== recipient.characterId || session.pony !== recipient.pony || !ready(world, recipient) ||
+				recipient.map !== map && audience !== 'world' || isHiddenBy(recipient, actor) ||
+				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region)) ||
+				budget(session, world.now).sent >= 8) continue;
+			session.sent++;
+			recipient.modeMessage(session.ticket, ++session.next, m.id, json);
+		}
+	}
+
+	/** @internal */
+	sync(client: IClient, session: Session) {
+		for (const id of session.values.keys()) {
+			if (!this.readers.has(id) && session.sent < 12) {
+				session.sent++;
+				client.modeMessage(session.ticket, ++session.next, id, '');
+				session.values.delete(id);
+			}
+		}
+		if (!this.readers.size || session.sent >= 12) return;
+		const ids = [...this.readers.keys()];
+		for (let i = 0; i < ids.length && session.sent < 12; i++) {
+			const id = ids[session.cursor % ids.length];
+			session.cursor = (session.cursor + 1) % ids.length;
+			const read = this.readers.get(id)!;
+			const m = this.schema.find(id)!;
+			let json: string;
+			try {
+				json = frame(m.data.read(read(client.characterId)));
+			} catch {
+				// A broken mode reader must not abort the world tick or leave stale private state visible.
+				if (!session.values.has(id)) continue;
+				session.values.delete(id);
+				client.modeMessage(session.ticket, ++session.next, id, '');
+				session.sent++;
+				continue;
+			}
+			if (session.values.get(id) === json) continue;
+			session.sent++;
+			client.modeMessage(session.ticket, ++session.next, id, json);
+			session.values.set(id, json);
+		}
+	}
+
+	/** @internal */
+	dispatch(actor: IClient, m: Message, data: unknown): ModeReply {
+		const handler = this.handlers.get(m.id);
+		if (!handler) return { error: 'refused' };
+		const result = handler(actor, m.data.read(data));
+		if (m.kind === 'command') return { data: '' };
+		return result === undefined ? { error: 'refused' } : { data: frame(m.reply!.read(result)) };
+	}
+
+	/** Close this map's sessions and remove all handlers. Map teardown does this automatically. */
+	dispose() {
+		if (channels.get(this.map) !== this) return;
+		channels.delete(this.map);
+		this.handlers.clear();
+		this.readers.clear();
+		for (const client of this.world.clients) {
+			if (sessions.get(client)?.channel === this) closeChannel(client);
+		}
+	}
+}
+
+export function closeChannel(client: IClient) {
+	const session = sessions.get(client);
+	if (!session) return;
+	sessions.delete(client);
+	if (client.isConnected) client.modeMessage(session.ticket, ++session.next, '', '');
+}
+
+/** Flush after region updates. Slow state changes coalesce to the latest snapshot. */
+export function syncChannel(world: World, client: IClient) {
+	const channel = channels.get(client.map);
+	let session = sessions.get(client);
+	if (!channel && !session) return;
+	if (session && (session.channel !== channel || session.character !== client.characterId ||
+		session.pony !== client.pony || !ready(world, client))) {
+		closeChannel(client);
+		session = undefined;
+	}
+	if (!channel || !ready(world, client)) return;
+	if (!session) {
+		session = { channel, character: client.characterId, pony: client.pony, ticket: randomUUID(),
+			last: 0, next: 0, start: world.now, received: 0, sent: 0,
+			cursor: 0, calls: new Map(), values: new Map() };
+		sessions.set(client, session);
+		client.modeMessage(session.ticket, 0, channel.schema.mode, channel.schema.signature);
+	}
+	channel.sync(client, budget(session, world.now));
+}
+
+export function receiveMode(world: World, actor: IClient, data: string, kind: 'command' | 'request'): ModeReply {
+	const session = sessions.get(actor);
+	const refused = { error: 'refused' } as const;
+	if (!session || session.character !== actor.characterId || session.pony !== actor.pony ||
+		!ready(world, actor) || channels.get(actor.map) !== session.channel ||
+		++budget(session, world.now).received > 8 || !boundedFrame(data)) return refused;
+	try {
+		const input = JSON.parse(data);
+		if (!Array.isArray(input) || input.length !== 5) return refused;
+		const [ticket, sequence, id, version, value] = input;
+		if (ticket !== session.ticket || !Number.isSafeInteger(sequence) || sequence <= session.last) return refused;
+		const m = session.channel.schema.find(id);
+		if (!m || m.kind !== kind) return refused;
+		if (m.version !== version) return { error: 'version' };
+		session.last = sequence;
+		const count = (session.calls.get(id) || 0) + 1;
+		session.calls.set(id, count);
+		if (count > 4) return refused;
+		return session.channel.dispatch(actor, m, value);
+	} catch {
+		return refused;
+	}
+}

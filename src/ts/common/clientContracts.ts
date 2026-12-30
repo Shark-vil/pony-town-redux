@@ -90,6 +90,9 @@ export class GameClient {
 	/** Set this player’s map target and grants. A null value clears editor access. */
 	@Method({ binary: [Bin.Obj] })
 	editorAccess!: (access: EditorAccess | null) => void;
+	/** A map channel opens at sequence zero. Empty ID closes it. */
+	@Method({ binary: [Bin.Str, Bin.U32, Bin.Str, Bin.Str] })
+	modeMessage!: (ticket: string, sequence: number, id: string, data: string) => void;
 	/** Development only. Report a rule revision to eligible dev sessions on the affected map. */
 	scriptReport?: (report: ScriptReport) => void;
 }

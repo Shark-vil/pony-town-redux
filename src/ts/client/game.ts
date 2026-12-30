@@ -896,6 +896,7 @@ export class PonyTownGame implements Game {
 		this.camera = createCamera();
 
 		const socket = this.socket;
+		socket?.client?.modes?.close();
 		this.socket = undefined;
 		socket?.disconnect();
 
