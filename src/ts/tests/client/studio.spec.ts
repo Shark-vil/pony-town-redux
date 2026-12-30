@@ -9,7 +9,7 @@ import { fakePaletteManager } from '../../client/mixins';
 import { spriteParts } from '../../client/spriteLayers';
 import { StudioAtlas } from '../../client/studioAtlas';
 import { StudioDraft } from '../../client/studioDraft';
-import { StudioPreview } from '../../client/studioPreview';
+import { stageX, stageY, StudioPreview } from '../../client/studioPreview';
 import { createBaseEntity } from '../../common/entities';
 import { Season, setAnimationToEntityState, TileType } from '../../common/interfaces';
 import { apple_1, lantern } from '../../generated/sprites';
@@ -119,6 +119,32 @@ describe('Studio', () => {
 		view.prepareSeason!(Season.Winter);
 		expect(view.palettes).to.have.length(before.length);
 		expect(view.palettes).not.to.deep.equal(before);
+	});
+
+	it('lights only the registered ellipse and adds the selected pack glow to the night view', () => {
+		const preview = new StudioPreview(createCanvas(256, 192), atlas);
+		const { project } = new StudioDraft(atlas, fingerprint);
+		const light = { x: 42, y: 22, radius: 40, color: '#502000', glow: false };
+		const sample = (hour: number) => {
+			preview.set(project, Season.Summer, TileType.Grass);
+			preview.draw(project, 'edit', hour, 0, false);
+			const ctx = preview.canvas.getContext('2d')!;
+			const red = (x: number, y: number) => ctx.getImageData(stageX + light.x + x, stageY + light.y + y, 1, 1).data[0];
+			return [red(0, 0), red(25, 0), red(0, 25)];
+		};
+		const night = sample(0);
+		const day = sample(12);
+		project.light = light;
+		const lit = sample(0);
+		// The registered 80 × 60 volume scales to 64.8 × 48.6. Only the horizontal sample is inside.
+		expect(lit[2]).to.equal(night[2]);
+		expect(lit[1]).to.be.greaterThan(night[1]);
+		expect(lit[0]).to.be.greaterThan(night[0]);
+		expect(lit[0]).to.be.lessThan(day[0]);
+		light.glow = true;
+		expect(sample(0)[0]).to.be.greaterThan(lit[0]);
+		expect(sample(12)).to.deep.equal(day);
+		preview.dispose();
 	});
 
 	it('switches layered animation clips at draw time and wraps a negative clock without changing the base layer', () => {

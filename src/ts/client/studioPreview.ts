@@ -1,7 +1,7 @@
 import { createCamera } from '../common/camera';
 import { mixColliders } from '../common/colliders';
 import { canLand, isStaticCollision } from '../common/collision';
-import { colorToCSS } from '../common/color';
+import { colorToCSS, withAlphaFloat } from '../common/color';
 import { decompressPonyString } from '../common/compressPony';
 import { OFFLINE_PONY, PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
 import { createBaseEntity, getEntityType } from '../common/entities';
@@ -15,6 +15,7 @@ import { isInWaterAt, paintPlatforms } from '../common/worldMap';
 import * as sprites from '../generated/sprites';
 import { ContextSpriteBatch } from '../graphics/contextSpriteBatch';
 import { mockPaletteManager } from '../graphics/paletteManager';
+import { createCanvas } from './canvasUtils';
 import { createAnEntity } from './entities';
 import { createLightData, getLightColor, getShadowColor } from './environmentClock';
 import type { Entity } from './interfaces';
@@ -52,6 +53,7 @@ export const regions: Record<SpriteProjectBox['type'], [string, string, string]>
 export class StudioPreview {
 	private readonly camera = { ...createCamera(), w: stageX * 2, h: stageY * 2 };
 	private readonly batch = new ContextSpriteBatch(this.canvas);
+	private readonly lightBatch = new ContextSpriteBatch(createCanvas(stageX * 2, stageY * 2));
 	private readonly pony = toPalette(decompressPonyString(OFFLINE_PONY), mockPaletteManager);
 	private readonly bat: Entity = createBaseEntity(0, 0, center, center);
 	private readonly map = createPreviewMap({
@@ -186,6 +188,37 @@ export class StudioPreview {
 		return { x: left - stageX, y: bottom + 1 - h - stageY, w: right - left + 1, h };
 	}
 
+	// Match the default light and merge shaders. Enhanced map lighting also depends on nearby walls and windows.
+	private drawLight(ctx: CanvasRenderingContext2D, entity: Entity) {
+		const { lightBatch, options } = this;
+		const { canvas } = lightBatch;
+		const light = canvas.getContext('2d')!;
+		light.save();
+		if (entity.drawLightSprite) {
+			lightBatch.start(sprites.normalSpriteSheet, 0);
+			entity.drawLightSprite(lightBatch, options);
+			lightBatch.end();
+			light.globalCompositeOperation = 'lighter';
+		}
+		light.fillStyle = colorToCSS(options.lightColor);
+		light.fillRect(0, 0, canvas.width, canvas.height);
+		if (entity.lightOn && entity.lightBounds && entity.lightColor !== undefined) {
+			const { x, y, w, h } = entity.lightBounds;
+			light.globalCompositeOperation = 'lighter';
+			light.translate(stageX + x + w / 2, stageY + y + h / 2);
+			light.scale(w / 2, h / 2);
+			const gradient = light.createRadialGradient(0, 0, 0, 0, 0, 1);
+			for (let i = 0; i <= 10; i++) {
+				const strength = Math.min(1, 1.1 - i / 10);
+				gradient.addColorStop(i / 10, colorToCSS(withAlphaFloat(entity.lightColor, strength * strength)));
+			}
+			light.fillStyle = gradient;
+			light.fillRect(-1, -1, 2, 2);
+		}
+		light.restore();
+		ctx.drawImage(canvas, 0, 0);
+	}
+
 	draw(project: SpriteProject, test: StudioTest, hour: number, time: number, guides: boolean, selected?: string, library = false) {
 		const { batch, player, options, map, entity: e, canvas } = this;
 		if (!e) return;
@@ -234,21 +267,12 @@ export class StudioPreview {
 		const ctx = canvas.getContext('2d')!;
 		ctx.save();
 		ctx.globalCompositeOperation = 'multiply';
-		ctx.fillStyle = colorToCSS(options.lightColor);
-		ctx.fillRect(0, 0, canvas.width, canvas.height);
-		ctx.translate(stageX, stageY);
-		const light = !library && project.light;
-		if (light && !holding) {
-			// Canvas approximates the WebGL light volume. The Play view uses the actual light and glow passes.
-			const { x, y, radius, color, glow } = light;
-			ctx.globalCompositeOperation = 'screen';
-			const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-			gradient.addColorStop(0, color + (glow ? 'ff' : '99'));
-			gradient.addColorStop(.25, color + '55');
-			gradient.addColorStop(1, color + '00');
-			ctx.fillStyle = gradient;
-			ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+		if (!holding && (e.lightOn || e.lightSpriteOn)) this.drawLight(ctx, e);
+		else {
+			ctx.fillStyle = colorToCSS(options.lightColor);
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
+		ctx.translate(stageX, stageY);
 		ctx.globalCompositeOperation = 'source-over';
 		if (guides && !holding) {
 			const boxes = library ? this.areas : project.boxes;
