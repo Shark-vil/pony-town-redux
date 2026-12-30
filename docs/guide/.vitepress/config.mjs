@@ -12,7 +12,14 @@ export default defineConfig({
 		sidebar: [
 			{ text: 'Start here', link: '/' },
 			{ text: 'Find an API', link: '/reference' },
-			{ text: 'Network messages', link: '/network' },
+			{
+				text: 'Network API',
+				items: [
+					{ text: 'Messages and Native contracts', link: '/network' },
+					{ text: 'Trace a Native RPC', link: '/network-rpc' },
+					{ text: 'Recipients and state', link: '/network-state' }
+				]
+			},
 			{ text: 'Place a sign', link: '/sign' },
 			{ text: 'Gather and share', link: '/gather' },
 			{ text: 'Gather two branches', link: '/pine' },

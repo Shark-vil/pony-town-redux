@@ -2,6 +2,15 @@
 
 Use an existing interaction to respond to a click, or follow a typed socket call when a fork needs new UI. The examples use the [local game setup](./index.md#start-expedition) and two separate Play sessions. The game process owns the world. Each browser sends requests to its server. The server selects the recipients.
 
+## Network API tutorials
+
+**Native** is the supported engine API for direct changes in a fork. It uses the existing `ag-sockets` contracts. The server SDK covers simple interactions. A general mode messaging API is still planned.
+
+1. [Give one player a reply](#give-one-player-a-reply) with the server SDK.
+2. [Trace a Native RPC](./network-rpc.md) through a private editor draft and handle failed replies.
+3. [Choose recipients and sync state](./network-state.md) with two players and a reconnect.
+4. [Add a message in a fork](#add-a-message-in-a-fork) when you need a new Native contract.
+
 ## Give one player a reply
 
 Inside the map callback in [Meadow](./mode.md#_1-create-the-map), use this placement for the greeting.

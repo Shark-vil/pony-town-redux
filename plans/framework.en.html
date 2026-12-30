@@ -199,6 +199,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <a href="#fw02c"><small>FW02C</small>Script hot reload</a>
 <a href="#fw03"><small>FW03</small>Content and saves</a>
 <a href="#fw04"><small>FW04</small>Gameplay modules</a>
+<a href="#fw04a"><small>FW04A</small>Mode network API</a>
 <a href="#fw05"><small>FW05</small>Redux Studio</a>
 <a href="#fw06"><small>FW06</small>Blueprint</a>
 <a href="#fw07"><small>FW07</small>Physics and combat</a>
@@ -369,7 +370,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
     └── client/entities.ts
 </code></pre>
 <h3>Delivery order</h3>
-<figure class=""><figcaption>First playable example and follow-up work</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Guide and SDK</a><a href="#fw02"><small>FW02</small>Mode</a><a href="#fw04"><small>FW04</small>Modules</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>New entity types</a><a href="#fw02b"><small>FW02B</small>One folder per mode</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw02c"><small>FW02C</small>Hot reload</a><a href="#fw07"><small>FW07</small>Separate physics trials</a><a href="#fw08"><small>FW08</small>Add-ons on demand</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Independent work on asset selection</a></div></div></figure>
+<figure class=""><figcaption>First playable example and follow-up work</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Guide and SDK</a><a href="#fw02"><small>FW02</small>Mode</a><a href="#fw04"><small>FW04</small>Modules</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>New entity types</a><a href="#fw02b"><small>FW02B</small>One folder per mode</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw02c"><small>FW02C</small>Hot reload</a><a href="#fw04a"><small>FW04A</small>Mode network API</a><a href="#fw07"><small>FW07</small>Separate physics trials</a><a href="#fw08"><small>FW08</small>Add-ons on demand</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Independent work on asset selection</a></div></div></figure>
 <p>For the <a href="https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md">FW02B checks</a>, compare the <a href="framework-log.md#two-player-baseline-before-fw02b">two-player baseline</a> with the <a href="framework-log.md#fw02b3-author-walkthrough">author walkthrough</a>. See the <a href="README.md#redux-framework">plan index</a> for independent assets, script hot reload, Studio and later work.</p>
 </section>
 <section id="asset-packs">
@@ -617,6 +618,12 @@ const woodPerHarvest = 2;
 </table></div>
 <p class="accept"><strong>Acceptance.</strong> Two players gather, deposit and withdraw a known quantity. Race for the last item. The total must balance with one successful withdrawal. A player on a different map cannot trigger the chest. Disconnect, dispose the map and verify cleanup. Confirm that the base game gained no inventory, combat controls or new persistent fields.</p>
 </section>
+<section id="fw04a">
+<h2><span>FW04A</span>Mode network API</h2>
+<p>Keep <a href="../docs/guide/network.md">Native contracts</a> available. Let a mode declare a bounded schema once and exchange typed messages over the game socket.</p>
+<ol><li>Client → server. Resolve the actor from the connection and check the current instance, rights and limits.</li><li>Server → one player, a list, observers, an instance or the world. Check visibility and remove duplicates.</li><li>Await a typed reply. Handle refusal, timeout, disconnect and stale results. Synchronize private and shared values on entry, change and reconnect.</li></ol>
+<p class="accept"><strong>Acceptance.</strong> Race for one item. Only its owner sees the bag count. Everyone in the instance sees the same chest total. Replay the <a href="framework.md#fw04a-mode-network-api">SDK and Native checks</a> on both builds.</p>
+</section>
 <section id="fw05">
 <h2><span>FW05</span>Redux Studio</h2>
 <p><strong>Deliverable.</strong> Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected <a href="#asset-packs">asset pack</a>, including its license information. Start from the existing <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, <a href="../src/ts/components/tools/tools-collisions/">collision</a>, <a href="../src/ts/components/tools/tools-map/">map</a>, <a href="../src/ts/components/tools/tools-animation/">animation</a>, <a href="../src/ts/components/tools/tools-palette/">palette</a> and <a href="../src/ts/components/tools/tools-sheet/">sprite sheet</a> tools.</p>
@@ -628,7 +635,8 @@ const woodPerHarvest = 2;
 <li><strong>Test.</strong> Start and stop an isolated preview. Show invalid references in the inspector and execution errors in the console. Compare lighting, occlusion and collisions with live play before publishing. Follow <a href="../SPEC_UI.md">UI</a> and <a href="../SPEC_GAME_DESIGN.md">game design</a> standards.</li>
 </ol>
 <p><strong>Access.</strong> Keep island building, map editing and <a href="#fw02c">developer diagnostics</a> as separate permissions. Studio authors manage local scripts and debugging. In-game creators see only authorized maps, prefabs and operations.</p>
-<h3>Sprite editor integration</h3>
+<h3 id="fw053">FW05.3 · Sprite editor integration</h3>
+<p><a href="framework-completion-prompt.md#4-sprite-authoring-and-studio">Compare web Studio and a local utility</a>. Check library, geometry, animation, light, grips, project recovery and export in Play. Import alone leaves this card open.</p>
 <p>Evaluate <a href="https://github.com/zaxa651/pony-town-sprite-editor">zaxa651’s editor</a> at revision <code>ac85517</code>. The <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">preview builder</a> expects a different source layout and instruments <code>registerMix</code>. Redux separates <code>register</code> from view binding. Prefer an independent importer for the <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">version 3 project data</a>.</p>
 <ul>
 <li>Map only supported fields such as <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> and <code>fps</code>. Validate coordinates, sizes and references. Report unsupported behavior. Never evaluate <code>extraCode</code>, mixin expressions or imported scripts. Leave the draft intact on failure.</li>

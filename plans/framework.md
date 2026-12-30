@@ -103,12 +103,14 @@ flowchart LR
     A --> B["FW03B · Independent release"]
     FW03 --> Isolation["FW02B · One folder per mode"]
     Isolation --> FW02C["FW02C · Script hot reload in development"]
+    Isolation --> Network["FW04A · Mode messages, RPC and state"]
+    Network --> FW07
     Isolation --> FW05["FW05 · Authoring tools"] --> FW06["FW06 · Blueprint"]
     FW04 --> FW07["FW07 · Physics"]
     FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
 ```
 
-Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, Studio and later stages. See the [rule walkthrough](../docs/README.md#reload-a-rule) for development reloads.
+Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on networking, independent assets, Studio and later stages. See the [rule walkthrough](../docs/README.md#reload-a-rule) for development reloads.
 
 ## Asset packs
 
@@ -189,7 +191,7 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 | `players`, `entities`, `maps`, `world` | Resolve current handles on the server. Scope queries to visible regions and authorized instances. Reject stale references. |
 | `physics`, `input` | Register movement queries and named actions. The client maps keys, mouse, touch and gamepad to intents. |
 | `ui`, `audio`, `assets` | Present approved local views, effects and resources. Client effects never grant rewards. |
-| `network`, `storage` | Validate named message schemas, rate and size. Restrict writes to the module namespace. Keep sockets, credentials and database records private. |
+| `network`, `storage` | Validate [mode message schemas](#fw04a-mode-network-api), rate and size. Restrict writes to the module namespace. Keep sockets, credentials and database records private. |
 
 **Acceptance.** A newcomer completes the sign tutorial without private guidance. Trace its implementation to [`createSignWithText`](../src/ts/server/controllerUtils.ts) and [`sayTo`](../src/ts/server/chat.ts). Verify the first SDK example with the real engine and an isolated test. A maintainer can find the movement path and its checks from the same index. Publish migration notes when changing a supported signature.
 
@@ -320,6 +322,30 @@ The following capabilities are candidates for later iterations. Keep the first p
 
 **Acceptance.** Two players gather, deposit and withdraw a known quantity. Race for the last item. The total must balance with one successful withdrawal. A player on a different map cannot trigger the chest. Disconnect, dispose the map and verify cleanup. Confirm that the base game gained no inventory, combat controls or new persistent fields.
 
+## FW04A Mode network API
+
+**Goal.** Let a mode author add a typed exchange entirely in the mode folder after normal registration. Keep [Native networking](../docs/guide/network.md) supported. Existing gameplay, editor, admin and region code can continue using their contracts. No mandatory migration or second connection.
+
+**Today.** [GameServer](../src/ts/common/serverContracts.ts) declares client requests and [GameClient](../src/ts/common/clientContracts.ts) declares callbacks. [ServerActions](../src/ts/server/serverActions.ts) resolves the sender. [ClientActions](../src/ts/client/clientActions.ts) applies replies and updates. Native already supports promises, binary fields and per-method limits. The SDK can return private interaction text. Custom messages still require engine edits and state replication requires explicit handling.
+
+### FW04A.1 Contracts and events
+
+- Define a portable contract once in the mode's `shared/` folder. Derive TypeScript payloads and runtime readers from the same bounded schema. Include a stable namespaced ID, version, direction and limits. Support integers with explicit widths, finite numbers, booleans, bounded text, bytes, lists and records. Reject duplicate IDs, incompatible schemas, unknown fields, excessive nesting and malformed lengths before dispatch.
+- Use static registration and the existing game socket. Compare generated Native methods with a small fixed set of typed entry points. Select the simplest design that preserves [packet fixtures](../src/ts/tests/server/protocolCompatibility.spec.ts), including optional development callbacks, and avoids per-message engine edits. Check version mismatch at join. Changing wire contracts requires a coordinated build. Keep high-frequency region packets on their current path.
+- Register handlers on their own side. Dispose them with the owning session, map or world. A client sends only to its server. Resolve the sender there and check mode, instance, rights, target, range, payload and per-connection and per-message budgets. Never dispatch arbitrary property names. Keep admin and developer traffic separate.
+- Offer send to one, a deduplicated list, the current map instance, nearby observers and all ready clients in this world. Apply visibility and eligibility at delivery. Use existing subscriptions for nearby recipients. Test an overlapping list, a different private instance, a player in transit and two servers using the same mode.
+
+### FW04A.2 Requests and state
+
+- Implement typed request and response handlers over the existing promise mechanism where possible. Separate refusal, timeout, disconnect and version errors. Bound pending work and response sizes. Match out-of-order replies, cancel on disposal and ignore stale results. Revalidate before delayed writes. A timeout does not prove a write failed. Reconcile or deduplicate retries of mutations.
+- Offer opt-in server-owned replicated values with explicit visibility and a client change callback. Start with an owner-only bag count and a chest count visible to one instance. Send an initial snapshot on entry, ordered changes and a fresh snapshot on reconnect. Clear stale values on transfer, loss of visibility or disposal. Bound update rate and bytes. Keep durable saves separate. Defer collection helpers until a recipe needs them.
+
+### FW04A.3 Author walkthrough and acceptance
+
+Extend the [Network API tutorials](../docs/guide/network.md#network-api-tutorials) with runnable examples for each new public operation. Keep the [Native RPC](../docs/guide/network-rpc.md) and [recipient](../docs/guide/network-state.md) paths side by side with SDK equivalents. Link generated references, prerequisites, delivery guarantees, limits, failure handling, cleanup and rollback. Label proposals until shipped.
+
+In a disposable mode, send a one-way ready event, query chest capacity, transfer the last item once under contention and display private and shared counts. Observe each audience from independent Play sessions, including a non-recipient. Exercise late join, travel, timeout, duplicate requests, conflicting versions, disconnect and repeated teardown. Compare bytes, allocations, tick time and pending handlers against Native under the same workload. Verify existing Native RPC, chat, map editing, reconnect and [recipient visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) in development and production. Remove the sample, rebuild and rejoin both original servers.
+
 ## FW05 Redux Studio
 
 **Deliverable.** Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected [asset pack](#asset-packs), including its license information. Start from the existing [ToolsEntity](../src/ts/components/tools/tools-entity/tools-entity.ts), [collision](../src/ts/components/tools/tools-collisions/), [map](../src/ts/components/tools/tools-map/), [animation](../src/ts/components/tools/tools-animation/), [palette](../src/ts/components/tools/tools-palette/) and [sprite sheet](../src/ts/components/tools/tools-sheet/) tools.
@@ -341,6 +367,8 @@ flowchart LR
 **Access.** Studio authors manage local projects, assets, scripts and debugging. In-game creators see only authorized maps, prefabs and operations. Keep island building, map editing and [developer diagnostics](#fw02c-script-hot-reload-in-development) as separate permissions.
 
 ### Sprite editor integration
+
+**FW05.3 · Sprite authoring.** Aim for functional parity in Redux Studio. Start with the existing web tools and renderer. Compare a separate local utility using the same fixture if folder access, export, packaging or licensing warrants it. Record the choice and any gaps against the [integration checklist](framework-completion-prompt.md#4-sprite-authoring-and-studio). A file importer alone leaves this card open.
 
 Evaluate [zaxa651’s editor](https://github.com/zaxa651/pony-town-sprite-editor) at revision `ac85517`. The [preview builder](https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs) expects a different source layout and instruments `registerMix`. Redux separates `register` from view binding. Prefer an independent importer for the [version 3 project data](https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js).
 
@@ -499,6 +527,7 @@ flowchart LR
 | FW03 | Add a new tree type with its own harvesting rules. | Both clients agree on visuals and collision. The server can restart with the same catalog. |
 | FW02B | Change a rule inside Expedition and try a second mode using the guide. | The author can add and remove a server-only mode without editing the engine. |
 | FW02C | Save a rule in development, break it and fix it. | Players stay connected. The developer sees which version is active and where the error occurred. |
+| FW04A | Query chest capacity and show bag and chest totals. | Only the owner sees the bag. The shared total recovers on reconnect. |
 | FW05 | Resize a draft and bind Use on one of two identical objects. | Both clients see the published bounds. Only the selected object runs the action. |
 | FW05–FW06 | Use the same map to test a locked reward chest, then implement that variant in Blueprint. | The graph and TypeScript give identical results. The original exchange chest stays available. |
 
@@ -512,7 +541,7 @@ flowchart LR
 | --- | --- | --- |
 | Low | Custom maps, interactive objects, teleports | Expose existing map and interaction paths safely. |
 | Moderate | Items, inventory, economy, NPC, quests, professions, melee and sprite import | Model ownership, atomic operations, authoring tools and saves. |
-| High | Stable SDK, modes, Blueprint, ranged weapons and vehicles | Define extensible contracts, debugging, simulation and replication. |
+| High | Stable SDK, mode replication, modes, Blueprint, ranged weapons and vehicles | Define extensible contracts, debugging, simulation and replication. |
 | Very high | Live packs, untrusted scripts, rigid bodies and a public catalog | Isolate workloads, moderate content and preserve compatibility across releases. |
 
 **Planning checkpoint.** The earlier time ranges covered a broader platform, including independent package distribution. Re-estimate after FW04 using recorded setup time, files touched, unexpected engine edits and two-client results. Estimate Studio, physics and any package work separately.

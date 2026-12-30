@@ -199,6 +199,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <a href="#fw02c"><small>FW02C</small>Горячая загрузка</a>
 <a href="#fw03"><small>FW03</small>Контент и сохранения</a>
 <a href="#fw04"><small>FW04</small>Игровые модули</a>
+<a href="#fw04a"><small>FW04A</small>Сетевой API режимов</a>
 <a href="#fw05"><small>FW05</small>Редактор Studio</a>
 <a href="#fw06"><small>FW06</small>Blueprint</a>
 <a href="#fw07"><small>FW07</small>Физика и бой</a>
@@ -369,7 +370,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
     └── client/entities.ts
 </code></pre>
 <h3>Порядок работ</h3>
-<figure class=""><figcaption>Первый рабочий пример и дальнейшие задачи</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Гид и SDK</a><a href="#fw02"><small>FW02</small>Режим</a><a href="#fw04"><small>FW04</small>Модули</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>Новые типы объектов</a><a href="#fw02b"><small>FW02B</small>Одна папка на режим</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw02c"><small>FW02C</small>Горячая загрузка</a><a href="#fw07"><small>FW07</small>Испытания физики</a><a href="#fw08"><small>FW08</small>Аддоны при спросе</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Отдельная работа над наборами ресурсов</a></div></div></figure>
+<figure class=""><figcaption>Первый рабочий пример и дальнейшие задачи</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Гид и SDK</a><a href="#fw02"><small>FW02</small>Режим</a><a href="#fw04"><small>FW04</small>Модули</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>Новые типы объектов</a><a href="#fw02b"><small>FW02B</small>Одна папка на режим</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw02c"><small>FW02C</small>Горячая загрузка</a><a href="#fw04a"><small>FW04A</small>Сетевой API режимов</a><a href="#fw07"><small>FW07</small>Испытания физики</a><a href="#fw08"><small>FW08</small>Аддоны при спросе</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Отдельная работа над наборами ресурсов</a></div></div></figure>
 <p>Для <a href="https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md">проверки FW02B</a> сравните <a href="framework-log.md#two-player-baseline-before-fw02b">исходную проверку с двумя игроками</a> с <a href="framework-log.md#fw02b3-author-walkthrough">проверкой примера для автора</a>. Независимые ресурсы, горячая загрузка, Studio и дальнейшие задачи перечислены в <a href="README.md#redux-framework">плане</a>.</p>
 </section>
 <section id="asset-packs">
@@ -617,6 +618,12 @@ const woodPerHarvest = 2;
 </table></div>
 <p class="accept"><strong>Приёмка.</strong> Два игрока собирают, кладут и забирают известное количество предметов. Оба пробуют забрать последний. Он достаётся одному, общее количество сходится. Игрок с другой карты не может использовать сундук. После отключения и выгрузки карты проверить очистку. В основной игре не появляются инвентарь, боевые кнопки и новые сохраняемые поля.</p>
 </section>
+<section id="fw04a">
+<h2><span>FW04A</span>Сетевой API режимов</h2>
+<p>Сохранить <a href="../docs/guide/network.md">контракты Native</a>. Режим один раз описывает схему и ограничения сообщения. Обмен идёт через игровой сокет.</p>
+<ol><li>Клиент → сервер. Определить игрока по соединению, проверить экземпляр карты, права и лимиты.</li><li>Сервер → игрок, список, наблюдатели, экземпляр карты или весь мир. Учесть видимость и исключить повторную отправку.</li><li>Получить типизированный ответ. Обработать отказ, тайм-аут, разрыв связи и устаревшие ответы. Синхронизировать личные и общие значения при входе, изменении и переподключении.</li></ol>
+<p class="accept"><strong>Проверка.</strong> Одновременно забрать последний предмет. Содержимое сумки видно только владельцу. Все в экземпляре карты видят одинаковый остаток в сундуке. Повторить <a href="framework.md#fw04a-mode-network-api">проверки SDK и Native</a> в обеих сборках.</p>
+</section>
 <section id="fw05">
 <h2><span>FW05</span>Редактор Redux Studio</h2>
 <p><strong>Результат.</strong> Создать шаблон объекта, разместить его дважды и проверить результат без редактирования внутреннего TypeScript. Для предпросмотра и экспорта использовать выбранный <a href="#asset-packs">набор ресурсов</a> и его сведения о лицензиях. За основу взять <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, инструменты <a href="../src/ts/components/tools/tools-collisions/">коллизий</a>, <a href="../src/ts/components/tools/tools-map/">карт</a>, <a href="../src/ts/components/tools/tools-animation/">анимации</a>, <a href="../src/ts/components/tools/tools-palette/">палитр</a> и <a href="../src/ts/components/tools/tools-sheet/">атласов</a>.</p>
@@ -628,7 +635,8 @@ const woodPerHarvest = 2;
 <li><strong>Проверка.</strong> Запустить и остановить изолированный предпросмотр. Показать неверные ссылки в инспекторе, ошибки исполнения в консоли. Перед публикацией сравнить освещение, перекрытия и коллизии с игрой. Следовать требованиям <a href="../SPEC_UI.md">интерфейса</a> и <a href="../SPEC_GAME_DESIGN.md">игрового дизайна</a>.</li>
 </ol>
 <p><strong>Права.</strong> Строительство на острове, редактирование карт и <a href="#fw02c">диагностика для разработчиков</a> требуют отдельных разрешений. Авторы Studio управляют локальными скриптами и отладкой. Игроки видят только доступные им карты, шаблоны и операции.</p>
-<h3>Интеграция редактора спрайтов</h3>
+<h3 id="fw053">FW05.3 · Интеграция редактора спрайтов</h3>
+<p><a href="framework-completion-prompt.md#4-sprite-authoring-and-studio">Сравнить веб-версию Studio и отдельную утилиту</a>. Проверить библиотеку, геометрию, анимацию, свет, захват предмета, восстановление проекта и экспорт в Play. Одного импорта недостаточно.</p>
 <p>Изучить <a href="https://github.com/zaxa651/pony-town-sprite-editor">редактор zaxa651</a> на ревизии <code>ac85517</code>. <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">Сборщик предпросмотра</a> рассчитан на другую структуру исходников и модифицирует <code>registerMix</code>. В Redux регистрация через <code>register</code> отделена от графики. Предпочтительный путь — независимый импорт <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">данных проекта версии 3</a>.</p>
 <ul>
 <li>Переносить только поддержанные поля, включая <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> и <code>fps</code>. Проверять координаты, размеры и ссылки. Показать неподдерживаемое поведение. Не исполнять <code>extraCode</code>, выражения примесей и импортированные скрипты. При ошибке сохранить черновик.</li>

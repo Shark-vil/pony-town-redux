@@ -371,7 +371,7 @@ Independent review and final evidence review **APPROVE** for FW02B.3 on both bra
 
 ## Before script reload and map editing
 
-30 December 2026. Clean `framework/foundation` at `23b0f9c` already contained the new cards and [instructions](framework-runtime-editor-prompt.md). Only plans had changed since `7ac5e9a`. The existing site worktree was clean on `docs` at `56dd5ea`. Used detached copies for builds and experiments. Kept the starting build, catalog and disposable saves for comparison.
+30 December 2026. Clean `framework/foundation` at `23b0f9c` already contained the new cards and [instructions](https://github.com/Shark-vil/pony-town-redux/blob/23b0f9c7008be89c44025d394ce47195fc4435d1/plans/framework-runtime-editor-prompt.md). Only plans had changed since `7ac5e9a`. The existing site worktree was clean on `docs` at `56dd5ea`. Used detached copies for builds and experiments. Kept the starting build, catalog and disposable saves for comparison.
 
 Windows, Node 24.22.1, npm 12.2.1, Git LFS 3.6.1 and a separate MongoDB 8.0 container. Ran `npm ci` in game and site, the CI configuration and `npm run build-sprites` in game (127.77 s), then the site build with `REDUX_GAME` pointing at that checkout. Both passed. npm reported two moderate site advisories and blocked the esbuild install script. The installed platform package worked.
 

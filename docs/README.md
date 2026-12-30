@@ -26,6 +26,8 @@ Open [Find an API](guide/reference.md) in the [local site preview](#build-the-do
 
 ## Network messages
 
+Follow the [Network API tutorials](guide/network.md#network-api-tutorials) to [trace a Native RPC](guide/network-rpc.md) and [check recipients and state](guide/network-state.md). Native contracts remain supported for direct engine work.
+
 To reply privately from a mode, return `{ message: 'Welcome!' }` from a [placement](../src/ts/server/sdk.ts). For an existing object, [the browser](../src/ts/client/playerActions.ts) calls `game.send(server => server.interact(entity.id))`. [ServerActions.interact](../src/ts/server/serverActions.ts) identifies the sender from the current connection and checks the exact map instance. [interactWith](../src/ts/server/playerUtils.ts) dispatches the click. [saySystem](../src/ts/server/chat.ts) queues the SDK reply for that player.
 
 | Direction | Contract and handler | Example |
@@ -36,7 +38,7 @@ To reply privately from a mode, return `{ message: 'Welcome!' }` from a [placeme
 
 The engine sends [region snapshots and changes](../src/ts/server/regionUtils.ts) to subscribers. A shared region buffer reaches every subscriber. Send private data separately. For example, [Expedition](../src/ts/modes/expedition/server/gathering.ts) shares tree removal and reports the bag count only to the collector.
 
-For a new RPC in a fork, follow the [network guide](guide/network.md). Append to the contract, validate on the receiving side and run the [packet](../src/ts/tests/server/protocolCompatibility.spec.ts) and [visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) checks. Rebuild the client and servers together. [Named messages for modes](../plans/framework.md#sdk-coverage) remain a proposal.
+For a new RPC in a fork, follow the [network guide](guide/network.md). Append to the contract, validate on the receiving side and run the [packet](../src/ts/tests/server/protocolCompatibility.spec.ts) and [visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) checks. Rebuild the client and servers together. [Named messages for modes](../plans/framework.md#fw04a-mode-network-api) remain a proposal.
 
 ## Reload a rule
 
