@@ -2,6 +2,7 @@ import { Injectable, NgZone } from '@angular/core';
 import { OwnerTools } from './ownerTools';
 import { BuildBox } from '../components/shared/build-box/build-box';
 import { hasRole } from '../common/accountUtils';
+import { EditorAccess } from '../common/mapEditor';
 import { Subject, BehaviorSubject } from 'rxjs';
 import { debounce, once } from 'lodash';
 import {
@@ -73,8 +74,7 @@ import { restorePlayerPosition, savePlayerPosition } from './sec';
 import { drawEntityLights, drawEntityLightSprites, drawMap, drawDebugRegions } from './draw';
 import { updateTileSets } from './tileUtils';
 import {
-	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, wallSection, editorMoveEntities,
-	editorSelectEntities, editorDragEntities
+	downAction, upAction, turnHeadAction, boopAction, interact, wallSection, editorSelectEntities
 } from './playerActions';
 import { fontPal, fontSmallPal, fontSmall, font, fontMono } from './fonts';
 import { drawText, drawOutlinedText, measureText } from '../graphics/spriteFont';
@@ -164,14 +164,11 @@ export class PonyTownGame implements Game {
 	holiday = Holiday.None;
 	worldFlags = WorldStateFlags.None;
 	minimap: Minimap | undefined = undefined;
+	mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
 	editor = {
-		type: 'stoneWall',
-		brushSize: 1,
-		tile: -1,
+		type: '',
 		elevation: '',
 		special: '',
-		draggingEntities: false,
-		draggingStart: point(0, 0),
 		selectingEntities: false,
 		selectedEntities: [] as Entity[],
 		customLight: false,
@@ -423,30 +420,6 @@ export class PonyTownGame implements Game {
 			}
 			this.settings.saveBrowserSettings();
 		}
-	}
-	debugEditorUndo() {
-		if (BETA && this.mod) {
-			this.send(server => server.editorAction({ type: 'undo' }));
-		}
-	}
-	debugEditorRemoveSelected() {
-		if (!BETA) return;
-
-		this.apply(() => {
-			const entities = this.editor.selectedEntities.map(e => e.id);
-			this.send(server => server.editorAction({ type: 'remove', entities }));
-			this.editor.selectedEntities.length = 0;
-		});
-	}
-	debugEditorMoveSelected(dx: number, dy: number) {
-		if (!BETA) return;
-
-		this.editor.selectedEntities.forEach(({ id, x, y }) => {
-			this.send(server => server.editorAction({
-				type: 'move',
-				entities: [{ id, x: x + dx, y: y + dy }],
-			}));
-		});
 	}
 	toggleMinimap() {
 		if (this.minimap && !this.settings.account.disableUI) {
@@ -1010,11 +983,6 @@ export class PonyTownGame implements Game {
 		let moved = false;
 
 		if (player && this.loaded) {
-			if (BETA && this.editor.selectedEntities.length) {
-				input.disableArrows = true;
-			}
-
-
 			if (this.highlightEntity) {
 				if (this.highlightEntity.id === 0) {
 					releaseEntity(this.highlightEntity);
@@ -1101,10 +1069,6 @@ export class PonyTownGame implements Game {
 			}
 
 			if (this.fullyLoaded) {
-				if (BETA && this.editor.draggingEntities) {
-					editorDragEntities(this, hover, input.isPressed(Key.MOUSE_BUTTON2));
-				}
-
 				if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
 					if (held === removeEntitiesTool.type ||
 						(held === placeEntitiesTool.type && this.buildMode !== 'place' && !this.moveId)) {
@@ -1170,17 +1134,6 @@ export class PonyTownGame implements Game {
 							this.select(undefined);
 						}
 						this.lastEyeClickTime = nowClick;
-					} else if (BETA && this.editor.tile !== -1) {
-						if (this.editor.brushSize > 1) {
-							const x = Math.floor((hover.x - (this.editor.brushSize / 2)));
-							const y = Math.floor((hover.y - (this.editor.brushSize / 2)));
-							server.editorAction({ type: 'tile', x, y, tile: this.editor.tile, size: this.editor.brushSize });
-						} else {
-							const x = hover.x | 0;
-							const y = hover.y | 0;
-							const type = this.editor.tile === getTile(this.map, hover.x, hover.y) ? TileType.Dirt : this.editor.tile;
-							server.changeTile(x, y, type);
-						}
 					} else if (holdingRemoveTool && this.highlightEntity && editableMap) {
 						const id = this.highlightEntity.id;
 						this.send(server => server.actionParam(Action.RemoveEntity, id));
@@ -1200,21 +1153,6 @@ export class PonyTownGame implements Game {
 					} else if (DEVELOPMENT && this.engine === Engine.LayeredTiles && this.editor.elevation) {
 						const value = getElevation(this.map, hover.x, hover.y);
 						setElevation(this.map, hover.x, hover.y, clamp(this.editor.elevation === 'up' ? value + 1 : value - 1, 0, 10));
-					}
-				}
-
-				if (BETA && input.wasPressed(Key.MOUSE_BUTTON2)) {
-					if (this.editor.selectingEntities) {
-						editorMoveEntities(this, hover);
-					} else if (this.mod) {
-						toggleWall(this, hover);
-					}
-				}
-
-				if (BETA && input.wasPressed(Key.MOUSE_BUTTON3)) {
-					if (this.mod) {
-						server.editorAction({ type: 'place', entity: this.editor.type, x: hover.x, y: hover.y });
-						console.log(`${this.editor.type}(${hover.x.toFixed(2)}, ${hover.y.toFixed(2)})`);
 					}
 				}
 
@@ -1336,8 +1274,7 @@ export class PonyTownGame implements Game {
 		this.mod = this.model.isMod;
 		this.selected = undefined;
 		this.editor.selectedEntities.length = 0;
-		this.editor.selectingEntities = this.editor.draggingEntities = this.editor.customLight = false;
-		this.editor.tile = -1;
+		this.editor.selectingEntities = this.editor.customLight = false;
 		this.editor.elevation = this.editor.special = '';
 		this.drawOptions.showColliderMap = false;
 		this.debug.showRegions = false;

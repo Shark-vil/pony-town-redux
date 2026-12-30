@@ -103,6 +103,7 @@ async function joinFakeClient(token: any, server: ServerConfig, world: World): P
 		left() { },
 		worldState() { },
 		mapState() { },
+		editorAccess() { },
 		myEntity() { },
 		mapTest() { },
 		updateFriends() { },

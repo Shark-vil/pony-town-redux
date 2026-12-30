@@ -1,0 +1,87 @@
+:host { display: flex; flex-direction: column; min-height: 0; }
+.modal-header, .controls, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.modal-header { justify-content: space-between; }
+small { font-size: 13px; }
+button { min-width: 32px; min-height: 32px; }
+.workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(310px, 32%);
+	gap: 8px;
+	height: clamp(290px, 100dvh - 265px, 570px);
+	&.test { grid-template-columns: 1fr; }
+	> canvas {
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		display: block;
+		cursor: crosshair;
+		touch-action: none;
+		border-radius: 5px;
+		&.pan { cursor: grab; }
+		&.pan:active { cursor: grabbing; }
+	}
+}
+canvas { image-rendering: pixelated; }
+.panel { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+nav button { flex: 1; padding-inline: 5px; }
+.catalog, .fields {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	font-size: 14px;
+	padding: 3px;
+	min-height: 0;
+}
+.catalog {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+	grid-auto-rows: max-content;
+	align-content: start;
+	gap: 4px;
+	background: rgba(25, 27, 32, .68);
+	border-radius: 5px;
+	color: white;
+	button {
+		display: grid;
+		grid-template-rows: 56px auto;
+		min-height: 90px;
+		place-items: center;
+		background: rgba(0, 0, 0, .38);
+		border: 0;
+		border-radius: 4px;
+		color: inherit;
+		padding: 4px;
+		font-size: 12px;
+		line-height: 1.2;
+		&:hover { background: rgba(255, 255, 255, .18); }
+		&[aria-pressed="true"] { background: rgba(172, 105, 71, .75); box-shadow: inset 0 0 0 2px #edb284; }
+	}
+	canvas { max-height: 58px; max-width: 74px; }
+	p { grid-column: 1 / -1; margin: 6px; }
+}
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	> * { flex-shrink: 0; }
+	label { display: block; margin: 0; }
+	.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+	.person { border-top: 1px solid currentColor; padding: 6px 0; }
+}
+:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+@media (max-width: 991px) {
+	.workspace:not(.test) {
+		grid-template-columns: 1fr;
+		grid-template-rows: minmax(120px, 48%) minmax(124px, 1fr);
+		height: max(255px, 100dvh - 265px);
+	}
+	.modal-title { font-size: 18px; }
+	.controls small { font-size: 12px; }
+}
+@media (max-height: 580px) and (min-width: 600px) {
+	.workspace:not(.test) {
+		grid-template-columns: minmax(0, 1fr) minmax(250px, 44%);
+		grid-template-rows: 1fr;
+		height: max(180px, 100dvh - 190px);
+	}
+	.modal-title { display: inline; margin-right: 8px; }
+}

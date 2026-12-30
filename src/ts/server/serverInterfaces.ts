@@ -1,5 +1,6 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
+import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
@@ -122,6 +123,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 	readonly regionsX: number;
 	readonly regionsY: number;
 	instance: string | undefined;
+	editorGrants?: EditorGrant[];
+	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;
 	regions: ServerRegion[];
@@ -143,6 +146,15 @@ export interface ServerMap extends IMap<ServerRegion> {
 }
 
 export interface IClient extends GameClient, ClientExtensions {
+	editorDraft?: {
+		map: ServerMap;
+		token: string;
+		cursor: number;
+		initial: EditorLayout;
+		history: EditorLayout[];
+		grantRevision?: number;
+	};
+	editorPending?: boolean;
 	// origin info
 	ip: string;
 	country: string;

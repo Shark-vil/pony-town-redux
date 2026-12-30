@@ -6,6 +6,7 @@ import {
 } from './interfaces';
 import { ModelTypes } from './adminInterfaces';
 import type { ScriptReport } from './scriptReport';
+import type { EditorAccess } from './mapEditor';
 
 const BinEntityId = Bin.U32;
 const BinEntityPlayerState = Bin.U8;
@@ -62,6 +63,8 @@ export class GameClient {
 	partyDetails!: (details: PartyDetails) => void;
 	@Method({ binary: [[Bin.Str]] })
 	chatCommands!: (names: string[]) => void;
+	@Method({ binary: [Bin.Obj] })
+	editorAccess!: (access: EditorAccess | null) => void;
 	scriptReport?: (report: ScriptReport) => void;
 }
 

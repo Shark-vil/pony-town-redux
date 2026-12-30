@@ -97,7 +97,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
 - [x] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing) · [Compiler and lifecycle](framework-log.md#fw02c-compiler-and-lifecycle) · [Developer feedback](framework-log.md#fw02c-developer-feedback)
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
-	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · Development and production
+	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · Resize and recovery pending
 	- [ ] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · Reuse the same operations in FW06
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload

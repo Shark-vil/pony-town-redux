@@ -22,6 +22,8 @@ export function createBaseEntity(type: number, id: number, x: number, y: number)
 	return { id, type, x, y, z: 0, vx: 0, vy: 0, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0 };
 }
 
+const tileCollider = mixColliderRect(-tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
+
 export function createEntity(
 	type: number, id: number, x: number, y: number, options: EntityOptions, worldState: EntityWorldState
 ): Entity {
@@ -31,7 +33,21 @@ export function createEntity(
 		throw new Error(`Invalid entity type ${type}`);
 	}
 
-	return descriptor.create(createBaseEntity(type, id, x, y), options, worldState);
+	const base = descriptor.create(createBaseEntity(type, id, x, y), options, worldState);
+	if (options?.editor) {
+		// A placed copy starts as scenery, even if the original prefab has a built-in interaction.
+		base.options = { ...base.options, editor: options.editor };
+		base.flags &= ~EntityFlags.Interactive;
+		base.interactAction = undefined;
+		base.interactBounds = undefined;
+		base.interactRange = options.editor.range;
+		if (options.editor.collision === 'block') tileCollider(base, options, worldState);
+		if (options.editor.collision === 'pass') {
+			base.flags &= ~EntityFlags.CanCollideWith;
+			base.colliders = base.collidersBounds = undefined;
+		}
+	}
+	return base;
 }
 
 // Registration order is part of the wire and save formats.

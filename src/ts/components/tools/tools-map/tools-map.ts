@@ -2,17 +2,16 @@ import { ChangeDetectionStrategy, Component, OnInit, ElementRef, ViewChild } fro
 import { HttpClient } from '@angular/common/http';
 import { saveCanvas, disableImageSmoothing, createCanvas } from '../../../client/canvasUtils';
 import { loadAndInitSpriteSheets } from '../../../client/spriteUtils';
-import { tileHeight, tileWidth, REGION_SIZE } from '../../../common/constants';
+import { tileHeight, tileWidth } from '../../../common/constants';
 import { faHome } from '../../../client/icons';
-import { updateMap, createWorldMap, setRegion, setTile } from '../../../client/worldMap';
+import { updateMap } from '../../../client/worldMap';
 import { getTile } from '../../../common/worldMap';
-import { EntityFlags, MapFlags, ToolsMapInfo, ToolsMapOtherInfo } from '../../../common/interfaces';
+import { EntityFlags, ToolsMapInfo, ToolsMapOtherInfo } from '../../../common/interfaces';
 import { DrawOptions, Entity, WorldMap } from '../../../client/interfaces';
 import { defaultDrawOptions } from '../../../client/ponyHelpers';
 import { drawCanvas } from '../../../graphics/contextSpriteBatch';
 import { paletteSpriteSheet } from '../../../generated/sprites';
-import { createRegion } from '../../../common/region';
-import { deserializeTiles } from '../../../common/compress';
+import { createPreviewMap } from '../../../client/mapPreview';
 import { createTileSets } from '../../../client/tileUtils';
 import { createCamera } from '../../../common/camera';
 import { mockPaletteManager } from '../../../graphics/paletteManager';
@@ -74,25 +73,7 @@ export class ToolsMap implements OnInit {
 		this.http.get<ToolsMapInfo>('/api-tools/map', { params: { map: this.selectedMap } }).subscribe(map => {
 			this.info = map.info;
 
-			const regionsX = map.width / REGION_SIZE;
-			const regionsY = map.height / REGION_SIZE;
-			const { type, defaultTile } = map;
-
-			this.map = createWorldMap({ type, flags: MapFlags.None, defaultTile, regionsX, regionsY });
-			const tiles = deserializeTiles(map.tiles!);
-
-			for (let y = 0, i = 0; y < regionsX; y++) {
-				for (let x = 0; x < regionsY; x++ , i++) {
-					setRegion(this.map, x, y, createRegion(x, y));
-				}
-			}
-
-			for (let y = 0, i = 0; y < map.height; y++) {
-				for (let x = 0; x < map.width; x++ , i++) {
-					setTile(this.map, x, y, tiles[i]);
-				}
-			}
-
+			this.map = createPreviewMap(map);
 			this.redraw();
 		});
 	}

@@ -1,0 +1,338 @@
+import {
+	OnInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, OnDestroy, Output, ViewChild
+} from '@angular/core';
+import { Subscription } from 'rxjs';
+import { PonyTownGame } from '../../../client/game';
+import * as icons from '../../../client/icons';
+import { MapPreview } from '../../../client/mapPreview';
+import { tileHeight, tileWidth } from '../../../common/constants';
+import { getEntityKeys, placeableEntities } from '../../../common/entities';
+import { houseTiles, Point } from '../../../common/interfaces';
+import { EditorAccess, EditorCommand, EditorGrant, EditorLayout, EditorResult, MapObject } from '../../../common/mapEditor';
+import { clamp } from '../../../common/utils';
+
+type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Access';
+
+@Component({
+	standalone: false,
+	changeDetection: ChangeDetectionStrategy.Eager,
+	selector: 'map-editor',
+	templateUrl: 'map-editor.pug',
+	styleUrls: ['map-editor.scss'],
+})
+export class MapEditor implements OnInit, OnDestroy {
+	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
+	@Output() close = new EventEmitter<void>();
+	readonly icons = icons;
+	readonly tiles = houseTiles;
+	readonly palette = placeableEntities.map(({ name, type }) => ({ type, name, key: getEntityKeys()[type] }));
+	readonly access: EditorAccess;
+	readonly tools: Tool[] = ['Objects', 'Terrain', 'Inspect'];
+	items = this.palette;
+	search = '';
+	sprite = '';
+	tile = this.tiles[0].type;
+	tool: Tool = 'Objects';
+	people: EditorGrant[] = [];
+	preview?: MapPreview;
+	layout: EditorLayout = { tiles: [], objects: [] };
+	selected?: MapObject;
+	private dirty = false;
+	undo = false;
+	redo = false;
+	busy = false;
+	confirmClose = false;
+	message = '';
+	error = '';
+	pan = false;
+	grid = true;
+	zoom = 1;
+	center = { x: 0, y: 0 };
+	cursor = { x: 0, y: 0 };
+	playing?: Point;
+	private origin = { x: 0, y: 0 };
+	private drag?: { id: number; start: Point; center: Point; pointer: Point; pan: boolean; object?: MapObject };
+	private frame = 0;
+	private resize?: ResizeObserver;
+	private changes?: Subscription;
+	private token?: string;
+	private disposed = false;
+
+	constructor(private game: PonyTownGame) {
+		this.access = game.mapEditorAccess.value!;
+		if (this.access?.manage) this.tools.push('Access');
+		if (this.palette.some(item => item.key === game.editor.type)) this.sprite = game.editor.type;
+	}
+	ngOnInit() {
+		this.changes = this.game.mapEditorAccess.subscribe(access => {
+			if (!access || access !== this.access) this.close.emit();
+		});
+		if (!this.access) return;
+		this.resize = new ResizeObserver(() => this.draw());
+		this.resize.observe(this.view.nativeElement);
+		this.send({ action: 'open' });
+	}
+	ngOnDestroy() {
+		this.disposed = true;
+		this.changes?.unsubscribe();
+		this.resize?.disconnect();
+		cancelAnimationFrame(this.frame);
+		this.preview?.dispose();
+	}
+	async discard() {
+		if (this.busy) return;
+		if (!this.token) this.close.emit();
+		else await this.send({ action: 'close' });
+	}
+	async send(command: EditorCommand) {
+		if (this.busy || this.disposed || this.game.mapEditorAccess.value !== this.access) return;
+		this.busy = true;
+		this.message = this.error = '';
+		const { key, revision } = this.access;
+		try {
+			const result = await this.game.send(s => s.mapEditor({ key, revision, token: this.token, ...command }));
+			if (!result) throw new Error();
+			if (result.token) this.token = result.token;
+			if (this.disposed || this.game.mapEditorAccess.value !== this.access) return;
+			if (result.error) this.error = result.error;
+			else if (command.action === 'close') {
+				this.token = undefined;
+				this.close.emit();
+			} else this.apply(command, result);
+		} catch {
+			this.error = command.action === 'close' ? 'Draft still open. Wait a second and try again.' : 'Could not update the draft. Try again.';
+		} finally {
+			this.busy = false;
+		}
+	}
+	private apply(command: EditorCommand, result: EditorResult) {
+		const { scene, layout, people, selected } = result;
+		if (people) this.people = people;
+		if (command.action === 'grant') this.message = 'Access updated.';
+		if (scene) {
+			this.preview?.dispose();
+			this.preview = new MapPreview(scene);
+			this.center = { x: scene.x, y: scene.y };
+			this.cursor = this.cell(this.center);
+			if (command.action === 'playtest') this.playing = this.center;
+		}
+		if (layout) {
+			this.layout = layout;
+			this.dirty = !!result.dirty;
+			this.undo = !!result.undo;
+			this.redo = !!result.redo;
+			this.preview?.update(layout);
+			const item = layout.objects.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
+			this.selected = item && { ...item };
+			if (command.action === 'change') this.message = 'Object updated.';
+			if (command.action === 'place') this.setTool('Inspect');
+			this.draw();
+		}
+	}
+	cancel() {
+		if (this.busy) return;
+		if (this.playing) {
+			this.playing = undefined;
+			this.message = '';
+			this.draw();
+		} else if (this.confirmClose) this.confirmClose = false;
+		else if (this.dirty) {
+			this.error = '';
+			this.confirmClose = true;
+		} else this.discard();
+	}
+	setTool(tool: Tool) {
+		this.tool = tool;
+		this.pan = false;
+		if (tool === 'Access') this.send({ action: 'people' });
+		this.draw();
+	}
+	filter() {
+		const query = this.search.trim().toLowerCase();
+		this.items = this.palette.filter(i => i.name.toLowerCase().includes(query) || i.key.toLowerCase().includes(query));
+	}
+	selectById(id: string) {
+		const item = this.layout.objects.find(item => item.id === id);
+		if (item) {
+			this.center = { x: item.x, y: item.y };
+			this.select(item);
+		}
+	}
+	select(item: MapObject) {
+		this.selected = { ...item };
+		this.setTool('Inspect');
+	}
+	grant(person: EditorGrant) {
+		const { id, edit, bind, publish } = person;
+		this.send({ action: 'grant', id, rights: { edit, bind: edit && bind, publish: edit && publish } });
+	}
+	private cell(p: Point) {
+		return { x: Math.floor(p.x), y: Math.floor(p.y) };
+	}
+	private point(event: PointerEvent) {
+		const canvas = this.view.nativeElement;
+		const rect = canvas.getBoundingClientRect();
+		return {
+			x: (this.origin.x + (event.clientX - rect.left) * canvas.width / rect.width) / tileWidth,
+			y: (this.origin.y + (event.clientY - rect.top) * canvas.height / rect.height) / tileHeight,
+		};
+	}
+	private objectAt(p: Point) {
+		// Prefer the cell under the sprite, then test the painted bounds for tall objects.
+		const list = this.layout.objects;
+		for (let i = list.length - 1; i >= 0; i--) {
+			if (Math.floor(list[i].x) === Math.floor(p.x) && Math.floor(list[i].y) === Math.floor(p.y)) return list[i];
+		}
+		for (let i = list.length - 1; i >= 0; i--) {
+			const item = list[i];
+			const bounds = this.preview?.objects.get(item.id)?.bounds;
+			const dx = (p.x - item.x) * tileWidth;
+			const dy = (p.y - item.y) * tileHeight;
+			if (bounds && dx >= bounds.x && dx < bounds.x + bounds.w && dy >= bounds.y && dy < bounds.y + bounds.h) return item;
+		}
+		return undefined;
+	}
+	down(event: PointerEvent) {
+		if (!this.preview || this.busy || this.drag || this.confirmClose) return;
+		const canvas = this.view.nativeElement;
+		canvas.focus({ preventScroll: true });
+		if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+		const start = this.point(event);
+		this.cursor = this.cell(start);
+		const pan = this.pan || event.button !== 0 || event.shiftKey || this.tool === 'Access';
+		const object = this.tool === 'Inspect' && !pan && !this.playing ? this.objectAt(start) : undefined;
+		this.drag = { id: event.pointerId, start, pointer: { x: event.clientX, y: event.clientY }, center: this.center, pan, object };
+		this.draw();
+	}
+	move(event: PointerEvent) {
+		const drag = this.drag;
+		if (!drag || drag.id !== event.pointerId) return;
+		if (drag.pan && !this.playing) {
+			this.center = {
+				x: drag.center.x + (drag.pointer.x - event.clientX) / (this.zoom * tileWidth),
+				y: drag.center.y + (drag.pointer.y - event.clientY) / (this.zoom * tileHeight),
+			};
+		}
+		this.cursor = this.cell(this.point(event));
+		this.draw();
+	}
+	up(event: PointerEvent) {
+		const drag = this.drag;
+		if (!drag || drag.id !== event.pointerId) return;
+		this.drag = undefined;
+		const end = this.point(event);
+		this.cursor = this.cell(end);
+		if (this.playing) this.walk(end);
+		else if (!drag.pan) {
+			if (drag.object) {
+				this.select(drag.object);
+				if (Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) this.place(this.cursor);
+			} else this.place(this.cell(drag.start));
+		}
+		this.draw();
+	}
+	lost() {
+		this.drag = undefined;
+		this.draw();
+	}
+	private place(start: Point) {
+		const { x, y } = this.cursor;
+		if (this.tool === 'Terrain') {
+			this.send({
+				action: 'paint', x: Math.min(x, start.x), y: Math.min(y, start.y),
+				w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, tile: this.tile,
+			});
+		} else if (this.tool === 'Objects' && this.sprite) {
+			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + .5 });
+		} else if (this.tool === 'Inspect' && this.selected) {
+			this.send({ action: 'change', object: { ...this.selected, x: x + .5, y: y + .5 } });
+		} else {
+			const item = this.objectAt(start);
+			if (item) this.select(item);
+			else this.message = 'Choose a sprite in Objects first.';
+		}
+	}
+	private walk(end: Point) {
+		if (!this.preview || !this.playing || !this.game.player) return;
+		const next = this.preview.walk(this.game.player, this.playing, end);
+		this.message = next === this.playing ? 'Blocked.' : '';
+		this.center = this.playing = next;
+		this.draw();
+	}
+	@HostListener('keydown', ['$event'])
+	key(event: KeyboardEvent) {
+		event.stopPropagation();
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			this.cancel();
+			return;
+		}
+		if (this.confirmClose || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		const key = event.key.toLowerCase();
+		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
+		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;
+		if (dx || dy) {
+			if (this.playing) this.walk({ x: this.playing.x + dx / 2, y: this.playing.y + dy / 2 });
+			else {
+				const step = event.shiftKey ? 8 : 1;
+				this.cursor = this.cell({ x: this.center.x + dx * step, y: this.center.y + dy * step });
+				this.center = { x: this.cursor.x + .5, y: this.cursor.y + .5 };
+				this.draw();
+			}
+		} else if (this.playing) return;
+		else if (key === 'enter' && event.target === this.view.nativeElement) this.place(this.cursor);
+		else if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
+			const redo = event.shiftKey || key === 'y';
+			if (redo ? this.redo : this.undo) this.send({ action: redo ? 'redo' : 'undo' });
+		} else if (key === 'delete' && this.tool === 'Inspect' && this.selected) {
+			this.send({ action: 'remove', id: this.selected.id });
+		} else return;
+		event.preventDefault();
+	}
+	changeZoom(step: number) {
+		this.zoom = clamp(this.zoom * (step > 0 ? 2 : .5), .5, 4);
+		this.draw();
+	}
+	draw() {
+		if (this.frame || this.disposed) return;
+		this.frame = requestAnimationFrame(() => {
+			this.frame = 0;
+			if (this.preview) this.render(this.preview);
+		});
+	}
+	private render(preview: MapPreview) {
+		const c = this.view.nativeElement;
+		const { width, height } = preview.map;
+		this.center = { x: clamp(this.center.x, .5, width - .5), y: clamp(this.center.y, .5, height - .5) };
+		c.width = Math.max(1, Math.round(c.clientWidth / this.zoom));
+		c.height = Math.max(1, Math.round(c.clientHeight / this.zoom));
+		this.origin = { x: Math.round(this.center.x * tileWidth - c.width / 2), y: Math.round(this.center.y * tileHeight - c.height / 2) };
+		preview.draw(c, this.origin, this.game.player, this.playing);
+		if (this.playing) return;
+		const ctx = c.getContext('2d')!;
+		ctx.translate(-this.origin.x, -this.origin.y);
+		if (this.grid) {
+			ctx.fillStyle = 'rgba(0, 0, 0, .18)';
+			for (let x = 0; x <= width; x++) ctx.fillRect(x * tileWidth, 0, 1, height * tileHeight);
+			for (let y = 0; y <= height; y++) ctx.fillRect(0, y * tileHeight, width * tileWidth, 1);
+		}
+		for (const item of this.layout.objects) {
+			const selected = item.id === this.selected?.id;
+			if (selected && this.tool === 'Inspect') {
+				ctx.beginPath();
+				ctx.ellipse(item.x * tileWidth, item.y * tileHeight, item.range * tileWidth, item.range * tileHeight, 0, 0, 2 * Math.PI);
+				ctx.strokeStyle = 'rgba(255,255,255,.8)';
+				ctx.stroke();
+			}
+			ctx.strokeStyle = selected ? '#ffe190' : 'rgba(255,255,255,.65)';
+			ctx.lineWidth = selected ? 2 : 1;
+			ctx.strokeRect((item.x - .5) * tileWidth, (item.y - .5) * tileHeight, tileWidth, tileHeight);
+		}
+		const { x, y } = this.cursor;
+		const start = this.tool === 'Terrain' && this.drag && !this.drag.pan ? this.cell(this.drag.start) : this.cursor;
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = '#fff';
+		ctx.strokeRect(Math.min(start.x, x) * tileWidth, Math.min(start.y, y) * tileHeight,
+			(1 + Math.abs(x - start.x)) * tileWidth, (1 + Math.abs(y - start.y)) * tileHeight);
+	}
+}

@@ -15,6 +15,7 @@ import { PonyTownGame } from './game';
 import { supportsLetAndConst, isInIncognitoMode } from './clientUtils';
 import { savePlayerPosition, setAclCookie } from './sec';
 import { updateParty } from './partyUtils';
+import { EditorAccess } from '../common/mapEditor';
 import { addNotification, removeNotification, markGameAsLoaded, resetGameFields, isSelected } from './gameUtils';
 import { Model } from '../components/services/model';
 import { decodeUpdate } from '../common/encoders/updateDecoder';
@@ -64,6 +65,10 @@ export class ClientActions implements SocketClient, GameClient {
 	chatCommands(names: string[]) {
 		this.apply(() => this.game.chatCommands.next(names));
 	}
+	editorAccess(access: EditorAccess | null) {
+		if (this.game.socket?.client !== this) return;
+		this.apply(() => this.game.mapEditorAccess.next(access));
+	}
 	scriptReport(report: ScriptReport) {
 		if (!DEVELOPMENT || this.game.socket?.client !== this) return;
 		const { mode, status, revision, active, diagnostics } = report;
@@ -83,6 +88,7 @@ export class ClientActions implements SocketClient, GameClient {
 		this.game.setWorldState(state, initial);
 	}
 	mapState(info: MapInfo, state: MapState) {
+		this.editorAccess(null);
 		this.game.scriptReport = undefined;
 		this.game.minimap = undefined;
 		this.game.map = createWorldMap(info, state);

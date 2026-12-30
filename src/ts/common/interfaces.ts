@@ -80,7 +80,7 @@ export interface ServerFeatureFlags {
 	namedInteractions?: boolean;
 	localDebug?: boolean;
 	test?: boolean; // test server
-	editor?: boolean; // editor
+	editor?: boolean; // legacy rendering preview
 	// more flags here ...
 }
 
@@ -713,10 +713,6 @@ export function canWalk(tile: TileType): boolean {
 
 export function isValidTile(tile: TileType): boolean {
 	return tile === TileType.Dirt || tile === TileType.Grass;
-}
-
-export function isValidModTile(tile: TileType): boolean {
-	return tile >= TileType.None && tile < TileType.WallH;
 }
 
 export interface ToolsMapOtherInfo {
@@ -1357,6 +1353,7 @@ export interface WallStyle {
 }
 
 export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
+	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number };
 	buildSeason?: Season;
 	buildColor?: number;
 	buildDirection?: number;

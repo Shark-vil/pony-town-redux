@@ -12,6 +12,7 @@ import { Pony } from '../../client/interfaces';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
+import { EditorAccess } from '../../common/mapEditor';
 import { ScriptReport } from '../../common/scriptReport';
 import { ClientSocketService, GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
@@ -57,6 +58,7 @@ describe('ClientActions', () => {
 		game.onPonyAddOrUpdate = onPonyAddOrUpdate as any;
 		game.onPartyUpdate = new Subject();
 		game.chatCommands = new BehaviorSubject<string[]>([]);
+		game.mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
 		game.paletteManager = new PaletteManager();
 		game.onActionsUpdate = new Subject();
 		game.webgl = { palettes: commonPalettes } as any;
@@ -190,6 +192,11 @@ describe('ClientActions', () => {
 			game.loaded = true;
 			game.playerId = 42;
 			current.chatCommands(['help']);
+			current.editorAccess({
+				server: 'demo', map: 'main', instance: 'public', key: 'target', revision: 2,
+				manage: false, edit: true, bind: false, publish: false,
+			});
+			clientActions.editorAccess(null);
 			const { width, height } = game.map;
 			current.mapTest(width, height, new Uint8Array(width * height * 4));
 
@@ -200,7 +207,9 @@ describe('ClientActions', () => {
 			expect(game.playerId).equal(42);
 			expect(game.minimap).not.undefined;
 			expect(game.chatCommands.value).eql(['help']);
+			expect(game.mapEditorAccess.value?.key).equal('target');
 			current.disconnected();
+			expect(game.mapEditorAccess.value).null;
 			assert.calledOnce(gameService.disconnected);
 			expect(game.minimap).undefined;
 		});

@@ -295,7 +295,7 @@ Add `config.json` file in root directory with following content. You can use `co
       "flag": "test", // optional flag ("test", "star" or space separated list of country flags)
       "flags": { // optional feature flags
         "test": true, // test server
-        "editor": true, // in-game editor
+        "editor": true, // optional moderator lighting and rendering preview
       },
       "alert": "18+", // optional 18+ alert (also blocks underage players)
     },
@@ -489,8 +489,12 @@ With Compose, run the command inside the server container using `docker compose 
 | --- | --- |
 | `owner` | Owner commands plus admin and moderator privileges |
 | `admin` | Admin site, admin commands and moderator privileges |
-| `mod` | Moderator commands and actions. The editor also requires the server editor flag. Editor data and some painting actions require a beta build. |
+| `mod` | Moderator commands and actions. The optional rendering preview uses the `editor` flag. |
 | `dev` | Receives rule diagnostics while playing the affected map in development. Owner and admin roles alone do not grant this access. |
+
+### Map editor
+
+Join the intended server through **Play**. As an `admin` or `owner`, open **Settings → Map editor** on any map. This works in development and production without `--tools`, `--beta`, `dev` or a feature flag. In **Access**, grant another player **Edit** on this instance. Choose **Bind** and **Publish** separately. Island building permissions remain independent. Follow the [draft and playtest walkthrough](docs/README.md#edit-a-map).
 
 ### Additional tools
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy, NgZone, ViewChild, TemplateRef, ElementRef } from '@angular/core';
 import { isGameShortcut } from '../../../client/htmlUtils';
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { distinctUntilChanged } from 'rxjs/operators';
@@ -49,6 +49,8 @@ export class SettingsBox implements OnInit, OnDestroy {
 	private lastModalState?: boolean;
 
 	@ViewChild('dropdown', { static: true }) dropdown!: Dropdown;
+	@ViewChild('settingsButton', { static: true }) settingsButton!: ElementRef<HTMLButtonElement>;
+	@ViewChild('mapEditorModal', { static: true }) mapEditorModal!: TemplateRef<any>;
 	@ViewChild('actionsModal', { static: true }) actionsModal!: TemplateRef<any>;
 	@ViewChild('settingsModal', { static: true }) settingsModal!: TemplateRef<any>;
 	@ViewChild('invitesModal', { static: true }) invitesModal!: TemplateRef<any>;
@@ -248,8 +250,18 @@ export class SettingsBox implements OnInit, OnDestroy {
 		this.game.announcements.next(message);
 		this.dropdown.close();
 	}
+	get canEditMap() {
+		return this.game.mapEditorAccess.value?.edit;
+	}
+	openMapEditor() {
+		if (!this.canEditMap) return;
+		this.openModal(this.mapEditorModal);
+		this.dropdown.close();
+	}
 	openModal(template: TemplateRef<any>) {
-		this.modalRef = this.modalService.show(template, { ignoreBackdropClick: true });
+		this.modalRef = this.modalService.show(template, {
+			ignoreBackdropClick: true, ...(template === this.mapEditorModal ? { class: 'modal-xl', keyboard: false } : {}),
+		});
 		this.setPlayerModalState(true);
 
 		this.modalLifecycleSubscription && this.modalLifecycleSubscription.unsubscribe();
@@ -257,6 +269,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 		if (onHidden && onHidden.subscribe) {
 			this.modalLifecycleSubscription = onHidden.subscribe(() => {
 				this.setPlayerModalState(false);
+				if (template === this.mapEditorModal) this.settingsButton.nativeElement.focus();
 			});
 		}
 	}

@@ -14,6 +14,20 @@ Use this guide to change the current game directly. Start from the repository ro
 
 Use static imports for helpers inside the rules folder. The checker rejects `require` and dynamic imports. Development accepts up to 32 rule files totalling 512 KiB. A check has 15 seconds, initialization 2.5 seconds and Use 500 ms. At most 16 requests wait or run per world. Expired or superseded requests have no effect. The worker has ordinary OS privileges. Use only reviewed scripts. Production uses the clean build directly and starts no script processes.
 
+## Edit a map
+
+Start the [local server](../README.md#manage-a-local-test-server) or use an isolated production build. Join through **Play** as an [admin or owner](../README.md#map-editor). Take a second player to the same map. Both can keep playing while one edits.
+
+1. Open **Settings → Map editor**. Check the server ID, map, instance and revision. To let the second player edit, choose **Access**, check **Edit** beside the character and **Save access**. Compare the short ID for namesakes. Bind and Publish are separate rights. Clear Edit and save to revoke all three. Saving a grant closes that player’s draft immediately. Only an admin or owner can change grants.
+2. Turn on **Pan** to drag the view. Turn it off before painting. Use the wheel or zoom buttons, or press the arrow keys to move one tile and Shift with an arrow to jump eight. The white square is the keyboard cursor. With the grid focused, Enter applies the tool.
+3. Choose **Terrain → Brick**, then drag a rectangle. Paint up to 144 tiles per stroke. In **Objects**, search for a table, select it and tap an empty cell. **Inspect** opens for that copy. Try a different sprite, add a label, choose **Solid tile**, set Use range from 1 to 5 tiles and select **Apply**. Drag the copy, tap a new position or enter coordinates. The ring marks its range. Select the copy by ID if objects overlap. Use **Remove**, then Undo and Redo.
+4. Choose **Playtest** and walk with the arrow keys or tap the map. The preview tests static collision locally. It cannot run live interactions or award items. The second player should see your pony stay put. **End playtest** returns to the draft.
+5. Choose **Cancel → Discard** to drop the draft. Escape leaves playtest or starts cancellation. Changing map, disconnecting or losing access drops the draft. Reopening starts fresh. The ordinary hammer menu, party permissions and house slots still work separately.
+
+Grants currently last until the instance is discarded or the process restarts. Edit enables the draft tools. Bind and Publish record separate rights for the upcoming binding and publication steps. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
+
+The [server](../src/ts/server/mapEditor.ts) checks the connected character, actual map, revision and draft token on each request. [Editor messages](../src/ts/common/mapEditor.ts) use permanent sprite keys, never live entity IDs. The old `editorAction` slot is inert. Rebuild and restart matching server and browser bundles when updating from an older revision.
+
 ## First change
 
 Change what one sign says without changing the rules for every sign.

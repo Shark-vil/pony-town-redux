@@ -3,6 +3,7 @@ import { hasRole } from '../common/accountUtils';
 import { randomPoint } from '../common/utils';
 import { isOutsideMap, isStaticCollision } from '../common/collision';
 import { getRegionGlobal, generateRegionCollider } from '../common/region';
+import { refreshEditorAccess } from './mapEditor';
 import { localHost } from './config';
 import { findAccount } from './db';
 import { IClient, ServerMap } from './serverInterfaces';
@@ -69,6 +70,7 @@ export class LocalDebug {
 					c.playerView = request.mode === 'player';
 					c.isMod = !c.playerView;
 					this.world.sendChatCommands(c, map);
+					refreshEditorAccess(this.world, c);
 					c.selected = undefined;
 					c.pony.vx = c.pony.vy = 0;
 					setPlayerSpeed(c, 1);

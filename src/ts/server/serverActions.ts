@@ -1,15 +1,15 @@
 import { SocketServer } from 'ag-sockets';
 import {
-	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, TileType, Action, EditorAction, Entity,
+	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, TileType, Action, EditorAction,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags, SelectFlags, UpdateFlags,
-	isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA, typingIndicatorMessage, MessageType,
+	isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA, typingIndicatorMessage, MessageType,
 	DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment,
 	mapSeasons, mapTimes, BuildSound
 } from '../common/interfaces';
 import { GameServer } from '../common/serverContracts';
 import { CharacterState } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
-import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, PONY_TYPE } from '../common/constants';
+import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME } from '../common/constants';
 import { MAX_HIDE_TIME, BUILD_WALL_LIMIT } from './constants';
 import { formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
 import { banMessage } from '../common/adminUtils';
@@ -25,10 +25,11 @@ import {
 	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem, unholdItem
 } from './playerUtils';
 import { isHiddenBy, getPlayerState } from './playerVisibility';
-import { allEntities } from './api/account';
+import { EditorRequest } from '../common/mapEditor';
+import { manageEditor } from './mapEditor';
 import { CounterService } from './services/counter';
 import { decodeExpression, isCancellableExpression } from '../common/encoders/expressionEncoder';
-import { updateEntity, updateEntityOptions, pushUpdateEntityToClient, pushUpdateTileToClient } from './entityUtils';
+import { updateEntityOptions, pushUpdateEntityToClient, pushUpdateTileToClient } from './entityUtils';
 import { SupporterInvitesService } from './services/supporterInvites';
 import { Move } from './move';
 import { logger } from './logger';
@@ -36,9 +37,8 @@ import { findFriends, updateAccount } from './db';
 import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
 import { getRegionUnsafe } from '../common/region';
-import { updateRegion, getExpectedRegion } from './regionUtils';
 import { WallController } from './controllers/wallController';
-import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
+import { isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline, toFriendOffline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -49,11 +49,6 @@ import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { findTeleportTargets } from './commands';
 import { manageMapSlot } from './mapSlots';
-
-interface AddedEntity {
-	name: string;
-	entities: Entity[];
-}
 
 const modActionNames = ['None', 'Report', 'Mute', 'Shadow', 'Kick', 'Ban'];
 const playerActionNames = [
@@ -68,8 +63,6 @@ const playerActionNames = [
 	'AddFriend',
 	'RemoveFriend',
 ];
-
-const editorAdded = new Map<string, AddedEntity[]>();
 
 function typingMessageTypeToChatType(type: MessageType) {
 	switch (type) {
@@ -832,111 +825,22 @@ export class ServerActions implements GameServer, SocketServer {
 				if (before && !sameWall(before, plainWood)) this.recordBuild(forward => walls.setWall(x, y, type, forward ? undefined : before));
 				else this.recordBuild(() => world.toggleWall(map, x, y, type));
 			}
-		} else if (BETA && this.client.isMod && wallTile) {
-			this.world.toggleWall(this.map, x, y, type);
 		} else if (hasFlag(this.map.flags, MapFlags.EditableTiles) && this.pony.options!.hold === entities.shovel.type) {
 			this.paintFloor(x, y, 1, 1, type);
-		} else if (map.id === 'island') {
-			return;
-		} else if (BETA && this.client.isMod && isValidModTile(type)) {
-			this.world.setTile(this.map, x, y, type);
-		} else if (isValidTile(type)) {
-			if ((BETA || distanceXY(x, y, this.pony.x, this.pony.y) < TILE_CHANGE_RANGE)) {
-				const tile = getTile(this.map, x, y);
-
-				if (tile === TileType.Dirt || tile === TileType.Grass) {
-					if (this.client.shadowed) {
-						pushUpdateTileToClient(this.client, x, y, type);
-					} else {
-						this.world.setTile(this.map, x, y, type);
-					}
-				}
-			}
+		} else if (hasFlag(map.flags, MapFlags.EdibleGrass) && isValidTile(type) && !isOutsideMap(x, y, map) &&
+			distanceXY(x, y, this.pony.x, this.pony.y) < TILE_CHANGE_RANGE && isValidTile(getTile(map, x, y))) {
+			if (this.client.shadowed) pushUpdateTileToClient(this.client, x, y, type);
+			else world.setTile(map, x, y, type);
 		}
 	}
 	leave() {
 		this.client.leaveReason = 'leave';
 		this.client.left(LeaveReason.None);
 	}
-	editorAction(action: EditorAction) {
-		if (this.server.flags.editor && this.client.isMod) {
-			const added = editorAdded.get(this.client.accountId) || [];
-			editorAdded.set(this.client.accountId, added);
-
-			switch (action.type) {
-				case 'place':
-					if (includes(allEntities, action.entity)) {
-						const name = action.entity;
-						const entity = (entities as any)[name](action.x, action.y);
-						const toAdd = Array.isArray(entity) ? entity : [entity];
-						toAdd.forEach(e => this.world.addEntity(e, this.map));
-						added.push({ name, entities: toAdd });
-					} else {
-						saySystem(this.client, 'Invalid entity');
-					}
-					break;
-				case 'move':
-					for (const { id, x, y } of action.entities) {
-						const entity = this.world.getEntityById(id);
-
-						if (entity && entity.type !== PONY_TYPE) {
-							entity.x = x;
-							entity.y = y;
-							updateEntity(entity, false);
-							updateRegion(entity, this.client.map);
-							getExpectedRegion(entity, this.client.map).colliderDirty = true;
-						}
-					}
-					break;
-				case 'undo':
-					const remove = added.pop();
-					remove && remove.entities.forEach(e => this.world.removeEntityFromSomeMap(e));
-					break;
-				case 'clear':
-					added.forEach(x => x.entities.forEach(e => this.world.removeEntityFromSomeMap(e)));
-					added.length = 0;
-					break;
-				case 'list':
-					const existingEntities = added
-						.filter(({ entities }) => entities.some(e => !!this.world.getEntityById(e.id)))
-						.map(({ name, entities: [{ x, y }] }) => ({ name, x, y }));
-					this.client.entityList(existingEntities);
-					break;
-				case 'remove':
-					for (const id of action.entities) {
-						const entity = this.world.getEntityById(id);
-
-						if (entity && entity.type !== PONY_TYPE) {
-							this.world.removeEntityFromSomeMap(entity);
-						}
-					}
-					break;
-				case 'tile': {
-					const { x, y, tile, size } = action;
-
-					if (isValidModTile(tile)) {
-						for (let iy = 0; iy < size; iy++) {
-							for (let ix = 0; ix < size; ix++) {
-								this.world.setTile(this.map, x + ix, y + iy, tile);
-							}
-						}
-					}
-
-					break;
-				}
-				case 'party': {
-					const entities = findEntities(this.map, e => !!e.client && /^debug/.test(e.name || ''));
-
-					for (const e of entities.slice(0, PARTY_LIMIT - 1)) {
-						this.partyService.invite(this.client, e.client!);
-					}
-
-					break;
-				}
-				default:
-					throw new Error(`Invalid editor action (${action})`);
-			}
-		}
+	// Reserve the old wire slot. Global entity IDs cannot identify an authorized draft.
+	editorAction(_action: EditorAction) { }
+	mapEditor(request: EditorRequest) {
+		return manageEditor(this.world, this.client, request);
 	}
 	localDebug(request: DebugRequest): Promise<DebugResult> {
 		if (!this.debug) this.debug = new LocalDebug(this.client, this.world);

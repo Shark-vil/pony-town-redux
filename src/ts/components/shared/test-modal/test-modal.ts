@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, Output, EventEmitter, OnInit, OnDes
 import { Subscription } from 'rxjs';
 import { cloneDeep } from '../../../common/utils';
 import { BrowserSettings } from '../../../client/interfaces';
-import { tileWidth, tileHeight } from '../../../common/constants';
 import { SettingsService } from '../../services/settingsService';
 import { PonyTownGame } from '../../../client/game';
 
@@ -67,30 +66,6 @@ export class TestModal implements OnInit, OnDestroy {
 
 	testAnnouncement() {
 		this.game.announcements.next('Тестовое модальное окно работает');
-	}
-
-	editorUndo() {
-		this.game.debugEditorUndo();
-	}
-
-	editorRemoveSelected() {
-		this.game.debugEditorRemoveSelected();
-	}
-
-	editorMoveLeft() {
-		this.game.debugEditorMoveSelected(-1 / tileWidth, 0);
-	}
-
-	editorMoveRight() {
-		this.game.debugEditorMoveSelected(1 / tileWidth, 0);
-	}
-
-	editorMoveUp() {
-		this.game.debugEditorMoveSelected(0, -1 / tileHeight);
-	}
-
-	editorMoveDown() {
-		this.game.debugEditorMoveSelected(0, 1 / tileHeight);
 	}
 
 	toggleLookClickZones() {

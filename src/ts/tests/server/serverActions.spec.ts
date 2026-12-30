@@ -1078,6 +1078,16 @@ describe('ServerActions', () => {
 	});
 
 	describe('changeTile()', () => {
+		beforeEach(() => client.map.flags = MapFlags.EdibleGrass);
+
+		it('does not expose grass painting on a map without the gameplay action', () => {
+			client.map.flags = MapFlags.None;
+			setTile(client.map, 1, 2, TileType.Dirt);
+			const change = stub(world, 'setTile');
+			serverActions.changeTile(1, 2, TileType.Grass);
+			assert.notCalled(change);
+		});
+
 		it('sets tile', () => {
 			setTile(client.map, 1, 2, TileType.Dirt);
 			const setTileStub = stub(world, 'setTile');
@@ -1087,13 +1097,13 @@ describe('ServerActions', () => {
 			assert.calledWith(setTileStub, client.map, 1, 2, TileType.Dirt);
 		});
 
-		it.skip('sets tile for mod', () => {
+		it('does not grant arbitrary terrain changes to moderators', () => {
 			const setTile = stub(world, 'setTile');
 			client.isMod = true;
 
 			serverActions.changeTile(1, 2, TileType.Wood);
 
-			assert.calledWith(setTile, client.map, 1, 2, TileType.Wood);
+			assert.notCalled(setTile);
 		});
 
 		it('does not set tile if shadowed', () => {
@@ -1125,7 +1135,7 @@ describe('ServerActions', () => {
 			expect(getWriterBuffer(client.updateQueue)).eql(new Uint8Array([]));
 		});
 
-		it.skip('toggles wall', () => {
+		it('rejects the unrestricted moderator wall shortcut', () => {
 			setTile(client.map, 1, 2, TileType.Dirt);
 			client.account.roles = ['mod'];
 			client.isMod = true;
@@ -1134,8 +1144,7 @@ describe('ServerActions', () => {
 			serverActions.changeTile(1, 2, TileType.WallH);
 			serverActions.changeTile(3, 4, TileType.WallV);
 
-			assert.calledWith(toggleWall, client.map, 1, 2, TileType.WallH);
-			assert.calledWith(toggleWall, client.map, 3, 4, TileType.WallV);
+			assert.notCalled(toggleWall);
 		});
 
 		it('does not toggle wall for non moderators', () => {
@@ -1178,33 +1187,18 @@ describe('ServerActions', () => {
 		});
 	});
 
-	describe('editorAction()', () => {
-		it('places', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'place', x: 0, y: 0, entity: 'foo' });
-		});
-
-		it('undos', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'undo' });
-		});
-
-		it('clears', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'clear' });
-		});
-
-		it('does nothing for non-mod client', () => {
-			client.isMod = false;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'undo' });
-		});
+	it('reserves the legacy editor slot without addressing live entities', () => {
+		client.isMod = true;
+		server.flags.editor = true;
+		const add = stub(world, 'addEntity');
+		const get = stub(world, 'getEntityById');
+		const paint = stub(world, 'setTile');
+		serverActions.editorAction({ type: 'place', x: 0, y: 0, entity: 'apple' });
+		serverActions.editorAction({ type: 'move', entities: [{ id: 23, x: 0, y: 0 }] });
+		serverActions.editorAction({ type: 'remove', entities: [23] });
+		serverActions.editorAction({ type: 'tile', x: 0, y: 0, tile: TileType.Wood, size: 3 });
+		assert.notCalled(add);
+		assert.notCalled(get);
+		assert.notCalled(paint);
 	});
 });

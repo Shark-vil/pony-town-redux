@@ -1,6 +1,7 @@
 import { Method, Socket, getMethods } from 'ag-sockets/dist/method';
 import { Bin } from 'ag-sockets/dist/interfaces';
 import { HOUR } from './constants';
+import type { EditorRequest, EditorResult } from './mapEditor';
 import {
 	ChatType, MessageType, SelectFlags, Action, SupporterInvite, PlayerAction, ModAction, AccountSettings, TileType,
 	EditorAction, DebugRequest, DebugResult, MapSlotRequest, MapSlotResult, WallStroke, Rect, PartyRequest, AccountData,
@@ -92,6 +93,8 @@ export class GameServer {
 	manageParty!: (request: PartyRequest) => void;
 	@Method({ promise: true, rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Str] })
 	findTeleportTargets!: (prefix: string) => Promise<string[]>;
+	@Method({ promise: true, rateLimit: '6/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
+	mapEditor!: (request: EditorRequest) => Promise<EditorResult>;
 }
 
 @Socket({

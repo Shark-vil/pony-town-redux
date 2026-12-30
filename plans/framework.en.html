@@ -303,7 +303,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tr>
 <td data-label="Area">Tools</td>
 <td data-label="Current contract"><a href="../src/ts/components/tools/tools.module.ts">Tools routes</a> include entity, collision, map, palette, animation and sheet views. <a href="../README.md#additional-tools">Access rules</a> restrict this area.</td>
-<td data-label="Constraint for extensions">In-game <a href="../src/ts/server/serverActions.ts"><code>editorAction</code></a> requires a moderator and the editor flag. Some painting paths also require <code>BETA</code>.</td>
+<td data-label="Constraint for extensions">The <a href="../docs/README.md#edit-a-map">in-game editor</a> uses map grants and admin roles independently of tools access.</td>
 </tr>
 </tbody>
 </table></div>
@@ -636,7 +636,7 @@ const woodPerHarvest = 2;
 </ul>
 <p class="accept"><strong>Acceptance.</strong> Round-trip a supported fixture and compare anchors, interaction bounds, collision masks and palette on two clients. Reject an invalid file without losing edits. Edit one trader instance without changing its neighbor. Stop the preview without touching a live map. Test mouse, keyboard, touch, focus and unauthorized edits.</p>
 <h3 id="fw051">FW05.1 · In-game map editor</h3>
-<p>Admins can enter the editor on any map in development and production, including private instances. Grant other users access per map. The server checks permissions for editing, binding actions and publishing. Test revocation during an edit.</p>
+<p>Admins and owners can open <strong>Settings → Map editor</strong> on any map in development and production. In <strong>Access</strong>, choose a player on this instance and grant Edit, Bind and Publish separately. Saving access closes that player’s draft. <a href="../docs/README.md#edit-a-map">Playtest a draft</a> and use Cancel to discard it.</p>
 <p>Expand or shrink the playable area, paint terrain, place, move or remove objects and edit properties in the inspector. Preview the crop and resolve blocked spawns, exits and occupied tiles. Undo, redo, test in isolation, discard or publish a version. Check both players after a resize, restart and rollback. Preserve <a href="framework.md#fw051-in-game-map-editor">older maps and saves</a>.</p>
 <h3 id="fw052">FW05.2 · Object actions</h3>
 <p>Choose one of two objects with the same sprite. Bind <strong>Use → <code>AddCoinToPlayer(actor, 1)</code></strong> in the inspector using a registered test action. Leave the other object decorative. The server identifies the player and checks the target, range and arguments. Race for a single reward and verify one payment. See the <a href="framework.md#fw052-object-actions">binding checks</a>.</p>

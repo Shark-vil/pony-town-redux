@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, NgZone } from '@angular/core';
 import { uniq } from 'lodash';
-import { faEdit, faCog, faDrawPolygon, faTrash, emptyIcon, faCheck } from '../../../client/icons';
+import { faEdit, faCog, faDrawPolygon, emptyIcon, faCheck } from '../../../client/icons';
 import { PonyTownGame, engines } from '../../../client/game';
 import { StorageService } from '../../services/storageService';
-import { Model, getEntityNameFromType, getEntityNames } from '../../services/model';
+import { Model, getEntityNameFromType } from '../../services/model';
 import { getAlpha, withAlpha, colorToHexRGB, parseColor } from '../../../common/color';
 import { BLACK } from '../../../common/colors';
 import { Entity, Engine, EngineInfo, DebugFlags } from '../../../client/interfaces';
@@ -19,15 +19,9 @@ export class EditorBox {
 	readonly cogIcon = faCog;
 	readonly editIcon = faEdit;
 	readonly selectIcon = faDrawPolygon;
-	readonly deleteIcon = faTrash;
 	readonly checkIcon = faCheck;
 	readonly emptyIcon = emptyIcon;
-	readonly tiles = [
-		'---', 'none', 'dirt', 'grass', 'water', 'wood', 'ice', 'snow-on-ice', 'walkable-water', 'boat', 'walkable-ice',
-		'stone', 'stone-2', 'elevated-dirt',
-	];
 	readonly engines = engines;
-	readonly editorEntities: string[];
 	readonly showFields: (keyof DebugFlags)[] = ['id', 'bounds', 'collider', 'cover', 'interact', 'trigger'];
 	private showEditor = false;
 	constructor(
@@ -36,9 +30,7 @@ export class EditorBox {
 		private storage: StorageService,
 		private zone: NgZone,
 	) {
-		this.game.editor.type = this.storage.getItem('editor-entity') || 'rock';
 		this.showEditor = this.storage.getBoolean('show-editor');
-		this.editorEntities = getEntityNames().slice().sort();
 	}
 	get editor() {
 		return this.game.editor;
@@ -52,27 +44,8 @@ export class EditorBox {
 	get editorSpecial() {
 		return this.game.editor.special;
 	}
-	get editorEntity() {
-		return this.game.editor.type;
-	}
-	set editorEntity(value: string) {
-		this.game.editor.type = value;
-		this.storage.setItem('editor-entity', value);
-	}
-	get editorTile() {
-		return this.game.editor.tile;
-	}
-	set editorTile(value: number) {
-		this.game.editor.tile = value;
-	}
 	get hasEditor() {
 		return this.model.isMod && this.showEditor;
-	}
-	get oneEntity() {
-		return this.editor.selectedEntities[0];
-	}
-	get singleEntity() {
-		return this.editor.selectedEntities.length === 1;
 	}
 	get hasSelectedEntities() {
 		return this.editor.selectedEntities.length > 0;
@@ -142,31 +115,6 @@ export class EditorBox {
 	set entityLightScale(value) {
 		this.editor.selectedEntities.forEach(e => e.lightScaleAdjust = value);
 	}
-	get entityX() {
-		return this.oneEntity.x;
-	}
-	set entityX(value) {
-		this.oneEntity.x = value;
-		const { id, x, y } = this.oneEntity;
-		this.game.send(server => server.editorAction({
-			type: 'move',
-			entities: [{ id, x, y }],
-		}));
-	}
-	get entityY() {
-		return this.oneEntity.y;
-	}
-	set entityY(value) {
-		this.oneEntity.y = value;
-		const { id, x, y } = this.oneEntity;
-		this.game.send(server => server.editorAction({
-			type: 'move',
-			entities: [{ id, x, y }],
-		}));
-	}
-	editorClear() {
-		this.game.send(server => server.editorAction({ type: 'clear' }));
-	}
 	clearLocalStorage() {
 		this.storage.clear();
 	}
@@ -188,14 +136,6 @@ export class EditorBox {
 		if (!this.selectingEntities) {
 			this.editor.selectedEntities.length = 0;
 		}
-	}
-	listEntities() {
-		this.game.send(server => server.editorAction({ type: 'list' }));
-	}
-	deleteEntities() {
-		const entities = this.editor.selectedEntities.map(e => e.id);
-		this.game.send(server => server.editorAction({ type: 'remove', entities }));
-		this.editor.selectedEntities.length = 0;
 	}
 	showEntitiesInfo() {
 		console.log(this.editor.selectedEntities);

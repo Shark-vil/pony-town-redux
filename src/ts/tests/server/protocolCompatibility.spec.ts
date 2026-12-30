@@ -57,6 +57,9 @@ function replay(
 describe('Socket compatibility with 7d7ced4', () => {
 	it('keeps method IDs, field widths, options and server-only limits', () => {
 		const expected = JSON.parse(readFileSync(pathTo('src', 'tests', 'compatibility', 'socket-methods.json'), 'utf8'));
+		// Preserve the historical fixture and verify the append-only editor contract separately.
+		expected.ServerActions.methods.push(['mapEditor', { promise: true, rateLimit: '6/s', serverRateLimit: '8/s', binary: [10] }]);
+		expected.ClientActions.methods.push(['editorAccess', { binary: [10] }]);
 		if (DEVELOPMENT) {
 			expected.ClientActions.methods.push(['scriptReport', { binary: [10] }]);
 			const tile = expected.ServerActions.methods[22];

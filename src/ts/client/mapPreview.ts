@@ -1,0 +1,101 @@
+import { createCamera } from '../common/camera';
+import { isStaticCollision } from '../common/collision';
+import { deserializeTiles } from '../common/compress';
+import { REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
+import { getEntityType } from '../common/entities';
+import { MapFlags, Point, ToolsMapInfo } from '../common/interfaces';
+import { EditorLayout, EditorScene } from '../common/mapEditor';
+import { createRegion } from '../common/region';
+import { HOUR_LENGTH } from '../common/timeUtils';
+import { paletteSpriteSheet } from '../generated/sprites';
+import { drawBatch } from '../graphics/contextSpriteBatch';
+import { mockPaletteManager } from '../graphics/paletteManager';
+import { drawMap } from './draw';
+import { createAnEntity } from './entities';
+import { createLightData, getShadowColor } from './environmentClock';
+import { Entity, Pony } from './interfaces';
+import { fakePaletteManager } from './mixins';
+import { releaseEntity } from './pony';
+import { drawPony } from './ponyDraw';
+import { defaultDrawOptions } from './ponyHelpers';
+import { createTileSets } from './tileUtils';
+import { addEntity, createWorldMap, removeEntity, setRegion, setTile, updateMap } from './worldMap';
+
+export function createPreviewMap(source: Omit<ToolsMapInfo, 'info'>, tiles = deserializeTiles(source.tiles!)) {
+	const { width, height, defaultTile, type } = source;
+	const regionsX = width / REGION_SIZE;
+	const regionsY = height / REGION_SIZE;
+	const map = createWorldMap({ type, flags: MapFlags.None, defaultTile, regionsX, regionsY });
+	for (let y = 0; y < regionsY; y++) {
+		for (let x = 0; x < regionsX; x++) setRegion(map, x, y, createRegion(x, y));
+	}
+	for (let i = 0; i < tiles.length; i++) setTile(map, i % width, Math.floor(i / width), tiles[i]);
+	return map;
+}
+
+// Keep the base scenery between edits. Only the draft layer changes during painting and placement.
+export class MapPreview {
+	private readonly tiles = deserializeTiles(this.scene.tiles);
+	readonly map = createPreviewMap(this.scene, this.tiles);
+	private readonly tileSets = createTileSets(mockPaletteManager, this.scene.season, this.scene.type);
+	private readonly options = {
+		...defaultDrawOptions, season: this.scene.season,
+		shadowColor: getShadowColor(createLightData(this.scene.season), HOUR_LENGTH * 12),
+	};
+	private painted: EditorLayout['tiles'] = [];
+	readonly objects = new Map<string, Entity>();
+
+	constructor(readonly scene: EditorScene) {
+		fakePaletteManager(() => {
+			for (const [type, x, y, finish] of scene.scenery) {
+				addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
+			}
+		});
+	}
+	update(layout: EditorLayout) {
+		for (const [x, y] of this.painted) setTile(this.map, x, y, this.tiles[x + y * this.map.width]);
+		for (const [x, y, tile] of layout.tiles) setTile(this.map, x, y, tile);
+		this.painted = layout.tiles;
+		for (const entity of this.objects.values()) removeEntity(this.map, entity);
+		this.objects.clear();
+		fakePaletteManager(() => {
+			for (const { id, x, y, sprite, collision, range } of layout.objects) {
+				const e = createAnEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, mockPaletteManager, this.scene);
+				this.objects.set(id, e);
+				addEntity(this.map, e);
+			}
+		});
+		updateMap(this.map, 0);
+	}
+	draw(canvas: HTMLCanvasElement, origin: Point, player?: Pony, position?: Point) {
+		const camera = createCamera();
+		camera.w = canvas.width;
+		camera.h = canvas.height;
+		camera.x = origin.x;
+		camera.y = camera.actualY = origin.y;
+		drawBatch(canvas, paletteSpriteSheet, 0x222222ff, batch => {
+			batch.translate(-origin.x, -origin.y);
+			drawMap(batch, this.map, camera, {} as Pony, this.options, this.tileSets, []);
+			if (position && player?.palettePonyInfo) {
+				drawPony(batch, player.palettePonyInfo, player.ponyState,
+					Math.round(position.x * tileWidth), Math.round(position.y * tileHeight),
+					{ ...player.drawingOptions, selected: false });
+			}
+		});
+	}
+	walk(player: Pony, start: Point, end: Point) {
+		const dx = end.x - start.x;
+		const dy = end.y - start.y;
+		const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 16));
+		let result = start;
+		for (let i = 1; i <= Math.min(steps, 256); i++) {
+			const location = { x: start.x + i * dx / steps, y: start.y + i * dy / steps };
+			if (isStaticCollision({ ...player, ...location }, this.map, true)) break;
+			result = location;
+		}
+		return result;
+	}
+	dispose() {
+		this.map.entities.forEach(releaseEntity);
+	}
+}

@@ -1,3 +1,4 @@
+import { refreshEditorAccess } from './mapEditor';
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact, isEqual } from 'lodash';
 import {
@@ -315,6 +316,7 @@ export class World {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
 		client.mapState(info, map.state);
+		refreshEditorAccess(this, client, map);
 		this.sendChatCommands(client, map);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
@@ -882,6 +884,7 @@ timingStart('updateCamera + updateSubscriptions');
 		return undefined;
 	}
 	leaveClient(client: IClient) {
+		client.editorDraft = undefined;
 		removeItem(this.joinQueue, client);
 		// A kick leaves immediately. Its later socket close can arrive after the pony ID was reused.
 		if (!removeItem(this.clients, client)) return;
@@ -985,7 +988,10 @@ timingStart('updateCamera + updateSubscriptions');
 			return;
 		}
 
-		if (!isEqual(oldAccount.roles, newAccount.roles)) this.sendChatCommands(client, client.map);
+		if (!isEqual(oldAccount.roles, newAccount.roles)) {
+			this.sendChatCommands(client, client.map);
+			refreshEditorAccess(this, client);
+		}
 
 		if (oldAccount.ban !== newAccount.ban && isBanned(newAccount)) {
 			sendAcl(client);

@@ -2,7 +2,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { Animator } from './animator';
 import {
 	Action, Entity as SharedEntity, Expression, Eye, IMap, Iris, MapFlags, MapState, MapType, MessageType, ModInfo,
-	Muzzle, NotificationFlags, PartyDetails, Point, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
+	Muzzle, NotificationFlags, PartyDetails, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
 	TileType
 } from '../common/interfaces';
 import { Batch, ColorExtra, Palette, PaletteManager, PaletteSpriteBatch, Sprite, SpriteBatch } from '../graphics/interfaces';
@@ -119,7 +119,6 @@ export interface Entity extends SharedEntity {
 
 	// editor / debug
 	movedOnFrame?: number;
-	draggingStart?: Point;
 }
 
 export interface FakeEntity {

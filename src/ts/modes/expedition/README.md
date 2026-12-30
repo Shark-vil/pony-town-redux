@@ -21,6 +21,10 @@ A failed Use drops the request and restores the previous working snapshot when a
 
 Keep live edits in `server/rules/` and use static imports for helpers from that folder. Changes to inventory shape, placement, registration, shared definitions or the protocol require a coordinated build. For those edits and every production change, stop the processes, run `npm run build` at the game root, restart and reload both clients. For sprite or gameplay metadata changes use `npm run build-sprites`. See [the process boundary](../../../../docs/README.md#reload-a-rule).
 
+## Try a map draft
+
+Join Expedition with an admin or owner account. Open **Settings → Map editor** and check the server ID and map before granting another creator access. [Paint and playtest a draft](../../../../docs/README.md#edit-a-map) beside Trailhead. The pine and chest are mode scenery. Adding a decorative copy cannot run their rules. Choose **Cancel → Discard** to leave the live layout unchanged.
+
 ## Objects and appearance
 
 [shared/entities.ts](shared/entities.ts) defines the pine's permanent save key and collision. [client/entities.ts](client/entities.ts) selects seasonal palettes and checks the artwork. To change the color in spring and summer, change `palette: 0` in `summer` to `palette: 2`. Stop the processes, run `npm run build-sprites`, restart and reload. Look for the winter color on **Gather a branch** at (18, 20). You should still walk around the trunk and get one wood per branch. Restore 0 and repeat the build and restart.

@@ -10,6 +10,9 @@ ng-template(#actionsModal)
 ng-template(#toyModal)
 	select-toy-modal((close)="modalRef?.hide()", [focusTrap]="true", (keydown)="$event.stopPropagation()")
 
+ng-template(#mapEditorModal)
+	map-editor((close)="modalRef?.hide()", [focusTrap]="true")
+
 ng-template(#testModal)
 	test-modal((close)="modalRef?.hide()", [focusTrap]="true", (keydown)="$event.stopPropagation()")
 
@@ -41,7 +44,7 @@ ng-template(#ownerPanel)
 
 .settings-box.unselectable
 	.dropdown(#dropdown="ag-dropdown" dropdown autoClose="outsideClick", [hookToCanvas]="true", [focusOnOpen]="false")
-		button.game-button.dropdown-toggle.no-arrow(dropdownToggle type="button" title="Settings", (keydown)="editorShortcut($event, true)",
+		button.game-button.dropdown-toggle.no-arrow(#settingsButton dropdownToggle type="button" title="Settings", (keydown)="editorShortcut($event, true)",
 			(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 			fa-icon([icon]="cogIcon", [fixedWidth]="true")
 		.dropdown-menu.dropdown-menu-end.settings-box-menu(*dropdownMenu)
@@ -100,6 +103,7 @@ ng-template(#ownerPanel)
 								| Edit Character{{isMobile ? '' : ' (J)'}}
 							button.dropdown-item(type="button", (click)="openActions()") Actions
 							button.dropdown-item(type="button", (click)="openToys()") Select toys
+							button.dropdown-item(*ngIf="canEditMap" type="button", (click)="openMapEditor()") Map editor
 							button.dropdown-item(type="button", (click)="openSettings()") Settings
 					.settings-section
 						.dropdown-header Visibility & tools
