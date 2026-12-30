@@ -31,6 +31,33 @@ describe('Studio', () => {
 		expect(atlas.lookup('paletteSpriteSheet')).to.equal(undefined);
 	});
 
+	it('copies registered palette changes with the editable layer in all four seasons', () => {
+		const tree = atlas.objects.get('tree3-2');
+		expect(tree).to.include({ spriteKey: 'tree_3', ox: 21, oy: 59, palette: 0, autumn: 4, winter: 1 });
+		const draft = new StudioDraft(atlas, fingerprint);
+		draft.edit(() => Object.assign(draft.project, tree));
+		const preview = new StudioPreview(createCanvas(256, 192), atlas);
+		for (const season of [Season.Spring, Season.Summer, Season.Autumn, Season.Winter]) {
+			const pixels = (object?: string) => {
+				preview.set(draft.project, season, TileType.Grass, object);
+				preview.draw(draft.project, 'edit', 12, 0, false, undefined, !!object);
+				return createHash('sha256').update(preview.canvas.getContext('2d')!.getImageData(0, 0, 256, 192).data).digest('hex');
+			};
+			expect(pixels(), 'season ' + season).equal(pixels('tree3-2'));
+		}
+		preview.dispose();
+	});
+
+	it('uses the chosen season for distinct pictures, includes furniture fronts and skips procedural art', () => {
+		expect(atlas.matchesSprite('sign', 'sign_winter')).true;
+		expect(atlas.objectArt('sign', Season.Summer)?.spriteKey).equal('sign_1');
+		expect(atlas.objectArt('sign', Season.Winter)?.spriteKey).equal('sign_winter');
+		expect(atlas.objectArt('cushion-2', Season.Summer)).include({ spriteKey: 'cushion_1', palette: 1 });
+		expect(atlas.objectArt('tree4-crown-0', Season.Summer)).equal(undefined);
+		expect(atlas.objectArt('tree4-crown-0', Season.Spring)?.spriteKey).equal('tree_4Crown0_0');
+		expect(atlas.palette(atlas.objects.get('tree3-2')!, Season.Autumn)).equal(4);
+	});
+
 	it('shows invisible catalog triggers and exact masks and copies their pixel coordinates', () => {
 		const draft = new StudioDraft(atlas, fingerprint);
 		const preview = new StudioPreview(createCanvas(256, 192), atlas);

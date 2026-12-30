@@ -32,7 +32,9 @@
 				option(*ngFor="let key of results", [value]="key") {{key}}
 			.small(*ngIf="isTrader") {{t('Only objects allowed in the map editor.','Только объекты из редактора карт.')}}
 			.small(*ngIf="!isTrader && list === 'objects'") {{t('Search apple_1 to compare variants.','Ищите apple_1 для сравнения вариантов.')}}
-			.small(*ngIf="source as art") {{art.spriteKey}} · {{art.ox}}, {{art.oy}} · {{t('Palette','Палитра')}} {{art.palette}}
+			.small(*ngIf="source as art") {{art.spriteKey}} · {{art.ox}}, {{art.oy}} · {{t('Palette','Палитра')}} {{atlas.palette(art, season)}}
+			.small(*ngIf="object && !source") {{t('Preview only. No matching atlas layer.','Только просмотр. Нет подходящего слоя в атласе.')}}
+			.small(*ngIf="object && source && atlas.seasonal.has(object)") {{t('Copies the selected season only.','Копируется только выбранный сезон.')}}
 			button.btn.btn-default(*ngIf="object && source", (click)="replaceLayer(source)") {{t('Copy art to layer','Копировать на слой')}}
 			button.btn.btn-default(*ngIf="object && preview?.areas?.length", (click)="copyAreas()") {{t('Copy areas','Копировать области')}} ({{preview?.areas?.length}})
 			button.btn.btn-default(*ngIf="object", (click)="object=''; refresh()") {{t('Back to draft','К черновику')}}

@@ -91,7 +91,7 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	get box() { return this.project.boxes.find(b => b.id === this.boxId); }
 	get isTrader() { return this.tab === 'trader'; }
 	get target() { return this.isTrader ? this.trader.sprite : this.object; }
-	get source() { return this.atlas.objects.get(this.target); }
+	get source() { return this.atlas.objectArt(this.target, this.season); }
 	get hasActive() { return this.layers.some(l => !!l.active); }
 	get clip() { return (this.active && this.layer.active) || this.layer; }
 	get motion() { return this.tab === 'effects' && !this.target ? this.project.bobbing : undefined; }
@@ -247,7 +247,7 @@ export class ToolsStudio implements OnInit, OnDestroy {
 			this.list === 'sprites' ? this.atlas.entries.keys() : this.atlas.objects.keys();
 		const query = this.search.trim().toLowerCase();
 		this.results = Array.from(keys).filter(key => key.toLowerCase().includes(query) ||
-			(this.list === 'objects' && this.atlas.objects.get(key)?.spriteKey?.toLowerCase().includes(query))).sort();
+			(this.list === 'objects' && this.atlas.matchesSprite(key, query))).sort();
 	}
 	select(key: string) {
 		if (this.isTrader) this.edit(() => this.trader.sprite = key);

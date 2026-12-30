@@ -51,6 +51,12 @@ Each painted collision pixel must be within 256 pixels horizontally and 192 vert
 
 Version 3 projects can carry display preferences. Studio validates those fields and keeps your local preview settings. It can convert `behavior.order`, `behavior.pickable` with optional bat offsets and enabled, opaque 4∶3 lights with an even width from 8 to 512 pixels. For example, a light at `dx: 14, dy: 26, w: 80, h: 60` appears at (−14, −26) with radius 40 in **Effects**. Studio refuses scripts, engine flags and automatic light switching on import.
 
+### Copy a seasonal object
+
+Choose **Objects** and search for `tree_3`. Select `tree3-2`. Switch the preview to autumn and check palette `4`. **Copy art to layer** takes all the palettes when the sprite and origin stay the same across seasons. On **Layers**, check base `0`, autumn `4` and winter `1`. Cycle the seasons again and compare the colors. **Undo** restores your previous layer.
+
+For `sign` the winter artwork comes from `sign_winter`. Choose winter before copying that image. Studio tells you when it can copy only the selected season. Search `cushion_1` to compare three front views. Copying art leaves out furniture rotation, tint controls, window lighting and gameplay rules. When the object is drawn in code or has no artwork, **Preview only** explains why the copy button is absent. You can still copy supported areas.
+
 ### Preview vertical motion
 
 Under **Effects**, enable **Bobbing**. The default `0, -1, -2, -1` runs at 6 FPS like the boat. With **Effects** selected, step with the frame arrows or choose **Animate**. The third frame draws the bench two pixels lower. The grip tests keep the held object attached. Switch to **Layers** to step the sprite animation again.

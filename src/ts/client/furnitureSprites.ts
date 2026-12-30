@@ -81,7 +81,7 @@ export function fabricDraw(kind: string, sprite: PaletteRenderable, dx: number, 
 			drawUpholstery(batch, width, depth, kind, direction, tint);
 			batch.restore();
 		};
-	});
+	}, original.art);
 }
 
 export function storageBox(palette: number, crate = false): EntityView {
@@ -109,7 +109,7 @@ export function storageBox(palette: number, crate = false): EntityView {
 			};
 		}
 		snowCap(w - 4, h + 9)(base, input, world);
-	});
+	}, front.art);
 }
 
 export function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy: number, height: number): EntityView {
@@ -128,7 +128,7 @@ export function cabinet(kind: string, sprite: PaletteRenderable, dx: number, dy:
 			drawCabinet(batch, w, h, height, kind, side);
 			batch.restore();
 		};
-	});
+	}, front.art);
 }
 
 export function verticalTable(width: number, depth: number): EntityView {

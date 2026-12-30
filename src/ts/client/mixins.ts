@@ -21,7 +21,14 @@ import { releasePalette, mockPaletteManager } from '../graphics/paletteManager';
 export interface EntityView {
 	(base: Entity, options: EntityOptions, world: EntityWorldState): void;
 	bounds?: Rect;
-	art?: { sprite: PaletteRenderable | AnimatedRenderable; dx: number; dy: number; palette: number; fps?: number };
+	art?: {
+		sprite: PaletteRenderable | AnimatedRenderable;
+		dx: number;
+		dy: number;
+		palette: number;
+		fps?: number;
+		seasons?: Record<Season, MixDraw>;
+	};
 }
 
 export function withBounds(bounds: Rect, attach: EntityView, art?: EntityView['art']) {
@@ -240,7 +247,7 @@ export function mixDrawWindow(
 				batch.drawSprite(sprite.color, WHITE, palette, x, y);
 			}
 		};
-	});
+	}, { sprite, dx, dy, palette: paletteIndex });
 }
 
 export function mixDraw(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0) {
@@ -303,7 +310,7 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): EntityView {
 	addBounds(bounds, winter);
 	addBounds(bounds, spring);
 
-	return withBounds(bounds, (base, _input, worldState) => {
+	const view = withBounds(bounds, (base, _input, worldState) => {
 		const manager = paletteManager;
 		let { sprite, dx, dy, palette: paletteIndex } = setup.summer;
 		let defaultPalette: Palette | undefined = undefined;
@@ -371,6 +378,12 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): EntityView {
 			batch.globalAlpha = 1;
 		};
 	}, summer);
+	if (view.art) {
+		view.art = { ...summer, seasons: {
+			[Season.Spring]: spring, [Season.Summer]: summer, [Season.Autumn]: autumn, [Season.Winter]: winter,
+		} };
+	}
+	return view;
 }
 
 function splitSprite(sprite: Sprite, x: number, w: number, h: number) {

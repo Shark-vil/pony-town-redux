@@ -17,6 +17,16 @@ An Expedition server runs a small map on the same game engine as the social town
 - [Find an API](./reference.md) by task or search the server SDK and engine reference by name.
 - [Trace movement](./movement.md) to change the engine in a fork.
 
+## Two players and one reward
+
+Use a disposable installation. Keep the original source, config, published map directory and a database backup together. Put the two players in separate browser profiles.
+
+1. [Start Expedition](#start-expedition) alongside town. [Register Meadow](./mode.md) through step 3. Follow [Build a mode channel](./network-sdk.md) and keep it installed for step 2. Both players should see one token. Click **Take** together. Both see stock zero and only the winner sees **Bag 1**. Rejoin to check both values.
+2. [Open the Studio bench](./studio.md#open-a-bench). Save the project, catalog and view. To see the bench and token counter together, follow [Build the bench in Meadow](./studio.md#build-the-bench-in-meadow) with two adjustments. Keep `meadowClient` in `clientModes`. In step 4, keep the SDK server file, rename `_place` to `place` and insert the `place('studio', …)` line before `const target`. Rebuild and restart. Each player can now click the bench for a private reply.
+3. Remove the temporary client, view, object and server registrations and [undo Meadow](./mode.md#_5-undo-the-example). Rebuild and rejoin town and Expedition. The token counter should be gone. In [Studio](./studio.md#use-a-trader-twice), follow the first three trader steps. Place both copies in Expedition, change only the second offer and finish the walking playtest. Publish the two traders. Leave both offers available for the race.
+4. [Connect the reward](./blueprint.md#connect-the-reward). Place it at (17.5, 18.5), set the delay back to zero and publish. The traders supply the keys, so skip the separate cutter. Have each player gather two wood. Buy one key at the first stall and one at the second with different characters. [Race for the last reward](./blueprint.md#race-for-the-last-reward) and reconnect. Only the winner should need a new key. Buy it from the second stall.
+5. [Compare the direct action](./blueprint.md#compare-the-direct-action) on a fresh barrel at (14.5, 15.5). Set **Use range** to `3` and **Use → Open locked chest** to `3` wood. Publish it, repeat the race and roll back that publication. The original chest should still be open. Restart only Expedition and check that the published actions remain and both players need new keys. [Restore the earlier build](./distribution.md#restore-the-previous-release) from the backup if a content change cannot load.
+
 ## Start Expedition
 
 Use a game checkout that contains `src/ts/modes/expedition/server`, a disposable database and a working local town. Follow the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites) through `npm run build-sprites`. These commands read `config.json` at the game root. The Docker manager uses a separate `.pony-dev/config.json` whose database address is internal to Docker.
