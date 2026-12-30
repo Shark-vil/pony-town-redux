@@ -18,7 +18,8 @@ build_paths = (
     "assets", "assets-source", "favicons", "public", "src", "views",
 )
 tracked = subprocess.check_output(
-    ["git", "ls-files", "-z", "--", *build_paths, ":(exclude,glob)**/.gitignore"],
+    ["git", "ls-files", "-z", "--", *build_paths, ":(exclude,glob)**/.gitignore",
+     ":(exclude)src/tests", ":(exclude)src/ts/tests"],
     cwd=source,
 )
 

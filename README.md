@@ -80,7 +80,7 @@ Pony Town Redux reads its release version from `package.json`. The server and Ab
 
 To publish a Redux release, run `npm version <version> --no-git-tag-version` with a `MAJOR.MINOR.PATCH` version. This updates `package.json` and `package-lock.json` together. Update the public changelog and merge these changes into `master`. The workflow validates the package metadata before building the image. After the smoke test passes, it uses the version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
 
-Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
+Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. Use a Git checkout to run tests. The release ZIP and Docker build omit the test suites and disposable gameplay fixtures. Review the [asset inventory](plans/audits/fw03b-assets.md) before distributing a build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 
 ## Prerequisites
 

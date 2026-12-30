@@ -72,10 +72,51 @@ def inventory(source):
         yield name, logical.get(name, ""), *rows[name]
 
 
+def source_review(source):
+    """Match the exact source list in this ZIP to the groups in fw03b-assets.md. No approvals are inferred."""
+    if source.suffix != ".zip" or not source.is_file():
+        raise ValueError("Source review requires a source ZIP")
+    with ZipFile(source) as archive:
+        credits = {}
+        for notice in ("LINDEN_SPRITES", "UI_SFX"):
+            path = "licenses/LICENSE_" + notice + ".txt"
+            for entry in archive.read(path).decode("utf-8").splitlines():
+                name = entry.strip()
+                if name.startswith(("assets-source/", "assets/")):
+                    credits[name] = path
+    for name, _, size, digest, inline in inventory(source):
+        if name in credits:
+            group = credits[name]
+        elif name.startswith("assets-source/packs/"):
+            group = "pack overlay"
+        elif name.startswith("assets-source/"):
+            group = "base graphics"
+        elif name.startswith("assets/music/"):
+            group = "music"
+        elif name.startswith("assets/sounds/hooves/") and name.endswith(".ogg"):
+            group = "hoof root" if name.count("/") == 3 else "hoof materials"
+        elif name.startswith(("assets/images/", "public/", "favicons/")):
+            group = "web and branding"
+        elif name.startswith("src/maps/"):
+            group = "maps"
+        elif name.startswith(("src/tests/", "src/ts/tests/")):
+            group = "test material"
+        elif inline:
+            group = "embedded media"
+        elif name.startswith("assets/") or name.lower().endswith((
+                ".gif", ".ico", ".jpg", ".jpeg", ".mp3", ".ogg", ".png", ".psd", ".svg", ".wav",
+                ".webm", ".webp", ".woff", ".woff2", ".ttf", ".otf")):
+            group = "unclassified"
+        else:
+            continue
+        yield name, group, size, digest, inline
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python fw03b-inventory.py <built game directory | source.zip | docker.tar>")
+    review = len(sys.argv) == 3 and sys.argv[1] == "--source-review"
+    if not review and len(sys.argv) != 2:
+        raise SystemExit("Usage: python fw03b-inventory.py <built game directory | [--source-review] source.zip | docker.tar>")
     sys.stdout.reconfigure(encoding="utf-8", newline="")
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(("path", "logical_asset", "bytes", "sha256", "media_data_uris"))
-    writer.writerows(inventory(Path(sys.argv[1])))
+    writer.writerow(("path", "source_group" if review else "logical_asset", "bytes", "sha256", "media_data_uris"))
+    writer.writerows((source_review if review else inventory)(Path(sys.argv[-1])))
