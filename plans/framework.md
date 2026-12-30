@@ -498,7 +498,7 @@ defineEntity({
 
 ## FW08 Distribution and isolation
 
-**Decision before implementation.** Keep add-ons out of the initial distribution. First document copying a module, importing it and rebuilding. Share a plain TypeScript library through the existing package tooling if two independent projects need it. Use the [asset pack](#asset-packs) for artwork without introducing executable extensions.
+**Decision.** Use direct imports and a coordinated build. The [installation and upgrade trial](../docs/guide/distribution.md#evaluation) covered a duplicate registration, an incompatible source update, restoration, a stale client and a two-player rollback. Meadow needed one import and a static registration. No second project required a shared package. Keep [artwork in packs](#asset-packs) and runtime downloads, a marketplace and untrusted execution disabled.
 
 **When a loader is justified.** Record an actual case where an operator must independently install, combine, update and roll back a third-party feature without editing mode source. Compare the steps and failure modes with a direct import. Only then specify a manifest, supported API versions, dependency order, conflict diagnostics, permissions, attribution and rollback. Runtime code downloads, a marketplace and untrusted scripting are separate decisions.
 

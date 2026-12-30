@@ -109,7 +109,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 	- [ ] [FW05.3 · Integrate sprite authoring, preview and export](framework.md#sprite-editor-integration)
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [x] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · [Disposable range and cart](audits/fw07-range.md#moving-obstacle-and-map-transfer) · [Matched timing runs](audits/fw07-range.md#matched-replay-with-separated-seats)
-- [ ] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · Only on demonstrated demand, subject to [release checks](framework.md#verification-and-recovery)
+- [x] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · [Install, update and restore a reviewed mode](../docs/guide/distribution.md#evaluation) with direct imports
 
 ## Using the index
 
