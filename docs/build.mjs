@@ -14,6 +14,7 @@ for (const name of ['index', 'gathering', 'inventory', 'chest', 'rules/index', '
 	paths.push('src/ts/modes/expedition/server/' + name + '.ts')
 }
 paths.push('src/ts/server/controllers/fakeClientController.ts')
+paths.push('src/ts/tests/server/range.spec.ts', 'src/ts/tests/server/fixtures/range.ts', 'src/ts/tests/server/move.spec.ts')
 paths.push('src/ts/tests/server/modeNetwork.spec.ts', 'src/ts/tests/server/playerUtils.spec.ts', 'src/ts/tests/server/protocolCompatibility.spec.ts',
 	'src/ts/tests/common/encoders/updateEncoder.spec.ts', 'src/ts/components/shared/notification/notification-list.pug')
 paths.push('src/ts/components/shared/map-editor/map-editor.ts',

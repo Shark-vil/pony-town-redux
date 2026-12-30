@@ -197,13 +197,19 @@ describe('FW07 disposable range', () => {
 			for (let x = 9; x <= 11; x++) setTile(map, x, y, TileType.Water);
 		}
 		map.regions.forEach(region => updateTileIndices(region, map));
-		Object.assign(pony, { x: 10.5, y: 10.5, vy: 0 });
+		Object.assign(pony, { x: 10.5, y: 5.5, vy: 0 });
+		expect(isInWaterAt(map, pony.x, pony.y)).false;
+		updatePosition(pony, .1, map);
+		expect(pony.x).closeTo(10.9, 1e-9);
+
+		Object.assign(pony, { x: 10.5, y: 10.5 });
 		expect(isInWaterAt(map, pony.x, pony.y)).true;
 		updatePosition(pony, .1, map);
 		expect(pony.x).closeTo(10.7, 1e-9);
+		pony.x = 10.5;
 		pony.state = EntityState.Flying | EntityState.PonyFlying;
 		updatePosition(pony, .1, map);
-		expect(pony.x).closeTo(11.1, 1e-9);
+		expect(pony.x).closeTo(10.9, 1e-9);
 	});
 
 	it('passes delayed input through the normal move handler and corrects a predicted wall overlap', () => {

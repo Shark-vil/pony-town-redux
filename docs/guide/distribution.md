@@ -14,7 +14,7 @@ Build a reviewed server-only mode into your fork, verify an update in a staging 
    node -e 'require("./src/scripts/server/boot"); const {selectMode,validateServerModes}=require("./src/scripts/modes/server"); const {servers}=require("./config.json"); validateServerModes(servers); const entry=servers.find(server=>server.id==="garden"); if(selectMode(entry).id!=="meadow") throw Error("Expected meadow"); console.log("garden selects meadow");'
    ```
 
-6. Before deployment, use [the Play walkthrough](./mode.md#4-build-and-play) to test the normal player path against staging. Release the game and web outputs from the same build so clients, server processes and the login service agree on the build stamp and catalog.
+6. Before deployment, use [the Play walkthrough](./mode.md#_4-build-and-play) to test the normal player path against staging. Release the game and web outputs from the same build so clients, server processes and the login service agree on the build stamp and catalog.
 
 ## Stage an update
 
