@@ -7,12 +7,13 @@ import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { createSandbox } from 'sinon';
 import { barrel, bat, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
 import { tileWidth } from '../../common/constants';
-import { EntityFlags, MapType, TileType } from '../../common/interfaces';
+import { EntityFlags, MapType, MessageType, SayData, TileType } from '../../common/interfaces';
 import { EditorCommand, EditorEdge, EditorResult, UseBinding } from '../../common/mapEditor';
 import { getTile } from '../../common/worldMap';
 import { registerModes } from '../../modes/server';
 import { expedition } from '../../modes/expedition/server';
 import { RegisteredOperation, readSign } from '../../server/mapActions';
+import { sayTo, sayToEveryone } from '../../server/chat';
 import { interactWith } from '../../server/playerUtils';
 import { createCoinAction } from './fixtures/coin';
 import { EDITOR_HISTORY_LIMIT } from '../../server/constants';
@@ -217,7 +218,8 @@ describe('Map editor', () => {
 		expect(await send(publish)).eql({});
 		expect(map.width).equal(8);
 		expect(admin.editorDraft).undefined;
-		expect(player.regions).empty;
+		expect(player.regions).eql([map.regions[0]]);
+		expect(original[0].clients).empty;
 	});
 
 	it('moves from all four edges in region steps and keeps terrain and object IDs attached to the original coordinates', async () => {
@@ -342,8 +344,10 @@ describe('Map editor', () => {
 		function copies() {
 			return map.regions.flatMap(r => r.entities).filter(e => e.editorId);
 		}
-		function rewards(client: IClient) {
-			return client.saysQueue.filter(([, line]) => line.startsWith('Coin +'));
+		function captureChat(client: IClient) {
+			const received: SayData[] = [];
+			client.update = (_removed, _snapshots, _adds, _updates, says) => received.push(...says);
+			return received;
 		}
 		async function place(binding: UseBinding = coin, x = 4.5) {
 			const placed = await send({ action: 'place', sprite: 'barrel', x, y: 5.5 });
@@ -458,6 +462,56 @@ describe('Map editor', () => {
 			expect((await send(rollback, player)).error).contain('Bind');
 		});
 
+		it('delivers local chat immediately after publishing to visible neighbors only', async () => {
+			const hidden = join('Hidden');
+			hidden.hides.add(player.accountId);
+			Object.assign(hidden.pony, { x: 3, y: 5 });
+			world.addEntity(hidden.pony, map);
+			await send({ action: 'open' });
+			await send(paint);
+			expect(await send(publish)).eql({});
+			sayToEveryone(player, 'after', 'after', MessageType.Chat, {});
+			const chat = (c: IClient) => c.saysQueue.filter(([, , type]) => type === MessageType.Chat);
+			const line = [player.pony.id, 'after', MessageType.Chat];
+			expect(chat(player)).eql([line]);
+			expect(chat(admin)).eql([line]);
+			expect(chat(hidden)).empty;
+		});
+
+		it('preserves chat order, channels and speakers through publication and rollback in the same tick', async () => {
+			const otherMap = createServerMap('other', MapType.None, 1, 1);
+			world.maps.push(otherMap);
+			const remote = join('Remote');
+			remote.map = otherMap;
+			world.addEntity(remote.pony, otherMap);
+			const signpost = world.addEntity(barrel(8, 6), map);
+			for (const change of [publish, rollback]) {
+				const received = captureChat(player);
+				const own = captureChat(admin);
+				await send({ action: 'open' });
+				if (change === publish) await send(paint);
+				sayTo(player, remote.pony, 'ping', MessageType.Whisper);
+				sayTo(remote, player.pony, 'ping', MessageType.WhisperTo);
+				sayTo(player, admin.pony, 'party', MessageType.Party);
+				sayTo(player, player.pony, 'local', MessageType.Chat);
+				sayTo(player, signpost, 'still here', MessageType.System);
+				expect(await send(change)).eql({});
+				const notice = [player.pony.id, 'Published map revision ' + map.editor!.revision + '.', MessageType.System];
+				expect(received).eql([
+					[remote.pony.id, 'ping', MessageType.Whisper],
+					[admin.pony.id, 'party', MessageType.Party],
+					[player.pony.id, 'local', MessageType.Chat],
+					[signpost.id, 'still here', MessageType.System], notice,
+				]);
+				expect(remote.saysQueue).eql([[player.pony.id, 'ping', MessageType.WhisperTo]]);
+				expect(own).eql([[admin.pony.id, notice[1], MessageType.System]]);
+				expect(player.saysQueue).empty;
+				expect(admin.saysQueue).empty;
+				remote.saysQueue.length = 0;
+				ready();
+			}
+		});
+
 		it('checks actor, exact target, range and live instance before paying once, even across revisions', async () => {
 			await send({ action: 'open' });
 			const object = await place();
@@ -489,6 +543,8 @@ describe('Map editor', () => {
 			player.pony.x = 12;
 			one.interact!(one, player);
 			player.pony.x = 3;
+			const sent = new Map([[admin, captureChat(admin)], [player, captureChat(player)]]);
+			const rewards = (c: IClient) => sent.get(c)!.concat(c.saysQueue).filter(([, line]) => line.startsWith('Coin +'));
 			expect(rewards(player)).empty;
 			await Promise.all([player, admin].map(actor => Promise.resolve().then(() => interactWith(actor, one))));
 			expect(rewards(player)).length(1);
@@ -497,7 +553,8 @@ describe('Map editor', () => {
 			await send(paint);
 			expect(await send(publish)).eql({});
 			expect(rewards(player)).length(1);
-			expect(rewards(player)[0][0]).equal(player.pony.id);
+			expect(sent.get(player)![0]).eql([player.pony.id, 'Coin +1 · Your balance is 1.', MessageType.System]);
+			expect(player.saysQueue).empty;
 			expect(rewards(admin)).empty;
 			ready();
 			one.interact!(one, admin);

@@ -1306,6 +1306,8 @@ export class PonyTownGame implements Game {
 	setPlayer(player: Pony) {
 		this.player = player;
 		centerCameraOn(this.camera, player);
+		// Chat can arrive with the first snapshot, before a render frame updates the visible bounds.
+		updateCamera(this.camera, player, this.map);
 		this.send(server => server.loaded());
 	}
 	graphicsStats() {

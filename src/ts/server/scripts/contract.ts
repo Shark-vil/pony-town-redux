@@ -2,7 +2,7 @@ import type { ScriptDiagnostic as Diagnostic } from '../../common/scriptReport';
 
 export type { Diagnostic };
 
-// Scripts receive a disposable description, never a live World, account or entity.
+// The disposable description uses template dimensions before any published resize.
 export interface ScriptMap {
 	readonly id: string;
 	readonly width: number;

@@ -9,6 +9,7 @@ import {
 	InfoFlags
 } from '../../common/interfaces';
 import { Pony } from '../../client/interfaces';
+import { createPony } from '../../client/pony';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
@@ -310,6 +311,17 @@ describe('ClientActions', () => {
 			expect(game.party.members[0].self).false;
 			expect(game.party.members[1].self).true;
 		});
+	});
+
+	it('uses the new camera for nearby chat before the first frame after a north crop', () => {
+		game.messageQueue = [];
+		Object.assign(game.camera, { w: 320, h: 220, y: 192, actualY: 192 });
+		const neighbor = createPony(456, 0, undefined, commonPalettes.defaultPalette, game.paletteManager);
+		Object.assign(neighbor, { x: 4, y: 5, name: 'Neighbor' });
+		addEntity(game.map, neighbor);
+		PonyTownGame.prototype.setPlayer.call(game, entity(123, 3, 5, pony.type) as Pony);
+		clientActions.update([], [], null, [], [[456, 'Hello', MessageType.Chat]]);
+		expect(game.messageQueue.map(m => m.message)).eql(['Hello']);
 	});
 
 	describe('updateRegions()', () => {

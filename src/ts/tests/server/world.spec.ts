@@ -3,6 +3,7 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap, refreshMap } from '../../server/world';
+import { sayToEveryone } from '../../server/chat';
 import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createInteractions, createMode } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
@@ -890,6 +891,39 @@ describe('World', () => {
 			expect(client.map).equal(island);
 			expect(world.mapSwitchQueue).empty;
 			expect(client.saysQueue.map(s => s[1])).eql(['You cannot teleport into that private map.']);
+		});
+
+		it('sends one fresh snapshot per visible region and delivers chat across a west expansion', () => {
+			const peer = mockClient();
+			spawn(client, peer);
+			const origin = client.pony.region!;
+			const snapshots: ReturnType<typeof decodeUpdate>[] = [];
+			const messages: string[] = [];
+			client.update = (unsubscribes, subscriptions, adds, regions, says) => {
+				expect(unsubscribes).empty;
+				expect(adds).null;
+				expect(regions).empty;
+				snapshots.push(...subscriptions.map(decodeUpdate));
+				messages.push(...says.map(s => s[1]));
+			};
+			peer.pony.vx = 1;
+			sayToEveryone(peer, 'before', 'before', MessageType.Chat, {});
+			const west = resize(map, published(map), 'west', 1)!.next;
+			const apply = prepareLayout(world, map, west, 1);
+			if (typeof apply === 'string') throw new Error(apply);
+			apply();
+			world.refreshPublishedMap(map);
+			expect(origin.clients).empty;
+			expect(snapshots.map(r => [r.x, r.y])).eql(client.regions.map(r => [r.x, r.y]));
+			const others = snapshots.flatMap(r => r.updates).filter(u => u.id === peer.pony.id);
+			expect(others).length(1);
+			expect(others[0]).include({ x: 61, y: 25, vx: 0 });
+			expect(messages).eql(['before', 'Published map revision 1.']);
+			sayToEveryone(peer, 'after', 'after', MessageType.Chat, {});
+			world.update(16, 2016);
+			world.update(16, 2032);
+			expect(snapshots).length(client.regions.length);
+			expect(messages).eql(['before', 'Published map revision 1.', 'after']);
 		});
 
 		it('sends the region switch before dropping a distant subscription with a stationary camera', () => {

@@ -83,7 +83,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 
 [FW02B implementation and verification instructions](https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md)
 
-[FW02C and FW05.1–FW05.2 implementation and verification instructions](framework-runtime-editor-prompt.md)
+[FW02C and FW05.1–FW05.2 implementation and verification instructions](framework-runtime-editor-prompt.md) · [Final integration checks](framework-log.md#final-integration)
 
 - [x] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · [Sign and source checks](framework-log.md#enter-expedition) · [Independent first run](framework-log.md#first-sign-walkthrough)
 - [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Session fixes](framework-log.md#travel-and-reconnect) · [Travel, restart and saves in Chrome](framework-log.md#town-and-expedition)

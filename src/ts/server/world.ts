@@ -388,12 +388,13 @@ export class World {
 	}
 	refreshPublishedMap(map: ServerMap) {
 		if (map === this.getMainMap()) this.mainMinimap = undefined;
-		for (const client of this.clients) {
-			if (client.map !== map) continue;
+		const players = this.clients.filter(client => client.map === map);
+		for (const client of players) {
 			unsubscribeFromAllRegions(client, true);
-			// A Use can already have committed this tick. Its old copy ID is gone after publication.
-			const replies = client.saysQueue.filter(([, , type]) => type === MessageType.System);
-			resetClientUpdates(client);
+			// Keep chat in order. A committed Use may have replied from a copy that was just retired.
+			for (const line of client.saysQueue) {
+				if (line[2] === MessageType.System && !this.getEntityById(line[0])) line[0] = client.pony.id;
+			}
 			client.pony.vx = client.pony.vy = 0;
 			this.resetCamera(client);
 			centerCameraOn(client.camera, client.pony);
@@ -401,10 +402,16 @@ export class World {
 			this.sendMapState(client, map);
 			fixPosition(client.pony, map, client.safeX, client.safeY, true);
 			saySystem(client, 'Published map revision ' + map.editor!.revision + '.');
-			for (const [, text] of replies) saySystem(client, text);
 		}
-		// New subscribers receive a full snapshot, with no pre-publication deltas.
+		// Restore local chat before the next tick. Send snapshots now, before the encoder reuses its buffer.
 		map.regions.forEach(resetRegionUpdates);
+		for (const client of players) {
+			updateClientCamera(client);
+			client.subscribes.length = 0;
+			subscribeToRegionsInRange(client);
+			client.update([], client.subscribes, null, [], client.saysQueue);
+			resetClientUpdates(client);
+		}
 	}
 	// main
 	initialize(now: number) {
