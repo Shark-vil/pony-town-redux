@@ -307,7 +307,7 @@ Add `config.json` file in root directory with following content. You can use `co
 
 Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Run [separate processes](#starting-as-multiple-processes) and restart login and game servers after editing configuration. Play lists both entries. An unknown mode stops startup.
 
-Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [mode entry point](src/ts/modes/expedition/server/index.ts), rebuild and restart to adjust that reward.
+Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [reward rule](src/ts/modes/expedition/server/rules/index.ts). [Try a live edit](#try-an-expedition-rule) in development. For production, rebuild and restart.
 
 The [small pine](src/ts/modes/expedition/server/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
 
@@ -452,7 +452,19 @@ Use the same build for the site, login, game and admin processes. Each full buil
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run the suite from TypeScript at startup and after source edits, including live rules. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager starts both compilers after generating the revision files and waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other browser TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+
+#### Try an Expedition rule
+
+Use a working [two-server configuration](#optional-expedition-server) in `config.json`, town first, with a local test database. Stop the production processes. Run `server.cmd dev --db=local` on Windows or `./server.sh dev --db=local` on Linux. After compilation, run the following from the game root in a second terminal. Substitute your Expedition server ID for `demo`. Leave `NODE_ENV` unset or set it to `development`.
+
+```sh
+node src/scripts/server/server.js --game demo --local
+```
+
+Select Expedition in Play. Change `woodPerHarvest` from 2 to 3 in [rules/index.ts](src/ts/modes/expedition/server/rules/index.ts). Wait for **Success** in the demo terminal and gather at the leafy tree. Your private total should rise by three. Restore 2 and save again. Follow the [rule walkthrough](src/ts/modes/expedition/README.md#live-rules) to test the pine and recover from errors.
+
+Only trusted rules and their local TypeScript helpers reload. Other server edits can restart the managed game. Restart a separately launched game yourself after those edits. Keep all processes on the same build when changing registration, the protocol or artwork. Stop the extra terminal with Ctrl+C when done.
 
 ### Adding/removing roles
 

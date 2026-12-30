@@ -5,7 +5,7 @@ import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
 import { createInteractions, createMode } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
-import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
+import { placeGatheringSpots, validHarvest } from '../../modes/expedition/server/gathering';
 import { expedition } from '../../modes/expedition/server';
 import { town } from '../../server/maps/town';
 import { registerModes, ServerMode } from '../../modes/server';
@@ -242,7 +242,8 @@ describe('World', () => {
 			map = createServerMap('other', MapType.None, 4, 4, TileType.Grass);
 			world.maps.push(map);
 			const bag = createInventory();
-			placeGatheringSpots(createInteractions(world, map), bag, 3);
+			placeGatheringSpots(createInteractions(world, map), bag, (kind, accept) =>
+				accept({ amount: kind === 'tree' ? 3 : 1, respawnSeconds: 8 }));
 			connect(client);
 			bag.change(client.characterId, 98);
 			const pine = named('Gather a branch')[0];
@@ -331,6 +332,85 @@ describe('World', () => {
 			map.controllers.forEach(c => c.update(1, 9));
 			expect(named('Gather wood')).length(1);
 			expect(region.colliders).to.include(named('Gather wood')[0]);
+		});
+
+		it('rechecks the session, character, instance, range and target before a deferred mutation', () => {
+			const queued: (() => void)[] = [];
+			let committed = 0;
+			createInteractions(world, map)('box', 16, 18, 'Delivery', () => accept => {
+				queued.push(() => accept(() => {
+					committed++;
+					return { message: 'Received', respawnSeconds: 8 };
+				}));
+			});
+			const box = named('Delivery')[0];
+			for (const change of [
+				() => client.isConnected = false,
+				() => client.pony.x = 24,
+				() => client.map = world.getMainMap(),
+				() => client.characterId = 'another',
+				() => world.clientsByAccount.set(client.accountId, mockClient()),
+				() => client.isSwitchingMap = true,
+			]) {
+				const id = client.characterId;
+				interactWith(client, box);
+				change();
+				queued.shift()!();
+				expect(committed).equal(0);
+				client.characterId = id;
+				client.isSwitchingMap = false;
+				connect(client);
+			}
+			interactWith(client, box);
+			interactWith(client, box);
+			queued[0]();
+			queued[0]();
+			queued[1]();
+			expect(committed).equal(1);
+			expect(client.saysQueue.map(q => q[1])).deep.equal(['Received']);
+		});
+
+		it('keeps the old deadline and pays for the last branch once across a rule switch', () => {
+			const peer = mockClient();
+			map = createServerMap('expedition', MapType.None, 4, 4, TileType.Grass);
+			world.maps.push(map);
+			connect(client);
+			connect(peer);
+			const bag = createInventory();
+			const requests: (() => void)[] = [];
+			let delay = 8;
+			placeGatheringSpots(createInteractions(world, map), bag, (_kind, accept) => {
+				requests.push(() => accept({ amount: 1, respawnSeconds: delay }));
+			});
+			const pine = named('Gather a branch')[0];
+			interactWith(client, pine);
+			interactWith(client, pine);
+			interactWith(peer, pine);
+			requests.splice(0).forEach(use => use());
+			expect([bag.count(client.characterId), bag.count(peer.characterId)]).deep.equal([2, 0]);
+			delay = 5;
+			world.update(1, 7999);
+			expect(named('Gather a branch')).empty;
+			world.update(1, 8000);
+			const returned = named('Gather a branch')[0];
+			interactWith(peer, returned);
+			interactWith(client, returned);
+			requests.splice(0).forEach(use => use());
+			expect([bag.count(client.characterId), bag.count(peer.characterId)]).deep.equal([3, 1]);
+			world.update(1, 12999);
+			expect(named('Gather a branch')).empty;
+			world.update(1, 13000);
+			expect(named('Gather a branch')).length(1);
+		});
+
+		it('validates the quantity and the delay in the game process', () => {
+			const proposal = { amount: 3, respawnSeconds: 8 };
+			expect(validHarvest('tree', proposal)).true;
+			expect(validHarvest('branchPine', proposal)).false;
+			for (const value of [NaN, Infinity, 0, -1, 1.2, 3601]) {
+				expect(validHarvest('tree', { ...proposal, amount: value })).false;
+				expect(validHarvest('tree', { ...proposal, respawnSeconds: value })).false;
+			}
 		});
 
 		it('checks the full box footprint before a delayed return', () => {

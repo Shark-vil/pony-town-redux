@@ -240,7 +240,7 @@ const serverDev = cb => {
 
 	let server;
 	function start() {
-		// The manager starts tsc --watch alongside Gulp. Its first emit may still use the previous build.
+		// The first matching emit must belong to this run, even with an existing production build.
 		const hashFile = 'src/scripts/generated/hash.js';
 		if (argv.waitForCompile && (!fs.existsSync(hashFile) || !readFile(hashFile).includes(HASH))) return;
 		const child = spawn(process.execPath, args, {
@@ -262,6 +262,9 @@ const serverDev = cb => {
 		'src/scripts/server/**/*.js',
 		'src/scripts/modes/{shared,server}.js',
 		'src/scripts/modes/*/{shared,server}/**/*.js',
+		// In development the game's script compiler owns these inputs and emits outside src/scripts.
+		'!src/scripts/modes/*/server/rules/**/*.js',
+		'!src/scripts/modes/*/server/ruleWorker.js',
 		'views/index.pug',
 	], { delay: 1000 }, async () => {
 		if (server) {
@@ -273,6 +276,8 @@ const serverDev = cb => {
 		}
 		start();
 	}).once('ready', () => {
+		// Generate revision files before the manager starts either compiler.
+		if (argv.waitForCompile) process.send?.('generated');
 		if (!server) start();
 	});
 	cb();

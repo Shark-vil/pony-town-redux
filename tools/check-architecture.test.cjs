@@ -70,6 +70,33 @@ test('mode registrations reach server implementations but never cross into the b
 	assert.throws(() => fixture(t, { 'modes/demo/misc.ts': 'export {};' }), /Unclassified/);
 });
 
+test('the compiler and each worker have their own checked process entry', t => {
+	const files = {
+		'server/scripts/compiler.ts': "import 'node:fs';",
+		'server/scripts/worker.ts': 'export {};',
+		'modes/demo/server/ruleWorker.ts': "import '../../../server/scripts/worker'; import './rules';",
+		'modes/demo/server/rules/index.ts': 'export {};',
+		'bootstrap.ts': 'export {};',
+	};
+	const compiled = {
+		'server/scripts/compiler.js': "require('node:fs');",
+		'server/scripts/worker.js': '',
+		'modes/demo/server/ruleWorker.js': "require('../../../server/scripts/worker'); require('./rules');",
+		'modes/demo/server/rules/index.js': '',
+		'bootstrap.js': '',
+	};
+	const result = check(fixture(t, files, { compiled }));
+	assert.deepEqual(result.errors, []);
+	for (const { entries } of [result.source, result.runtime]) {
+		assert.deepEqual(entries['server/scripts/compiler.ts'], ['server/scripts/compiler.ts']);
+		assert.deepEqual(entries['modes/demo/server/ruleWorker.ts'],
+			['modes/demo/server/ruleWorker.ts', 'modes/demo/server/rules/index.ts', 'server/scripts/worker.ts']);
+		assert.deepEqual(entries['bootstrap.ts'], ['bootstrap.ts']);
+	}
+	const broken = check(fixture(t, { ...files, 'bootstrap.ts': "import './modes/demo/server/ruleWorker';" }));
+	assert.match(broken.errors.join('\n'), /bootstrap\.ts -> modes\/demo\/server\/ruleWorker\.ts/);
+});
+
 test('both entry points share mode data, with views confined to the browser', t => {
 	const files = {
 		'bootstrap.ts': "import './modes/client';",

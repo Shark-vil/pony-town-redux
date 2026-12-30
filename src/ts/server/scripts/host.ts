@@ -1,0 +1,252 @@
+import { ChildProcess, fork } from 'node:child_process';
+import { FSWatcher, mkdtempSync, rm, rmSync, watch } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from '../paths';
+import { CompileRequest, CompileResult, diagnostic, Diagnostic, Proposal, Report, RequestRule, ScriptMap, WorkerReply, WorkerRequest } from './contract';
+
+interface Revision {
+	id: number;
+	child: ChildProcess;
+	timer?: NodeJS.Timeout;
+	ready: boolean;
+	proven?: boolean;
+	recovery?: { failed: number; error: Diagnostic };
+	warning?: Diagnostic;
+}
+
+interface Pending<T> {
+	id: number;
+	target: T;
+	until: number;
+	accept: (proposal: Proposal) => void;
+}
+
+function child(file: string, cwd: string, memory: number) {
+	const loader = file.endsWith('.ts') ? ['-r', require.resolve('ts-node/register/transpile-only')] : [];
+	return fork(file, [], {
+		cwd, env: {}, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+		execArgv: [...loader, '--enable-source-maps', '--max-old-space-size=' + memory],
+	});
+}
+
+function stop(process: ChildProcess) {
+	process.removeAllListeners();
+	process.on('error', () => { });
+	process.kill('SIGKILL');
+}
+
+export class RuleHost<T extends string> {
+	private readonly directory = mkdtempSync(join(process.env.PONY_DEV_RUNTIME || tmpdir(), 'redux-rules-'));
+	private watcher?: FSWatcher;
+	private compiler?: ChildProcess;
+	private debounce?: NodeJS.Timeout;
+	private checking?: { revision: number; timer: NodeJS.Timeout };
+	private latest = 0;
+	private queued = false;
+	private candidate?: Revision;
+	private current?: Revision;
+	private backup?: number;
+	private sequence = 0;
+	private pending: Pending<T>[] = [];
+	private closed = false;
+
+	constructor(
+		private readonly map: ScriptMap,
+		private readonly validate: (target: T, proposal: Proposal) => boolean,
+		private readonly notify: (report: Report) => void,
+		private readonly project = root,
+	) { }
+
+	initialize() {
+		if (this.closed || this.watcher) return;
+		const source = join(this.project, 'src/ts/modes', this.map.id, 'server');
+		this.watcher = watch(source, { recursive: true }, (_, name) => {
+			if (!name || /^rules([\\/]|$)|^ruleWorker\.ts$/.test(name)) this.changed();
+		});
+		this.watcher.on('error', () => this.report(this.latest, 'Error', diagnostic('Watcher stopped. Restart development.')));
+		process.once('exit', this.dispose);
+		this.changed();
+	}
+
+	get active() {
+		return this.current?.ready && !this.current.recovery ? this.current.id : 0;
+	}
+
+	private report(revision: number, status: Report['status'], ...diagnostics: Diagnostic[]) {
+		this.notify({ revision, active: this.active, status, diagnostics });
+	}
+
+	private changed() {
+		if (this.closed) return;
+		if (this.candidate) this.retire(this.candidate);
+		this.candidate = undefined;
+		this.queued = false;
+		if (!this.debounce) this.latest++;
+		clearTimeout(this.debounce);
+		this.debounce = setTimeout(() => {
+			this.debounce = undefined;
+			this.report(this.latest, 'Compiling');
+			this.compile();
+		}, 90);
+	}
+
+	private compile() {
+		if (this.checking) {
+			this.queued = true;
+			return;
+		}
+		const revision = this.latest;
+		this.queued = false;
+		const output = join(this.directory, String(revision));
+		if (!this.compiler) {
+			const compiler = this.compiler = child(require.resolve('./compiler'), this.project, 384);
+			compiler.on('error', this.compilerFailed);
+			compiler.on('exit', this.compilerFailed);
+			compiler.on('message', ({ revision: done, errors }: CompileResult) => {
+				if (done !== this.checking?.revision) return;
+				clearTimeout(this.checking.timer);
+				this.checking = undefined;
+				if (done !== this.latest || errors.length) {
+					this.remove(done);
+					if (done === this.latest) this.report(done, 'Error', ...errors);
+				} else {
+					this.launch(done);
+				}
+				if (this.queued) this.compile();
+			});
+		}
+		this.checking = { revision, timer: setTimeout(this.compilerFailed, 15000) };
+		this.compiler.send({ mode: this.map.id, revision, output } satisfies CompileRequest);
+	}
+
+	private compilerFailed = () => {
+		if (!this.compiler) return;
+		stop(this.compiler);
+		this.compiler = undefined;
+		const failed = this.checking;
+		clearTimeout(failed?.timer);
+		this.checking = undefined;
+		if (failed) this.remove(failed.revision);
+		if (this.queued) this.compile();
+		else if (failed?.revision === this.latest) this.report(this.latest, 'Error', diagnostic('Compiler stopped or timed out.'));
+	};
+
+	private launch(id: number, recovery?: Revision['recovery']) {
+		const file = join(this.directory, String(id), 'modes', this.map.id, 'server/ruleWorker.js');
+		const worker: Revision = { id, ready: false, recovery, child: child(file, this.project, 64) };
+		if (recovery) this.current = worker;
+		else this.candidate = worker;
+
+		const failed = () => this.fail(worker, diagnostic('Script process stopped.'));
+		worker.child.on('error', failed);
+		worker.child.on('exit', failed);
+		worker.child.on('message', (reply: WorkerReply) => {
+			if (!reply || typeof reply !== 'object') return failed();
+			if ('error' in reply) return this.fail(worker, reply.error);
+			if ('ready' in reply) {
+				if (worker.ready) return failed();
+				clearTimeout(worker.timer);
+				worker.timer = undefined;
+				worker.ready = true;
+				worker.warning = reply.warning;
+				return;
+			}
+			const request = this.pending[0];
+			if (worker !== this.current || !request || reply.id !== request.id) return;
+			if (!this.validate(request.target, reply.proposal)) {
+				return this.fail(worker, diagnostic('Invalid proposal. No reward applied.'));
+			}
+			clearTimeout(worker.timer);
+			worker.proven = true;
+			this.pending.shift();
+			if (request.until >= Date.now()) request.accept(reply.proposal);
+			this.next(worker);
+		});
+		worker.timer = setTimeout(() => this.fail(worker, diagnostic('Initialization timed out.')), 2500);
+		worker.child.send({ map: this.map } satisfies WorkerRequest);
+	}
+
+	// Map controllers run synchronously once per tick. Never replace a handler in an IPC callback.
+	update() {
+		if (this.current?.ready && this.current.recovery) {
+			const { failed, error } = this.current.recovery;
+			this.current.recovery = undefined;
+			this.report(failed, 'Error', error);
+		}
+		const next = this.candidate;
+		if (!next?.ready || next.id !== this.latest) return;
+		if (this.current) {
+			// A succession of untried saves must not displace the last working Use handler.
+			const retain = !this.backup || !!this.current.proven;
+			if (retain) {
+				if (this.backup) this.remove(this.backup);
+				this.backup = this.current.id;
+			}
+			this.retire(this.current, retain);
+		}
+		this.current = next;
+		this.candidate = undefined;
+		if (next.warning) this.report(next.id, 'Warning', next.warning);
+		else this.report(next.id, 'Success');
+	}
+
+	readonly request: RequestRule<T> = (target, accept) => {
+		const active = this.current;
+		if (!active || !this.active || this.pending.length >= 16) return;
+		this.pending.push({ id: ++this.sequence, target, accept, until: Date.now() + 1000 });
+		if (this.pending.length === 1) this.next(active);
+	};
+
+	private next(worker: Revision) {
+		while (this.pending.length && this.pending[0].until < Date.now()) this.pending.shift();
+		if (!this.pending.length) return;
+		const { id, target } = this.pending[0];
+		worker.timer = setTimeout(() => this.fail(worker, diagnostic('Use timed out. No reward applied.')), 500);
+		worker.child.send({ id, target } satisfies WorkerRequest);
+	}
+
+	private fail(worker: Revision, error: Diagnostic) {
+		if (worker === this.candidate) {
+			this.candidate = undefined;
+		} else if (worker !== this.current) {
+			return;
+		}
+		this.retire(worker);
+		if (!this.current && this.backup) {
+			const previous = this.backup;
+			this.backup = undefined;
+			this.launch(previous, { failed: worker.id, error });
+		} else {
+			this.report(worker.id, 'Error', error);
+		}
+	}
+
+	private retire(worker: Revision, retain = false) {
+		if (this.current === worker) {
+			this.pending = [];
+			this.current = undefined;
+		}
+		clearTimeout(worker.timer);
+		stop(worker.child);
+		if (!retain) this.remove(worker.id);
+	}
+
+	private remove(id: number) {
+		rm(join(this.directory, String(id)), { recursive: true, force: true }, () => { });
+	}
+
+	readonly dispose = () => {
+		if (this.closed) return;
+		this.closed = true;
+		process.off('exit', this.dispose);
+		this.watcher?.close();
+		clearTimeout(this.debounce);
+		clearTimeout(this.checking?.timer);
+		if (this.compiler) stop(this.compiler);
+		if (this.current) this.retire(this.current, true);
+		if (this.candidate) this.retire(this.candidate, true);
+		this.candidate = undefined;
+		rmSync(this.directory, { recursive: true, force: true, maxRetries: 2 });
+	};
+}

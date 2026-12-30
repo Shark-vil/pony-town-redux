@@ -5,11 +5,21 @@
 | Change | Edit and check |
 | --- | --- |
 | Map, spawn or greeting | In [server/index.ts](server/index.ts) edit the spawn area or the Trailhead text. Click the sign within five tiles. Only you should see the greeting. Use a fresh character to test a new spawn. |
-| Reward | In [server/index.ts](server/index.ts) set `woodPerHarvest` to 3. Click the leafy tree three tiles west of spawn. Look for three wood in your private reply. Restore 2. |
-| Return time | In [server/gathering.ts](server/gathering.ts) change the last branch's `respawnSeconds` from 8 to 5. Click the small pine two tiles east and three south of spawn twice. Keep the tile clear. Both players should see one pine after five seconds. Restore 8. |
+| Reward | In [server/rules/index.ts](server/rules/index.ts) set `woodPerHarvest` to 3. Click the leafy tree three tiles west of spawn. Look for three wood in your private reply. Restore 2. |
+| Return time | In [server/rules/pine.ts](server/rules/pine.ts) change the last branch's `respawnSeconds` from 8 to 5. Click the small pine two tiles east and three south of spawn twice. Keep the tile clear. Both players should see one pine after five seconds. Restore 8. |
 | Sharing | [Inventory](server/inventory.ts) counts up to 99 wood per character. [Chest](server/chest.ts) moves one unit per click. The box stores wood and the sign below it takes wood. |
 
-After each edit or undo, stop the game processes, run `npm run build` from the repository root, restart and reload both clients. Reconnecting preserves bags until the map closes or the process restarts. Each installation starts empty. Character positions are saved under the server ID.
+## Live rules
+
+[Start both servers in development](../../../../README.md#try-an-expedition-rule). Enter through Play with two characters. Keep both clients connected for these edits.
+
+1. Change the reward in [rules/index.ts](server/rules/index.ts). Use whole numbers from 1 to 99. Save and watch the Expedition terminal for **Compiling**, then **Success** with the active revision. Gather again. The new reward adds to your previous bag. Only the collector sees the total. Restore 2.
+2. Gather both branches, then set `respawnSeconds` to 5 in [rules/pine.ts](server/rules/pine.ts). That pine still returns on the original eight-second deadline. Gather both again and step clear. Both players should see one return after five seconds. Restore 8. Use whole delays from 1 to 3,600 seconds. A blocked spot retries after one second.
+3. For a warning, try a reward of 12. For a type error, try `const woodPerHarvest: number = 'three';`. An error leaves the previous revision active. Restore `const woodPerHarvest = 2;` and save. If no version has worked yet, gathering waits for the first successful check.
+
+A failed Use drops the request and restores the previous working snapshot when available. Save a fix to retry. Bags, the chest, remaining branches, positions and scheduled returns belong to the game. Reconnecting keeps the bag until the map closes or the process restarts. Positions are saved under the server ID.
+
+Keep live edits in `server/rules/` and use static imports for helpers from that folder. Changes to inventory shape, placement, registration, shared definitions or the protocol require a coordinated build. For those edits and every production change, stop the processes, run `npm run build` at the game root, restart and reload both clients. For sprite or gameplay metadata changes use `npm run build-sprites`. See [the process boundary](../../../../docs/README.md#reload-a-rule).
 
 ## Objects and appearance
 

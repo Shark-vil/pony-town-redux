@@ -303,6 +303,7 @@ export interface ServerEntityWithClient extends ServerEntity {
 export interface Controller {
 	initialize(now: number): void;
 	update(delta: number, now: number): void;
+	dispose?(): void;
 	sparseUpdate?(): void;
 	toggleWall?(x: number, y: number, type: TileType): void;
 	removeWalls?(): void;

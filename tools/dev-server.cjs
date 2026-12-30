@@ -2,6 +2,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { parseArgs } = require('node:util');
@@ -19,9 +20,11 @@ const endpoint = windows ? `\\\\.\\pipe\\${project}` : `\0${project}`;
 const controlKey = path.join(state, 'control-key');
 const children = new Set();
 
-function run(program, args, options = {}) {
+function run(program, args, { onMessage, ...options } = {}) {
 	return new Promise((resolve, reject) => {
-		const child = spawn(program, args, { stdio: 'inherit', detached: !windows, ...options });
+		const stdio = onMessage ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit';
+		const child = spawn(program, args, { stdio, detached: !windows, ...options });
+		if (onMessage) child.once('message', onMessage);
 		children.add(child);
 		child.once('error', reject);
 		child.once('close', (code, signal) => {
@@ -203,12 +206,20 @@ async function launch(mode, sprites, tests, dev) {
 
 		if (dev) {
 			status = `Development watchers at ${origin.href}`;
+			// Windows taskkill ends the entire tree without running the game's exit handlers.
+			const runtime = fs.mkdtempSync(path.join(os.tmpdir(), 'redux-dev-'));
+			process.once('exit', () => fs.rmSync(runtime, { recursive: true, force: true, maxRetries: 3 }));
+			const generated = Promise.withResolvers();
+			const gulp = run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--wait-for-compile',
+				'--port', String(config.port), ...(sprites ? ['--sprites', '--fast'] : []),
+				// The development compiler intentionally never writes rule modules to src/scripts.
+				...(tests ? ['--tests', '--typescript', '--initial'] : [])],
+			{ env: { ...process.env, PONY_DEV_RUNTIME: runtime, TS_NODE_FILES: 'true' }, onMessage: generated.resolve });
+			await Promise.race([gulp, generated.promise]);
 			await Promise.race([
-				run(process.execPath, ['node_modules/typescript/bin/tsc', '--rootDir', 'src/ts',
-					'--outDir', 'src/scripts', '--watch']),
+				gulp,
+				run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.dev.json', '--watch']),
 				run(process.execPath, ['node_modules/webpack/bin/webpack.js', 'serve', '--config', 'webpack.dev.js']),
-				run(process.execPath, ['node_modules/gulp/bin/gulp.js', 'dev', '--wait-for-compile', '--port', String(config.port),
-					...(sprites ? ['--sprites', '--fast'] : []), ...(tests ? ['--tests'] : [])]),
 			]);
 			throw new Error('A development watcher stopped.');
 		}

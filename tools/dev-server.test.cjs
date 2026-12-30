@@ -9,6 +9,23 @@ const { promisify } = require('node:util');
 
 const exec = promisify(execFile);
 
+test('development checks the host without importing or emitting live rules', () => {
+	const ts = require('typescript');
+	const root = path.resolve(__dirname, '..');
+	const load = file => ts.parseJsonConfigFileContent(ts.readConfigFile(path.join(root, file), ts.sys.readFile).config,
+		ts.sys, root, {}, path.join(root, file));
+	const dev = load('tsconfig.dev.json');
+	assert.deepEqual(dev.errors, []);
+	assert.equal(dev.options.noEmitOnError, true);
+	const program = ts.createProgram(dev.fileNames, dev.options);
+	const files = program.getSourceFiles().map(s => s.fileName.replaceAll('\\', '/'));
+	assert.equal(files.some(f => f.endsWith('/expedition/server/gathering.ts')), true);
+	assert.equal(files.some(f => /\/modes\/[^/]+\/server\/(rules\/|ruleWorker\.ts$)/.test(f)), false);
+	const clean = load('tsconfig.json');
+	assert.ok(clean.fileNames.some(f => f.endsWith('/expedition/server/rules/pine.ts')));
+	assert.ok(clean.fileNames.some(f => f.endsWith('/expedition/server/ruleWorker.ts')));
+});
+
 test('host manager starts, restarts and stops with local MongoDB and no Docker on PATH', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pony-server-test-'));
 	const script = path.join(root, 'tools', 'dev-server.cjs');
@@ -72,6 +89,45 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		assert.match(await command('restart'), /Server is ready/);
 		assert.match(await command('stop'), /Server stopped/);
 		assert.match(await command('status'), /Server is stopped/);
+
+		// The manager must wait for generation and clean its own temporary snapshots on forced stop.
+		const gulp = 'node_modules/gulp/bin/gulp.js';
+		const tsc = 'node_modules/typescript/bin/tsc';
+		const webpack = 'node_modules/webpack/bin/webpack.js';
+		for (const file of [gulp, tsc, webpack]) await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+		await fs.writeFile(path.join(root, gulp), `
+			const fs = require('node:fs');
+			if (process.env.TS_NODE_FILES !== 'true' || !process.argv.includes('--typescript') ||
+				!process.argv.includes('--initial') || !process.argv.includes('--tests')) process.exit(2);
+			setTimeout(() => {
+				fs.writeFileSync('generated', process.env.PONY_DEV_RUNTIME);
+				process.send('generated');
+			}, 200);
+			setInterval(() => {}, 1000);
+		`);
+		for (const file of [tsc, webpack]) {
+			await fs.writeFile(path.join(root, file), `
+				const fs = require('node:fs');
+				if (!fs.existsSync('generated')) process.exit(1);
+				fs.writeFileSync('${path.basename(file)}.args', process.argv.slice(2).join(' '));
+				setInterval(() => {}, 1000);
+			`);
+		}
+		const dev = spawn(process.execPath, [script, 'dev', '--db=local', '--tests'], { env, timeout: 15000 });
+		const stopped = once(dev, 'close');
+		for (let i = 0; i < 100 && dev.exitCode === null; i++) {
+			if (await fs.access(path.join(root, 'tsc.args')).then(() => true, () => false) &&
+				await fs.access(path.join(root, 'webpack.js.args')).then(() => true, () => false)) break;
+			await new Promise(resolve => setTimeout(resolve, 50));
+		}
+		assert.equal(await fs.readFile(path.join(root, 'tsc.args'), 'utf8'), '-p tsconfig.dev.json --watch');
+		assert.equal(await fs.readFile(path.join(root, 'webpack.js.args'), 'utf8'), 'serve --config webpack.dev.js');
+		const runtime = await fs.readFile(path.join(root, 'generated'), 'utf8');
+		assert.equal(path.dirname(runtime), os.tmpdir());
+		await fs.access(runtime);
+		assert.match(await command('stop'), /Server stopped/);
+		await stopped;
+		await assert.rejects(fs.access(runtime), { code: 'ENOENT' });
 	} finally {
 		await command('stop').catch(() => {});
 		await fs.rm(root, { recursive: true, force: true });

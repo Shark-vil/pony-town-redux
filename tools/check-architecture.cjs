@@ -183,7 +183,9 @@ function scan(project, compiled = false) {
 
 function inventory(graph) {
 	const roots = Object.keys(graph).filter(name =>
-		name === 'server/server.ts' || /^bootstrap(-admin|-tools|-es)?\.ts$/.test(name) || name.startsWith('tools/'));
+		name === 'server/server.ts' || name === 'server/scripts/compiler.ts' ||
+		/^modes\/[^/]+\/server\/ruleWorker\.ts$/.test(name) ||
+		/^bootstrap(-admin|-tools|-es)?\.ts$/.test(name) || name.startsWith('tools/'));
 	const paths = new Map();
 	const entries = {};
 	for (const root of roots) {

@@ -360,6 +360,8 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
     ├── README.md
     ├── server/
     │   ├── index.ts
+    │   ├── ruleWorker.ts
+    │   ├── rules/
     │   ├── gathering.ts
     │   ├── inventory.ts
     │   └── chest.ts
@@ -433,7 +435,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Reader">Beginner</td>
-<td data-label="First task">Follow the <a href="../docs/README.md#first-change">sign tutorial</a> today. In Expedition change <code>woodPerHarvest</code> from 2 to 3, restart and pick up wood.</td>
+<td data-label="First task">Follow the <a href="../docs/README.md#first-change">sign tutorial</a> today. In development change <code>woodPerHarvest</code> from 2 to 3 in Expedition, save and pick up wood.</td>
 <td data-label="What must be clear">Where to edit, how to run, which result to expect and how to undo it. No package or network knowledge required.</td>
 </tr>
 <tr>
@@ -517,6 +519,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </section>
 <section id="fw02c">
 <h2><span>FW02C</span>Script hot reload in development</h2>
+<p>In <a href="../src/ts/modes/expedition/README.md#live-rules">Expedition</a> change the reward in <code>server/rules/index.ts</code> or the delay in <code>server/rules/pine.ts</code>. A pending return keeps its original deadline. Restore 2 wood and 8 seconds and save again. Rebuild for a new map layout, state shape or protocol.</p>
 <p>Save a trusted mode script and try the change in Play without restarting the server, rebuilding the map or reconnecting. Compile only affected files. Check the newest revision in a separate process before switching handlers between ticks.</p>
 <p>Update one in-game popup as the script compiles. Show success, warnings or errors and the active version. Send details to the developer’s browser console with the source file, line and column. Keep these tools out of production and ordinary player sessions.</p>
 <p class="accept"><strong>Acceptance.</strong> Change the wood reward and pine timer separately. Break the script, trigger a handler timeout and save a fix. Keep the last working version, both connections, inventories, chest and pending timers. Check for duplicate rewards and respawns. See the <a href="framework.md#fw02c-script-hot-reload-in-development">reload checks</a>.</p>

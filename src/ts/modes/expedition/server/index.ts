@@ -5,10 +5,8 @@ import { createServerMap, setTile } from '../../../server/serverMap';
 import { createInteractions, createSignWithText } from '../../../server/sdk';
 import { World } from '../../../server/world';
 import { placeChest } from './chest';
-import { placeGatheringSpots } from './gathering';
+import { gatheringRules, placeGatheringSpots } from './gathering';
 import { createInventory } from './inventory';
-
-const woodPerHarvest = 2;
 
 export const expedition = {
 	id: 'expedition',
@@ -33,7 +31,7 @@ export function createExpedition(world: World) {
 	world.addEntity(sign, map);
 	const place = createInteractions(world, map);
 	const inventory = createInventory();
-	placeGatheringSpots(place, inventory, woodPerHarvest);
+	placeGatheringSpots(place, inventory, gatheringRules(map));
 	placeChest(place, inventory);
 	return map;
 }

@@ -661,6 +661,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 			if (map.instance && map.lastUsed < mapDiscardThreshold) {
 				this.maps.splice(i, 1);
+				for (const controller of map.controllers) controller.dispose?.();
 				// const pool = this.mapPools.get(map.id);
 
 				// if (pool && pool.dispose(map)) {

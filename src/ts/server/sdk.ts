@@ -19,19 +19,28 @@ const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };
 /** @inline */
 type PlacementKind = keyof typeof objects;
 
+export interface UseResult {
+	message: string;
+	respawnSeconds?: number;
+}
+
+// A deferred rule may only change game state inside the accepted commit.
+export type PrepareUse = (accept: (commit: () => UseResult) => void) => void;
+
 /**
  * Server SDK v1. Place a named object for the lifetime of one map.
  * @param kind - Placement name for an object with a sprite and collider.
  * @param x - Horizontal coordinate in tiles.
  * @param y - Vertical coordinate in tiles.
  * @param name - Label shown on hover.
- * @param use - Synchronous rule. Return a private message. A positive finite respawnSeconds
- * removes the object until that delay elapses. Omit it to keep the object in place.
+ * @param use - Return a private reply or prepare a deferred commit. The server checks the
+ * actor and target again before committing. A positive finite respawnSeconds removes the
+ * object until that delay elapses. Omit it to keep the object in place.
  * @returns Nothing. The map owns the interaction and any pending return.
  */
 export type Place = (
 	kind: PlacementKind, x: number, y: number, name: string,
-	use: (characterId: string) => { message: string; respawnSeconds?: number }
+	use: (characterId: string) => UseResult | PrepareUse
 ) => void;
 
 /**
@@ -57,17 +66,29 @@ export function createInteractions(world: World, map: ServerMap): Place {
 			setEntityName(entity, name);
 			entity.interactRange = 4;
 			entity.interact = (target, client) => {
-				if (target !== entity || world.getEntityById(entity.id) !== entity || !world.maps.includes(map) ||
-					entity.region !== getRegionGlobal(map, entity.x, entity.y) || client.map !== map || !client.isConnected ||
-					client.loading || client.offline || client.isSwitchingMap || client.shadowed ||
-					world.clientsByAccount.get(client.accountId) !== client || !entityInRange(entity, client.pony)) return;
+				const { accountId, characterId, pony } = client;
+				const valid = () => target === entity && world.getEntityById(entity.id) === entity && world.maps.includes(map) &&
+					entity.region === getRegionGlobal(map, entity.x, entity.y) && client.map === map && client.isConnected &&
+					!client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
+					client.pony === pony && client.characterId === characterId && client.accountId === accountId &&
+					world.clientsByAccount.get(accountId) === client && entityInRange(entity, pony);
+				if (!valid()) return;
 
-				const { message, respawnSeconds } = use(client.characterId);
-				if (respawnSeconds !== undefined && Number.isFinite(respawnSeconds) && respawnSeconds > 0) {
-					world.removeEntity(entity, map);
-					due = world.now / 1000 + respawnSeconds;
-				}
-				saySystem(client, message);
+				const finish = ({ message, respawnSeconds }: UseResult) => {
+					if (respawnSeconds !== undefined && Number.isFinite(respawnSeconds) && respawnSeconds > 0) {
+						world.removeEntity(entity, map);
+						due = world.now / 1000 + respawnSeconds;
+					}
+					saySystem(client, message);
+				};
+				const result = use(characterId);
+				if (typeof result !== 'function') return finish(result);
+				let accepted = false;
+				result(commit => {
+					if (accepted || !valid()) return;
+					accepted = true;
+					finish(commit());
+				});
 			};
 			return world.addEntity(entity, map);
 		}
