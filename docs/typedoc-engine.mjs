@@ -5,8 +5,6 @@ import sdk from './typedoc.mjs'
 const root = resolve(sdk.basePath, 'src/ts')
 const modules = [
 	'modes/server', 'modes/shared', 'modes/client',
-	'modes/expedition/server/index', 'modes/expedition/server/gathering',
-	'modes/expedition/server/inventory', 'modes/expedition/server/chest',
 	'common/serverContracts', 'common/clientContracts', 'common/interfaces', 'common/adminInterfaces',
 	'common/mapEditor', 'common/scriptReport', 'common/encoders/updateEncoder', 'common/encoders/updateDecoder',
 	'common/region', 'common/worldMap', 'common/movementUtils', 'common/camera', 'common/collision', 'common/colliders',

@@ -13,19 +13,22 @@ Use the <a href="/api/index.html" target="_self">server SDK</a> for the supporte
 | Commit after an asynchronous rule finishes | <a href="/api/types/PrepareUse.html" target="_self">PrepareUse</a> | [Reload a rule](./reload.md) |
 | Expose a Use action in the inspector | <a href="/api/types/MapOperation.html" target="_self">MapOperation</a> describes the field. <a href="/api/types/RegisteredOperation.html" target="_self">RegisteredOperation</a> adds the handler. | [Bind an action](./actions.md) |
 
+## Expedition example
+
+[Trace a transfer](./gather.md) from the [mode entry](/source/src/ts/modes/expedition/server/index.ts.txt) through [gathering](/source/src/ts/modes/expedition/server/gathering.ts.txt), [inventory](/source/src/ts/modes/expedition/server/inventory.ts.txt) and the [shared chest](/source/src/ts/modes/expedition/server/chest.ts.txt). These files implement one game mode.
+
 ## Change the engine in a fork
 
 The engine index covers selected exported modules. These interfaces can change between revisions. Check the caller and the tests before copying an internal helper. In particular, a socket signature describes what a peer can send. The receiver decides whether to accept it.
 
 | Task | Entry points |
 | --- | --- |
-| Install maps and choose the mode's capabilities | <a href="/engine/interfaces/modes_server.ServerMode.html" target="_self">ServerMode</a>, <a href="/engine/classes/server_world.World.html" target="_self">World</a>, <a href="/engine/modules/modes_expedition_server.html" target="_self">Expedition</a> |
+| Install maps and choose the mode's capabilities | <a href="/engine/interfaces/modes_server.ServerMode.html" target="_self">ServerMode</a>, <a href="/engine/classes/server_world.World.html" target="_self">World</a> |
 | Create terrain and place live entities | <a href="/engine/modules/server_serverMap.html" target="_self">Map construction and saves</a>, <a href="/engine/modules/server_controllerUtils.html" target="_self">placement helpers</a>, <a href="/engine/modules/server_serverInterfaces.html" target="_self">server types</a> |
 | Change a sprite or collider | <a href="/engine/modules/modes_shared.html" target="_self">Shared registration</a>, <a href="/engine/modules/modes_client.html" target="_self">client views</a>, <a href="/engine/modules/client_entities.html" target="_self">view binding</a>, [pine walkthrough](./pine.md) |
 | Handle input, movement and collision | <a href="/engine/modules/client_playerActions.html" target="_self">Player input</a>, <a href="/engine/modules/common_movementUtils.html" target="_self">movement</a>, <a href="/engine/modules/common_collision.html" target="_self">collision</a>, [server checks](./movement.md) |
 | Send a request, choose recipients or synchronize state | [Network messages](./network.md), <a href="/engine/modules/server_chat.html" target="_self">chat</a>, <a href="/engine/modules/server_playerVisibility.html" target="_self">visibility</a>, <a href="/engine/modules/server_regionUtils.html" target="_self">region subscriptions</a> |
 | Handle a click or party action | <a href="/engine/modules/server_playerUtils.html" target="_self">Player actions</a>, <a href="/engine/modules/server_services_party.html" target="_self">party service</a>, <a href="/engine/modules/server_mapActions.html" target="_self">object bindings</a> |
-| Track resources and transfers | Expedition's <a href="/engine/modules/modes_expedition_server_gathering.html" target="_self">gathering</a>, <a href="/engine/modules/modes_expedition_server_inventory.html" target="_self">inventory</a> and <a href="/engine/modules/modes_expedition_server_chest.html" target="_self">chest</a> belong to that mode. [Trace a transfer](./gather.md). |
 | Check a reload or a rejected rule | <a href="/engine/modules/server_scripts_contract.html" target="_self">Rule process messages</a>, <a href="/engine/modules/common_scriptReport.html" target="_self">developer reports</a>, [diagnostics](./reload.md) |
 | Edit, publish or recover a map | <a href="/engine/modules/common_mapEditor.html" target="_self">Draft types</a>, <a href="/engine/modules/server_mapEditor.html" target="_self">permissions</a>, <a href="/engine/modules/server_editorLayout.html" target="_self">bounds</a>, <a href="/engine/modules/server_editorStorage.html" target="_self">published revisions</a>, <a href="/engine/modules/server_mapSlots.html" target="_self">building slots</a> |
 

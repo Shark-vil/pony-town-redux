@@ -10,7 +10,7 @@ const paths = engine.entryPoints.map(file => relative(game, file))
 paths.push('src/ts/server/sdk.ts', 'src/ts/server/start.ts', 'src/ts/server/maps/town.ts',
 	'src/ts/server/scripts/host.ts', 'src/ts/server/scripts/compiler.ts', 'src/ts/server/scripts/worker.ts',
 	'src/ts/modes/expedition/shared/entities.ts', 'src/ts/modes/expedition/client/entities.ts')
-for (const name of ['rules/index', 'rules/pine', 'ruleWorker']) {
+for (const name of ['index', 'gathering', 'inventory', 'chest', 'rules/index', 'rules/pine', 'ruleWorker']) {
 	paths.push('src/ts/modes/expedition/server/' + name + '.ts')
 }
 paths.push('src/ts/tests/server/playerUtils.spec.ts', 'src/ts/tests/server/protocolCompatibility.spec.ts',

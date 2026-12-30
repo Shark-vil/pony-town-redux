@@ -9,7 +9,7 @@ Use Node.js 24.15 or later in the 24.x series. Complete the game's [first build]
 - Run `npm run docs:dev` to generate both API references and edit the Markdown in [docs/guide](guide/index.md) with live preview. Restart this command after TypeScript changes to refresh the references and source listings.
 - Run `npm run docs:build` followed by `npm run docs:preview` to check the production site. Open the local address printed by VitePress. Press Ctrl+C to stop the preview.
 
-Keep changes to guides, TSDoc and the corresponding code together. [TypeDoc](typedoc.mjs) reads the server SDK from this checkout. Add selected engine modules to [the engine index](typedoc-engine.mjs) and link their tasks in [Find an API](guide/reference.md). The [generator](build.mjs) publishes their source alongside the reference. Check each new listing before publishing.
+Keep changes to guides, TSDoc and the corresponding code together. [TypeDoc](typedoc.mjs) reads the server SDK from this checkout. Add selected engine modules to [the engine index](typedoc-engine.mjs) and link their tasks in [Find an API](guide/reference.md). The [generator](build.mjs) publishes their source alongside the reference. List example mode files only in the generator and link them from walkthroughs. Check each new listing before publishing.
 
 The [docs workflow](../.github/workflows/docs.yml) builds both the guides and API from the commit pushed to `master`. It uploads `docs/guide/.vitepress/dist` as the `redux-docs` artifact. Generated pages, source listings and caches stay outside Git.
 
