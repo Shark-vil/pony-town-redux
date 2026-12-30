@@ -214,7 +214,7 @@ Begin with map placement, interaction, a private message and a map-owned delay. 
 
 An author can add a server with a map, spawn and clickable sign by editing one mode folder, one static registration and a local server entry. Editing a reward or adding a resource with existing art stays inside the folder. A new object type also needs explicit shared and client registration under `modes/`. The engine supplies the operations. It has no list of Expedition rules or objects.
 
-Use the [proposed layout](#proposed-source-layout) and [implementation prompt](framework-mode-isolation-prompt.md). Keep direct TypeScript imports, the current Play selector and one coordinated build. Reviewed mode code runs with the privileges of its host. Folder boundaries provide organization and build checks. Runtime discovery, sandboxing and independent installation belong to [FW08](#fw08-distribution-and-isolation).
+Use the [proposed layout](#proposed-source-layout) and [original implementation prompt](https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md). Keep direct TypeScript imports, the current Play selector and one coordinated build. Reviewed mode code runs with the privileges of its host. Folder boundaries provide organization and build checks. Runtime discovery, sandboxing and independent installation belong to [FW08](#fw08-distribution-and-isolation).
 
 ### FW02B.1 Server and lifecycle
 

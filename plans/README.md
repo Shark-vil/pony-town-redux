@@ -82,7 +82,7 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 
 Keep the social game as the default and [Expedition](framework.md#expedition) as the only bundled example. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. Town maps stay behind [their default entry](../src/ts/server/maps/town.ts). Full town extraction remains future work. Framework cards do not count toward the upstream gaps. Card IDs stay stable when priorities change.
 
-[FW02B implementation and verification instructions](framework-mode-isolation-prompt.md)
+[FW02B implementation and verification instructions](https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md)
 
 [FW02C and FW05.1–FW05.2 implementation and verification instructions](framework-runtime-editor-prompt.md)
 
@@ -96,7 +96,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 	- [x] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views) · [Catalog, save recovery and artwork](framework-log.md#fw02b2-content-and-views)
 	- [x] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough) · [Temporary mode and teardown](framework-log.md#fw02b3-author-walkthrough)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
-- [ ] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only
+- [ ] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing)
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
 	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · Development and production
 	- [ ] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · Reuse the same operations in FW06
