@@ -79,7 +79,7 @@ Keep GPT-6.3 Astra in Persistent mode as the primary architect, implementation a
 Select subagents according to the complexity, risk, and independence requirements of their assigned tasks:
 
 - **GPT-6.3 Astra (high):** mandatory independent milestone reviews, architectural correctness, compatibility, and implementation quality.
-- **GPT-6.3 Astra (max):** critical reviews involving process isolation, security boundaries, authorization, concurrency, transactional integrity, persistence, and cross-milestone architectural consistency.
+- **GPT-6.3 Astra (xhigh):** critical reviews involving process isolation, security boundaries, authorization, concurrency, transactional integrity, persistence, and cross-milestone architectural consistency.
 - **GPT-6.2 Sol (high):** independent regression testing, BrowserMCP verification, reproduction of defects, test coverage analysis, and compatibility checks.
 - **GPT-6.2 Sol (medium):** documentation consistency and straightforward verification tasks.
 - **GPT-6 Luna (high):** narrowly scoped, read-only source discovery and dependency tracing when beneficial.
