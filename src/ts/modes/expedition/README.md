@@ -19,7 +19,7 @@
 
 A failed Use drops the request and restores the previous working snapshot when available. Save a fix to retry. Bags, the chest, remaining branches, positions and scheduled returns belong to the game. Reconnecting keeps the bag until the map closes or the process restarts. Positions are saved under the server ID.
 
-Keep live edits in `server/rules/` and use static imports for helpers from that folder. Changes to inventory shape, placement, registration, shared definitions or the protocol require a coordinated build. For those edits and every production change, stop the processes, run `npm run build` at the game root, restart and reload both clients. For sprite or gameplay metadata changes use `npm run build-sprites`. See [the process boundary](../../../../docs/README.md#reload-a-rule).
+Keep live edits in `server/rules/` and use static imports for helpers from that folder. A failed Use pays nothing. The host keeps a fallback for each resource and the last revision that worked for both. Check **Active** before retrying because recovery replaces the whole script for both resources. Changes to inventory shape, placement, registration, shared definitions or the protocol require a coordinated build. For those edits and every production change, stop the processes, run `npm run build` at the game root, restart and reload both clients. For sprite or gameplay metadata changes use `npm run build-sprites`. See [the process boundary](../../../../docs/README.md#reload-a-rule).
 
 ## Try a map draft
 

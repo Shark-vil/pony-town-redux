@@ -12,7 +12,7 @@ Use this guide to change the current game directly. Start from the repository ro
 
 [Gathering](../src/ts/modes/expedition/server/gathering.ts) checks the proposal and asks [the SDK](../src/ts/server/sdk.ts) to commit. The SDK checks the original connection, character, map, target and range again. Only then does the game change the bag and branches, send the private reply and schedule a return. An ordinary `place` callback can still return its reply synchronously. See the [world checks](../src/ts/tests/server/world.spec.ts) and [process checks](../src/ts/tests/server/scriptReload.spec.ts).
 
-Use static imports for helpers inside the rules folder. The checker rejects `require` and dynamic imports. Development accepts up to 32 rule files totalling 512 KiB. A check has 15 seconds, initialization 2.5 seconds and Use 500 ms. At most 16 requests wait or run per world. Expired or superseded requests have no effect. The worker has ordinary OS privileges. Use only reviewed scripts. Production uses the clean build directly and starts no script processes.
+Use static imports for helpers inside the rules folder. The checker rejects `require` and dynamic imports. If you create, rename or delete a helper, the checker resolves imports again. A new `reward.ts` can take precedence over `reward/index.ts` even when the importer did not change. Development accepts up to 32 rule files totalling 512 KiB. A check has 15 seconds, initialization 2.5 seconds and Use 500 ms. At most 16 requests wait or run per world. Expired or superseded requests have no effect. The worker has ordinary OS privileges. Use only reviewed scripts. Production uses the clean build directly and starts no script processes.
 
 ## Edit a map
 

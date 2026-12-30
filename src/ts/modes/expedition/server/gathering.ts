@@ -7,7 +7,8 @@ import type { Initialize, Proposal, RequestRule } from '../../../server/scripts/
 import { RuleHost } from '../../../server/scripts/host';
 import type { Inventory } from './inventory';
 
-type Resource = 'tree' | 'branchPine';
+const resources = ['tree', 'branchPine'] as const;
+type Resource = typeof resources[number];
 
 export function validHarvest(kind: Resource, proposal: Proposal) {
 	return !!proposal && Number.isInteger(proposal.amount) && proposal.amount >= 1 &&
@@ -26,7 +27,7 @@ export function sendScriptReport(world: World, map: ServerMap, report: ScriptRep
 export function gatheringRules(world: World, map: ServerMap): RequestRule<Resource> {
 	const description = { id: map.id, width: map.width, height: map.height };
 	if (DEVELOPMENT && !TESTS) {
-		const host = new RuleHost(description, validHarvest, report => {
+		const host = new RuleHost(description, resources, validHarvest, report => {
 			console.log(`[${map.id}] ${report.status} #${report.revision}, active #${report.active}`, ...report.diagnostics);
 			sendScriptReport(world, map, report);
 		});

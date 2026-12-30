@@ -11,7 +11,6 @@ interface Revision {
 	child: ChildProcess;
 	timer?: NodeJS.Timeout;
 	ready: boolean;
-	proven?: boolean;
 	recovery?: { failed: number; error: Diagnostic };
 	warning?: Diagnostic;
 }
@@ -49,13 +48,17 @@ export class RuleHost<T extends string> {
 	private queued = false;
 	private candidate?: Revision;
 	private current?: Revision;
-	private backup?: number;
+	// The null key keeps one revision that handled every target.
+	private readonly backups = new Map<T | null, number>();
+	// A revision can prove different targets before and after a recovery.
+	private readonly proven = new Map<number, Set<T>>();
 	private sequence = 0;
 	private pending: Pending<T>[] = [];
 	private closed = false;
 
 	constructor(
 		private readonly map: ScriptMap,
+		private readonly targets: readonly T[],
 		private readonly validate: (target: T, proposal: Proposal) => boolean,
 		private readonly notify: (report: ScriptReport) => void,
 		private readonly project = root,
@@ -148,6 +151,8 @@ export class RuleHost<T extends string> {
 	private launch(id: number, recovery?: Revision['recovery']) {
 		const file = join(this.directory, String(id), 'modes', this.map.id, 'server/ruleWorker.js');
 		const worker: Revision = { id, ready: false, recovery, child: child(file, this.project, 64) };
+		const proven = this.proven.get(id) || new Set<T>();
+		this.proven.set(id, proven);
 		if (recovery) this.current = worker;
 		else this.candidate = worker;
 
@@ -171,7 +176,7 @@ export class RuleHost<T extends string> {
 				return this.fail(worker, diagnostic('Invalid proposal. No reward applied.'));
 			}
 			clearTimeout(worker.timer);
-			worker.proven = true;
+			proven.add(request.target);
 			this.pending.shift();
 			if (request.until >= Date.now()) request.accept(reply.proposal);
 			this.next(worker);
@@ -182,31 +187,38 @@ export class RuleHost<T extends string> {
 
 	// Map controllers run synchronously once per tick. Never replace a handler in an IPC callback.
 	update() {
-		if (this.current?.ready && this.current.recovery) {
-			const { failed, error } = this.current.recovery;
-			this.current.recovery = undefined;
-			this.report(failed, 'Error', error);
-		}
+		const current = this.current;
+		const recovery = current?.recovery;
 		const next = this.candidate;
-		if (!next?.ready || next.id !== this.latest) return;
-		if (this.current) {
-			// A succession of untried saves must not displace the last working Use handler.
-			const retain = !this.backup || !!this.current.proven;
-			if (retain) {
-				if (this.backup) this.remove(this.backup);
-				this.backup = this.current.id;
+		if (!next?.ready || next.id !== this.latest) {
+			if (current?.ready && recovery) {
+				current.recovery = undefined;
+				this.report(recovery.failed, 'Error', recovery.error);
 			}
-			this.retire(this.current, retain);
+			return;
+		}
+		if (current) {
+			// Partial revisions can fail on opposite targets. Keep one last complete fallback too.
+			const old = new Set(this.backups.values());
+			const proven = this.proven.get(current.id)!;
+			for (const target of this.targets) {
+				if (!this.backups.has(target) || proven.has(target)) this.backups.set(target, current.id);
+			}
+			if (this.targets.every(target => proven.has(target))) this.backups.set(null, current.id);
+			const keep = new Set(this.backups.values());
+			for (const id of old) if (!keep.has(id)) this.remove(id);
+			this.retire(current, keep.has(current.id));
 		}
 		this.current = next;
 		this.candidate = undefined;
+		if (recovery) this.report(recovery.failed, 'Error', recovery.error);
 		if (next.warning) this.report(next.id, 'Warning', next.warning);
 		else this.report(next.id, 'Success');
 	}
 
 	readonly request: RequestRule<T> = (target, accept) => {
 		const active = this.current;
-		if (!active || !this.active || this.pending.length >= 16) return;
+		if (!active || !this.active || this.pending.length >= 16 || !this.targets.includes(target)) return;
 		this.pending.push({ id: ++this.sequence, target, accept, until: Date.now() + 1000 });
 		if (this.pending.length === 1) this.next(active);
 	};
@@ -225,10 +237,12 @@ export class RuleHost<T extends string> {
 		} else if (worker !== this.current) {
 			return;
 		}
+		const target = this.pending[0]?.target;
 		this.retire(worker);
-		if (!this.current && this.backup) {
-			const previous = this.backup;
-			this.backup = undefined;
+		if (worker.recovery) this.report(worker.recovery.failed, 'Error', worker.recovery.error);
+		for (const [key, id] of this.backups) if (id === worker.id) this.backups.delete(key);
+		const previous = this.backups.get(target) || Math.max(0, ...this.backups.values());
+		if (!this.current && previous) {
 			this.launch(previous, { failed: worker.id, error });
 		} else {
 			this.report(worker.id, 'Error', error);
@@ -246,6 +260,7 @@ export class RuleHost<T extends string> {
 	}
 
 	private remove(id: number) {
+		this.proven.delete(id);
 		rm(join(this.directory, String(id)), { recursive: true, force: true }, () => { });
 	}
 
@@ -260,6 +275,8 @@ export class RuleHost<T extends string> {
 		if (this.current) this.retire(this.current, true);
 		if (this.candidate) this.retire(this.candidate, true);
 		this.candidate = undefined;
+		this.backups.clear();
+		this.proven.clear();
 		rmSync(this.directory, { recursive: true, force: true, maxRetries: 2 });
 	};
 }

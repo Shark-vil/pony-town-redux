@@ -12,16 +12,8 @@ const options: ts.CompilerOptions = {
 	...parsed.options, types: ['node'], lib: ['lib.es2022.d.ts'], importHelpers: false,
 	incremental: true, tsBuildInfoFile: 'rules.tsbuildinfo', noEmitOnError: true, sourceMap: false, inlineSourceMap: true,
 };
-const host = ts.createIncrementalCompilerHost(options);
 // The coordinated build owns dependency changes. Reuse its declarations during rule edits.
 const declarations = new Map<string, ts.SourceFile>();
-const read = host.getSourceFile;
-host.getSourceFile = (name, ...args) => {
-	if (!name.includes('/node_modules/') || !name.endsWith('.d.ts')) return read(name, ...args);
-	const source = declarations.get(name) || read(name, ...args);
-	if (source) declarations.set(name, source);
-	return source;
-};
 let previous: ts.SemanticDiagnosticsBuilderProgram | undefined;
 
 function describe(issue: ts.Diagnostic, rules: string) {
@@ -65,7 +57,20 @@ function check({ mode, output }: CompileRequest): Diagnostic[] {
 		}
 	}
 	const outDir = path.join(path.dirname(output), 'emit');
-	const builder = ts.createSemanticDiagnosticsBuilderProgram([entry, ...files], { ...options, outDir }, host, previous);
+	const roots = [entry, ...files];
+	const prior = previous?.getProgram().getRootFileNames();
+	// Adding reward.ts can redirect an unchanged import away from reward/index.ts.
+	if (prior && (prior.length !== roots.length || prior.some((name, i) => name !== roots[i]))) previous = undefined;
+	// The incremental host caches negative file and directory lookups. Scope them to this check.
+	const host = ts.createIncrementalCompilerHost(options);
+	const read = host.getSourceFile;
+	host.getSourceFile = (name, ...args) => {
+		if (!name.includes('/node_modules/') || !name.endsWith('.d.ts')) return read(name, ...args);
+		const source = declarations.get(name) || read(name, ...args);
+		if (source) declarations.set(name, source);
+		return source;
+	};
+	const builder = ts.createSemanticDiagnosticsBuilderProgram(roots, { ...options, outDir }, host, previous);
 	previous = builder;
 	const issues = [
 		...parsed.errors, ...builder.getOptionsDiagnostics(), ...builder.getGlobalDiagnostics(),

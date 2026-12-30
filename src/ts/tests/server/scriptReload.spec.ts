@@ -47,7 +47,7 @@ describe('Development script processes', function () {
 	let exitListeners: number;
 
 	function start(log: Report[]) {
-		const instance = new RuleHost(map, validHarvest, report => log.push(report), project);
+		const instance = new RuleHost(map, ['tree', 'branchPine'], validHarvest, report => log.push(report), project);
 		workers.push(instance);
 		instance.initialize();
 		return instance;
@@ -130,6 +130,119 @@ describe('Development script processes', function () {
 		let amount = 0;
 		peer.request('tree', p => amount = p.amount);
 		await until(() => amount === 12);
+	});
+
+	it('rechecks an unchanged importer when a new file shadows a directory index', async () => {
+		const folder = join(dirname(index), 'tables', 'reward');
+		await edit(() => {
+			mkdirSync(folder, { recursive: true });
+			writeFileSync(join(folder, 'index.ts'), 'export const reward = 2;');
+			writeFileSync(index, "import { reward } from './tables/reward';\n" + script().replace('amount: 2', 'amount: reward'));
+		}, 'Success');
+		const active = host.active;
+		const cursor = reports.length;
+		writeFileSync(folder + '.ts', 'export const reward = "two";');
+		await until(() => {
+			host.update();
+			return reports.slice(cursor).some(r => r.status !== 'Compiling');
+		});
+		const report = reports.at(-1)!;
+		expect(report).include({ status: 'Error', active });
+		expect(report.diagnostics[0].message).contain('TS2322');
+		expect(await harvest()).equal(2);
+		await edit(() => writeFileSync(folder + '.ts', 'export const reward = 4;'), 'Success');
+		expect(await harvest()).equal(4);
+		await edit(() => unlinkSync(folder + '.ts'), 'Success');
+		expect(await harvest()).equal(2);
+	});
+
+	it('keeps the last usable backup per resource when a revision works for only one target', async () => {
+		const original = host.active;
+		expect(await harvest()).equal(2);
+		expect(await harvest('branchPine')).equal(8);
+		const partial = await edit(() => {
+			writeFileSync(pine, 'export function branch(): never { throw Error("pine"); }');
+			writeFileSync(index, script('', '', 3));
+		}, 'Success');
+		expect(await harvest()).equal(3);
+		const broken = await edit(() => writeFileSync(index, script('', 'throw Error("tree");')), 'Success');
+		let payments = 0;
+		for (const [target, failed, fallback] of [
+			['tree', broken.revision, partial.revision], ['branchPine', partial.revision, original],
+		] as const) {
+			host.request(target, () => payments++);
+			await until(() => {
+				host.update();
+				return reports.some(r => r.revision === failed && r.status === 'Error');
+			});
+			expect(host.active).equal(fallback);
+		}
+		expect(payments).equal(0);
+		expect(await harvest('branchPine')).equal(8);
+		expect(await harvest()).equal(2);
+	});
+
+	it('retains the last complete revision under alternating partial failures and releases it once superseded', async () => {
+		const full = host.active;
+		expect(await harvest()).equal(2);
+		const pineError = 'export function branch(): never { throw Error("pine"); }';
+		const treeError = script('', 'throw Error("tree");');
+		// This revision handles both resources, in two different processes.
+		await edit(() => writeFileSync(index, treeError), 'Success');
+		host.request('tree', () => { throw Error('Unexpected reward'); });
+		await until(() => { host.update(); return reports.at(-1)?.status === 'Error'; });
+		expect(host.active).equal(full);
+		expect(await harvest('branchPine')).equal(8);
+		const tree = await edit(() => {
+			writeFileSync(index, script());
+			writeFileSync(pine, pineError);
+		}, 'Success');
+		expect(await harvest()).equal(2);
+		const pineOnly = await edit(() => {
+			writeFileSync(index, treeError);
+			writeFileSync(pine, leaf);
+		}, 'Success');
+		expect(await harvest('branchPine')).equal(8);
+		await edit(() => writeFileSync(pine, pineError), 'Success');
+		let payments = 0;
+		for (const [target, fallback] of [['tree', tree.revision], ['branchPine', pineOnly.revision], ['tree', full]] as const) {
+			const failed = host.active;
+			host.request(target, () => payments++);
+			await until(() => {
+				host.update();
+				return reports.some(r => r.revision === failed && r.status === 'Error');
+			});
+			expect(host.active).equal(fallback);
+		}
+		expect(payments).equal(0);
+		expect(await harvest()).equal(2);
+		expect(await harvest('branchPine')).equal(8);
+		const next = await edit(() => {
+			writeFileSync(index, script('', '', 3));
+			writeFileSync(pine, leaf);
+		}, 'Success');
+		expect(await harvest()).equal(3);
+		expect(await harvest('branchPine')).equal(8);
+		await edit(() => writeFileSync(index, script()), 'Success');
+		expect([...new Set(host['backups'].values())]).eql([next.revision]);
+		expect([...host['proven'].keys()]).eql([next.revision, host.active]);
+	});
+
+	it('reports an error when a ready candidate supersedes the recovering worker', async () => {
+		await edit(() => writeFileSync(index, script('Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);')), 'Success');
+		expect(await harvest()).equal(2);
+		const bad = await edit(() => writeFileSync(index, script('', 'throw Error("bad");')), 'Success');
+		writeFileSync(index, script('', '', 3));
+		await until(() => !!host['candidate']?.ready);
+		const active = host['candidate']!.id;
+		host.request('tree', () => { throw Error('Unexpected reward'); });
+		await until(() => !!host['current']?.recovery);
+		expect(host.active).equal(0);
+		host.update();
+		expect(reports.at(-2)).include({ status: 'Error', revision: bad.revision, active });
+		expect(reports.at(-2)!.diagnostics[0].stack).contain('index.ts:');
+		expect(reports.at(-1)).include({ status: 'Success', revision: active, active });
+		expect(await harvest()).equal(3);
 	});
 
 	it('maps dotted helper paths for progress, type errors and throws', async () => {
