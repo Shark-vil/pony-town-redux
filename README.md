@@ -502,6 +502,12 @@ Use **Resize** to preview a change in eight-tile steps. **Publish** replaces the
 
 Try a private sign on [two copies of a barrel](docs/README.md#bind-use-to-one-object). In **Inspect**, set **Event** to **Use**, select **Read sign** and enter a message. **Apply** updates the draft. Publish to let nearby players use that copy. Choose **Decorative** and publish again to remove the action. Both shipped modes offer Read sign. The [one-use coin](docs/README.md#try-the-one-use-coin) is a disposable test fixture.
 
+### Redux Studio and Blueprint
+
+For local authoring, start the login process with `--tools` and open **Tools → Redux Studio** at `/tools/studio`. [Prepare a bench and reusable trader](docs/guide/studio.md). Projects and drafts stay in your browser or downloaded files. Import a trader through **Inspect → Load trader** on a map that offers the trade. The selected pack must match. Rebuild both applications to add a catalog object or operation in source.
+
+On [Expedition](#optional-expedition-server), use **Inspect → Blueprint** to [connect a locked chest](docs/guide/blueprint.md). Try a local breakpoint, apply and publish, then race another player. Keys, claims, remaining stock and wood last for one map load. Published copy IDs and bindings survive restart. Back up `settings/map-editor` with the matching build before changing a registration or its version.
+
 ### Additional tools
 
 The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.
@@ -515,7 +521,7 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ## Customization
 
-Start with the [developer guide](docs/README.md) to change a sign or [find an API](docs/README.md#find-an-api). Follow [network messages](docs/README.md#network-messages) to trace a request, its reply and who sees the result. The [framework proposal](plans/framework.md) describes future extension points.
+Start with the [developer guide](docs/README.md) to change a sign or [find an API](docs/README.md#find-an-api). Follow [network messages](docs/README.md#network-messages) to trace a request, its reply and who sees the result. Follow [installing a mode](docs/guide/distribution.md) to upgrade or restore reviewed source. The [framework plan](plans/framework.md) tracks supported features and remaining trials.
 
 After the first game build, run `npm ci --prefix docs` once and `npm run docs:dev` from the game root to [preview the guides and API](docs/README.md#build-the-documentation).
 

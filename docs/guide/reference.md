@@ -9,12 +9,16 @@ Use the <a href="/api/index.html" target="_self">server SDK</a> for the supporte
 | Start a small public map with a spawn | <a href="/api/functions/createMode.html" target="_self">createMode</a> | [Add a server-only mode](./mode.md) |
 | Attach a private message to a sign | <a href="/api/functions/createSignWithText.html" target="_self">createSignWithText</a> | [Place a sign](./sign.md) |
 | Place an object on a map you already own | <a href="/api/functions/createInteractions.html" target="_self">createInteractions</a> returns <a href="/api/types/Place.html" target="_self">Place</a> | [Gather and share](./gather.md) |
+| Apply a Studio platform over water or ice | <a href="/api/functions/placePlatforms.html" target="_self">placePlatforms</a> | [Prepare a sprite and trader](./studio.md) |
 | Reply to the player and schedule a return | <a href="/api/interfaces/UseResult.html" target="_self">UseResult</a> | [Gather two branches](./pine.md) |
 | Commit after an asynchronous rule finishes | <a href="/api/types/PrepareUse.html" target="_self">PrepareUse</a> | [Reload a rule](./reload.md) |
 | Expose a Use action in the inspector | <a href="/api/types/MapOperation.html" target="_self">MapOperation</a> describes the field. <a href="/api/types/RegisteredOperation.html" target="_self">RegisteredOperation</a> adds the handler. | [Bind an action](./actions.md) |
+| Define a trade or an opened marker | <a href="/engine/interfaces/common_trader.Offer.html" target="_self">Offer</a> and <a href="/engine/enums/common_interfaces.BuildSound.html" target="_self">BuildSound</a> are shared engine types. | [Build a locked chest](./blueprint.md) |
 | Send typed messages and replicate values | <a href="/api/functions/createChannel.html" target="_self">createChannel</a> · <a href="/api/classes/ModeChannel.html" target="_self">ModeChannel</a> | [Build a mode channel](./network-sdk.md) |
 
 ## Expedition example
+
+[Create a trader](./studio.md#use-a-trader-twice) from the [prefab](/source/src/ts/modes/expedition/shared/trader.ts.txt) or [build a locked chest](./blueprint.md) with the [Use graph](/source/src/ts/common/blueprint.ts.txt). Both use the [registered handlers](/source/src/ts/modes/expedition/server/rewards.ts.txt).
 
 [Trace a transfer](./gather.md) from the [mode entry](/source/src/ts/modes/expedition/server/index.ts.txt) through [gathering](/source/src/ts/modes/expedition/server/gathering.ts.txt), [inventory](/source/src/ts/modes/expedition/server/inventory.ts.txt) and the [shared chest](/source/src/ts/modes/expedition/server/chest.ts.txt). These files implement one game mode.
 

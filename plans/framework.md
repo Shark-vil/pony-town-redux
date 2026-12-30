@@ -326,7 +326,7 @@ The following capabilities are candidates for later iterations. Keep the first p
 
 **Goal.** Let a mode author add a typed exchange entirely in the mode folder after normal registration. Keep [Native networking](../docs/guide/network.md) supported. Existing gameplay, editor, admin and region code can continue using their contracts. No mandatory migration or second connection.
 
-**Today.** [GameServer](../src/ts/common/serverContracts.ts) declares client requests and [GameClient](../src/ts/common/clientContracts.ts) declares callbacks. [ServerActions](../src/ts/server/serverActions.ts) resolves the sender. [ClientActions](../src/ts/client/clientActions.ts) applies replies and updates. Native already supports promises, binary fields and per-method limits. The SDK can return private interaction text. Custom messages still require engine edits and state replication requires explicit handling.
+**Today.** [GameServer](../src/ts/common/serverContracts.ts) declares client requests and [GameClient](../src/ts/common/clientContracts.ts) declares callbacks. [ServerActions](../src/ts/server/serverActions.ts) resolves the sender. [ClientActions](../src/ts/client/clientActions.ts) applies replies and updates. Native already supports promises, binary fields and per-method limits. The [mode channel](../docs/guide/network-sdk.md) carries commands, requests, events and current values through two fixed requests and one fixed callback. The [Native exercise](../docs/guide/network-native.md) implements the same chest with explicit methods. A contract edit needs a coordinated build. See the [comparison and packet order](framework-log.md#preserve-callback-order-and-character-lifetimes).
 
 ### FW04A.1 Contracts and events
 
@@ -349,6 +349,8 @@ In a disposable mode, send a one-way ready event, query chest capacity, transfer
 ## FW05 Redux Studio
 
 **Deliverable.** Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected [asset pack](#asset-packs), including its license information. Start from the existing [ToolsEntity](../src/ts/components/tools/tools-entity/tools-entity.ts), [collision](../src/ts/components/tools/tools-collisions/), [map](../src/ts/components/tools/tools-map/), [animation](../src/ts/components/tools/tools-animation/), [palette](../src/ts/components/tools/tools-palette/) and [sprite sheet](../src/ts/components/tools/tools-sheet/) tools.
+
+In [Studio](../docs/guide/studio.md), start with the atlas selected for the build. The [comparison](audits/fw053-reference.md#studio-results) records which controls translate to Play and where preview results differ. Studio exports reviewed TypeScript for a new catalog key or a versioned trader file for an approved sprite. A creator with Bind imports the trader into the object inspector. Publishing stores its values with that copy. [Two placements and grant changes](framework-log.md#studio-trader-and-grant-replay) exercise this boundary.
 
 ```mermaid
 flowchart LR
@@ -405,13 +407,15 @@ Try [two barrels](../docs/README.md#bind-use-to-one-object) with **Read sign** o
 
 **Deliverable.** Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.
 
+Follow [Build a locked reward chest](../docs/guide/blueprint.md) and compare [the two implementations in Play](framework-log.md#blueprint-and-direct-use-in-play). See [publication and pending actions](framework-log.md#publication-and-pending-actions) for recovery tests.
+
 ### Operation contract for Use
 
-A [placed copy](../src/ts/common/mapEditor.ts) has a stable ID within its map instance. **Decorative** omits a binding. **Use** stores one `entity.interact` binding with an operation ID and one named argument. For example, `core.readSign` takes `text` (1–96 characters). The [test fixture](../src/ts/tests/server/fixtures/coin.ts) registers `fixture.addCoinToPlayer` with integer `amount` fixed at 1. [RegisteredOperation](../src/ts/server/mapActions.ts) defines both field types. Stable IDs are independent of labels, sprites and runtime entity numbers.
+A [placed copy](../src/ts/common/mapEditor.ts) has a stable ID within its map instance. **Decorative** omits a binding. **Use** stores one `entity.interact` binding with a direct operation or a graph and one named argument. For example, `core.readSign` takes `text` (1–96 characters). The [test fixture](../src/ts/tests/server/fixtures/coin.ts) registers `fixture.addCoinToPlayer` with integer `amount` fixed at 1. [RegisteredOperation](../src/ts/server/mapActions.ts) defines text, integer and trader offer fields. Stable IDs are independent of labels, sprites and runtime entity numbers.
 
 The author needs Edit and Bind on the target. Publishing also needs Publish. Recheck access and resolve the mode's operation and field limits before storage, on load and on rollback. Reject unavailable operations. On Use derive the actor from the connection and the target from the live copy. Validate the current instance, distance, eligibility, typed argument, claim and cooldown on the server. A synchronous success commits once and returns a private reply. A declined call changes nothing. The fixture's one-use claim lasts for the current map load, including publication and rollback.
 
-FW06 can replace the direct route with one validated graph ID on the same event. Supply the same server-owned actor and target as typed inputs. Resolve operation IDs through the same mode registry and repeat the checks before committing, including after a delay. The graph must never run alongside a direct action for the same event. The current reader accepts only direct bindings.
+The [graph reader](../src/ts/common/blueprint.ts) checks a closed set of typed ports for each registered operation. The [server](../src/ts/server/mapActions.ts) supplies the actor and target. It rejects a binding that also has a direct operation. A delayed graph rechecks the live binding, operation, map, character and range before it can commit. Old direct bindings without version fields use version 1.
 
 ### Graph acceptance case
 
@@ -427,32 +431,42 @@ flowchart TD
 
 The chest is shared within one map instance. Validate range, permission, key ownership, unopened state and available inventory capacity as one server operation. Commit key consumption, the opened state and the reward together. Emit sound and visual effects after success. Two simultaneous users must never receive the same reward.
 
-| Node family | Initial operations and later uses |
+| Proposed node families beyond Use v1 | Examples, including the current subset |
 | --- | --- |
 | Events and time | Interact, spawn, enter area, delay, cooldown and owner-bound timer. |
 | Logic and data | Branch, compare, AND, OR, scoped get/set, arithmetic, distance and bounded random values. |
 | Player and world | Query position, teleport, spawn, destroy, set state, time and weather when allowed. |
 | Modules and presentation | Check inventory, give or remove items, complete a trade, show a dialog, notify and play a sound. |
 
-**Format.** Store a schema version, required module versions, stable node IDs, operation keys, typed constants and port-to-port edges. Keep canvas positions separate from execution. The following fragment shows the event and the authorized operation.
+**Format.** The following object is the complete binding stored on one placed copy. Execution and typed values have separate edges. Use the inspector's draft export for editing. Keep layout and preview state out of the published binding.
 
 ```json
 {
-  "schema": 1,
-  "requires": { "expedition": "1.0.0" },
-  "nodes": [
-    { "id": "use", "op": "entity.interact" },
-    { "id": "open", "op": "expedition.tryOpenChest" }
-  ],
-  "edges": [
-    ["use.next", "open.exec"],
-    ["use.actor", "open.player"],
-    ["use.target", "open.chest"]
-  ]
+  "event": "entity.interact",
+  "graph": {
+    "schema": 1,
+    "id": "market-chest",
+    "nodes": [
+      { "id": "use", "op": "entity.interact", "version": 1 },
+      { "id": "input", "op": "integer", "version": 1 },
+      { "id": "action", "op": "expedition.tryOpenChest", "version": 1 }
+    ],
+    "delay": 0,
+    "requires": { "module": "expedition", "version": 1 },
+    "execution": [
+      ["use.next", "action.exec"]
+    ],
+    "values": [
+      ["use.actor", "action.actor"],
+      ["use.target", "action.target"],
+      ["input.value", "action.wood"]
+    ]
+  },
+  "args": { "wood": 3 }
 }
 ```
 
-**Runtime.** Validate on import, publish and load. Reject unknown operations, bad types, unbounded cycles and disallowed targets. Bound graph size, steps per event, event cascades, active timers and spawned entities per owner. Recheck after delays. Stop a failing graph, release its resources and identify the node in a trace. Provide breakpoints, step-through, variable inspection and a test reset. Never compile arbitrary user text into code.
+**Runtime.** Use v1 allows three steps or four with a wait. An event resolves one typed input for one action. Each client can have one pending delay of 1–10 seconds. No graph can start another graph, loop, allocate an entity, pass a socket or execute imported code. Import, publication and load check the schema, versions, operation, argument and ports. The [local debugger](../src/ts/components/shared/map-editor/blueprint-editor.ts) can pause and step through test values. It cannot pause the server.
 
 **Acceptance.** Replay the same input sequence against TypeScript and Blueprint. Compare inventory, chest state, notifications and observers for success, missing key, full inventory, a race and a disconnect. Reject an oversized graph without delaying other maps. A creator must also build a door, teleport or NPC dialog without writing code.
 

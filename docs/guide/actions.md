@@ -25,12 +25,13 @@ This is a test operation for a disposable Expedition checkout, map and database.
 2. Change the `operations` property of `expedition` to the following line. Registration is part of the coordinated build.
 
    ```ts
-   operations: [readSign, createCoinAction()],
+   operations: [readSign, cutKey, openChest, keyTrader, createCoinAction()],
    ```
 
 3. Run `npm run build` from the game root. [Start both servers](./index.md#start-expedition) and reload both browsers. Rejoin Expedition. Select the right barrel in **Inspect**, choose **Use → AddCoinToPlayer**, keep **Amount** at `1` and click **Apply**. Publish, stop and restart the same game server and rejoin.
 4. Leave the other barrel decorative. Stand near the right one and click together. The first valid use gives exactly one player **Coin +1 · Your balance is 1.** A second click gives nothing. An invalid amount on **Apply** identifies the copy and the field. Cancel that draft to keep the published action.
-5. Choose **Decorative**, apply and publish. Check both barrels after a restart. Remove the two test objects and publish again so neither stored revision needs the fixture. Stop the processes, restore the original registration, remove the import and temporary file, rebuild and rejoin. To return to the exact test layout from before the exercise, restore your backup while the servers are stopped.
+5. With the fixture still registered, choose **Blueprint** on the same copy. Connect **AddCoinToPlayer** with **Amount** set to `1`. Choose **Use graph**, apply and publish. The previous claim still blocks another grant. Restart the disposable process and repeat the race. Expect one coin and the same private message. Select **Unbind graph** to return the object to decorative use.
+6. Choose **Decorative** if a direct action remains, apply and publish. Check both barrels after a restart. Remove the two test objects and publish again so neither stored revision needs the fixture. Stop the processes, restore the original registration, remove the import and temporary file, rebuild and rejoin. To return to the exact test layout from before the exercise, restore your backup while the servers are stopped.
 
 The [fixture](/source/src/ts/tests/server/fixtures/coin.ts.txt) uses a private session counter with a maximum of five from different copies. One-use claims belong to a copy for this map load. They survive publication and rollback. Reloading the map starts a fresh set of claims. Restarting the server also clears session balances.
 
@@ -42,14 +43,18 @@ Each [placed copy](/source/src/ts/common/mapEditor.ts.txt) has a permanent ID an
 {
   "event": "entity.interact",
   "operation": "fixture.addCoinToPlayer",
+  "operationVersion": 1,
+  "moduleVersion": 1,
   "args": { "amount": 1 }
 }
 ```
 
+The old three-field format means version 1 of both the operation and its module. Keep old IDs and their meaning stable. If you change a version, first publish replacement bindings and clear the old version from the rollback layout. Otherwise restore the previous build and the matching editor files.
+
 The [inspector](/source/src/ts/components/shared/map-editor/map-editor.ts.txt) gets operation names and field limits from the selected [mode](/source/src/ts/modes/server.ts.txt). The [editor server](/source/src/ts/server/mapEditor.ts.txt) checks the author, instance and rights. On Use the client sends a live entity ID. The [operation handler](/source/src/ts/server/mapActions.ts.txt) supplies the connected player as `actor` and the placed entity as `target`. It rechecks the current map, copy, distance, argument, one-use claim and 500 ms cooldown. A missing operation blocks publication. If a saved operation disappears, restore the matching registration, rebuild and restart before editing that revision.
 
-To add an operation in TypeScript, follow <a href="/api/types/RegisteredOperation.html" target="_self">RegisteredOperation</a>. Give it a permanent ID and one bounded integer or text field. Check any additional eligibility in `run`. Commit synchronously and return a private reply on success. Return `undefined` without changing anything to decline. Keep trusted registrations in the server code. Clients cannot send method bodies or select an actor.
+To add an operation in TypeScript, follow <a href="/api/types/RegisteredOperation.html" target="_self">RegisteredOperation</a>. Give it a permanent ID and one bounded integer, text or [trader offer](/source/src/ts/common/trader.ts.txt) field. Check any additional eligibility in `run`. Commit synchronously and return a private reply on success. Return `undefined` without changing anything to decline. Keep trusted registrations in the server code. Clients cannot send method bodies or select an actor.
 
-Blueprint is planned. A graph would replace the direct binding for `entity.interact`, receive the same actor and target and call the same typed operations. Only one route would run per event.
+[Build a locked chest](./blueprint.md) to replace a direct Use binding with a graph. Both routes use the registered operation and the same server checks. Each copy has one route.
 
 See the [action tests](/source/src/ts/tests/server/mapEditor.spec.ts.txt), [edit another map](./editor.md) or [return to the index](./index.md).

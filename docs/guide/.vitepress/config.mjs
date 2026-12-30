@@ -27,8 +27,11 @@ export default defineConfig({
 			{ text: 'Gather two branches', link: '/pine' },
 			{ text: 'Reload a rule', link: '/reload' },
 			{ text: 'Edit a map', link: '/editor' },
+			{ text: 'Prepare a sprite and trader', link: '/studio' },
+			{ text: 'Build a locked chest', link: '/blueprint' },
 			{ text: 'Bind an action', link: '/actions' },
 			{ text: 'Add a server-only mode', link: '/mode' },
+			{ text: 'Install and update a mode', link: '/distribution' },
 			{ text: 'Replace a tree and sound', link: '/orchard' },
 			{ text: 'Trace movement', link: '/movement' }
 		]

@@ -20,7 +20,9 @@ Open [Find an API](guide/reference.md) in the [local site preview](#build-the-do
 | Task | Start here |
 | --- | --- |
 | Create a public map or attach a private reply | [Server-only mode](guide/mode.md), [sign example](#reference-for-createsignwithtext) and [SDK tests](../src/ts/tests/server/world.spec.ts) |
+| Install, upgrade and roll back a reviewed mode | [Direct imports and recovery](guide/distribution.md) |
 | Change the result of a click | [UseResult and PrepareUse](../src/ts/server/sdk.ts), [rule lifecycle](#reload-a-rule) and [registered actions](#how-the-server-runs-use) |
+| Prepare artwork, a trader and a locked chest | [Studio](guide/studio.md), [Blueprint](guide/blueprint.md) and the [Use tests](../src/ts/tests/server/mapEditor.spec.ts) |
 | Send game data and choose who sees it | [Network messages](#network-messages) and [socket compatibility](../plans/client-server.md#arch03-preserve-the-network-contract) |
 | Change a built-in feature directly | [Source map by task](#find-the-right-edit) and [updating a fork](#updating-a-fork) |
 
@@ -38,7 +40,7 @@ To reply privately from a mode, return `{ message: 'Welcome!' }` from a [placeme
 
 The engine sends [region snapshots and changes](../src/ts/server/regionUtils.ts) to subscribers. A shared region buffer reaches every subscriber. Send private data separately. For example, [Expedition](../src/ts/modes/expedition/server/gathering.ts) shares tree removal and reports the bag count only to the collector.
 
-For a new RPC in a fork, follow the [network guide](guide/network.md). Append to the contract, validate on the receiving side and run the [packet](../src/ts/tests/server/protocolCompatibility.spec.ts) and [visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) checks. Rebuild the client and servers together. [Build a mode channel](guide/network-sdk.md) for a typed command, a request and owner or instance state.
+For a new RPC in a fork, follow the [network guide](guide/network.md). Append to the contract, validate on the receiving side and run the [packet](../src/ts/tests/server/protocolCompatibility.spec.ts) and [visibility](../src/ts/tests/common/encoders/updateEncoder.spec.ts) checks. Rebuild the client and servers together. [Build a mode channel](guide/network-sdk.md) for a typed command, a request and owner or instance state. [Install and update](guide/distribution.md) reviewed mode source with the coordinated build.
 
 ## Reload a rule
 
@@ -112,12 +114,13 @@ This is a test operation for a disposable Expedition checkout, map and database.
 2. Change the `operations` property of `expedition` to the following line. Registration is part of the coordinated build.
 
    ```ts
-   operations: [readSign, createCoinAction()],
+   operations: [readSign, cutKey, openChest, keyTrader, createCoinAction()],
    ```
 
 3. Run `npm run build` from the game root. [Start both servers](../README.md#optional-expedition-server) and reload both browsers. Rejoin Expedition. Select the right barrel in **Inspect**, choose **Use → AddCoinToPlayer**, keep **Amount** at `1` and click **Apply**. Publish, stop and restart the same game server and rejoin.
 4. Leave the other barrel decorative. Stand near the right one and click together. The first valid use gives exactly one player **Coin +1 · Your balance is 1.** A second click gives nothing. An invalid amount on **Apply** identifies the copy and the field. Cancel that draft to keep the published action.
-5. Choose **Decorative**, apply and publish. Check both barrels after a restart. Remove the two test objects and publish again so neither stored revision needs the fixture. Stop the processes, restore the original registration, remove the import and temporary file, rebuild and rejoin. To return to the exact test layout from before the exercise, restore your backup while the servers are stopped.
+5. With the fixture installed choose **Blueprint → AddCoinToPlayer** and keep **Amount** at `1`. Choose **Use graph**, apply and publish. The original claim remains. Restart and repeat the race. Expect the same single winner. Choose **Unbind graph**.
+6. Choose **Decorative** if a direct action remains, apply and publish. Check both barrels after a restart. Remove the two test objects and publish again so neither stored revision needs the fixture. Stop the processes, restore the original registration, remove the import and temporary file, rebuild and rejoin. To return to the exact test layout from before the exercise, restore your backup while the servers are stopped.
 
 The [fixture](../src/ts/tests/server/fixtures/coin.ts) uses a private session counter with a maximum of five from different copies. One-use claims belong to a copy for this map load. They survive publication and rollback. Reloading the map starts a fresh set of claims. Restarting the server also clears session balances.
 
@@ -129,15 +132,21 @@ Each [placed copy](../src/ts/common/mapEditor.ts) has a permanent ID and at most
 {
   "event": "entity.interact",
   "operation": "fixture.addCoinToPlayer",
+  "operationVersion": 1,
+  "moduleVersion": 1,
   "args": { "amount": 1 }
 }
 ```
 
+An older direct binding without versions means version 1 for both. Before changing either version, replace old bindings in the current and rollback layouts, or retain the previous build and data to restore together.
+
 The [inspector](../src/ts/components/shared/map-editor/map-editor.ts) gets operation names and field limits from the selected [mode](../src/ts/modes/server.ts). The [editor server](../src/ts/server/mapEditor.ts) checks the author, instance and rights. On Use the client sends a live entity ID. The [operation handler](../src/ts/server/mapActions.ts) supplies the connected player as `actor` and the placed entity as `target`. It rechecks the current map, copy, distance, argument, one-use claim and 500 ms cooldown. A missing operation blocks publication. If a saved operation disappears, restore the matching registration, rebuild and restart before editing that revision.
 
-To add an operation in TypeScript, follow [`RegisteredOperation`](../src/ts/server/sdk.ts). Give it a permanent ID and one bounded integer or text field. Check any additional eligibility in `run`. Commit synchronously and return a private reply on success. Return `undefined` without changing anything to decline. Keep trusted registrations in the server code. Clients cannot send method bodies or select an actor.
+To add an operation in TypeScript, follow [`RegisteredOperation`](../src/ts/server/sdk.ts). Give it a permanent ID and one bounded integer, text or [trader offer](../src/ts/common/trader.ts) field. Check any additional eligibility in `run`. Commit synchronously and return a private reply on success. Return `undefined` without changing anything to decline. Keep trusted registrations in the server code. Clients cannot send method bodies or select an actor.
 
-Blueprint is planned. A graph would replace the direct binding for `entity.interact`, receive the same actor and target and call the same typed operations. Only one route would run per event.
+[Open Studio](guide/studio.md) on a private Tools-enabled login. Compare `assetFingerprint` in `build/asset-pack.json`, save a trader, then load it in Inspect. A file import fills the fields for one selected copy. Apply, playtest and publish separately. Leave the map grant and Studio access independent.
+
+[Build a locked chest](guide/blueprint.md) in the same inspector, run the private trace and race another player. Each copy has a single direct or graph binding. Both use the same server checks.
 
 See the [action tests](../src/ts/tests/server/mapEditor.spec.ts), the [FW06 contract](../plans/framework.md#operation-contract-for-use) and the [setup guide](../README.md#map-editor).
 
@@ -192,7 +201,7 @@ This is a placement example inside a map factory with `world` and `map` in scope
 | Add a server-only mode | Follow [Add a server-only mode](guide/mode.md) in the local [guide preview](#build-the-documentation). | Create `src/ts/modes/<id>/server/index.ts` with [`createMode`](../src/ts/server/sdk.ts), add a [static registration](../src/ts/modes/server.ts) and a [local server entry](../README.md#optional-expedition-server) with a fresh ID. Rebuild, restart and join through Play. |
 | Change Expedition or select a mode | [Expedition](../src/ts/modes/expedition/README.md) and [server registrations](../src/ts/modes/server.ts) | [Startup](../src/ts/server/start.ts) installs one mode. The [world](../src/ts/server/world.ts) keeps its flags, season rules and private travel policy. |
 | Change the branch pine's delay | In [rules/pine.ts](../src/ts/modes/expedition/server/rules/pine.ts) change `respawnSeconds`. [Save in development](#reload-a-rule) or rebuild and restart in production. | [Place](../src/ts/server/sdk.ts) attaches the rule to one live tree. [Saved maps](../src/ts/server/serverMap.ts) store `expedition:branch_pine` as decoration. If a key is missing, restore the matching build and retry the [same slot](../src/ts/tests/server/mapSlots.spec.ts). |
-| Change walking or collision | [Client movement](../src/ts/client/game.ts) → [shared movement](../src/ts/common/movementUtils.ts) and [collision](../src/ts/common/collision.ts) | [Server checks](../src/ts/server/move.ts) and [world updates](../src/ts/server/world.ts). Run [movement](../src/ts/tests/server/move.spec.ts) and [collision](../src/ts/tests/common/collision.spec.ts) tests. Verify with a second player. |
+| Change walking or collision | [Test a water rule](guide/movement.md) or trace [client movement](../src/ts/client/game.ts) → [shared movement](../src/ts/common/movementUtils.ts) and [collision](../src/ts/common/collision.ts) | [Server checks](../src/ts/server/move.ts) and [world updates](../src/ts/server/world.ts). Run [movement](../src/ts/tests/server/move.spec.ts) and [collision](../src/ts/tests/common/collision.spec.ts) tests. Verify with a second player. |
 | Change character or map saves | [Character state](../src/ts/server/characterUtils.ts) and [map slots](../src/ts/server/mapSlots.ts) | Character position is keyed by server ID. House and island slots belong to accounts. Read [A01](../plans/audits/A01-character-saves.md) and [A02](../plans/audits/A02-house-saves.md) before changing formats. |
 
 ## Updating a fork

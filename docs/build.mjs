@@ -10,14 +10,18 @@ const paths = engine.entryPoints.map(file => relative(game, file))
 paths.push('src/ts/server/sdk.ts', 'src/ts/server/start.ts', 'src/ts/server/maps/town.ts',
 	'src/ts/server/scripts/host.ts', 'src/ts/server/scripts/compiler.ts', 'src/ts/server/scripts/worker.ts',
 	'src/ts/modes/expedition/shared/entities.ts', 'src/ts/modes/expedition/client/entities.ts')
-for (const name of ['index', 'gathering', 'inventory', 'chest', 'rules/index', 'rules/pine', 'ruleWorker']) {
+for (const name of ['index', 'gathering', 'inventory', 'rewards', 'chest', 'rules/index', 'rules/pine', 'ruleWorker']) {
 	paths.push('src/ts/modes/expedition/server/' + name + '.ts')
 }
+paths.push('src/ts/modes/expedition/shared/trader.ts', 'src/ts/modes/expedition/shared/reward.ts', 'src/ts/modes/expedition/client/rewards.ts')
+paths.push('src/ts/components/tools/tools-studio/tools-studio.ts', 'src/ts/client/studioAtlas.ts',
+	'src/ts/client/studioPreview.ts', 'src/ts/client/studioDraft.ts', 'src/ts/client/spriteLayers.ts',
+	'src/ts/tests/client/studio.spec.ts', 'src/ts/tests/client/spriteProject.spec.ts', 'src/ts/tests/client/mapEditor.spec.ts')
 paths.push('src/ts/server/controllers/fakeClientController.ts')
 paths.push('src/ts/tests/server/range.spec.ts', 'src/ts/tests/server/fixtures/range.ts', 'src/ts/tests/server/move.spec.ts')
 paths.push('src/ts/tests/server/modeNetwork.spec.ts', 'src/ts/tests/server/playerUtils.spec.ts', 'src/ts/tests/server/protocolCompatibility.spec.ts',
 	'src/ts/tests/common/encoders/updateEncoder.spec.ts', 'src/ts/components/shared/notification/notification-list.pug')
-paths.push('src/ts/components/shared/map-editor/map-editor.ts',
+paths.push('src/ts/components/shared/map-editor/map-editor.ts', 'src/ts/components/shared/map-editor/blueprint-editor.ts',
 	'src/ts/tests/server/mapEditor.spec.ts', 'src/ts/tests/server/fixtures/coin.ts')
 paths.push('src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'src/ts/tools/game-data.ts',
 	'src/ts/tests/server/mapSlots.spec.ts', 'src/ts/tests/server/world.spec.ts')

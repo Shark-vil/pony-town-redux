@@ -15,11 +15,14 @@ export default {
     "Reload a rule": "/reload.html",
     "Edit a map": "/editor.html",
     "Bind an action": "/actions.html",
+    "Prepare a sprite": "/studio.html",
+    "Build a locked chest": "/blueprint.html",
     "Gather two branches": "/pine.html",
     "Add a server-only mode": "/mode.html"
   },
   "excludeInternal": true,
-  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Contract", "Message"],
+  // The engine reference owns these types. The guide links both sides of a registered operation.
+  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Rect", "Contract", "Message", "BuildSound", "Offer"],
   "disableGit": true,
   "sourceLinkTemplate": "/source/src/ts/server/{path}.txt",
   "basePath": game

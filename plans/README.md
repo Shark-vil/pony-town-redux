@@ -8,13 +8,12 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-See the [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [script reload](framework-log.md#fw02c-developer-feedback), [map publication](framework-log.md#fw051-resize-and-publication) and [object actions](framework-log.md#fw052-object-actions) for the latest checks. The [framework cards](#redux-framework) track the next steps.
+The [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [network comparison](framework-log.md#preserve-callback-order-and-character-lifetimes), [sprite and trader exercise](../docs/guide/studio.md), [locked chest](../docs/guide/blueprint.md) and [recovery cases](framework-log.md#publication-and-pending-actions) use the same game checkout. See the [framework cards](#redux-framework) for acceptance evidence.
 
-1. **FW04A · [Simplify mode networking](framework.md#fw04a-mode-network-api).** Start with typed events, then RPC and replicated values. Preserve Native contracts and extend the [tutorials](../docs/guide/network.md#network-api-tutorials).
-2. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
-3. **FW05 · Continue [Studio](framework.md#fw05-redux-studio).** Preview the selected FW03A pack. Keep [map editing](framework.md#fw051-in-game-map-editor) and [direct actions](framework.md#fw052-object-actions) available in Play. Integrate [sprite authoring](framework.md#sprite-editor-integration) and reusable prefabs.
-4. **FW06 · [Blueprint](framework.md#fw06-blueprint).** Compare a direct action with a validated graph before shipping the visual editor.
-5. **FW07 and FW08.** Run [physics trials](framework.md#fw07-physics-combat-and-vehicles) against a matched workload. [Assess distribution](framework.md#fw08-distribution-and-isolation) against a real operator need. Missing asset permissions block an independent release, while unrelated engineering can continue.
+1. **FW04A · Verify the combined build.** Recheck [the SDK and Native recipes](../docs/guide/network.md#network-api-tutorials) after changes to session cleanup. Keep the existing development callback order.
+2. **FW03B · Collect independent assets.** Obtain the [missing replacements and permissions](audits/fw03b-assets.md#source-groups-and-credits). Repeat the [clean distribution and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december) with a complete pack. Existing artwork is available for local authoring trials.
+3. **FW05 · Check [Studio](framework.md#fw05-redux-studio) against the [remaining reference gaps](audits/fw053-reference.md#studio-results).** Keep the existing in-game editor, direct actions and approvals for new catalog entries.
+4. **FW06 · Verify [Blueprint](framework.md#fw06-blueprint) and direct Use together.** Repeat publication, reconnect, restart and rollback with both players on the reviewed server.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -97,17 +96,17 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 	- [x] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle) · [Two servers and the town upgrade](framework-log.md#fw02b1-server-selection)
 	- [x] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views) · [Catalog, save recovery and artwork](framework-log.md#fw02b2-content-and-views)
 	- [x] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough) · [Temporary mode and teardown](framework-log.md#fw02b3-author-walkthrough)
-- [ ] **P1** [FW04A · Mode network API](framework.md#fw04a-mode-network-api)
-	- [ ] [FW04A.1 · Portable contracts, events and recipients](framework.md#fw04a1-contracts-and-events)
-	- [ ] [FW04A.2 · Typed RPC and replicated values](framework.md#fw04a2-requests-and-state)
-	- [ ] [FW04A.3 · Verify SDK and Native tutorials in Play](framework.md#fw04a3-author-walkthrough-and-acceptance)
-- [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
+- [ ] **P1** [FW04A · Mode network API](framework.md#fw04a-mode-network-api) · **In progress** · [Cost comparison](framework-log.md#matched-channel-costs)
+	- [x] [FW04A.1 · Portable contracts, events and recipients](framework.md#fw04a1-contracts-and-events) · [Contracts and reviewers](framework-log.md#network-candidate-and-independent-review) · [Delivery](framework-log.md#development-comparison-with-the-new-contracts)
+	- [x] [FW04A.2 · Typed RPC and replicated values](framework.md#fw04a2-requests-and-state) · [Travel, late replies and version checks](framework-log.md#travel-stale-calls-and-two-servers)
+	- [ ] [FW04A.3 · Verify SDK and Native tutorials in Play](framework.md#fw04a3-author-walkthrough-and-acceptance) · **In progress** · [Two walkthroughs](framework-log.md#preserve-callback-order-and-character-lifetimes)
+- [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · **In progress** · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december)
 - [x] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing) · [Compiler and lifecycle](framework-log.md#fw02c-compiler-and-lifecycle) · [Developer feedback](framework-log.md#fw02c-developer-feedback) · [Import resolution and recovery](framework-log.md#fw02c-import-resolution-and-recovery) · [Standalone shutdown](framework-log.md#fw02c-standalone-shutdown)
-- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
+- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · **In progress** · [Prepare a reusable trader](../docs/guide/studio.md#use-a-trader-twice) · [Two instances and access](framework-log.md#studio-trader-and-grant-replay)
 	- [x] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · [Rejoin and queued updates](framework-log.md#fw051-rejoin-and-queued-updates) · [Binding rights](framework-log.md#fw052-object-actions)
 	- [x] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · [Walkthrough](framework-log.md#fw052-object-actions) · [Operation contract for FW06](framework.md#operation-contract-for-use)
-	- [ ] [FW05.3 · Integrate sprite authoring, preview and export](framework.md#sprite-editor-integration)
-- [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
+	- [ ] [FW05.3 · Integrate sprite authoring, preview and export](framework.md#sprite-editor-integration) · **In progress** · [Comparison and gaps](audits/fw053-reference.md#studio-results) · [Clean author build](framework-log.md#studio-author-walkthrough-and-composite-replay) · [Invisible gate](framework-log.md#gate-through-play)
+- [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · **In progress** · [Interpreter first](framework-log.md#blueprint-and-reward-trials) · [Editor and two-player races](framework-log.md#blueprint-and-direct-use-in-play) · [Recovery](framework-log.md#publication-and-pending-actions)
 - [x] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · [Disposable range and cart](audits/fw07-range.md#moving-obstacle-and-map-transfer) · [Matched timing runs](audits/fw07-range.md#matched-replay-with-separated-seats)
 - [x] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · [Install, update and restore a reviewed mode](../docs/guide/distribution.md#evaluation) with direct imports
 

@@ -31,6 +31,14 @@ On a disposable server, [expand west and north](../../../../docs/README.md#resiz
 
 On that disposable map, [bind Use to one barrel](../../../../docs/README.md#bind-use-to-one-object) and leave the other decorative. Use **Read sign** with the text `Trail ahead`. Test with both players within range. For a single reward, [register the coin fixture](../../../../docs/README.md#try-the-one-use-coin) in the disposable checkout and restart after building. Compete for one coin. Unbind and publish before removing the fixture. Keep [operations](server/index.ts) separate from live reward edits in `server/rules/`.
 
+## Trade a key and open a locked chest
+
+Run [Studio](../../../../docs/guide/studio.md#use-a-trader-twice) on your authoring login. Save the barrel trader, place it twice and override one copy's dialogue and stock. The [shared offer](shared/trader.ts) pins the `expedition.keyTrader` versions. The [handler](server/rewards.ts) exchanges one wood for one key. Another purchase while carrying a key spends nothing. If you prefer a direct action without stock, use **Cut a key**.
+
+[Build a locked chest](../../../../docs/guide/blueprint.md) in the object inspector. Try the four local examples and compare the [chest calculation](shared/reward.ts) with the [direct and graph tests](../../tests/server/mapEditor.spec.ts). The first authorized player in range with a key and enough space wins. The reward is 1–10 wood. Bags hold at most 99. The ordinary box continues to support storing and withdrawing wood.
+
+Reconnecting preserves your bag and the copy's remaining stock. Publishing or rolling back the same copy preserves its claim and sales during this map load. Restart loads the last published layout with empty bags, no keys and fresh claims and stock. Remove bindings from both stored revisions before retiring their code. Stop the processes and restore the matching files to undo a failed upgrade.
+
 ## Objects and appearance
 
 [shared/entities.ts](shared/entities.ts) defines the pine's permanent save key and collision. [client/entities.ts](client/entities.ts) selects seasonal palettes and checks the artwork. To change the color in spring and summer, change `palette: 0` in `summer` to `palette: 2`. Stop the processes, run `npm run build-sprites`, restart and reload. Look for the winter color on **Gather a branch** at (18, 20). You should still walk around the trunk and get one wood per branch. Restore 0 and repeat the build and restart.

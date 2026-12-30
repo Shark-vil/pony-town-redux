@@ -414,6 +414,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <p><strong>Keep appearance separate from gameplay.</strong> Replace a tree under its existing key. Preserve object IDs, placement, hit areas, tile scale, animation slots and character option order. Adapt source frames, origins and palettes to the existing <a href="../src/ts/client/sheets.ts">sheet layout</a>. <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> derives bounds, <a href="../src/ts/client/terrainData.ts">terrain samples</a> and <a href="../src/ts/common/compressPony.ts">character color counts</a> from graphics. Validate gameplay-relevant values against the same ruleset. A change to movement or save interpretation needs a separate versioned change.</p>
 <p class="accept"><strong>Acceptance.</strong> Document a first replacement with an original fixture. Build the default, change only the selected pack, rebuild and revert in the same workspace. Verify that the <a href="../tools/dev-server.cjs">local manager</a> invalidates stale generated files. Test both clients, old characters and map saves. Fail on a broken selection before replacing a working build.</p>
 <h3 id="fw03b-independent-release">FW03B Independent release</h3>
+<p>The <a href="audits/fw03b-assets.md#source-groups-and-credits">asset inventory</a> identifies missing permissions and files. Use the current packs for local trials. An independent release needs cleared replacements and a repeat comparison of the web build, Docker image and ZIP.</p>
 <ol>
 <li><strong>Inventory the full distribution.</strong> Include characters, terrain, objects, UI, fonts, effects, <a href="../src/ts/components/services/audio.ts">music and interface sounds</a>, <a href="../src/ts/components/services/hoofAudio.ts">hoofsteps</a>, <a href="../src/ts/server/routes/index.ts">loading images</a>, logos, favicons, previews and offline pages. Check embedded assets, map data and generated files for inherited material. Keep references and test fixtures outside the shipped set.</li>
 <li><strong>Track provenance.</strong> Keep author, source, license or permission, modifications and attribution for each file or documented group. Trace outputs to their inputs, including atlases and terrain. A standalone build may still include noncommercial material. For a release intended to exclude Pony Town and noncommercial assets, block unknown, excluded and inherited inputs, then review permissions and required notices. See the <a href="../README.md#licensing">project terms</a> and <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. A build report cannot grant usage rights.</li>
@@ -620,14 +621,16 @@ const woodPerHarvest = 2;
 </section>
 <section id="fw04a">
 <h2><span>FW04A</span>Mode network API</h2>
-<p>Keep <a href="../docs/guide/network.md">Native contracts</a> available. Let a mode declare a bounded schema once and exchange typed messages over the game socket.</p>
+<p>Build the same chest twice. The <a href="../docs/guide/network-sdk.md">SDK recipe</a> declares a bounded schema in the mode folder. The <a href="../docs/guide/network-native.md">Native recipe</a> changes engine contracts. Both use the existing game socket and a coordinated build.</p>
 <ol><li>Client → server. Resolve the actor from the connection and check the current instance, rights and limits.</li><li>Server → one player, a list, observers, an instance or the world. Check visibility and remove duplicates.</li><li>Await a typed reply. Handle refusal, timeout, disconnect and stale results. Synchronize private and shared values on entry, change and reconnect.</li></ol>
+<p>One event announces the win. A query returns capacity. On reconnect a snapshot restores the shared stock and the player’s own bag. Compare the <a href="framework-log.md#matched-channel-costs">packet sizes and timings</a>.</p>
 <p class="accept"><strong>Acceptance.</strong> Race for one item. Only its owner sees the bag count. Everyone in the instance sees the same chest total. Replay the <a href="framework.md#fw04a-mode-network-api">SDK and Native checks</a> on both builds.</p>
 </section>
 <section id="fw05">
 <h2><span>FW05</span>Redux Studio</h2>
 <p><strong>Deliverable.</strong> Create a reusable prefab, place it twice and preview the result without editing internal TypeScript. Resolve previews and exports against the selected <a href="#asset-packs">asset pack</a>, including its license information. Start from the existing <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, <a href="../src/ts/components/tools/tools-collisions/">collision</a>, <a href="../src/ts/components/tools/tools-map/">map</a>, <a href="../src/ts/components/tools/tools-animation/">animation</a>, <a href="../src/ts/components/tools/tools-palette/">palette</a> and <a href="../src/ts/components/tools/tools-sheet/">sprite sheet</a> tools.</p>
-<figure class=""><figcaption>Studio workspace concept</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Market</span><b>▷ Test</b></div><div class="panes"><div><b>Hierarchy</b><p>Expedition</p>↳ Map<br>↳ Tree<strong>↳ Trader</strong>↳ Chest</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Inspector</b><p>Position</p>Sprite<br>Collider<br>Interaction<br>Dialogue</div></div><div class="bar">Assets　 Console　 Blueprint　 Animation　 Profiler</div></div></figure>
+<figure class=""><figcaption>Original Studio concept</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Market</span><b>▷ Test</b></div><div class="panes"><div><b>Hierarchy</b><p>Expedition</p>↳ Map<br>↳ Tree<strong>↳ Trader</strong>↳ Chest</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Inspector</b><p>Position</p>Sprite<br>Collider<br>Interaction<br>Dialogue</div></div><div class="bar">Assets　 Console　 Blueprint　 Animation　 Profiler</div></div></figure>
+<p>On a local login with <code>--tools</code> open <strong>Tools → Redux Studio</strong>. <a href="../docs/guide/studio.md#use-a-trader-twice">Save a trader</a> with one key. In Map editor load the file and place a second copy. Override the second copy’s dialogue and stock. Publishing requires rights on this map.</p>
 <ol>
 <li><strong>Import.</strong> Select an image or atlas entry. Set the origin, draw order, palette, grip, seasonal variants, light and animation frames. Validate dimensions, provenance and required files.</li>
 <li><strong>Geometry.</strong> Draw or adjust collision shapes, flight blocking, platforms, interaction areas and triggers. Offer automatic suggestions with manual correction. Preview walking, flying and holding at game scale.</li>
@@ -636,7 +639,7 @@ const woodPerHarvest = 2;
 </ol>
 <p><strong>Access.</strong> Keep island building, map editing and <a href="#fw02c">developer diagnostics</a> as separate permissions. Studio authors manage local scripts and debugging. In-game creators see only authorized maps, prefabs and operations.</p>
 <h3 id="fw053">FW05.3 · Sprite editor integration</h3>
-<p><a href="framework-completion-prompt.md#4-sprite-authoring-and-studio">Compare web Studio and a local utility</a>. Check library, geometry, animation, light, grips, project recovery and export in Play. Import alone leaves this card open.</p>
+<p>The <a href="audits/fw053-reference.md#studio-results">standalone comparison</a> led to a web tool using the Redux catalog. Import the version 3 bench and check the origin and collision. For an <a href="../docs/guide/studio.md#test-an-invisible-gate">invisible gate</a> copy the area from <code>trigger-door</code>. Review both TypeScript files and rebuild to add a new catalog entry.</p>
 <p>Evaluate <a href="https://github.com/zaxa651/pony-town-sprite-editor">zaxa651’s editor</a> at revision <code>ac85517</code>. The <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">preview builder</a> expects a different source layout and instruments <code>registerMix</code>. Redux separates <code>register</code> from view binding. Prefer an independent importer for the <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">version 3 project data</a>.</p>
 <ul>
 <li>Map only supported fields such as <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> and <code>fps</code>. Validate coordinates, sizes and references. Report unsupported behavior. Never evaluate <code>extraCode</code>, mixin expressions or imported scripts. Leave the draft intact on failure.</li>
@@ -652,11 +655,12 @@ const woodPerHarvest = 2;
 </section>
 <section id="fw06">
 <h2><span>FW06</span>Blueprint</h2>
-<p>The <a href="framework.md#operation-contract-for-use">Use contract</a> allows one route per copy. A future graph would replace the direct binding and receive the same server-supplied actor and target.</p>
+<p>The <a href="framework.md#operation-contract-for-use">Use contract</a> allows one route per copy. Choose a direct action or a graph. The server supplies the player and target for both.</p>
 <p><strong>Deliverable.</strong> Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.</p>
-<p>In the <a href="#fw052">object inspector</a>, replace the direct Use action with a graph. Reuse its typed operations and permissions. Verify the same result with no duplicate payment.</p>
+<p>Open <a href="../docs/guide/blueprint.md#connect-the-reward">Blueprint in Inspect</a>. Choose <strong>Open locked chest</strong>, three wood and a two-second delay. Break before the action and step once. A test player with one wood and a key now holds four wood and no key. Other players can keep playing.</p>
 <figure class="demo"><figcaption>Shared chest · interactive example</figcaption><div class="controls" role="group" aria-label="Simulated input"><button type="button" aria-pressed="true" data-case="0">Has a key</button><button type="button" aria-pressed="false" data-case="1">No key</button><button type="button" aria-pressed="false" data-case="2">Bag full</button><button type="button" aria-pressed="false" data-case="3">Already open</button></div><div class="graph" data-state="yes"><div class="event">On interaction</div><span class="arrow" aria-hidden="true">↓</span><div class="decision">Can this player open the chest?</div><div class="fork"></div><div class="pair"><div class="branch yes"><strong>Yes · Commit together</strong>Use key + open + grant reward</div><div class="branch no"><strong>No · Keep state</strong>Explain why to the player</div></div></div><output aria-live="polite">Key consumed. Both players see an open chest. One receives the reward.</output></figure>
 <p>The chest is shared within one map instance. Validate range, permission, key ownership, unopened state and available inventory capacity as one server operation. Commit key consumption, the opened state and the reward together. Emit sound and visual effects after success. Two simultaneous users must never receive the same reward.</p>
+<p>The first version has Use, an optional delay, a typed input and one registered action. The table also lists ideas for future versions.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -683,27 +687,38 @@ const woodPerHarvest = 2;
 </tr>
 </tbody>
 </table></div>
-<p><strong>Format.</strong> Store a schema version, required module versions, stable node IDs, operation keys, typed constants and port-to-port edges. Keep canvas positions separate from execution. The following fragment shows the event and the authorized operation.</p>
+<p><strong>Format.</strong> This is the complete binding for a chest without a delay. Execution and values use separate edges. Use <strong>Save draft</strong> to share an editable file.</p>
 <pre tabindex="0"><code class="language-json">{
-  &quot;schema&quot;: 1,
-  &quot;requires&quot;: { &quot;expedition&quot;: &quot;1.0.0&quot; },
-  &quot;nodes&quot;: [
-    { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot; },
-    { &quot;id&quot;: &quot;open&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot; }
-  ],
-  &quot;edges&quot;: [
-    [&quot;use.next&quot;, &quot;open.exec&quot;],
-    [&quot;use.actor&quot;, &quot;open.player&quot;],
-    [&quot;use.target&quot;, &quot;open.chest&quot;]
-  ]
+  &quot;event&quot;: &quot;entity.interact&quot;,
+  &quot;graph&quot;: {
+    &quot;schema&quot;: 1,
+    &quot;id&quot;: &quot;market-chest&quot;,
+    &quot;nodes&quot;: [
+      { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot;, &quot;version&quot;: 1 },
+      { &quot;id&quot;: &quot;input&quot;, &quot;op&quot;: &quot;integer&quot;, &quot;version&quot;: 1 },
+      { &quot;id&quot;: &quot;action&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot;, &quot;version&quot;: 1 }
+    ],
+    &quot;delay&quot;: 0,
+    &quot;requires&quot;: { &quot;module&quot;: &quot;expedition&quot;, &quot;version&quot;: 1 },
+    &quot;execution&quot;: [
+      [&quot;use.next&quot;, &quot;action.exec&quot;]
+    ],
+    &quot;values&quot;: [
+      [&quot;use.actor&quot;, &quot;action.actor&quot;],
+      [&quot;use.target&quot;, &quot;action.target&quot;],
+      [&quot;input.value&quot;, &quot;action.wood&quot;]
+    ]
+  },
+  &quot;args&quot;: { &quot;wood&quot;: 3 }
 }
 </code></pre>
-<p><strong>Runtime.</strong> Validate on import, publish and load. Reject unknown operations, bad types, unbounded cycles and disallowed targets. Bound graph size, steps per event, event cascades, active timers and spawned entities per owner. Recheck after delays. Stop a failing graph, release its resources and identify the node in a trace. Provide breakpoints, step-through, variable inspection and a test reset. Never compile arbitrary user text into code.</p>
+<p><strong>Runtime.</strong> An event takes up to four steps. Each player can have one pending delay up to ten seconds. Before awarding wood the server rechecks player, copy, range and map revision. Graphs cannot loop, trigger other graphs, spawn entities or run code. Compare the <a href="framework-log.md#blueprint-and-direct-use-in-play">two-player runs</a>.</p>
 <p class="accept"><strong>Acceptance.</strong> Replay the same input sequence against TypeScript and Blueprint. Compare inventory, chest state, notifications and observers for success, missing key, full inventory, a race and a disconnect. Reject an oversized graph without delaying other maps. A creator must also build a door, teleport or NPC dialog without writing code.</p>
 </section>
 <section id="fw07">
 <h2><span>FW07</span>Physics, combat and vehicles</h2>
 <p><strong>Deliverable.</strong> Extend movement to objects with their own shapes. Test a target range and a two-seat cart before committing to general rigid-body physics. Keep the existing <a href="../src/ts/server/move.ts">movement path</a> for normal walking until parity is proven.</p>
+<p>The <a href="audits/fw07-range.md#matched-replay-with-separated-seats">range trials</a> cover a thin wall, competing passengers and a driver leaving. The server interval remains 100 ms. The range and cart are test fixtures only.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -755,7 +770,7 @@ defineEntity({
 </section>
 <section id="fw08">
 <h2><span>FW08</span>Distribution and isolation</h2>
-<p><strong>Decision before implementation.</strong> Keep add-ons out of the initial distribution. First document copying a module, importing it and rebuilding. Share a plain TypeScript library through the existing package tooling if two independent projects need it. Use the <a href="#asset-packs">asset pack</a> for artwork without introducing executable extensions.</p>
+<p><strong>Decision.</strong> The <a href="../docs/guide/distribution.md#evaluation">installation trial</a> used direct imports and a coordinated build. Back up the release, configuration and data together. Restore a copy if an upgrade fails. Runtime loading and untrusted execution stay disabled.</p>
 <p><strong>When a loader is justified.</strong> Record an actual case where an operator must independently install, combine, update and roll back a third-party feature without editing mode source. Compare the steps and failure modes with a direct import. Only then specify a manifest, supported API versions, dependency order, conflict diagnostics, permissions, attribution and rollback. Runtime code downloads, a marketplace and untrusted scripting are separate decisions.</p>
 <div class="table"><table>
 <thead>
@@ -823,6 +838,11 @@ defineEntity({
 <td data-label="Milestone">FW02C</td>
 <td data-label="Creator task">Save a rule in development, break it and fix it.</td>
 <td data-label="Observable result">Players stay connected. The developer sees the active version and error location.</td>
+</tr>
+<tr>
+<td data-label="Milestone">FW04A</td>
+<td data-label="Creator task">Query capacity and take the last token.</td>
+<td data-label="Observable result">Only the owner sees the bag. Both players see an empty chest.</td>
 </tr>
 <tr>
 <td data-label="Milestone">FW05</td>
