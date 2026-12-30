@@ -167,7 +167,7 @@ export function resetHouseMap(map: ServerMap) {
 function findEntityByType(map: ServerMap, type: number) {
 	for (const region of map.regions) {
 		for (const entity of region.entities) {
-			if (entity.type === type) {
+			if (!entity.editorId && entity.type === type) {
 				return entity;
 			}
 		}
@@ -191,7 +191,7 @@ export function restoreToolbox(world: World, map: ServerMap) {
 
 	if (!toolbox) {
 		if (map.state.building && map.state.building.objects >= map.editableEntityLimit) return false;
-		const entity = entities.toolboxFull(toolboxX, toolboxY);
+		const entity = entities.toolboxFull(toolboxX + (map.editor?.layout.offsetX || 0), toolboxY + (map.editor?.layout.offsetY || 0));
 		entity.state |= EntityState.Editable;
 		world.addEntity(entity, map);
 		map.buildHistory = undefined;

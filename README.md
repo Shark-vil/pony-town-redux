@@ -496,6 +496,8 @@ With Compose, run the command inside the server container using `docker compose 
 
 Join the intended server through **Play**. As an `admin` or `owner`, open **Settings → Map editor** on any map. This works in development and production without `--tools`, `--beta`, `dev` or a feature flag. In **Access**, grant another player **Edit** on this instance. Choose **Bind** and **Publish** separately. Island building permissions remain independent. Follow the [draft and playtest walkthrough](docs/README.md#edit-a-map).
 
+Use **Resize** to preview a change in eight-tile steps. **Publish** replaces the live layout for everyone on that instance. **Resize → Roll back last publication** restores the previous version. Keep `settings/map-editor` with your private server data. The Compose settings volume preserves it between starts. See [publication and recovery](docs/README.md#resize-and-publish).
+
 ### Additional tools
 
 The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.

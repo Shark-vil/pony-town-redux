@@ -25,6 +25,8 @@ export const MAP_LOAD_SAVE_TIMEOUT = 5000;
 
 export const HOUSE_ENTITY_LIMIT = 150;
 export const BUILD_WALL_LIMIT = 500;
+export const MAP_REGION_LIMIT = 1024;
+export const EDITOR_RECORD_BYTES = 512 * 1024;
 export const EDITOR_HISTORY_LIMIT = 32;
 export const EDITOR_PAINT_LIMIT = 4096;
 export const EDITOR_GRANT_LIMIT = 32;

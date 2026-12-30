@@ -1080,6 +1080,14 @@ describe('ServerActions', () => {
 	describe('changeTile()', () => {
 		beforeEach(() => client.map.flags = MapFlags.EdibleGrass);
 
+		it('discards grass changes while the next map is loading', () => {
+			setTile(client.map, 1, 2, TileType.Dirt);
+			const change = stub(world, 'setTile');
+			client.loading = true;
+			serverActions.changeTile(1, 2, TileType.Grass);
+			assert.notCalled(change);
+		});
+
 		it('does not expose grass painting on a map without the gameplay action', () => {
 			client.map.flags = MapFlags.None;
 			setTile(client.map, 1, 2, TileType.Dirt);

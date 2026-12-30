@@ -45,9 +45,12 @@ export class PlantController implements Controller {
 			(this.config.isActive === undefined || this.config.isActive()) &&
 			this.plants.length < this.config.count
 		) {
-			const { x, y } = randomPoint(this.config.area);
+			let { x, y } = randomPoint(this.config.area);
+			x += this.map.editor?.layout.offsetX || 0;
+			y += this.map.editor?.layout.offsetY || 0;
 
-			if (this.config.growOnlyOn === undefined || getTile(this.map, x, y) === this.config.growOnlyOn) {
+			if (x >= 0 && x < this.map.width && y >= 0 && y < this.map.height &&
+				(this.config.growOnlyOn === undefined || getTile(this.map, x, y) === this.config.growOnlyOn)) {
 				this.addPlant(x, y, 0);
 				this.nextSpawn = now + random(10000, 20000);
 			}

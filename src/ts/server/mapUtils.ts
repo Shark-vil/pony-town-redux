@@ -264,6 +264,7 @@ export function positionClover(map: ServerMap) {
 export function createBunny(waypoints: Point[]) {
 	const { x, y } = waypoints[0];
 	const entity = entities.bunny(x, y) as ServerEntity;
+	entity.waypoints = waypoints;
 	const bunnySpeed = 2;
 
 	let waypoint = 0;

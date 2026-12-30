@@ -25,6 +25,8 @@ Keep live edits in `server/rules/` and use static imports for helpers from that 
 
 Join Expedition with an admin or owner account. Open **Settings → Map editor** and check the server ID and map before granting another creator access. [Paint and playtest a draft](../../../../docs/README.md#edit-a-map) beside Trailhead. The pine and chest are mode scenery. Adding a decorative copy cannot run their rules. Choose **Cancel → Discard** to leave the live layout unchanged.
 
+On a disposable server, [expand west and north](../../../../docs/README.md#resize-and-publish) by one region each. Publish while the pine is absent. The original 32 × 32 map grows to 40 × 40. The start moves from (16, 17) to (24, 25). The pine returns at (26, 28) on its existing deadline. Check the second player’s bag and the shared chest. Reopen **Resize → Roll back last publication** to return to the original layout. A server restart keeps published terrain and objects but creates a new Expedition inventory and chest.
+
 ## Objects and appearance
 
 [shared/entities.ts](shared/entities.ts) defines the pine's permanent save key and collision. [client/entities.ts](client/entities.ts) selects seasonal palettes and checks the artwork. To change the color in spring and summer, change `palette: 0` in `summer` to `palette: 2`. Stop the processes, run `npm run build-sprites`, restart and reload. Look for the winter color on **Gather a branch** at (18, 20). You should still walk around the trunk and get one wood per branch. Restore 0 and repeat the build and restart.

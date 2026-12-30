@@ -731,6 +731,8 @@ export interface ToolsMapInfo {
 
 export interface MapInfo {
 	lockedTiles?: number[];
+	floorBounds?: Rect;
+	protectedFloors?: number[];
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;

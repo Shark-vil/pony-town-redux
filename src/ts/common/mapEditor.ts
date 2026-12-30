@@ -21,6 +21,8 @@ export interface EditorAccess extends EditorTarget, EditorRights {
 	map: string;
 	instance: string;
 	manage: boolean;
+	rollback: boolean;
+	issue?: string;
 }
 
 export interface MapObject {
@@ -33,7 +35,25 @@ export interface MapObject {
 	range: number;
 }
 
-export interface EditorLayout {
+export type EditorEdge = 'north' | 'south' | 'east' | 'west';
+
+export interface EditorBounds {
+	width: number;
+	height: number;
+	// World coordinates of the original template's (0, 0).
+	offsetX: number;
+	offsetY: number;
+}
+
+export interface EditorImpact {
+	bounds: EditorBounds;
+	removedTiles: number;
+	removedPaint: number;
+	removedObjects: string[];
+	blocked: string[];
+}
+
+export interface EditorLayout extends EditorBounds {
 	tiles: [x: number, y: number, tile: TileType][];
 	objects: MapObject[];
 }
@@ -58,6 +78,8 @@ export interface EditorScene {
 }
 
 export type EditorCommand =
+	| { action: 'previewResize' | 'resize'; edge: EditorEdge; regions: number; confirm?: boolean }
+	| { action: 'publish' | 'rollback'; confirm: boolean }
 	| { action: 'open' | 'close' | 'undo' | 'redo' | 'playtest' | 'people' }
 	| { action: 'grant'; id: string; rights: EditorRights }
 	| { action: 'paint'; x: number; y: number; w: number; h: number; tile: TileType }
@@ -71,6 +93,7 @@ export interface EditorResult {
 	error?: string;
 	token?: string;
 	scene?: EditorScene;
+	impact?: EditorImpact;
 	layout?: EditorLayout;
 	people?: EditorGrant[];
 	selected?: string;

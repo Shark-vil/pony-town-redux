@@ -185,6 +185,10 @@ export function createCharacterState(entity: ServerEntity, map: ServerMap): Char
 		(options.extra ? CharacterStateFlags.Extra : 0) |
 		((animation & 0b111) << CharacterStateFlags.AnimationShift);
 	const state: CharacterState = { x: entity.x, y: entity.y };
+	if (map.editor) {
+		state.offsetX = map.editor.layout.offsetX;
+		state.offsetY = map.editor.layout.offsetY;
+	}
 
 	if (flags) {
 		state.flags = flags;

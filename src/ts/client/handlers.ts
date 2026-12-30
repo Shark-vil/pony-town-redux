@@ -759,7 +759,7 @@ function createEntityOrPony(
 
 		if (name) {
 			entity.name = name;
-			if (hasFeatureFlag('namedInteractions') && !(entity.flags & EntityFlags.Interactive)) {
+			if (!options?.editor && hasFeatureFlag('namedInteractions') && !(entity.flags & EntityFlags.Interactive)) {
 				entity.flags |= EntityFlags.Interactive;
 				entity.interactRange = 4;
 			}

@@ -13,9 +13,9 @@
 .modal-body.p-2
 	.controls.mb-2
 		.btn-group
-			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || playing || confirmClose")
+			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faUndo")
-			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || playing || confirmClose")
+			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faRedo")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Zoom out" aria-label="Zoom out", (click)="changeZoom(-1)", [disabled]="zoom <= .5")
@@ -28,10 +28,10 @@
 		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
 	.workspace([class.test]="playing")
 		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
-			[class.pan]="pan || tool === 'Access'", (pointerdown)="down($event)", (pointermove)="move($event)",
+			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
 			(pointerup)="up($event)", (lostpointercapture)="lost()", (contextmenu)="$event.preventDefault()",
 			(wheel)="$event.preventDefault(); changeZoom(-$event.deltaY)")
-		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose")
+		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!publishAction")
 			nav(aria-label="Editing tools")
 				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy") {{t}}
 			ng-container(*ngIf="tool === 'Objects'")
@@ -75,6 +75,32 @@
 						.pair
 							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy") Apply
 							button.btn.btn-sm.btn-danger((click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove
+			ng-container(*ngIf="tool === 'Resize'")
+				.fields
+					.pair
+						label Edge
+							select.form-select.form-select-sm([(ngModel)]="edge", [disabled]="busy", (ngModelChange)="cancelResize()")
+								option(value="north") North
+								option(value="east") East
+								option(value="south") South
+								option(value="west") West
+						label Regions
+							input.form-control.form-control-sm(type="number" min="1" step="1", [(ngModel)]="regions", [disabled]="busy", (ngModelChange)="cancelResize()")
+					.pair
+						button.btn.btn-sm.btn-default((click)="shrink = false; cancelResize()", [class.active]="!shrink", [attr.aria-pressed]="!shrink", [disabled]="busy") Expand
+						button.btn.btn-sm.btn-default((click)="shrink = true; cancelResize()", [class.active]="shrink", [attr.aria-pressed]="shrink", [disabled]="busy") Shrink
+					small Each region adds or removes 8 tiles. North and west shift coordinates.
+					button.btn.btn-sm.btn-primary(*ngIf="!impact", (click)="resizeDraft('previewResize')", [disabled]="busy || !regions || regions < 1") Preview resize
+					ng-container(*ngIf="impact as i")
+						strong(role="status") {{layout.width}} × {{layout.height}} → {{i.bounds.width}} × {{i.bounds.height}}
+						small(*ngIf="i.removedTiles") Remove {{i.removedTiles}} tiles ({{i.removedPaint}} painted) and {{i.removedObjects.length}} {{i.removedObjects.length === 1 ? 'object' : 'objects'}}.
+						small(*ngFor="let item of i.removedObjects") {{item}}
+						strong.text-warning(*ngIf="i.blocked.length") Move players or choose another edge to keep these in bounds.
+						small(*ngFor="let item of i.blocked") {{item}}
+						.pair
+							button.btn.btn-sm.btn-default((click)="cancelResize()", [disabled]="busy") Cancel resize
+							button.btn.btn-sm([class.btn-danger]="i.removedTiles", [class.btn-primary]="!i.removedTiles", (click)="resizeDraft('resize')", [disabled]="busy || i.blocked.length") {{i.removedTiles ? 'Confirm crop' : 'Apply resize'}}
+					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="publishAction = 'rollback'", [disabled]="busy || dirty || !!impact || !!access.issue") Roll back last publication
 			ng-container(*ngIf="tool === 'Access'")
 				.fields
 					button.btn.btn-sm.btn-default((click)="send({action:'people'})", [disabled]="busy") Refresh players
@@ -89,16 +115,22 @@
 						button.btn.btn-sm.btn-default((click)="grant(person)", [disabled]="busy") Save access
 
 .modal-footer.py-2
-	ng-container(*ngIf="confirmClose; else actions")
-		span.me-auto(role="alert") {{error || 'Discard the unpublished draft?'}}
-		button.btn.btn-default((click)="confirmClose = false", [disabled]="busy") Keep editing
-		button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
+	ng-container(*ngIf="publishAction as action; else closing")
+		span.me-auto(role="alert") {{action === 'publish' ? 'Publish this draft' : 'Restore the previous map'}} and refresh this map for all players? Other drafts will close.
+		button.btn.btn-default((click)="publishAction = undefined", [disabled]="busy") Keep editing
+		button.btn.btn-primary((click)="send({action:action, confirm:true})", [disabled]="busy") {{action === 'publish' ? 'Confirm publication' : 'Confirm rollback'}}
+	ng-template(#closing)
+		ng-container(*ngIf="confirmClose; else actions")
+			span.me-auto(role="alert") {{error || 'Discard the unpublished draft?'}}
+			button.btn.btn-default((click)="confirmClose = false", [disabled]="busy") Keep editing
+			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
 	ng-template(#actions)
 		small.me-auto(role="status", [class.text-danger]="error")
-			| {{error || (busy ? 'Updating…' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
+			| {{error || access.issue || (busy ? 'Updating…' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
 		button.btn.btn-primary(*ngIf="playing", (click)="cancel()") End playtest
 		ng-container(*ngIf="!playing")
 			button.btn.btn-default((click)="cancel()", [disabled]="busy") Cancel
-			button.btn.btn-primary((click)="send({action:'playtest'})", [disabled]="busy || !preview")
+			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || !!impact")
 				fa-icon.me-1([icon]="icons.faPlay")
 				| Playtest
+			button.btn.btn-primary(*ngIf="access.publish", (click)="publishAction = 'publish'", [disabled]="busy || !dirty || !!impact || !!access.issue") Publish

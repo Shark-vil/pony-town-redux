@@ -3,7 +3,7 @@ import { GameClient } from '../common/clientContracts';
 import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
-	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
+	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
 import { AccountUpdate, CharacterState, GameServerSettings } from '../common/adminInterfaces';
@@ -53,6 +53,7 @@ export interface ServerNotification {
 }
 
 export interface ServerParty {
+	editorLayouts?: Map<string, string>;
 	name?: string;
 	invite?: { code: string; expires: number };
 	lastNotification?: number;
@@ -123,6 +124,18 @@ export interface ServerMap extends IMap<ServerRegion> {
 	readonly regionsX: number;
 	readonly regionsY: number;
 	instance: string | undefined;
+	editor?: {
+		revision: number;
+		layout: EditorLayout;
+		previous?: EditorLayout;
+		baseWidth: number;
+		baseHeight: number;
+		baseTiles: Uint8Array;
+		paint: Set<number>;
+	};
+	editorIssue?: string;
+	editorStamp?: string;
+	partyLayouts?: Map<string, string>;
 	editorGrants?: EditorGrant[];
 	editorGrantRevision?: number;
 	defaultTile: TileType;
@@ -153,6 +166,7 @@ export interface IClient extends GameClient, ClientExtensions {
 		initial: EditorLayout;
 		history: EditorLayout[];
 		grantRevision?: number;
+		preview?: { edge: string; regions: number };
 	};
 	editorPending?: boolean;
 	// origin info
@@ -265,6 +279,9 @@ export interface IClient extends GameClient, ClientExtensions {
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
 export interface ServerEntity extends Entity {
+	editorId?: string;
+	onCrop?: () => void;
+	waypoints?: Point[];
 	islandSceneryKey?: string;
 	// flags
 	canFly?: boolean;
@@ -313,6 +330,7 @@ export interface ServerEntityWithClient extends ServerEntity {
 }
 
 export interface Controller {
+	placement?: Point & { footprint: Rect };
 	initialize(now: number): void;
 	update(delta: number, now: number): void;
 	dispose?(): void;

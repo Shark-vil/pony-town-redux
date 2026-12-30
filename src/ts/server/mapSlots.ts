@@ -11,7 +11,8 @@ const changed = { message: 'Map saves changed. Reopen Manage maps.' };
 
 export async function manageMapSlot(world: World, client: IClient, request: MapSlotRequest): Promise<MapSlotResult> {
 	const { map, party, accountId } = client;
-	const current = () => client.isConnected && !client.offline && !client.isSwitchingMap && !client.loading &&
+	const { editor } = map;
+	const current = () => map.editor === editor && client.isConnected && !client.offline && !client.isSwitchingMap && !client.loading &&
 		client.map === map && client.party === party && ownsMapInstance(map, client);
 	if (!request || request.type !== map.type || (map.id !== 'house' && map.id !== 'island') || !current())
 		return { message: 'Open a private house or island.' };

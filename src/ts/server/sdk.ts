@@ -61,13 +61,15 @@ export function createInteractions(world: World, map: ServerMap): Place {
 			throw new Error(`Invalid placement for ${kind} at (${x}, ${y})`);
 		}
 
+		const placement = { x, y, footprint: rect(0, 0, 0, 0) };
 		function spawn() {
-			const entity = objects[kind](x, y) as ServerEntity;
+			const entity = objects[kind](placement.x, placement.y) as ServerEntity;
 			setEntityName(entity, name);
 			entity.interactRange = 4;
 			entity.interact = (target, client) => {
 				const { accountId, characterId, pony } = client;
-				const valid = () => target === entity && world.getEntityById(entity.id) === entity && world.maps.includes(map) &&
+				const revision = map.editor;
+				const valid = () => map.editor === revision && target === entity && world.getEntityById(entity.id) === entity && world.maps.includes(map) &&
 					entity.region === getRegionGlobal(map, entity.x, entity.y) && client.map === map && client.isConnected &&
 					!client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
 					client.pony === pony && client.characterId === characterId && client.accountId === accountId &&
@@ -98,9 +100,10 @@ export function createInteractions(world: World, map: ServerMap): Place {
 		const bounds = first.collidersBounds!;
 		const pony = ponyCollidersBounds;
 		// generateRegionCollider includes left/top pixels but findEntitiesInBounds uses strict edges.
-		const footprint = rect(first.x + toWorldX(bounds.x + pony.x - 1), first.y + toWorldY(bounds.y + pony.y - 1),
+		const footprint = placement.footprint = rect(first.x + toWorldX(bounds.x + pony.x - 1), first.y + toWorldY(bounds.y + pony.y - 1),
 			toWorldX(bounds.w + pony.w + 1), toWorldY(bounds.h + pony.h + 1));
 		map.controllers.push({
+			placement,
 			initialize() { },
 			update(_, now) {
 				if (due === undefined || now < due || !world.maps.includes(map)) return;

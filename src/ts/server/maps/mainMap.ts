@@ -186,6 +186,9 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 	const isEaster = holiday === Holiday.Easter;
 
 	function add(entity: ServerEntity) {
+		entity.x += map.editor?.layout.offsetX || 0;
+		entity.y += map.editor?.layout.offsetY || 0;
+		if (map.editor && (entity.x < 0 || entity.y < 0 || entity.x >= map.width || entity.y >= map.height)) return entity;
 		entity.serverFlags! |= ServerFlags.Seasonal;
 		return world.addEntity(entity, map);
 	}
@@ -1560,11 +1563,16 @@ export function updateMainMapSeason(world: World, map: ServerMap, season: Season
 	addSeasonalObjects(world, map, season, holiday);
 
 	for (const { index, cold, warm } of seasonalTiles) {
-		const x = index % map.width, y = Math.floor(index / map.width);
+		const tx = index % mainMapData.width, ty = Math.floor(index / mainMapData.width);
+		const tile = season !== Season.Winter ? warm : tx > 18 ? cold : mainMapTiles[index];
+		const x = tx + (map.editor?.layout.offsetX || 0), y = ty + (map.editor?.layout.offsetY || 0);
+		if (map.editor) {
+			map.editor.baseTiles[index] = tile;
+			if (x < 0 || x >= map.width || y < 0 || y >= map.height || map.editor.paint.has(x + y * map.width)) continue;
+		}
 		const region = getRegionGlobal(map, x, y);
 		const i = (x & 7) | ((y & 7) << 3);
 		// Keep temporary edits alive. Their existing timer will restore the new season.
-		const tile = season !== Season.Winter ? warm : x > 18 ? cold : mainMapTiles[index];
 		if (region.tilesSnapshot) region.tilesSnapshot[i] = tile;
 		if (!region.tilesTimeouts || !region.tilesTimeouts[i]) setRegionTile(map, region, x & 7, y & 7, tile, true);
 	}

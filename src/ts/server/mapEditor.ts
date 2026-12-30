@@ -1,30 +1,18 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
-import { PONY_TYPE } from '../common/constants';
-import { getEntityType, placeableEntities } from '../common/entities';
-import { EntityFlags, houseTiles, MAX_FLOOR_AREA } from '../common/interfaces';
-import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, EditorScene, MapObject } from '../common/mapEditor';
+import { houseTiles, MAX_FLOOR_AREA } from '../common/interfaces';
+import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
 import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { findAccount } from './db';
 import { IClient, ServerMap } from './serverInterfaces';
-import { serializeMap } from './serverMap';
+import { prepareLayout, published, resize, scene, validObject } from './editorLayout';
+import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
 const denied = { error: 'Map editor access required.' };
 const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
-const available = new Set(placeableEntities.map(item => item.type));
-
-// A party's numeric ID can be reused after restart. A new party must never inherit that instance.
-const partySession = randomUUID();
-function opaque(...values: string[]) {
-	return createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 32);
-}
-
-export function editorKey(world: World, map: ServerMap) {
-	const instance = map.instance || '';
-	return opaque(world.server.id, world.mode.id, map.id, instance, instance.startsWith('party-') ? partySession : '');
-}
+export { editorKey };
 
 export function editorAccess(world: World, map: ServerMap, client: IClient): EditorAccess | null {
 	// A visitor can have an explicit grant without gaining the owner's island tools.
@@ -38,7 +26,8 @@ export function editorAccess(world: World, map: ServerMap, client: IClient): Edi
 	const scope = map.instance?.startsWith('party-') ? 'party' : 'private';
 	return {
 		server: world.server.id, map: map.id, instance: map.instance ? scope + ' ' + key.slice(0, 8) : 'public',
-		key, revision: 0, manage, edit: true, bind: manage || !!grant?.bind, publish: manage || !!grant?.publish,
+		key, revision: map.editor?.revision || 0, manage, edit: true, bind: manage || !!grant?.bind, publish: manage || !!grant?.publish,
+		rollback: !!map.editor?.previous, issue: map.editorIssue,
 	};
 }
 
@@ -68,6 +57,8 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 		if (grants.length >= EDITOR_GRANT_LIMIT) return { error: 'Creator limit reached.' };
 		grants.push({ id, name: target.name, edit: true, bind: rights.bind, publish: rights.publish });
 	}
+	const error = saveEditor(world, map, key, undefined, grants);
+	if (error) return { error };
 	map.editorGrants = grants;
 	map.editorGrantRevision = (map.editorGrantRevision || 0) + 1;
 	for (const other of world.clients) {
@@ -76,38 +67,29 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 	return { people: people(world, map, key, client) };
 }
 
-function scene(world: World, map: ServerMap, client: IClient): EditorScene {
-	const scenery: EditorScene['scenery'] = [];
-	for (const region of map.regions) {
-		for (const e of region.entities) {
-			if (e.client || e.type === PONY_TYPE || (e.flags & EntityFlags.Debug)) continue;
-			// Do not leak player or controller options through the map preview.
-			const { wall, buildColor, buildDirection, buildSeason } = e.options || {};
-			if (wall || buildColor || buildDirection || buildSeason) {
-				scenery.push([e.type, e.x, e.y, { wall, buildColor, buildDirection, buildSeason }]);
-			} else scenery.push([e.type, e.x, e.y]);
-		}
+function publish(world: World, map: ServerMap, access: EditorAccess, layout: EditorLayout): EditorResult {
+	if (map.editorIssue) return { error: map.editorIssue };
+	if (world.mapSwitchQueue.some(q => q.map === map || q.client.map === map) ||
+		world.clients.some(c => c.map === map && (c.isSwitchingMap || c.loading))) {
+		return { error: 'A player is changing maps. Retry in a moment.' };
 	}
-	return {
-		width: map.width, height: map.height, tiles: serializeMap(map).tiles!, defaultTile: map.defaultTile,
-		type: map.type, season: map.state.environment?.season || world.season, scenery, x: client.pony.x, y: client.pony.y,
-	};
-}
-
-function validObject(item: MapObject, map: ServerMap) {
-	return !!item && typeof item.id === 'string' && /^[\da-f-]{36}$/.test(item.id) &&
-		typeof item.sprite === 'string' && available.has(getEntityType(item.sprite)) &&
-		Number.isFinite(item.x) && item.x >= 0 && item.x < map.width && Number.isFinite(item.y) && item.y >= 0 && item.y < map.height &&
-		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
-		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
-		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range'].includes(k));
+	// Even failed publications can walk the full collider grid. Share the budget across authors.
+	if (world.now && world.editorCheckAt === world.now) return { error: 'Another map was checked this tick. Retry in a moment.' };
+	world.editorCheckAt = world.now;
+	const install = prepareLayout(world, map, layout, access.revision + 1, published(map));
+	if (typeof install === 'string') return { error: install };
+	const error = saveEditor(world, map, access.key, layout);
+	if (error) return { error };
+	install();
+	world.refreshPublishedMap(map);
+	return {};
 }
 
 function edit(world: World, map: ServerMap, client: IClient, access: EditorAccess, request: EditorRequest): EditorResult {
 	if (request.action === 'open') {
-		const initial: EditorLayout = { tiles: [], objects: [] };
+		const initial = published(map);
 		client.editorDraft = { map, token: randomUUID(), cursor: 0, initial, history: [initial] };
-		return { token: client.editorDraft.token, scene: scene(world, map, client), layout: initial };
+		return { token: client.editorDraft.token, scene: scene(world, map, client, initial), layout: initial };
 	}
 	const draft = client.editorDraft;
 	if (!draft || draft.map !== map || draft.token !== request.token) return stale;
@@ -132,10 +114,33 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			result = grant(world, map, access.key, client, request);
 			if (result.error) return result;
 			break;
+		case 'publish':
+		case 'rollback': {
+			if (!access.publish) return denied;
+			const target = request.action === 'publish' ? layout : map.editor?.previous;
+			if (request.confirm !== true || !target || target === draft.initial) return invalid;
+			return publish(world, map, access, target);
+		}
+		case 'previewResize':
+		case 'resize': {
+			const { edge, regions } = request;
+			const change = resize(map, layout, edge, regions);
+			if (!change) return { error: 'Choose a valid edge and size within the region limits.' };
+			if (request.action === 'previewResize') {
+				draft.preview = { edge, regions };
+				result.impact = change.impact;
+			} else {
+				if (draft.preview?.edge !== edge || draft.preview.regions !== regions ||
+					(change.impact.removedTiles && request.confirm !== true)) return { error: 'Preview and confirm this resize first.' };
+				if (change.impact.blocked.length) return { error: 'Cannot crop ' + change.impact.blocked[0] + '. Preview again.' };
+				next = change.next;
+			}
+			break;
+		}
 		case 'paint': {
 			const { x, y, w, h, tile } = request;
 			if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
-				x + w > map.width || y + h > map.height || !houseTiles.some(t => t.type === tile)) return invalid;
+				x + w > layout.width || y + h > layout.height || !houseTiles.some(t => t.type === tile)) return invalid;
 			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
 			if (tiles.length + w * h > EDITOR_PAINT_LIMIT) return { error: 'Painted tile limit reached.' };
 			for (let ty = y; ty < y + h; ty++) {
@@ -149,7 +154,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const item: MapObject = {
 				id: randomUUID(), x: request.x, y: request.y, sprite: request.sprite, label: '', collision: 'sprite', range: 4,
 			};
-			if (!validObject(item, map)) return invalid;
+			if (!validObject(item, layout)) return invalid;
 			selected = item.id;
 			next = { ...layout, objects: [...layout.objects, item] };
 			break;
@@ -162,7 +167,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const objects = layout.objects.slice();
 			if (request.action === 'remove') objects.splice(index, 1);
 			else {
-				if (!validObject(request.object, map)) return { error: 'Check the sprite, position, label, collision and use range.' };
+				if (!validObject(request.object, layout)) return { error: 'Check the sprite, position, label, collision and use range.' };
 				objects[index] = request.object;
 				selected = id;
 			}
@@ -178,7 +183,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			draft.cursor++;
 			break;
 		case 'playtest':
-			result.scene = scene(world, map, client);
+			result.scene = scene(world, map, client, layout);
 			break;
 		default: return invalid;
 	}
@@ -188,6 +193,9 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		if (history.length > EDITOR_HISTORY_LIMIT + 1) history.shift();
 		draft.cursor = history.length - 1;
 	}
+	const current = history[draft.cursor];
+	if (!result.impact) draft.preview = undefined;
+	if (current.width !== layout.width || current.height !== layout.height) result.scene = scene(world, map, client, current);
 	if (result.people) draft.grantRevision = map.editorGrantRevision || 0;
 	draft.token = randomUUID();
 	return {

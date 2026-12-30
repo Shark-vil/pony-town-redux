@@ -24,9 +24,28 @@ Start the [local server](../README.md#manage-a-local-test-server) or use an isol
 4. Choose **Playtest** and walk with the arrow keys or tap the map. The preview tests static collision locally. It cannot run live interactions or award items. The second player should see your pony stay put. **End playtest** returns to the draft.
 5. Choose **Cancel → Discard** to drop the draft. Escape leaves playtest or starts cancellation. Changing map, disconnecting or losing access drops the draft. Reopening starts fresh. The ordinary hammer menu, party permissions and house slots still work separately.
 
-Grants currently last until the instance is discarded or the process restarts. Edit enables the draft tools. Bind and Publish record separate rights for the upcoming binding and publication steps. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
+Edit allows private drafts. Add Publish to apply a revision or roll it back. Bind controls object actions separately. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
 
 The [server](../src/ts/server/mapEditor.ts) checks the connected character, actual map, revision and draft token on each request. [Editor messages](../src/ts/common/mapEditor.ts) use permanent sprite keys, never live entity IDs. The old `editorAction` slot is inert. Rebuild and restart matching server and browser bundles when updating from an older revision.
+
+### Resize and publish
+
+1. Choose **Resize → East**, enter `1` in **Regions** and select **Expand → Preview resize**. A green strip shows the extra eight tiles. **Apply resize** changes your draft. Try Undo and Redo. West and north move the original coordinates by eight per region. East and south leave them unchanged.
+2. Place a barrel on the new strip. Choose **Shrink → Preview resize** on the same edge. Review the red strip, tile counts and copies by name or ID. **Cancel resize** keeps the strip. **Confirm crop** removes it in one undoable step. Move any affected player clear first. Pick another edge if it cuts a fixed object, spawn, door, trigger, return point or private building area.
+3. Leave an expansion in the draft. Choose **Publish → Confirm publication** with Publish permission. Everyone on this instance gets a fresh map and any other drafts there close. Walk the new edge with a second player. On town or Expedition press N to check the minimap. Reconnect and check the new size.
+4. To undo a publication, open a fresh draft and choose **Resize → Roll back last publication → Confirm rollback**. This publishes the previous layout as a new revision. It rechecks players and exits and leaves current grants in place.
+
+Keep spawns and doorways clear of solid objects. If a player moves into the crop or is changing maps, wait for them to clear it and try again. A rejected publication leaves the draft open. Reopen after a competing publication. The editor allows 1,024 regions in total, 150 placed copies and 4,096 painted tiles. Region dimensions must fit signed 16-bit pixel coordinates.
+
+### Recover a saved map
+
+Public and personal layouts and grants survive restarts in `settings/map-editor`. Back up this directory along with the database. The key covers server, mode, map and instance. A party layout lasts for the party’s lifetime, including an idle map unloading. A later party with the same number starts fresh.
+
+The server builds the mode map first. It then applies the published dimensions, paint and placed objects. Seasonal terrain changes underneath the paint. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
+
+If a save fails, check write access and free space. Stop the server before inspecting the revision and any leftover `.tmp` file. Copy both to a backup first. Restore a matching build and a valid record for that instance, then restart. A rejected record leaves the original file untouched and the base map playable. Resolve the load warning before publishing or changing grants.
+
+The server [projects bounds and checks collision](../src/ts/server/editorLayout.ts) before [saving the revision](../src/ts/server/editorStorage.ts). See the [permission and storage tests](../src/ts/tests/server/mapEditor.spec.ts) and [older furnished slot](../src/ts/tests/server/mapSlots.spec.ts).
 
 ## First change
 

@@ -1,3 +1,4 @@
+import { pathTo } from './paths';
 import { loadTerrain } from './terrain';
 import { performance } from 'perf_hooks';
 import { World } from './world';
@@ -11,6 +12,7 @@ import { getWorldPerfStats } from './worldPerfStats';
 
 export function start(world: World, server: ServerConfig, local: boolean) {
 	loadTerrain();
+	world.editorDirectory = pathTo('settings', 'map-editor');
 	world.mode.install(world);
 
 	let last = Date.now();

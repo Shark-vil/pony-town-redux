@@ -381,8 +381,7 @@ export class ServerActions implements GameServer, SocketServer {
 			}
 			case Action.MapEnvironment: {
 				const { map, client } = this;
-				if (!param || !map.state.building || this.isHouseLocked() || client.loading ||
-					isMapGuest(client)) return;
+				if (!param || !map.state.building || this.isHouseLocked() || isMapGuest(client)) return;
 				const env = { ...(map.state.environment || autoEnvironment) };
 				const { key, value } = param;
 				if (key === 'season' && mapSeasons.includes(value)) env.season = value;
@@ -743,17 +742,21 @@ export class ServerActions implements GameServer, SocketServer {
 		const { map, world } = this;
 		const island = map.type === MapType.Island;
 		const area = island ? undefined : map.editableArea;
+		const layer = map.editor;
 		if (!hasFlag(map.flags, MapFlags.EditableTiles) || this.pony.options!.hold !== entities.shovel.type ||
 			this.isHouseLocked() || map.tilesLocked || !Number.isInteger(type) || (!floorFinishes[type] && !houseTiles.some(t => t.type === type)) ||
 			![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1 || (!island && w * h > MAX_FLOOR_AREA) ||
 			x < 0 || y < 0 || x + w > map.width || y + h > map.height ||
+			(layer && (x < layer.layout.offsetX || y < layer.layout.offsetY ||
+				x + w > layer.layout.offsetX + layer.baseWidth || y + h > layer.layout.offsetY + layer.baseHeight)) ||
 			(area && (x < area.x || y < Math.floor(area.y) || x + w > area.x + area.w || y + h > area.y + area.h)))
 			return saySystem(this.client, 'Cannot paint this area');
 
 		const changes: { x: number; y: number; before: TileType; }[] = [];
 		for (let j = y; j < y + h; j++) {
 			for (let i = x; i < x + w; i++) {
-				if (!island && isTileLocked(map, i, j)) return saySystem(this.client, 'Cannot paint this area');
+				if ((!island && isTileLocked(map, i, j)) || layer?.paint.has(j * map.width + i))
+					return saySystem(this.client, 'Cannot paint this area');
 				const before = getTile(map, i, j);
 				if (before !== type) changes.push({ x: i, y: j, before });
 			}
@@ -788,7 +791,7 @@ export class ServerActions implements GameServer, SocketServer {
 		refreshBuilding(this.map);
 	}
 	private isHouseLocked() {
-		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
+		return this.client.loading || this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
 			(this.map.editingLocked && isMapGuest(this.client) && !hasPartyPermission(this.client, PartyPermission.EditLocked));
 	}
 	changeTile(x: number, y: number, type: TileType) {
@@ -797,7 +800,7 @@ export class ServerActions implements GameServer, SocketServer {
 		validateNumber(type, 'type');
 		this.updateLastAction();
 
-		if (this.client.isSwitchingMap)
+		if (this.client.loading || this.client.isSwitchingMap)
 			return;
 
 		const wallTile = type === TileType.WallH || type === TileType.WallV;

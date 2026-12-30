@@ -17,8 +17,9 @@ import { REGION_SIZE, tileWidth, tileHeight } from '../../common/constants';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { generateTileIndicesAndColliders } from '../../server/mapUtils';
-import { createServerMap, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
+import { createServerMap, getMapInfo, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
 import { commitRegionUpdates } from '../../server/regionUtils';
+import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createCommands } from '../../server/commands';
 import { Account } from '../../server/db';
 import { ServerActions } from '../../server/serverActions';
@@ -172,6 +173,43 @@ describe('Player building', () => {
 		world.toggleWall(map, 36, 22, TileType.WallH);
 		world.setTile(map, 34, 22, 255 as TileType);
 		expect(read()).undefined;
+	});
+
+	it('reports only the original floor grid and editor tiles within it after an island expansion', () => {
+		const map = client.map = createIslandMap(world, true);
+		const west = resize(map, published(map), 'west', 1)!.next;
+		west.tiles.push([2, 8, TileType.Ice], [8, 8, TileType.Ice], [9, 9, TileType.Ice], [10, 0, TileType.Ice], [63, 55, TileType.Ice]);
+		const apply = prepareLayout(world, map, west, 1);
+		if (typeof apply === 'string') throw new Error(apply);
+		apply();
+		const info = getMapInfo(map);
+		expect(info.floorBounds).deep.equal({ x: 8, y: 0, w: 56, h: 56 });
+		expect(info.protectedFloors).deep.equal([8 + 8 * 64, 9 + 9 * 64, 10, 63 + 55 * 64]);
+	});
+
+	it('drops pre-publication strokes and house commands until the client has loaded the new origin', () => {
+		const map = client.map = createHouseMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		world.maps.push(map);
+		world.clients.push(client);
+		const west = resize(map, published(map), 'west', 1)!.next;
+		const apply = prepareLayout(world, map, west, 1);
+		if (typeof apply === 'string') throw new Error(apply);
+		apply();
+		world.refreshPublishedMap(map);
+		const paint = (x: number) => serverActions.paintArea({ x, y: 7, w: 1, h: 1, type: TileType.Ice });
+		const lock = createCommands(world).find(c => c.names.includes('lockmap'))!;
+		const run = () => lock.handler({ world } as any, client, '', ChatType.Say, undefined, {});
+		paint(12);
+		run();
+		expect(getTile(map, 12, 7)).equal(TileType.Wood);
+		expect(map.editingLocked).not.equal(true);
+		serverActions.loaded();
+		paint(20);
+		run();
+		expect(getTile(map, 20, 7)).equal(TileType.Ice);
+		expect(map.editingLocked).true;
 	});
 
 	it('keeps each floor variant distinct through painting, history and the byte codec', () => {

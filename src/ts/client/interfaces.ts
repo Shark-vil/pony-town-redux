@@ -252,6 +252,8 @@ export interface Region extends SharedRegion {
 
 export interface WorldMap extends IMap<Region | undefined> {
 	lockedTiles?: Set<number>;
+	floorBounds?: Rect;
+	protectedFloors?: Set<number>;
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;

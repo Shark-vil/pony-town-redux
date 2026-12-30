@@ -3,13 +3,14 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap } from '../../server/world';
+import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createInteractions, createMode } from '../../server/sdk';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { placeGatheringSpots, sendScriptReport, validHarvest } from '../../modes/expedition/server/gathering';
 import { expedition } from '../../modes/expedition/server';
 import { town } from '../../server/maps/town';
 import { registerModes, ServerMode } from '../../modes/server';
-import { interactWith, teleportTo } from '../../server/playerUtils';
+import { createCharacterState, interactWith, teleportTo } from '../../server/playerUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { getRegionGlobal } from '../../common/region';
 import { isStaticCollision } from '../../common/collision';
@@ -237,6 +238,29 @@ describe('World', () => {
 			expect(named('Gather wood')).length(1);
 			map = first;
 			expect(named('Gather wood')).empty;
+		});
+
+		it('shifts a depleted pine and preserves its original return time and actor inventory after publication', () => {
+			const pine = named('Gather a branch')[0];
+			interactWith(client, pine);
+			interactWith(client, pine);
+			world.addEntity(client.pony, map);
+			const before = published(map);
+			const west = resize(map, before, 'west', 1)!.next;
+			const north = resize(map, west, 'north', 1)!.next;
+			const apply = prepareLayout(world, map, north, 1, before);
+			if (typeof apply === 'string') throw new Error(apply);
+			apply();
+			expect(map.spawnArea).include({ x: 24, y: 25 });
+			expect(client.pony).include({ x: 24, y: 25 });
+			expect(createCharacterState(client.pony, map)).include({ x: 24, y: 25, offsetX: 8, offsetY: 8 });
+			world.update(1, 7999);
+			expect(named('Gather a branch')).empty;
+			world.update(1, 8000);
+			const [tree] = named('Gather a branch');
+			expect(tree).include({ x: 26, y: 28 });
+			interactWith(client, tree);
+			expect(client.saysQueue[2][1]).contain('Bag: 3');
 		});
 
 		it('shares two branches and restores one solid pine with a fresh pair', () => {
@@ -893,6 +917,21 @@ describe('World', () => {
 			expect(client.regions).empty;
 			expect(house.regions[0].clients).empty;
 			expect(map.regions.some(r => r.clients.includes(client))).false;
+		});
+
+		it('translates a queued return through the new party island origin', () => {
+			client.party = { id: 'first', leader: mockClient() } as any;
+			goToMap(world, client, 'island', 'house');
+			const { x, y } = world.mapSwitchQueue[0];
+			client.party = { id: 'second', leader: mockClient() } as any;
+			const destination = findOrCreateMapForClient(world, 'island', client);
+			const west = resize(destination, published(destination), 'west', 4)!.next;
+			const apply = prepareLayout(world, destination, west, 1);
+			if (typeof apply === 'string') throw new Error(apply);
+			apply();
+			world.update(16, 2000);
+			expect(client.map).equal(destination);
+			expect(client.pony).include({ x: x + 32, y });
 		});
 
 		it('rechecks party membership and avoids occupied tiles when travel completes', () => {

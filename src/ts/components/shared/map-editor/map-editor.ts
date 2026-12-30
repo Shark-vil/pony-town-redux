@@ -5,13 +5,13 @@ import { Subscription } from 'rxjs';
 import { PonyTownGame } from '../../../client/game';
 import * as icons from '../../../client/icons';
 import { MapPreview } from '../../../client/mapPreview';
-import { tileHeight, tileWidth } from '../../../common/constants';
+import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { getEntityKeys, placeableEntities } from '../../../common/entities';
 import { houseTiles, Point } from '../../../common/interfaces';
-import { EditorAccess, EditorCommand, EditorGrant, EditorLayout, EditorResult, MapObject } from '../../../common/mapEditor';
+import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, MapObject } from '../../../common/mapEditor';
 import { clamp } from '../../../common/utils';
 
-type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Access';
+type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 
 @Component({
 	standalone: false,
@@ -27,7 +27,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	readonly tiles = houseTiles;
 	readonly palette = placeableEntities.map(({ name, type }) => ({ type, name, key: getEntityKeys()[type] }));
 	readonly access: EditorAccess;
-	readonly tools: Tool[] = ['Objects', 'Terrain', 'Inspect'];
+	readonly tools: Tool[] = ['Objects', 'Terrain', 'Inspect', 'Resize'];
 	items = this.palette;
 	search = '';
 	sprite = '';
@@ -35,9 +35,14 @@ export class MapEditor implements OnInit, OnDestroy {
 	tool: Tool = 'Objects';
 	people: EditorGrant[] = [];
 	preview?: MapPreview;
-	layout: EditorLayout = { tiles: [], objects: [] };
+	layout: EditorLayout = { width: 0, height: 0, offsetX: 0, offsetY: 0, tiles: [], objects: [] };
+	edge: EditorEdge = 'east';
+	regions = 1;
+	shrink = false;
+	impact?: EditorImpact;
+	publishAction?: 'publish' | 'rollback';
 	selected?: MapObject;
-	private dirty = false;
+	dirty = false;
 	undo = false;
 	redo = false;
 	busy = false;
@@ -89,6 +94,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.busy = true;
 		this.message = this.error = '';
 		const { key, revision } = this.access;
+		this.publishAction = undefined;
 		try {
 			const result = await this.game.send(s => s.mapEditor({ key, revision, token: this.token, ...command }));
 			if (!result) throw new Error();
@@ -106,13 +112,23 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 	}
 	private apply(command: EditorCommand, result: EditorResult) {
-		const { scene, layout, people, selected } = result;
+		const { scene, layout, people, selected, impact } = result;
+		this.impact = impact;
+		if (impact) {
+			const { width, height } = this.layout;
+			const d = this.shrink ? this.regions * REGION_SIZE : 0;
+			if (this.edge === 'east' || this.edge === 'west') this.center.x = this.edge === 'east' ? width - d : d;
+			else this.center.y = this.edge === 'south' ? height - d : d;
+		}
+		if (command.action === 'resize') this.message = 'Draft resized. Publish to update the live map.';
 		if (people) this.people = people;
 		if (command.action === 'grant') this.message = 'Access updated.';
 		if (scene) {
 			this.preview?.dispose();
 			this.preview = new MapPreview(scene);
-			this.center = { x: scene.x, y: scene.y };
+			this.center = layout && this.layout.width && command.action !== 'playtest' ? {
+				x: this.center.x + layout.offsetX - this.layout.offsetX, y: this.center.y + layout.offsetY - this.layout.offsetY,
+			} : { x: scene.x, y: scene.y };
 			this.cursor = this.cell(this.center);
 			if (command.action === 'playtest') this.playing = this.center;
 		}
@@ -129,8 +145,21 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.draw();
 		}
 	}
+	resizeDraft(action: 'previewResize' | 'resize') {
+		this.send({ action, edge: this.edge, regions: this.shrink ? -this.regions : this.regions, confirm: action === 'resize' });
+	}
+	cancelResize() {
+		this.impact = undefined;
+		this.error = '';
+		this.draw();
+	}
 	cancel() {
 		if (this.busy) return;
+		if (this.publishAction) {
+			this.publishAction = undefined;
+			return;
+		}
+		if (this.impact) return this.cancelResize();
 		if (this.playing) {
 			this.playing = undefined;
 			this.message = '';
@@ -142,6 +171,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		} else this.discard();
 	}
 	setTool(tool: Tool) {
+		this.impact = undefined;
 		this.tool = tool;
 		this.pan = false;
 		if (tool === 'Access') this.send({ action: 'people' });
@@ -193,13 +223,13 @@ export class MapEditor implements OnInit, OnDestroy {
 		return undefined;
 	}
 	down(event: PointerEvent) {
-		if (!this.preview || this.busy || this.drag || this.confirmClose) return;
+		if (!this.preview || this.busy || this.drag || this.confirmClose || this.publishAction) return;
 		const canvas = this.view.nativeElement;
 		canvas.focus({ preventScroll: true });
 		if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
 		const start = this.point(event);
 		this.cursor = this.cell(start);
-		const pan = this.pan || event.button !== 0 || event.shiftKey || this.tool === 'Access';
+		const pan = this.pan || event.button !== 0 || event.shiftKey || this.tool === 'Access' || this.tool === 'Resize';
 		const object = this.tool === 'Inspect' && !pan && !this.playing ? this.objectAt(start) : undefined;
 		this.drag = { id: event.pointerId, start, pointer: { x: event.clientX, y: event.clientY }, center: this.center, pan, object };
 		this.draw();
@@ -267,7 +297,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.confirmClose || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;
@@ -280,7 +310,7 @@ export class MapEditor implements OnInit, OnDestroy {
 				this.draw();
 			}
 		} else if (this.playing) return;
-		else if (key === 'enter' && event.target === this.view.nativeElement) this.place(this.cursor);
+		else if (key === 'enter' && event.target === this.view.nativeElement && this.tool !== 'Resize' && this.tool !== 'Access') this.place(this.cursor);
 		else if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
 			const redo = event.shiftKey || key === 'y';
 			if (redo ? this.redo : this.undo) this.send({ action: redo ? 'redo' : 'undo' });
@@ -327,6 +357,20 @@ export class MapEditor implements OnInit, OnDestroy {
 			ctx.strokeStyle = selected ? '#ffe190' : 'rgba(255,255,255,.65)';
 			ctx.lineWidth = selected ? 2 : 1;
 			ctx.strokeRect((item.x - .5) * tileWidth, (item.y - .5) * tileHeight, tileWidth, tileHeight);
+		}
+		if (this.impact) {
+			const { bounds, removedTiles } = this.impact;
+			const left = (this.layout.offsetX - bounds.offsetX) * tileWidth;
+			const top = (this.layout.offsetY - bounds.offsetY) * tileHeight;
+			ctx.beginPath();
+			ctx.rect(0, 0, width * tileWidth, height * tileHeight);
+			ctx.rect(left, top, bounds.width * tileWidth, bounds.height * tileHeight);
+			ctx.fillStyle = removedTiles ? 'rgba(200,64,36,.4)' : 'rgba(113,193,86,.45)';
+			ctx.fill('evenodd');
+			ctx.strokeStyle = removedTiles ? '#ff9572' : '#b5ef8a';
+			ctx.lineWidth = 3;
+			ctx.strokeRect(left, top, bounds.width * tileWidth, bounds.height * tileHeight);
+			return;
 		}
 		const { x, y } = this.cursor;
 		const start = this.tool === 'Terrain' && this.drag && !this.drag.pan ? this.cell(this.drag.start) : this.cursor;

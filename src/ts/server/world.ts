@@ -1,4 +1,5 @@
 import { refreshEditorAccess } from './mapEditor';
+import { restoreEditor } from './editorStorage';
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact, isEqual } from 'lodash';
 import {
@@ -43,7 +44,7 @@ import { friendPresence, toFriendOnline, toFriendOffline, FriendsService } from 
 import { isOutsideMap, isStaticCollision, fixCollision, updatePosition } from '../common/collision';
 import { HidingService } from './services/hiding';
 import { updateTileIndices } from '../common/terrain';
-import { removeEntityFromRegion } from './serverRegion';
+import { removeEntityFromRegion, resetRegionUpdates } from './serverRegion';
 import { createIslandMap } from './maps/islandMap';
 import { createHouseMap } from './maps/houseMap';
 import type { ServerMode } from '../modes/server';
@@ -92,6 +93,8 @@ function getClientAfkThresholds(client: IClient) {
 }
 
 export class World {
+	editorDirectory?: string;
+	editorCheckAt?: number;
 	season = Season.Summer;
 	holiday = Holiday.None;
 	maps: ServerMap[] = [];
@@ -258,7 +261,7 @@ export class World {
 
 		return this.maxId;
 	}
-	addEntity(entity: ServerEntity, map: ServerMap) {
+	registerEntity(entity: ServerEntity) {
 		if (DEVELOPMENT) {
 			if (entity.update) {
 				console.error('Entity update() method is only for client-side use');
@@ -273,6 +276,9 @@ export class World {
 		entity.timestamp = this.now / 1000;
 		this.entityById.set(entity.id, entity);
 		roundPosition(entity);
+	}
+	addEntity(entity: ServerEntity, map: ServerMap) {
+		this.registerEntity(entity);
 		const region = getRegionGlobal(map, entity.x, entity.y);
 		addToRegion(entity, region, map);
 		return entity;
@@ -361,8 +367,16 @@ export class World {
 			client.pony.x = spawn.x;
 			client.pony.y = spawn.y;
 		}
-		x = client.safeX = client.pony.x;
-		y = client.safeY = client.pony.y;
+		this.resetCamera(client);
+		addToRegion(client.pony, getRegionGlobal(map, client.safeX, client.safeY), map);
+		fixPosition(client.pony, map, client.safeX, client.safeY, true);
+
+		publishFriendPresence(this, client);
+		client.reporter.systemLog(`Switched map to [${client.map.id || 'main'}]`);
+	}
+	private resetCamera(client: IClient) {
+		client.safeX = client.pony.x;
+		client.safeY = client.pony.y;
 		client.lastTime = 0;
 		client.lastMapSwitch = Date.now();
 		client.loading = true;
@@ -371,12 +385,23 @@ export class World {
 		client.lastCameraW = 0;
 		client.lastCameraH = 0;
 		client.isSwitchingMap = false;
-
-		addToRegion(client.pony, getRegionGlobal(map, x, y), map);
-		fixPosition(client.pony, map, x, y, true);
-
-		publishFriendPresence(this, client);
-		client.reporter.systemLog(`Switched map to [${client.map.id || 'main'}]`);
+	}
+	refreshPublishedMap(map: ServerMap) {
+		if (map === this.getMainMap()) this.mainMinimap = undefined;
+		for (const client of this.clients) {
+			if (client.map !== map) continue;
+			unsubscribeFromAllRegions(client, true);
+			resetClientUpdates(client);
+			client.pony.vx = client.pony.vy = 0;
+			this.resetCamera(client);
+			centerCameraOn(client.camera, client.pony);
+			client.mapSwitching();
+			this.sendMapState(client, map);
+			fixPosition(client.pony, map, client.safeX, client.safeY, true);
+			saySystem(client, 'Published map revision ' + map.editor!.revision + '.');
+		}
+		// New subscribers receive a full snapshot, with no pre-publication deltas.
+		map.regions.forEach(resetRegionUpdates);
 	}
 	// main
 	initialize(now: number) {
@@ -392,7 +417,13 @@ export class World {
 			for (const controller of map.controllers) {
 				controller.initialize(nowSeconds);
 			}
+			this.restoreMap(map);
 		}
+	}
+	restoreMap(map: ServerMap) {
+		restoreEditor(this, map);
+		if (map.editorIssue) logger.warn(`Map ${map.id}: ${map.editorIssue}`);
+		map.regions.forEach(resetRegionUpdates);
 	}
 	update(delta: number, now: number) {
 		const statsStart = counterNow();
@@ -495,7 +526,8 @@ timingStart('updateCamera + updateSubscriptions');
 			// Membership can change while travel to a private map is queued.
 			const target = map.usage === MapUsage.Party && !ownsMapInstance(map, client) ?
 				findOrCreateMapForClient(this, map.id, client) : map;
-			this.actualSwitchToMap(client, target, x, y);
+			const point = target === map ? { x, y } : translateInstance(map, target, x, y);
+			this.actualSwitchToMap(client, target, point.x, point.y);
 		}
 		timingEnd();
 
@@ -783,6 +815,12 @@ timingStart('updateCamera + updateSubscriptions');
 
 		const id = client.characterState.map || '';
 		let map = resolveDestination(this, id, client);
+		if (map) {
+			client.pony.x += (map.editor?.layout.offsetX || 0) - (client.characterState.offsetX || 0);
+			client.pony.y += (map.editor?.layout.offsetY || 0) - (client.characterState.offsetY || 0);
+			if ((map.editor || client.characterState.offsetX || client.characterState.offsetY) &&
+				isOutsideMap(client.pony.x, client.pony.y, map)) Object.assign(client.pony, randomPoint(map.spawnArea));
+		}
 		const { x, y } = client.pony;
 
 		if (!map || !Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, map)) {
@@ -1062,11 +1100,18 @@ function updateNotification(): ServerNotification {
 	};
 }
 
+function translateInstance(from: ServerMap, to: ServerMap, x: number, y: number) {
+	x += (to.editor?.layout.offsetX || 0) - (from.editor?.layout.offsetX || 0);
+	y += (to.editor?.layout.offsetY || 0) - (from.editor?.layout.offsetY || 0);
+	return isOutsideMap(x, y, to) ? randomPoint(to.spawnArea) : { x, y };
+}
+
 export function refreshMap(world: World, client: IClient) {
 	const map = findOrCreateMapForClient(world, client.map.id, client);
 
 	if (map) {
-		world.switchToMap(client, map, client.pony.x, client.pony.y);
+		const point = translateInstance(client.map, map, client.pony.x, client.pony.y);
+		world.switchToMap(client, map, point.x, point.y);
 	} else {
 		logger.warn(`Missing map: ${client.map.id}`);
 	}
@@ -1112,8 +1157,10 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 
 		// map = pool.create();
 		map.instance = instance;
+		if (owner.party?.id === instance) map.partyLayouts = owner.party.editorLayouts ||= new Map();
 		map.lastUsed = Date.now();
 		map.controllers.forEach(c => c.initialize(world.now / 1000));
+		world.restoreMap(map);
 		world.maps.push(map);
 	}
 

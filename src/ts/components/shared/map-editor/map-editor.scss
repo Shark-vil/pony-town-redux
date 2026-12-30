@@ -23,7 +23,7 @@ button { min-width: 32px; min-height: 32px; }
 }
 canvas { image-rendering: pixelated; }
 .panel { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
-nav button { flex: 1; padding-inline: 5px; }
+nav button { flex: 1; padding-inline: 3px; font-size: 13px; }
 .catalog, .fields {
 	overflow-y: auto;
 	overscroll-behavior: contain;

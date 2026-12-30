@@ -3,11 +3,13 @@ import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
 import { EntityState, PartyPermission, MapSlotRequest, TileType } from '../../common/interfaces';
-import { modeEntities, triggerBoat } from '../../common/entities';
+import { modeEntities, triggerBoat, window1 } from '../../common/entities';
 import { getTile } from '../../common/worldMap';
 import * as db from '../../server/db';
 import { PartyService } from '../../server/services/party';
 import { NotificationService } from '../../server/services/notification';
+import { prepareLayout, published, resize } from '../../server/editorLayout';
+import { WallController } from '../../server/controllers/wallController';
 import { manageMapSlot } from '../../server/mapSlots';
 import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
@@ -47,6 +49,67 @@ describe('Named map saves', () => {
 		})) as any);
 	});
 	afterEach(() => sandbox.restore());
+
+	it('keeps an older furnished slot and wall grid in template coordinates when an instance moves', async () => {
+		// Encoded by the 23b0f9c house writer. Keep its actual RLE and wall bytes independent of the current encoder.
+		const legacy = {
+			width: 16, height: 16, tiles: 'MADEBAIKCgQ=',
+			entities: [
+				{ type: 'expedition:branch_pine', name: 'Saved pine', x: 6, y: 6 },
+				{ type: 'window-1', x: 2, y: 76 / 24 }, { type: 'window-1', x: 5, y: 76 / 24 },
+			],
+			walls: 'AAAAAAAACEQYiDAQYSDCQIQJABMAJgAMAJgAMAFgAMAEgAAAAAAAAAAAAPj/BwAAAAAAAAAA3+4AAAAAAAAAAOAAAAAAAADP/wA=',
+		};
+		const original = JSON.stringify(legacy);
+		account.houseSlots = { revision: 1, slots: [{ data: original, name: 'Before' }, null, null] };
+		client.account.savedMap = original;
+		const house = client.map = findOrCreateMapForClient(world, 'house', client);
+		delete client.account.savedMap;
+		expect(house.regions.every(r => !r.entityRemoves.length && !r.entityUpdates.length)).true;
+		const before = published(house);
+		const west = resize(house, before, 'west', 1)!.next;
+		const north = resize(house, west, 'north', 1)!.next;
+		north.tiles.push([14, 14, TileType.Ice]);
+		const pending = run('load', 0, '', 1);
+		const install = prepareLayout(world, house, north, 1, before);
+		if (typeof install === 'string') throw new Error(install);
+		install();
+		const windows = () => house.regions.flatMap(r => r.entities).filter(e => e.type === window1.type).map(e => e.y * 24);
+		expect(windows()).deep.equal([268, 268]);
+		expect((await pending).message).contain('Map changed');
+		expect((await run('load', 0, '', 1)).message).equal('Loaded.');
+		expect(house).include({ width: 24, height: 24 });
+		const pine = () => house.regions.flatMap(r => r.entities).filter(e => e.name === 'Saved pine');
+		expect(pine()).length(1);
+		expect(pine()[0]).include({ x: 14, y: 14, type: 713 });
+		const walls = house.controllers.find(c => c.toggleWall) as WallController;
+		const previous = walls.hasWall(15, 14, TileType.WallV);
+		walls.toggleWall(15, 14, TileType.WallV);
+		expect(walls.hasWall(15, 14, TileType.WallV)).equal(!previous);
+		expect(getTile(house, 14, 14)).equal(TileType.Ice);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('save', 1, 'After', 1)).message).equal('Saved.');
+		const newer = JSON.parse(account.houseSlots.slots[1].data);
+		expect(newer).include({ width: 16, height: 16, tiles: legacy.tiles });
+		expect(newer.entities).deep.include.members(legacy.entities);
+		expect(newer.walls).not.equal(legacy.walls);
+		expect(account.houseSlots.slots[0].data).equal(original);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 0, '', 2)).message).equal('Loaded.');
+		expect(walls.hasWall(15, 14, TileType.WallV)).equal(previous);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 1, '', 2)).message).equal('Loaded.');
+		expect(walls.hasWall(15, 14, TileType.WallV)).equal(!previous);
+		expect(pine()).length(1);
+		expect(getTile(house, 14, 14)).equal(TileType.Ice);
+		const rollback = prepareLayout(world, house, before, 2, north);
+		if (typeof rollback === 'string') throw new Error(rollback);
+		rollback();
+		expect(windows()).deep.equal([76, 76]);
+		client.lastMapLoadOrSave = 0;
+		expect((await run('load', 1, '', 2)).message).equal('Loaded.');
+		expect(windows()).deep.equal([76, 76]);
+	});
 
 	it('keeps live edits and personal slots separate through a leadership transfer', async () => {
 		const party = { id: 'shared', leader: client, clients: [client, other], pending: [] };

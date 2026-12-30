@@ -298,6 +298,8 @@ export const enum CharacterStateFlags {
 }
 
 export interface CharacterState {
+	offsetX?: number;
+	offsetY?: number;
 	x: number;
 	y: number;
 	map?: string;

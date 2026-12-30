@@ -194,7 +194,7 @@ describe('ClientActions', () => {
 			current.chatCommands(['help']);
 			current.editorAccess({
 				server: 'demo', map: 'main', instance: 'public', key: 'target', revision: 2,
-				manage: false, edit: true, bind: false, publish: false,
+				manage: false, edit: true, bind: false, publish: false, rollback: false,
 			});
 			clientActions.editorAccess(null);
 			const { width, height } = game.map;

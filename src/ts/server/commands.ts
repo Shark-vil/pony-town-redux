@@ -167,7 +167,7 @@ function shouldNotBeCalled() {
 }
 
 function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, permission: PartyPermission | true, island = false) {
-	if (client.isSwitchingMap || !ownsMapInstance(map, client))
+	if (client.loading || client.isSwitchingMap || !ownsMapInstance(map, client))
 		return false;
 
 	if (map.id !== 'house' && !(island && map.id === 'island')) {
