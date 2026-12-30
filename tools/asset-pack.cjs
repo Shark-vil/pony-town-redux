@@ -48,12 +48,6 @@ function resolveAssetPack(config, root = '.') {
 	const selection = config.assetPack;
 	const sourcePath = path.resolve(root, selection === undefined ? config.assetsPath || 'assets-source' : 'assets-source');
 	const hash = createHash('sha256').update(JSON.stringify([selection, path.relative(root, sourcePath)]));
-	// A new catalog key or view can change generated bounds without changing a source image.
-	const modeSources = fs.globSync(modeCatalogGlobs, { cwd: root }).map(file => file.split(path.sep).join('/')).sort();
-	for (const file of [...catalogSources, ...modeSources]) {
-		const data = fs.readFileSync(path.join(root, file));
-		hash.update(JSON.stringify([file, data.length])).update(data);
-	}
 	const report = { id: 'legacy', overrides: [] };
 	const pack = { sourcePath, report };
 	if (selection !== undefined) {
@@ -106,8 +100,7 @@ function resolveAssetPack(config, root = '.') {
 		['pine', 'pine_2', stages],
 	]) {
 		for (const name of inputs) {
-			const file = requireFile(path.join(sourcePath, 'trees', group, name + '.psd'), key);
-			hash.update(fs.readFileSync(file));
+			requireFile(path.join(sourcePath, 'trees', group, name + '.psd'), key);
 		}
 	}
 	// Audio.prepareEffects resolves all five URLs together, including the click we replace in Gulp.
@@ -116,20 +109,44 @@ function resolveAssetPack(config, root = '.') {
 		const file = requireFile(path.join(root, 'assets', key), key);
 		if (key !== clickKey || !pack.click) hash.update(fs.readFileSync(file));
 	}
+	// A project must reopen after its exported view is registered, but never against different art.
+	for (const file of graphicsFiles(sourcePath)) {
+		const data = fs.readFileSync(path.join(sourcePath, file));
+		hash.update(JSON.stringify([file, data.length])).update(data);
+	}
+	report.assetFingerprint = hash.copy().digest('hex');
+	// A new catalog key or view can change generated bounds without changing a source image.
+	const modeSources = fs.globSync(modeCatalogGlobs, { cwd: root }).map(file => file.split(path.sep).join('/')).sort();
+	for (const file of [...catalogSources, ...modeSources]) {
+		const data = fs.readFileSync(path.join(root, file));
+		hash.update(JSON.stringify([file, data.length])).update(data);
+	}
 	report.fingerprint = hash.digest('hex');
 	return pack;
 }
 
-function baseFiles(pack) {
-	function files(root) {
-		return fs.readdirSync(root, { recursive: true, withFileTypes: true })
-			.filter(entry => entry.isFile())
-			.map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
-			.filter(name => !/(^|\/)\./.test(name)).sort();
-	}
+// Only reviewed public metadata goes to the browser. Keep local paths and inventory in the build report.
+function writePackInfo({ report: { id, version = '', assetFingerprint: fingerprint, overrides } }) {
+	const credits = overrides.map(({ key, credit }) => ({ key, credit }));
+	const value = JSON.stringify({ id, version, fingerprint, credits });
+	const type = '{ id: string; version: string; fingerprint: string; credits: { key: string; credit: string }[] }';
+	fs.writeFileSync('src/ts/generated/pack.ts', `// generated file\nexport const selectedPack: ${type} = ${value};\n`);
+}
 
+function files(root) {
+	return fs.readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter(entry => entry.isFile())
+		.map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+		.filter(name => !/(^|\/)\./.test(name)).sort();
+}
+
+function graphicsFiles(root) {
+	return files(root).filter(name => !name.startsWith('packs/'));
+}
+
+function baseFiles(pack) {
 	return {
-		graphics: files(pack.sourcePath).filter(name => !name.startsWith('packs/')),
+		graphics: graphicsFiles(pack.sourcePath),
 		static: files('assets').filter(name => !/^images\/pony(2a?)?\.png$/.test(name) && !(pack.click && name === clickKey)),
 	};
 }
@@ -150,4 +167,4 @@ function hasBuild(pack) {
 	}
 }
 
-module.exports = { resolveAssetPack, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs };
+module.exports = { resolveAssetPack, writePackInfo, hasSprites, hasBuild, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs };

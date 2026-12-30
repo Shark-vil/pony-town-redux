@@ -4,7 +4,7 @@ import { BuildBox } from '../components/shared/build-box/build-box';
 import { hasRole } from '../common/accountUtils';
 import { EditorAccess } from '../common/mapEditor';
 import { Subject, BehaviorSubject } from 'rxjs';
-import { debounce, once } from 'lodash';
+import { debounce } from 'lodash';
 import {
 	EntityState, TileType, Action, Season, WorldState, Holiday, ChatType, WorldStateFlags, MessageType, AccountSettings,
 	SelectFlags, Point, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, Iris, Eye, Muzzle,
@@ -40,8 +40,8 @@ import { Lighting } from './lighting';
 import { EnvironmentClock, createLightData } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from './buildPatterns';
-import { extractTerrainData } from './terrainData';
-import { TILE_MAP_MAP, initializeTileHeightmaps } from '../common/terrain';
+import { loadTerrain } from './terrainData';
+import { TILE_MAP_MAP } from '../common/terrain';
 import { toggleWalls } from './mixins';
 import { mockPaletteManager, PaletteManager } from '../graphics/paletteManager';
 import { getEntityTypeName, hammer, broom, saw, placeableEntities, shovel, tools } from '../common/entities';
@@ -104,7 +104,6 @@ interface IncompleteSay {
 	time: number;
 }
 
-const loadTerrain = once(() => initializeTileHeightmaps(extractTerrainData(normalSpriteSheet.data!)));
 const LOG_POSITION = false;
 const CONNECTION_ISSUE_TIMEOUT = 10 * SECOND;
 const white = colorToFloatArray(WHITE);

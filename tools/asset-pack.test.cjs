@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { resolveAssetPack, hasSprites, hasBuild, spriteStamp, buildReport, baseFiles, catalogSources } = require('./asset-pack.cjs');
+const { resolveAssetPack, writePackInfo, hasSprites, hasBuild, spriteStamp, buildReport, baseFiles, catalogSources } = require('./asset-pack.cjs');
 
 const config = { assetPack: 'assets-source/packs/orchard/pack.json' };
 const dir = path.dirname(config.assetPack);
@@ -28,6 +28,41 @@ function workspace(t) {
 	process.chdir(tmp);
 	return JSON.parse(fs.readFileSync(config.assetPack));
 }
+
+test('Studio receives the selected fingerprint and public credits without file paths', t => {
+	workspace(t);
+	for (const selection of [{}, config]) {
+		const pack = resolveAssetPack(selection);
+		writePackInfo(pack);
+		const text = fs.readFileSync('src/ts/generated/pack.ts', 'utf8');
+		const data = JSON.parse(text.split(' = ')[1].trim().slice(0, -1));
+		assert.deepEqual(data, {
+			id: pack.report.id, version: pack.report.version || '', fingerprint: pack.report.assetFingerprint,
+			credits: pack.report.overrides.map(({ key, credit }) => ({ key, credit })),
+		});
+	}
+});
+
+test('Studio drafts follow artwork across registration edits and reject stale art', t => {
+	workspace(t);
+	const resolve = () => resolveAssetPack({}).report;
+	const before = resolve();
+	fs.appendFileSync('src/ts/modes/shared.ts', '\n// register the exported object');
+	assert.notEqual(resolve().fingerprint, before.fingerprint);
+	assert.equal(resolve().assetFingerprint, before.assetFingerprint);
+	fs.mkdirSync('assets-source/objects');
+	const file = 'assets-source/objects/market.psd';
+	fs.writeFileSync(file, 'one');
+	const added = resolve();
+	assert.notEqual(added.assetFingerprint, before.assetFingerprint);
+	fs.writeFileSync(file, 'two');
+	assert.notEqual(resolve().assetFingerprint, added.assetFingerprint);
+	assert.notEqual(resolve().fingerprint, added.fingerprint);
+	const selected = resolve();
+	fs.writeFileSync(dir + '/unused.psd', 'unused');
+	assert.equal(resolve().assetFingerprint, selected.assetFingerprint);
+	assert.notEqual(resolveAssetPack(config).report.assetFingerprint, selected.assetFingerprint);
+});
 
 test('legacy, partial override, in-place edit and revert invalidate both caches', t => {
 	workspace(t);

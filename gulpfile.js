@@ -9,7 +9,7 @@ const rev = require('gulp-rev').default;
 const sass = require('gulp-sass')(require('sass'));
 const postcss = require('gulp-postcss');
 const {
-	resolveAssetPack, hasSprites, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs,
+	resolveAssetPack, writePackInfo, hasSprites, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs,
 } = require('./tools/asset-pack.cjs');
 const { optimizeImages, parseChangelog } = require('./tools/build-assets.cjs');
 const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
@@ -112,11 +112,13 @@ const generateSprites = async () => {
 const sprites = async () => {
 	pack = resolveAssetPack(config);
 	await generateSprites();
+	writePackInfo(pack);
 };
 
 const prepareAssets = async () => {
 	pack = resolveAssetPack(config);
 	if (!hasSprites(pack)) await generateSprites();
+	writePackInfo(pack);
 };
 
 const recordAssets = async () => {

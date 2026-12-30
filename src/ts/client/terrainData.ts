@@ -1,6 +1,9 @@
+import { once } from 'lodash';
 import { tileWidth, tileHeight } from '../common/constants';
-import { TILE_MAP_MAP, terrainBytes, terrainVersion, tileVariantCount } from '../common/terrain';
-import { dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map } from '../generated/sprites';
+import { initializeTileHeightmaps, TILE_MAP_MAP, terrainBytes, terrainVersion, tileVariantCount } from '../common/terrain';
+import { normalSpriteSheet, dirt_water_heightmap, dirt_ice_heightmap, dirt_stone_cave_height_map } from '../generated/sprites';
+
+export const loadTerrain = once(() => initializeTileHeightmaps(extractTerrainData(normalSpriteSheet.data!)));
 
 const tileIndices = [
 	47, 47, 0, 0, 13, 19, 21, 20, 15, 16,

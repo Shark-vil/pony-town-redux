@@ -1,5 +1,6 @@
-import { IMap, MapType, Region, TileType } from './interfaces';
-import { REGION_SIZE } from './constants';
+import { IMap, MapType, Rect, Region, TileType } from './interfaces';
+import { REGION_SIZE, tileHeight, tileWidth } from './constants';
+import { containsPoint } from './utils';
 import { getRegionGlobal, getRegionUnsafe, getRegionTile, getRegionTileIndex, setRegionTileDirty } from './region';
 import { getTileHeight, isInWater } from './terrain';
 
@@ -62,6 +63,28 @@ export function getTile(map: IMap<Region | undefined>, x: number, y: number): Ti
 
 export function getMapHeightAt(map: IMap<Region | undefined> & { type: MapType; }, x: number, y: number, gameTime: number) {
 	return getTileHeight(getTile(map, x, y), getTileIndex(map, x, y), x, y, gameTime, map.type);
+}
+
+/** Project regions use pixels from the object origin. Only tile centers strictly inside a platform count. */
+export function paintPlatforms<M extends IMap<Region | undefined>>(
+	map: M, x: number, y: number, platforms: readonly Rect[], paint: (map: M, x: number, y: number, tile: TileType) => void
+) {
+	if (!Number.isFinite(x) || !Number.isFinite(y) || platforms.length > 64 || platforms.some(p =>
+		![p.x, p.y, p.w, p.h].every(Number.isSafeInteger) || Math.abs(p.x) > 8192 || Math.abs(p.y) > 8192 ||
+		p.w <= 0 || p.h <= 0 || p.w > 2048 || p.h > 2048)) throw new Error('Invalid platform geometry');
+	const ox = Math.floor(x * tileWidth), oy = Math.floor(y * tileHeight);
+	for (const box of platforms) {
+		const right = Math.min(map.width, (ox + box.x + box.w) / tileWidth);
+		const bottom = Math.min(map.height, (oy + box.y + box.h) / tileHeight);
+		for (let ty = Math.max(0, Math.floor((oy + box.y) / tileHeight)); ty < bottom; ty++) {
+			for (let tx = Math.max(0, Math.floor((ox + box.x) / tileWidth)); tx < right; tx++) {
+				if (!containsPoint(ox, oy, box, (tx + .5) * tileWidth, (ty + .5) * tileHeight)) continue;
+				const tile = getTile(map, tx, ty);
+				if (tile === TileType.Water) paint(map, tx, ty, TileType.WalkableWater);
+				if (tile === TileType.Ice) paint(map, tx, ty, TileType.WalkableIce);
+			}
+		}
+	}
 }
 
 export function isInWaterAt(map: IMap<Region | undefined>, x: number, y: number) {
