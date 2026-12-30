@@ -114,5 +114,6 @@ process.on('message', (request: CompileRequest) => {
 	} catch {
 		errors = [diagnostic('Cannot read or compile this revision. Save again to retry.')];
 	}
-	if (process.connected) process.send!({ revision: request.revision, errors } satisfies CompileResult);
+	// The parent can die during a synchronous check. Let disconnect run even if the reply hits a broken pipe.
+	if (process.connected) process.send!({ revision: request.revision, errors } satisfies CompileResult, () => { });
 });

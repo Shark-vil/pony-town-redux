@@ -22,11 +22,15 @@ interface Pending<T> {
 	accept: (proposal: Proposal) => void;
 }
 
-function child(file: string, cwd: string, memory: number) {
+function child(file: string, cwd: string, role: 'compiler' | 'worker') {
 	const loader = file.endsWith('.ts') ? ['-r', require.resolve('ts-node/register/transpile-only')] : [];
+	const compiler = role === 'compiler';
 	return fork(file, [], {
 		cwd, env: {}, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-		execArgv: [...loader, '--enable-source-maps', '--max-old-space-size=' + memory],
+		// The compiler needs IPC disconnect after Ctrl+C or a Windows host exit.
+		// On POSIX the manager stops its group and removes its own temporary directory.
+		detached: compiler && (process.platform === 'win32' || !process.env.PONY_DEV_RUNTIME), windowsHide: true,
+		execArgv: [...loader, '--enable-source-maps', '--max-old-space-size=' + (compiler ? 384 : 64)],
 	});
 }
 
@@ -37,7 +41,7 @@ function stop(process: ChildProcess) {
 }
 
 export class RuleHost<T extends string> {
-	private readonly directory = mkdtempSync(join(process.env.PONY_DEV_RUNTIME || tmpdir(), 'redux-rules-'));
+	private directory?: string;
 	private watcher?: FSWatcher;
 	private watcherStopped = false;
 	private compiler?: ChildProcess;
@@ -108,15 +112,20 @@ export class RuleHost<T extends string> {
 	}
 
 	private compile() {
+		if (this.closed) return;
 		if (this.checking) {
 			this.queued = true;
 			return;
 		}
 		const revision = this.latest;
 		this.queued = false;
-		const output = join(this.directory, String(revision));
+		try {
+			this.directory ??= mkdtempSync(join(process.env.PONY_DEV_RUNTIME || tmpdir(), 'redux-rules-'));
+		} catch {
+			return this.report(revision, 'Error', diagnostic('Cannot create the temporary rules directory. Check write access and save again.'));
+		}
 		if (!this.compiler) {
-			const compiler = this.compiler = child(require.resolve('./compiler'), this.project, 384);
+			const compiler = this.compiler = child(require.resolve('./compiler'), this.project, 'compiler');
 			compiler.on('error', this.compilerFailed);
 			compiler.on('exit', this.compilerFailed);
 			compiler.on('message', ({ revision: done, errors }: CompileResult) => {
@@ -132,6 +141,7 @@ export class RuleHost<T extends string> {
 				if (this.queued) this.compile();
 			});
 		}
+		const output = join(this.directory, String(revision));
 		this.checking = { revision, timer: setTimeout(this.compilerFailed, 15000) };
 		this.compiler.send({ mode: this.map.id, revision, output } satisfies CompileRequest);
 	}
@@ -149,8 +159,8 @@ export class RuleHost<T extends string> {
 	};
 
 	private launch(id: number, recovery?: Revision['recovery']) {
-		const file = join(this.directory, String(id), 'modes', this.map.id, 'server/ruleWorker.js');
-		const worker: Revision = { id, ready: false, recovery, child: child(file, this.project, 64) };
+		const file = join(this.directory!, String(id), 'modes', this.map.id, 'server/ruleWorker.js');
+		const worker: Revision = { id, ready: false, recovery, child: child(file, this.project, 'worker') };
 		const proven = this.proven.get(id) || new Set<T>();
 		this.proven.set(id, proven);
 		if (recovery) this.current = worker;
@@ -261,7 +271,7 @@ export class RuleHost<T extends string> {
 
 	private remove(id: number) {
 		this.proven.delete(id);
-		rm(join(this.directory, String(id)), { recursive: true, force: true }, () => { });
+		rm(join(this.directory!, String(id)), { recursive: true, force: true }, () => { });
 	}
 
 	readonly dispose = () => {
@@ -277,6 +287,6 @@ export class RuleHost<T extends string> {
 		this.candidate = undefined;
 		this.backups.clear();
 		this.proven.clear();
-		rmSync(this.directory, { recursive: true, force: true, maxRetries: 2 });
+		if (this.directory) rmSync(this.directory, { recursive: true, force: true, maxRetries: 2 });
 	};
 }

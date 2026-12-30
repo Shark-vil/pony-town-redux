@@ -14,6 +14,8 @@ Use this guide to change the current game directly. Start from the repository ro
 
 Use static imports for helpers inside the rules folder. The checker rejects `require` and dynamic imports. If you create, rename or delete a helper, the checker resolves imports again. A new `reward.ts` can take precedence over `reward/index.ts` even when the importer did not change. Development accepts up to 32 rule files totalling 512 KiB. A check has 15 seconds, initialization 2.5 seconds and Use 500 ms. At most 16 requests wait or run per world. Expired or superseded requests have no effect. The worker has ordinary OS privileges. Use only reviewed scripts. Production uses the clean build directly and starts no script processes.
 
+The compiler writes each checked revision to a private temporary folder. If the game reports a problem creating it, restore write access to the system temporary directory and save again. Stop the separate Expedition terminal with Ctrl+C and use [the manager’s stop command](../README.md#manage-a-local-test-server) for town. If the standalone game exits unexpectedly, the compiler removes its snapshots when it detects the closed connection. Killing the entire process tree or losing power can still leave temporary files. A new game always starts from source.
+
 ## Edit a map
 
 Start the [local server](../README.md#manage-a-local-test-server) or use an isolated production build. Join through **Play** as an [admin or owner](../README.md#map-editor). Take a second player to the same map. Both can keep playing while one edits.

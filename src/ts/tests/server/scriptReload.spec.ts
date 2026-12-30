@@ -1,6 +1,8 @@
 import '../lib';
 import { expect } from 'chai';
-import { copyFileSync, mkdirSync, mkdtempSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { stub } from 'sinon';
+import { fork } from 'node:child_process';
+import fs, { copyFileSync, mkdirSync, mkdtempSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,10 +28,10 @@ export const initialize: Initialize<'tree' | 'branchPine'> = (map, warn) => {
 };`;
 }
 
-async function until(test: () => boolean) {
+async function until(test: () => boolean, reason = 'No matching rule report') {
 	const deadline = Date.now() + 10000;
 	while (!test()) {
-		if (Date.now() > deadline) throw new Error('No matching rule report');
+		if (Date.now() > deadline) throw new Error(reason);
 		await delay(15);
 	}
 }
@@ -95,6 +97,51 @@ describe('Development script processes', function () {
 		host.request(target, p => result = target === 'tree' ? p.amount : p.respawnSeconds);
 		await until(() => result !== undefined);
 		return result;
+	}
+
+	it('retries an unavailable temporary directory on the next save without stopping the game', async () => {
+		const log: Report[] = [];
+		const peer = start(log);
+		const create = stub(fs, 'mkdtempSync').throws(new Error('private-test-path'));
+		try {
+			await until(() => log.at(-1)?.status === 'Error');
+			expect(log.at(-1)!.diagnostics[0].message).contain('Check write access').and.not.contain('private-test-path');
+			expect(peer['compiler']).undefined;
+		} finally {
+			create.restore();
+		}
+		writeFileSync(index, script('', '', 3));
+		await until(() => { peer.update(); return !!peer.active; });
+		expect(log.at(-1)!.status).equal('Success');
+	});
+
+	const shutdownSignals: NodeJS.Signals[] = process.platform === 'win32' ? ['SIGKILL'] : ['SIGKILL', 'SIGINT', 'SIGTERM'];
+	for (const signal of shutdownSignals) {
+		it('removes standalone snapshots during compilation and after activation on ' + signal, async () => {
+			const entry = require.resolve('./fixtures/standaloneRules');
+			const snapshots = () => readdirSync(project).filter(name => name.startsWith('redux-rules-'));
+			const group = signal !== 'SIGKILL';
+			for (const phase of ['Compiling', 'Success']) {
+				const game = fork(entry, [project, phase], {
+					env: { ...process.env, PONY_DEV_RUNTIME: undefined, TMPDIR: project, TEMP: project },
+					execArgv: entry.endsWith('.ts') ? ['-r', require.resolve('ts-node/register/transpile-only')] : [],
+					detached: group,
+				});
+				let ready = false;
+				game.once('message', value => ready = value === phase);
+				try {
+					await until(() => ready);
+					expect(snapshots()).length(1);
+				} finally {
+					// Ctrl+C reaches the entire foreground process group on POSIX.
+					if (group && game.pid && game.pid > 1) process.kill(-game.pid, signal);
+					else game.kill(signal);
+				}
+				await until(() => game.signalCode !== null || game.exitCode !== null);
+				await until(() => !snapshots().length, 'Left snapshots after killing the host at ' + phase);
+				expect(await harvest()).equal(2);
+			}
+		});
 	}
 
 	it('detects helper edits, removal, rename, new files, broken imports and fixes across two worlds', async () => {
