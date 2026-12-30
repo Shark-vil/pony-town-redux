@@ -108,7 +108,7 @@ flowchart LR
     FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
 ```
 
-Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, script hot reload, Studio and later stages.
+Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, Studio and later stages. See the [rule walkthrough](../docs/README.md#reload-a-rule) for development reloads.
 
 ## Asset packs
 
@@ -364,6 +364,8 @@ See the [walkthrough](../docs/README.md#edit-a-map), [bounds and collision check
 
 ### FW05.2 Object actions
 
+Try [two barrels](../docs/README.md#bind-use-to-one-object) with **Read sign** or [register a one-use coin](../docs/README.md#try-the-one-use-coin) in a disposable checkout. The [server checks](../src/ts/tests/server/mapEditor.spec.ts) cover the [operation contract](#operation-contract-for-use) independently of the planned graph editor.
+
 **Deliverable.** In the inspector select one placed object, choose an event, pick a registered action and fill in typed arguments. For example, bind **Use → `AddCoinToPlayer(actor, 1)`** to one of two objects with the same sprite. The second stays decorative. Supply the coin operation as a test fixture. Authors can reuse actions without writing code or editing the engine.
 
 - Store stable object, event and operation IDs with the arguments in the map revision. Keep instance overrides separate from shared artwork and prefab defaults. List only operations the mode exposes and the author may bind. Never evaluate method names or code supplied by the client.
@@ -374,6 +376,16 @@ See the [walkthrough](../docs/README.md#edit-a-map), [bounds and collision check
 ## FW06 Blueprint
 
 **Deliverable.** Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.
+
+### Operation contract for Use
+
+A [placed copy](../src/ts/common/mapEditor.ts) has a stable ID within its map instance. **Decorative** omits a binding. **Use** stores one `entity.interact` binding with an operation ID and one named argument. For example, `core.readSign` takes `text` (1–96 characters). The [test fixture](../src/ts/tests/server/fixtures/coin.ts) registers `fixture.addCoinToPlayer` with integer `amount` fixed at 1. [RegisteredOperation](../src/ts/server/mapActions.ts) defines both field types. Stable IDs are independent of labels, sprites and runtime entity numbers.
+
+The author needs Edit and Bind on the target. Publishing also needs Publish. Recheck access and resolve the mode's operation and field limits before storage, on load and on rollback. Reject unavailable operations. On Use derive the actor from the connection and the target from the live copy. Validate the current instance, distance, eligibility, typed argument, claim and cooldown on the server. A synchronous success commits once and returns a private reply. A declined call changes nothing. The fixture's one-use claim lasts for the current map load, including publication and rollback.
+
+FW06 can replace the direct route with one validated graph ID on the same event. Supply the same server-owned actor and target as typed inputs. Resolve operation IDs through the same mode registry and repeat the checks before committing, including after a delay. The graph must never run alongside a direct action for the same event. The current reader accepts only direct bindings.
+
+### Graph acceptance case
 
 Let the [object inspector](#fw052-object-actions) route **Use** to a graph through `entity.interact` in place of a direct action. Pass the same actor and target and reuse the operation registry and permission checks. Replace the coin binding with an equivalent graph, compare accepted and rejected clicks and verify that the old binding never fires alongside the graph.
 

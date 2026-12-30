@@ -25,6 +25,20 @@ export interface EditorAccess extends EditorTarget, EditorRights {
 	issue?: string;
 }
 
+/** The inspector gets one argument field, its bounds and the operation’s permanent ID. */
+export type MapOperation = {
+	id: string;
+	name: string;
+	field: string;
+	once?: boolean;
+} & ({ type: 'integer'; min: number; max: number } | { type: 'text'; maxLength: number });
+
+export interface UseBinding {
+	event: 'entity.interact';
+	operation: string;
+	args: Record<string, string | number>;
+}
+
 export interface MapObject {
 	id: string;
 	sprite: string;
@@ -33,6 +47,7 @@ export interface MapObject {
 	label: string;
 	collision: 'sprite' | 'pass' | 'block';
 	range: number;
+	binding?: UseBinding;
 }
 
 export type EditorEdge = 'north' | 'south' | 'east' | 'west';
@@ -96,6 +111,7 @@ export interface EditorResult {
 	impact?: EditorImpact;
 	layout?: EditorLayout;
 	people?: EditorGrant[];
+	operations?: MapOperation[];
 	selected?: string;
 	dirty?: boolean;
 	undo?: boolean;

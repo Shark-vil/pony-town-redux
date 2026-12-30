@@ -13,9 +13,9 @@
 .modal-body.p-2
 	.controls.mb-2
 		.btn-group
-			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || playing || confirmClose || !!publishAction")
+			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faUndo")
-			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || playing || confirmClose || !!publishAction")
+			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || pendingObject || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faRedo")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Zoom out" aria-label="Zoom out", (click)="changeZoom(-1)", [disabled]="zoom <= .5")
@@ -33,7 +33,7 @@
 			(wheel)="$event.preventDefault(); changeZoom(-$event.deltaY)")
 		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!publishAction")
 			nav(aria-label="Editing tools")
-				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy") {{t}}
+				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy || pendingObject") {{t}}
 			ng-container(*ngIf="tool === 'Objects'")
 				input.form-control.form-control-sm(type="search" placeholder="Search objects" aria-label="Search objects", [(ngModel)]="search", (ngModelChange)="filter()")
 				.catalog
@@ -50,10 +50,11 @@
 			ng-container(*ngIf="tool === 'Inspect'")
 				.fields
 					small(*ngIf="!layout.objects.length") Place a sprite in Objects to inspect it.
-					select.form-select.form-select-sm(*ngIf="layout.objects.length" aria-label="Placed object", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
+					select.form-select.form-select-sm(*ngIf="layout.objects.length" aria-label="Placed object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
 						option(value="" disabled) Select a copy
-						option(*ngFor="let item of layout.objects", [value]="item.id") {{item.label || item.sprite}} · {{item.id.slice(0, 6)}}
-					ng-container(*ngIf="selected as item")
+						option(*ngFor="let item of layout.objects", [value]="item.id") {{item.label || item.sprite}} · {{item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
+					small(*ngIf="locked") You need Bind permission to edit this copy.
+					fieldset.properties(*ngIf="selected as item", [disabled]="busy || locked")
 						label Sprite
 							select.form-select.form-select-sm([(ngModel)]="item.sprite")
 								option(*ngFor="let entry of palette", [value]="entry.key") {{entry.name}}
@@ -72,9 +73,23 @@
 									option(value="block") Solid tile
 							label Use range (tiles)
 								input.form-control.form-control-sm(type="number" min="1" max="5", [(ngModel)]="item.range")
+						.pair.binding(*ngIf="access.bind && operations.length")
+							label Event
+								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
+									option(value="") Decorative
+									option(value="entity.interact") Use
+							label(*ngIf="item.binding as use") Operation
+								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
+									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
+						ng-container(*ngIf="operation as op")
+							label(*ngIf="item.binding as use") {{op.field | titlecase}}
+								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")
+								input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [maxlength]="op.maxLength", [(ngModel)]="use.args[op.field]")
+							small The player who uses this copy is the actor.{{op.once ? ' One use per map load.' : ''}}
 						.pair
 							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy") Apply
-							button.btn.btn-sm.btn-danger((click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove
+							button.btn.btn-sm.btn-default(*ngIf="pendingObject", (click)="resetFields()") Reset fields
+							button.btn.btn-sm.btn-danger(*ngIf="!pendingObject", (click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove
 			ng-container(*ngIf="tool === 'Resize'")
 				.fields
 					.pair
@@ -100,7 +115,7 @@
 						.pair
 							button.btn.btn-sm.btn-default((click)="cancelResize()", [disabled]="busy") Cancel resize
 							button.btn.btn-sm([class.btn-danger]="i.removedTiles", [class.btn-primary]="!i.removedTiles", (click)="resizeDraft('resize')", [disabled]="busy || i.blocked.length") {{i.removedTiles ? 'Confirm crop' : 'Apply resize'}}
-					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="publishAction = 'rollback'", [disabled]="busy || dirty || !!impact || !!access.issue") Roll back last publication
+					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="publishAction = 'rollback'", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
 			ng-container(*ngIf="tool === 'Access'")
 				.fields
 					button.btn.btn-sm.btn-default((click)="send({action:'people'})", [disabled]="busy") Refresh players
@@ -126,11 +141,11 @@
 			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
 	ng-template(#actions)
 		small.me-auto(role="status", [class.text-danger]="error")
-			| {{error || access.issue || (busy ? 'Updating…' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
+			| {{error || access.issue || (busy ? 'Updating…' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
 		button.btn.btn-primary(*ngIf="playing", (click)="cancel()") End playtest
 		ng-container(*ngIf="!playing")
 			button.btn.btn-default((click)="cancel()", [disabled]="busy") Cancel
-			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || !!impact")
+			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || pendingObject || !!impact")
 				fa-icon.me-1([icon]="icons.faPlay")
 				| Playtest
-			button.btn.btn-primary(*ngIf="access.publish", (click)="publishAction = 'publish'", [disabled]="busy || !dirty || !!impact || !!access.issue") Publish
+			button.btn.btn-primary(*ngIf="access.publish", (click)="publishAction = 'publish'", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish

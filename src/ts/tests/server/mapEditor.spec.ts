@@ -6,9 +6,15 @@ import { join as joinPath } from 'node:path';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { createSandbox } from 'sinon';
 import { barrel, bat, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
-import { MapType, TileType } from '../../common/interfaces';
-import { EditorCommand, EditorEdge, EditorResult } from '../../common/mapEditor';
+import { tileWidth } from '../../common/constants';
+import { EntityFlags, MapType, TileType } from '../../common/interfaces';
+import { EditorCommand, EditorEdge, EditorResult, UseBinding } from '../../common/mapEditor';
 import { getTile } from '../../common/worldMap';
+import { registerModes } from '../../modes/server';
+import { expedition } from '../../modes/expedition/server';
+import { RegisteredOperation, readSign } from '../../server/mapActions';
+import { interactWith } from '../../server/playerUtils';
+import { createCoinAction } from './fixtures/coin';
 import { EDITOR_HISTORY_LIMIT } from '../../server/constants';
 import * as db from '../../server/db';
 import { editorAccess, editorKey, manageEditor } from '../../server/mapEditor';
@@ -24,6 +30,7 @@ import { mockClient } from '../mocks';
 describe('Map editor', () => {
 	const sandbox = createSandbox();
 	const sprite = getEntityKeys()[placeableEntities[0].type];
+	const coin: UseBinding = { event: 'entity.interact', operation: 'fixture.addCoinToPlayer', args: { amount: 1 } };
 	const paint = { action: 'paint', x: 1, y: 2, tile: TileType.Wood, w: 2, h: 1 } as const;
 	let world: World;
 	let map: ServerMap;
@@ -319,6 +326,235 @@ describe('Map editor', () => {
 		expect(map.editor?.revision).equal(1);
 	});
 
+	describe('Use bindings', () => {
+		const sign: UseBinding = { event: 'entity.interact', operation: 'core.readSign', args: { text: 'Trail ahead' } };
+		let operations: RegisteredOperation[];
+		beforeEach(() => {
+			populate();
+			operations = [readSign, createCoinAction()];
+			Object.assign(world, { mode: { ...town, operations } });
+		});
+
+		function ready() {
+			admin.loading = player.loading = false;
+			world.now += 100;
+		}
+		function copies() {
+			return map.regions.flatMap(r => r.entities).filter(e => e.editorId);
+		}
+		function rewards(client: IClient) {
+			return client.saysQueue.filter(([, line]) => line.startsWith('Coin +'));
+		}
+		async function place(binding: UseBinding = coin, x = 4.5) {
+			const placed = await send({ action: 'place', sprite: 'barrel', x, y: 5.5 });
+			const object = { ...placed.layout!.objects.find(o => o.id === placed.selected)!, binding };
+			const result = await send({ action: 'change', object });
+			expect(result.error).undefined;
+			return object;
+		}
+
+		it('checks the operation catalog and sends typed fields only to binders', async () => {
+			expect(town.operations.map(op => op.id)).eql(['core.readSign']);
+			expect(expedition.operations.map(op => op.id)).eql(['core.readSign']);
+			for (const bad of [readSign, { ...readSign, field: 'actor', id: 'bad.actor' }, { ...readSign, id: 'bad id' },
+				{ ...readSign, maxLength: 2048, id: 'bad.limit' }, { ...readSign, id: 'bad.name', name: ' ' }]) {
+				expect(() => registerModes([{ ...town, operations: [readSign, bad] }])).to.throw('operation');
+			}
+			const opened = await send({ action: 'open' });
+			expect(opened.operations![1]).eql({
+				id: coin.operation, name: 'AddCoinToPlayer', type: 'integer', field: 'amount', min: 1, max: 1, once: true,
+			});
+			expect((await send({ action: 'open' }, player)).operations).undefined;
+			const [{ id }] = (await send({ action: 'people' })).people!;
+			const rights = { edit: true, bind: true, publish: false };
+			await send({ action: 'grant', id, rights });
+			expect((await send({ action: 'open' }, player)).operations).eql(opened.operations);
+			const placed = await send({ action: 'place', sprite: 'barrel', x: 5, y: 5 }, player);
+			const object = { ...placed.layout!.objects[0], binding: coin };
+			const bound = await send({ action: 'change', object }, player);
+			expect(bound.layout!.objects[0]).eql(object);
+			expect((await send(publish, player)).error).contain('access');
+			await send({ action: 'grant', id, rights: { ...rights, bind: false, publish: true } });
+			expect((await send(publish, player, bound.token)).error).contain('changed');
+			expect((await send({ action: 'open' }, player)).operations).undefined;
+			expect(map.editor).undefined;
+		});
+
+		it('checks fields and rejects arbitrary methods, code, actors, targets and amounts without losing the draft', async () => {
+			await send({ action: 'open' });
+			const object = await place();
+			const token = admin.editorDraft!.token;
+			for (const bad of [
+				{ operation: 'missing' }, { operation: 'constructor' }, { event: 'click' }, { code: 'return 1' },
+				{ args: { actor: 'another', amount: 1 } }, { args: { target: 'other' } }, { args: { text: '1' } },
+				{ args: [] }, { args: null },
+				...[0, 2, -1, 1.5, '1', true, null, {}, [1], NaN, Infinity].map(amount => ({ args: { amount } })),
+			]) {
+				const result = await send({ action: 'change', object: { ...object, binding: { ...coin, ...bad } } } as EditorCommand);
+				expect(result.error).contain(object.id.slice(0, 6)).and.match(/Use/);
+				expect(admin.editorDraft!.token).equal(token);
+			}
+			for (const text of [1, '', '  ', 'bad\ntext', 'x'.repeat(97)]) {
+				const result = await send({ action: 'change', object: { ...object, binding: { ...sign, args: { text } } } });
+				expect(result.error).contain('text');
+			}
+			expect(await send(publish)).eql({});
+			expect(map.editor!.layout.objects[0].binding).eql(coin);
+		});
+
+		it('protects bound copies from removal, crop and rollback by an editor with Publish only', async () => {
+			await send({ action: 'open' });
+			const [{ id }] = (await send({ action: 'people' })).people!;
+			const rights = { edit: true, bind: false, publish: true };
+			await send({ action: 'grant', id, rights });
+			const bound = await place(coin, 13.5);
+			await send(publish);
+			ready();
+			await send({ action: 'open' }, player);
+			for (const edit of [{ action: 'remove', id: bound.id }, { action: 'change', object: { ...bound, range: 5 } },
+				{ action: 'change', object: { ...bound, binding: undefined } }, rollback] as const) {
+				expect((await send(edit, player)).error).contain('Bind');
+			}
+			const crop = { action: 'resize', edge: 'east', regions: -1, confirm: true } as const;
+			await send({ ...crop, action: 'previewResize' }, player);
+			expect((await send(crop, player)).error).contain('Bind');
+			const shifted = { ...crop, edge: 'north', regions: 1 } as const;
+			await send({ ...shifted, action: 'previewResize' }, player);
+			expect((await send(shifted, player)).error).undefined;
+			await send({ action: 'undo' }, player);
+			await send({ action: 'redo' }, player);
+			const placed = await send({ action: 'place', sprite: 'barrel', x: 10, y: 2 }, player);
+			const object = { ...placed.layout!.objects[1], binding: coin };
+			expect((await send({ action: 'change', object }, player)).error).contain('Bind');
+			expect(await send(publish, player)).eql({});
+			expect(map.editor!.layout.objects[0]).eql({ ...bound, y: 13.5 });
+			expect(map.editor!.layout.objects[1].binding).undefined;
+		});
+
+		it('allows origin-only rollback for fractional copies but requires Bind for a one-pixel move', async () => {
+			await send({ action: 'open' });
+			const [{ id }] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id, rights: { edit: true, bind: false, publish: true } });
+			const object = { ...await place(coin, 5.1), y: 5.1 };
+			expect((await send({ action: 'change', object })).error).undefined;
+			expect(await send(publish)).eql({});
+			ready();
+			await send({ action: 'open' }, player);
+			for (const edge of ['north', 'west'] as const) {
+				await send({ action: 'previewResize', edge, regions: 1 }, player);
+				expect((await send({ action: 'resize', edge, regions: 1, confirm: true }, player)).error).undefined;
+			}
+			expect(await send(publish, player)).eql({});
+			ready();
+			await send({ action: 'open' }, player);
+			expect(await send(rollback, player)).eql({});
+			expect(map.editor!.layout.objects[0]).eql(object);
+			ready();
+			await send({ action: 'open' });
+			await send({ action: 'change', object: { ...object, x: object.x + 1 / tileWidth } });
+			expect(await send(publish)).eql({});
+			ready();
+			await send({ action: 'open' }, player);
+			expect((await send(rollback, player)).error).contain('Bind');
+		});
+
+		it('checks actor, exact target, range and live instance before paying once, even across revisions', async () => {
+			await send({ action: 'open' });
+			const object = await place();
+			await send({ action: 'place', sprite: 'barrel', x: 1.5, y: 5.5 });
+			expect((await send({ action: 'playtest' })).error).undefined;
+			expect(copies()).empty;
+			expect(await send(publish)).eql({});
+			const [one, two] = copies();
+			expect(one.editorId).equal(object.id);
+			expect(one.type).equal(two.type);
+			expect(one.flags & EntityFlags.Interactive).not.equal(0);
+			expect(two.flags & EntityFlags.Interactive).equal(0);
+			expect(two.interact).undefined;
+			expect(one.options!.editor).eql({ collision: 'sprite', range: 4, use: true });
+			interactWith(player, one);
+			ready();
+			one.interact!(two, player);
+			interactWith(player, two);
+			one.interact!(one, { ...player });
+			for (const key of ['shadowed', 'offline', 'isSwitchingMap', 'loading', 'isConnected'] as const) {
+				const previous = player[key];
+				Object.assign(player, { [key]: !previous });
+				one.interact!(one, player);
+				Object.assign(player, { [key]: previous });
+			}
+			player.map = createServerMap('main', MapType.None, 2, 1);
+			one.interact!(one, player);
+			player.map = map;
+			player.pony.x = 12;
+			one.interact!(one, player);
+			player.pony.x = 3;
+			expect(rewards(player)).empty;
+			await Promise.all([player, admin].map(actor => Promise.resolve().then(() => interactWith(actor, one))));
+			expect(rewards(player)).length(1);
+			expect(rewards(admin)).empty;
+			await send({ action: 'open' });
+			await send(paint);
+			expect(await send(publish)).eql({});
+			expect(rewards(player)).length(1);
+			expect(rewards(player)[0][0]).equal(player.pony.id);
+			expect(rewards(admin)).empty;
+			ready();
+			one.interact!(one, admin);
+			interactWith(admin, copies()[0]);
+			expect(rewards(admin)).empty;
+			await send({ action: 'open' });
+			await send({ action: 'remove', id: object.id });
+			expect(await send(publish)).eql({});
+			ready();
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			ready();
+			interactWith(admin, copies()[0]);
+			expect(rewards(admin)).empty;
+		});
+
+		it('keeps replies private, enforces cooldown and leaves an unbound copy decorative', async () => {
+			await send({ action: 'open' });
+			const object = await place(sign);
+			expect(await send(publish)).eql({});
+			ready();
+			const [signpost] = copies();
+			const count = (c: IClient) => c.saysQueue.filter(([, text]) => text === 'Sign · Trail ahead').length;
+			interactWith(player, signpost);
+			interactWith(player, signpost);
+			expect(count(player)).equal(1);
+			expect(count(admin)).equal(0);
+			world.now += 500;
+			interactWith(player, signpost);
+			expect(count(player)).equal(2);
+			await send({ action: 'open' });
+			await send({ action: 'change', object: { ...object, binding: undefined } });
+			expect(await send(publish)).eql({});
+			ready();
+			interactWith(admin, signpost);
+			interactWith(admin, copies()[0]);
+			expect(count(admin)).equal(0);
+			expect(copies()[0].flags & EntityFlags.Interactive).equal(0);
+		});
+
+		it('rejects an operation removed between change and publication, keeping the working sign', async () => {
+			await send({ action: 'open' });
+			const object = await place(sign);
+			expect(await send(publish)).eql({});
+			ready();
+			const [original] = copies();
+			await send({ action: 'open' });
+			await send({ action: 'change', object: { ...object, binding: coin } });
+			operations.pop();
+			expect((await send(publish)).error).contain(object.id.slice(0, 6)).and.contain('unavailable');
+			expect(copies()[0]).equal(original);
+			interactWith(player, original);
+			expect(player.saysQueue.some(([, line]) => line.includes('Trail ahead'))).true;
+			expect(map.editor!.revision).equal(1);
+		});
+	});
+
 	describe('saved revisions', () => {
 		let directory: string;
 		let file: string;
@@ -353,6 +589,55 @@ describe('Map editor', () => {
 			restoreEditor(world, other);
 			expect(other.width).equal(16);
 			expect(editorAccess(world, other, player)).null;
+		});
+
+		it('resolves the saved copy against the installed operations without losing an unavailable revision', async () => {
+			const operations = [readSign, createCoinAction()];
+			Object.assign(world, { mode: { ...town, operations } });
+			await send({ action: 'open' });
+			const placed = await send({ action: 'place', sprite: 'barrel', x: 4.5, y: 5.5 });
+			const object = { ...placed.layout!.objects[0], binding: coin };
+			await send({ action: 'change', object });
+			expect(await send(publish)).eql({});
+			const raw = readFileSync(file, 'utf8');
+			expect(JSON.parse(raw).current.objects).eql([object]);
+			function restore() {
+				const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				restoreEditor(world, fresh);
+				return fresh;
+			}
+			operations.pop();
+			for (const problem of ['unavailable', 'amount']) {
+				const fresh = restore();
+				expect(fresh.editorIssue).contain(object.id.slice(0, 6)).and.contain(problem);
+				expect(fresh.editor).undefined;
+				expect(saveEditor(world, fresh, key)).equal(fresh.editorIssue);
+				expect(readFileSync(file, 'utf8')).equal(raw);
+				const action = createCoinAction();
+				if (action.type === 'integer') action.min = action.max = 2;
+				operations[1] = action;
+			}
+			operations[1] = createCoinAction();
+			const fresh = restore();
+			expect(fresh.editorIssue).undefined;
+			expect(fresh.editor!.layout.objects).eql([object]);
+			const copy = fresh.regions[0].entities[0];
+			expect(copy.editorId).equal(object.id);
+			world.maps.push(fresh);
+			player.loading = false;
+			player.map = fresh;
+			interactWith(player, copy);
+			expect(player.saysQueue.filter(([, line]) => line.startsWith('Coin +'))).length(1);
+
+			admin.loading = false;
+			await send({ action: 'open' });
+			await send({ action: 'change', object: { ...object, binding: undefined } });
+			expect(await send(publish)).eql({});
+			operations.pop();
+			const decorative = restore();
+			expect(decorative.editorIssue).undefined;
+			expect(decorative.regions[0].entities[0].interact).undefined;
+			expect(prepareLayout(world, decorative, decorative.editor!.previous!, 3)).contain('unavailable');
 		});
 
 		it('keeps the file, live region objects and draft intact on lock, conflicting write or malformed load', async () => {

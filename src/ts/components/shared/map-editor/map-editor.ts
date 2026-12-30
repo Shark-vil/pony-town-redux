@@ -1,6 +1,7 @@
 import {
 	OnInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, OnDestroy, Output, ViewChild
 } from '@angular/core';
+import { isEqual } from 'lodash';
 import { Subscription } from 'rxjs';
 import { PonyTownGame } from '../../../client/game';
 import * as icons from '../../../client/icons';
@@ -8,7 +9,7 @@ import { MapPreview } from '../../../client/mapPreview';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { getEntityKeys, placeableEntities } from '../../../common/entities';
 import { houseTiles, Point } from '../../../common/interfaces';
-import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, MapObject } from '../../../common/mapEditor';
+import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, MapObject, MapOperation } from '../../../common/mapEditor';
 import { clamp } from '../../../common/utils';
 
 type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
@@ -42,6 +43,8 @@ export class MapEditor implements OnInit, OnDestroy {
 	impact?: EditorImpact;
 	publishAction?: 'publish' | 'rollback';
 	selected?: MapObject;
+	operations: MapOperation[] = [];
+	private original?: MapObject;
 	dirty = false;
 	undo = false;
 	redo = false;
@@ -91,6 +94,8 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	async send(command: EditorCommand) {
 		if (this.busy || this.disposed || this.game.mapEditorAccess.value !== this.access) return;
+		// Every layout reply replaces the inspected copy. Only Apply or closing may discard these fields.
+		if (this.pendingObject && command.action !== 'close' && !(command.action === 'change' && command.object === this.selected)) return;
 		this.busy = true;
 		this.message = this.error = '';
 		const { key, revision } = this.access;
@@ -113,6 +118,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	private apply(command: EditorCommand, result: EditorResult) {
 		const { scene, layout, people, selected, impact } = result;
+		if (result.operations) this.operations = result.operations;
 		this.impact = impact;
 		if (impact) {
 			const { width, height } = this.layout;
@@ -139,7 +145,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.redo = !!result.redo;
 			this.preview?.update(layout);
 			const item = layout.objects.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
-			this.selected = item && { ...item };
+			this.inspect(item);
 			if (command.action === 'change') this.message = 'Object updated.';
 			if (command.action === 'place') this.setTool('Inspect');
 			this.draw();
@@ -165,12 +171,13 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.message = '';
 			this.draw();
 		} else if (this.confirmClose) this.confirmClose = false;
-		else if (this.dirty) {
+		else if (this.dirty || this.pendingObject) {
 			this.error = '';
 			this.confirmClose = true;
 		} else this.discard();
 	}
 	setTool(tool: Tool) {
+		if (this.pendingObject) return;
 		this.impact = undefined;
 		this.tool = tool;
 		this.pan = false;
@@ -182,6 +189,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.items = this.palette.filter(i => i.name.toLowerCase().includes(query) || i.key.toLowerCase().includes(query));
 	}
 	selectById(id: string) {
+		if (this.busy || this.pendingObject) return;
 		const item = this.layout.objects.find(item => item.id === id);
 		if (item) {
 			this.center = { x: item.x, y: item.y };
@@ -189,8 +197,37 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 	}
 	select(item: MapObject) {
-		this.selected = { ...item };
+		if (this.busy || this.pendingObject) return;
+		this.inspect(item);
 		this.setTool('Inspect');
+	}
+	resetFields() {
+		this.inspect(this.original);
+		this.message = this.error = '';
+	}
+	private inspect(item?: MapObject) {
+		this.original = item;
+		this.selected = item && { ...item };
+		if (item?.binding) this.selected!.binding = { ...item.binding, args: { ...item.binding.args } };
+	}
+	get locked() {
+		return !this.access.bind && !!this.selected?.binding;
+	}
+	get pendingObject() {
+		return !isEqual(this.selected, this.original);
+	}
+	get operation() {
+		return this.operations.find(op => op.id === this.selected?.binding?.operation);
+	}
+	setOperation(id: string) {
+		if (!this.selected || !this.access.bind) return;
+		this.message = this.error = '';
+		const op = this.operations.find(o => o.id === id);
+		if (op) {
+			this.selected.binding = {
+				event: 'entity.interact', operation: op.id, args: { [op.field]: op.type === 'integer' ? op.min : '' },
+			};
+		} else delete this.selected.binding;
 	}
 	grant(person: EditorGrant) {
 		const { id, edit, bind, publish } = person;
@@ -274,7 +311,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			});
 		} else if (this.tool === 'Objects' && this.sprite) {
 			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + .5 });
-		} else if (this.tool === 'Inspect' && this.selected) {
+		} else if (this.tool === 'Inspect' && this.selected && !this.locked) {
 			this.send({ action: 'change', object: { ...this.selected, x: x + .5, y: y + .5 } });
 		} else {
 			const item = this.objectAt(start);
@@ -314,7 +351,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		else if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
 			const redo = event.shiftKey || key === 'y';
 			if (redo ? this.redo : this.undo) this.send({ action: redo ? 'redo' : 'undo' });
-		} else if (key === 'delete' && this.tool === 'Inspect' && this.selected) {
+		} else if (key === 'delete' && this.tool === 'Inspect' && this.selected && !this.locked) {
 			this.send({ action: 'remove', id: this.selected.id });
 		} else return;
 		event.preventDefault();

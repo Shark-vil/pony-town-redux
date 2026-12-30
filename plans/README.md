@@ -8,10 +8,10 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) and the [author walkthrough](framework-log.md#fw02b3-author-walkthrough) cover the mode folder change. See the [framework cards](#redux-framework) for the next steps.
+See the [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [script reload](framework-log.md#fw02c-developer-feedback), [map publication](framework-log.md#fw051-resize-and-publication) and [object actions](framework-log.md#fw052-object-actions) for the latest checks. The [framework cards](#redux-framework) track the next steps.
 
 1. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
-2. **FW05 · Edit maps in game.** Let admins edit [any map in development and production](framework.md#fw051-in-game-map-editor). Let authorized creators resize their maps, place objects and [bind actions](framework.md#fw052-object-actions) before adding Blueprint support in FW06.
+2. **FW05 · Continue [Studio](framework.md#fw05-redux-studio).** Preview the selected FW03A pack. Keep [map editing](framework.md#fw051-in-game-map-editor) and [direct actions](framework.md#fw052-object-actions) available in Play. Track graph editing separately in FW06.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -97,8 +97,8 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
 - [x] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing) · [Compiler and lifecycle](framework-log.md#fw02c-compiler-and-lifecycle) · [Developer feedback](framework-log.md#fw02c-developer-feedback) · [Import resolution and recovery](framework-log.md#fw02c-import-resolution-and-recovery)
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
-	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · [Rejoin and queued updates](framework-log.md#fw051-rejoin-and-queued-updates) · Final permission check with FW05.2
-	- [ ] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · Reuse the same operations in FW06
+	- [x] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · [Rejoin and queued updates](framework-log.md#fw051-rejoin-and-queued-updates) · [Binding rights](framework-log.md#fw052-object-actions)
+	- [x] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · [Walkthrough](framework-log.md#fw052-object-actions) · [Operation contract for FW06](framework.md#operation-contract-for-use)
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload
 - [ ] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · Only on demonstrated demand, subject to [release checks](framework.md#verification-and-recovery)

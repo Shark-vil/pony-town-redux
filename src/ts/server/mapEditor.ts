@@ -1,15 +1,19 @@
+import { isEqual } from 'lodash';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
 import { houseTiles, MAX_FLOOR_AREA } from '../common/interfaces';
 import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
+import { toScreenX, toScreenY } from '../common/positionUtils';
 import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { findAccount } from './db';
 import { IClient, ServerMap } from './serverInterfaces';
 import { prepareLayout, published, resize, scene, validObject } from './editorLayout';
+import { resolveBinding } from './mapActions';
 import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
 const denied = { error: 'Map editor access required.' };
+const bindRequired = { error: 'Bind permission required to change, move or remove an object with a Use action.' };
 const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
 export { editorKey };
@@ -67,8 +71,24 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 	return { people: people(world, map, key, client) };
 }
 
+// A plain origin shift keeps every bound copy in the same place relative to the template.
+function sameBindings(source: EditorLayout, target: EditorLayout) {
+	const bound = new Map(source.objects.filter(o => o.binding).map(o => [o.id, o]));
+	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
+	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);
+	for (const item of target.objects) {
+		if (!item.binding) continue;
+		const old = bound.get(item.id);
+		if (!old || toScreenX(item.x) - toScreenX(old.x) !== dx || toScreenY(item.y) - toScreenY(old.y) !== dy ||
+			!isEqual(item, { ...old, x: item.x, y: item.y })) return false;
+		bound.delete(item.id);
+	}
+	return !bound.size;
+}
+
 function publish(world: World, map: ServerMap, access: EditorAccess, layout: EditorLayout): EditorResult {
 	if (map.editorIssue) return { error: map.editorIssue };
+	if (!access.bind && !sameBindings(published(map), layout)) return bindRequired;
 	if (world.mapSwitchQueue.some(q => q.map === map || q.client.map === map) ||
 		world.clients.some(c => c.map === map && (c.isSwitchingMap || c.loading))) {
 		return { error: 'A player is changing maps. Retry in a moment.' };
@@ -89,13 +109,15 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 	if (request.action === 'open') {
 		const initial = published(map);
 		client.editorDraft = { map, token: randomUUID(), cursor: 0, initial, history: [initial] };
-		return { token: client.editorDraft.token, scene: scene(world, map, client, initial), layout: initial };
+		const operations = access.bind ? world.mode.operations?.map(({ run: _, ...op }) => op) : undefined;
+		return { token: client.editorDraft.token, scene: scene(world, map, client, initial), layout: initial, operations };
 	}
 	const draft = client.editorDraft;
 	if (!draft || draft.map !== map || draft.token !== request.token) return stale;
 	const { history, cursor } = draft;
 	const layout = history[cursor];
 	let next: EditorLayout | undefined;
+	let destination = cursor;
 	let selected: string | undefined;
 	let result: EditorResult = {};
 	switch (request.action) {
@@ -165,8 +187,11 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const index = layout.objects.findIndex(item => item.id === id);
 			if (index === -1) return { error: 'Select an object in this draft.' };
 			const objects = layout.objects.slice();
+			if (!access.bind && (objects[index].binding || request.action === 'change' && request.object.binding)) return bindRequired;
 			if (request.action === 'remove') objects.splice(index, 1);
 			else {
+				const action = resolveBinding(world.mode, request.object);
+				if (typeof action === 'string') return { error: action };
 				if (!validObject(request.object, layout)) return { error: 'Check the sprite, position, label, collision and use range.' };
 				objects[index] = request.object;
 				selected = id;
@@ -176,17 +201,19 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		}
 		case 'undo':
 			if (!cursor) return { error: 'Nothing to undo.' };
-			draft.cursor--;
+			destination--;
 			break;
 		case 'redo':
 			if (cursor === history.length - 1) return { error: 'Nothing to redo.' };
-			draft.cursor++;
+			destination++;
 			break;
 		case 'playtest':
 			result.scene = scene(world, map, client, layout);
 			break;
 		default: return invalid;
 	}
+	if (!access.bind && (next || destination !== cursor) && !sameBindings(draft.initial, next || history[destination])) return bindRequired;
+	draft.cursor = destination;
 	if (next) {
 		history.length = cursor + 1;
 		history.push(next);

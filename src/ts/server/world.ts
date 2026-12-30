@@ -3,7 +3,7 @@ import { restoreEditor } from './editorStorage';
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact, isEqual } from 'lodash';
 import {
-	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState, MapFlags
+	TileType, WorldState, Season, Holiday, WorldStateFlags, LeaveReason, NotificationFlags, UpdateFlags, Action, EntityState, MapFlags, MessageType
 } from '../common/interfaces';
 import { counterNow, timingStart, timingEnd, timingUpdate } from './timing';
 import { removeItem, distance, clamp, randomPoint, includes, fromNow } from '../common/utils';
@@ -391,6 +391,8 @@ export class World {
 		for (const client of this.clients) {
 			if (client.map !== map) continue;
 			unsubscribeFromAllRegions(client, true);
+			// A Use can already have committed this tick. Its old copy ID is gone after publication.
+			const replies = client.saysQueue.filter(([, , type]) => type === MessageType.System);
 			resetClientUpdates(client);
 			client.pony.vx = client.pony.vy = 0;
 			this.resetCamera(client);
@@ -399,6 +401,7 @@ export class World {
 			this.sendMapState(client, map);
 			fixPosition(client.pony, map, client.safeX, client.safeY, true);
 			saySystem(client, 'Published map revision ' + map.editor!.revision + '.');
+			for (const [, text] of replies) saySystem(client, text);
 		}
 		// New subscribers receive a full snapshot, with no pre-publication deltas.
 		map.regions.forEach(resetRegionUpdates);

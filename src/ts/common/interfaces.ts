@@ -1355,7 +1355,7 @@ export interface WallStyle {
 }
 
 export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
-	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number };
+	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number; use?: boolean };
 	buildSeason?: Season;
 	buildColor?: number;
 	buildDirection?: number;

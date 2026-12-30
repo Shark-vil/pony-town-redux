@@ -132,6 +132,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 		baseHeight: number;
 		baseTiles: Uint8Array;
 		paint: Set<number>;
+		claimed: Set<string>;
 	};
 	editorIssue?: string;
 	editorStamp?: string;
@@ -169,6 +170,7 @@ export interface IClient extends GameClient, ClientExtensions {
 		preview?: { edge: string; regions: number };
 	};
 	editorPending?: boolean;
+	nextMapAction?: number;
 	// origin info
 	ip: string;
 	country: string;

@@ -8,6 +8,7 @@ import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
+import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
 import { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { createServerMap, encodeTiles, mapTiles, snapshotTiles, translateY, validMapSize } from './serverMap';
@@ -30,7 +31,8 @@ export function validObject(item: MapObject, layout: EditorBounds) {
 		Number.isFinite(item.x) && Number.isFinite(item.y) && inside(item.x, item.y, layout) &&
 		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
 		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
-		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range'].includes(k));
+		(item.binding === undefined || validBinding(item.binding)) &&
+		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range', 'binding'].includes(k));
 }
 
 function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
@@ -207,6 +209,10 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 
 export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout, revision: number, previous?: EditorLayout) {
 	if (!validLayout(layout)) return 'Invalid map bounds, tile or placed object.';
+	for (const item of layout.objects) {
+		const action = resolveBinding(world.mode, item);
+		if (typeof action === 'string') return action;
+	}
 	const blocked = blockers(map, layout);
 	if (blocked.some(b => b.startsWith('Player'))) return 'A player is in the crop area. Ask them to move and retry.';
 	if (blocked.length) return 'Cannot crop ' + blocked[0] + '. Adjust the edge.';
@@ -225,9 +231,11 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	const add = (e: ServerEntity) => addEntityToRegion(getRegionGlobal(next, e.x, e.y), e, next);
 	for (const item of layout.objects) {
 		const { collision, range } = item;
-		const entity: ServerEntity = createEntity(getEntityType(item.sprite), 0, item.x, item.y, { editor: { collision, range } }, world);
+		const editor = { collision, range, use: !!item.binding };
+		const entity: ServerEntity = createEntity(getEntityType(item.sprite), 0, item.x, item.y, { editor }, world);
 		roundPosition(entity);
 		entity.editorId = item.id;
+		if (item.binding) bindObject(world, map, layout, item, entity);
 		entity.serverFlags! |= ServerFlags.DoNotSave;
 		if (item.label) setEntityName(entity, item.label);
 		add(entity);
@@ -321,6 +329,12 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		const { regionsX, regionsY, regions, lockedTiles } = next;
 		Object.assign(map, { width, height, regionsX, regionsY, regions, lockedTiles, buildHistory: undefined });
-		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint };
+		// Only IDs in these two versions can return. A fresh map load starts a new session.
+		const claimed = map.editor?.claimed || new Set<string>();
+		if (claimed.size) {
+			const ids = new Set(layout.objects.concat(previous?.objects || []).map(o => o.id));
+			for (const id of claimed) if (!ids.has(id)) claimed.delete(id);
+		}
+		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed };
 	};
 }

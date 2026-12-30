@@ -1,5 +1,6 @@
 import { signQuestion } from '../../common/entities';
 import { TestController } from '../controllers';
+import { readSign } from '../mapActions';
 import { createSign } from '../controllerUtils';
 import { World, goToMap } from '../world';
 import { createMainMap, updateMainMapSeason } from './mainMap';
@@ -12,6 +13,7 @@ import { createCustomMap } from './customMap';
 export const town = {
 	id: 'town',
 	install: installTown,
+	operations: [readSign],
 	privateMaps: true,
 	updateSeason: updateMainMapSeason,
 } as const;

@@ -1,18 +1,18 @@
 import { box, modeEntities, pine2, sign, tree3 } from '../common/entities';
 import { MapType, TileType } from '../common/interfaces';
-import { entityInRange } from '../common/entityUtils';
 import { isOutsideMap } from '../common/collision';
-import { getRegionGlobal } from '../common/region';
 import { ponyCollidersBounds } from '../common/colliders';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { rect } from '../common/rect';
 import { saySystem } from './chat';
-import { setEntityName } from './entityUtils';
+import { canUseObject, setEntityName } from './entityUtils';
 import { createServerMap, findEntitiesInBounds } from './serverMap';
 import { ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
+export type { RegisteredOperation } from './mapActions';
+export type { MapOperation } from '../common/mapEditor';
 
 const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };
 
@@ -69,11 +69,8 @@ export function createInteractions(world: World, map: ServerMap): Place {
 			entity.interact = (target, client) => {
 				const { accountId, characterId, pony } = client;
 				const revision = map.editor;
-				const valid = () => map.editor === revision && target === entity && world.getEntityById(entity.id) === entity && world.maps.includes(map) &&
-					entity.region === getRegionGlobal(map, entity.x, entity.y) && client.map === map && client.isConnected &&
-					!client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
-					client.pony === pony && client.characterId === characterId && client.accountId === accountId &&
-					world.clientsByAccount.get(accountId) === client && entityInRange(entity, pony);
+				const valid = () => map.editor === revision && target === entity && client.pony === pony &&
+					client.characterId === characterId && client.accountId === accountId && canUseObject(world, map, client, entity);
 				if (!valid()) return;
 
 				const finish = ({ message, respawnSeconds }: UseResult) => {

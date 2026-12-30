@@ -20,7 +20,7 @@ Start the [local server](../README.md#manage-a-local-test-server) or use an isol
 
 1. Open **Settings → Map editor**. Check the server ID, map, instance and revision. To let the second player edit, choose **Access**, check **Edit** beside the character and **Save access**. Compare the short ID for namesakes. Bind and Publish are separate rights. Clear Edit and save to revoke all three. Saving a grant closes that player’s draft immediately. Only an admin or owner can change grants.
 2. Turn on **Pan** to drag the view. Turn it off before painting. Use the wheel or zoom buttons, or press the arrow keys to move one tile and Shift with an arrow to jump eight. The white square is the keyboard cursor. With the grid focused, Enter applies the tool.
-3. Choose **Terrain → Brick**, then drag a rectangle. Paint up to 144 tiles per stroke. In **Objects**, search for a table, select it and tap an empty cell. **Inspect** opens for that copy. Try a different sprite, add a label, choose **Solid tile**, set Use range from 1 to 5 tiles and select **Apply**. Drag the copy, tap a new position or enter coordinates. The ring marks its range. Select the copy by ID if objects overlap. Use **Remove**, then Undo and Redo.
+3. Choose **Terrain → Brick**, then drag a rectangle. Paint up to 144 tiles per stroke. In **Objects**, search for a table, select it and tap an empty cell. **Inspect** opens for that copy. Try a different sprite, add a label, choose **Solid tile**, set Use range from 1 to 5 tiles and select **Apply**. Drag the copy, tap a new position or enter coordinates and choose **Apply**. **Reset fields** cancels changes to the inspector fields. The ring marks its range. Select the copy by ID if objects overlap. Use **Remove**, then Undo and Redo.
 4. Choose **Playtest** and walk with the arrow keys or tap the map. The preview tests static collision locally. It cannot run live interactions or award items. The second player should see your pony stay put. **End playtest** returns to the draft.
 5. Choose **Cancel → Discard** to drop the draft. Escape leaves playtest or starts cancellation. Changing map, disconnecting or losing access drops the draft. Reopening starts fresh. The ordinary hammer menu, party permissions and house slots still work separately.
 
@@ -46,6 +46,60 @@ The server builds the mode map first. It then applies the published dimensions, 
 If a save fails, check write access and free space. Stop the server before inspecting the revision and any leftover `.tmp` file. Copy both to a backup first. Restore a matching build and a valid record for that instance, then restart. A rejected record leaves the original file untouched and the base map playable. Resolve the load warning before publishing or changing grants.
 
 The server [projects bounds and checks collision](../src/ts/server/editorLayout.ts) before [saving the revision](../src/ts/server/editorStorage.ts). See the [permission and storage tests](../src/ts/tests/server/mapEditor.spec.ts) and [older furnished slot](../src/ts/tests/server/mapSlots.spec.ts).
+
+## Bind Use to one object
+
+Use two players on the same disposable map. As the author, get **Edit**, **Bind** and **Publish** on that instance, or use an admin or owner account. [Grant access in Play](#edit-a-map). Both town and Expedition offer **Read sign** in development and production.
+
+1. Open **Settings → Map editor** and check the server, map, instance and revision. In **Objects**, search for **Barrel** and place one to the left of the start. In **Inspect**, give it the label `Camp barrel`. Leave **Event** on **Decorative**. Choose **Apply**.
+2. Return to **Objects** and place a second Barrel on the right. Keep the spawn clear. Name this copy `Trail barrel` and set **Use range (tiles)** to `2`. Scroll down to **Event → Use**. Choose **Operation → Read sign** and enter `Trail ahead` in **Text**. Choose **Apply**. Use the short copy ID in the selector to check that only the right barrel shows **Use**.
+3. Try **Undo** and **Redo**, then **Publish → Confirm publication**. A private playtest checks movement and collision. Use the published map to test an action.
+4. Stand within two tiles. Click or tap the left barrel, then the right. Only the second should reply with **Sign · Trail ahead**. The other player sees the same barrels and labels. Each player sees only their own reply.
+5. To remove the action, choose the right copy in **Inspect**, change **Event** to **Decorative**, then **Apply** and publish. Try it again. To undo the last publication, [roll back the map](#resize-and-publish).
+
+**Apply** saves the fields to this draft. **Reset fields** restores the selected copy from the draft. Choose one before changing tools, selecting another copy, moving objects or using Undo. **Cancel → Discard** drops the draft. Without Bind, a creator can still edit other copies. Moving, changing, deleting or cropping a bound object requires Bind. A rollback that changes bindings needs it too. Moving a whole map origin preserves each copy’s position relative to the template.
+
+## Try the one-use coin
+
+This is a test operation for a disposable Expedition checkout, map and database. It has no effect on a real account balance. Back up the test server's `settings/map-editor` directory. Stop the test processes before changing the registered operations.
+
+1. Copy [the coin fixture](../src/ts/tests/server/fixtures/coin.ts) from `src/ts/tests/server/fixtures/coin.ts` to `src/ts/modes/expedition/server/coin.ts`. Add the import to [Expedition’s entry](../src/ts/modes/expedition/server/index.ts) alongside the other imports.
+
+   ```ts
+   import { createCoinAction } from './coin';
+   ```
+
+2. Change the `operations` property of `expedition` to the following line. Registration is part of the coordinated build.
+
+   ```ts
+   operations: [readSign, createCoinAction()],
+   ```
+
+3. Run `npm run build` from the game root. [Start both servers](../README.md#optional-expedition-server) and reload both browsers. Rejoin Expedition. Select the right barrel in **Inspect**, choose **Use → AddCoinToPlayer**, keep **Amount** at `1` and click **Apply**. Publish, stop and restart the same game server and rejoin.
+4. Leave the other barrel decorative. Stand near the right one and click together. The first valid use gives exactly one player **Coin +1 · Your balance is 1.** A second click gives nothing. An invalid amount on **Apply** identifies the copy and the field. Cancel that draft to keep the published action.
+5. Choose **Decorative**, apply and publish. Check both barrels after a restart. Remove the two test objects and publish again so neither stored revision needs the fixture. Stop the processes, restore the original registration, remove the import and temporary file, rebuild and rejoin. To return to the exact test layout from before the exercise, restore your backup while the servers are stopped.
+
+The [fixture](../src/ts/tests/server/fixtures/coin.ts) uses a private session counter with a maximum of five from different copies. One-use claims belong to a copy for this map load. They survive publication and rollback. Reloading the map starts a fresh set of claims. Restarting the server also clears session balances.
+
+## How the server runs Use
+
+Each [placed copy](../src/ts/common/mapEditor.ts) has a permanent ID and at most one binding. A saved example for the fixture looks like this.
+
+```json
+{
+  "event": "entity.interact",
+  "operation": "fixture.addCoinToPlayer",
+  "args": { "amount": 1 }
+}
+```
+
+The [inspector](../src/ts/components/shared/map-editor/map-editor.ts) gets operation names and field limits from the selected [mode](../src/ts/modes/server.ts). The [editor server](../src/ts/server/mapEditor.ts) checks the author, instance and rights. On Use the client sends a live entity ID. The [operation handler](../src/ts/server/mapActions.ts) supplies the connected player as `actor` and the placed entity as `target`. It rechecks the current map, copy, distance, argument, one-use claim and 500 ms cooldown. A missing operation blocks publication. If a saved operation disappears, restore the matching registration, rebuild and restart before editing that revision.
+
+To add an operation in TypeScript, follow [`RegisteredOperation`](../src/ts/server/sdk.ts). Give it a permanent ID and one bounded integer or text field. Check any additional eligibility in `run`. Commit synchronously and return a private reply on success. Return `undefined` without changing anything to decline. Keep trusted registrations in the server code. Clients cannot send method bodies or select an actor.
+
+Blueprint is planned. A graph would replace the direct binding for `entity.interact`, receive the same actor and target and call the same typed operations. Only one route would run per event.
+
+See the [action tests](../src/ts/tests/server/mapEditor.spec.ts), the [FW06 contract](../plans/framework.md#operation-contract-for-use) and the [setup guide](../README.md#map-editor).
 
 ## First change
 

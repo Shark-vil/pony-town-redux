@@ -35,9 +35,10 @@ export function createEntity(
 
 	const base = descriptor.create(createBaseEntity(type, id, x, y), options, worldState);
 	if (options?.editor) {
-		// A placed copy starts as scenery, even if the original prefab has a built-in interaction.
+		// Only the copy's Use binding determines whether it can be picked.
 		base.options = { ...base.options, editor: options.editor };
-		base.flags &= ~EntityFlags.Interactive;
+		if (options.editor.use) base.flags |= EntityFlags.Interactive;
+		else base.flags &= ~EntityFlags.Interactive;
 		base.interactAction = undefined;
 		base.interactBounds = undefined;
 		base.interactRange = options.editor.range;

@@ -1,6 +1,7 @@
 import { pine, rock, rock2, torchOn } from '../../../common/entities';
 import { MapType, TileType } from '../../../common/interfaces';
 import { rect } from '../../../common/rect';
+import { readSign } from '../../../server/mapActions';
 import { createServerMap, setTile } from '../../../server/serverMap';
 import { createInteractions, createSignWithText } from '../../../server/sdk';
 import { World } from '../../../server/world';
@@ -11,6 +12,7 @@ import { createInventory } from './inventory';
 export const expedition = {
 	id: 'expedition',
 	namedInteractions: true,
+	operations: [readSign],
 	install(world: World) {
 		world.maps.push(createExpedition(world));
 	},
