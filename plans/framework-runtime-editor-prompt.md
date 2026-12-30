@@ -71,3 +71,33 @@ Use BrowserMCP with disposable accounts and an isolated database. Use two indepe
 4. Record the verdict and deferred findings. Commit only approved changes and evidence on the corresponding branches. If review is unavailable, preserve the diff and report the pending commit. Review approval alone cannot close a card.
 
 Finish with branch names, milestone commits, supported reload changes and rebuild cases, the editor permission model, map and action examples, BrowserMCP and automated results, measured timings, review verdicts and open items. Link to the plan, log and guides.
+
+### Subagent orchestration and model allocation
+
+Keep GPT-6.3 Astra in Persistent mode as the primary architect, implementation agent, and orchestrator.
+
+Select subagents according to the complexity, risk, and independence requirements of their assigned tasks:
+
+- **GPT-6.3 Astra (high):** mandatory independent milestone reviews, architectural correctness, compatibility, and implementation quality.
+- **GPT-6.3 Astra (max):** critical reviews involving process isolation, security boundaries, authorization, concurrency, transactional integrity, persistence, and cross-milestone architectural consistency.
+- **GPT-6.2 Sol (high):** independent regression testing, BrowserMCP verification, reproduction of defects, test coverage analysis, and compatibility checks.
+- **GPT-6.2 Sol (medium):** documentation consistency and straightforward verification tasks.
+- **GPT-6 Luna (high):** narrowly scoped, read-only source discovery and dependency tracing when beneficial.
+
+#### Orchestration rules
+
+- Never downgrade a mandatory architectural reviewer solely to reduce token consumption.
+- Spawn auxiliary agents only when delegation provides meaningful independent evidence, improves coverage, or reduces execution time.
+- Do not spawn agents merely to satisfy a predetermined agent count.
+- Give each agent a clearly bounded scope, relevant context, acceptance criteria, and expected output.
+- Keep architectural decisions and implementation ownership with the primary agent.
+- Independent reviewers must not modify implementation files.
+- Use a fresh independent reviewer for each milestone. Reuse that reviewer for follow-up verification within the same milestone when appropriate.
+- Escalate reasoning effort when findings reveal deeper architectural or systemic risks.
+- Parallelize independent verification tasks when safe. Avoid overlapping write operations and conflicting test environments.
+- Close completed agents once their findings have been incorporated.
+- Perform a final independent Astra Max review focused on cross-milestone integration and architectural consistency, rather than repeating every previous review.
+- Explicitly select supported models and reasoning levels. Report any unavailable configuration or fallback without silently downgrading mandatory reviews.
+- Record agent assignments, models, reasoning levels, findings, and review verdicts in the verification log.
+
+Optimize resource consumption by eliminating redundant work, not by weakening critical verification.
