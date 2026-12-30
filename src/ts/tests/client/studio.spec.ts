@@ -11,7 +11,7 @@ import { StudioAtlas } from '../../client/studioAtlas';
 import { StudioDraft } from '../../client/studioDraft';
 import { stageX, stageY, StudioPreview } from '../../client/studioPreview';
 import { createBaseEntity } from '../../common/entities';
-import { Season, setAnimationToEntityState, TileType } from '../../common/interfaces';
+import { EntityFlags, Season, setAnimationToEntityState, TileType } from '../../common/interfaces';
 import { apple_1, lantern } from '../../generated/sprites';
 
 describe('Studio', () => {
@@ -119,6 +119,33 @@ describe('Studio', () => {
 		view.prepareSeason!(Season.Winter);
 		expect(view.palettes).to.have.length(before.length);
 		expect(view.palettes).not.to.deep.equal(before);
+	});
+
+	it('samples the same vertical motion as Play without changing the anchor or gameplay boxes', () => {
+		const preview = new StudioPreview(createCanvas(256, 192), atlas);
+		const { project } = new StudioDraft(atlas, fingerprint);
+		const bobbing = { fps: 6, values: [0, -1, -2, -1] };
+		const base: Entity = createBaseEntity(0, 0, 0, 0);
+		const parts = spriteParts([], { bobbing });
+		fakePaletteManager(() => parts.forEach(part => part(base, {}, { season: Season.Summer })));
+		expect(base.flags & EntityFlags.Bobbing).to.equal(EntityFlags.Bobbing);
+		expect(base.bobsFps).to.equal(6);
+		expect(base.bobs).to.deep.equal(bobbing.values);
+
+		const snapshot = (time: number) => {
+			preview.draw(project, 'edit', 12, time, false);
+			return createHash('sha256').update(preview.canvas.getContext('2d')!.getImageData(0, 0, 256, 192).data).digest('hex');
+		};
+		preview.set(project, Season.Summer, TileType.Grass);
+		const start = snapshot(0);
+		preview.set({ ...project, oy: project.oy - 2 }, Season.Summer, TileType.Grass);
+		const low = snapshot(0);
+		expect(low).not.to.deep.equal(start);
+		preview.set({ ...project, bobbing }, Season.Summer, TileType.Grass);
+		expect(snapshot(0)).to.deep.equal(start);
+		expect(snapshot(340)).to.deep.equal(low);
+		expect(snapshot(680)).to.deep.equal(start);
+		preview.dispose();
 	});
 
 	it('lights only the registered ellipse and adds the selected pack glow to the night view', () => {

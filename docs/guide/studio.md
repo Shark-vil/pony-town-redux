@@ -49,7 +49,13 @@ An invalid file keeps the current draft. Try a missing sprite, `../bench` or a n
 
 Each painted collision pixel must be within 256 pixels horizontally and 192 vertically of the origin. The check includes pony padding unless you choose an exact rectangle. Otherwise the engine can miss collisions beyond the neighboring map regions. Version 3 resolves names against the current pack on import. A saved Redux v1 file must have the same `pack` fingerprint as the active artwork, even after conversion from version 3. Reopen the original in its own pack if recovery fails.
 
-Version 3 projects can carry display preferences. Studio validates those fields and keeps your local preview settings. It can convert `behavior.order`, `behavior.pickable` with optional bat offsets and enabled, opaque 4∶3 lights with an even width from 8 to 512 pixels. For example, a light at `dx: 14, dy: 26, w: 80, h: 60` appears at (−14, −26) with radius 40 in **Effects**. Scripts, flags, automatic light switching and bobbing need separate review. Studio refuses these on import.
+Version 3 projects can carry display preferences. Studio validates those fields and keeps your local preview settings. It can convert `behavior.order`, `behavior.pickable` with optional bat offsets and enabled, opaque 4∶3 lights with an even width from 8 to 512 pixels. For example, a light at `dx: 14, dy: 26, w: 80, h: 60` appears at (−14, −26) with radius 40 in **Effects**. Studio refuses scripts, engine flags and automatic light switching on import.
+
+### Preview vertical motion
+
+Under **Effects**, enable **Bobbing**. The default `0, -1, -2, -1` runs at 6 FPS like the boat. With **Effects** selected, step with the frame arrows or choose **Animate**. The third frame draws the bench two pixels lower. The grip tests keep the held object attached. Switch to **Layers** to step the sprite animation again.
+
+Enter 1–32 integer heights from −16 to 16 pixels, separated by commas, at 1–60 FPS. Positive heights lift the art. The origin, interaction areas and collision stay in place. A version 3 project can supply `"behavior": { "bobbing": { "fps": 6, "values": [0, -1, -2, -1] } }`. Expression strings and extra fields are refused. The generated view supplies the motion. The server catalog does not need the animation frames.
 
 ## Use a trader twice
 

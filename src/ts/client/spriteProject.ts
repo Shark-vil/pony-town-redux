@@ -55,6 +55,7 @@ export interface SpriteProject extends SpriteLayer {
 	order?: number;
 	grip?: { x: number; y: number; batX: number; batY: number };
 	light?: { x: number; y: number; radius: number; color: string; glow: boolean };
+	bobbing?: { fps: number; values: number[] };
 	boxes: SpriteProjectBox[];
 	name: string;
 }
@@ -270,8 +271,19 @@ function checkPreview(value: unknown) {
 	}
 }
 
+function readBobbing(value: unknown) {
+	const motion = record(value, 'bobbing', 'fps values');
+	if (!Array.isArray(motion.values) || motion.values.length < 1 || motion.values.length > 32)
+		invalid('bobbing.values', 'expected 1–32 heights in pixels');
+	return {
+		fps: number(motion.fps, 'bobbing.fps', 1, 60, false),
+		values: Array.from(motion.values, n => number(n, 'bobbing height', -16, 16)),
+	};
+}
+
 function readBehavior(value: unknown, result: SpriteProject) {
-	const data = record(value, 'behavior', 'order pickable light');
+	const data = record(value, 'behavior', 'order pickable light bobbing');
+	if (data.bobbing !== undefined) result.bobbing = readBobbing(data.bobbing);
 	const offset = (n: unknown) => number(n, 'behavior.offset', -512, 512);
 	if (data.order !== undefined) result.order = number(data.order, 'behavior.order', -128, 127);
 	if (data.pickable !== undefined) {
@@ -298,7 +310,7 @@ function readProject(value: unknown, atlas: SpriteProjectAtlas, pack?: string): 
 	if (version !== 1 && !legacy) invalid('version', 'expected Redux version 1 or Sprite Editor version 3');
 	const project = record(value, 'project', 'version ox oy palette fps boxes ' + (legacy
 		? 'sprite varName strName regType selectedBox gameFunctions extraCode engineSource behavior preview'
-		: 'provenance name pack layers order grip light ' + layerFields));
+		: 'provenance name pack layers order grip light bobbing ' + layerFields));
 	const spriteKey = legacy ? (project.sprite === null ? null : readLegacySprite(project.sprite)) : project.spriteKey;
 	const provenance = legacy ? 'sprite-editor-v3' : project.provenance;
 	if (provenance !== 'redux' && provenance !== 'sprite-editor-v3') invalid('provenance', 'unsupported origin');
@@ -328,6 +340,7 @@ function readProject(value: unknown, atlas: SpriteProjectAtlas, pack?: string): 
 		invalid('pack', 'missing or different asset pack fingerprint');
 	}
 	if (project.order !== undefined) result.order = number(project.order, 'order', -128, 127);
+	if (project.bobbing !== undefined) result.bobbing = readBobbing(project.bobbing);
 	if (project.layers !== undefined) {
 		if (!Array.isArray(project.layers) || project.layers.length > 7) invalid('layers', 'expected up to seven additional layers');
 		result.layers = project.layers.map(entry => {
@@ -383,15 +396,16 @@ export function layerOptions({ ox, oy, palette, fps, first, last, active, spring
 
 function bounds({ x, y, w, h }: Rect) { return { x, y, w, h }; }
 
-export function spriteStyle({ grip, light, boxes }: SpriteProject) {
+export function spriteStyle({ grip, light, bobbing, boxes }: SpriteProject) {
 	const cover = boxes.find(box => box.type === 'cover');
 	const frame = boxes.find(box => box.type === 'bounds');
-	return { grip, light, cover: cover && bounds(cover), bounds: frame && bounds(frame) };
+	return { grip, light, bobbing, cover: cover && bounds(cover), bounds: frame && bounds(frame) };
 }
 
 // Only project fields rebuilt by readProject reach this printer. Strings here are checked hex colors.
 function fields(options: object): string {
 	return Object.entries(options).filter(([, v]) => v !== undefined).map(([key, v]) => {
+		if (Array.isArray(v)) return key + ': [' + v.join(', ') + ']';
 		const literal = typeof v === 'object' ? '{ ' + fields(v) + ' }' :
 			typeof v === 'string' ? "'" + token(v, 'color', /^#[0-9a-fA-F]{6}$/) + "'" : String(v);
 		return key + ': ' + literal;

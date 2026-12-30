@@ -983,3 +983,47 @@ BrowserMCP used production `Szxonerlqs`, legacy pack, `rdx`, **Play on Expeditio
 2. A left and rejoined the same process. The open marker was still visible. A bought a second key. Both clicked **Direct chest** at 1798640272293 ms. B won with the original key and saw the private total of four. A saw the opening and refusal. Each path consumed only the winner's key.
 3. Rollback published revision 12. B could read **Welcome. Trade one wood for a key.** Rollback again produced revision 13 and the open marker returned. Left both clients, restarted only `demo` and rejoined via Play. Both actions remained. A received **You need a key.** from the delayed graph and B from the direct binding. A saw revision 13, 32 × 32 at (16, 17). The original store reported an empty bag and zero shared wood. Layouts persist. Keys, inventory and claims reset on server restart.
 4. A had no console errors. B's retained console included the earlier character save refusal, service worker timeout and offline socket during server changes. No new graph error appeared. After leaving, B had no Tools link. Opening `/tools/studio` on B's login returned Home. Stopped only the three disposable processes.
+
+## Standalone increments and site preview
+
+Each snapshot came from the same working tree using a private Git index. Kept the original configs, archives and previous editors outside the checkout. Node 24.22.1, npm 12.2.1, separate MongoDB on port 27843. These are local wall times with overlapping builds.
+
+| Tree | Production output | Install | Full sprites | Modules | Compiled tests |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `63b0d33a` · pack and sprite sources | `yQdHPcb6yo` (2240579871) | 16.715 s | 167.561 s | 480 | 3,397 |
+| `97e331a6` · bindings and publication | `QhLz9Q7eRe` (1001737314) | 18.738 s | 158.942 s | 487 | 3,420 |
+| `ad910455` · Studio and guides | `H2V68EAE9g` (1638848314) | 16.010 s | 140.982 s | 490 | 3,429 |
+| `e8e33bfd` · lamp preview | `IJZQ1BdAoj` (2258630838) | 17.461 s | 153.549 s | 490 | 3,430 |
+
+All four passed both architecture checks, TypeScript, lint and the compiled suite with 23 pending. The first three passed all 51 tool checks. The third also ran the normal build in 93.311 s. A first documentation pass found two TypeDoc warnings and a numbered heading whose generated anchor started with an underscore. Linked `Offer` and `BuildSound` to the engine reference and fixed the distribution walkthrough.
+
+On `ad910455`, ran `npm ci --prefix docs`, `npm run docs:build` and `npm run docs:preview -- --host 127.0.0.1 --port 18794 --strictPort`. npm skipped the optional esbuild postinstall. The generated site built in 23.781 s without TypeDoc warnings. Scanned 914 pages, 62,818 links and 104 source listings. Zero missing targets, fragments or stale listings. Fetched 178 preview paths, retrying 84 resets. 102 matched exactly. The other 76 matched after accounting for the local AdGuard script insertion. BrowserMCP followed both network tutorials (three SDK and eight Native TypeScript blocks), Studio, Blueprint, distribution → **4. Build and play**, both corrected references, `ModeChannel` and the Blueprint source. No console errors. Stopped the preview.
+
+## Lamp and narrow editor replay
+
+Production `IJZQ1BdAoj` used the same A and B roles, login flags, database and map copy as the [reviewed replay](#reviewed-reward-replay). Checked `bootstrap-7252b0d8d0.js` in both pages and `bootstrap-tools-38faa6cb5a.js` in Studio.
+
+* Before the change the circle covered pixels outside the registered light. A red channel 25 px below a test lamp measured 30 instead of the unlit 18. [Studio](../src/ts/client/studioPreview.ts) now samples the [default falloff](../src/ts/graphics/shaders/light.glsl) on the registered ellipse. It adds the glow from the normal sprite sheet and ambient light before multiplying by the scene. The [pixel test](../src/ts/tests/client/studio.spec.ts) checked a 64.8 × 48.6 volume, the axes, noon and midnight. Eighteen focused checks passed. Enhanced window light and overlapping sources still require a map in Play.
+* BrowserMCP recovered `market:lit-bench` on a reload. At 0 h, (−14, −26), radius 40 and `#ffca73`, toggling Glow changed eight of 49,152 pixels with guides off. The lamp outline remained visible. At 12 h the two frames matched. Tools reported no console errors.
+* Opened the map inspector and **Edit Blueprint**. A simulated touch disconnected `input.value → action.wood` and the status named the missing edge. Undo restored it. The breakpoint before Wait showed time zero. Step advanced the clock by 3 s. The example with 99 wood refused the reward and kept its state.
+* Left and rejoined through **Play on Expedition** inside a same-origin 390 × 640 frame. The page width remained 390 px. The editor was 374 px wide. Checked the disconnected wire, Undo, Redo and reconnect by simulated touch. The inspector scrolled inside the editor. With A still paused before Wait, B used the direct action and immediately received **You need a key.** A stepped to completion with a simulated bag of four. Reset and left without publishing. Physical touch remains untested.
+* Measured additions to the window, document and body on the disposable tab. Counted recurring listeners only, tracked animation frame requests, timers, workers, sockets and XMLHttpRequests started during the trial. Five editor cycles each added three listeners (`popstate`, `keydown` and `focusin`) and a frame request. All four cleared after each close. Five Leave and Play cycles settled at 12 listeners, one interval, two other timers, one frame request, one socket and zero pending XHR or new workers. Opening and closing the editor again moved the listener count to 15 and back to 12. Some sockets were still closing 1.2 s after Leave. None remained after four seconds. B's previous login errors and the service worker timeout from the older script were still in the console. Navigated away to discard the counters and stopped the three test processes.
+
+## Production workload repeat
+
+Compared the retained `ff8e499d` build `xXsWPnKn8s` to `IJZQ1BdAoj`. The first launch used a config that still advertised 18780. The workload driver refused the host before joining. Reused the original config from the baseline on 127.0.0.1 port 18786 with `--login --admin --game test --local`, the isolated `rdx_perf` database and the same two disposable accounts. Played `motion 2 13 52` then `reconnect 2 6 52` through [perf-workload](../src/ts/tools/perf-workload.ts). Timed the server for 6.5 s after 6 s of warmup. Also repeated `perf-simulation clustered 32 52` for 1 s. Kept the 100 ms interval.
+
+| Run | Motion callbacks | p50 / p95 / p99, ms | Join p95, ms | Client sent / received, B | Reconnect scenario p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 62 | 0.453 / 1.019 / 1.361 | 358 | 2,059 / 235,949 | 344 |
+| Revised | 62 | 0.312 / 0.678 / 1.119 | 331 | 2,059 / 232,615 | 3,829 |
+| Original A | 62 | 0.393 / 0.787 / 1.329 | 324 | 2,059 / 234,580 | 359 |
+| Revised A | 61 | 0.376 / 0.950 / 1.151 | 321 | 2,059 / 232,844 | 1,484 |
+| Revised B | 62 | 0.313 / 0.804 / 0.883 | 305 | 2,059 / 228,775 | 374 |
+| Original B | 62 | 0.301 / 0.611 / 1.212 | 360 | 2,059 / 234,857 | 394 |
+
+Each motion run observed 100–101 remote moves, six chat probes and zero corrections. Each reconnect run admitted four connections. The slowest run received two of the usual three timed chat probes. With two joins or four connections, the reported p95 is the maximum.
+
+The two compiled drivers had identical SHA-256 `5671f186ccd17d81eda1ee8ae9adcb7b7caeedeae5b222b1ffd642d7af1c50f4`. In an isolated copy, measured join HTTP, socket open, first map and first player position separately. Ran four more trials per build, revised then original, original then revised and the reverse order for the second pair. All 32 connections in the reconnect scenario succeeded. Its run maxima were 358–375 ms on the original and 358–401 ms on the revised build. The revised 401 ms sample split into 58 / 19 / 217 / 108 ms rounded. One separate initial motion join reached 769 ms, with 413 ms in socket setup.
+
+In these eight runs callback p95 ranged from 0.643 to 0.962 ms on the original and 0.642 to 0.763 ms on the revision. CPU ranged from 95 to 110 ms on the original and 109 to 111 ms on the revision. No callback errors, overruns or missed deadlines. Clustered simulation p95 ranged from 3.605 to 6.322 ms across the comparison. The two long reconnects did not recur with the timing probes. Their cause remains open. Background compression of other disposable installations, different drive locations and the short runs limit the comparison. Keep raw samples under `C:/rdxlab` with the private fixtures. Use `perf-pair.cjs` for the unchanged driver and `perf-profile.cjs` for the timing copy with a fresh output prefix and `base` or `lights` as the second argument.

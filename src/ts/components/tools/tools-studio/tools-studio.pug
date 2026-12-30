@@ -74,7 +74,7 @@
 				select.form-control(*ngIf="!target && hasActive", [(ngModel)]="active", (ngModelChange)="time=0;refresh()", [attr.aria-label]="t('Animation state','Состояние анимации')")
 					option([ngValue]="false") {{t('Default · 0','Основное · 0')}}
 					option([ngValue]="true") {{t('Active · 1','Активное · 1')}}
-				small(*ngIf="!target && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{layer.fps}} FPS
+				small(*ngIf="!target && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{frameRate}} FPS
 			small {{t('Local preview. Lighting is approximate. Check the built view in Play.', 'Локальный просмотр. Свет приближённый. Проверьте вид в игре.')}}
 		section.inspector
 			.bar
@@ -136,7 +136,7 @@
 						custom-checkbox([checked]="b.locked", (checkedChange)="check(b,'locked',$event)") {{t('Lock','Закрепить')}}
 						button.btn.btn-sm.btn-default((click)="removeBox()", [disabled]="b.locked") {{t('Remove','Удалить')}}
 					.fields
-						label(*ngFor="let k of regionFields") {{k}}
+						label(*ngFor="let k of regionFields; let i=index") {{(ru ? ['x','y','Ширина','Высота'] : ['x','y','Width','Height'])[i]}}
 							input.form-control(type="number", [value]="b[k]", [disabled]="b.locked", (change)="field(b,k,$event)")
 						label(*ngIf="b.type === 'colliderRound'") {{t('Steps','Шаги')}}
 							input.form-control(type="number" min=0 max=7, [value]="b.stepsCount", [disabled]="b.locked", (change)="field(b,'stepsCount',$event)")
@@ -147,15 +147,22 @@
 					small(*ngIf="b.type === 'walkable'") {{t('Includes water or ice tiles whose centers are inside.','Включает воду или лёд с центром клетки внутри.')}}
 				small {{t('Drag the white corner to resize in pixels. Use range is in tiles. Hidden areas still work.', 'Тяните белый угол для изменения размера в пикселях. Радиус в клетках. Скрытые области тоже работают.')}}
 			ng-container(*ngIf="tab === 'effects'")
+				custom-checkbox([checked]="!!project.bobbing", (checkedChange)="toggleEffect('bobbing',$event)") {{t('Bobbing','Покачивание')}}
+				ng-container(*ngIf="project.bobbing as motion")
+					label {{t('Heights in pixels','Высота в пикселях')}}
+						input.form-control(type="text" maxlength=158, [value]="motion.values.join(', ')", (change)="heights($event)")
+					label FPS
+						input.form-control(type="number" min=1 max=60 step="0.5", [value]="motion.fps", (change)="field(motion,'fps',$event)")
+					small {{t('1–32 heights from −16 to 16, separated by commas. Step with the frame arrows.','От 1 до 32 высот от −16 до 16 через запятую. Переключайте кадры стрелками.')}}
 				custom-checkbox([checked]="!!project.grip", (checkedChange)="toggleEffect('grip',$event)") {{t('Grip offsets','Смещение захвата')}}
 				.fields(*ngIf="project.grip as grip")
-					label(*ngFor="let k of grips") {{k}}
+					label(*ngFor="let k of grips; let i=index") {{(ru ? ['Пони x','Пони y','Летучая мышь x','Летучая мышь y'] : ['Pony x','Pony y','Bat x','Bat y'])[i]}}
 						input.form-control(type="number", [value]="grip[k]", (change)="field(grip,k,$event)")
 				small {{t('Bat offsets are preview guides only.', 'Смещение для летучей мыши только для просмотра.')}}
 				custom-checkbox([checked]="!!project.light", (checkedChange)="toggleEffect('light',$event)") {{t('Light','Свет')}}
 				ng-container(*ngIf="project.light as light")
 					.fields
-						label(*ngFor="let k of lightFields") {{k}}
+						label(*ngFor="let k of lightFields") {{k === 'radius' ? t('Radius','Радиус') : k}}
 							input.form-control(type="number", [value]="light[k]", (change)="field(light,k,$event)")
 					.bar
 						label.bar {{t('Color','Цвет')}}

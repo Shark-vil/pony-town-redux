@@ -84,6 +84,23 @@ describe('Studio sprite project', () => {
 		]) expect(() => parse({ behavior: bad })).to.throw('behavior');
 	});
 
+	it('keeps bounded vertical motion in the client view and refuses expressions in either project format', () => {
+		const bobbing = { fps: 6, values: [0, -1, -2, -1] };
+		const draft = parse({ behavior: { bobbing } });
+		expect(draft.bobbing).to.deep.equal(bobbing);
+		expect(parseSpriteProject(exportSpriteProject(draft, atlas), atlas)).to.deep.equal(draft);
+		const { catalog, view } = exportSpriteProjectSource(draft, atlas);
+		expect(view).to.include('bobbing: { fps: 6, values: [0, -1, -2, -1] }');
+		expect(catalog).not.to.include('bobbing');
+		for (const bad of [
+			{ ...bobbing, fps: 0 }, { ...bobbing, fps: 61 }, { ...bobbing, run: 'bad' },
+			...[[17], [-17], [1.1], ['0]; code()'], 'WATER_HEIGHT', [], Array(33).fill(0)].map(values => ({ fps: 6, values })),
+		]) {
+			expect(() => parse({ behavior: { bobbing: bad } })).to.throw('bobbing');
+			expect(() => exportSpriteProjectSource({ ...draft, bobbing: bad } as any, atlas)).to.throw('bobbing');
+		}
+	});
+
 	it('uses the same bounded slope masks in the preview, project and exported source', () => {
 		const types = ['taperColliderSE', 'taperColliderSW', 'taperColliderNW', 'taperColliderNE',
 			'skewColliderNW', 'skewColliderNE', 'triangleColliderNW', 'triangleColliderNE'];

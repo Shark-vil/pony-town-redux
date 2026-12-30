@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
-import { tileHeight, tileWidth } from '../../../common/constants';
+import { tileHeight, tileWidth, WATER_FPS, WATER_HEIGHT } from '../../../common/constants';
 import { getEntityKeys } from '../../../common/entities';
 import { Point, Rect, Season, TileType } from '../../../common/interfaces';
 import { TRADER_FILE_BYTES } from '../../../common/trader';
@@ -94,8 +94,11 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	get source() { return this.atlas.objects.get(this.target); }
 	get hasActive() { return this.layers.some(l => !!l.active); }
 	get clip() { return (this.active && this.layer.active) || this.layer; }
-	get frames() { return (this.clip.last ?? ((this.entry.frames || 1) - 1)) - (this.clip.first || 0) + 1; }
-	get frame() { return loopingFrame(this.time, this.layer.fps, this.frames) + (this.clip.first || 0); }
+	get motion() { return this.tab === 'effects' && !this.target ? this.project.bobbing : undefined; }
+	get firstFrame() { return this.motion ? 0 : this.clip.first || 0; }
+	get frameRate() { return this.motion?.fps ?? this.layer.fps; }
+	get frames() { return this.motion?.values.length ?? (this.clip.last ?? (this.entry.frames || 1) - 1) - this.firstFrame + 1; }
+	get frame() { return loopingFrame(this.time, this.frameRate, this.frames) + this.firstFrame; }
 	get testing() { return this.test === 'walk' || this.test === 'fly'; }
 
 	async ngOnInit() {
@@ -168,10 +171,17 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	check(data: object, key: string, checked: boolean) {
 		this.edit(() => Reflect.set(data, key, checked));
 	}
-	toggleEffect(key: 'light' | 'grip', on: boolean) {
+	heights(event: Event) {
+		const input = event.target as HTMLInputElement;
+		const values = input.value.split(',').map(s => /^-?\d{1,2}$/.test(s.trim()) ? Number(s) : NaN);
+		this.edit(() => this.project.bobbing!.values = values);
+		input.value = this.project.bobbing!.values.join(', ');
+	}
+	toggleEffect(key: 'light' | 'grip' | 'bobbing', on: boolean) {
 		this.edit(() => {
 			if (!on) delete this.project[key];
 			else if (key === 'light') this.project.light = { x: 0, y: -12, radius: 40, color: '#ffca73', glow: true };
+			else if (key === 'bobbing') this.project.bobbing = { fps: WATER_FPS, values: WATER_HEIGHT.slice() };
 			else this.project.grip = { x: 29, y: 47, batX: 0, batY: 14 };
 		});
 	}
@@ -185,7 +195,8 @@ export class ToolsStudio implements OnInit, OnDestroy {
 		const trader = this.isTrader;
 		try {
 			if (file.size > (trader ? TRADER_FILE_BYTES : MAX_SPRITE_PROJECT_BYTES))
-				throw new Error(trader ? 'Trader exceeds 4 KiB.' : 'Project exceeds 64 KiB.');
+				throw new Error(trader ? this.t('Trader exceeds 4 KiB.', 'Файл торговца больше 4 КиБ.') :
+					this.t('Project exceeds 64 KiB.', 'Файл проекта больше 64 КиБ.'));
 			const text = await file.text();
 			if (ticket !== this.importId || this.disposed) return;
 			if (revision !== this.draft.revision || trader !== this.isTrader)
@@ -213,7 +224,8 @@ export class ToolsStudio implements OnInit, OnDestroy {
 				const text = exportSpriteProject(this.project, this.atlas.lookup);
 				saveAs(new Blob([text], { type: 'application/json' }), this.project.name.replace(/:/g, '-') + '.sprite.json');
 			} else {
-				if (getEntityKeys().includes(this.project.name)) throw new Error('This object key is already registered.');
+				if (getEntityKeys().includes(this.project.name))
+					throw new Error(this.t('This object key is already registered.', 'Ключ этого объекта уже зарегистрирован.'));
 				const source = exportSpriteProjectSource(this.project, this.atlas.lookup)[kind];
 				saveAs(new Blob([source], { type: 'text/plain' }), 'studio-' + kind + '.ts');
 			}
@@ -374,8 +386,8 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	}
 	next(direction: number) {
 		this.pause();
-		const current = this.frame - (this.clip.first || 0);
-		this.time = ((current + direction + this.frames) % this.frames + .01) * 1000 / this.layer.fps;
+		const current = this.frame - this.firstFrame;
+		this.time = ((current + direction + this.frames) % this.frames + .01) * 1000 / this.frameRate;
 		this.draw();
 	}
 	private position(e: PointerEvent): Point {

@@ -1,9 +1,9 @@
 import { addRect, rect } from '../common/rect';
-import type { Rect } from '../common/interfaces';
+import { EntityFlags, Rect } from '../common/interfaces';
 import type { PaletteRenderable } from '../graphics/interfaces';
 import { firefly_light } from '../generated/sprites';
 import {
-	AnimatedRenderable, EntityView, mixAnimation, mixDraw, mixDrawSeasonal, mixDrawShadow, mixLight, mixLightSprite,
+	AnimatedRenderable, EntityView, mixAnimation, mixBobbing, mixDraw, mixDrawSeasonal, mixDrawShadow, mixLight, mixLightSprite,
 	mixPickable, withBounds,
 } from './mixins';
 import type { SpriteLayer, SpriteProject } from './spriteProject';
@@ -66,10 +66,14 @@ export function spriteLayers(layers: SpritePaint[]): EntityView {
 	});
 }
 
-export function spriteParts(layers: SpritePaint[], style: Pick<SpriteProject, 'grip' | 'light'> & { cover?: Rect; bounds?: Rect }) {
+export function spriteParts(layers: SpritePaint[], style: Pick<SpriteProject, 'grip' | 'light' | 'bobbing'> & { cover?: Rect; bounds?: Rect }) {
 	const paint = spriteLayers(layers);
 	const parts = [style.bounds ? withBounds(style.bounds, paint) : paint];
-	const { grip, light, cover } = style;
+	const { grip, light, bobbing, cover } = style;
+	if (bobbing) {
+		// Keep the client flag with its heights so a catalog without this view cannot sample an absent sequence.
+		parts.push(mixBobbing(bobbing.fps, bobbing.values), base => base.flags |= EntityFlags.Bobbing);
+	}
 	if (grip) parts.push(mixPickable(grip.x, grip.y));
 	if (cover) parts.push(entity => entity.coverBounds = cover);
 	if (light) {

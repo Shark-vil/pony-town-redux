@@ -8,7 +8,7 @@ import { createBaseEntity, getEntityType } from '../common/entities';
 import { compareEntities, entityInRange } from '../common/entityUtils';
 import { EntityState, MapType, Point, Season, setAnimationToEntityState, TileType } from '../common/interfaces';
 import { mixInteract, mixTrigger } from '../common/mixins';
-import { rectToScreen, toScreenX, toScreenY, toWorldX, toWorldY } from '../common/positionUtils';
+import { rectToScreen, toScreenX, toScreenY, toScreenYWithZ, toWorldX, toWorldY, toWorldZ } from '../common/positionUtils';
 import { HOUR_LENGTH } from '../common/timeUtils';
 import { containsPoint, loopingFrame } from '../common/utils';
 import { isInWaterAt, paintPlatforms } from '../common/worldMap';
@@ -205,7 +205,7 @@ export class StudioPreview {
 		if (entity.lightOn && entity.lightBounds && entity.lightColor !== undefined) {
 			const { x, y, w, h } = entity.lightBounds;
 			light.globalCompositeOperation = 'lighter';
-			light.translate(stageX + x + w / 2, stageY + y + h / 2);
+			light.translate(stageX + x + w / 2, toScreenYWithZ(entity.y, entity.z) + y + h / 2);
 			light.scale(w / 2, h / 2);
 			const gradient = light.createRadialGradient(0, 0, 0, 0, 0, 1);
 			for (let i = 0; i <= 10; i++) {
@@ -235,6 +235,7 @@ export class StudioPreview {
 		ponyOptions.gameTime = time;
 		ponyOptions.shadowColor = options.shadowColor;
 		const holding = test === 'pony' || test === 'bat';
+		if (e.bobs?.length) e.z = holding ? 0 : toWorldZ(e.bobs[loopingFrame(time, e.bobsFps!, e.bobs.length)]);
 		if (holding && this.faceRight) {
 			ponyOptions.flipped = true;
 			batch.save();
