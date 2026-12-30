@@ -11,6 +11,8 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 The [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) and the [author walkthrough](framework-log.md#fw02b3-author-walkthrough) cover the mode folder change. See the [framework cards](#redux-framework) for the next steps.
 
 1. **FW03B · Collect independent assets.** Use the [source groups and credits](audits/fw03b-assets.md#source-groups-and-credits) to obtain replacements and record permissions. The [first comparison](framework-log.md#distribution-inventory) still finds inherited art, music and test material in release artifacts.
+2. **FW02C · Reload scripts during development.** [Apply a saved mode script](framework.md#fw02c-script-hot-reload-in-development) without restarting the server. Show compilation progress and results in game, with diagnostics in the browser console. Keep the last working version on failure.
+3. **FW05 · Edit maps in game.** Let admins edit [any map in development and production](framework.md#fw051-in-game-map-editor). Let authorized creators resize their maps, place objects and [bind actions](framework.md#fw052-object-actions) before adding Blueprint support in FW06.
 
 For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
@@ -82,6 +84,8 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 
 [FW02B implementation and verification instructions](framework-mode-isolation-prompt.md)
 
+[FW02C and FW05.1–FW05.2 implementation and verification instructions](framework-runtime-editor-prompt.md)
+
 - [x] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · [Sign and source checks](framework-log.md#enter-expedition) · [Independent first run](framework-log.md#first-sign-walkthrough)
 - [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Session fixes](framework-log.md#travel-and-reconnect) · [Travel, restart and saves in Chrome](framework-log.md#town-and-expedition)
 - [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
@@ -92,7 +96,10 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 	- [x] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views) · [Catalog, save recovery and artwork](framework-log.md#fw02b2-content-and-views)
 	- [x] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough) · [Temporary mode and teardown](framework-log.md#fw02b3-author-walkthrough)
 - [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](framework-log.md#distribution-inventory)
+- [ ] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only
 - [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · Preview the selected FW03A pack
+	- [ ] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · Development and production
+	- [ ] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · Reuse the same operations in FW06
 - [ ] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · After FW04 and FW05
 - [ ] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · After FW04 and a representative workload
 - [ ] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · Only on demonstrated demand, subject to [release checks](framework.md#verification-and-recovery)

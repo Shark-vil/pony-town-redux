@@ -100,12 +100,13 @@ flowchart LR
     A["FW03A · Asset selection"] --> FW03
     A --> B["FW03B · Independent release"]
     FW03 --> Isolation["FW02B · One folder per mode"]
+    Isolation --> FW02C["FW02C · Script hot reload in development"]
     Isolation --> FW05["FW05 · Authoring tools"] --> FW06["FW06 · Blueprint"]
     FW04 --> FW07["FW07 · Physics"]
     FW04 -.-> FW08["FW08 · Evaluate distribution on demand"]
 ```
 
-Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, Studio and later stages.
+Compare the [two-player baseline](framework-log.md#two-player-baseline-before-fw02b) with the [server](framework-log.md#fw02b1-server-selection), [content](framework-log.md#fw02b2-content-and-views) and [author](framework-log.md#fw02b3-author-walkthrough) checks. See the [plan index](README.md#redux-framework) for the remaining work on independent assets, script hot reload, Studio and later stages.
 
 ## Asset packs
 
@@ -238,6 +239,17 @@ Follow [Add a server-only mode](https://github.com/Shark-vil/pony-town-redux/blo
 
 **Acceptance.** Record the exact files touched. The new mode needs no engine, SDK, generator, build configuration or client edits. Change the Expedition reward and pine delay independently inside its folder and undo both. Verify the [guide, API and source links](#documentation-is-part-of-the-feature) in the production preview. Keep the recipe and regression coverage. Ship only town and Expedition.
 
+## FW02C Script hot reload in development
+
+**Deliverable.** In a [development session](../README.md#running-in-development-compiles-faster-and-has-extra-tools), save a trusted server script in a registered mode and try the new behavior immediately in Play. Keep the server, map and browser running. Start with [Expedition's reward and regrowth examples](../src/ts/modes/expedition/README.md). Keep static registration and the coordinated production build. Leave third-party scripts to [FW08](#fw08-distribution-and-isolation).
+
+1. **Watch the source.** The [development manager’s `launch` function](../tools/dev-server.cjs) starts the compiler alongside [Gulp](../gulpfile.js). Today `serverDev` restarts the process on emitted mode files and [`noEmitOnError` is false](../tsconfig.json). Route eligible edits through a single incremental check instead. Include imported helpers, renames and deletions. Combine rapid saves and let only the newest revision take effect. Explain when a registry, protocol, asset or incompatible state change requires a rebuild or restart.
+2. **Check before applying.** Compile affected files off the game loop. Check syntax, types, imports and mode initialization against a disposable map. Run reloadable code in a separate process with time limits, including handlers invoked later. Keep live state on the server. Validate proposed changes before committing them so a throw, timeout or process exit cannot leave a partial reward or stop the game.
+3. **Switch between ticks.** Replace handlers together. Preserve connections, positions, private inventories, chest contents and outstanding respawn deadlines. Retire old listeners and ignore late results. If validation fails, keep the current version. If a new handler fails during play, discard that operation and restore the last working version. Report which version is active and retry on the next save.
+4. **Notify the developer.** Update one [in-game notification](../src/ts/components/shared/notification/notification-list.pug) per revision without stealing focus. Show **Compiling**, **Success**, **Warning** or **Error** and whether the edit took effect. Preserve warnings on success. Use `console.info`, `console.warn` and `console.error` in the browser. Include the mode, revision, relative source file, line, column, message and mapped stack when available. Render diagnostics as plain text. Restrict them to authorized developer sessions and omit secrets. Disable the watcher and diagnostic channel in production.
+
+**Acceptance.** Extend the [development manager](../tools/dev-server.test.cjs) and [world tests](../src/ts/tests/server/world.spec.ts). Use two Play sessions in BrowserMCP. Change the leafy reward from 2 to 3 and the pine delay from 8 to 5 seconds separately, then restore both. Measure save-to-apply time against a restart. Check the popup and console for a warning, syntax and type errors, a missing import, an exception on Use and a timeout. Save a fix while a previous check is running. Confirm only the latest revision can be applied, both clients stay connected, one pine returns and each reward pays once. Verify ordinary players receive no diagnostics and repeat the access check in production.
+
 ## FW03 Content and compatibility
 
 **Deliverable.** Add a new kind of tree with distinct gameplay using the existing shared catalog and client views. A reskin alone belongs to [asset selection](#asset-packs). Reuse standard types for the first Expedition prototype. A normal change to the number of items harvested must not require a new entity ID, protocol field, art build or dependency resolver.
@@ -324,7 +336,7 @@ flowchart LR
 3. **Behavior.** Attach components, dialogues and graphs. Save a trader with a sprite, interaction area, conversation and stock as a versioned prefab. Keep instance overrides separate. Support undo, redo, draft recovery and explicit publishing.
 4. **Test.** Start and stop an isolated preview. Show invalid references in the inspector and execution errors in the console. Compare lighting, occlusion and collisions with live play before publishing. Follow [UI](../SPEC_UI.md) and [game design](../SPEC_GAME_DESIGN.md) standards.
 
-**Two access levels.** Studio authors can manage a local project, assets, scripts and debugging. In-game creators see only authorized prefabs, maps and graph operations. Check owner, guest and party permissions on the server at edit, publish and execution time. Do not expose developer tools by granting island editing rights.
+**Access.** Studio authors manage local projects, assets, scripts and debugging. In-game creators see only authorized maps, prefabs and operations. Keep island building, map editing and [developer diagnostics](#fw02c-script-hot-reload-in-development) as separate permissions.
 
 ### Sprite editor integration
 
@@ -335,9 +347,31 @@ Evaluate [zaxa651’s editor](https://github.com/zaxa651/pony-town-sprite-editor
 
 **Acceptance.** Round-trip a supported fixture and compare anchors, interaction bounds, collision masks and palette on two clients. Reject an invalid file without losing edits. Edit one trader instance without changing its neighbor. Stop the preview without touching a live map. Test mouse, keyboard, touch, focus and unauthorized edits.
 
+### FW05.1 In-game map editor
+
+**Deliverable.** Give [admins and owners](../src/ts/common/accountUtils.ts) an in-game **Map editor** entry for every map in development and production. Include town, caves, private houses and islands, Expedition and future modes. Let other users enter and leave the same editor for maps where they hold an explicit grant. Show the server, map and instance being edited. Keep changes to one private instance separate from its template and other copies.
+
+1. **Authorize every edit.** Trace the [`editor-box` panel](../src/ts/components/app/app.pug), [`debugEditorUndo` and related commands](../src/ts/client/game.ts) and [`editorAction` handler](../src/ts/server/serverActions.ts). Replace the moderator, `flags.editor` and `BETA` checks for this workflow with server-checked map permissions that work without `--tools` or `DEVELOPMENT`. Check edit, action binding and publish rights separately. Recheck identity, target, map, revision and current grants on every request. Preserve existing owner, guest and party rules for island building.
+2. **Edit a draft.** Reuse the [`BuildBox` palette](../src/ts/components/shared/build-box/build-box.pug) and [`ToolsMap` preview](../src/ts/components/tools/tools-map/). Combine a grid and object inspector like the StarCraft II and Warcraft III editors with direct placement and quick playtesting as in The Sims and Trackmania. Pan and zoom, paint terrain, place, move or remove objects and edit a selected object's sprite, label, collision and interaction area. Support undo, redo, isolated playtesting and exit without publishing.
+3. **Resize the playable area.** Let the author expand or shrink from a chosen edge. Show the new bounds and list affected objects, spawns, exits, triggers and players before cropping. Require confirmation for removals and resolve invalid destinations or occupied tiles before applying. Enforce [region and coordinate limits in `createServerMap`](../src/ts/server/serverMap.ts). Update terrain, collision, region subscriptions and the minimap together.
+4. **Publish and recover.** Validate the whole draft before replacing a version. Reject stale edits and retain the last published map for rollback. Persist dimensions, objects and bindings across reload and restart. [`parseSavedMap`](../src/ts/server/serverMap.ts) checks dimensions against the running map. Validate saved bounds before creating regions and keep older furnished saves readable through [`manageMapSlot`](../src/ts/server/mapSlots.ts). Leave the live map and original save intact on failure.
+
+**Acceptance.** Extend the [map](../src/ts/tests/server/serverMap.spec.ts) and [slot](../src/ts/tests/server/mapSlots.spec.ts) fixtures. In both builds use two BrowserMCP sessions through Play. As an admin, edit a public map, a private instance and a mode map. Grant a second user one map, try a different map, revoke access mid-edit and replay a stale request. Check keyboard, mouse, touch and focus. Cancel a crop, resolve a blocked spawn, publish a resize in each direction and verify movement, collisions and exits on both clients. Restart, reload an older save and roll back. Check that other instances stayed unchanged.
+
+### FW05.2 Object actions
+
+**Deliverable.** In the inspector select one placed object, choose an event, pick a registered action and fill in typed arguments. For example, bind **Use → `AddCoinToPlayer(actor, 1)`** to one of two objects with the same sprite. The second stays decorative. Supply the coin operation as a test fixture. Authors can reuse actions without writing code or editing the engine.
+
+- Store stable object, event and operation IDs with the arguments in the map revision. Keep instance overrides separate from shared artwork and prefab defaults. List only operations the mode exposes and the author may bind. Never evaluate method names or code supplied by the client.
+- Resolve the actor from the session on the server. At use time check the map instance, target, range, player eligibility, argument limits and any cooldown. Commit a one-use reward once even under simultaneous clicks. Reject missing or incompatible operations before publication and identify the object and field in the inspector.
+
+**Acceptance.** Publish, restart and use both copies with two players. Only the bound copy rewards the interacting player. Test a race for a single reward, a distant click, a forged amount and a missing operation. Verify that failed edits preserve the working binding. Remove the binding and confirm the object is decorative again.
+
 ## FW06 Blueprint
 
 **Deliverable.** Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.
+
+Let the [object inspector](#fw052-object-actions) route **Use** to a graph through `entity.interact` in place of a direct action. Pass the same actor and target and reuse the operation registry and permission checks. Replace the coin binding with an equivalent graph, compare accepted and rejected clicks and verify that the old binding never fires alongside the graph.
 
 ```mermaid
 flowchart TD
@@ -448,6 +482,8 @@ flowchart LR
 | FW04 | Gather, store, withdraw and wait for a resource to return. | A second client sees the resource disappear and return. Only the owner sees personal counts. |
 | FW03 | Add a new tree type with its own harvesting rules. | Both clients agree on visuals and collision. The server can restart with the same catalog. |
 | FW02B | Change a rule inside Expedition and try a second mode using the guide. | The author can add and remove a server-only mode without editing the engine. |
+| FW02C | Save a rule in development, break it and fix it. | Players stay connected. The developer sees which version is active and where the error occurred. |
+| FW05 | Resize a draft and bind Use on one of two identical objects. | Both clients see the published bounds. Only the selected object runs the action. |
 | FW05–FW06 | Use the same map to test a locked reward chest, then implement that variant in Blueprint. | The graph and TypeScript give identical results. The original exchange chest stays available. |
 
 **Later experiments.** Add ore, an axe recipe, a trader or persistent progression one at a time if needed to teach an operation. Keep a single example. Any persistent variant needs a separate storage design and migration checks.
