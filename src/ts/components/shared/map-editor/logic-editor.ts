@@ -8,10 +8,12 @@ import type { ObjectLogic } from '../../../common/mapEditor';
 
 interface Point { x: number; y: number }
 interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
-interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number }
+interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number; fields: number }
 interface FieldRow { name: string; label: string; kind: 'number' | 'boolean' | 'text'; value: any }
 interface CatalogEntry { key: string; spec: NodeSpec; detail: string }
 const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
+/** One input field with its label, measured in the browser at 43 to 46 px. */
+const FIELD = 48;
 
 @Component({
 	standalone: false,
@@ -126,7 +128,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 				...spec.outputs.map(p => ({ ...p, port: node.id + '.' + p.name, label: p.name })),
 				...spec.exec.map(name => ({ name, type: 'exec' as const, port: node.id + '.' + name, label: name })),
 			];
-			return { ...node, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length) + this.fields(node as ViewNode)!.length };
+			return { ...node, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length), fields: this.fields(node as ViewNode).length };
 		});
 		if (before && before !== this.nodes.length && !this.adjusted) this.fit();
 	}
@@ -237,7 +239,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const index = this.graph.nodes.findIndex(n => n.id === id);
 		return this.moved[id] || this.defaultPosition(Math.max(0, index));
 	}
-	height(node: ViewNode) { return HEADER + node.rows * ROW + 8; }
+	height(node: ViewNode) { return HEADER + 4 + node.rows * ROW + node.fields * FIELD + 8; }
 	nodeTitle(node: Pick<LogicNode, 'op' | 'name'>) {
 		const spec = getSpec(node.op);
 		return (spec?.title || node.op) + (node.name ? ' · ' + node.name : '');
