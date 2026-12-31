@@ -111,7 +111,7 @@
 .toolbar.mt-2
 	small.me-auto(role="status") {{error || (link ? 'Choose the matching pin, or press Escape.' : 'Drag between pins, or select two, to connect. Select a wire to disconnect it.')}}
 	button.btn.btn-default((click)="back.emit()") Back
-	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!issue") Use logic
+	button.btn.btn-primary((click)="bind.emit({ graph: graph })", [disabled]="!!issue") Use logic
 
 ng-template(#catalogList let-entries)
 	small(*ngIf="!entries.length") No matching nodes.

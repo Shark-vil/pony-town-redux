@@ -7,8 +7,8 @@ import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import type { ObjectLogic } from '../../../common/mapEditor';
 
 interface Point { x: number; y: number }
-interface Pin extends Omit<Port, 'type'> { port: string; type: string }
-interface ViewNode { id: string; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number }
+interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
+interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number }
 interface FieldRow { name: string; label: string; kind: 'number' | 'boolean' | 'text'; value: any }
 interface CatalogEntry { key: string; spec: NodeSpec; detail: string }
 const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
@@ -119,18 +119,18 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.nodes = this.graph.nodes.map(node => {
 			const spec = getSpec(node.op)!;
 			const inputs: Pin[] = [
-				...(spec.execIn ? [{ name: 'in', type: 'exec' as const, port: node.id + '.in' }] : []),
-				...spec.inputs.map(p => ({ ...p, port: node.id + '.' + p.name })),
+				...(spec.execIn ? [{ name: 'in', type: 'exec' as const, port: node.id + '.in', label: 'Run' }] : []),
+				...spec.inputs.map(p => ({ ...p, port: node.id + '.' + p.name, label: p.name })),
 			];
 			const outputs: Pin[] = [
-				...spec.outputs.map(p => ({ ...p, port: node.id + '.' + p.name })),
-				...spec.exec.map(name => ({ name, type: 'exec' as const, port: node.id + '.' + name })),
+				...spec.outputs.map(p => ({ ...p, port: node.id + '.' + p.name, label: p.name })),
+				...spec.exec.map(name => ({ name, type: 'exec' as const, port: node.id + '.' + name, label: name })),
 			];
-			return { id: node.id, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length) + this.fields(node)!.length };
+			return { ...node, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length) + this.fields(node as ViewNode)!.length };
 		});
 		if (before && before !== this.nodes.length && !this.adjusted) this.fit();
 	}
-	fields(node: LogicNode): FieldRow[] {
+	fields(node: ViewNode): FieldRow[] {
 		const spec = getSpec(node.op);
 		if (!spec || spec.category === 'Event') return [];
 		const rows: FieldRow[] = [];
@@ -238,7 +238,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		return this.moved[id] || this.defaultPosition(Math.max(0, index));
 	}
 	height(node: ViewNode) { return HEADER + node.rows * ROW + 8; }
-	nodeTitle(node: LogicNode) {
+	nodeTitle(node: Pick<LogicNode, 'op' | 'name'>) {
 		const spec = getSpec(node.op);
 		return (spec?.title || node.op) + (node.name ? ' · ' + node.name : '');
 	}

@@ -263,7 +263,7 @@ describe('Object logic', () => {
 			...emptyGraph(),
 			nodes: [node('use', 'event.use'), node('show', 'ui.show', { name: 'main', values: {
 				title: 'Counter', text: 'Zero', progress: 40, button: 'Add' } }), node('press', 'event.ui', { name: 'button' }),
-				node('hide', 'ui.hide', { name: 'main' })],
+			node('hide', 'ui.hide', { name: 'main' })],
 			execution: [['use.next', 'show.in'], ['press.next', 'hide.in']],
 			values: [['use.actor', 'show.player'], ['press.actor', 'hide.player']],
 		};
