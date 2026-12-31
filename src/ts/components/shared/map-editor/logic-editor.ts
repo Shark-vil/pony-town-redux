@@ -117,7 +117,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	private buildNodes() {
 		const before = this.nodes.length;
 		this.nodes = this.graph.nodes.map(node => {
-			const spec = getSpec(node.op)!;
+			const spec = getSpec(node.op) || { op: node.op, category: 'Event' as const, title: 'Unknown', inputs: [], outputs: [], exec: [], execIn: false };
 			const inputs: Pin[] = [
 				...(spec.execIn ? [{ name: 'in', type: 'exec' as const, port: node.id + '.in', label: 'Run' }] : []),
 				...spec.inputs.map(p => ({ ...p, port: node.id + '.' + p.name, label: p.name })),

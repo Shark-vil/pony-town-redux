@@ -76,6 +76,8 @@ export class MapLogic {
 	private broken = false;
 	private channel?: ModeChannel;
 	private panels = new Map<string, { owner: Instance; name: string; panel: UiPanel }>();
+	/** Panel names each owner has used. A removed owner starts again. */
+	private panelNames = new WeakMap<Instance, Set<string>>();
 
 	constructor(private world: World, readonly map: ServerMap, private file?: string) {
 		this.load();
@@ -138,6 +140,9 @@ export class MapLogic {
 		return this.channel = channel;
 	}
 
+	/** Number of open panels, for tests and diagnostics. */
+	panelsSize() { return this.panels.size; }
+
 	/** Remove an object the mode placed. Published objects leave with publication. */
 	remove(ref: string) {
 		const object = this.objects.get(ref);
@@ -160,6 +165,10 @@ export class MapLogic {
 	initialize() { }
 
 	update(_delta: number, now: number) {
+		// A panel ends with its viewer's connection, map or character, and with its owner.
+		for (const [character, entry] of this.panels) {
+			if (!entry.owner.alive || !this.client(character)) this.panels.delete(character);
+		}
 		for (const [ref, object] of this.objects) {
 			if (!object.alive) continue;
 			const { area } = object.place;
@@ -337,7 +346,7 @@ export class MapLogic {
 		this.objects.delete(ref);
 		if (object.place.key) this.keys.delete(object.place.key);
 		for (const key of this.memory.keys()) {
-			if (key.startsWith(ref + ':')) this.memory.delete(key);
+			if (key.startsWith(ref + ':') || !object.authored && key.startsWith('!' + ref + ':')) this.memory.delete(key);
 		}
 	}
 
@@ -478,9 +487,13 @@ export class MapLogic {
 				const clean = uiPanelField.read({
 					text: '', input: '', button: '', progress: -1, enabled: true, ...content,
 				}) as UiPanel;
-				if (clean.progress !== undefined && (clean.progress < 0 || clean.progress > 100)) return false;
-				const known = [...this.panels.values()].filter(e => e.owner === owner && e.name !== name).length;
-				if (!this.panels.has(client.characterId) && this.panels.size >= PANEL_LIMIT * this.world.clients.length || known >= PANEL_LIMIT) return false;
+				// -1 hides the bar.
+				if (clean.progress !== undefined && (clean.progress < -1 || clean.progress > 100)) return false;
+				// An owner uses at most 4 panel names. Each player sees one panel.
+				const names = this.panelNames.get(owner) || new Set<string>();
+				if (!names.has(name) && names.size >= PANEL_LIMIT) return false;
+				names.add(name);
+				this.panelNames.set(owner, names);
 				this.panels.set(client.characterId, { owner, name, panel: clean });
 				return true;
 			},

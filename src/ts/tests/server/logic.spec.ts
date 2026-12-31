@@ -256,6 +256,36 @@ describe('Object logic', () => {
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
 	});
 
+	it('drops a panel when the viewer disconnects or swaps character and when a runtime owner is removed', () => {
+		let actor = '';
+		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+			use: (ctx, event) => { actor = event.actor!; ctx.showUi(actor, 'main', { title: 'T' }); },
+		});
+		use(ref, first);
+		expect(logic.panelsSize()).equal(1);
+		first.characterId = 'other-character';
+		tick();
+		expect(logic.panelsSize()).equal(0);
+		first.characterId = actor;
+		use(ref, first);
+		first.isConnected = false;
+		tick();
+		expect(logic.panelsSize()).equal(0);
+		first.isConnected = true;
+		use(ref, first);
+		logic.remove(ref);
+		expect(logic.panelsSize()).equal(0);
+		// An owner shows at most 4 panel names; a fifth is refused.
+		let shown: boolean[] = [];
+		const multi = logic.add({ id: 'multi', sprite, x: 7, y: 6 }, {
+			use: ctx => {
+				shown = ['a', 'b', 'c', 'd', 'e'].map(name => ctx.showUi(first.characterId, name, { title: name }));
+			},
+		});
+		use(multi, first);
+		expect(shown).eql([true, true, true, true, false]);
+	});
+
 	it('shows and hides a panel from a graph and validates the element', () => {
 		const frames: any[] = [];
 		first.modeMessage = (...args) => frames.push(args);

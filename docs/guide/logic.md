@@ -96,21 +96,22 @@ Positions are map tiles. Runtime position and collision changes are not saved. O
 
 ## Show a panel to a player
 
-`showUi(player, name, panel)` and `hideUi(player, name)` show one panel to one connected player. The panel has a title and optional text, progress from 0 to 100, an input placeholder and a button label. Labels are plain text: the client renders them as text, never as HTML. A newer panel with the same name replaces the old one. Each owner can show at most 4 panels to a player, one per player in total.
+`showUi(player, name, panel)` and `hideUi(player, name)` show one panel to one connected player. The panel has a title and optional text, progress from 0 to 100, an input placeholder and a button label. Labels are plain text: the client renders them as text, never as HTML. A newer panel with the same name replaces the old one. An owner can use at most 4 panel names, and each player sees at most one panel.
 
-In a graph, add **Show panel** or **Hide panel** with a panel name, then **On UI button or input** with `button` or `input`. The handler receives the player as `actor`. A button press and an input submission are separate events; the input value arrives as the event value, which only TypeScript handlers read today.
+In a graph, add **Show panel** or **Hide panel** with a panel name, then **On UI button or input** with `button` or `input`. The handler receives the player as `actor`. The graph shows a title, text, progress and a button label; an input field and the submitted text are available to TypeScript handlers only.
 
 ```ts
 const panel = { title: 'Counter', text: 'Zero', progress: 40, input: 'Name', button: 'Add' };
+let viewer: string | null = null;
 logic.add({ id: 'box', sprite: 'barrel', x: 5, y: 6 }, {
-    use: (ctx, event) => { ctx.showUi(event.actor, 'main', panel); },
+    use: (ctx, event) => { viewer = event.actor; ctx.showUi(viewer, 'main', panel); },
     ui: {
-        button: ctx => { ctx.showUi(actor, 'main', { ...panel, text: 'One', progress: 100 }); },
+        button: ctx => { ctx.showUi(viewer, 'main', { ...panel, text: 'One', progress: 100 }); },
     },
 });
 ```
 
-The server sends the panel on the built-in `mode` channel as `ui:panel` state and receives `ui:event` commands. A mode with its own channel must include both messages from `logicUiContract(mode)`. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character or disconnecting clears the panel. The panel sits below the status bar in the corner, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
+The server sends the panel on the built-in `mode` channel as `uiPanel` state and receives `uiEvent` commands. A mode that installs no channel of its own gets this channel automatically; a mode with its own channel does not, and the panel calls return false there. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character, changing map or disconnecting clears the panel on the next tick. The panel sits below the status bar in the corner, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
 
 ## Limits
 
@@ -118,6 +119,6 @@ One object's logic file is limited to 3,000 bytes so it fits the editor connecti
 
 ## Not available yet
 
-Preview for schema 2, records, object reference assignment in Inspect, UI lists, and migration from Use v1. Use v1 and direct bindings keep working unchanged.
+Preview for schema 2, records, object reference assignment in Inspect, UI lists, input fields from a graph, and migration from Use v1. A vector or list constant is entered in the JSON file, not on the canvas. Use v1 and direct bindings keep working unchanged.
 
 Tests: [runtime](/source/src/ts/tests/server/logic.spec.ts.txt) and [publication](/source/src/ts/tests/server/mapEditor.spec.ts.txt).
