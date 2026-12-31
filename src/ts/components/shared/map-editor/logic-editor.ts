@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
 import {
-	emptyGraph, getSpec, GraphIssue, LogicGraph, LogicNode, LOGIC_BYTES, logicError, nodeSpecs, NodeSpec, Port, valueTypes,
+	emptyGraph, getSpec, GraphIssue, LogicGraph, LogicNode, logicError, nodeSpecs, NodeSpec, objectLogicError, Port, valueTypes,
 } from '../../../common/logicGraph';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import type { ObjectLogic } from '../../../common/mapEditor';
@@ -39,7 +39,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	pickerQuery = '';
 	picker?: { x: number; y: number; width: number; height: number; at: Point; opener: HTMLElement | null };
 	error = '';
-	history: LogicGraph[] = [];
+	history: ObjectLogic[] = [];
 	index = -1;
 	zoom = 1;
 	panX = 24;
@@ -55,9 +55,10 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	private endGesture?: () => void;
 	private resize?: ResizeObserver;
 	private dragged = false;
-	get graph() { return this.history[this.index] || emptyGraph(); }
+	get binding(): ObjectLogic { return this.history[this.index] || { graph: emptyGraph() }; }
+	get graph() { return this.binding.graph; }
 	get wires() { return [...this.graph.execution, ...this.graph.values]; }
-	get issue(): GraphIssue | undefined { return logicError(this.graph); }
+	get issue(): GraphIssue | undefined { return objectLogicError(this.binding); }
 	get selectedNode() { return this.graph.nodes.find(n => n.id === this.selected); }
 	nodeSpec(node: LogicNode) { return getSpec(node.op); }
 	get catalog(): CatalogEntry[] {
@@ -80,7 +81,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	trackRow(_i: number, row: FieldRow) { return row.name; }
 	trackVariable(_i: number, v: Variable) { return v.name; }
 	ngOnInit() {
-		this.push(this.item.logic ? JSON.parse(JSON.stringify(this.item.logic.graph)) as LogicGraph : emptyGraph());
+		const binding: ObjectLogic = this.item.logic ? JSON.parse(JSON.stringify(this.item.logic)) : { graph: emptyGraph() };
+		this.push(binding.graph, binding);
 	}
 	ngAfterViewInit() {
 		const viewport = this.viewport();
@@ -101,9 +103,9 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.read++;
 	}
 	private clone(): LogicGraph { return JSON.parse(JSON.stringify(this.graph)); }
-	private push(graph: LogicGraph) {
+	private push(graph: LogicGraph, binding: ObjectLogic = { ...this.binding, graph }) {
 		this.history.length = this.index + 1;
-		this.history.push(graph);
+		this.history.push(binding);
 		if (this.history.length > 32) this.history.splice(1, 1);
 		this.go(this.history.length - 1);
 	}
@@ -288,7 +290,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	linkPath() {
 		if (!this.link || !this.cursor) return '';
 		const pin = this.pinPosition(this.link);
-		return this.graph.execution.concat(this.graph.values).some(e => e[0] === this.link) ?
+		return this.isOutput(this.link) ?
 			this.curve(pin, this.cursor) : this.curve(this.cursor, pin);
 	}
 	pinConnected(port: string) { return this.wires.some(e => e.includes(port)); }
@@ -304,11 +306,11 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const spec = node && getSpec(node.op);
 		return !!spec && ((spec.execIn && name === 'in') || spec.inputs.some(p => p.name === name));
 	}
-	private allowed(from: string, to: string): [string, string] | undefined {
-		const edges = this.graph.execution.concat(this.graph.values).map(e => [e[0], e[1]] as [string, string]);
-		return edges.find(([a, b]) => a === from && b === to || a === to && b === from);
+	linkable(port: string) {
+		if (!this.link || this.link === port) return false;
+		return ((this.isOutput(this.link) && this.isInput(port)) || (this.isInput(this.link) && this.isOutput(port))) &&
+			(this.pinType(this.link) === 'exec') === (this.pinType(port) === 'exec');
 	}
-	linkable(port: string) { return !!this.link && this.link !== port && !!this.allowed(this.link, port); }
 	cancelLink() { this.link = undefined; this.cursor = undefined; }
 	disconnect(edge: string[]) {
 		const graph = this.clone();
@@ -545,7 +547,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	}
 	save() {
 		if (this.issue) return;
-		saveAs(new Blob([JSON.stringify({ graph: this.graph }, null, 2)], { type: 'application/json' }), 'logic.json');
+		saveAs(new Blob([JSON.stringify(this.binding, null, 2)], { type: 'application/json' }), 'logic.json');
 	}
 	async load(input: HTMLInputElement) {
 		const file = input.files?.[0];
@@ -554,13 +556,13 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const before = this.graph;
 		const read = ++this.read;
 		try {
-			if (file.size > LOGIC_BYTES * 2) throw new Error('Logic · File is too large.');
+			if (file.size > 16 * 1024) throw new Error('Logic · File is too large.');
 			const data = JSON.parse(await file.text());
-			const graph: LogicGraph = data.graph || data;
+			const binding: ObjectLogic = data?.graph ? data : { graph: data };
 			if (read !== this.read || this.graph !== before) return;
-			const issue = logicError(graph);
+			const issue = objectLogicError(binding);
 			if (issue) throw new Error([issue.node, issue.port].filter(Boolean).join('.') + ' · ' + issue.message);
-			this.push(graph);
+			this.push(binding.graph, binding);
 		} catch (e) {
 			if (read === this.read && this.graph === before) {
 				this.error = 'Cannot import this graph. ' + (e instanceof SyntaxError ? 'Invalid JSON.' : e.message) + ' Your draft is unchanged.';

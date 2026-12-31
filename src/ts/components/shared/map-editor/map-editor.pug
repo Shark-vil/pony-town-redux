@@ -96,8 +96,7 @@
 						.pair(*ngIf="access.bind")
 							button.btn.btn-sm.btn-default(#logicOpener type="button", (click)="logicOpen = true") {{item.logic ? 'Edit logic' : 'Object logic'}}
 							button.btn.btn-sm.btn-default(*ngIf="item.logic", (click)="removeLogic()") Remove logic
-												small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
-						small(*ngIf="access.bind && logicStatus" role="status") {{logicStatus}}
+						small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
 						ng-container(*ngIf="operation as op")
 							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
 								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")

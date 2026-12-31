@@ -12,7 +12,6 @@ import { Point } from '../../../common/interfaces';
 import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
-import { LOGIC_BYTES, logicError } from '../../../common/logicGraph';
 import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
 import { selectedPack } from '../../../generated/pack';
 
@@ -28,6 +27,7 @@ type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 export class MapEditor implements OnInit, OnDestroy {
 	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
 	@ViewChild('graphOpener') graphOpener?: ElementRef<HTMLButtonElement>;
+	@ViewChild('logicOpener') logicOpener?: ElementRef<HTMLButtonElement>;
 	@Output() close = new EventEmitter<void>();
 	readonly icons = icons;
 	readonly tiles = editorTiles;
@@ -69,7 +69,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	private origin = { x: 0, y: 0 };
 	private drag?: { id: number; start: Point; center: Point; pointer: Point; pan: boolean; object?: MapObject };
 	private frame = 0;
-	private focusAfterGraph = false;
+	private focusAfterGraph?: 'graph' | 'logic';
 	private resize?: ResizeObserver;
 	private changes?: Subscription;
 	private token?: string;
@@ -275,43 +275,21 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 		const { label, range, sprite, offer } = trader;
 		Object.assign(selected, { label, range, sprite });
+		delete selected.logic;
 		selected.binding = directUse(trade, { ...offer });
 		this.error = '';
 	}
 	logicOpen = false;
-	logicStatus = '';
-	/** Schema 2 graphs are authored as JSON. The canvas still edits Use v1 only. */
-	async loadLogic(input: HTMLInputElement) {
-		const file = input.files?.[0];
-		const selected = this.selected;
-		input.value = '';
-		if (!file || !selected || !this.access.bind) return;
-		let logic: ObjectLogic;
-		try {
-			if (file.size > 16 * 1024) throw new Error('The file is over 16 KB.');
-			const data = JSON.parse(await file.text());
-			logic = data.graph ? data : { graph: data };
-			if (new TextEncoder().encode(JSON.stringify(logic)).length > LOGIC_BYTES) throw new Error('Logic is over ' + LOGIC_BYTES + ' bytes.');
-			const issue = logicError(logic.graph);
-			if (issue) throw new Error([issue.node, issue.port].filter(x => x).join('.') + ' · ' + issue.message);
-		} catch (e) {
-			this.logicStatus = e.message;
-			return;
-		}
-		if (this.selected !== selected) return;
-		delete selected.binding;
-		selected.logic = logic;
-		this.logicStatus = 'Logic loaded. Apply, then Publish.';
-		this.cd.markForCheck();
-	}
 	removeLogic() {
 		delete this.selected?.logic;
-		this.logicStatus = '';
 	}
 	finishGraph(binding?: GraphBinding) {
-		if (binding && this.selected && this.access.bind) this.selected.binding = binding;
+		if (binding && this.selected && this.access.bind) {
+			delete this.selected.logic;
+			this.selected.binding = binding;
+		}
 		this.graphOpen = false;
-		this.focusAfterGraph = true;
+		this.focusAfterGraph = 'graph';
 		this.draw();
 	}
 	finishLogic(logic?: ObjectLogic) {
@@ -320,7 +298,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.selected.logic = logic;
 		}
 		this.logicOpen = false;
-		this.focusAfterGraph = true;
+		this.focusAfterGraph = 'logic';
 		this.draw();
 	}
 	setOperation(id: string) {
@@ -467,8 +445,9 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.frame = requestAnimationFrame(() => {
 			this.frame = 0;
 			if (this.focusAfterGraph) {
-				this.focusAfterGraph = false;
-				this.graphOpener?.nativeElement.focus({ preventScroll: true });
+				const opener = this.focusAfterGraph === 'logic' ? this.logicOpener : this.graphOpener;
+				this.focusAfterGraph = undefined;
+				opener?.nativeElement.focus({ preventScroll: true });
 			}
 			if (this.preview) this.render(this.preview);
 		});

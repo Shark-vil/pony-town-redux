@@ -21,6 +21,8 @@ export class GameUi implements OnChanges {
 	}
 	// Escape leaves the field without passing the key to the game.
 	onEscape(event: Event) {
+		event.preventDefault();
+		event.stopPropagation();
 		(event.target as HTMLElement).blur();
 	}
 }

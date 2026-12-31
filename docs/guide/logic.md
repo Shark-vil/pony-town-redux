@@ -2,7 +2,7 @@
 
 Object logic gives a placed object variables and event handlers. You write it as a TypeScript [Behavior](/source/src/ts/common/logic.ts.txt) or as a schema 2 [Blueprint graph](/source/src/ts/common/logicGraph.ts.txt). A graph compiles to a `Behavior`, and both act through the same `LogicContext` on the server.
 
-Select an object in **Map editor** and choose **Object logic** to open the Logic canvas. It adds events, actions, variables and typed wires with the same catalog, names and limits as the TypeScript SDK. **Save draft** downloads `logic.json`; **Load draft** checks a file and keeps your work on error. **Use logic → Apply → Publish** keeps the existing draft and live map boundaries. The canvas edits Use v1 in [Blueprint](./blueprint.md); one object carries either a Use binding or object logic.
+Select an object in **Map editor** and choose **Object logic** to open the Logic canvas. It adds events, actions, variables and typed wires with the same catalog, names and limits as the TypeScript SDK. **Save draft** downloads `logic.json`; **Load draft** checks a file and keeps your work on error. Both preserve the binding's `key` and `area`, including through Undo and Redo. The complete binding must fit the 3,000-byte limit before it can be applied or exported. **Use logic → Apply → Publish** keeps the existing draft and live map boundaries. The separate [Blueprint](./blueprint.md) canvas edits Use v1; one object carries either a Use binding or object logic.
 
 ## Build a lever and door
 

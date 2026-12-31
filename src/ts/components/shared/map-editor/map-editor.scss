@@ -88,4 +88,4 @@ nav button { flex: 1; padding-inline: 3px; font-size: 13px; }
 }
 
 // The graph workspace needs the whole window.
-::ng-deep .modal-dialog:has(blueprint-editor) { max-width: none; margin: 8px; }
+::ng-deep .modal-dialog:has(blueprint-editor, logic-editor) { max-width: none; margin: 8px; }

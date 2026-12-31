@@ -1,0 +1,74 @@
+# VERIFY-LATER authoring and object logic review
+
+## Scope and environment
+
+Reviewed the seven `[VERIFY-LATER]` commits from `d8511b04` through `d4ce839e` on `framework/foundation`, and the accompanying fixes. The working tree was clean before the review. Checks ran on Windows with Node 24.22.1 and the repository's installed TypeScript and Angular dependencies. Browser checks used Chrome through BrowserMCP and the local production build.
+
+| Commit | Reviewed behavior | Result |
+| --- | --- | --- |
+| `d8511b04` | Use v1 authoring, base scenery, elevated terrain, cliff catalog and deck hoofsteps | Existing automated coverage passes. No new defect confirmed in the scenery or hoofstep changes. |
+| `ad7dd2f0` | Schema 2 declarations, compiler, events, state and editor records | Confirmed broken list inputs and accepted invalid wire suffixes/event names. Fixed and covered by regression tests. |
+| `9583682f` | Logic canvas, personal UI channel and server checks | Confirmed broken pointer wiring, lost binding metadata, incompatible trader replacement and compatible-channel registration failure. Fixed. |
+| `31e23b39` | Template typing and spec indentation | Build and type checking pass. No separate defect confirmed. |
+| `3634ff74` | Panel lifetime, panel-name quota and removed runtime state | Lifetime and quota tests pass. Confirmed that deleting previously flushed runtime values did not mark storage dirty. Fixed. |
+| `791de332` | Omitted panel parts and panel placement | Existing omitted-part tests pass. No separate regression confirmed in the default values. |
+| `d4ce839e` | Logic node heights | Browser measurement found no field overflow for the tested Branch and Show panel nodes. Boolean inputs incorrectly used text-field styling; fixed using the existing Bootstrap checkbox family. |
+
+## Reported exit while adding Use
+
+**Not reproduced.** On the unmodified build at `d4ce839e`, entered Play, opened **Settings → Map editor**, placed a disposable barrel in the draft and added **Event · Use** in Blueprint. Also added **Event · On Use** in Logic, including **Undo → Add node → search → Enter**. The editor stayed open and the browser console had no errors during these actions.
+
+This is not evidence that the reported exit cannot occur. No fix is claimed for that exit. An exact reproduction or a console/server error from the failing attempt is still needed to identify its cause. Unpublished trial drafts on the existing map were discarded; its published revision was not changed.
+
+## Confirmed defects and checks
+
+### Pointer wiring
+
+On the original build, dragged `use.next` onto `branch.in` in Logic. The browser showed zero wires and zero `[data-port]` elements. `pinDown` looks for that attribute on release, but the Logic template did not provide it. After the fix, repeating the same drag produced one wire. The new-connection highlight and pending-wire direction also use the actual pin direction rather than requiring an existing wire.
+
+### Binding preservation and limits
+
+The editor retained only `graph`, so loading or reopening a door with `key` or `area`, then choosing **Use logic**, removed that metadata. History, import, export and Apply now carry the complete `ObjectLogic`. Import errors preserve the current binding. The client and server use one binding validator, including the existing 3,000-byte serialized limit.
+
+A trader applied to a logic object previously left both `binding` and `logic`, which the server rejects. Replacing the logic with a trader now removes the old logic. The abandoned second importer in MapEditor was removed; the Logic canvas remains the import entry point.
+
+### Compiler and runtime
+
+- List nodes and **For each** declared an input named `any` with an empty type, but read `list`. Regression tests execute all six list operations and For each using the corrected `list:any` input.
+- Wire endpoints with an extra suffix, such as `use.next.extra`, passed validation but did not match executable wire keys. They are now rejected.
+- A name on an unnamed event could change the compiled handler into a table. Such names are now rejected before publication.
+- A preinstalled, identical UI contract was found by signature, but handler registration used message objects from a different contract instance. Registration now uses the installed channel's messages.
+- Removing a non-authored object deleted its persistent values in memory without scheduling another flush. A regression test flushes before removal and verifies that a second flush removes only that object's stored values, retaining authored state.
+
+### Interface integration
+
+Logic now uses the same full-width modal rule as Blueprint. Closing either editor returns focus to its own opener. The Logic summary is outside the Remove logic button. Boolean node fields use the same Bootstrap checkbox class as the existing custom checkbox. Personal panel keyboard events stay inside the panel; Escape blurs its control without also activating a game shortcut.
+
+## Fixed-build browser verification
+
+Used the production build containing the fixes. At a desktop viewport of approximately 1,397 × 629 CSS pixels:
+
+1. Repeated Use authoring in Blueprint through the library and the searchable picker. The editor stayed open.
+2. Added On Use and Branch in Logic. Dragging between their execution pins produced one wire, whereas the baseline produced none.
+3. Measured Branch and Show panel nodes: their field contents did not overflow their boxes. On the final build, a checked Branch condition had the visible Bootstrap check-mark background, and all five displayed nodes reported zero vertical overflow. Closing Logic returned focus to **Edit logic**.
+4. Started a temporary, loopback-only configuration with a fresh server ID, `verify_later`. The original private configuration and published map were not overwritten. Imported a four-node panel graph with a lookup key and area, applied it, reopened it, then published it in this separate world.
+5. Read back only that trial map's record: version 3, revision 1, key `reviewPanel`, area `{ "w": 2, "h": 3 }`, four nodes. This confirms metadata survived import, Apply, reopening and publication.
+6. Interacted with the published barrel through the canvas's mouse handlers using BrowserMCP-dispatched mouse events. The live server showed **Verification / Personal panel / Close panel**. No progress bar was rendered for the omitted progress input. The panel's top edge was 52 CSS pixels below the top of the viewport.
+7. Clicked **Close panel**; the server-owned panel disappeared. Opened it again, focused its button and pressed Escape: focus returned to the body, the panel remained, and the settings menu did not open. Closed it through its button.
+
+The final trial tab's console contained no errors. The temporary server was stopped after leaving Play. This was one signed-in browser session; a second browser recipient was not part of the live trial.
+
+## Automated verification
+
+- Baseline `npm test`: **3,460 passing, 23 pending**.
+- With fixes and regression coverage, `npm test`: **3,470 passing, 23 pending**.
+- The production build completed successfully for the main, admin and tools bundles. `tsc --noEmit` passed after generation.
+- ESLint passed for every TypeScript file touched by the seven reviewed commits and the new client panel tests.
+- Source architecture checks passed with zero boundary violations. Compiled architecture checks also passed after the build.
+- The complete tools suite reported **44 passing and 1 skipped**, but did not exit after the four pending-socket tests passed. Its remaining `pending-socket.test.cjs` process was stopped after roughly ten minutes; the enclosing file was consequently reported as failed. That file exercises installed socket packages and was not changed by this review. The tools suite is **not** reported as fully passing.
+
+The test suite prints an intentionally exercised shader-link failure from `lighting.spec.ts`; that test passes on both the baseline and fixed source.
+
+## Verification limits
+
+Physical touch and a second independently signed-in browser session have not been tested. Automated tests cover two-player claims, private panels, publication, rollback, saved editor records and protocol fixtures. The reported Use-creation exit remains unconfirmed.

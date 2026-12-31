@@ -159,6 +159,60 @@ describe('Map editor', () => {
 		expect(board.item.binding!.args).eql({ amount: 2 });
 	});
 
+	it('keeps logic keys and areas through editing and file import and refuses oversized bindings', async () => {
+		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');
+		const logic = { key: 'door', area: { w: 2, h: 3 }, graph: emptyGraph() };
+		const board = new LogicEditor(cd, hostStub());
+		board.item = { id: 'copy', logic };
+		board.ngOnInit();
+		expect(board.binding).eql(logic);
+		const file = (data: unknown) => ({ files: [{ size: 100, text: async () => JSON.stringify(data) }] } as any);
+		await board.load(file({ ...logic, key: 'other' }));
+		expect(board.binding.key).equal('other');
+		expect(board.binding.area).eql(logic.area);
+		expect(logic.key).equal('door');
+		board.go(0);
+		expect(board.binding).eql(logic);
+		const before = board.binding;
+		await board.load(file({ graph: emptyGraph(), key: 'bad key' }));
+		expect(board.binding).equal(before);
+		expect(board.error).match(/Cannot import/);
+		await board.load(file({ graph: { ...emptyGraph(), nodes: Array.from({ length: 80 }, (_, i) => ({ id: 'use' + i, op: 'object.self', version: 1 })) } }));
+		expect(board.binding).equal(before);
+		expect(board.error).match(/bytes/);
+	});
+
+	it('highlights new Logic connections and keeps constant fields while their output is wired', () => {
+		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');
+		const board: any = new LogicEditor(cd, hostStub());
+		board.item = { id: 'copy' };
+		board.ngOnInit();
+		for (const op of ['event.use', 'flow.branch', 'const.boolean']) board.selectEntry(board.catalog.find((e: any) => e.spec.op === op));
+		board.pinActivate('use.next');
+		expect(board.linkable('branch.in')).true;
+		board.pinActivate('branch.in');
+		board.setValue('boolean', 'value', true);
+		board.connect('boolean.value', 'branch.condition');
+		expect(board.fields(board.nodes.find((n: any) => n.id === 'boolean'))).length(1);
+		expect(board.issue).undefined;
+		expect(board.graph.execution).eql([['use.next', 'branch.in']]);
+	});
+
+	it('replaces logic with a trader without retaining a conflicting graph', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const operation = { id: 'market.trade', type: 'offer', field: 'offer', name: 'Trade' } as const;
+		editor.operations = [operation];
+		editor.select({ id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', range: 2, collision: 'pass', logic: { graph: emptyGraph() } });
+		editor.trader = {
+			version: 1, kind: 'trader', pack: selectedPack.fingerprint, id: 'post', sprite: 'barrel', label: 'Merchant', range: 3,
+			operation: operation.id, operationVersion: 1, moduleVersion: 1, offer: { stock: 1, dialogue: 'Trade' },
+		};
+		editor.applyTrader();
+		expect(editor.selected!.binding?.operation).equal(operation.id);
+		expect(editor.selected!.logic).undefined;
+	});
+
 	it('steps a delayed graph by its edges and runs chest examples without a live connection', async () => {
 		const board = new Blueprint(cd, hostStub());
 		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: 'Chest', collision: 'sprite', range: 2 };

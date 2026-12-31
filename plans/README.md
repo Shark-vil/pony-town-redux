@@ -223,6 +223,7 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
 - [x] **P1** [A16 · Check queued frames during map publication](audits/queued-map-updates.md) · Reproduced
+- [x] **P1** [A17 · Review VERIFY-LATER authoring and object logic changes](audits/verify-later-logic.md) · Wiring and compatibility defects reproduced and fixed; reported Use-creation exit not reproduced
 
 ## Confirmed defects
 
