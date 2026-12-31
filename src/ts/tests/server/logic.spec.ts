@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
-import { compileGraph, emptyGraph, LogicGraph, logicError, LogicNode } from '../../common/logicGraph';
+import { compileGraph, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
 import { MapType, TileType } from '../../common/interfaces';
 import { MapLogic } from '../../server/logic';
 import { logger } from '../../server/consoleLogger';
-import { receiveMode, syncChannel } from '../../server/modeNetwork';
+import { createChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
+import { logicUiContract } from '../../common/logicUi';
 import { createServerMap } from '../../server/serverMap';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { town } from '../../server/maps/town';
@@ -260,6 +261,34 @@ describe('Object logic', () => {
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
 	});
 
+	it('uses a preinstalled compatible panel channel', () => {
+		createChannel(world, map, logicUiContract(world.mode.id));
+		let shown = false;
+		const ref = logic.add({ id: 'panel', sprite, x: 5, y: 6 }, {
+			use: (ctx, event) => { shown = ctx.showUi(event.actor, 'main', { title: 'Ready' }); },
+		});
+		use(ref, first);
+		expect(shown).true;
+		expect(logic.panelsSize()).equal(1);
+	});
+
+	it('flushes removed runtime object values without discarding authored state', () => {
+		const behavior: Behavior = {
+			variables: [{ name: 'count', type: 'int', scope: 'object', initial: 0, persist: true }],
+			use: ctx => { ctx.set('count', 1); },
+		};
+		const runtime = logic.add({ id: 'runtime', sprite, x: 5, y: 6 }, behavior);
+		const authored = logic.add({ id: 'authored', sprite, x: 5, y: 6 }, behavior, true);
+		use(runtime, first);
+		use(authored, first);
+		logic.flush();
+		logic.remove(runtime);
+		logic.clearAuthored();
+		logic.flush();
+		const values = JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8')).values;
+		expect(values).eql({ 'o:authored:count:int': 1 });
+	});
+
 	it('drops a panel when the viewer disconnects or swaps character and when a runtime owner is removed', () => {
 		let actor = '';
 		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
@@ -339,6 +368,62 @@ describe('Object logic', () => {
 		const blocks = readFileSync('docs/guide/logic.md', 'utf8').match(/```json[\s\S]*?```/g)!;
 		expect(blocks).length(2);
 		for (const block of blocks) expect(logicError(JSON.parse(block.slice(7, -3)).graph)).undefined;
+	});
+
+	it('declares named, typed ports for every catalog node', () => {
+		for (const spec of nodeSpecs) {
+			for (const port of [...spec.inputs, ...spec.outputs]) {
+				expect(port.name, spec.op).match(/^[a-zA-Z][a-zA-Z0-9_]*$/);
+				expect(['any', ...valueTypes], spec.op + '.' + port.name).include(port.type);
+			}
+		}
+	});
+
+	it('runs every list operation and For each using the declared list input', () => {
+		for (const [op, values, expected] of [
+			['list.length', { list: [1, 2] }, '2'],
+			['list.get', { list: [1, 2], index: 1 }, '2'],
+			['list.contains', { list: [1, 2], item: 2 }, 'true'],
+			['list.append', { list: [1], item: 2 }, '[1, 2]'],
+			['list.replace', { list: [1, 2], index: 1, item: 3 }, '[1, 3]'],
+			['list.remove', { list: [1, 2], index: 0 }, '[2]'],
+		] as const) {
+			const graph: LogicGraph = {
+				...emptyGraph(),
+				nodes: [node('use', 'event.use'), node('list', op, { values }), node('format', 'text.format'), node('say', 'player.say')],
+				execution: [['use.next', 'say.in']],
+				values: [['list.result', 'format.value'], ['format.result', 'say.text'], ['use.actor', 'say.player']],
+			};
+			expect(logicError(graph), op).undefined;
+			const ref = logic.add({ id: op, sprite, x: 5, y: 6 }, compileGraph(graph));
+			first.saysQueue.length = 0;
+			use(ref, first);
+			expect(said(first), op).eql([expected]);
+		}
+		const graph: LogicGraph = {
+			...emptyGraph(),
+			nodes: [node('use', 'event.use'), node('loop', 'flow.forEach', { values: { list: ['a', 'b'] } }),
+				node('say', 'player.say')],
+			execution: [['use.next', 'loop.in'], ['loop.body', 'say.in']],
+			values: [['loop.item', 'say.text'], ['use.actor', 'say.player']],
+		};
+		expect(getSpec('flow.forEach')!.inputs).eql([{ name: 'list', type: 'any' }]);
+		first.saysQueue.length = 0;
+		use(logic.add({ id: 'each', sprite, x: 5, y: 6 }, compileGraph(graph)), first);
+		expect(said(first)).eql(['a', 'b']);
+	});
+
+	it('rejects port suffixes and names on unnamed events before compilation', () => {
+		const graph: LogicGraph = {
+			...emptyGraph(),
+			nodes: [node('use', 'event.use'), node('say', 'player.say', { values: { text: 'Hello' } })],
+			execution: [['use.next.extra', 'say.in']],
+			values: [['use.actor', 'say.player']],
+		};
+		expect(logicError(graph)?.message).match(/wire/i);
+		graph.execution = [['use.next', 'say.in']];
+		graph.nodes[0].name = 'unexpected';
+		expect(logicError(graph)?.message).match(/name/i);
 	});
 
 	it('reports unfinished, cyclic, unknown and looping-delay graphs', () => {

@@ -6,6 +6,8 @@ import {
 	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
 	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
+import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
+import type { ObjectLogic } from './mapEditor';
 
 export interface LogicNode {
 	id: string;
@@ -97,7 +99,7 @@ event('event.ui', 'On UI button or input', 'element');
 act('flow.branch', 'Flow', 'Branch', 'condition:boolean', '', 'true false', read => ({ out: bool(read('condition')) ? 'true' : 'false' }));
 act('flow.sequence', 'Flow', 'Sequence', '', '', 'first second third', () => ({}));
 act('flow.for', 'Flow', 'For', 'count:int', 'index:int', 'body done', () => ({}));
-act('flow.forEach', 'Flow', 'For each', 'any', 'item:any index:int', 'body done', () => ({}));
+act('flow.forEach', 'Flow', 'For each', 'list:any', 'item:any index:int', 'body done', () => ({}));
 act('flow.break', 'Flow', 'Break', '', '', '', () => ({}));
 act('flow.return', 'Flow', 'Return', '', '', '', () => ({}));
 act('flow.delay', 'Flow', 'Delay', 'seconds:number', '', 'next', () => ({}));
@@ -169,20 +171,20 @@ const grow = (list: readonly Value[]) => {
 	if (list.length > LIST_LIMIT) throw new Error('List limit reached');
 	return list;
 };
-pure('list.length', 'List', 'Length', 'any', 'result:int', read => ({ result: items(read('list')).length }));
-pure('list.get', 'List', 'Get item', 'any index:int', 'result:any', read => ({ result: items(read('list'))[num(read('index'))] ?? null }));
-pure('list.contains', 'List', 'Contains', 'any item:any', 'result:boolean', read => {
+pure('list.length', 'List', 'Length', 'list:any', 'result:int', read => ({ result: items(read('list')).length }));
+pure('list.get', 'List', 'Get item', 'list:any index:int', 'result:any', read => ({ result: items(read('list'))[num(read('index'))] ?? null }));
+pure('list.contains', 'List', 'Contains', 'list:any item:any', 'result:boolean', read => {
 	const item = read('item');
 	return { result: items(read('list')).some(v => sameValue(v, item)) };
 });
-pure('list.append', 'List', 'Append', 'any item:any', 'result:any', read => ({ result: grow([...items(read('list')), need(read('item'))]) }));
-pure('list.replace', 'List', 'Replace item', 'any index:int item:any', 'result:any', read => {
+pure('list.append', 'List', 'Append', 'list:any item:any', 'result:any', read => ({ result: grow([...items(read('list')), need(read('item'))]) }));
+pure('list.replace', 'List', 'Replace item', 'list:any index:int item:any', 'result:any', read => {
 	const list = [...items(read('list'))], index = num(read('index'));
 	if (index < 0 || index >= list.length) throw new Error('List index out of range');
 	list[index] = need(read('item'));
 	return { result: list };
 });
-pure('list.remove', 'List', 'Remove item', 'any index:int', 'result:any', read => ({ result: items(read('list')).filter((_, i) => i !== num(read('index'))) }));
+pure('list.remove', 'List', 'Remove item', 'list:any index:int', 'result:any', read => ({ result: items(read('list')).filter((_, i) => i !== num(read('index'))) }));
 pure('list.empty', 'List', 'Empty list', '', 'result:any', () => ({ result: [] }));
 
 pure('var.get', 'Variable', 'Get variable', 'player:player', 'value:any', (read, ctx, node) => ({ value: ctx.get(node.name!, ref(read('player'))) }), 'variable');
@@ -250,6 +252,17 @@ const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const only = (v: unknown, keys: string[]) => plain(v) && Object.keys(v).every(k => keys.includes(k));
 const id = (v: unknown) => typeof v === 'string' && /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(v) && !(v in Object.prototype);
 
+/** The editor and server validate the complete binding, including its lookup key, area and wire budget. */
+export function objectLogicError(logic: ObjectLogic): GraphIssue | undefined {
+	if (!only(logic, ['graph', 'key', 'area'])) return { message: 'Invalid object logic.' };
+	const { key, area } = logic;
+	if (key !== undefined && (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(key))) return { message: 'Invalid logic key.' };
+	if (area !== undefined && (!only(area, ['w', 'h']) || ![area.w, area.h].every(n => Number.isFinite(n) && n > 0 && n <= 16)))
+		return { message: 'Area width and height must be greater than 0 and at most 16 tiles.' };
+	if (stringLengthInBytes(JSON.stringify(logic)) > LOGIC_BYTES) return { message: 'Logic is over ' + LOGIC_BYTES + ' bytes.' };
+	return logicError(logic.graph);
+}
+
 export function validVariables(variables: readonly Variable[]) {
 	return Array.isArray(variables) && variables.length <= 24 && new Set(variables.map(v => v?.name)).size === variables.length &&
 		variables.every(v => only(v, ['name', 'type', 'scope', 'initial', 'persist', 'public']) && id(v.name) && valueTypes.includes(v.type) &&
@@ -281,6 +294,7 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 		nodes.set(node.id, node);
 		const spec = specs.get(node.op);
 		if (!spec || node.version !== 1) return { node: node.id, message: 'Unknown node or version: ' + String(node.op).slice(0, 48) + ' v' + node.version + '.' };
+		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
 		if (spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
 		if (spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
 		if (spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
@@ -305,7 +319,8 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 	const used = new Set<string>();
 	for (const [kind, edges] of [['exec', graph.execution], ['data', graph.values]] as const) {
 		for (const edge of edges) {
-			if (!Array.isArray(edge) || edge.length !== 2) return { message: 'Invalid wire.' };
+			if (!Array.isArray(edge) || edge.length !== 2 || edge.some(end => typeof end !== 'string' || end.split('.').length !== 2))
+				return { message: 'Invalid wire.' };
 			const from = split(edge[0]), to = split(edge[1]);
 			if (!from.node || !to.node) return { message: 'Wire points to a missing node.' };
 			const a = specs.get(from.node.op)!, b = specs.get(to.node.op)!;

@@ -9,7 +9,7 @@ import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
-import { compileGraph, LOGIC_BYTES, logicError } from '../common/logicGraph';
+import { compileGraph, objectLogicError } from '../common/logicGraph';
 import { mapLogic } from './logic';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
@@ -52,18 +52,8 @@ export function validObject(item: MapObject, layout: EditorBounds) {
 		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
 		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
 		(item.binding === undefined || validBinding(item.binding)) &&
-		(item.logic === undefined || item.binding === undefined && validLogic(item.logic)) &&
+		(item.logic === undefined || item.binding === undefined && !objectLogicError(item.logic)) &&
 		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range', 'binding', 'logic'].includes(k));
-}
-
-function validLogic(logic: NonNullable<MapObject['logic']>) {
-	if (!logic || Object.getPrototypeOf(logic) !== Object.prototype || !Object.keys(logic).every(k => ['graph', 'key', 'area'].includes(k)))
-		return false;
-	const { graph, key, area } = logic;
-	return (key === undefined || typeof key === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(key)) &&
-		(area === undefined || !!area && Object.keys(area).length === 2 && [area.w, area.h].every(n => Number.isFinite(n) && n > 0 && n <= 16)) &&
-		// The editor socket accepts about 4 KB a second, so one object's logic must stay below it.
-		Buffer.byteLength(JSON.stringify(logic)) <= LOGIC_BYTES && !logicError(graph);
 }
 
 function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {

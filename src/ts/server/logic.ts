@@ -123,12 +123,12 @@ export class MapLogic {
 		const schema = logicUiContract(mode);
 		const channel = mapChannel(this.world, this.map, schema);
 		if (!channel) return;
-		channel.state(schema.find(mode + ':' + UI_PANEL_ID) as any, (character: string) => {
+		channel.state(channel.schema.find(mode + ':' + UI_PANEL_ID) as any, (character: string) => {
 			const entry = this.panels.get(character);
 			if (!entry?.owner.alive) throw new Error('No panel');
 			return entry.panel;
 		});
-		channel.on(schema.find(mode + ':' + UI_EVENT_ID) as any, (actor: IClient, data: { element: string; value: string }) => {
+		channel.on(channel.schema.find(mode + ':' + UI_EVENT_ID) as any, (actor: IClient, data: { element: string; value: string }) => {
 			const entry = this.panels.get(actor.characterId);
 			const { owner, panel } = entry || {};
 			if (!owner || !owner.alive || panel!.enabled === false) return;
@@ -346,7 +346,10 @@ export class MapLogic {
 		this.objects.delete(ref);
 		if (object.place.key) this.keys.delete(object.place.key);
 		for (const key of this.memory.keys()) {
-			if (key.startsWith(ref + ':') || !object.authored && key.startsWith('!' + ref + ':')) this.memory.delete(key);
+			if (key.startsWith(ref + ':') || !object.authored && key.startsWith('!' + ref + ':')) {
+				this.memory.delete(key);
+				if (key.startsWith('!')) this.dirty = true;
+			}
 		}
 	}
 
