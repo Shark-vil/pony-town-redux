@@ -9,6 +9,8 @@ import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
+import { compileGraph, LOGIC_BYTES, logicError } from '../common/logicGraph';
+import { mapLogic } from './logic';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
 import { logger } from './consoleLogger';
@@ -50,7 +52,18 @@ export function validObject(item: MapObject, layout: EditorBounds) {
 		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
 		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
 		(item.binding === undefined || validBinding(item.binding)) &&
-		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range', 'binding'].includes(k));
+		(item.logic === undefined || item.binding === undefined && validLogic(item.logic)) &&
+		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range', 'binding', 'logic'].includes(k));
+}
+
+function validLogic(logic: NonNullable<MapObject['logic']>) {
+	if (!logic || Object.getPrototypeOf(logic) !== Object.prototype || !Object.keys(logic).every(k => ['graph', 'key', 'area'].includes(k)))
+		return false;
+	const { graph, key, area } = logic;
+	return (key === undefined || typeof key === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(key)) &&
+		(area === undefined || !!area && Object.keys(area).length === 2 && [area.w, area.h].every(n => Number.isFinite(n) && n > 0 && n <= 16)) &&
+		// The editor socket accepts about 4 KB a second, so one object's logic must stay below it.
+		Buffer.byteLength(JSON.stringify(logic)) <= LOGIC_BYTES && !logicError(graph);
 }
 
 function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
@@ -66,6 +79,8 @@ export function validLayout(layout: EditorLayout) {
 	if (removedScenery !== undefined && (!Array.isArray(removedScenery) || removedScenery.length > sceneryLimit ||
 		new Set(removedScenery).size !== removedScenery.length || removedScenery.some(id => typeof id !== 'string' || !baseSceneryId.test(id))))
 		return false;
+	const keys = layout.objects.map(o => o.logic?.key).filter(k => k !== undefined);
+	if (new Set(keys).size !== keys.length) return false;
 	const cells = new Set<number>();
 	for (const entry of layout.tiles) {
 		if (!Array.isArray(entry) || entry.length !== 3) return false;
@@ -249,6 +264,9 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		const action = resolveBinding(world.mode, item);
 		if (typeof action === 'string') return action;
 	}
+	const scripted = layout.objects.filter(o => o.logic);
+	const clash = scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key)) : undefined;
+	if (clash) return clash;
 	const blocked = blockers(map, layout, layout.removedScenery);
 	if (blocked.some(b => b.startsWith('Player'))) return 'A player is in the crop area. Ask them to move and retry.';
 	if (blocked.length) return 'Cannot crop ' + blocked[0] + '. Adjust the edge.';
@@ -270,7 +288,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	const add = (e: ServerEntity) => addEntityToRegion(getRegionGlobal(next, e.x, e.y), e, next);
 	for (const item of layout.objects) {
 		const { collision, range } = item;
-		const editor = { collision, range, use: !!item.binding };
+		const use = !!item.binding || !!item.logic?.graph.nodes.some(n => n.op === 'event.use');
+		const editor = { collision, range, use };
 		const entity: ServerEntity = createEntity(getEntityType(item.sprite), 0, item.x, item.y, { editor }, world);
 		roundPosition(entity);
 		copies.push(entity);
@@ -348,9 +367,12 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		replace(region.colliders);
 	}
 	const activate = () => {
+		const logical = layout.objects.filter(o => o.logic);
+		const logic = logical.length || published(map).objects.some(o => o.logic) ? mapLogic(world, map) : undefined;
+		logic?.clearAuthored();
 		for (const entity of retired) {
 			entity.onCrop?.();
-			world.removeEntity(entity, map);
+			if (world.getEntityById(entity.id) === entity) world.removeEntity(entity, map);
 		}
 		for (const group of map.islandScenery?.groups.values() || []) {
 			for (const entity of group.entities) {
@@ -387,6 +409,14 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 			for (const id of exchanges.keys()) if (!ids.has(id)) exchanges.delete(id);
 		}
 		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed, exchanges };
+		if (logic) {
+			logic.start(logical.map(item => {
+				const { id, sprite, label, collision, range } = item;
+				const { graph, key, area } = item.logic!;
+				const entity = copies.find(e => e.editorId === id)!;
+				return logic.add({ id, key, area, sprite, label, collision, range, x: entity.x, y: entity.y }, compileGraph(graph), true, entity);
+			}));
+		}
 	};
 	return (persist?: () => string | undefined) => {
 		// Reserve IDs synchronously before replacing the file or touching the old regions.

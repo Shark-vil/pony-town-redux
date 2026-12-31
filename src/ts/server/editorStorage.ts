@@ -8,7 +8,7 @@ import type { ServerMap } from './serverInterfaces';
 import type { World } from './world';
 
 interface MapRecord {
-	version: 1 | 2;
+	version: 1 | 2 | 3;
 	key: string;
 	baseWidth: number;
 	baseHeight: number;
@@ -53,11 +53,12 @@ export function restoreEditor(world: World, map: ServerMap) {
 		if (raw === undefined) return;
 		const record: MapRecord = JSON.parse(raw);
 		const { revision, grantRevision, current, previous, grants } = record;
-		if ((record.version !== 1 && record.version !== 2) || record.key !== key || record.baseWidth !== map.width || record.baseHeight !== map.height ||
+		if (![1, 2, 3].includes(record.version) || record.key !== key || record.baseWidth !== map.width || record.baseHeight !== map.height ||
 			!Number.isSafeInteger(revision) || revision < 0 || !Number.isSafeInteger(grantRevision) || grantRevision < 0 ||
 			!Array.isArray(grants) || grants.length > EDITOR_GRANT_LIMIT || !grants.every(validGrant) ||
 			new Set(grants.map(g => g.id)).size !== grants.length || !validLayout(current) ||
 			(record.version === 1 && (current.removedScenery !== undefined || previous?.removedScenery !== undefined)) ||
+			(record.version !== 3 && [current, previous].some(l => l?.objects.some(o => o.logic !== undefined))) ||
 			(revision ? !previous || !validLayout(previous) : previous || current.objects.length || current.tiles.length ||
 				current.removedScenery?.length || current.width !== map.width || current.height !== map.height || current.offsetX || current.offsetY)) {
 			throw new Error('Invalid map revision');
@@ -84,7 +85,9 @@ export function saveEditor(world: World, map: ServerMap, key: string, layout?: E
 	const current = published(map);
 	const previous = layout ? current : map.editor?.previous;
 	const record: MapRecord = {
-		version: (layout || current).removedScenery || previous?.removedScenery ? 2 : 1,
+		// Older releases reject version 3 instead of dropping authored logic.
+		version: [layout || current, previous].some(l => l?.objects.some(o => o.logic)) ? 3 :
+			(layout || current).removedScenery || previous?.removedScenery ? 2 : 1,
 		key, baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
 		grants: grants || map.editorGrants || [], grantRevision: (map.editorGrantRevision || 0) + Number(!!grants),
 		revision: (map.editor?.revision || 0) + Number(!!layout), current: layout || current,

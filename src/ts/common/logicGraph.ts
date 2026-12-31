@@ -1,0 +1,464 @@
+/**
+ * Blueprint schema 2. See docs/guide/logic.md for the execution order.
+ * Data is pulled when a node needs it, execution follows one wire per output, and wires cannot form cycles.
+ */
+import {
+	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
+	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, Value, ValueType, Variable, vectorLength, Vector,
+} from './logic';
+
+export interface LogicNode {
+	id: string;
+	op: string;
+	version: number;
+	/** Variable, message or timer name for nodes that need one. */
+	name?: string;
+	/** Literal values for data inputs without a wire. */
+	values?: Record<string, Value>;
+}
+
+export interface LogicGraph {
+	schema: 2;
+	variables: Variable[];
+	nodes: LogicNode[];
+	/** `[node.output, node.in]` */
+	execution: [string, string][];
+	/** `[node.output, node.input]` */
+	values: [string, string][];
+}
+
+export type PortType = ValueType | 'any';
+export interface Port { name: string; type: PortType; }
+
+export interface NodeSpec {
+	op: string;
+	category: 'Event' | 'Flow' | 'Logic' | 'Math' | 'Text' | 'Vector' | 'List' | 'Variable' | 'Object' | 'Player';
+	title: string;
+	inputs: Port[];
+	outputs: Port[];
+	/** Execution outputs. A node without `in` and outputs is pure. */
+	exec: string[];
+	execIn: boolean;
+	name?: 'variable' | 'name';
+}
+
+type Read = (input: string) => Value;
+type Pure = (read: Read, ctx: LogicContext, node: LogicNode, event: LogicEvent) => Record<string, Value>;
+type Act = (read: Read, ctx: LogicContext, node: LogicNode, event: LogicEvent) => { out?: string; values?: Record<string, Value> };
+
+const specs = new Map<string, NodeSpec & { pure?: Pure; act?: Act }>();
+
+function ports(list: string): Port[] {
+	return list ? list.split(' ').map(p => {
+		const [name, ...type] = p.split(':');
+		return { name, type: type.join(':') as PortType };
+	}) : [];
+}
+
+const need = (value: Value): Value => {
+	if (value === null) throw new Error('Missing value');
+	return value;
+};
+const bool = (v: Value) => need(v) as boolean;
+const num = (v: Value) => need(v) as number;
+const str = (v: Value) => need(v) as string;
+const vec = (v: Value) => need(v) as Vector;
+const items = (v: Value): readonly Value[] => {
+	if (!Array.isArray(v)) throw new Error('Expected a list');
+	return v;
+};
+const ref = (v: Value) => v as string | null;
+
+function pure(op: string, category: NodeSpec['category'], title: string, inputs: string, outputs: string, run: Pure, name?: NodeSpec['name']) {
+	specs.set(op, { op, category, title, inputs: ports(inputs), outputs: ports(outputs), exec: [], execIn: false, pure: run, name });
+}
+
+function act(op: string, category: NodeSpec['category'], title: string, inputs: string, outputs: string, exec: string, run: Act, name?: NodeSpec['name']) {
+	specs.set(op, { op, category, title, inputs: ports(inputs), outputs: ports(outputs), exec: exec.split(' ').filter(Boolean), execIn: true, act: run, name });
+}
+
+function event(op: string, title: string, name?: NodeSpec['name']) {
+	specs.set(op, {
+		op, category: 'Event', title, inputs: [], outputs: ports('actor:player source:object value:any'), exec: ['next'], execIn: false, name,
+	});
+}
+
+event('event.use', 'On Use');
+event('event.init', 'On Created');
+event('event.destroy', 'On Removed');
+event('event.enter', 'On Enter area');
+event('event.exit', 'On Exit area');
+event('event.message', 'On Message', 'name');
+event('event.timer', 'On Timer', 'name');
+event('event.changed', 'On Variable changed', 'variable');
+
+act('flow.branch', 'Flow', 'Branch', 'condition:boolean', '', 'true false', read => ({ out: bool(read('condition')) ? 'true' : 'false' }));
+act('flow.sequence', 'Flow', 'Sequence', '', '', 'first second third', () => ({}));
+act('flow.for', 'Flow', 'For', 'count:int', 'index:int', 'body done', () => ({}));
+act('flow.forEach', 'Flow', 'For each', 'any', 'item:any index:int', 'body done', () => ({}));
+act('flow.break', 'Flow', 'Break', '', '', '', () => ({}));
+act('flow.return', 'Flow', 'Return', '', '', '', () => ({}));
+act('flow.delay', 'Flow', 'Delay', 'seconds:number', '', 'next', () => ({}));
+act('timer.start', 'Flow', 'Start timer', 'seconds:number', '', 'next', (read, ctx, node) => {
+	ctx.startTimer(node.name!, num(read('seconds')));
+	return { out: 'next' };
+}, 'name');
+act('timer.cancel', 'Flow', 'Cancel timer', '', '', 'next', (_, ctx, node) => {
+	ctx.cancelTimer(node.name!);
+	return { out: 'next' };
+}, 'name');
+
+const value = (type: ValueType) => pure('const.' + type, type === 'vector' ? 'Vector' : type === 'string' ? 'Text' : type === 'boolean' ? 'Logic' : 'Math',
+	'Constant ' + type, 'value:' + type, 'value:' + type, read => ({ value: read('value') }));
+value('boolean'); value('int'); value('number'); value('string'); value('vector');
+
+pure('logic.and', 'Logic', 'AND', 'a:boolean b:boolean', 'result:boolean', read => ({ result: bool(read('a')) && bool(read('b')) }));
+pure('logic.or', 'Logic', 'OR', 'a:boolean b:boolean', 'result:boolean', read => ({ result: bool(read('a')) || bool(read('b')) }));
+pure('logic.xor', 'Logic', 'XOR', 'a:boolean b:boolean', 'result:boolean', read => ({ result: bool(read('a')) !== bool(read('b')) }));
+pure('logic.not', 'Logic', 'NOT', 'a:boolean', 'result:boolean', read => ({ result: !bool(read('a')) }));
+pure('logic.equal', 'Logic', 'Equal', 'a:any b:any', 'result:boolean', read => ({ result: sameValue(read('a'), read('b')) }));
+pure('logic.notEqual', 'Logic', 'Not equal', 'a:any b:any', 'result:boolean', read => ({ result: !sameValue(read('a'), read('b')) }));
+pure('logic.select', 'Logic', 'Select', 'condition:boolean then:any else:any', 'result:any', read => ({ result: read(bool(read('condition')) ? 'then' : 'else') }));
+pure('logic.isMissing', 'Logic', 'Is missing', 'value:any', 'result:boolean', read => ({ result: read('value') === null }));
+
+const compare = (op: string, title: string, run: (a: number, b: number) => boolean) =>
+	pure(op, 'Math', title, 'a:number b:number', 'result:boolean', read => ({ result: run(num(read('a')), num(read('b'))) }));
+compare('math.less', '<', (a, b) => a < b);
+compare('math.lessOrEqual', '<=', (a, b) => a <= b);
+compare('math.greater', '>', (a, b) => a > b);
+compare('math.greaterOrEqual', '>=', (a, b) => a >= b);
+
+/** Division by zero and overflow are errors. Nothing silently becomes infinity. */
+const math = (op: string, title: string, inputs: string, run: (read: Read) => number) =>
+	pure(op, 'Math', title, inputs, 'result:number', read => {
+		const result = run(read);
+		if (!Number.isFinite(result)) throw new Error('Math result is not finite');
+		return { result };
+	});
+math('math.add', 'Add', 'a:number b:number', r => num(r('a')) + num(r('b')));
+math('math.subtract', 'Subtract', 'a:number b:number', r => num(r('a')) - num(r('b')));
+math('math.multiply', 'Multiply', 'a:number b:number', r => num(r('a')) * num(r('b')));
+math('math.divide', 'Divide', 'a:number b:number', r => num(r('a')) / num(r('b')));
+math('math.remainder', 'Remainder', 'a:number b:number', r => num(r('a')) % num(r('b')));
+math('math.min', 'Min', 'a:number b:number', r => Math.min(num(r('a')), num(r('b'))));
+math('math.max', 'Max', 'a:number b:number', r => Math.max(num(r('a')), num(r('b'))));
+math('math.clamp', 'Clamp', 'value:number min:number max:number', r => Math.min(Math.max(num(r('value')), num(r('min'))), num(r('max'))));
+math('math.abs', 'Abs', 'a:number', r => Math.abs(num(r('a'))));
+pure('math.round', 'Math', 'Round', 'a:number', 'result:int', read => ({ result: Math.round(num(read('a'))) }));
+
+pure('text.join', 'Text', 'Join text', 'a:string b:string', 'result:string', read => ({ result: (str(read('a')) + str(read('b'))).slice(0, 96) }));
+pure('text.format', 'Text', 'Format value', 'value:any', 'result:string', read => {
+	const v = read('value');
+	return { result: (v === null ? 'none' : Array.isArray(v) ? '[' + v.join(', ') + ']' : String(v)).slice(0, 96) };
+});
+
+pure('vector.make', 'Vector', 'Make vector', 'x:number y:number', 'result:vector', read => ({ result: [num(read('x')), num(read('y'))] }));
+pure('vector.split', 'Vector', 'Split vector', 'value:vector', 'x:number y:number', read => ({ x: vec(read('value'))[0], y: vec(read('value'))[1] }));
+pure('vector.add', 'Vector', 'Add vectors', 'a:vector b:vector', 'result:vector', read => ({ result: addVector(vec(read('a')), vec(read('b'))) }));
+pure('vector.subtract', 'Vector', 'Subtract vectors', 'a:vector b:vector', 'result:vector', read => ({ result: subtractVector(vec(read('a')), vec(read('b'))) }));
+pure('vector.scale', 'Vector', 'Scale vector', 'a:vector by:number', 'result:vector', read => ({ result: scaleVector(vec(read('a')), num(read('by'))) }));
+pure('vector.length', 'Vector', 'Length', 'a:vector', 'result:number', read => ({ result: vectorLength(vec(read('a'))) }));
+pure('vector.distance', 'Vector', 'Distance', 'a:vector b:vector', 'result:number', read => ({ result: vectorLength(subtractVector(vec(read('a')), vec(read('b')))) }));
+pure('vector.normalize', 'Vector', 'Normalize', 'a:vector', 'result:vector', read => ({ result: normalizeVector(vec(read('a'))) }));
+pure('vector.lerp', 'Vector', 'Interpolate', 'a:vector b:vector t:number', 'result:vector', read => ({ result: lerpVector(vec(read('a')), vec(read('b')), num(read('t'))) }));
+
+// Lists are values: an operation returns a new list and a running For each keeps its original items.
+const grow = (list: readonly Value[]) => {
+	if (list.length > LIST_LIMIT) throw new Error('List limit reached');
+	return list;
+};
+pure('list.length', 'List', 'Length', 'any', 'result:int', read => ({ result: items(read('list')).length }));
+pure('list.get', 'List', 'Get item', 'any index:int', 'result:any', read => ({ result: items(read('list'))[num(read('index'))] ?? null }));
+pure('list.contains', 'List', 'Contains', 'any item:any', 'result:boolean', read => {
+	const item = read('item');
+	return { result: items(read('list')).some(v => sameValue(v, item)) };
+});
+pure('list.append', 'List', 'Append', 'any item:any', 'result:any', read => ({ result: grow([...items(read('list')), need(read('item'))]) }));
+pure('list.replace', 'List', 'Replace item', 'any index:int item:any', 'result:any', read => {
+	const list = [...items(read('list'))], index = num(read('index'));
+	if (index < 0 || index >= list.length) throw new Error('List index out of range');
+	list[index] = need(read('item'));
+	return { result: list };
+});
+pure('list.remove', 'List', 'Remove item', 'any index:int', 'result:any', read => ({ result: items(read('list')).filter((_, i) => i !== num(read('index'))) }));
+pure('list.empty', 'List', 'Empty list', '', 'result:any', () => ({ result: [] }));
+
+pure('var.get', 'Variable', 'Get variable', 'player:player', 'value:any', (read, ctx, node) => ({ value: ctx.get(node.name!, ref(read('player'))) }), 'variable');
+const next = { out: 'next' };
+act('var.set', 'Variable', 'Set variable', 'value:any player:player', '', 'next', (read, ctx, node) => {
+	ctx.set(node.name!, read('value'), ref(read('player')));
+	return next;
+}, 'variable');
+act('var.reset', 'Variable', 'Reset variable', 'player:player', '', 'next', (read, ctx, node) => {
+	ctx.reset(node.name!, ref(read('player')));
+	return next;
+}, 'variable');
+act('var.take', 'Variable', 'Take amount', 'amount:number player:player', '', 'taken refused', (read, ctx, node) =>
+	({ out: ctx.take(node.name!, num(read('amount')), ref(read('player'))) ? 'taken' : 'refused' }), 'variable');
+act('var.compareAndSet', 'Variable', 'Compare and set', 'expected:any value:any player:player', '', 'done refused', (read, ctx, node) =>
+	({ out: ctx.compareAndSet(node.name!, read('expected'), read('value'), ref(read('player'))) ? 'done' : 'refused' }), 'variable');
+
+pure('object.self', 'Object', 'Self', '', 'result:object', (_, ctx) => ({ result: ctx.self }));
+pure('object.find', 'Object', 'Find by key', 'key:string', 'result:object', (read, ctx) => ({ result: ctx.find(str(read('key'))) }));
+pure('object.exists', 'Object', 'Exists', 'target:object', 'result:boolean', (read, ctx) => ({ result: ctx.exists(ref(read('target'))) }));
+pure('object.read', 'Object', 'Read property', 'target:object', 'value:any', (read, ctx, node) => ({ value: ctx.read(ref(read('target')), node.name!) }), 'name');
+pure('object.position', 'Object', 'Get position', 'target:object', 'result:vector', (read, ctx) => ({ result: ctx.position(ref(read('target'))) }));
+pure('object.collision', 'Object', 'Get collision', 'target:object', 'result:boolean', (read, ctx) => ({ result: ctx.collision(ref(read('target'))) }));
+const result = (ok: boolean) => ({ out: ok ? 'done' : 'refused' });
+act('object.send', 'Object', 'Send message', 'target:object value:any', '', 'done refused', (read, ctx, node) =>
+	result(ctx.send(ref(read('target')), node.name!, read('value'))), 'name');
+act('object.setPosition', 'Object', 'Set position', 'target:object position:vector', '', 'done refused', (read, ctx) =>
+	result(ctx.setPosition(ref(read('target')), vec(read('position')))));
+act('object.setCollision', 'Object', 'Set collision', 'target:object solid:boolean', '', 'done refused', (read, ctx) =>
+	result(ctx.setCollision(ref(read('target')), bool(read('solid')))));
+act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created:object', 'done refused', (read, ctx) => {
+	const created = ctx.spawn(str(read('sprite')), vec(read('position')));
+	return { ...result(created !== null), values: { created } };
+});
+act('object.remove', 'Object', 'Remove', 'target:object', '', 'done refused', (read, ctx) => result(ctx.remove(ref(read('target')))));
+act('player.say', 'Player', 'Private message', 'player:player text:string', '', 'done refused', (read, ctx) =>
+	result(ctx.say(ref(read('player')), str(read('text')))));
+
+/** Serialized size of one object's logic, bounded by the editor socket. */
+export const LOGIC_BYTES = 3000;
+export const nodeSpecs: readonly NodeSpec[] = [...specs.values()];
+export const getSpec = (op: string): NodeSpec | undefined => specs.get(op);
+export const emptyGraph = (): LogicGraph => ({ schema: 2, variables: [], nodes: [], execution: [], values: [] });
+
+export interface GraphIssue {
+	node?: string;
+	port?: string;
+	message: string;
+}
+
+const scalarTypes = ['boolean', 'int', 'number', 'string', 'vector', 'object', 'player'];
+export const valueTypes = [...scalarTypes, ...scalarTypes.map(t => 'list:' + t)] as ValueType[];
+
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+const only = (v: unknown, keys: string[]) => plain(v) && Object.keys(v).every(k => keys.includes(k));
+const id = (v: unknown) => typeof v === 'string' && /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(v) && !(v in Object.prototype);
+
+export function validVariables(variables: readonly Variable[]) {
+	return Array.isArray(variables) && variables.length <= 24 && new Set(variables.map(v => v?.name)).size === variables.length &&
+		variables.every(v => only(v, ['name', 'type', 'scope', 'initial', 'persist', 'public']) && id(v.name) && valueTypes.includes(v.type) &&
+			['object', 'map', 'player'].includes(v.scope) && isValue(v.type, v.initial) &&
+			[v.persist, v.public].every(f => f === undefined || typeof f === 'boolean') &&
+			!(v.persist && /object|player/.test(v.type)) && !(v.public && v.scope !== 'object'));
+}
+
+function compatible(from: PortType, to: PortType) {
+	return from === 'any' || to === 'any' || from === to || (from === 'int' && to === 'number');
+}
+
+/** Type of one port after variable and constant declarations are applied. */
+function portType(graph: LogicGraph, node: LogicNode, port: Port): PortType {
+	if (port.type !== 'any' || !node.op.startsWith('var.')) return port.type;
+	return graph.variables.find(v => v.name === node.name)?.type ?? 'any';
+}
+
+/** The first problem with its node and port. An unfinished graph can be edited but never compiled. */
+export function logicError(graph: LogicGraph): GraphIssue | undefined {
+	if (!only(graph, ['schema', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2) return { message: 'Unknown graph schema.' };
+	if (!validVariables(graph.variables)) return { message: 'Check variable names, types, scopes and initial values.' };
+	if (!Array.isArray(graph.nodes) || graph.nodes.length > 96 || !Array.isArray(graph.execution) || graph.execution.length > 160 ||
+		!Array.isArray(graph.values) || graph.values.length > 192) return { message: 'Graph size limit exceeded.' };
+	const nodes = new Map<string, LogicNode>();
+	const handlers = new Set<string>();
+	for (const node of graph.nodes) {
+		if (!only(node, ['id', 'op', 'version', 'name', 'values']) || !id(node.id) || nodes.has(node.id)) return { message: 'Duplicate or invalid node ID.' };
+		nodes.set(node.id, node);
+		const spec = specs.get(node.op);
+		if (!spec || node.version !== 1) return { node: node.id, message: 'Unknown node or version: ' + String(node.op).slice(0, 48) + ' v' + node.version + '.' };
+		if (spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
+		if (spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
+		if (spec.category === 'Event') {
+			const key = node.op + ':' + (node.name || '');
+			if (handlers.has(key)) return { node: node.id, message: 'This event already has a handler. Use Sequence.' };
+			handlers.add(key);
+		}
+		if (node.values !== undefined && !plain(node.values)) return { node: node.id, message: 'Invalid values.' };
+		for (const [key, v] of Object.entries(node.values || {})) {
+			const port = spec.inputs.find(p => p.name === key);
+			const type = port && portType(graph, node, port);
+			const ok = type && (type === 'any' ? scalarTypes.some(t => isValue(t as ValueType, v)) || valueTypes.some(t => isValue(t, v)) : isValue(type, v));
+			if (!ok) return { node: node.id, port: key, message: 'Value does not match ' + (type || 'any port') + '.' };
+		}
+	}
+	const split = (end: string) => {
+		const [node, port] = typeof end === 'string' ? end.split('.') : [];
+		return { node: nodes.get(node), port };
+	};
+	const links = new Map<string, string[]>();
+	const used = new Set<string>();
+	for (const [kind, edges] of [['exec', graph.execution], ['data', graph.values]] as const) {
+		for (const edge of edges) {
+			if (!Array.isArray(edge) || edge.length !== 2) return { message: 'Invalid wire.' };
+			const from = split(edge[0]), to = split(edge[1]);
+			if (!from.node || !to.node) return { message: 'Wire points to a missing node.' };
+			const a = specs.get(from.node.op)!, b = specs.get(to.node.op)!;
+			const bad = { node: to.node.id, port: to.port, message: 'Incompatible wire ' + edge[0] + ' → ' + edge[1] + '.' };
+			if (kind === 'exec') {
+				if (!a.exec.includes(from.port) || !b.execIn || to.port !== 'in' || used.has(edge[0])) return bad;
+				used.add(edge[0]);
+			} else {
+				const output = a.outputs.find(p => p.name === from.port), input = b.inputs.find(p => p.name === to.port);
+				if (!output || !input || used.has('>' + edge[1]) || !compatible(portType(graph, from.node, output), portType(graph, to.node, input))) return bad;
+				used.add('>' + edge[1]);
+			}
+			const list = links.get(from.node.id) || [];
+			list.push(to.node.id);
+			links.set(from.node.id, list);
+		}
+	}
+	const state = new Map<string, number>();
+	const cyclic = (node: string): boolean => {
+		if (state.get(node)) return state.get(node) === 1;
+		state.set(node, 1);
+		if ((links.get(node) || []).some(cyclic)) return true;
+		state.set(node, 2);
+		return false;
+	};
+	const cycle = graph.nodes.find(n => cyclic(n.id));
+	if (cycle) return { node: cycle.id, message: 'Wires form a cycle. Use For or For each to repeat.' };
+	for (const node of graph.nodes) {
+		for (const port of specs.get(node.op)!.inputs) {
+			// An unwired player input on a variable node means "not a player variable".
+			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
+			// A message can carry no payload.
+			if (node.op === 'object.send' && port.name === 'value') continue;
+			if (!used.has('>' + node.id + '.' + port.name) && node.values?.[port.name] === undefined)
+				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
+		}
+	}
+	// A delayed continuation cannot resume a loop, so reject Delay anywhere under a loop body.
+	const after = (from: string): string[] => graph.execution.filter(([a]) => a.startsWith(from + '.')).map(([, b]) => b.split('.')[0]);
+	const memo = new Map<string, boolean>();
+	const delays = (node: string): boolean => {
+		let found = memo.get(node);
+		if (found === undefined) memo.set(node, found = nodes.get(node)!.op === 'flow.delay' || after(node).some(delays));
+		return found;
+	};
+	for (const [from, to] of graph.execution) {
+		const [node, port] = from.split('.');
+		if (port === 'body' && delays(to.split('.')[0])) return { node, port, message: 'Delay is not supported inside a loop. Use a timer.' };
+	}
+	return undefined;
+}
+
+export interface Trace { node: string; values: Record<string, Value>; }
+
+interface Run {
+	ctx: LogicContext;
+	event: LogicEvent;
+	steps: number;
+	locals: Map<string, Record<string, Value>>;
+}
+
+type Signal = 'break' | 'return' | undefined;
+
+/** Compile a valid graph to the same Behavior shape used by TypeScript authors. */
+export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void): Behavior {
+	const issue = logicError(graph);
+	if (issue) throw new Error((issue.node ? issue.node + ' · ' : '') + issue.message);
+	const source: LogicGraph = JSON.parse(JSON.stringify(graph));
+	const nodes = new Map(source.nodes.map(n => [n.id, n]));
+	const inputs = new Map(source.values.map(([from, to]) => [to, from]));
+	const wires = new Map(source.execution.map(([from, to]) => [from, to.split('.')[0]]));
+
+	const spend = (run: Run) => {
+		if (++run.steps > LOGIC_STEPS) throw new Error('Step limit reached');
+	};
+
+	function reader(run: Run, node: LogicNode): Read {
+		return name => {
+			const from = inputs.get(node.id + '.' + name);
+			let result: Value;
+			if (from) {
+				const [id, port] = from.split('.');
+				const other = nodes.get(id)!;
+				const spec = specs.get(other.op)!;
+				if (spec.pure) {
+					// Pure nodes are recomputed on every pull, so they always see current state.
+					spend(run);
+					result = spec.pure(reader(run, other), run.ctx, other, run.event)[port];
+					trace?.({ node: id, values: { [port]: result } });
+				} else if (spec.category === 'Event') {
+					result = run.event[port as keyof LogicEvent];
+				} else {
+					result = run.locals.get(id)?.[port] ?? null;
+				}
+			} else {
+				result = node.values?.[name] ?? null;
+			}
+			// Untyped sources are checked where they meet a typed input.
+			const type = specs.get(node.op)!.inputs.find(p => p.name === name)!.type;
+			if (type !== 'any' && result !== null && !(type.startsWith('list:') ? isValue(type as ValueType, result) : isScalar(type as any, result)))
+				throw new Error(name + ' expects ' + type);
+			return result;
+		};
+	}
+
+	function follow(run: Run, from: string, out: string): Signal {
+		const target = wires.get(from + '.' + out);
+		return target ? execute(run, nodes.get(target)!) : undefined;
+	}
+
+	function execute(run: Run, node: LogicNode): Signal {
+		try {
+			spend(run);
+			const read = reader(run, node);
+			trace?.({ node: node.id, values: {} });
+			switch (node.op) {
+				case 'flow.break': return 'break';
+				case 'flow.return': return 'return';
+				case 'flow.sequence':
+					for (const out of ['first', 'second', 'third']) {
+						const signal = follow(run, node.id, out);
+						if (signal) return signal;
+					}
+					return;
+				case 'flow.for':
+				case 'flow.forEach': {
+					const list = node.op === 'flow.forEach' ? items(read('list')).slice() : undefined;
+					const count = list ? list.length : num(read('count'));
+					if (count > LOGIC_ITERATIONS) throw new Error('Loop limit is ' + LOGIC_ITERATIONS);
+					for (let index = 0; index < count; index++) {
+						spend(run);
+						run.locals.set(node.id, { index, item: list?.[index] ?? null });
+						const signal = follow(run, node.id, 'body');
+						if (signal === 'return') return signal;
+						if (signal === 'break') break;
+					}
+					return follow(run, node.id, 'done');
+				}
+				case 'flow.delay': {
+					const seconds = num(read('seconds'));
+					if (!(seconds >= DELAY_MIN && seconds <= DELAY_LIMIT)) throw new Error('Delay must be ' + DELAY_MIN + ' to ' + DELAY_LIMIT + ' seconds');
+					run.ctx.after(seconds, () => { follow(run, node.id, 'next'); });
+					return;
+				}
+				default: {
+					const { out, values } = specs.get(node.op)!.act!(read, run.ctx, node, run.event);
+					if (values) run.locals.set(node.id, values);
+					return out ? follow(run, node.id, out) : undefined;
+				}
+			}
+		} catch (e) {
+			// Name the innermost failing node once. Effects already committed stay committed.
+			if (e.node) throw e;
+			throw Object.assign(new Error(node.id + ' · ' + e.message), { node: node.id });
+		}
+	}
+
+	const handler = (node: LogicNode): Handler => (ctx, event) => {
+		follow({ ctx, event, steps: 0, locals: new Map() }, node.id, 'next');
+	};
+	const behavior: any = { variables: source.variables };
+	for (const node of source.nodes) {
+		if (specs.get(node.op)!.category !== 'Event') continue;
+		const kind = node.op.slice('event.'.length);
+		if (node.name) (behavior[kind] ||= Object.create(null))[node.name] = handler(node);
+		else behavior[kind] = handler(node);
+	}
+	return behavior;
+}

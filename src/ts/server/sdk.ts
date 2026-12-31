@@ -14,6 +14,11 @@ import { World } from './world';
 export { createSignWithText } from './controllerUtils';
 export type { RegisteredOperation } from './mapActions';
 export { createChannel, ModeChannel } from './modeNetwork';
+export { mapLogic, MapLogic } from './logic';
+export type { LogicPlacement } from './logic';
+export type { Behavior, LogicContext, LogicEvent, Value, Variable, Vector } from '../common/logic';
+export { compileGraph, logicError } from '../common/logicGraph';
+export type { LogicGraph } from '../common/logicGraph';
 export type { MapOperation } from '../common/mapEditor';
 
 const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };

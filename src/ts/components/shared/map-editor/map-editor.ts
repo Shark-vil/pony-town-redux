@@ -9,9 +9,10 @@ import { MapPreview } from '../../../client/mapPreview';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { editorEntities, getEntityKeys } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
-import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation } from '../../../common/mapEditor';
+import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
+import { LOGIC_BYTES, logicError } from '../../../common/logicGraph';
 import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
 import { selectedPack } from '../../../generated/pack';
 
@@ -224,7 +225,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!this.selected?.binding;
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic);
 	}
 	get baseSelected() { return !!this.selected && baseSceneryId.test(this.selected.id); }
 	get pendingObject() {
@@ -272,6 +273,35 @@ export class MapEditor implements OnInit, OnDestroy {
 		Object.assign(selected, { label, range, sprite });
 		selected.binding = directUse(trade, { ...offer });
 		this.error = '';
+	}
+	logicStatus = '';
+	/** Schema 2 graphs are authored as JSON. The canvas still edits Use v1 only. */
+	async loadLogic(input: HTMLInputElement) {
+		const file = input.files?.[0];
+		const selected = this.selected;
+		input.value = '';
+		if (!file || !selected || !this.access.bind) return;
+		let logic: ObjectLogic;
+		try {
+			if (file.size > 16 * 1024) throw new Error('The file is over 16 KB.');
+			const data = JSON.parse(await file.text());
+			logic = data.graph ? data : { graph: data };
+			if (new TextEncoder().encode(JSON.stringify(logic)).length > LOGIC_BYTES) throw new Error('Logic is over ' + LOGIC_BYTES + ' bytes.');
+			const issue = logicError(logic.graph);
+			if (issue) throw new Error([issue.node, issue.port].filter(x => x).join('.') + ' · ' + issue.message);
+		} catch (e) {
+			this.logicStatus = e.message;
+			return;
+		}
+		if (this.selected !== selected) return;
+		delete selected.binding;
+		selected.logic = logic;
+		this.logicStatus = 'Logic loaded. Apply, then Publish.';
+		this.cd.markForCheck();
+	}
+	removeLogic() {
+		delete this.selected?.logic;
+		this.logicStatus = '';
 	}
 	finishGraph(binding?: GraphBinding) {
 		if (binding && this.selected && this.access.bind) this.selected.binding = binding;

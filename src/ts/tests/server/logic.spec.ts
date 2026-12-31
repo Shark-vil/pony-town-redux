@@ -1,0 +1,242 @@
+import '../lib';
+import { expect } from 'chai';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { barrel, getEntityKeys } from '../../common/entities';
+import type { Behavior, LogicContext } from '../../common/logic';
+import { compileGraph, emptyGraph, LogicGraph, logicError, LogicNode } from '../../common/logicGraph';
+import { MapType, TileType } from '../../common/interfaces';
+import { MapLogic } from '../../server/logic';
+import { createServerMap } from '../../server/serverMap';
+import { IClient, ServerMap } from '../../server/serverInterfaces';
+import { town } from '../../server/maps/town';
+import { World } from '../../server/world';
+import { mockClient } from '../mocks';
+
+describe('Object logic', () => {
+	const sprite = getEntityKeys()[barrel(0, 0).type];
+	let world: World;
+	let map: ServerMap;
+	let logic: MapLogic;
+	let first: IClient;
+	let second: IClient;
+	let directory: string;
+
+	function player(x: number, y: number) {
+		const client = mockClient({ map, isConnected: true });
+		client.pony.x = x;
+		client.pony.y = y;
+		client.pony.client = client;
+		world.clients.push(client);
+		world.clientsByAccount.set(client.accountId, client);
+		return client;
+	}
+	const use = (ref: string, client: IClient) => {
+		world.now += 1000;
+		const entity = logic.entity(ref)!;
+		entity.interact!(entity, client);
+	};
+	const tick = (seconds = 0) => {
+		world.now += seconds * 1000;
+		logic.update(0, world.now / 1000);
+	};
+	const node = (id: string, op: string, extra: Partial<LogicNode> = {}): LogicNode => ({ id, op, version: 1, ...extra });
+	const said = (client: IClient) => client.saysQueue.map(s => s[1]);
+
+	beforeEach(() => {
+		directory = mkdtempSync(join(tmpdir(), 'logic-'));
+		const unused = {} as any;
+		world = new World({ id: 'test', flags: {} } as any, town, { partyChanged: { subscribe() {} } } as any,
+			unused, unused, unused, () => ({}), unused, { stats: () => ({}) } as any);
+		world.maps.push(map = createServerMap('main', MapType.None, 2, 2, TileType.Grass));
+		logic = new MapLogic(world, map, join(directory, 'state.json'));
+		first = player(5, 5);
+		second = player(5.5, 5);
+	});
+	afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+	// A lever sends the door a message. The door toggles its own flag and collision.
+	const lever: LogicGraph = {
+		...emptyGraph(),
+		nodes: [node('use', 'event.use'), node('door', 'object.find', { values: { key: 'door' } }),
+			node('send', 'object.send', { name: 'toggle' })],
+		execution: [['use.next', 'send.in']],
+		values: [['door.result', 'send.target']],
+	};
+	const door: LogicGraph = {
+		...emptyGraph(),
+		variables: [{ name: 'open', type: 'boolean', scope: 'object', initial: false, persist: true }],
+		nodes: [node('on', 'event.message', { name: 'toggle' }), node('get', 'var.get', { name: 'open' }), node('not', 'logic.not'),
+			node('set', 'var.set', { name: 'open' }), node('self', 'object.self'), node('init', 'event.init'),
+			node('closed', 'logic.not'), node('apply', 'object.setCollision')],
+		execution: [['on.next', 'set.in'], ['set.next', 'apply.in'], ['init.next', 'apply.in']],
+		values: [['get.value', 'not.a'], ['not.result', 'set.value'], ['get.value', 'closed.a'],
+			['self.result', 'apply.target'], ['closed.result', 'apply.solid']],
+	};
+	const sdkLever: Behavior = { use: ctx => { ctx.send(ctx.find('door'), 'toggle'); } };
+	const apply = (ctx: LogicContext) => { ctx.setCollision(ctx.self, !ctx.get('open')); };
+	const sdkDoor: Behavior = {
+		variables: door.variables,
+		init: apply,
+		message: {
+			toggle: ctx => {
+				ctx.set('open', !ctx.get('open'));
+				apply(ctx);
+			},
+		},
+	};
+
+	for (const name of ['Blueprint', 'SDK']) {
+		it('opens a door for both players through ' + name + ' and keeps its state', () => {
+			const graph = name === 'Blueprint';
+			const l = logic.add({ id: 'lever', sprite, x: 5, y: 6 }, graph ? compileGraph(lever) : sdkLever);
+			const d = logic.add({ id: 'door', key: 'door', sprite, x: 8, y: 8, collision: 'block' }, graph ? compileGraph(door) : sdkDoor);
+			const before = logic.entity(d)!;
+			use(l, first);
+			const after = logic.entity(d)!;
+			expect(after).not.equal(before);
+			expect(after.options!.editor!.collision).equal('pass');
+			expect(world.getEntityById(before.id)).undefined;
+			use(l, second);
+			expect(logic.entity(d)!.options!.editor!.collision).equal('block');
+			use(l, first);
+			logic.dispose();
+			expect(readdirSync(directory)).eql(['state.json']);
+			logic = new MapLogic(world, map, join(directory, 'state.json'));
+			const restored = logic.add({ id: 'door', sprite, x: 12, y: 12, collision: 'block' }, graph ? compileGraph(door) : sdkDoor);
+			logic.start([restored]);
+			expect(logic.entity(restored)!.options!.editor!.collision).equal('pass');
+		});
+	}
+
+	it('refuses to close a door on a player', () => {
+		let closed: boolean | undefined;
+		const d = logic.add({ id: 'door', sprite, x: 5, y: 5 }, { use: ctx => { closed = ctx.setCollision(ctx.self, true); } });
+		use(d, first);
+		expect(closed).false;
+	});
+
+	it('restores a sprite collider after opening', () => {
+		const d = logic.add({ id: 'door', sprite, x: 8, y: 8, collision: 'sprite' }, {
+			use: ctx => {
+				ctx.setCollision(ctx.self, false);
+				ctx.setCollision(ctx.self, true);
+			},
+		});
+		use(d, first);
+		expect(logic.entity(d)!.options!.editor!.collision).equal('sprite');
+	});
+
+	const storage: LogicGraph = {
+		...emptyGraph(),
+		variables: [{ name: 'stock', type: 'int', scope: 'map', initial: 1 }],
+		nodes: [node('use', 'event.use'), node('take', 'var.take', { name: 'stock', values: { amount: 1 } }),
+			node('yes', 'player.say', { values: { text: 'Taken' } }), node('no', 'player.say', { values: { text: 'Empty' } })],
+		execution: [['use.next', 'take.in'], ['take.taken', 'yes.in'], ['take.refused', 'no.in']],
+		values: [['use.actor', 'yes.player'], ['use.actor', 'no.player']],
+	};
+
+	it('gives the last unit to one player', () => {
+		const box = logic.add({ id: 'box', sprite, x: 5, y: 6 }, compileGraph(storage));
+		use(box, first);
+		use(box, second);
+		expect(said(first)).eql(['Taken']);
+		expect(said(second)).eql(['Empty']);
+	});
+
+	it('fires enter and exit once, spawns for a pad and removes the copy and its timers', () => {
+		const log: string[] = [];
+		let created: string | null = null;
+		const pad = logic.add({ id: 'pad', sprite, x: 10, y: 10, area: { w: 2, h: 2 } }, {
+			enter: ctx => {
+				log.push('enter');
+				created = ctx.spawn(sprite, [12, 10]);
+				ctx.startTimer('gone', 2);
+			},
+			exit: () => { log.push('exit'); },
+			timer: { gone: ctx => { ctx.remove(created); } },
+		});
+		first.pony.x = first.pony.y = 10;
+		tick();
+		tick();
+		expect(log).eql(['enter']);
+		const id = logic.entity(created!)!.id;
+		tick(3);
+		expect(world.getEntityById(id)).undefined;
+		world.clients.splice(world.clients.indexOf(first), 1);
+		tick();
+		expect(log).eql(['enter', 'exit']);
+		expect(logic.entity(pad)).not.undefined;
+	});
+
+	it('runs a loop with break and resumes after a delay unless removed', () => {
+		const graph: LogicGraph = {
+			...emptyGraph(),
+			variables: [{ name: 'sum', type: 'int', scope: 'object', initial: 0 }],
+			nodes: [node('use', 'event.use'), node('for', 'flow.for', { values: { count: 10 } }), node('limit', 'math.less', { values: { a: 3 } }),
+				node('if', 'flow.branch'), node('stop', 'flow.break'), node('get', 'var.get', { name: 'sum' }), node('add', 'math.add'),
+				node('set', 'var.set', { name: 'sum' }), node('wait', 'flow.delay', { values: { seconds: 2 } }),
+				node('say', 'player.say'), node('format', 'text.format')],
+			execution: [['use.next', 'for.in'], ['for.body', 'if.in'], ['if.true', 'stop.in'], ['if.false', 'set.in'], ['for.done', 'wait.in'],
+				['wait.next', 'say.in']],
+			values: [['for.index', 'limit.b'], ['limit.result', 'if.condition'], ['get.value', 'add.a'], ['for.index', 'add.b'],
+				['add.result', 'set.value'], ['use.actor', 'say.player'], ['get.value', 'format.value'], ['format.result', 'say.text']],
+		};
+		// add.result is a number, so round it before storing an int.
+		expect(logicError(graph)?.node).equal('set');
+		graph.nodes.push(node('round', 'math.round'));
+		graph.values = graph.values.filter(([from]) => from !== 'add.result').concat([['add.result', 'round.a'], ['round.result', 'set.value']]);
+		const ref = logic.add({ id: 'sum', sprite, x: 5, y: 6 }, compileGraph(graph), true);
+		use(ref, first);
+		expect(said(first)).eql([]);
+		tick(2);
+		expect(said(first)).eql(['6']);
+		use(ref, first);
+		logic.clearAuthored();
+		expect(logic.entity(ref)).undefined;
+		tick(2);
+		expect(said(first)).eql(['6']);
+	});
+
+	it('does not recurse when On Removed removes its owner', () => {
+		let removed = 0;
+		const ref = logic.add({ id: 'once', sprite, x: 5, y: 6 }, {
+			use: ctx => { ctx.remove(ctx.self); },
+			destroy: ctx => {
+				removed++;
+				ctx.remove(ctx.self);
+			},
+		});
+		use(ref, first);
+		expect(removed).equal(1);
+		expect(logic.entity(ref)).undefined;
+	});
+
+	it('bounds mutual messages per tick', () => {
+		let count = 0;
+		const echo: Behavior = { message: { hit: (ctx, e) => { count++; ctx.send(e.source, 'hit'); } } };
+		logic.add({ id: 'a', key: 'a', sprite, x: 3, y: 3 }, { ...echo, init: ctx => { ctx.send(ctx.find('b'), 'hit'); } });
+		logic.add({ id: 'b', key: 'b', sprite, x: 4, y: 3 }, echo);
+		logic.start(['o:a']);
+		expect(count).equal(63);
+		tick();
+		expect(count).equal(127);
+	});
+
+	it('keeps the JSON graphs in the guide valid', () => {
+		const blocks = readFileSync('docs/guide/logic.md', 'utf8').match(/```json[\s\S]*?```/g)!;
+		expect(blocks).length(2);
+		for (const block of blocks) expect(logicError(JSON.parse(block.slice(7, -3)).graph)).undefined;
+	});
+
+	it('reports unfinished, cyclic, unknown and looping-delay graphs', () => {
+		const bad = (nodes: LogicNode[], execution: [string, string][] = []) => logicError({ ...emptyGraph(), nodes, execution })?.message;
+		expect(bad([node('b', 'flow.branch')])).equal('Connect or enter condition.');
+		expect(bad([node('a', 'flow.sequence'), node('b', 'flow.sequence')], [['a.first', 'b.in'], ['b.first', 'a.in']])).match(/cycle/);
+		expect(bad([node('a', 'eval.js')])).match(/Unknown node/);
+		expect(bad([node('f', 'flow.for', { values: { count: 2 } }), node('d', 'flow.delay', { values: { seconds: 1 } })], [['f.body', 'd.in']]))
+			.match(/inside a loop/);
+		expect(() => compileGraph({ ...emptyGraph(), nodes: [node('b', 'flow.branch')] })).throw('b · ');
+	});
+});

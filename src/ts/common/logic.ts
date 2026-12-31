@@ -1,0 +1,117 @@
+/**
+ * Object logic shared by the TypeScript SDK and Blueprint graphs. A graph compiles to the same
+ * {@link Behavior} an author writes by hand, and both act only through {@link LogicContext}.
+ */
+export type Vector = readonly [x: number, y: number];
+export type ScalarType = 'boolean' | 'int' | 'number' | 'string' | 'vector' | 'object' | 'player';
+export type ValueType = ScalarType | `list:${ScalarType}`;
+/** `null` is the only absent value. It is never equal to false, zero or an empty string. */
+export type Value = null | boolean | number | string | Vector | readonly Value[];
+export type Scope = 'object' | 'map' | 'player';
+
+export const LOGIC_STEPS = 512;
+export const LOGIC_ITERATIONS = 64;
+export const LIST_LIMIT = 32;
+export const TEXT_LIMIT = 96;
+export const DELAY_MIN = 0.1;
+export const DELAY_LIMIT = 3600;
+
+export interface Variable {
+	name: string;
+	type: ValueType;
+	scope: Scope;
+	initial: Value;
+	/** Survives a server restart. Object and player references cannot persist. */
+	persist?: boolean;
+	/** Other objects on the same map can read an object variable marked public. */
+	public?: boolean;
+}
+
+export interface LogicEvent {
+	/** Player who started the chain, when there is one. */
+	actor: string | null;
+	/** Object that sent the message. */
+	source: string | null;
+	value: Value;
+}
+
+export type Handler = (ctx: LogicContext, event: LogicEvent) => void;
+
+export interface Behavior {
+	variables?: readonly Variable[];
+	use?: Handler;
+	init?: Handler;
+	destroy?: Handler;
+	enter?: Handler;
+	exit?: Handler;
+	message?: Readonly<Record<string, Handler>>;
+	timer?: Readonly<Record<string, Handler>>;
+	changed?: Readonly<Record<string, Handler>>;
+}
+
+/**
+ * Everything authored logic can do. Every method validates its target on the current map.
+ * Methods returning a boolean report false when the server refuses the change.
+ */
+export interface LogicContext {
+	readonly self: string;
+	find(key: string): string | null;
+	exists(ref: string | null): boolean;
+	/** `player` is required for player variables and ignored otherwise. */
+	get(name: string, player?: string | null): Value;
+	set(name: string, value: Value, player?: string | null): void;
+	reset(name: string, player?: string | null): void;
+	/** Atomically subtract a positive amount from an int or number variable if enough remains. */
+	take(name: string, amount: number, player?: string | null): boolean;
+	/** Atomically replace a variable only while it equals `expected`. */
+	compareAndSet(name: string, expected: Value, value: Value, player?: string | null): boolean;
+	/** Read a public object variable from another object. Absent or private reads return null. */
+	read(ref: string | null, name: string): Value;
+	send(target: string | null, message: string, value?: Value): boolean;
+	/** Run later unless the owner is removed or republished first. */
+	after(seconds: number, run: () => void): void;
+	startTimer(name: string, seconds: number): void;
+	cancelTimer(name: string): void;
+	/** Tile coordinates. */
+	position(ref: string | null): Vector | null;
+	setPosition(ref: string | null, at: Vector): boolean;
+	collision(ref: string | null): boolean | null;
+	setCollision(ref: string | null, solid: boolean): boolean;
+	/** Create a runtime object. It is never saved into the map and leaves with its owner. */
+	spawn(sprite: string, at: Vector): string | null;
+	remove(ref: string | null): boolean;
+	/** Private system message. */
+	say(player: string | null, text: string): boolean;
+}
+
+export function isScalar(type: ScalarType, value: unknown): boolean {
+	switch (type) {
+		case 'boolean': return typeof value === 'boolean';
+		case 'int': return Number.isSafeInteger(value);
+		case 'number': return typeof value === 'number' && Number.isFinite(value);
+		case 'string': return typeof value === 'string' && value.length <= TEXT_LIMIT && !/[\x00-\x1f\x7f]/.test(value);
+		case 'vector': return Array.isArray(value) && value.length === 2 && value.every(n => typeof n === 'number' && Number.isFinite(n));
+		case 'object':
+		case 'player': return typeof value === 'string' && value.length <= 64;
+		default: return false;
+	}
+}
+
+/** `null` satisfies every type. A variable's initial value and stored records use this check. */
+export function isValue(type: ValueType, value: unknown): value is Value {
+	if (value === null) return true;
+	if (!type.startsWith('list:')) return isScalar(type as ScalarType, value);
+	return Array.isArray(value) && value.length <= LIST_LIMIT && value.every(item => isScalar(type.slice(5) as ScalarType, item));
+}
+
+export function sameValue(a: Value, b: Value): boolean {
+	if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
+	return a.length === b.length && a.every((item, i) => sameValue(item, b[i]));
+}
+
+export const addVector = (a: Vector, b: Vector): Vector => [a[0] + b[0], a[1] + b[1]];
+export const subtractVector = (a: Vector, b: Vector): Vector => [a[0] - b[0], a[1] - b[1]];
+export const scaleVector = (a: Vector, n: number): Vector => [a[0] * n, a[1] * n];
+export const vectorLength = (a: Vector) => Math.hypot(a[0], a[1]);
+export const normalizeVector = (a: Vector): Vector => vectorLength(a) ? scaleVector(a, 1 / vectorLength(a)) : [0, 0];
+export const lerpVector = (a: Vector, b: Vector, t: number): Vector => addVector(a, scaleVector(subtractVector(b, a), t));

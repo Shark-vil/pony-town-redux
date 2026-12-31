@@ -81,7 +81,7 @@
 									option(value="block") Solid tile
 							label Use range (tiles)
 								input.form-control.form-control-sm(type="number" min="1" max="5", [(ngModel)]="item.range")
-						.pair.binding(*ngIf="access.bind && operations.length && !item.binding?.graph")
+						.pair.binding(*ngIf="access.bind && operations.length && !item.binding?.graph && !item.logic")
 							label Event
 								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
 									option(value="") Decorative
@@ -89,9 +89,15 @@
 							label(*ngIf="item.binding as use") Operation
 								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
-						.pair(*ngIf="access.bind && operations.length")
+						.pair(*ngIf="access.bind && operations.length && !item.logic")
 							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="graphOpen = true") {{item.binding?.graph ? 'Edit Blueprint' : 'Blueprint'}}
 							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
+						.pair(*ngIf="access.bind")
+							button.btn.btn-sm.btn-default(type="button", (click)="logicFile.click()") {{item.logic ? 'Replace logic' : 'Load logic'}}
+							button.btn.btn-sm.btn-default(*ngIf="item.logic", type="button", (click)="removeLogic()") Remove logic
+							input.d-none(#logicFile type="file" accept=".json", (change)="loadLogic(logicFile)")
+						small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
+						small(*ngIf="access.bind && logicStatus" role="status") {{logicStatus}}
 						ng-container(*ngIf="operation as op")
 							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
 								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")

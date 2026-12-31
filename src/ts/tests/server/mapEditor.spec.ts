@@ -13,7 +13,7 @@ import { directUse, useGraph } from '../../common/blueprint';
 import { contract, frame, integer, record, request } from '../../common/modeNetwork';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { installRewards, keyTrader, openChest } from '../../modes/expedition/server/rewards';
-import { EditorCommand, EditorEdge, EditorResult, GraphBinding, UseBinding } from '../../common/mapEditor';
+import { EditorCommand, EditorEdge, EditorResult, GraphBinding, ObjectLogic, UseBinding } from '../../common/mapEditor';
 import { getTile } from '../../common/worldMap';
 import { registerModes } from '../../modes/server';
 import { expedition } from '../../modes/expedition/server';
@@ -505,6 +505,37 @@ describe('Map editor', () => {
 			expect(map.editor!.claimed.size).equal(0);
 			interactWith(player, target);
 			expect(player.pendingMapAction).not.undefined;
+		});
+
+		it('publishes schema 2 logic, runs it for two players and retires it on rollback', async () => {
+			const directory = world.editorDirectory = mkdtempSync(joinPath(tmpdir(), 'redux-logic-'));
+			await send({ action: 'open' });
+			const logic: ObjectLogic = { graph: {
+				schema: 2, variables: [{ name: 'stock', type: 'int', scope: 'map', initial: 1 }],
+				nodes: [{ id: 'use', op: 'event.use', version: 1 }, { id: 'take', op: 'var.take', version: 1, name: 'stock', values: { amount: 1 } },
+					{ id: 'say', op: 'player.say', version: 1, values: { text: 'Taken' } }],
+				execution: [['use.next', 'take.in'], ['take.taken', 'say.in']],
+				values: [['use.actor', 'say.player']],
+			} };
+			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+			expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+			expect(await send(publish)).eql({});
+			ready();
+			const [box] = copies();
+			expect(box.editorId).equal(item.id);
+			interactWith(player, box);
+			interactWith(admin, box);
+			expect(player.saysQueue.filter(s => s[1] === 'Taken')).length(1);
+			expect(admin.saysQueue.filter(s => s[1] === 'Taken')).length(0);
+			const restarted = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			restoreEditor(world, restarted);
+			expect(restarted.editorIssue).undefined;
+			expect(restarted.editor!.layout.objects[0].logic).eql(logic);
+			expect((await send({ action: 'open' })).error).undefined;
+			expect(await send({ action: 'rollback', confirm: true })).eql({});
+			expect(copies()).length(0);
+			expect(world.getEntityById(box.id)).undefined;
+			rmSync(directory, { recursive: true, force: true });
 		});
 
 		for (const graph of [false, true]) {
@@ -1216,7 +1247,7 @@ describe('Map editor', () => {
 			expect(await send(publish)).eql({});
 			const valid = JSON.parse(readFileSync(file, 'utf8'));
 			for (const patch of [
-				{ version: 3 }, { key: 'other' }, { baseWidth: 24 }, { revision: -1 }, { grants: [{ edit: true, id: 'bad' }] },
+				{ version: 4 }, { key: 'other' }, { baseWidth: 24 }, { revision: -1 }, { grants: [{ edit: true, id: 'bad' }] },
 				{ current: { ...valid.current, removedScenery: ['base:unknown'] } },
 				{ version: 2, current: { ...valid.current, removedScenery: ['base:unknown'] } },
 				{ current: { ...valid.current, width: 1e9 } }, { current: { ...valid.current, tiles: [[0, 0, 9], [0, 0, 9]] } },

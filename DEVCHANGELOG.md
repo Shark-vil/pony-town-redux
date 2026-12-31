@@ -2,6 +2,7 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. Editor records containing logic use version 3. Persistent logic variables are stored beside the editor records. Game UI and canvas editing for schema 2 are not included.
 - Kept partial Blueprint graphs and node layout in the workspace. Direct and graph bindings still use the same validated Use v1 format and mode operations.
 - Published scenery removals use stable map-local keys in version 2 editor records. Version 1 records still load. The cliff palette reuses existing sprite and collider registrations.
 - Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.

@@ -7,7 +7,7 @@ const modules = [
 	'modes/server', 'modes/shared', 'modes/client',
 	'common/modeNetwork', 'server/modeNetwork', 'client/modeNetwork',
 	'common/serverContracts', 'common/clientContracts', 'common/interfaces', 'common/adminInterfaces',
-	'common/mapEditor', 'common/blueprint', 'common/trader', 'client/spriteProject', 'common/scriptReport', 'common/encoders/updateEncoder', 'common/encoders/updateDecoder',
+	'common/mapEditor', 'common/blueprint', 'common/logic', 'common/logicGraph', 'common/trader', 'client/spriteProject', 'common/scriptReport', 'common/encoders/updateEncoder', 'common/encoders/updateDecoder',
 	'common/region', 'common/worldMap', 'common/movementUtils', 'common/camera', 'common/collision', 'common/colliders',
 	'common/entityUtils', 'common/positionUtils', 'common/rect',
 	'server/world', 'server/serverInterfaces', 'server/serverActions', 'server/adminServerActions', 'server/playerUtils', 'server/chat',

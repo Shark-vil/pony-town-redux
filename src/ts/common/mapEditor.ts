@@ -2,6 +2,7 @@ import { houseTiles, TileType } from './interfaces';
 import type { MapType, Season, WallStyle } from './interfaces';
 import type { Offer } from './trader';
 import type { Blueprint } from './blueprint';
+import type { LogicGraph } from './logicGraph';
 
 export const editorTiles = [...houseTiles, { type: TileType.ElevatedDirt, name: 'Elevated dirt' }];
 export const baseSceneryId = /^base:[a-z0-9][a-z0-9-]{0,58}$/;
@@ -70,6 +71,16 @@ export interface MapObject {
 	collision: 'sprite' | 'pass' | 'block';
 	range: number;
 	binding?: UseBinding | GraphBinding;
+	/** Blueprint schema 2. An object has either this or a Use binding. */
+	logic?: ObjectLogic;
+}
+
+export interface ObjectLogic {
+	graph: LogicGraph;
+	/** Unique name in the map for Find by key. */
+	key?: string;
+	/** Trigger rectangle in tiles for On Enter area and On Exit area. */
+	area?: { w: number; h: number };
 }
 
 export type EditorEdge = 'north' | 'south' | 'east' | 'west';

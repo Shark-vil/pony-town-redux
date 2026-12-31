@@ -75,11 +75,11 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 
 // A plain origin shift keeps every bound copy in the same place relative to the template.
 function sameBindings(source: EditorLayout, target: EditorLayout) {
-	const bound = new Map(source.objects.filter(o => o.binding).map(o => [o.id, o]));
+	const bound = new Map(source.objects.filter(o => o.binding || o.logic).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
 	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);
 	for (const item of target.objects) {
-		if (!item.binding) continue;
+		if (!item.binding && !item.logic) continue;
 		const old = bound.get(item.id);
 		if (!old || toScreenX(item.x) - toScreenX(old.x) !== dx || toScreenY(item.y) - toScreenY(old.y) !== dy ||
 			!isEqual(item, { ...old, x: item.x, y: item.y })) return false;
@@ -202,12 +202,16 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const index = layout.objects.findIndex(item => item.id === id);
 			if (index === -1) return { error: 'Select an object in this draft.' };
 			const objects = layout.objects.slice();
-			if (!access.bind && (objects[index].binding || request.action === 'change' && request.object.binding)) return bindRequired;
+			const scripted = (o: MapObject) => !!(o.binding || o.logic);
+			if (!access.bind && (scripted(objects[index]) || request.action === 'change' && scripted(request.object))) return bindRequired;
 			if (request.action === 'remove') objects.splice(index, 1);
 			else {
 				const action = resolveBinding(world.mode, request.object);
 				if (typeof action === 'string') return { error: action };
 				if (!validObject(request.object, layout)) return { error: 'Check the sprite, position, label, collision and use range.' };
+				const logicKey = request.object.logic?.key;
+				if (logicKey !== undefined && objects.some((o, i) => i !== index && o.logic?.key === logicKey))
+					return { error: 'Logic key ' + logicKey + ' is already used in this map.' };
 				objects[index] = request.object;
 				selected = id;
 			}
