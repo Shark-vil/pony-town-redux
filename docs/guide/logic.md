@@ -2,13 +2,13 @@
 
 Object logic gives a placed object variables and event handlers. You write it as a TypeScript [Behavior](/source/src/ts/common/logic.ts.txt) or as a schema 2 [Blueprint graph](/source/src/ts/common/logicGraph.ts.txt). A graph compiles to a `Behavior`, and both act through the same `LogicContext` on the server.
 
-This is a first stage. The canvas editor still edits [Use v1](./blueprint.md) only. Load a schema 2 graph from a JSON file.
+Select an object in **Map editor** and choose **Object logic** to open the Logic canvas. It adds events, actions, variables and typed wires with the same catalog, names and limits as the TypeScript SDK. **Save draft** downloads `logic.json`; **Load draft** checks a file and keeps your work on error. **Use logic → Apply → Publish** keeps the existing draft and live map boundaries. The canvas edits Use v1 in [Blueprint](./blueprint.md); one object carries either a Use binding or object logic.
 
 ## Build a lever and door
 
 1. In **Map editor**, place two barrels. You need **Edit**, **Bind** and **Publish**.
-2. Select the door, choose **Load logic** and pick `door.json`. Choose **Apply**.
-3. Select the lever, load `lever.json` and choose **Apply**. Then **Publish**.
+2. Select the door, choose **Object logic**, load `door.json` with **Load draft**, check it on the canvas and choose **Use logic → Apply**.
+3. Select the lever, load `lever.json` the same way and choose **Apply**. Then **Publish**. The two files below are the same graphs the canvas saves.
 
 `door.json`:
 
@@ -94,12 +94,30 @@ Positions are map tiles. Runtime position and collision changes are not saved. O
 
 **On Removed** runs only for **Remove**, not when publication replaces an object. Delays and timers take 0.1 to 3,600 seconds.
 
+## Show a panel to a player
+
+`showUi(player, name, panel)` and `hideUi(player, name)` show one panel to one connected player. The panel has a title and optional text, progress from 0 to 100, an input placeholder and a button label. Labels are plain text: the client renders them as text, never as HTML. A newer panel with the same name replaces the old one. Each owner can show at most 4 panels to a player, one per player in total.
+
+In a graph, add **Show panel** or **Hide panel** with a panel name, then **On UI button or input** with `button` or `input`. The handler receives the player as `actor`. A button press and an input submission are separate events; the input value arrives as the event value, which only TypeScript handlers read today.
+
+```ts
+const panel = { title: 'Counter', text: 'Zero', progress: 40, input: 'Name', button: 'Add' };
+logic.add({ id: 'box', sprite: 'barrel', x: 5, y: 6 }, {
+    use: (ctx, event) => { ctx.showUi(event.actor, 'main', panel); },
+    ui: {
+        button: ctx => { ctx.showUi(actor, 'main', { ...panel, text: 'One', progress: 100 }); },
+    },
+});
+```
+
+The server sends the panel on the built-in `mode` channel as `ui:panel` state and receives `ui:event` commands. A mode with its own channel must include both messages from `logicUiContract(mode)`. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character or disconnecting clears the panel. The panel sits below the status bar in the corner, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
+
 ## Limits
 
 One object's logic file is limited to 3,000 bytes so it fits the editor connection. A map holds 256 logic objects. Editing logic needs **Bind**. Records containing logic use version 3, which earlier releases refuse to load.
 
 ## Not available yet
 
-Canvas editing and preview for schema 2, game UI panels, records, object reference assignment in Inspect, and migration from Use v1. Use v1 and direct bindings keep working unchanged.
+Preview for schema 2, records, object reference assignment in Inspect, UI lists, and migration from Use v1. Use v1 and direct bindings keep working unchanged.
 
 Tests: [runtime](/source/src/ts/tests/server/logic.spec.ts.txt) and [publication](/source/src/ts/tests/server/mapEditor.spec.ts.txt).

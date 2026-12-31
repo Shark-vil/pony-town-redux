@@ -2,6 +2,8 @@
  * Object logic shared by the TypeScript SDK and Blueprint graphs. A graph compiles to the same
  * {@link Behavior} an author writes by hand, and both act only through {@link LogicContext}.
  */
+import type { UiPanel } from './logicUi';
+export type { UiPanel } from './logicUi';
 export type Vector = readonly [x: number, y: number];
 export type ScalarType = 'boolean' | 'int' | 'number' | 'string' | 'vector' | 'object' | 'player';
 export type ValueType = ScalarType | `list:${ScalarType}`;
@@ -47,6 +49,8 @@ export interface Behavior {
 	message?: Readonly<Record<string, Handler>>;
 	timer?: Readonly<Record<string, Handler>>;
 	changed?: Readonly<Record<string, Handler>>;
+	/** Button presses and input submissions by element: `button` or `input`. */
+	ui?: Readonly<Record<string, Handler>>;
 }
 
 /**
@@ -82,6 +86,9 @@ export interface LogicContext {
 	remove(ref: string | null): boolean;
 	/** Private system message. */
 	say(player: string | null, text: string): boolean;
+	/** Show a panel to one connected player. A newer panel replaces the previous one. */
+	showUi(player: string | null, panel: string, content: UiPanel): boolean;
+	hideUi(player: string | null, panel: string): boolean;
 }
 
 export function isScalar(type: ScalarType, value: unknown): boolean {

@@ -61,6 +61,19 @@ export function createChannel(world: World, map: ServerMap, schema: Contract) {
 	return channel;
 }
 
+/**
+ * The map's channel when it has the same schema, otherwise a new one when the map has none.
+ * A map holds one channel, so a mode with its own contract includes the built-in messages.
+ */
+export function mapChannel(world: World, map: ServerMap, schema: Contract) {
+	const existing = channels.get(map);
+	if (existing) return existing.schema.signature === schema.signature ? existing : undefined;
+	if (world.mode.id !== schema.mode) return undefined;
+	const channel = new ModeChannel(world, map, schema);
+	channels.set(map, channel);
+	return channel;
+}
+
 export function disposeChannel(map: ServerMap) {
 	channels.get(map)?.dispose();
 }

@@ -172,6 +172,10 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	cancel() {
 		if (this.busy) return;
+		if (this.logicOpen) {
+			this.finishLogic();
+			return;
+		}
 		if (this.graphOpen) {
 			this.finishGraph();
 			return;
@@ -274,6 +278,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		selected.binding = directUse(trade, { ...offer });
 		this.error = '';
 	}
+	logicOpen = false;
 	logicStatus = '';
 	/** Schema 2 graphs are authored as JSON. The canvas still edits Use v1 only. */
 	async loadLogic(input: HTMLInputElement) {
@@ -306,6 +311,15 @@ export class MapEditor implements OnInit, OnDestroy {
 	finishGraph(binding?: GraphBinding) {
 		if (binding && this.selected && this.access.bind) this.selected.binding = binding;
 		this.graphOpen = false;
+		this.focusAfterGraph = true;
+		this.draw();
+	}
+	finishLogic(logic?: ObjectLogic) {
+		if (logic && this.selected && this.access.bind) {
+			delete this.selected.binding;
+			this.selected.logic = logic;
+		}
+		this.logicOpen = false;
 		this.focusAfterGraph = true;
 		this.draw();
 	}
@@ -422,7 +436,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.graphOpen || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.graphOpen || this.logicOpen || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;

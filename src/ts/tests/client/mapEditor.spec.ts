@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
+import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
 import type { BlueprintEditor } from '../../components/shared/map-editor/blueprint-editor';
 import type { MapEditor } from '../../components/shared/map-editor/map-editor';
@@ -22,6 +23,100 @@ describe('Map editor', () => {
 	} finally {
 		globals.KeyboardEvent = KeyboardEvent;
 	}
+
+	it('builds a logic graph on the canvas: nodes, typed wires, variables, undo and errors', async () => {
+		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');
+		const board: any = new LogicEditor(cd, hostStub());
+		board.item = { id: 'copy' };
+		board.ngOnInit();
+		expect(board.nodes).empty;
+		expect(board.issue).undefined;
+		// A Use event and a Branch start an unfinished graph; it stays editable and shows the missing input.
+		const use = board.catalog.find((e: any) => e.spec.op === 'event.use')!;
+		board.selectEntry(use);
+		expect(board.nodes).length(1);
+		// A lone event has no wires and is already valid; the Branch without a condition is not.
+		expect(board.issue).undefined;
+		board.selectEntry(board.catalog.find((e: any) => e.spec.op === 'flow.branch')!);
+		expect(board.nodes).length(2);
+		expect(board.issue?.message).equal('Connect or enter condition.');
+		expect(board.issue?.port).equal('condition');
+		// Two Branch nodes cannot share the same event; the graph refuses the wire and keeps the draft.
+		board.selectEntry(board.catalog.find((e: any) => e.spec.op === 'event.init')!);
+		const useId = board.graph.nodes.find((n: any) => n.op === 'event.use')!.id;
+		const initId = board.graph.nodes.find((n: any) => n.op === 'event.init')!.id;
+		const branch = board.graph.nodes.find((n: any) => n.op === 'flow.branch')!;
+		board.connect(useId + '.next', branch.id + '.in');
+		expect(board.issue?.message).match(/already|Connect or enter/);
+		board.connect(initId + '.next', branch.id + '.in');
+		// Two events may share a handler input; one output still runs only once.
+		expect(board.graph.execution).eql([[useId + '.next', branch.id + '.in'], [initId + '.next', branch.id + '.in']]);
+		// A constant feeds the condition; a wrong type is refused on the wire.
+		board.selectEntry(board.catalog.find((e: any) => e.spec.op === 'const.boolean')!);
+		const constant = board.graph.nodes.find((n: any) => n.op === 'const.boolean')!;
+		board.connect(constant.id + '.value', branch.id + '.condition');
+		// The constant has an unwired literal input; the inspector names it until it is filled.
+		expect(board.issue?.node).equal(constant.id);
+		expect(board.issue?.port).equal('value');
+		board.setValue(constant.id, 'value', true);
+		expect(board.issue).undefined;
+		const text = board.catalog.find((e: any) => e.spec.op === 'const.string')!;
+		board.selectEntry(text);
+		const stringNode = board.graph.nodes.find((n: any) => n.op === 'const.string')!;
+		board.setValue(stringNode.id, 'value', 'text');
+		const before = board.graph;
+		board.connect(stringNode.id + '.value', branch.id + '.condition');
+		expect(board.graph).equal(before);
+		expect(board.error).match(/Incompatible/);
+		// Variables: add, rename type, reset on incompatible initial, remove.
+		board.addVariable('open');
+		expect(board.graph.variables).eql([{ name: 'open', type: 'boolean', scope: 'object', initial: false }]);
+		board.setVariable('open', { type: 'int', initial: false as any });
+		expect(board.graph.variables[0].initial).null;
+		board.setVariable('open', { persist: true, scope: 'player', public: true });
+		expect(board.graph.variables[0]).include({ persist: true, scope: 'player' });
+		expect(board.graph.variables[0].public).undefined;
+		board.selectEntry(board.catalog.find((e: any) => e.spec.op === 'var.get')!);
+		const get = board.graph.nodes.find((n: any) => n.op === 'var.get')!;
+		board.setName(get.id, 'open');
+		expect(board.issue?.node).equal('get');
+		board.removeVariable('open');
+		expect(board.graph.variables).empty;
+		expect(board.issue?.node).equal(get.id);
+		// Undo restores the variable and the node name.
+		board.go(board.index - 1);
+		expect(board.graph.variables.length).equal(1);
+		// The get node reads a player variable, so it needs the player input.
+		expect(board.issue?.node).equal('get');
+		expect(board.issue?.port).equal('player');
+		// Remove a node drops its wires.
+		const count = board.graph.nodes.length;
+		board.removeNode(branch.id);
+		expect(board.graph.nodes.length).equal(count - 1);
+		expect(board.graph.execution.some((e: any) => e[0].startsWith(branch.id))).false;
+		expect(board.graph.values.some(([, to]: string[]) => to.startsWith(branch.id))).false;
+		// Loading a file validates it and keeps the draft on error.
+		const file = (data: string, size = 100) => ({ files: [{ text: async () => data, size }] } as any);
+		const current = board.graph;
+		await board.load(file('{"graph":{}}'));
+		expect(board.graph).equal(current);
+		expect(board.error).match(/Cannot import/);
+		const built: any = {
+			...emptyGraph(),
+			nodes: [{ id: 'use', op: 'event.use', version: 1 }, { id: 'send', op: 'object.send', version: 1, name: 'toggle', values: {} },
+				{ id: 'door', op: 'object.find', version: 1, values: { key: 'door' } }],
+			execution: [['use.next', 'send.in']] as [string, string][],
+			values: [['door.result', 'send.target']] as [string, string][],
+		};
+		await board.load(file(JSON.stringify({ graph: built })));
+		expect(board.error).empty;
+		// A message without a payload is valid; with a literal payload it stays valid too.
+		expect(board.issue).undefined;
+		built.nodes[1] = { ...built.nodes[1], values: { value: 1 } };
+		await board.load(file(JSON.stringify({ graph: built })));
+		expect(board.issue).undefined;
+		expect(new TextEncoder().encode(JSON.stringify({ graph: board.graph })).length).below(3000);
+	});
 
 	it('keeps graph edits, errors and steps away from the original copy and rejects unsafe files', async () => {
 		const board = new Blueprint(cd, hostStub());

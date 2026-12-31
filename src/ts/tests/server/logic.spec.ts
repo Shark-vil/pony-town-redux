@@ -8,6 +8,7 @@ import type { Behavior, LogicContext } from '../../common/logic';
 import { compileGraph, emptyGraph, LogicGraph, logicError, LogicNode } from '../../common/logicGraph';
 import { MapType, TileType } from '../../common/interfaces';
 import { MapLogic } from '../../server/logic';
+import { receiveMode, syncChannel } from '../../server/modeNetwork';
 import { createServerMap } from '../../server/serverMap';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { town } from '../../server/maps/town';
@@ -222,6 +223,60 @@ describe('Object logic', () => {
 		expect(count).equal(63);
 		tick();
 		expect(count).equal(127);
+	});
+
+	it('shows a personal panel, checks events and drops it with its owner', () => {
+		const frames: any[] = [];
+		first.modeMessage = (...args) => frames.push(args);
+		second.modeMessage = (...args) => frames.push(args);
+		let presses = 0, actor = '';
+		const panel = { title: 'Counter', text: 'Zero', progress: 40, input: 'Name', button: 'Add' };
+		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+			use: (ctx, event) => { actor = event.actor!; ctx.showUi(actor, 'main', panel); },
+			ui: { button: ctx => { presses++; ctx.showUi(actor, 'main', { ...panel, text: 'One', progress: 100 }); } },
+		});
+		use(ref, first);
+		syncChannel(world, first);
+		const open = frames.find(f => f[2] === 'town:uiPanel');
+		expect(JSON.parse(open![3])).include({ title: 'Counter', text: 'Zero', progress: 40, button: 'Add' });
+		const session = frames.find(f => f[1] === 0)!;
+		const send = (element: string, value: string) => receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 1, { element, value }]), 'command');
+		expect(send('button', '')).eql({ data: '' });
+		expect(presses).equal(1);
+		expect(send('other', '')).eql({ error: 'refused' });
+		frames.length = 0;
+		syncChannel(world, first);
+		expect(JSON.parse(frames.find(f => f[2] === 'town:uiPanel')![3])).include({ text: 'One', progress: 100 });
+		// The second player has no panel and cannot send events for the first one's.
+		expect(receiveMode(world, second, JSON.stringify([session[0], 2, 'town:uiEvent', 1, { element: 'button', value: '' }]), 'command')).eql({ error: 'refused' });
+		expect(frames.some(f => f[2] === 'town:uiPanel' && f[0] === second)).false;
+		logic.remove(ref);
+		frames.length = 0;
+		syncChannel(world, first);
+		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
+	});
+
+	it('shows and hides a panel from a graph and validates the element', () => {
+		const frames: any[] = [];
+		first.modeMessage = (...args) => frames.push(args);
+		const graph: LogicGraph = {
+			...emptyGraph(),
+			nodes: [node('use', 'event.use'), node('show', 'ui.show', { name: 'main', values: {
+				title: 'Counter', text: 'Zero', progress: 40, button: 'Add' } }), node('press', 'event.ui', { name: 'button' }),
+				node('hide', 'ui.hide', { name: 'main' })],
+			execution: [['use.next', 'show.in'], ['press.next', 'hide.in']],
+			values: [['use.actor', 'show.player'], ['press.actor', 'hide.player']],
+		};
+		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, compileGraph(graph));
+		use(ref, first);
+		syncChannel(world, first);
+		const session = frames.find(f => f[1] === 0)!;
+		expect(frames.some(f => f[2] === 'town:uiPanel')).true;
+		frames.length = 0;
+		receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 1, { element: 'button', value: '' }]), 'command');
+		syncChannel(world, first);
+		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
+		expect(logicError({ ...emptyGraph(), nodes: [node('u', 'event.ui', { name: 'other' })] })?.message).match(/button or input/);
 	});
 
 	it('keeps the JSON graphs in the guide valid', () => {

@@ -1,5 +1,6 @@
 import { boundedFrame, Contract, frame, Message } from '../common/modeNetwork';
 import type { GameServer } from '../common/serverContracts';
+import { uiClientMode } from './logicUiMode';
 
 /** A static mode entry. Return a cleanup function for the view and any DOM listeners. */
 export interface ClientMode {
@@ -23,7 +24,7 @@ export class ClientChannel {
 	private received = new Map<string, number>();
 	private closed = false;
 
-	constructor(private schema: Contract, readonly ticket: string, private server: Pick<GameServer, 'modeCommand' | 'modeRequest'>,
+	constructor(readonly schema: Contract, readonly ticket: string, private server: Pick<GameServer, 'modeCommand' | 'modeRequest'>,
 		private outstanding: Set<Promise<unknown>>, private traffic: { time: number; bytes: number }[]) { }
 
 	private encode<T>(m: Message, data: T) {
@@ -115,7 +116,8 @@ export class ClientChannel {
 export class ModeConnection {
 	private traffic: { time: number; bytes: number }[] = [];
 	private outstanding = new Set<Promise<unknown>>();
-	private channel?: ClientChannel;
+	/** The open channel, for a view that sends commands on the current map. */
+	channel?: ClientChannel;
 	private dispose?: () => void;
 
 	constructor(private modes: readonly ClientMode[]) { }
@@ -123,8 +125,12 @@ export class ModeConnection {
 	receive(server: GameServer, ticket: string, sequence: number, id: string, data: string) {
 		if (!sequence) {
 			this.close();
-			const mode = this.modes.find(entry => entry.schema.mode === id);
-			if (!mode || mode.schema.signature !== data) return false;
+			// A mode with its own channel opens it; otherwise the built-in UI channel of that mode opens.
+			let mode = this.modes.find(entry => entry.schema.mode === id);
+			if (!mode) {
+				try { mode = uiClientMode(id); } catch { return false; }
+			}
+			if (mode.schema.signature !== data) return false;
 			this.channel = new ClientChannel(mode.schema, ticket, server, this.outstanding, this.traffic);
 			this.dispose = mode.open(this.channel);
 		} else if (ticket === this.channel?.ticket) {

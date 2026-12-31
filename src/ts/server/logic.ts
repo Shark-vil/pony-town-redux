@@ -5,13 +5,16 @@ import { tileHeight, tileWidth } from '../common/constants';
 import { ponyCollidersBounds } from '../common/colliders';
 import { isOutsideMap } from '../common/collision';
 import type { MapObject } from '../common/mapEditor';
+import { logicUiContract, UI_EVENT_ID, UI_PANEL_ID, UI_PANEL_NAME, uiPanelField, UiPanel } from '../common/logicUi';
+import { mapChannel, ModeChannel } from './modeNetwork';
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
 import { validVariables } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { filterBadWords } from '../common/swears';
+import { filterUrls } from './chat';
 import { ServerFlags } from '../common/interfaces';
-import { filterUrls, saySystem } from './chat';
+import { saySystem } from './chat';
 import { logger } from './consoleLogger';
 import { canUseObject, setEntityName } from './entityUtils';
 import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
@@ -51,6 +54,8 @@ interface Instance {
 }
 
 const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, SPAWN_LIMIT = 16, OBJECT_LIMIT = 256, DELAY_QUEUE = 16;
+/** One panel per player per map. */
+const PANEL_LIMIT = 4;
 const STATE_BYTES = 256 * 1024;
 const sprites = new Set(editorEntities.map(e => e.type));
 const logics = new WeakMap<ServerMap, MapLogic>();
@@ -69,6 +74,8 @@ export class MapLogic {
 	private dirty = false;
 	private saved = 0;
 	private broken = false;
+	private channel?: ModeChannel;
+	private panels = new Map<string, { owner: Instance; name: string; panel: UiPanel }>();
 
 	constructor(private world: World, readonly map: ServerMap, private file?: string) {
 		this.load();
@@ -105,6 +112,37 @@ export class MapLogic {
 			if (object.authored) this.destroy(ref, object, false);
 		}
 		this.queue = this.queue.filter(e => e.target.alive);
+	}
+
+	/** The built-in UI channel. Absent when the map already has an incompatible channel. */
+	private uiChannel() {
+		if (this.channel) return this.channel;
+		const mode = this.world.mode.id;
+		const schema = logicUiContract(mode);
+		const channel = mapChannel(this.world, this.map, schema);
+		if (!channel) return;
+		channel.state(schema.find(mode + ':' + UI_PANEL_ID) as any, (character: string) => {
+			const entry = this.panels.get(character);
+			if (!entry?.owner.alive) throw new Error('No panel');
+			return entry.panel;
+		});
+		channel.on(schema.find(mode + ':' + UI_EVENT_ID) as any, (actor: IClient, data: { element: string; value: string }) => {
+			const entry = this.panels.get(actor.characterId);
+			const { owner, panel } = entry || {};
+			if (!owner || !owner.alive || panel!.enabled === false) return;
+			if (data.element === 'button' && !panel!.button || data.element === 'input' && !panel!.input) return;
+			if (data.element !== 'button' && data.element !== 'input') return;
+			this.emit(owner, owner.behavior.ui?.[data.element], { actor: actor.characterId, value: data.element === 'input' ? data.value : null });
+			this.pump();
+		});
+		return this.channel = channel;
+	}
+
+	/** Remove an object the mode placed. Published objects leave with publication. */
+	remove(ref: string) {
+		const object = this.objects.get(ref);
+		if (object) this.destroy(ref, object, true);
+		this.pump();
 	}
 
 	/** Why published objects cannot join the ones TypeScript already placed. */
@@ -149,6 +187,7 @@ export class MapLogic {
 	dispose() {
 		this.flush();
 		this.queue.length = 0;
+		this.panels.clear();
 		this.objects.clear();
 		this.keys.clear();
 	}
@@ -293,6 +332,7 @@ export class MapLogic {
 		for (const [other, child] of this.objects) {
 			if (child.owner === ref) this.destroy(other, child, notify);
 		}
+		for (const [character, entry] of this.panels) if (entry.owner === object) this.panels.delete(character);
 		this.world.removeEntity(object.entity, this.map);
 		this.objects.delete(ref);
 		if (object.place.key) this.keys.delete(object.place.key);
@@ -430,6 +470,25 @@ export class MapLogic {
 				const client = this.client(player);
 				if (!client) return false;
 				saySystem(client, filterBadWords(filterUrls(text)));
+				return true;
+			},
+			showUi: (player, name, content) => {
+				const client = this.client(player);
+				if (!client || !owner.alive || !UI_PANEL_NAME.test(name) || !this.uiChannel()) return false;
+				const clean = uiPanelField.read({
+					text: '', input: '', button: '', progress: -1, enabled: true, ...content,
+				}) as UiPanel;
+				if (clean.progress !== undefined && (clean.progress < 0 || clean.progress > 100)) return false;
+				const known = [...this.panels.values()].filter(e => e.owner === owner && e.name !== name).length;
+				if (!this.panels.has(client.characterId) && this.panels.size >= PANEL_LIMIT * this.world.clients.length || known >= PANEL_LIMIT) return false;
+				this.panels.set(client.characterId, { owner, name, panel: clean });
+				return true;
+			},
+			hideUi: (player, name) => {
+				const client = this.client(player);
+				const entry = client && this.panels.get(client.characterId);
+				if (!client || !entry || entry.owner !== owner || entry.name !== name) return false;
+				this.panels.delete(client.characterId);
 				return true;
 			},
 		};

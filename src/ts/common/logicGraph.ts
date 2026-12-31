@@ -36,10 +36,11 @@ export interface NodeSpec {
 	title: string;
 	inputs: Port[];
 	outputs: Port[];
+	/** A UI handler is keyed by the element name. */
+	name?: 'variable' | 'name' | 'element';
 	/** Execution outputs. A node without `in` and outputs is pure. */
 	exec: string[];
 	execIn: boolean;
-	name?: 'variable' | 'name';
 }
 
 type Read = (input: string) => Value;
@@ -91,6 +92,7 @@ event('event.exit', 'On Exit area');
 event('event.message', 'On Message', 'name');
 event('event.timer', 'On Timer', 'name');
 event('event.changed', 'On Variable changed', 'variable');
+event('event.ui', 'On UI button or input', 'element');
 
 act('flow.branch', 'Flow', 'Branch', 'condition:boolean', '', 'true false', read => ({ out: bool(read('condition')) ? 'true' : 'false' }));
 act('flow.sequence', 'Flow', 'Sequence', '', '', 'first second third', () => ({}));
@@ -215,6 +217,15 @@ act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created
 	const created = ctx.spawn(str(read('sprite')), vec(read('position')));
 	return { ...result(created !== null), values: { created } };
 });
+act('ui.show', 'Player', 'Show panel', 'player:player title:string text:string progress:number button:string', '', 'done refused', (read, ctx, node) => {
+	const progress = read('progress');
+	return result(ctx.showUi(ref(read('player')), node.name!, {
+		title: str(read('title')), text: str(read('text')), progress: progress === null ? undefined : num(progress),
+		button: str(read('button')) || undefined,
+	}));
+}, 'name');
+act('ui.hide', 'Player', 'Hide panel', 'player:player', '', 'done refused', (read, ctx, node) =>
+	result(ctx.hideUi(ref(read('player')), node.name!)), 'name');
 act('object.remove', 'Object', 'Remove', 'target:object', '', 'done refused', (read, ctx) => result(ctx.remove(ref(read('target')))));
 act('player.say', 'Player', 'Private message', 'player:player text:string', '', 'done refused', (read, ctx) =>
 	result(ctx.say(ref(read('player')), str(read('text')))));
@@ -271,6 +282,7 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 		if (!spec || node.version !== 1) return { node: node.id, message: 'Unknown node or version: ' + String(node.op).slice(0, 48) + ' v' + node.version + '.' };
 		if (spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
 		if (spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
+		if (spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
 		if (spec.category === 'Event') {
 			const key = node.op + ':' + (node.name || '');
 			if (handlers.has(key)) return { node: node.id, message: 'This event already has a handler. Use Sequence.' };
@@ -280,7 +292,7 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 		for (const [key, v] of Object.entries(node.values || {})) {
 			const port = spec.inputs.find(p => p.name === key);
 			const type = port && portType(graph, node, port);
-			const ok = type && (type === 'any' ? scalarTypes.some(t => isValue(t as ValueType, v)) || valueTypes.some(t => isValue(t, v)) : isValue(type, v));
+			const ok = type && (type === 'any' ? valueTypes.some(t => isValue(t, v)) : isValue(type, v));
 			if (!ok) return { node: node.id, port: key, message: 'Value does not match ' + (type || 'any port') + '.' };
 		}
 	}
@@ -324,8 +336,9 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 		for (const port of specs.get(node.op)!.inputs) {
 			// An unwired player input on a variable node means "not a player variable".
 			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
-			// A message can carry no payload.
-			if (node.op === 'object.send' && port.name === 'value') continue;
+			// A message and a UI panel can carry no payload.
+			if ((node.op === 'object.send' && port.name === 'value') ||
+				(node.op === 'ui.show' && ['text', 'progress', 'button'].includes(port.name))) continue;
 			if (!used.has('>' + node.id + '.' + port.name) && node.values?.[port.name] === undefined)
 				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
 		}

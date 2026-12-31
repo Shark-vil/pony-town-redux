@@ -1,0 +1,120 @@
+.toolbar.mb-2
+	strong.me-2 Blueprint · Logic
+	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
+	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") Add node
+	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
+	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
+	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!issue") Save draft
+	button.btn.btn-sm.btn-default(type="button", (click)="file.click()") Load draft
+	input.d-none(#file type="file" accept=".json", (change)="load(file)")
+	.zoom.ms-auto
+		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(.8)" aria-label="Zoom out" title="Zoom out") −
+		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(1.25)" aria-label="Zoom in" title="Zoom in") {{'+'}}
+		button.btn.btn-sm.btn-default(type="button", (click)="fit()" title="Fit graph in view") Fit
+	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
+.board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
+	section.library(*ngIf="panelOpen" aria-label="Graph and nodes")
+		strong Graph
+		small Several events, variables, typed wires and loops. Schema 2.
+		label Node catalog
+			input.form-control.form-control-sm(type="search" placeholder="Find a node", [(ngModel)]="search")
+		ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(search) }")
+		small Requires Edit and Bind. Publishing also requires Publish.
+	.viewport(#view tabindex="0" role="group" aria-label="Logic graph. Drag empty space or use arrow keys to pan. Scroll to zoom.",
+		[style.backgroundPosition]="panX + 'px ' + panY + 'px'", [style.backgroundSize]="24 * zoom + 'px ' + 24 * zoom + 'px'",
+		(pointerdown)="panDown($event)", (wheel)="wheel($event)", (scroll)="scrolled(view)", (keydown)="panKey($event)", (contextmenu)="contextMenu($event)")
+		.title(aria-hidden="true") Logic
+		.empty(*ngIf="!nodes.length")
+			p.mb-1 Right-click the canvas or choose Add node to begin.
+		.world([style.transform]="'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'")
+			svg.wires(width="1" height="1")
+				svg:g(*ngFor="let edge of wires; trackBy: trackWire", [attr.class]="'edge ' + wireType(edge)")
+					svg:path.wire([attr.d]="wirePath(edge)")
+					svg:path.wire-hit([attr.d]="wirePath(edge)", tabindex="0", role="button",
+						[attr.aria-label]="'Disconnect ' + edge[0] + ' → ' + edge[1]", (click)="disconnect(edge)", (keydown)="wireKey($event, edge)")
+						svg:title Disconnect {{edge[0]}} → {{edge[1]}}
+					svg:text(*ngIf="wireType(edge) !== 'exec'", [attr.x]="wireLabel(edge).x", [attr.y]="wireLabel(edge).y") {{wireLabel(edge).text}}
+				svg:path.wire.pending(*ngIf="linkPath() as path", [attr.d]="path")
+			.node(*ngFor="let node of nodes; trackBy: trackNode", [class.error]="issue?.node === node.id",
+				[style.left.px]="position(node.id).x", [style.top.px]="position(node.id).y", [style.height.px]="height(node)")
+				button.header(type="button", [title]="nodeTitle(node) + '. Drag or use arrow keys to move. Select to edit.'",
+					(pointerdown)="headerDown($event, node.id)", (click)="headerClick($event, node.id)", (keydown)="nodeKey($event, node.id)")
+					span {{nodeTitle(node)}}
+				.pins.in
+					button.pin(type="button", *ngFor="let pin of node.inputs; trackBy: trackPin", [class]="'pin ' + pin.type",
+						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [class.error]="issue?.node === node.id && issue?.port === pin.name",
+						[attr.aria-pressed]="link === pin.port", [attr.aria-label]="'Input ' + pin.port",
+						(pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						i
+						span {{pin.label}}
+				.pins.out
+					button.pin(type="button", *ngFor="let pin of node.outputs; trackBy: trackPin", [class]="'pin ' + pin.type",
+						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [class.error]="issue?.node === node.id && issue?.port === pin.name",
+						[attr.aria-pressed]="link === pin.port", [attr.aria-label]="'Output ' + pin.port",
+						(pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						span {{pin.label}}
+						i
+				.fields(*ngIf="fields(node) as rows", (pointerdown)="$event.stopPropagation()")
+					ng-container(*ngFor="let row of rows; trackBy: trackRow")
+						label {{row.label}}
+						input.form-control.form-control-sm(*ngIf="row.kind === 'number'", type="number", step="any", [attr.aria-label]="row.name",
+							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event === null ? null : +$event)")
+						input.form-control.form-control-sm(*ngIf="row.kind === 'boolean'", type="checkbox", [attr.aria-label]="row.name",
+							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event)")
+						input.form-control.form-control-sm(*ngIf="row.kind === 'text'", type="text", maxlength="96", [attr.aria-label]="row.name",
+							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event)")
+		.node-picker(*ngIf="picker as menu" role="group" aria-label="Add Logic node",
+			[style.left.px]="menu.x", [style.top.px]="menu.y", [style.width.px]="menu.width", [style.maxHeight.px]="menu.height",
+			(keydown)="pickerKey($event)")
+			input.form-control.form-control-sm(#pickerSearch type="search" aria-label="Search nodes" placeholder="Search nodes", [(ngModel)]="pickerQuery")
+			ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(pickerQuery) }")
+	section.inspector(*ngIf="inspectorOpen" aria-label="Inspector")
+		strong Inspector
+		small {{issue ? (issue.node ? issue.node + (issue.port ? '.' + issue.port : '') + ' · ' : '') + issue.message : 'Graph is valid.'}}
+		ng-container(*ngIf="selectedNode as node")
+			strong {{nodeTitle(node)}}
+			ng-container(*ngIf="nodeSpec(node) as spec")
+				label(*ngIf="spec.name")
+					| Name ({{spec.name}})
+					select.form-select.form-select-sm(*ngIf="spec.name === 'variable'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
+						option(*ngFor="let v of graph.variables", [value]="v.name") {{v.name}}
+					select.form-select.form-select-sm(*ngIf="spec.name === 'element'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
+						option(value="button") button
+						option(value="input") input
+					input.form-control.form-control-sm(*ngIf="spec.name === 'name'", type="text", maxlength="48", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
+			button.btn.btn-sm.btn-danger(type="button", (click)="removeNode(node.id)") Remove node
+		strong Variables
+		small Object, map or player state. Persistent values are saved to the map's state file.
+		.variable(*ngFor="let v of graph.variables; trackBy: trackVariable")
+			.variable-head
+				strong {{v.name}}
+				button.btn.btn-sm.btn-default(type="button", [attr.aria-label]="'Remove variable ' + v.name", (click)="removeVariable(v.name)") Remove
+			label Scope
+				select.form-select.form-select-sm([ngModel]="v.scope", (ngModelChange)="setVariable(v.name, { scope: $event })")
+					option(value="object") Object
+					option(value="map") Map
+					option(value="player") Player
+			label Type
+				select.form-select.form-select-sm([ngModel]="v.type", (ngModelChange)="setVariable(v.name, { type: $event, initial: null })")
+					option(*ngFor="let t of valueTypes", [value]="t") {{t}}
+			label Initial
+				input.form-control.form-control-sm(type="text", [ngModel]="valueText(v.initial)", (ngModelChange)="setVariable(v.name, { initial: parseValue(v.type, $event) })")
+			label.check
+				input(type="checkbox", [ngModel]="!!v.persist", [disabled]="isReference(v.type)", (ngModelChange)="setVariable(v.name, { persist: $event || undefined })")
+				| Persist
+			label.check
+				input(type="checkbox", [ngModel]="!!v.public", [disabled]="v.scope !== 'object'", (ngModelChange)="setVariable(v.name, { public: $event || undefined })")
+				| Public to other objects
+		form.add-variable((ngSubmit)="addVariable(name.value); name.value = ''")
+			input.form-control.form-control-sm(#name type="text", maxlength="32", placeholder="New variable", aria-label="New variable name")
+			button.btn.btn-sm.btn-default(type="submit") Add variable
+.toolbar.mt-2
+	small.me-auto(role="status") {{error || (link ? 'Choose the matching pin, or press Escape.' : 'Drag between pins, or select two, to connect. Select a wire to disconnect it.')}}
+	button.btn.btn-default((click)="back.emit()") Back
+	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!issue") Use logic
+
+ng-template(#catalogList let-entries)
+	small(*ngIf="!entries.length") No matching nodes.
+	button.btn.btn-sm.btn-default.catalog-entry(type="button", *ngFor="let entry of entries; trackBy: trackEntry", (click)="selectEntry(entry)")
+		strong {{entry.spec.category}} · {{entry.spec.title}}
+		small {{entry.spec.op}}

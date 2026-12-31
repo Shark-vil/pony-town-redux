@@ -9,6 +9,7 @@ import { GameService } from '../services/gameService';
 import { Model, Friend } from '../services/model';
 import { version, host, contactEmail, twitterLink, discordLink, copyrightName, contactDiscord, telegramLink } from '../../client/data';
 import { PonyTownGame } from '../../client/game';
+import { currentUiPanel, sendUiEvent, watchUiPanel } from '../../client/logicUiMode';
 import { playerStatuses } from '../../client/status';
 import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircle, faHorseHead, faQuestionCircle } from '../../client/icons';
 import { PlayerStatus, EntityPlayerState, OAuthProvider, Action } from '../../common/interfaces';
@@ -97,6 +98,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	private reloadModalRef?: BsModalRef;
 	private reloadInterval?: any;
 	private subscriptions: Subscription[] = [];
+	private unwatchUi?: () => void;
 	private announcerTimeout?: any;
 	private lastSelectedId = 0;
 	private appliedBackgroundPowerSave?: boolean;
@@ -154,10 +156,21 @@ export class App implements OnInit, OnDestroy, DoCheck {
 	get canUseTier4Profiles() {
 		return this.model.supporter >= 4;
 	}
+	gameUi = currentUiPanel();
+	sendUiAction(event: { element: 'button' | 'input'; value: string }) {
+		const channel = this.game.socket?.client?.modes.channel;
+		if (!channel || !this.gameUi) return;
+		try {
+			sendUiEvent(channel, event.element, event.value);
+		} catch {
+			// Busy or closed channel: the next server snapshot restores the panel.
+		}
+	}
 	get editingActions() {
 		return this.game.editingActions;
 	}
 	ngOnInit() {
+		this.unwatchUi = watchUiPanel(panel => this.gameUi = panel);
 		if (this.cookies.analyticsAvailable) {
 			this.subscriptions.push(this.router.events.subscribe(event => {
 				if (typeof ga !== 'undefined' && event instanceof NavigationEnd && this.url !== event.url) {
@@ -225,6 +238,7 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		document.removeEventListener('mousedown', this.documentMouseDownCapture, true);
 		document.removeEventListener('click', this.playButtonClick, true);
 		this.subscriptions.forEach(s => s.unsubscribe());
+		this.unwatchUi?.();
 	}
 	trackByTier4Profile(_index: number, profile: Tier4Profile) {
 		return profile.id;

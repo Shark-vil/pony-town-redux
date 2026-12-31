@@ -2,7 +2,7 @@
 
 ## Season 3 — Patch 1 | Experimental
 
-- Map authors can load object logic from a file in Map editor: variables, messages between objects, triggers and collision changes. The visual canvas does not edit it yet.
+- Map authors can build object logic on a canvas in Map editor: several events, variables, typed wires, branches and loops. Objects can show a small panel to one player with text, a progress bar, a button and an input.
 - Blueprint opens empty on decorative copies. Add nodes from the searchable right-click menu, use a connected recipe, or explicitly convert an existing Use binding.
 - In Map editor, remove eligible base scenery from a draft and place a fresh copy from Objects. Build cliff edges with existing faces, corners, trim and terrain.
 - Grounded hoofsteps on the Town bridge and wooden piers sound like wood. Water still splashes beside them.
