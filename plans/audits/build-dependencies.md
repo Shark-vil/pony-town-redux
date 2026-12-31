@@ -40,3 +40,12 @@ Remove-Item Env:NODE_OPTIONS
 - The Gulp size summary moved from 9.76 MB to 10.15 MB, and from 2.42 MB to 2.56 MB gzip across the files it reports.
 
 See the [prioritized migration queue](../README.md#dependency-migration) for the remaining stages and their acceptance checks.
+
+## Fast asset copy on Node 24
+
+A fresh local [Docker build](../../Dockerfile) of the `619f5fea` source ZIP stopped at `assetsCopy` with “Did you forget to signal async completion?” An unchanged retry succeeded. On Linux Node 24.24.0, 40 copies in a single process also passed. The failure recurred with separate processes.
+
+To reproduce, use a disposable unpacked build with dependencies, the config template copied to `config.json` and the three generated images under `assets/images`. In that directory only, copy [gulpfile.js](../../gulpfile.js) to `copy.cjs`. Append `pack = {}; module.exports = { default: assetsCopy };` to isolate the inherited pack copy. Run `node node_modules/gulp/bin/gulp.js --gulpfile copy.cjs default --fast` in a new process for each trial with an empty build directory. Check the exit status, compare the 337 entries in `build/rev-manifest.json` and count the files under `build/assets`.
+
+* The original task failed 4 times in 35 runs and once in 18 control runs. In a separate trace, all three failures in 25 runs wrote the manifest and 337 files. The `gulp-if` bypass stream emitted `finish` and `end` without `close`. Other streams closed.
+* Omitting the bypass from both image pipelines passed 25 and then 65 trials. The shared stage selector passed another 35. SHA-256 of the JSON array of sorted key and value pairs matched the control at `333c4ef0386d28e4e46d501a4ab689b287a415e197e2a54120c20cfaa3d4f540`. Normal builds still use the [optimizer](../../tools/build-assets.cjs) and its [pixel checks](../../tools/build-assets.test.cjs).

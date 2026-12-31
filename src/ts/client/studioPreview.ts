@@ -64,6 +64,7 @@ export class StudioPreview {
 	private light = createLightData(Season.Summer);
 	private entity?: Entity;
 	private options = { ...defaultDrawOptions };
+	timing?: { fps: number; frames: number };
 	blocked = false;
 	pose: keyof typeof poses = 'stand';
 	faceRight = false;
@@ -248,12 +249,17 @@ export class StudioPreview {
 		}
 		state.animation = test === 'pony' ? poses[this.pose] : test === 'fly' ? fly : test === 'walk' && this.water ? swim : stand;
 		state.animationFrame = loopingFrame(time, state.animation.fps, state.animation.frames.length);
+		this.timing = library ? e.seekAnimation?.(time) : undefined;
 		if (test === 'pony') {
+			if (state.animation.frames.length > 1) {
+				this.timing = { fps: state.animation.fps, frames: state.animation.frames.length };
+			}
 			state.headTurned = this.headTurned;
 			// The standard apple seat gives a useful starting point even before a grip is added.
 			state.holding = { ...e, pickableX: e.pickableX ?? 29, pickableY: e.pickableY ?? 47 };
 			drawPony(batch, this.pony, state, stageX, stageY, ponyOptions);
 		} else if (test === 'bat') {
+			this.timing = this.bat.seekAnimation?.(time);
 			this.bat.draw!(batch, options);
 			const { batX, batY } = project.grip || { batX: 0, batY: 14 };
 			e.draw?.call({ ...e, x: center + toWorldX(batX), y: center + toWorldY(batY) }, batch, options);

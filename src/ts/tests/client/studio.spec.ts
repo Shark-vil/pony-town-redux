@@ -246,6 +246,30 @@ describe('Studio', () => {
 		}
 	});
 
+	it('seeks a catalog animation independently of the draft and follows the lit torch clip', () => {
+		const preview = new StudioPreview(createCanvas(256, 192), atlas);
+		const draft = new StudioDraft(atlas, fingerprint);
+		const saved = draft.saved;
+		const sample = (ms: number, hour = 12) => {
+			preview.draw(draft.project, 'edit', hour, ms, false, undefined, true);
+			const ctx = preview.canvas.getContext('2d')!;
+			return createHash('sha256').update(ctx.getImageData(0, 0, 256, 192).data).digest('hex');
+		};
+		preview.set(draft.project, Season.Summer, TileType.Grass, 'bat');
+		const start = sample(0);
+		expect(sample(125)).not.equal(start);
+		expect(preview.timing).deep.equal({ fps: 8, frames: 4 });
+		expect(sample(500)).equal(start);
+		expect(sample(0)).equal(start);
+		preview.set(draft.project, Season.Summer, TileType.Grass, 'torch');
+		expect(sample(125)).equal(sample(0));
+		expect(preview.timing).deep.equal({ fps: 8, frames: 1 });
+		expect(sample(125, 0)).not.equal(sample(0, 0));
+		expect(preview.timing).deep.equal({ fps: 8, frames: 6 });
+		expect(draft.saved).equal(saved);
+		preview.dispose();
+	});
+
 	it('previews both grips, turns and body frames at game scale without editing the draft', () => {
 		const draft = new StudioDraft(atlas, fingerprint);
 		draft.edit(() => {

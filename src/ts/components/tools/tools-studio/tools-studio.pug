@@ -76,7 +76,7 @@
 				select.form-control(*ngIf="!target && hasActive", [ngModel]="activeClip", [disabled]="!!project.autoLight", (ngModelChange)="active=$event;time=0;refresh()", [attr.aria-label]="t('Animation state','Состояние анимации')")
 					option([ngValue]="false") {{t('Default · 0','Основное · 0')}}
 					option([ngValue]="true") {{t('Active · 1','Активное · 1')}}
-				small(*ngIf="!target && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{frameRate}} FPS
+				small(*ngIf="(!target || preview?.timing) && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{frameRate}} FPS
 			small {{t('Local preview. Lighting is approximate. Check the built view in Play.', 'Локальный просмотр. Свет приближённый. Проверьте вид в игре.')}}
 		section.inspector
 			.bar

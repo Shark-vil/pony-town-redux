@@ -96,6 +96,9 @@ const manifest = cb => {
 };
 
 let pack;
+// In --fast builds gulp-if creates a through2 stream that can leave pipeline() pending on Node 24.
+const imageOptimizers = () => argv.fast ? [] : [optimizeImages()];
+
 const generateSprites = async () => {
 	fs.mkdirSync('tools/output/images', { recursive: true });
 	fs.rmSync(spriteStamp, { force: true });
@@ -104,7 +107,7 @@ const generateSprites = async () => {
 	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
-		gulpif(!argv.fast, optimizeImages()),
+		...imageOptimizers(),
 		gulp.dest('assets/images'));
 	fs.writeFileSync(spriteStamp, pack.report.fingerprint);
 };
@@ -177,7 +180,7 @@ const assetsCopy = () => pipeline(
 			yield file;
 		}
 	},
-	gulpif(!argv.fast, optimizeImages()),
+	...imageOptimizers(),
 	rev(),
 	gulp.dest('build/assets'),
 	rev.manifest(),

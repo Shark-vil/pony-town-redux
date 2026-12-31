@@ -92,6 +92,7 @@ export interface Entity extends SharedEntity {
 	oy?: number;
 	oz?: number;
 	draw?(batch: PaletteSpriteBatch, options: DrawOptions): void;
+	seekAnimation?(ms: number): { fps: number; frames: number };
 
 	// light
 	lightOn?: boolean;

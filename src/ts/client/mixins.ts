@@ -127,6 +127,17 @@ export function mixAnimation(
 		let animation = 0;
 		let lastFrame = 0;
 
+		// Studio can scrub either way without running live updates or inheriting a random start.
+		if (typeof TOOLS !== 'undefined' && TOOLS) {
+			base.seekAnimation = function (ms) {
+				const state = getAnimationFromEntityState(this.state);
+				animation = animations?.[state] ? state : 0;
+				const frames = animations?.[animation].length ?? anim.frames.length;
+				time = (loopingFrame(ms, fps, frames) + .5) / fps;
+				return { fps, frames };
+			};
+		}
+
 		const getFrame = (options: DrawOptions, state: EntityState) => {
 			let frameNumber = Math.floor(time * fps);
 

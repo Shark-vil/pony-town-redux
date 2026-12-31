@@ -97,9 +97,13 @@ export class ToolsStudio implements OnInit, OnDestroy {
 	get activeClip() { return this.project.autoLight ? isNight(HOUR_LENGTH * this.hour) : this.active; }
 	get clip() { return (this.activeClip && this.layer.active) || this.layer; }
 	get motion() { return this.tab === 'effects' && !this.target ? this.project.bobbing : undefined; }
-	get firstFrame() { return this.motion ? 0 : this.clip.first || 0; }
-	get frameRate() { return this.motion?.fps ?? this.layer.fps; }
-	get frames() { return this.motion?.values.length ?? (this.clip.last ?? (this.entry.frames || 1) - 1) - this.firstFrame + 1; }
+	get firstFrame() { return this.preview?.timing || this.target || this.motion ? 0 : this.clip.first || 0; }
+	get frameRate() { return this.preview?.timing?.fps ?? this.motion?.fps ?? this.layer.fps; }
+	get frames() {
+		if (this.preview?.timing) return this.preview.timing.frames;
+		if (this.target) return 1;
+		return this.motion?.values.length ?? (this.clip.last ?? (this.entry.frames || 1) - 1) - this.firstFrame + 1;
+	}
 	get frame() { return loopingFrame(this.time, this.frameRate, this.frames) + this.firstFrame; }
 	get testing() { return this.test === 'walk' || this.test === 'fly'; }
 
@@ -257,6 +261,7 @@ export class ToolsStudio implements OnInit, OnDestroy {
 		if (this.isTrader) this.edit(() => this.trader.sprite = key);
 		else if (this.list === 'objects') {
 			this.object = key;
+			this.time = 0;
 			this.error = '';
 			this.refresh();
 		} else this.replaceLayer(this.atlas.layer(key));
