@@ -50,12 +50,15 @@
 						span {{item.name}}
 			ng-container(*ngIf="tool === 'Inspect'")
 				.fields
-					small(*ngIf="!layout.objects.length") Place a sprite in Objects to inspect it.
-					select.form-select.form-select-sm(*ngIf="layout.objects.length" aria-label="Placed object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
-						option(value="" disabled) Select a copy
-						option(*ngFor="let item of layout.objects", [value]="item.id") {{item.label || item.sprite}} · {{item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
+					small(*ngIf="!inspectable.length") Place a sprite in Objects to inspect it.
+					select.form-select.form-select-sm(*ngIf="inspectable.length" aria-label="Inspect object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
+						option(value="" disabled) Select scenery or a copy
+						option(*ngFor="let item of inspectable", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
 					small(*ngIf="locked") You need Bind permission to edit this copy.
-					fieldset.properties(*ngIf="selected as item", [disabled]="busy || locked")
+					ng-container(*ngIf="baseSelected && selected as item")
+						small Base scenery · {{item.x | number:'1.0-2'}}, {{item.y | number:'1.0-2'}}. Remove it in this draft or place another from Objects.
+						button.btn.btn-sm.btn-danger(type="button", (click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove base scenery
+					fieldset.properties(*ngIf="!baseSelected && selected as item", [disabled]="busy || locked")
 						.pair(*ngIf="trade")
 							button.btn.btn-sm.btn-default((click)="traderFile.click()", [disabled]="pendingObject") Load trader
 							input.d-none(#traderFile type="file" accept=".json", (change)="loadTrader(traderFile)")
@@ -87,7 +90,7 @@
 								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
 						.pair(*ngIf="access.bind && operations.length")
-							button.btn.btn-sm.btn-default((click)="graphOpen = true") {{item.binding?.graph ? 'Edit Blueprint' : 'Blueprint'}}
+							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="graphOpen = true") {{item.binding?.graph ? 'Edit Blueprint' : 'Blueprint'}}
 							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
 						ng-container(*ngIf="operation as op")
 							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}

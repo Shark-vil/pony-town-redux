@@ -16,6 +16,18 @@ Edit allows private drafts. Add Publish to apply a revision or roll it back. Add
 4. Choose **Playtest** and walk up to the table with the arrow keys. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
 5. Choose **End playtest**, then **Cancel → Discard**. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
 
+## Remove base scenery
+
+In **Inspect**, select an eligible object on the grid or from **Inspect object**. For example, select one of Town's harbor barrels or an Expedition trail torch. **Remove base scenery** hides it in the draft. Undo and Redo switch it back and forth. Use **Objects** to search for the same sprite and place an independent copy. Fixed scenery, spawns, exits and scripted objects are protected.
+
+Playtest checks the draft's collision. Publish to remove the original for everyone in the instance. Roll back to restore its original position, appearance and collision. Other map instances keep their own scenery. On islands, the existing construction tools still handle their own scenery and save slots.
+
+## Build a cliff edge
+
+Search **Objects** for `cliff`. Choose a middle face, ends and the matching corners or side trim. At placement, the editor snaps cliff anchors to half-tile X and whole-tile Y, like the Town builder. Keep **Collision → Sprite** to use each piece's existing shape.
+
+Paint the ground behind the edge separately in **Terrain**. Town uses ordinary grass and dirt with the cliff artwork and colliders. **Elevated dirt** is the raised tile variant used in the cave. For a small example place a row of three south faces, then paint a dirt strip immediately north of the anchors. Leave an approach around one end and walk both sides in **Playtest**. The editor does not create a portal or a ramp when you place a cliff.
+
 ## Resize and publish
 
 1. Choose **Resize → East**, enter `1` in **Regions** and select **Expand → Preview resize**. A green strip shows the extra eight tiles. **Apply resize** changes your draft. Try Undo and Redo. West and north move the original coordinates by eight per region. East and south leave them unchanged.
@@ -29,7 +41,7 @@ Keep spawns and doorways clear of solid objects. If a player moves into the crop
 
 Public and personal layouts and grants survive restarts in `settings/map-editor`. Back up this directory along with the database. The key covers server, mode, map and instance. A party layout lasts for the party’s lifetime, including an idle map unloading. A later party with the same number starts fresh.
 
-The server builds the mode map first. It then applies the published dimensions, paint and placed objects. Seasonal terrain changes underneath the paint. A temporary change such as missing grass keeps its remaining time across publication. Repainting that cell with a different tile replaces it immediately. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
+The server builds the mode map first. It then applies the published dimensions, paint, scenery removals and placed objects. Records without scenery removals still load in the original format. New removal records store the permanent names supplied by the map builder, so identical objects at the same coordinates remain distinct. Seasonal terrain changes underneath the paint. A temporary change such as missing grass keeps its remaining time across publication. Repainting that cell with a different tile replaces it immediately. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
 
 If a save fails, check write access and free space. Stop the server before inspecting the revision and any leftover `.tmp` file. Copy both to a backup first. Restore a matching build and a valid record for that instance, then restart. A rejected record leaves the original file untouched and the base map playable. Resolve the load warning before publishing or changing grants.
 

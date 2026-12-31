@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { sample } from 'lodash';
 import * as entities from '../../common/entities';
+import { addEditorScenery } from '../editorLayout';
 import { pathTo } from '../paths';
 import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
 import { World, goToMap } from '../world';
@@ -113,6 +114,7 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 	addTorch(15.88, 29.75);
 
 	// pier
+	map.woodenDecks = [rect(40, 18, 8, 4), rect(44, 22, 4, 2), rect(27, 40, 1, 2)];
 
 	const px = 1 / tileWidth;
 	const plankWidth = 78 / tileWidth;
@@ -124,7 +126,7 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 	add(entities.pierLeg(43.00, 22.58));
 	add(entities.pierLeg(44.84, 22.58));
 	add(entities.pierLeg(46.65, 22.58));
-	add(entities.barrel(46.83, 23.35));
+	addEditorScenery(world, map, 'pier-barrel', entities.barrel(46.83, 23.35));
 	add(entities.lanternOn(46.19, 23.38));
 	add(entities.lanternOn(42.63, 21.42));
 	add(entities.lanternOn(47.00, 18.96));

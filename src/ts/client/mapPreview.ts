@@ -1,12 +1,14 @@
 import { createCamera } from '../common/camera';
 import { isStaticCollision } from '../common/collision';
 import { deserializeTiles } from '../common/compress';
-import { REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
-import { getEntityType } from '../common/entities';
+import { REGION_SIZE, tileWidth } from '../common/constants';
+import { getEntityKeys, getEntityType } from '../common/entities';
 import { MapFlags, Point, ToolsMapInfo } from '../common/interfaces';
-import { EditorLayout, EditorScene } from '../common/mapEditor';
+import { EditorLayout, EditorScene, MapObject, Scenery } from '../common/mapEditor';
+import { toScreenYWithZ } from '../common/positionUtils';
 import { createRegion } from '../common/region';
 import { HOUR_LENGTH } from '../common/timeUtils';
+import { getMapHeightAt } from '../common/worldMap';
 import { paletteSpriteSheet } from '../generated/sprites';
 import { drawBatch } from '../graphics/contextSpriteBatch';
 import { mockPaletteManager } from '../graphics/paletteManager';
@@ -44,11 +46,16 @@ export class MapPreview {
 	};
 	private painted: EditorLayout['tiles'] = [];
 	readonly objects = new Map<string, Entity>();
+	private readonly scenery = new Map<string, Scenery>();
+	readonly baseScenery = new Map<string, Entity>();
+	visibleScenery: MapObject[] = [];
 
 	constructor(readonly scene: EditorScene) {
 		fakePaletteManager(() => {
-			for (const [type, x, y, finish] of scene.scenery) {
-				addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
+			for (const entry of scene.scenery) {
+				const [type, x, y, finish, id] = entry;
+				if (id) this.scenery.set(id, entry);
+				else addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
 			}
 		});
 	}
@@ -59,6 +66,22 @@ export class MapPreview {
 		for (const entity of this.objects.values()) removeEntity(this.map, entity);
 		this.objects.clear();
 		fakePaletteManager(() => {
+			const hidden = new Set(layout.removedScenery);
+			this.visibleScenery = [];
+			for (const [id, [type, x, y, finish]] of this.scenery) {
+				const current = this.baseScenery.get(id);
+				if (hidden.has(id)) {
+					if (current) removeEntity(this.map, current);
+					this.baseScenery.delete(id);
+				} else {
+					if (!current) {
+						const entity = createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, this.scene);
+						this.baseScenery.set(id, entity);
+						addEntity(this.map, entity);
+					}
+					this.visibleScenery.push({ id, sprite: getEntityKeys()[type], x, y, label: '', collision: 'sprite', range: 4 });
+				}
+			}
 			for (const { id, x, y, sprite, collision, range } of layout.objects) {
 				const e = createAnEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, mockPaletteManager, this.scene);
 				this.objects.set(id, e);
@@ -77,8 +100,9 @@ export class MapPreview {
 			batch.translate(-origin.x, -origin.y);
 			drawMap(batch, this.map, camera, {} as Pony, this.options, this.tileSets, []);
 			if (position && player?.palettePonyInfo) {
+				const z = getMapHeightAt(this.map, position.x, position.y, HOUR_LENGTH * 12);
 				drawPony(batch, player.palettePonyInfo, player.ponyState,
-					Math.round(position.x * tileWidth), Math.round(position.y * tileHeight),
+					Math.round(position.x * tileWidth), toScreenYWithZ(position.y, z),
 					{ ...player.drawingOptions, selected: false });
 			}
 		});

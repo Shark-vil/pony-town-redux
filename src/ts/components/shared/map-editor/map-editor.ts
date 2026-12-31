@@ -7,9 +7,9 @@ import { PonyTownGame } from '../../../client/game';
 import * as icons from '../../../client/icons';
 import { MapPreview } from '../../../client/mapPreview';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
-import { getEntityKeys, placeableEntities } from '../../../common/entities';
-import { houseTiles, Point } from '../../../common/interfaces';
-import { EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation } from '../../../common/mapEditor';
+import { editorEntities, getEntityKeys } from '../../../common/entities';
+import { Point } from '../../../common/interfaces';
+import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
 import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
@@ -26,10 +26,11 @@ type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 })
 export class MapEditor implements OnInit, OnDestroy {
 	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
+	@ViewChild('graphOpener') graphOpener?: ElementRef<HTMLButtonElement>;
 	@Output() close = new EventEmitter<void>();
 	readonly icons = icons;
-	readonly tiles = houseTiles;
-	readonly palette = placeableEntities.map(({ name, type }) => ({ type, name, key: getEntityKeys()[type] }));
+	readonly tiles = editorTiles;
+	readonly palette = editorEntities.map(({ name, type }) => ({ type, name, key: getEntityKeys()[type] }));
 	readonly access: EditorAccess;
 	readonly tools: Tool[] = ['Objects', 'Terrain', 'Inspect', 'Resize'];
 	items = this.palette;
@@ -46,6 +47,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	impact?: EditorImpact;
 	publishAction?: 'publish' | 'rollback';
 	selected?: MapObject;
+	inspectable: MapObject[] = [];
 	graphOpen = false;
 	trader?: TraderPrefab;
 	operations: MapOperation[] = [];
@@ -66,6 +68,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	private origin = { x: 0, y: 0 };
 	private drag?: { id: number; start: Point; center: Point; pointer: Point; pan: boolean; object?: MapObject };
 	private frame = 0;
+	private focusAfterGraph = false;
 	private resize?: ResizeObserver;
 	private changes?: Subscription;
 	private token?: string;
@@ -150,7 +153,8 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.undo = !!result.undo;
 			this.redo = !!result.redo;
 			this.preview?.update(layout);
-			const item = layout.objects.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
+			this.inspectable = [...this.preview?.visibleScenery || [], ...layout.objects];
+			const item = this.inspectable.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
 			this.inspect(item);
 			if (command.action === 'change') this.message = 'Object updated.';
 			if (command.action === 'place') this.setTool('Inspect');
@@ -168,8 +172,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	cancel() {
 		if (this.busy) return;
 		if (this.graphOpen) {
-			this.graphOpen = false;
-			this.draw();
+			this.finishGraph();
 			return;
 		}
 		if (this.publishAction) {
@@ -201,7 +204,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	selectById(id: string) {
 		if (this.busy || this.pendingObject) return;
-		const item = this.layout.objects.find(item => item.id === id);
+		const item = this.inspectable.find(item => item.id === id);
 		if (item) {
 			this.center = { x: item.x, y: item.y };
 			this.select(item);
@@ -223,6 +226,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	get locked() {
 		return !this.access.bind && !!this.selected?.binding;
 	}
+	get baseSelected() { return !!this.selected && baseSceneryId.test(this.selected.id); }
 	get pendingObject() {
 		return !isEqual(this.selected, this.original);
 	}
@@ -272,6 +276,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	finishGraph(binding?: GraphBinding) {
 		if (binding && this.selected && this.access.bind) this.selected.binding = binding;
 		this.graphOpen = false;
+		this.focusAfterGraph = true;
 		this.draw();
 	}
 	setOperation(id: string) {
@@ -299,13 +304,13 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	private objectAt(p: Point) {
 		// Prefer the cell under the sprite, then test the painted bounds for tall objects.
-		const list = this.layout.objects;
+		const list = this.inspectable;
 		for (let i = list.length - 1; i >= 0; i--) {
 			if (Math.floor(list[i].x) === Math.floor(p.x) && Math.floor(list[i].y) === Math.floor(p.y)) return list[i];
 		}
 		for (let i = list.length - 1; i >= 0; i--) {
 			const item = list[i];
-			const bounds = this.preview?.objects.get(item.id)?.bounds;
+			const bounds = (this.preview?.objects.get(item.id) || this.preview?.baseScenery.get(item.id))?.bounds;
 			const dx = (p.x - item.x) * tileWidth;
 			const dy = (p.y - item.y) * tileHeight;
 			if (bounds && dx >= bounds.x && dx < bounds.x + bounds.w && dy >= bounds.y && dy < bounds.y + bounds.h) return item;
@@ -346,7 +351,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		else if (!drag.pan) {
 			if (drag.object) {
 				this.select(drag.object);
-				if (Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) this.place(this.cursor);
+				if (!this.baseSelected && Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) this.place(this.cursor);
 			} else this.place(this.cell(drag.start));
 		}
 		this.draw();
@@ -363,13 +368,13 @@ export class MapEditor implements OnInit, OnDestroy {
 				w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, tile: this.tile,
 			});
 		} else if (this.tool === 'Objects' && this.sprite) {
-			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + .5 });
-		} else if (this.tool === 'Inspect' && this.selected && !this.locked) {
-			this.send({ action: 'change', object: { ...this.selected, x: x + .5, y: y + .5 } });
+			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + (this.sprite.startsWith('cliff-') ? 0 : .5) });
+		} else if (this.tool === 'Inspect' && this.selected && !this.locked && !this.baseSelected) {
+			this.send({ action: 'change', object: { ...this.selected, x: x + .5, y: y + (this.selected.sprite.startsWith('cliff-') ? 0 : .5) } });
 		} else {
 			const item = this.objectAt(start);
 			if (item) this.select(item);
-			else this.message = 'Choose a sprite in Objects first.';
+			else this.message = 'Choose eligible scenery or a placed copy.';
 		}
 	}
 	private walk(end: Point) {
@@ -417,6 +422,10 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (this.frame || this.disposed) return;
 		this.frame = requestAnimationFrame(() => {
 			this.frame = 0;
+			if (this.focusAfterGraph) {
+				this.focusAfterGraph = false;
+				this.graphOpener?.nativeElement.focus({ preventScroll: true });
+			}
 			if (this.preview) this.render(this.preview);
 		});
 	}
@@ -436,9 +445,10 @@ export class MapEditor implements OnInit, OnDestroy {
 			for (let x = 0; x <= width; x++) ctx.fillRect(x * tileWidth, 0, 1, height * tileHeight);
 			for (let y = 0; y <= height; y++) ctx.fillRect(0, y * tileHeight, width * tileWidth, 1);
 		}
-		for (const item of this.layout.objects) {
+		for (const item of this.inspectable) {
 			const selected = item.id === this.selected?.id;
-			if (selected && this.tool === 'Inspect') {
+			if (baseSceneryId.test(item.id) && (!selected || this.tool !== 'Inspect')) continue;
+			if (selected && this.tool === 'Inspect' && !this.baseSelected) {
 				ctx.beginPath();
 				ctx.ellipse(item.x * tileWidth, item.y * tileHeight, item.range * tileWidth, item.range * tileHeight, 0, 0, 2 * Math.PI);
 				ctx.strokeStyle = 'rgba(255,255,255,.8)';

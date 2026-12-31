@@ -73,6 +73,7 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 	if (info.useOwnMap) map.useOwnMap = true;
 	if (info.lockedTiles) map.lockedTiles = new Set(info.lockedTiles);
 	if (info.floorBounds) map.floorBounds = info.floorBounds;
+	if (info.woodenDecks) map.woodenDecks = info.woodenDecks;
 	if (info.protectedFloors) map.protectedFloors = new Set(info.protectedFloors);
 	return map;
 }

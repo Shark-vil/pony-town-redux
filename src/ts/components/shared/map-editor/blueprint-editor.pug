@@ -1,57 +1,83 @@
 .toolbar.mb-2
-	strong Blueprint · Use
-	button.btn.btn-sm.btn-default((click)="go(index - 1)", [disabled]="index <= 0") Undo
-	button.btn.btn-sm.btn-default((click)="go(index + 1)", [disabled]="index === history.length - 1") Redo
-	button.btn.btn-sm.btn-default((click)="save()", [disabled]="!!problem") Save draft
-	button.btn.btn-sm.btn-default((click)="file.click()") Load draft
+	strong.me-2 Blueprint · Use
+	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
+	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") Add node
+	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
+	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
+	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!problem") Save draft
+	button.btn.btn-sm.btn-default(type="button", (click)="file.click()") Load draft
 	input.d-none(#file type="file" accept=".json", (change)="load(file)")
-.board
-	section.library
-		label Nodes
-			input.form-control.form-control-sm(type="search" placeholder="Find an operation", [(ngModel)]="search")
-		button.btn.btn-sm.btn-default(*ngFor="let choice of choices", [class.active]="op.id === choice.id", [attr.aria-pressed]="op.id === choice.id", (click)="choose(choice)") {{choice.name}}
-		small(*ngIf="!choices.length") No matching operations.
+	.zoom.ms-auto
+		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(.8)" aria-label="Zoom out" title="Zoom out") −
+		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(1.25)" aria-label="Zoom in" title="Zoom in") {{'+'}}
+		button.btn.btn-sm.btn-default(type="button", (click)="fit()" title="Fit graph in view") Fit
+	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
+.board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
+	section.library(*ngIf="panelOpen" aria-label="Graph and operations")
+		strong Graph
+		small One Use event, one action, one typed input and an optional Wait.
+		label Node catalog
+			input.form-control.form-control-sm(type="search" placeholder="Find a node or recipe", [(ngModel)]="search")
+		ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(search) }")
 		small Requires Edit and Bind. Publishing also requires Publish.
-		output(*ngIf="step >= 0", aria-live="polite")
-			strong {{trace[step] ? 'Before ' + trace[step] : 'Finished'}}
-			span Actor · Test player
-			span Target · {{item.label || item.sprite}} ({{item.x}}, {{item.y}})
-			span(*ngIf="binding.graph.delay") Time · {{step > trace.indexOf('wait') ? binding.graph.delay : 0}} s
-			span {{op.field}} = {{display}}
-			strong(*ngIf="result") {{result}}
-	section.flow(aria-label="Use connections" tabindex="0")
-		.toolbar
-			small.me-auto Select a node to set a breakpoint.
-			button.btn.btn-sm.btn-default((click)="zoom = 1" title="Fit graph", [disabled]="zoom === 1") Fit
-			button.btn.btn-sm.btn-default((click)="zoom = zoom === 1 ? 1.25 : 1.5" title="Zoom in on graph" aria-label="Zoom in on graph", [disabled]="zoom === 1.5") +
-		.plane(tabindex="0" aria-label="Use graph. Scroll to pan.")
-			.program([style.width.%]="zoom * 100", [style.fontSize.em]="zoom")
-				.sources
-					button.node([class.current]="trace[step] === 'use'", [attr.aria-pressed]="breakpoint === 'use'", (click)="breakpoint = 'use'")
-						strong Use
-						span Connected player
-						span {{item.label || item.sprite}}
-					button.node.value([class.current]="trace[step] === 'input'", [attr.aria-pressed]="breakpoint === 'input'", (click)="breakpoint = 'input'")
-						strong {{op.type | titlecase}}
-						span {{display}}
-				.wires
-					.track
-						ng-container(*ngFor="let edge of ports.execution; trackBy: portId")
-							button.wire([attr.aria-pressed]="connected('execution', edge)", [title]="portTitle(edge)", [attr.aria-label]="portTitle(edge)", (click)="toggle('execution', edge)")
-								span {{connected('execution', edge) ? '↓' : '+'}} Run
-							button.node(*ngIf="edge[1] === 'wait.exec'", [class.current]="trace[step] === 'wait'", [attr.aria-pressed]="breakpoint === 'wait'", (click)="breakpoint='wait'") Wait {{binding.graph.delay}} s
-					.track.value(*ngFor="let edge of ports.values; let i=index; trackBy: portId")
-						button.wire([attr.aria-pressed]="connected('values', edge)", [title]="portTitle(edge)", [attr.aria-label]="portTitle(edge)", (click)="toggle('values', edge)")
-							span {{connected('values', edge) ? '↓' : '+'}} {{i === 0 ? 'Actor' : i === 1 ? 'Target' : op.field}}
-				button.node([class.current]="trace[step] === 'action'", [attr.aria-pressed]="breakpoint === 'action'", (click)="breakpoint='action'")
-					strong {{op.name}}
-					span {{op.id}} · v{{op.version || 1}}
-					span(*ngIf="op.once") One use per map load
-		small.legend
-			span Execution
-			span.value Values
-			span ● Break before
-	section.inspector
+	.viewport(#view tabindex="0" role="group" aria-label="Use graph. Drag empty space or use arrow keys to pan. Scroll to zoom.",
+		[style.backgroundPosition]="panX + 'px ' + panY + 'px'", [style.backgroundSize]="24 * zoom + 'px ' + 24 * zoom + 'px'",
+		(pointerdown)="panDown($event)", (wheel)="wheel($event)", (scroll)="scrolled(view)", (keydown)="panKey($event)", (contextmenu)="contextMenu($event)")
+		.title(aria-hidden="true") Use
+		.empty(*ngIf="!nodes.length")
+			p.mb-1 Right-click the canvas or choose Add node to begin.
+			button.btn.btn-sm.btn-default(*ngIf="direct as action", type="button", (click)="convert(); view.focus({preventScroll: true})") Convert direct Use · {{action.name}}
+		.world([style.transform]="'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'")
+			svg.wires(width="1" height="1")
+				svg:g(*ngFor="let edge of wires; trackBy: trackWire", [attr.class]="'edge ' + wireType(edge)")
+					svg:path.wire([attr.d]="wirePath(edge)")
+					svg:path.wire-hit([attr.d]="wirePath(edge)" tabindex="0" role="button",
+						[attr.aria-label]="'Disconnect ' + edge[0] + ' → ' + edge[1]", (click)="disconnect(edge)", (keydown)="wireKey($event, edge)")
+						svg:title Disconnect {{edge[0]}} → {{edge[1]}}
+					svg:text(*ngIf="wireType(edge) !== 'exec'", [attr.x]="wireLabel(edge).x", [attr.y]="wireLabel(edge).y") {{wireLabel(edge).text}}
+				svg:path.wire.pending(*ngIf="linkPath() as path", [attr.d]="path")
+			.node(*ngFor="let node of nodes; trackBy: trackNode", [class]="'node ' + node.id", [class.current]="trace[step] === node.id",
+				[style.left.px]="position(node.id).x", [style.top.px]="position(node.id).y", [style.height.px]="height(node)")
+				button.header(type="button", [attr.aria-pressed]="breakpoint === node.id",
+					[title]="nodeTitle(node.id) + '. Drag or use arrow keys to move. Select to break before it.'",
+					(pointerdown)="headerDown($event, node.id)", (click)="headerClick($event, node.id)", (keydown)="nodeKey($event, node.id)")
+					span.dot(*ngIf="breakpoint === node.id" aria-hidden="true") ●
+					span {{nodeTitle(node.id)}}
+				.pins.in
+					button.pin(type="button", *ngFor="let pin of node.inputs; trackBy: trackPin", [class]="'pin ' + pin.type", [attr.data-port]="pin.port",
+						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [attr.aria-pressed]="link === pin.port",
+						[attr.aria-label]="'Input ' + pin.port", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						i
+						span {{pin.label}}
+				.pins.out
+					button.pin(type="button", *ngFor="let pin of node.outputs; trackBy: trackPin", [class]="'pin ' + pin.type", [attr.data-port]="pin.port",
+						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [attr.aria-pressed]="link === pin.port",
+						[attr.aria-label]="'Output ' + pin.port", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						span {{pin.label}}
+						i
+				.fields(*ngIf="node.id === 'input' && op as op", (pointerdown)="$event.stopPropagation()")
+					input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [attr.aria-label]="op.field", [min]="op.min", [max]="op.max", [ngModel]="binding.args[op.field]", (ngModelChange)="input($event)")
+					input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [attr.aria-label]="op.field", [maxlength]="op.maxLength", [ngModel]="binding.args[op.field]", (ngModelChange)="input($event)")
+					ng-container(*ngIf="offer as sale")
+						input.form-control.form-control-sm(type="text" maxlength="64" aria-label="Dialogue", [ngModel]="sale.dialogue", (ngModelChange)="inputOffer('dialogue', $event)")
+						input.form-control.form-control-sm(type="number" min="1" max="99" step="1" aria-label="Stock per map load", [ngModel]="sale.stock", (ngModelChange)="inputOffer('stock', $event)")
+		.node-picker(*ngIf="picker as menu" role="group" aria-label="Add Blueprint node",
+			[style.left.px]="menu.x", [style.top.px]="menu.y", [style.width.px]="menu.width", [style.maxHeight.px]="menu.height",
+			(keydown)="pickerKey($event)")
+			input.form-control.form-control-sm(#pickerSearch type="search" aria-label="Search nodes" placeholder="Search nodes or recipes", [(ngModel)]="pickerQuery")
+			ng-container(*ngIf="replacement; else pickerEntries")
+				ng-container(*ngTemplateOutlet="replace")
+			ng-template(#pickerEntries)
+				ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(pickerQuery) }")
+	section.inspector(*ngIf="inspectorOpen && !op" aria-label="Inspector")
+		strong Inspector
+		small Add an action to see its inputs.
+		label(*ngIf="binding.graph.delay") Delay (seconds)
+			select.form-select.form-select-sm([ngModel]="binding.graph.delay", (ngModelChange)="delay($event)")
+				option(*ngFor="let n of [0,1,2,3,4,5,6,7,8,9,10]", [ngValue]="n") {{n}}
+		strong Preview
+		small Complete the graph to preview it.
+	section.inspector(*ngIf="inspectorOpen && op as op" aria-label="Inspector")
 		strong Inspector
 		small {{op.help || 'Use the connected actor and this copy.'}}
 		label(*ngIf="!offer") {{op.field | titlecase}}
@@ -66,18 +92,39 @@
 			select.form-select.form-select-sm([ngModel]="binding.graph.delay", (ngModelChange)="delay($event)")
 				option(*ngFor="let n of [0,1,2,3,4,5,6,7,8,9,10]", [ngValue]="n") {{n}}
 		strong Preview
-		small Local test. No live changes.
+		small {{examples.length ? 'Local examples. No live changes.' : 'Checks the inputs and order. No live action runs.'}}
 		label(*ngIf="examples.length") Start with
 			select.form-select.form-select-sm([(ngModel)]="example", (ngModelChange)="step = -1")
 				option(*ngFor="let ex of examples; let i=index", [ngValue]="i") {{ex.label}}
 		label Break before
-			select.form-select.form-select-sm([(ngModel)]="breakpoint", [disabled]="!trace.length")
+			select.form-select.form-select-sm([ngModel]="breakpoint", (ngModelChange)="setBreakpoint($event)", [disabled]="!trace.length")
 				option(*ngFor="let n of trace", [value]="n") {{n}}
 		.toolbar
 			button.btn.btn-sm.btn-default((click)="advance(true)", [disabled]="!!problem || step >= trace.length") Run
 			button.btn.btn-sm.btn-default((click)="advance(false)", [disabled]="!!problem || step >= trace.length") Step
 			button.btn.btn-sm.btn-default((click)="step = -1") Reset
+		output(*ngIf="step >= 0", aria-live="polite")
+			strong {{trace[step] ? 'Before ' + trace[step] : 'Finished'}}
+			span Actor · Test player
+			span Target · {{item.label || item.sprite}} ({{item.x}}, {{item.y}})
+			span(*ngIf="binding.graph.delay") Time · {{step > trace.indexOf('wait') ? binding.graph.delay : 0}} s
+			span {{op.field}} = {{display}}
+			strong(*ngIf="result") {{result}}
+.toolbar.mt-2(*ngIf="replacement && !picker")
+	ng-container(*ngTemplateOutlet="replace")
 .toolbar.mt-2
-	small.me-auto(role="status") {{error || problem || 'Select a wire to disconnect or reconnect it.'}}
+	small.me-auto(role="status") {{error || problem || (link ? 'Choose the matching pin, or press Escape.' : '') || 'Drag between pins, or select two, to connect. Select a wire to disconnect it.'}}
 	button.btn.btn-default((click)="back.emit()") Back
 	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!problem") Use graph
+
+ng-template(#catalogList let-entries)
+	small(*ngIf="!entries.length") No matching nodes.
+	button.btn.btn-sm.btn-default.catalog-entry(type="button", *ngFor="let entry of entries; trackBy: trackEntry",
+		[disabled]="entryState(entry) === 'Already added'", (click)="selectEntry(entry)")
+		strong {{entry.category}} · {{entry.name}}
+		small {{entryState(entry) ? entryState(entry) + ' · ' : ''}}{{entry.detail}}
+
+ng-template(#replace)
+	small(role="status") {{replacement?.node ? 'Replacing the action removes its typed input and connected wires.' : 'Starting this recipe replaces the current graph.'}}
+	button.btn.btn-sm.btn-default(type="button", (click)="cancelReplacement()") Keep current
+	button.btn.btn-sm.btn-danger(type="button", (click)="selectEntry(replacement!, true)") {{replacement?.node ? 'Replace action' : 'Replace graph'}}

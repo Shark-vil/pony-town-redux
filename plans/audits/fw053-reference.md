@@ -82,6 +82,8 @@ Use [Prepare a sprite and trader](../../docs/guide/studio.md) to repeat the work
 
 Studio first painted in 1,033 ms on `gUTleOL-xz`. The measured JS heap moved from 36.9 MB to 53.9 MB. Seven visits disposed the observed listeners and frame requests. These are single-machine measurements with different entry routes from the earlier Entity sample. The integrated workflow requires one catalog and renderer to maintain. The separate utility's full engine preview still cannot be built against Redux without an adapter. FW05.3 stays open for substantive parity gaps.
 
+On 31 December the [production replay](../framework-log.md#blueprint-graph-workspace-and-library-playback) stepped library animations at the selected view's frame count and rate. Physical touch, artwork and lighting checks remain open.
+
 ## Standalone browser comparison
 
 The later BrowserMCP check used the unmodified static reference page at the same pinned revision, served only on `127.0.0.1:18790`. A temporary read-only HTTP server supplied the three legacy sheets and generated sprite descriptions from the disposable build. It also served a local project label and an empty object list to reproduce the missing catalog. This avoided opening a folder on the user's machine. No files from the reference were added to the game.

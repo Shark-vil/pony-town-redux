@@ -2,6 +2,9 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Kept partial Blueprint graphs and node layout in the workspace. Direct and graph bindings still use the same validated Use v1 format and mode operations.
+- Published scenery removals use stable map-local keys in version 2 editor records. Version 1 records still load. The cliff palette reuses existing sprite and collider registrations.
+- Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.
 - Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.
 - Added 254 Ogg hoofstep samples through Git LFS and documented their sources in `licenses/LICENSE_HOOFSTEPS.txt`. Added browser preferences for the player sound audience, volume and UI feedback.
 - Added GitLab mirroring, adopted MIT for the project code and included the separate asset notices in Docker images and source releases. The synthesized UI sounds and 16 Linden furniture and decor sprites use CC BY 4.0.

@@ -8,6 +8,7 @@ import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } f
 import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
+import { addEditorScenery } from '../editorLayout';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
 	pickCandy, checkBasket, pickEgg, pickClover, positionClover, createBunny
@@ -1985,10 +1986,11 @@ export function createMainMap(world: World): ServerMap {
 	addWoodenFence(90, 28, 12, false, false, true);
 	add(entities.lanternOn(77.97, 36.42));
 	add(entities.lanternOn(73.81, 39.21));
-	add(entities.box(81.91, 39.13));
-	add(entities.box(83.03, 39.50));
+	addEditorScenery(world, map, 'market-box-west', entities.box(81.91, 39.13));
+	addEditorScenery(world, map, 'market-box-east', entities.box(83.03, 39.50));
 
 	// bridge
+	map.woodenDecks = [rect(110, 37, 3, 3)];
 	add(plank()(110.7, 36.60));
 	add(shortPlank()(112.56, 36.60));
 	add(shortPlank()(110.18, 37.08));
@@ -2006,6 +2008,8 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.collider3x1(110, 39));
 
 	// pier
+	// The deck overlaps the walkable water tiles; stairs, shore and the boat keep their own surface.
+	map.woodenDecks.push(rect(4, 71, 9, 3), rect(4, 74, 6, 1), rect(4, 75, 5, 1), rect(9, 70, 1, 1));
 	const pierX = 0;
 	const pierY = 8 / tileHeight;
 
@@ -2078,13 +2082,13 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.lanternOn(pierX + 4.72, pierY + 70.96));
 	add(entities.lanternOn(pierX + 4.69, pierY + 74.96));
 
-	add(entities.barrel(pierX + 13.75, pierY + 73.71));
-	add(entities.barrel(pierX + 13.56, pierY + 74.46));
-	add(entities.barrel(pierX + 14.34, pierY + 74.17));
-	add(entities.barrel(pierX + 16.56, pierY + 76.62));
-	add(entities.barrel(pierX + 5.41, pierY + 71.21));
-	add(entities.barrel(pierX + 13.96, pierY + 67.67));
-	add(entities.barrel(pierX + 14.75, pierY + 67.96));
+	addEditorScenery(world, map, 'harbor-barrel-dock-north', entities.barrel(pierX + 13.75, pierY + 73.71));
+	addEditorScenery(world, map, 'harbor-barrel-dock-west', entities.barrel(pierX + 13.56, pierY + 74.46));
+	addEditorScenery(world, map, 'harbor-barrel-dock-east', entities.barrel(pierX + 14.34, pierY + 74.17));
+	addEditorScenery(world, map, 'harbor-barrel-southeast', entities.barrel(pierX + 16.56, pierY + 76.62));
+	addEditorScenery(world, map, 'harbor-barrel-boat', entities.barrel(pierX + 5.41, pierY + 71.21));
+	addEditorScenery(world, map, 'harbor-barrel-road-west', entities.barrel(pierX + 13.96, pierY + 67.67));
+	addEditorScenery(world, map, 'harbor-barrel-road-east', entities.barrel(pierX + 14.75, pierY + 67.96));
 
 	// plants
 	add(entities.largeLeafedBush1(13.59, 64.79));

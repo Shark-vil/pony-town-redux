@@ -1,6 +1,7 @@
 import { pine, rock, rock2, torchOn } from '../../../common/entities';
 import { MapType, TileType } from '../../../common/interfaces';
 import { rect } from '../../../common/rect';
+import { addEditorScenery } from '../../../server/editorLayout';
 import { readSign } from '../../../server/mapActions';
 import { createServerMap, setTile } from '../../../server/serverMap';
 import { createInteractions, createSignWithText } from '../../../server/sdk';
@@ -25,10 +26,12 @@ export function createExpedition(world: World) {
 	for (let y = 15; y < map.height; y++) {
 		for (let x = 15; x <= 16; x++) setTile(map, x, y, TileType.Dirt);
 	}
-	for (const entity of [...pine(10, 12, 0), ...pine(12, 10, 0), ...pine(22, 13, 0),
-		rock(10, 13), rock2(11, 13.5), torchOn(18.5, 15), torchOn(14.5, 15)]) {
+	for (const entity of [...pine(10, 12, 0), ...pine(12, 10, 0), ...pine(22, 13, 0), rock2(11, 13.5)]) {
 		world.addEntity(entity, map);
 	}
+	addEditorScenery(world, map, 'trail-rock', rock(10, 13));
+	addEditorScenery(world, map, 'trail-torch-east', torchOn(18.5, 15));
+	addEditorScenery(world, map, 'trail-torch-west', torchOn(14.5, 15));
 
 	const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take');
 	world.addEntity(sign, map);

@@ -1647,6 +1647,28 @@ placeableEntities.push(
 	softFurniture('Corner sofa', 'corner-sofa', 34, 25, 34, 25),
 );
 
+// The map editor can layer cliffs over terrain; the house and island furniture tools cannot.
+export const editorCliffs = [
+	{ type: cliffS1.type, name: 'Cliff face (left end)' },
+	{ type: cliffS2.type, name: 'Cliff face (middle)' },
+	{ type: cliffS3.type, name: 'Cliff face (right end)' },
+	{ type: cliffSb.type, name: 'Cliff face (straight)' },
+	{ type: cliffSW.type, name: 'Cliff face (southwest corner)' },
+	{ type: cliffSE.type, name: 'Cliff face (southeast corner)' },
+	{ type: cliffTopN.type, name: 'Cliff top (north edge)' },
+	{ type: cliffTopNW.type, name: 'Cliff top (northwest corner)' },
+	{ type: cliffTopNE.type, name: 'Cliff top (northeast corner)' },
+	{ type: cliffTopW.type, name: 'Cliff top (west edge)' },
+	{ type: cliffTopE.type, name: 'Cliff top (east edge)' },
+	{ type: cliffTopTrimLeft.type, name: 'Cliff top trim (left)' },
+	{ type: cliffTopTrimRight.type, name: 'Cliff top trim (right)' },
+	{ type: cliffMidTrimLeft.type, name: 'Cliff middle trim (left)' },
+	{ type: cliffMidTrimRight.type, name: 'Cliff middle trim (right)' },
+	{ type: cliffBotTrimLeft.type, name: 'Cliff bottom trim (left)' },
+	{ type: cliffBotTrimRight.type, name: 'Cliff bottom trim (right)' },
+];
+export const editorEntities = [...placeableEntities, ...editorCliffs];
+
 // The base catalog occupies slots 0–712. Append new types in modes/shared.ts to keep later IDs stable.
 export const modeEntities = registerModeObjects(register);
 

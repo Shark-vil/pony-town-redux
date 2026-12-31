@@ -1,8 +1,9 @@
 import { fromByteArray } from 'base64-js';
 import { isStaticCollision } from '../common/collision';
 import { PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
-import { cloud, createBaseEntity, createEntity, getEntityType, getEntityTypeName, placeableEntities } from '../common/entities';
-import { EntityFlags, houseTiles, MapType, Point, Rect, ServerFlags, TileType } from '../common/interfaces';
+import { cloud, createBaseEntity, createEntity, editorEntities, getEntityType, getEntityTypeName } from '../common/entities';
+import { EntityFlags, MapType, Point, Rect, ServerFlags, TileType } from '../common/interfaces';
+import { baseSceneryId, editorTiles } from '../common/mapEditor';
 import type { EditorBounds, EditorEdge, EditorImpact, EditorLayout, EditorScene, MapObject } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
@@ -16,7 +17,23 @@ import { createServerMap, encodeTiles, mapTiles, snapshotTiles, translateY, vali
 import { addEntityToRegion } from './serverRegion';
 import type { World } from './world';
 
-const available = new Set(placeableEntities.map(item => item.type));
+const available = new Set(editorEntities.map(item => item.type));
+const sceneryLimit = 256;
+
+/** Map builders opt in individual static decorations with permanent, map-local names. */
+export function addEditorScenery(world: World, map: ServerMap, name: string, entity: ServerEntity) {
+	const id = 'base:' + name;
+	const entries = map.editorScenery ||= new Map();
+	if (!baseSceneryId.test(id) || entries.has(id) || entries.size >= sceneryLimit || !available.has(entity.type) ||
+		entity.interact || entity.interactAction !== undefined || entity.trigger ||
+		entity.triggerBounds || entity.onCrop || entity.options?.editor || entity.islandSceneryKey ||
+		(entity.flags & (EntityFlags.Movable | EntityFlags.Critter | EntityFlags.Debug))) {
+		throw new Error('Invalid removable scenery: ' + id);
+	}
+	world.addEntity(entity, map);
+	entity.editorSceneryId = id;
+	entries.set(id, { entity, x: entity.x, y: entity.y });
+}
 
 export function published(map: ServerMap): EditorLayout {
 	return map.editor?.layout || { width: map.width, height: map.height, offsetX: 0, offsetY: 0, tiles: [], objects: [] };
@@ -44,12 +61,16 @@ function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
 export function validLayout(layout: EditorLayout) {
 	if (!layout || !validBounds(layout) || !Array.isArray(layout.objects) || layout.objects.length > HOUSE_ENTITY_LIMIT ||
 		!Array.isArray(layout.tiles) || layout.tiles.length > EDITOR_PAINT_LIMIT ||
-		!Object.keys(layout).every(k => ['width', 'height', 'offsetX', 'offsetY', 'objects', 'tiles'].includes(k))) return false;
+		!Object.keys(layout).every(k => ['width', 'height', 'offsetX', 'offsetY', 'objects', 'tiles', 'removedScenery'].includes(k))) return false;
+	const { removedScenery } = layout;
+	if (removedScenery !== undefined && (!Array.isArray(removedScenery) || removedScenery.length > sceneryLimit ||
+		new Set(removedScenery).size !== removedScenery.length || removedScenery.some(id => typeof id !== 'string' || !baseSceneryId.test(id))))
+		return false;
 	const cells = new Set<number>();
 	for (const entry of layout.tiles) {
 		if (!Array.isArray(entry) || entry.length !== 3) return false;
 		const [x, y, tile] = entry;
-		if (!Number.isInteger(x) || !Number.isInteger(y) || !inside(x, y, layout) || !houseTiles.some(t => t.type === tile)) return false;
+		if (!Number.isInteger(x) || !Number.isInteger(y) || !inside(x, y, layout) || !editorTiles.some(t => t.type === tile)) return false;
 		cells.add(x + y * layout.width);
 	}
 	return cells.size === layout.tiles.length && layout.objects.every(item => validObject(item, layout)) &&
@@ -61,12 +82,13 @@ function translation(map: ServerMap, bounds: EditorBounds) {
 	return { dx: bounds.offsetX - current.offsetX, dy: bounds.offsetY - current.offsetY };
 }
 
-function blockers(map: ServerMap, bounds: EditorBounds) {
+function blockers(map: ServerMap, bounds: EditorBounds, removed?: string[]) {
 	const { dx, dy } = translation(map, bounds);
 	const { width, height, offsetX, offsetY } = bounds;
 	const list: string[] = [];
 	const affected = new Map<string, number>();
 	const block = (label: string) => affected.set(label, (affected.get(label) || 0) + 1);
+	const hidden = new Set(removed);
 	const baseWidth = map.editor?.baseWidth || map.width, baseHeight = map.editor?.baseHeight || map.height;
 	if (bounds.offsetX <= -baseWidth || bounds.offsetY <= -baseHeight) block('Original map');
 	if (map.editableArea && (bounds.offsetX < 0 || bounds.offsetY < 0 ||
@@ -80,7 +102,8 @@ function blockers(map: ServerMap, bounds: EditorBounds) {
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			// Clouds and flying critters can already be outside the map. Their controllers follow the new bounds.
-			if (e.editorId || e.type === cloud.type || e.onCrop || ((e.flags & EntityFlags.Critter) && (e.flags & EntityFlags.Movable))) continue;
+			if (e.editorId || (e.editorSceneryId && hidden.has(e.editorSceneryId)) ||
+				e.type === cloud.type || e.onCrop || ((e.flags & EntityFlags.Critter) && (e.flags & EntityFlags.Movable))) continue;
 			const x = e.x + dx, y = translateY(e.y, dy);
 			if (e.client) {
 				if (!inside(x, y, bounds)) block('Player');
@@ -101,6 +124,10 @@ function blockers(map: ServerMap, bounds: EditorBounds) {
 			block('Fixed ' + getEntityTypeName(e.type));
 		}
 	}
+	for (const id of published(map).removedScenery || []) {
+		const entry = map.editorScenery?.get(id);
+		if (entry && !hidden.has(id) && !inside(entry.x + offsetX, translateY(entry.y, offsetY), bounds)) block('Base scenery ' + id);
+	}
 	for (const [name, count] of affected) list.push(count > 1 ? name + ' × ' + count : name);
 	return list;
 }
@@ -115,10 +142,10 @@ export function resize(map: ServerMap, layout: EditorLayout, edge: EditorEdge, r
 		offsetX: layout.offsetX + dx, offsetY: layout.offsetY + dy,
 	};
 	if (!validBounds(bounds)) return;
-	const next: EditorLayout = { ...bounds, tiles: [], objects: [] };
+	const next: EditorLayout = { ...layout, ...bounds, tiles: [], objects: [] };
 	const impact: EditorImpact = {
 		bounds, removedTiles: Math.max(0, layout.width * layout.height - bounds.width * bounds.height),
-		removedPaint: 0, removedObjects: [], blocked: blockers(map, bounds),
+		removedPaint: 0, removedObjects: [], blocked: blockers(map, bounds, layout.removedScenery),
 	};
 	for (const [x, y, tile] of layout.tiles) {
 		if (inside(x + dx, y + dy, bounds)) next.tiles.push([x + dx, y + dy, tile]);
@@ -147,15 +174,21 @@ function terrain(map: ServerMap, bounds: EditorBounds, source: Uint8Array) {
 export function scene(world: World, map: ServerMap, client: IClient, layout: EditorLayout): EditorScene {
 	const scenery: EditorScene['scenery'] = [];
 	const { dx, dy } = translation(map, layout);
+	const append = (e: ServerEntity, x: number, y: number, id?: string) => {
+		// Send only appearance. Controller and player options stay on the server.
+		const { wall, buildColor, buildDirection, buildSeason } = e.options || {};
+		const finish = wall || buildColor || buildDirection || buildSeason ? { wall, buildColor, buildDirection, buildSeason } : undefined;
+		scenery.push(id ? [e.type, x, y, finish, id] : finish ? [e.type, x, y, finish] : [e.type, x, y]);
+	};
 	for (const region of map.regions) {
 		for (const e of region.entities) {
-			if (e.editorId || e.client || e.type === PONY_TYPE || (e.flags & EntityFlags.Debug)) continue;
-			// Do not leak player or controller options through the map preview.
-			const { wall, buildColor, buildDirection, buildSeason } = e.options || {};
-			if (wall || buildColor || buildDirection || buildSeason) {
-				scenery.push([e.type, e.x + dx, translateY(e.y, dy), { wall, buildColor, buildDirection, buildSeason }]);
-			} else scenery.push([e.type, e.x + dx, translateY(e.y, dy)]);
+			if (e.editorId || e.editorSceneryId || e.client || e.type === PONY_TYPE || (e.flags & EntityFlags.Debug)) continue;
+			append(e, e.x + dx, translateY(e.y, dy));
 		}
+	}
+	for (const [id, { entity, x, y }] of map.editorScenery || []) {
+		const px = x + layout.offsetX, py = translateY(y, layout.offsetY);
+		if (inside(px, py, layout)) append(entity, px, py, id);
 	}
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true));
 	return {
@@ -210,11 +243,13 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 
 export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout, revision: number, previous?: EditorLayout) {
 	if (!validLayout(layout)) return 'Invalid map bounds, tile or placed object.';
+	if ([...layout.removedScenery || [], ...previous?.removedScenery || []].some(id => !map.editorScenery?.has(id)))
+		return 'Base scenery is unavailable on this map.';
 	for (const item of layout.objects) {
 		const action = resolveBinding(world.mode, item);
 		if (typeof action === 'string') return action;
 	}
-	const blocked = blockers(map, layout);
+	const blocked = blockers(map, layout, layout.removedScenery);
 	if (blocked.some(b => b.startsWith('Player'))) return 'A player is in the crop area. Ask them to move and retry.';
 	if (blocked.length) return 'Cannot crop ' + blocked[0] + '. Adjust the edge.';
 	const { dx, dy } = translation(map, layout);
@@ -230,6 +265,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	}
 	const next = createServerMap(map.id, map.type, width / REGION_SIZE, height / REGION_SIZE, TileType.Grass, map.usage);
 	const copies: ServerEntity[] = [];
+	const hidden = new Set(layout.removedScenery);
+	const restored = new Map<ServerEntity, string>();
 	const add = (e: ServerEntity) => addEntityToRegion(getRegionGlobal(next, e.x, e.y), e, next);
 	for (const item of layout.objects) {
 		const { collision, range } = item;
@@ -241,6 +278,15 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		entity.serverFlags! |= ServerFlags.DoNotSave;
 		if (item.label) setEntityName(entity, item.label);
 		if (item.binding) bindObject(world, map, layout, item, entity);
+		add(entity);
+	}
+	for (const id of published(map).removedScenery || []) {
+		if (hidden.has(id)) continue;
+		const entry = map.editorScenery!.get(id)!;
+		const entity = { ...entry.entity, id: 0, region: undefined,
+			x: entry.x + layout.offsetX, y: translateY(entry.y, layout.offsetY) };
+		restored.set(entity, id);
+		copies.push(entity);
 		add(entity);
 	}
 	const issue = obstruction(map, next, tiles, dx, dy);
@@ -270,7 +316,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		for (const entity of region.entities) {
 			const x = entity.x + dx, y = translateY(entity.y, dy);
-			if (entity.editorId || (entity.onCrop && !inside(x, y, layout))) {
+			if (entity.editorId || (entity.editorSceneryId && hidden.has(entity.editorSceneryId)) || (entity.onCrop && !inside(x, y, layout))) {
 				retired.push(entity);
 				continue;
 			}
@@ -313,10 +359,11 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		for (const region of next.regions) {
 			for (const e of region.entities) {
-				if (!e.editorId) move(e);
+				if (!e.editorId && !restored.has(e)) move(e);
 				e.region = region;
 			}
 		}
+		for (const [entity, id] of restored) map.editorScenery!.get(id)!.entity = entity;
 		for (const { placement } of map.controllers) {
 			if (placement) {
 				shift(placement);

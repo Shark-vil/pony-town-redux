@@ -145,6 +145,10 @@ export function getMapInfo(map: ServerMap): MapInfo {
 		defaultTile: map.defaultTile,
 		editableArea: map.editableArea,
 	};
+	if (map.woodenDecks?.length) {
+		const { offsetX = 0, offsetY = 0 } = map.editor?.layout || {};
+		info.woodenDecks = map.woodenDecks.map(deck => ({ ...deck, x: deck.x + offsetX, y: deck.y + offsetY }));
+	}
 	if (map.lockedTiles.size && map.editableArea) info.lockedTiles = Array.from(map.lockedTiles);
 	if (map.editor && map.editableArea) {
 		const { layout, baseWidth, baseHeight, paint } = map.editor;

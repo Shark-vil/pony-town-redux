@@ -35,6 +35,22 @@ The existing [audio service](../src/ts/components/services/audio.ts) plays UI an
 
 **SFX09.** BrowserMCP opened the updated [Help](../src/ts/components/app/help/help.pug) and [Changelog](../CHANGELOG.md) in the production build. The final winter game tab reported no console errors. See the [developer release notes](../DEVCHANGELOG.md) for the audio changes.
 
+### Wooden decks and grass follow-up
+
+31 December 2026, `framework/foundation` at `63bf7652` with the local [authoring changes](framework-log.md#blueprint-authoring-base-scenery-and-cliffs). In Town Play on a disposable owner account, logged Web Audio buffer starts after matching decoded buffers to the production asset manifest. Used the same 60% player volume and running speed on the baseline and the new build.
+
+| Route | Observed |
+| --- | --- |
+| Town east bridge, eastbound from (107.5, 37.8) | Approach and exit were dirt. The bridge center is `WalkableWater` in spring and `WalkableIce` in winter. Spring baseline played `water_through2`/`3`; the revised bridge played `squeakywood_walk1`/`3` with clops. A winter crossing also used wood. |
+| Town harbor pier, eastbound from (7.1, 72.6) and westbound from (7.3, 72.6) | The walkable-water deck changed from `water_through` to `squeakywood_walk` and the normal clop. Town water by (126.2, 59.7) still played `water_through1`. |
+| Private Island main pier, eastbound from (43.6, 20.2) | The final production build played `squeakywood_walk2`/`3` and clops. |
+| Town grass, eastbound from (60.2, 23) | The unpainted spring grass played `grass_run1`–`3`, including in a fresh page and on repeat. Gain was about 0.48 with no clop layered. The same route in winter played `snow_run1`/`2`. |
+| Cave stone brick, eastbound from (10.5, 5.5) | The baseline played `concrete_run1`–`3` at about 0.48 with a second clop at 0.384, starting 35 ms into that sample. The cave has its own reverb. |
+
+The builders now identify the wooden footprints in Town and Island map metadata. Grounded steps and landings use wood only on deck tiles that are still walkable water or ice. Swims and splashes keep their water path. Region tiles, rendering, collision and water depth stay unchanged.
+
+The grass route did not reproduce stone routing or layering. FFmpeg measured the three active grass walk variants at 0.415–0.479 s with peaks from −16.1 to −10.8 dB, compared with 0.145–0.244 s and −6.6 to −2.1 dB for concrete. No samples or mix settings changed. A listening comparison remains open, as do a recorded landing on a deck and a live check on the Island's smaller dock. Unit coverage checks deck landings, adjacent water, splash/swim bypass, season, and the builder footprints.
+
 ## Implementation report
 
 Completed locally on `dev` on December 29, 2026. The plan landed in `4651f5c`, the library in `e67576d`, settings in `b93185d`, contacts and surfaces in `93f71d5`, and spatial mixing in `b9df42f`. Timing and multiplayer checks followed in `95bf531` and `8446f91`. The final runtime revision was `8f8ee7a`.

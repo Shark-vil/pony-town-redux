@@ -12,12 +12,14 @@ Use a disposable map and two accounts. The author needs **Edit**, **Bind** and *
 
 ## Connect the reward
 
-1. Place another barrel. Use the label `Locked chest` and a different position, such as (`17.5`, `18.5`). Set the range to `3`. Choose **Blueprint** in Inspect.
-2. Search for `chest` and choose **Open locked chest**. Enter `3` for **Wood**. The server supplies the connected player and this exact copy. The orange connection controls execution. The green connections supply the player, target and amount.
-3. Select the **wood** wire (**input.value → action.wood**) to disconnect it. The inspector names the missing connection and disables **Use graph**. Select the link again or choose **Undo**. Try `11` wood and correct it to `3`. Use Tab to move between controls and Space or Enter to activate a button. Undo and Redo work inside the board. Use **+** to enlarge the board, scroll inside it to pan, then choose **Fit**.
+1. Place another barrel. Use the label `Locked chest` and a different position, such as (`17.5`, `18.5`). Set the range to `3`. Leave **Event** set to **Decorative** and choose **Blueprint** in Inspect. The empty canvas receives keyboard focus. **Nodes** and **Inspector** hide or show the side panels.
+2. Right-click empty canvas to choose where the graph starts, or choose **Add node** to start near the center. Search for `chest` and choose **Recipe · Open locked chest**. The recipe adds and connects the event, input and action; **Action · Open locked chest** adds only the action. Enter `3` for **Wood**, on the input node or in the inspector. The server supplies the connected player and this exact copy. White wires control execution. Blue carries the actor, salmon the target and teal the typed input.
+3. Drag a node by its header to rearrange it. Drag empty canvas to pan (or focus it and use the arrow keys), scroll or use **−** and **+** to zoom, and use **Fit** to frame the whole graph. Click the **wood** wire (**input.value → action.wood**) to disconnect it; the status line names the missing connection and disables **Use graph**. Drag from one pin to the other or choose **Undo** to restore it. Pins are also buttons: select a pin, then its partner, to connect or disconnect without dragging. Only the ports of the closed Use v1 program exist, so an invalid connection is refused and your draft stays intact. Try `11` wood and correct it to `3`. Use Tab to move between controls and Space or Enter to activate a wire, pin or button. Arrow keys move a node when its header has focus (Shift for larger steps). Node positions last while the editor is open and are not saved in the draft. Undo and Redo work inside the workspace.
 4. Try a delay of `2` seconds. Check the new Wait node. Click **Wait** to set a breakpoint there. Choose **Run**. In **Inspector**, check the test actor, amount, position and simulated time. **Step** advances two simulated seconds to Input. Set **Break before** to **action**, then **Run** and **Step**. Starting with a key and one wood should leave four wood, an open chest and no key. Choose **Reset**. Repeat with no key, a full bag or an open chest. Each denial keeps the test inventory unchanged. These examples run the [same pure rule](/source/src/ts/modes/expedition/shared/reward.ts.txt) locally without contacting a player, waiting in real time or pausing the game. Other operations can show their inputs without a sample outcome. The separate **Playtest** tests walking and collision.
 5. Restore the delay to `0`. Use **Save draft** to download `use.json`. **Load draft** checks the file against this mode and assigns the graph to the current copy. An invalid import keeps your work. **Back** leaves the inspector unchanged.
-6. Choose **Use graph** and **Apply**. Use **Playtest**, then **End playtest**. The second player should still see the old scene. Choose **Publish → Confirm publication**. A player who has just changed maps may need to finish joining before you publish.
+6. Choose **Use graph** to return the valid binding to Inspect. Choose **Apply** to put it in the map draft. Use **Playtest**, then **End playtest**. The second player should still see the old scene. Choose **Publish → Confirm publication** to change the live map. A player who has just changed maps may need to finish joining before you publish.
+
+To wire a graph yourself, add **Event · Use**, a registered **Action**, and the **Value** input for that action. The status line shows the first missing node, argument or connection. **Use graph**, **Save draft** and executable preview require a complete graph. A different action or recipe asks you to confirm replacement. Use Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z (Cmd on macOS) for graph history; text fields keep their own Undo. Undo can return to the empty canvas. In the picker, use Up and Down to reach results and Enter to select. Escape closes the picker or cancels the active connection or drag before leaving Blueprint. Back and Escape return focus to the Inspect button that opened it.
 
 ## Race for the last reward
 
@@ -47,12 +49,41 @@ export const graph: GraphBinding = {
 
 These values show what the inspector writes. You only need one of them in a copy's `binding`. To run both implementations in a clean build, run `node node_modules/mocha/bin/mocha src/scripts/tests/server/mapEditor.spec.js --grep "last reward atomic" --exit` with the test database configured. Expect two passes. The [coin exercise](./actions.md#try-the-one-use-coin) uses the same comparison.
 
-Both paths call [the same server operation](/source/src/ts/modes/expedition/server/rewards.ts.txt). Compare the [direct and graph tests](/source/src/ts/tests/server/mapEditor.spec.ts.txt). To add a guide, place a new barrel, give it a name, open **Blueprint** and choose **Read sign**. Enter `Welcome. Trade one wood for a key.` in **Text**. Choose **Use graph → Apply**, publish and click it with one player. Only that player should see the line. To restore a decorative object remove the graph or choose **Decorative**, then apply and publish. To restore the prior published layout use **Resize → Roll back last publication → Confirm rollback**.
+Both paths call [the same server operation](/source/src/ts/modes/expedition/server/rewards.ts.txt). Compare the [direct and graph tests](/source/src/ts/tests/server/mapEditor.spec.ts.txt). To preserve a direct binding while opening Blueprint, choose **Back**. To convert it, explicitly choose **Convert direct Use**. Conversion keeps its operation and argument and still needs **Use graph** and **Apply**.
+
+To add a guide in Town or Expedition, place and name a new barrel, open **Blueprint**, and choose **Recipe · Read sign**. Enter `Welcome. Trade one wood for a key.` in **Text**. Run the preview to check the input and order. **Use graph → Apply**, then publish and click it with one player. Only that player should see the line. To restore a decorative object remove the graph or choose **Decorative**, then apply and publish. To restore the prior published layout use **Resize → Roll back last publication → Confirm rollback**.
 
 ## What the server accepts
 
 [Use v1](/source/src/ts/common/blueprint.ts.txt) accepts one event, one optional wait of 1–10 seconds, one typed input and one registered action. It validates the module and node versions, required ports and argument before use. The event cannot loop, start another graph or allocate entities. A draft file is limited to 4,096 bytes. Load only files from the same operation version. Keep a backup of `settings/map-editor` and a matching release before changing registrations.
 
 Edits to a graph need publication. Changes to operation definitions or the graph format need a coordinated rebuild and restart. When you retire an operation, first publish a replacement while the old definition is available. Check the previous version too if you need rollback. If a revision cannot load, the server keeps the file and blocks publishing. Follow [Recover a saved map](./editor.md#recover-a-saved-map).
+
+## Add an operation to the catalog
+
+Town registers **Read sign**. Expedition also registers **Cut a key**, **Open locked chest** and its key trader. Each registered operation provides a stable key and versions, a named typed argument, bounds, and optional help and one-use behavior. The action and its recipe share that registration. The catalog displays whether it has local examples or an input-only preview. Initial values and validation come from the same Use contract as the inspector and server.
+
+For example, add this to the Expedition server module in a disposable checkout and append `readTrailMarker` to its `operations` array:
+
+```ts
+import type { RegisteredOperation } from '../../../server/mapActions';
+
+const readTrailMarker: RegisteredOperation = {
+    id: 'expedition.readTrailMarker',
+    version: 1,
+    moduleVersion: 1,
+    name: 'Read trail marker',
+    field: 'distance',
+    type: 'integer',
+    min: 1,
+    max: 20,
+    help: 'Show the distance in tiles to the next trail marker.',
+    run: (_actor, _target, distance: number) => `Next marker: ${distance} tiles.`,
+};
+```
+
+Rebuild and restart. Both the direct inspector and Blueprint expose this action to authors with Bind. A new bounded action can wrap an existing mode rule without changing Use v1. Map installation, entity placement, controllers, raw networking and low-level SDK helpers stay in TypeScript. They are not authorable nodes.
+
+Useful next families include server-validated area events, comparisons and short action sequences. Those would need a separately versioned graph format, server-owned event payloads, typed edge and cycle validation, per-invocation step and wait limits, cancellation, and a rule for atomic side effects. Keep v1 executable as written; any migration must validate a copy, preserve operation versions and retain the previous publication on failure.
 
 See the [graph inspector](/source/src/ts/components/shared/map-editor/blueprint-editor.ts.txt), [Use handler](/source/src/ts/server/mapActions.ts.txt) and [direct actions](./actions.md).

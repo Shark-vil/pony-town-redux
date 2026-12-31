@@ -1,6 +1,10 @@
-import type { MapType, Season, TileType, WallStyle } from './interfaces';
+import { houseTiles, TileType } from './interfaces';
+import type { MapType, Season, WallStyle } from './interfaces';
 import type { Offer } from './trader';
 import type { Blueprint } from './blueprint';
+
+export const editorTiles = [...houseTiles, { type: TileType.ElevatedDirt, name: 'Elevated dirt' }];
+export const baseSceneryId = /^base:[a-z0-9][a-z0-9-]{0,58}$/;
 
 export interface EditorRights {
 	edit: boolean;
@@ -89,6 +93,7 @@ export interface EditorImpact {
 export interface EditorLayout extends EditorBounds {
 	tiles: [x: number, y: number, tile: TileType][];
 	objects: MapObject[];
+	removedScenery?: string[];
 }
 
 export type Scenery = [type: number, x: number, y: number, finish?: {
@@ -96,7 +101,7 @@ export type Scenery = [type: number, x: number, y: number, finish?: {
 	buildColor?: number;
 	buildDirection?: number;
 	wall?: WallStyle;
-}];
+}, id?: string];
 
 export interface EditorScene {
 	width: number;

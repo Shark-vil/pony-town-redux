@@ -2,6 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
+import { useGraph } from '../../common/blueprint';
 import { selectedPack } from '../../generated/pack';
 import type { BlueprintEditor } from '../../components/shared/map-editor/blueprint-editor';
 import type { MapEditor } from '../../components/shared/map-editor/map-editor';
@@ -10,6 +11,7 @@ describe('Map editor', () => {
 	const globals = global as any;
 	const { KeyboardEvent } = globals;
 	const cd = { markForCheck: stub() } as any;
+	const hostStub = () => ({ nativeElement: { querySelector: () => undefined } }) as any;
 	let Editor: typeof MapEditor;
 	let Blueprint: typeof BlueprintEditor;
 	try {
@@ -22,7 +24,7 @@ describe('Map editor', () => {
 	}
 
 	it('keeps graph edits, errors and steps away from the original copy and rejects unsafe files', async () => {
-		const board = new Blueprint(cd);
+		const board = new Blueprint(cd, hostStub());
 		const op = { id: 'test.take', name: 'Take', type: 'integer', field: 'amount', min: 1, max: 3 } as const;
 		board.operations = [op];
 		board.item = {
@@ -30,16 +32,19 @@ describe('Map editor', () => {
 			binding: { event: 'entity.interact', operation: op.id, args: { amount: 2 } },
 		};
 		board.ngOnInit();
+		expect(board.nodes).empty;
+		board.convert();
+		expect(board.value).equal(2);
 		expect(board.problem).undefined;
 		board.input(5);
 		expect(board.problem).match(/amount/);
-		board.go(0);
+		board.go(1);
 		board.delay(2);
 		board.toggle('values', board.ports.values[0]);
 		expect(board.problem).match(/actor/);
 		board.advance(true);
 		expect(board.step).equal(-1);
-		board.go(1);
+		board.go(2);
 		board.advance(false);
 		expect(board.trace[board.step]).equal('use');
 		board.advance(true);
@@ -60,10 +65,11 @@ describe('Map editor', () => {
 	});
 
 	it('steps a delayed graph by its edges and runs chest examples without a live connection', async () => {
-		const board = new Blueprint(cd);
+		const board = new Blueprint(cd, hostStub());
 		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: 'Chest', collision: 'sprite', range: 2 };
 		board.operations = [lockedChest];
 		board.ngOnInit();
+		board.selectEntry(board.catalog.find(e => e.category === 'Recipe')!);
 		board.input(3);
 		board.toggle('values', board.ports.values[2]);
 		board.delay(2);
@@ -101,6 +107,100 @@ describe('Map editor', () => {
 		board.ngOnDestroy();
 		await load;
 		expect(board.binding).equal(before);
+	});
+
+	it('keeps node layout out of the binding and connects only allowed pins', () => {
+		const board = new Blueprint(cd, hostStub());
+		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', collision: 'sprite', range: 2 };
+		board.operations = [{ id: 'test.take', name: 'Take', type: 'integer', field: 'amount', min: 1, max: 3 }];
+		board.ngOnInit();
+		board.selectEntry(board.catalog.find(e => e.category === 'Recipe')!);
+		expect(board.nodes.map(n => n.id)).eql(['use', 'input', 'action']);
+		expect(board.nodes[0].outputs.map(p => p.port)).eql(['use.next', 'use.actor', 'use.target']);
+		expect(board.nodes[2].inputs.map(p => p.label)).eql(['Run', 'actor', 'target', 'amount']);
+		expect(board.position('use').x < board.position('action').x).true;
+		const before = JSON.stringify(board.binding);
+		board.nodeKey({ key: 'ArrowRight', shiftKey: false, preventDefault() {} } as any, 'use');
+		expect(board.position('use').x).equal(8);
+		expect(JSON.stringify(board.binding)).equal(before);
+
+		board.pinActivate('use.next');
+		expect(board.linkable('action.exec')).true;
+		expect(board.linkable('action.actor')).false;
+		board.pinActivate('action.exec');
+		expect(board.problem).match(/use\.next/);
+		board.pinActivate('action.exec');
+		board.pinActivate('use.next');
+		expect(board.problem).undefined;
+		board.connect('use.actor', 'action.target');
+		expect(board.error).match(/not part of Use v1/);
+		expect(board.problem).undefined;
+		board.disconnect(['input.value', 'action.amount']);
+		expect(board.problem).match(/input\.value/);
+		board.go(board.index - 1);
+		expect(board.problem).undefined;
+
+		// Edits keep the author's layout and a delay adds the Wait node between the ends.
+		board.delay(2);
+		expect(board.position('use').x).equal(8);
+		expect(board.position('wait').x < board.position('action').x).true;
+		expect(board.pinPosition('wait.next').x < board.pinPosition('action.exec').x).true;
+	});
+
+	it('authors a partial graph from an empty canvas and restores it through history', () => {
+		const board = new Blueprint(cd, hostStub());
+		const sign = { id: 'core.readSign', name: 'Read sign', type: 'text', field: 'text', maxLength: 96 } as const;
+		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', collision: 'sprite', range: 2 };
+		board.operations = [sign, lockedChest];
+		board.ngOnInit();
+		expect(board.nodes).empty;
+		expect(board.problem).match(/Add a Use event/);
+		board.selectEntry(board.filterCatalog('event use')[0]);
+		expect(board.nodes.map(n => n.id)).eql(['use']);
+		expect(board.problem).match(/Add a registered action/);
+		board.selectEntry(board.filterCatalog('action read sign').find(e => e.category === 'Action')!);
+		expect(board.problem).match(/Add the text input/);
+		board.selectEntry(board.filterCatalog('value text')[0]);
+		board.input('Trail ahead.');
+		const expected = useGraph('copy', sign);
+		for (const [from, to] of [...expected.execution, ...expected.values]) board.connect(from, to);
+		expect(board.problem).undefined;
+		expect(board.binding.graph.nodes).deep.members(expected.nodes);
+		expect(board.binding.graph.execution).eql(expected.execution);
+		expect(board.binding.graph.values).eql(expected.values);
+		const valid = board.binding;
+		const replace = board.catalog.find(e => e.node === 'action' && e.operation === lockedChest)!;
+		board.selectEntry(replace);
+		expect(board.binding).equal(valid);
+		expect(board.entryState(replace)).equal('Replace action');
+		board.selectEntry(replace, true);
+		expect(board.problem).match(/Add the integer input/);
+		board.go(board.index - 1);
+		expect(board.binding).equal(valid);
+		board.go(0);
+		expect(board.nodes).empty;
+		board.advance(true);
+		expect(board.step).equal(-1);
+		expect(board.item.binding).undefined;
+		board.item.binding = valid;
+		const reopened = new Blueprint(cd, hostStub());
+		reopened.item = board.item;
+		reopened.operations = board.operations;
+		reopened.ngOnInit();
+		expect(reopened.binding).equal(valid);
+	});
+
+	it('keeps the empty opening state when older graph edits expire', () => {
+		const board = new Blueprint(cd, hostStub());
+		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', collision: 'sprite', range: 2 };
+		board.operations = [lockedChest];
+		board.ngOnInit();
+		board.selectEntry(board.catalog.find(entry => entry.category === 'Recipe')!);
+		for (let i = 0; i < 40; i++) board.input(1 + i % 10);
+		expect(board.history).length(32);
+		board.go(0);
+		expect(board.nodes).empty;
+		expect(board.problem).match(/Add a Use event/);
 	});
 
 	it('binds a trader to the named operation and module versions when several trades are registered', async () => {

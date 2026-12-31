@@ -2,6 +2,9 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Blueprint opens empty on decorative copies. Add nodes from the searchable right-click menu, use a connected recipe, or explicitly convert an existing Use binding.
+- In Map editor, remove eligible base scenery from a draft and place a fresh copy from Objects. Build cliff edges with existing faces, corners, trim and terrain.
+- Grounded hoofsteps on the Town bridge and wooden piers sound like wood. Water still splashes beside them.
 - Turn on Sound effects in Settings → Game to hear hoofsteps on dirt, grass, snow, wood and stone, plus splashes and landings. Steps echo in houses and caves.
 - Adjust Player volume and choose Only me, Friends and party or Everyone. Other ponies fade out eight tiles away. You can switch off UI and other sounds separately.
 - The About page has a simpler Contributors section with a link to the base project.

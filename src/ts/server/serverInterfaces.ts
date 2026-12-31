@@ -141,6 +141,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editorStamp?: string;
 	partyLayouts?: Map<string, string>;
 	editorGrants?: EditorGrant[];
+	editorScenery?: Map<string, { entity: ServerEntity; x: number; y: number }>;
 	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;
@@ -148,6 +149,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 	spawnArea: Rect;
 	spawns: Map<string, Rect>;
 	lockedTiles: Set<number>;
+	/** Wooden platforms in base-map tile coordinates, independent of water and ice depth. */
+	woodenDecks?: Rect[];
 	lastUsed: number;
 	controllers: Controller[];
 	dontUpdateTilesAndColliders: boolean;
@@ -287,6 +290,7 @@ export type Interact = (target: ServerEntity, client: IClient) => void;
 
 export interface ServerEntity extends Entity {
 	editorId?: string;
+	editorSceneryId?: string;
 	onCrop?: () => void;
 	waypoints?: Point[];
 	islandSceneryKey?: string;

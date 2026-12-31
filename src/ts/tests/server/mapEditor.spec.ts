@@ -6,7 +6,7 @@ import { join as joinPath } from 'node:path';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
-import { barrel, bat, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
+import { barrel, bat, boxFruits, cliffS2, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
 import { tileWidth } from '../../common/constants';
 import { EntityFlags, MapType, MessageType, SayData, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
@@ -30,8 +30,8 @@ import { town } from '../../server/maps/town';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
-import { prepareLayout, published } from '../../server/editorLayout';
-import { createServerMap, loadMap } from '../../server/serverMap';
+import { addEditorScenery, prepareLayout, published } from '../../server/editorLayout';
+import { createServerMap, getMapInfo, loadMap } from '../../server/serverMap';
 import { World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -876,6 +876,66 @@ describe('Map editor', () => {
 		});
 		afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
+		it('round-trips base scenery overrides by permanent identity and rolls them back', async () => {
+			const eligible = barrel(9.5, 5.5);
+			const other = barrel(9.5, 5.5);
+			expect(() => addEditorScenery(world, map, 'protected', boxFruits(9.5, 5.5))).to.throw('Invalid removable scenery');
+			addEditorScenery(world, map, 'test-barrel', eligible);
+			world.addEntity(other, map);
+			const remove = { action: 'remove', id: 'base:test-barrel' } as const;
+			expect((await send(remove, player)).error).match(/access/);
+			const initial = await send({ action: 'open' });
+			expect(initial.scene!.scenery.filter(e => e[4]).map(e => e[4])).eql([remove.id]);
+			expect((await send({ action: 'remove', id: 'base:unknown' })).error).match(/Select an object/);
+			expect((await send(remove)).layout!.removedScenery).eql([remove.id]);
+			expect((await send({ action: 'undo' })).layout!.removedScenery).undefined;
+			expect((await send({ action: 'redo' })).layout!.removedScenery).eql([remove.id]);
+			expect((await send({ action: 'playtest' })).layout!.removedScenery).eql([remove.id]);
+			expect(world.getEntityById(eligible.id)).equal(eligible);
+			await send({ action: 'close' });
+			expect((await send({ action: 'open' })).layout!.removedScenery).undefined;
+			await send(remove);
+			expect(await send(publish)).eql({});
+			expect(world.getEntityById(eligible.id)).undefined;
+			expect(world.getEntityById(other.id)).equal(other);
+			const raw = readFileSync(file, 'utf8');
+			expect(JSON.parse(raw)).include({ version: 2, revision: 1 });
+
+			const restored = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			const newBarrel = barrel(8.5, 4.5);
+			addEditorScenery(world, restored, 'test-barrel', newBarrel);
+			restoreEditor(world, restored);
+			expect(published(restored).removedScenery).eql([remove.id]);
+			expect(world.getEntityById(newBarrel.id)).undefined;
+			expect(prepareLayout(world, restored, { ...published(restored), removedScenery: ['base:unknown'] }, 2)).match(/unavailable/);
+
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send({ action: 'rollback', confirm: true })).eql({});
+			const restoredOriginal = map.editorScenery!.get(remove.id)!.entity;
+			expect(world.getEntityById(restoredOriginal.id)).equal(restoredOriginal);
+			expect(restoredOriginal.colliders).eql(eligible.colliders);
+			expect(published(map).removedScenery).undefined;
+		});
+
+		it('publishes elevated dirt and registered cliff colliders without changing the house palette', async () => {
+			map.woodenDecks = [{ x: 2, y: 3, w: 1, h: 1 }];
+			await send({ action: 'open' });
+			const x = 9.5, y = 5;
+			const key = getEntityKeys()[cliffS2.type];
+			expect(placeableEntities.some(entry => entry.type === cliffS2.type)).false;
+			expect((await send({ action: 'paint', tile: TileType.ElevatedDirt, x: 9, y: 4, w: 1, h: 1 })).error).undefined;
+			expect((await send({ action: 'place', sprite: key, x, y })).error).undefined;
+			await send({ action: 'previewResize', edge: 'west', regions: 1 });
+			expect((await send({ action: 'resize', edge: 'west', regions: 1 })).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(getTile(map, 17, 4)).equal(TileType.ElevatedDirt);
+			expect(getMapInfo(map).woodenDecks).eql([{ x: 10, y: 3, w: 1, h: 1 }]);
+			const face = map.regions.flatMap(region => region.entities).find(entity => entity.type === cliffS2.type);
+			expect(face).include({ x: x + 8, y });
+			expect(face!.colliders).deep.equal(cliffS2(x, y).colliders);
+		});
+
 		it('rolls back staged registrations before a write failure or a failed second registration', async () => {
 			await send({ action: 'open' });
 			await send(paint);
@@ -1156,7 +1216,9 @@ describe('Map editor', () => {
 			expect(await send(publish)).eql({});
 			const valid = JSON.parse(readFileSync(file, 'utf8'));
 			for (const patch of [
-				{ version: 2 }, { key: 'other' }, { baseWidth: 24 }, { revision: -1 }, { grants: [{ edit: true, id: 'bad' }] },
+				{ version: 3 }, { key: 'other' }, { baseWidth: 24 }, { revision: -1 }, { grants: [{ edit: true, id: 'bad' }] },
+				{ current: { ...valid.current, removedScenery: ['base:unknown'] } },
+				{ version: 2, current: { ...valid.current, removedScenery: ['base:unknown'] } },
 				{ current: { ...valid.current, width: 1e9 } }, { current: { ...valid.current, tiles: [[0, 0, 9], [0, 0, 9]] } },
 				{ current: { ...valid.current, objects: [{ sprite: 'missing' }] } }, { previous: { ...valid.previous, offsetY: 7 } },
 			]) {

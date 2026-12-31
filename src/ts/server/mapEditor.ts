@@ -1,7 +1,8 @@
 import { isEqual } from 'lodash';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
-import { houseTiles, MAX_FLOOR_AREA } from '../common/interfaces';
+import { MAX_FLOOR_AREA } from '../common/interfaces';
+import { editorTiles } from '../common/mapEditor';
 import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
 import { toScreenX, toScreenY } from '../common/positionUtils';
 import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
@@ -170,7 +171,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		case 'paint': {
 			const { x, y, w, h, tile } = request;
 			if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
-				x + w > layout.width || y + h > layout.height || !houseTiles.some(t => t.type === tile)) return invalid;
+				x + w > layout.width || y + h > layout.height || !editorTiles.some(t => t.type === tile)) return invalid;
 			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
 			if (tiles.length + w * h > EDITOR_PAINT_LIMIT) return { error: 'Painted tile limit reached.' };
 			for (let ty = y; ty < y + h; ty++) {
@@ -192,6 +193,12 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		case 'change':
 		case 'remove': {
 			const id = request.action === 'remove' ? request.id : request.object?.id;
+			if (request.action === 'remove' && map.editorScenery?.has(id)) {
+				const removed = layout.removedScenery || [];
+				if (removed.includes(id)) return { error: 'That base scenery is already removed.' };
+				next = { ...layout, removedScenery: [...removed, id] };
+				break;
+			}
 			const index = layout.objects.findIndex(item => item.id === id);
 			if (index === -1) return { error: 'Select an object in this draft.' };
 			const objects = layout.objects.slice();
