@@ -484,8 +484,11 @@ export class MapLogic {
 			showUi: (player, name, content) => {
 				const client = this.client(player);
 				if (!client || !owner.alive || !UI_PANEL_NAME.test(name) || !this.uiChannel()) return false;
+				// An omitted part takes its default. An explicit undefined must not erase it.
 				const clean = uiPanelField.read({
-					text: '', input: '', button: '', progress: -1, enabled: true, ...content,
+					title: content.title,
+					text: content.text ?? '', input: content.input ?? '', button: content.button ?? '',
+					progress: content.progress ?? -1, enabled: content.enabled ?? true,
 				}) as UiPanel;
 				// -1 hides the bar.
 				if (clean.progress !== undefined && (clean.progress < -1 || clean.progress > 100)) return false;

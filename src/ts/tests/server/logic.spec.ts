@@ -1,5 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
+import { createSandbox } from 'sinon';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +9,7 @@ import type { Behavior, LogicContext } from '../../common/logic';
 import { compileGraph, emptyGraph, LogicGraph, logicError, LogicNode } from '../../common/logicGraph';
 import { MapType, TileType } from '../../common/interfaces';
 import { MapLogic } from '../../server/logic';
+import { logger } from '../../server/consoleLogger';
 import { receiveMode, syncChannel } from '../../server/modeNetwork';
 import { createServerMap } from '../../server/serverMap';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
@@ -45,6 +47,8 @@ describe('Object logic', () => {
 	const node = (id: string, op: string, extra: Partial<LogicNode> = {}): LogicNode => ({ id, op, version: 1, ...extra });
 	const said = (client: IClient) => client.saysQueue.map(s => s[1]);
 
+	const sandbox = createSandbox();
+	afterEach(() => sandbox.restore());
 	beforeEach(() => {
 		directory = mkdtempSync(join(tmpdir(), 'logic-'));
 		const unused = {} as any;
@@ -289,6 +293,27 @@ describe('Object logic', () => {
 	it('shows and hides a panel from a graph and validates the element', () => {
 		const frames: any[] = [];
 		first.modeMessage = (...args) => frames.push(args);
+		// A panel without text, progress or a button label is still valid.
+		const bare = compileGraph({
+			...emptyGraph(),
+			nodes: [node('use', 'event.use'), node('show', 'ui.show', { name: 'main', values: { title: 'Bare' } })],
+			execution: [['use.next', 'show.in']], values: [['use.actor', 'show.player']],
+		});
+		const bareRef = logic.add({ id: 'bare', sprite, x: 6, y: 6 }, bare);
+		use(bareRef, first);
+		frames.length = 0;
+		syncChannel(world, first);
+		expect(JSON.parse(frames.find(f => f[2] === 'town:uiPanel' && f[3])![3])).eql({
+			title: 'Bare', text: '', input: '', button: '', progress: -1, enabled: true,
+		});
+		// A panel without a title is refused and leaves no panel.
+		const broken = logic.add({ id: 'broken', sprite, x: 7, y: 7 }, {
+			use: (ctx, event) => { ctx.showUi(event.actor, 'main', {} as any); },
+		});
+		const log = sandbox.stub(logger, 'warn');
+		use(broken, first);
+		expect(log.called).true;
+		expect(logic.panelsSize()).equal(1);
 		const graph: LogicGraph = {
 			...emptyGraph(),
 			nodes: [node('use', 'event.use'), node('show', 'ui.show', { name: 'main', values: {
@@ -297,11 +322,12 @@ describe('Object logic', () => {
 			execution: [['use.next', 'show.in'], ['press.next', 'hide.in']],
 			values: [['use.actor', 'show.player'], ['press.actor', 'hide.player']],
 		};
+		logic.remove(bareRef);
 		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, compileGraph(graph));
 		use(ref, first);
 		syncChannel(world, first);
 		const session = frames.find(f => f[1] === 0)!;
-		expect(frames.some(f => f[2] === 'town:uiPanel')).true;
+		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3])).true;
 		frames.length = 0;
 		receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 1, { element: 'button', value: '' }]), 'command');
 		syncChannel(world, first);

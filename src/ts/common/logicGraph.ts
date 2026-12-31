@@ -218,10 +218,11 @@ act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created
 	return { ...result(created !== null), values: { created } };
 });
 act('ui.show', 'Player', 'Show panel', 'player:player title:string text:string progress:number button:string', '', 'done refused', (read, ctx, node) => {
-	const progress = read('progress');
+	// Only the title and the player are required. An unwired optional input leaves its part out.
+	const progress = read('progress'), text = read('text'), button = read('button');
 	return result(ctx.showUi(ref(read('player')), node.name!, {
-		title: str(read('title')), text: str(read('text')), progress: progress === null ? undefined : num(progress),
-		button: str(read('button')) || undefined,
+		title: str(read('title')), text: text === null ? undefined : str(text),
+		progress: progress === null ? undefined : num(progress), button: button ? str(button) : undefined,
 	}));
 }, 'name');
 act('ui.hide', 'Player', 'Hide panel', 'player:player', '', 'done refused', (read, ctx, node) =>

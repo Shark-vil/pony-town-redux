@@ -111,7 +111,7 @@ logic.add({ id: 'box', sprite: 'barrel', x: 5, y: 6 }, {
 });
 ```
 
-The server sends the panel on the built-in `mode` channel as `uiPanel` state and receives `uiEvent` commands. A mode that installs no channel of its own gets this channel automatically; a mode with its own channel does not, and the panel calls return false there. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character, changing map or disconnecting clears the panel on the next tick. The panel sits below the status bar in the corner, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
+The server sends the panel on the built-in `mode` channel as `uiPanel` state and receives `uiEvent` commands. A mode that installs no channel of its own gets this channel automatically; a mode with its own channel does not, and the panel calls return false there. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character, changing map or disconnecting clears the panel on the next tick. The panel sits below the top-right buttons, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
 
 ## Limits
 
