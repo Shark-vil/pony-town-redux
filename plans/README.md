@@ -8,6 +8,8 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
+For an interrupted framework session, use the [framework checkpoint](framework-checkpoint.md) to resume verification and prepare the review.
+
 The [two-player exercise](../docs/guide/index.md#two-players-and-one-reward) connects the [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [network comparison](framework-log.md#preserve-callback-order-and-character-lifetimes), [sprite and trader exercise](../docs/guide/studio.md), [locked chest](../docs/guide/blueprint.md) and [recovery cases](framework-log.md#publication-and-pending-actions) in the same game checkout. See the [framework cards](#redux-framework) for acceptance evidence.
 
 1. **FW03B · Collect independent assets.** Obtain the [missing replacements and permissions](audits/fw03b-assets.md#source-groups-and-credits). Repeat the [clean distribution and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december) with a complete pack. Existing artwork is available for local authoring trials.
