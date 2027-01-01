@@ -1,7 +1,8 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
+import { GraphPin, graphPin, graphPinLabel, graphWire } from './graphPin';
 import {
-	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, nodeVersion, objectLogicError, operationSpec, Port, portType, valueTypes,
+	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, nodeVersion, objectLogicError, operationPinName, operationSpec, Port, portType, valueTypes,
 } from '../../../common/logicGraph';
 import { UI_PANEL_NAME } from '../../../common/logicUi';
 import { createLogicNode, describeNode } from '../../../common/logicCatalog';
@@ -11,13 +12,11 @@ import { LogicPreview } from '../../../client/logicPreview';
 import type { EditorBounds, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 
 interface Point { x: number; y: number }
-interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
-interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number; fields: number }
-interface FieldRow { name: string; label: string; kind: 'number' | 'boolean' | 'text'; max?: number; value: any }
+interface Pin extends GraphPin { name: string; field?: Field }
+interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number }
+interface Field { kind: 'number' | 'boolean' | 'text'; max?: number; value: Value }
 interface CatalogEntry { key: string; spec: NodeSpec; detail: string; variable?: string; pin?: string }
-const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
-/** One input field with its label, measured in the browser at 43 to 46 px. */
-const FIELD = 48;
+const NODE_WIDTH = 248, HEADER = 28, ROW = 30;
 
 @Component({
 	standalone: false,
@@ -193,32 +192,37 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			const spec = this.nodeSpec(node) || { op: node.op, category: 'Event' as const, title: 'Unknown', inputs: [], outputs: [], exec: [], execIn: false };
 			const visible = (p: Port, side: number) => availablePort(this.graph, node, p.name) ||
 				this.graph.values.some(edge => edge[side] === node.id + '.' + p.name);
-			const inputs: Pin[] = [
-				...(spec.execIn ? [{ name: 'in', type: 'exec' as const, port: node.id + '.in', label: 'Run' }] : []),
-				...spec.inputs.filter(p => visible(p, 1)).map(p => ({ ...p, type: portType(this.graph, node, p), port: this.inputPort(node.id, spec, p.name), label: p.name })),
-			];
+			const inputs: Pin[] = [];
+			if (spec.execIn) inputs.push({ name: 'in', ...graphPin(node.id + '.in', 'in', 'exec') });
+			for (const port of spec.inputs.filter(p => visible(p, 1))) {
+				const name = port.name;
+				const type = portType(this.graph, node, port);
+				const pin = graphPin(this.inputPort(node.id, spec, name), operationPinName(spec, name), type);
+				inputs.push({ ...pin, name, field: this.inlineField(node, name, type, spec.operation) });
+			}
 			const outputs: Pin[] = [
-				...spec.outputs.filter(p => visible(p, 0)).map(p => ({ ...p, type: portType(this.graph, node, p), port: node.id + '.' + p.name, label: p.name })),
-				...spec.exec.map(name => ({ name, type: 'exec' as const, port: node.id + '.' + name, label: name })),
+				...spec.exec.map(name => ({ name, ...graphPin(node.id + '.' + name, name, 'exec') })),
+				...spec.outputs.filter(p => visible(p, 0)).map(p => ({
+					name: p.name, ...graphPin(node.id + '.' + p.name, p.name, portType(this.graph, node, p)),
+				})),
 			];
-			return { ...node, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length), fields: this.fields(node as ViewNode).length };
+			return { ...node, spec, inputs, outputs, rows: Math.max(inputs.length, outputs.length) };
 		});
 		if (before && before !== this.nodes.length && !this.adjusted) this.fit();
 	}
-	fields(node: ViewNode): FieldRow[] {
-		const spec = this.nodeSpec(node);
-		if (!spec || spec.category === 'Event') return [];
-		const rows: FieldRow[] = [];
-		for (const port of spec.inputs) {
-			if (this.wires.some(([, to]) => to === node.id + '.' + port.name)) continue;
-			const value = node.values?.[port.name] ?? null;
-			const type = portType(this.graph, node, port);
-			if (port.name === 'player' && node.op.startsWith('var.')) continue;
-			if (type === 'boolean') rows.push({ name: port.name, label: port.name, kind: 'boolean', value: value ?? (node.op === 'ui.show' && port.name === 'enabled') });
-			else if (type === 'int' || type === 'number') rows.push({ name: port.name, label: port.name, kind: 'number', value });
-			else if (type === 'string') rows.push({ name: port.name, label: port.name, kind: 'text', max: literalLimit(node.op, port.name), value: value ?? '' });
+	private inlineField(node: LogicNode, name: string, type: string, operation?: MapOperation): Field | undefined {
+		if (this.graph.values.some(([, to]) => to === node.id + '.' + name)) return;
+		const value = node.values?.[name] ?? null;
+		switch (type) {
+			case 'boolean': return { kind: 'boolean', value: value ?? (node.op === 'ui.show' && name === 'enabled') };
+			case 'int':
+			case 'number': return { kind: 'number', value };
+			case 'string': {
+				const max = operation?.type === 'text' ? operation.maxLength : literalLimit(node.op, name);
+				return { kind: 'text', max, value: value ?? '' };
+			}
+			default: return undefined;
 		}
-		return rows;
 	}
 	literalInputs(node: LogicNode) {
 		const spec = this.nodeSpec(node);
@@ -419,7 +423,10 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			const end = id + '.' + pin;
 			const source = this.endpoint(this.link);
 			const next = connectLogic(graph, fromOutput ? source : end, fromOutput ? end : source, this.operations);
-			if ('schema' in next) return { graph: next, id, pin };
+			if ('schema' in next) {
+				const exec = fromOutput ? pin === 'in' : spec.exec.includes(pin);
+				return { graph: next, id, pin: graphPinLabel(operationPinName(spec, pin), exec) };
+			}
 		}
 		return { message: 'No compatible pin on ' + spec.title + '.' };
 	}
@@ -450,54 +457,60 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		}
 	}
 	private defaultPosition(index: number): Point {
-		return { x: 24 + (index % 4) * 240, y: 40 + Math.floor(index / 4) * 170 };
+		return { x: 24 + (index % 4) * (NODE_WIDTH + 64), y: 40 + Math.floor(index / 4) * 170 };
 	}
 	position(id: string): Point {
 		const index = this.graph.nodes.findIndex(n => n.id === id);
 		return this.moved[id] || this.defaultPosition(Math.max(0, index));
 	}
-	height(node: ViewNode) { return HEADER + 4 + node.rows * ROW + node.fields * FIELD + 8; }
+	height(node: ViewNode) { return HEADER + 4 + node.rows * ROW + 8; }
 	nodeTitle(node: Pick<LogicNode, 'op' | 'name'>) {
 		const spec = this.nodeSpec(node);
 		return (spec?.title || node.op) + (node.name ? ' · ' + node.name : '');
 	}
 	isReference(type: ValueType) { return /object|player/.test(type); }
-	pinType(port: string): string {
-		for (const node of this.nodes) {
-			const pin = [...node.inputs, ...node.outputs].find(p => p.port === port);
-			if (pin) return pin.type;
-		}
-		return 'any';
+	pin(port: string) {
+		const [id] = this.endpoint(port).split('.');
+		const node = this.nodes.find(n => n.id === id);
+		return node?.inputs.find(p => p.port === port) || node?.outputs.find(p => p.port === port);
 	}
-	wireType(edge: string[]) { return this.pinType(edge[1]); }
-	wireLabel(edge: string[]) {
-		const a = this.pinPosition(edge[0]), b = this.pinPosition(edge[1], true);
-		return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, text: edge[1].split('.')[1] };
+	portTitle(port: string) {
+		const [id] = port.split('.');
+		const node = this.nodes.find(n => n.id === id);
+		const label = this.pin(port)?.label;
+		return node && label ? this.nodeTitle(node) + ' · ' + label : port;
+	}
+	pinType(port: string) { return this.pin(port)?.type ?? 'any'; }
+	wireType(edge: string[]) {
+		const type = this.pinType(edge[1]);
+		return type === 'any' ? this.pinType(edge[0]) : type;
 	}
 	// A constant has both an input and output called value. Only the view needs a direction marker.
 	private inputPort(id: string, spec: NodeSpec, name: string) {
 		return (spec.outputs.some(p => p.name === name) ? '<' : '') + id + '.' + name;
 	}
 	endpoint(port: string) { return port.replace(/^</, ''); }
-	pinPosition(port: string, input = false): Point {
+	pinPosition(port: string, input = false) {
 		const [id, name] = this.endpoint(port).split('.');
 		const node = this.nodes.find(n => n.id === id)!;
 		const at = this.position(node.id);
 		if (input) port = this.inputPort(id, node.spec, name);
 		const out = node.outputs.findIndex(p => p.port === port);
 		const row = out >= 0 ? out : node.inputs.findIndex(p => p.port === port);
-		return { x: at.x + (out >= 0 ? NODE_WIDTH : 0), y: at.y + HEADER + 4 + row * ROW + ROW / 2 };
+		return {
+			x: at.x + (out >= 0 ? NODE_WIDTH : 0), y: at.y + HEADER + 4 + row * ROW + ROW / 2,
+			top: at.y, bottom: at.y + this.height(node),
+		};
 	}
-	private curve(a: Point, b: Point) {
-		const bend = Math.max(40, Math.abs(b.x - a.x) / 2);
-		return 'M ' + a.x + ' ' + a.y + ' C ' + (a.x + bend) + ' ' + a.y + ', ' + (b.x - bend) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+	wire(edge: string[]) {
+		const route = graphWire(this.pinPosition(edge[0]), this.pinPosition(edge[1], true));
+		return { ...route, type: this.wireType(edge), text: this.pin(edge[1])?.label };
 	}
-	wirePath(edge: string[]) { return this.curve(this.pinPosition(edge[0]), this.pinPosition(edge[1], true)); }
 	linkPath() {
 		if (!this.link || !this.cursor) return '';
 		const pin = this.pinPosition(this.link);
 		return this.isOutput(this.link) ?
-			this.curve(pin, this.cursor) : this.curve(this.cursor, pin);
+			graphWire(pin, this.cursor).path : graphWire(this.cursor, pin).path;
 	}
 	private isOutput(port: string) {
 		return this.nodes.some(n => n.outputs.some(pin => pin.port === port));
@@ -540,7 +553,9 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const next = this.connection(from, to);
 		this.cancelLink();
 		if ('schema' in next) this.push(next);
-		else this.error = next.message;
+		else if (this.isOutput(from) !== this.isOutput(to) && (this.pinType(from) === 'exec') !== (this.pinType(to) === 'exec')) {
+			this.error = 'Incompatible wire. Connect an execution arrow to an arrow, or a data pin to a matching data pin.';
+		} else this.error = next.message;
 	}
 	breakPin(port: string) {
 		const graph = this.clone();
@@ -735,7 +750,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const minX = Math.min(...boxes.map(b => b.x)), minY = Math.min(...boxes.map(b => b.y));
 		const width = Math.max(...boxes.map(b => b.x)) + NODE_WIDTH - minX;
 		const height = Math.max(...boxes.map(b => b.y + b.height)) - minY;
-		this.zoom = Math.min(1.4, Math.max(.4, Math.min((viewport.clientWidth - 40) / width, (viewport.clientHeight - 40) / height)));
+		this.zoom = Math.min(1.4, Math.max(.4, Math.min((viewport.clientWidth - 64) / width, (viewport.clientHeight - 64) / height)));
 		this.panX = (viewport.clientWidth - width * this.zoom) / 2 - minX * this.zoom;
 		this.panY = (viewport.clientHeight - height * this.zoom) / 2 - minY * this.zoom;
 	}

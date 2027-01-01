@@ -2,7 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
-import { useGraph } from '../../common/blueprint';
+import { signOperation, useGraph } from '../../common/blueprint';
 import { createLogicNode } from '../../common/logicCatalog';
 import { cat, fence3, holly, lanternOnWall, stoneWallPole1 } from '../../common/entities';
 import { sceneryRoot } from '../../common/mapEditor';
@@ -181,7 +181,7 @@ describe('Map editor', () => {
 		board.go(1);
 		board.delay(2);
 		board.toggle('values', board.ports.values[0]);
-		expect(board.problem).match(/actor/);
+		expect(board.problem).include('Use · Actor');
 		board.advance(true);
 		expect(board.step).equal(-1);
 		board.go(2);
@@ -227,6 +227,57 @@ describe('Map editor', () => {
 		expect(board.error).match(/bytes/);
 	});
 
+	it('puts Run first on every event in the catalog', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'copy' };
+		board.ngOnInit();
+		board.addVariable('gate');
+		const events = board.catalog.filter(e => e.spec.category === 'Event');
+		for (const event of events) board.selectEntry(event);
+		expect(board.nodes.map(n => n.op)).eql(events.map(e => e.spec.op));
+		for (const node of board.nodes) {
+			expect(node.outputs[0]).include({ port: node.id + '.next', type: 'exec', label: 'Run' });
+		}
+	});
+
+	it('labels registered pins without changing graph endpoints or overwriting wired literals', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'copy' };
+		board.operations = [signOperation, lockedChest];
+		board.ngOnInit();
+		const add = (op: string) => board.selectEntry(board.catalog.find(e => e.key === op)!);
+		add('event.use');
+		add('use:core.readSign');
+		const sign = board.nodes[1];
+		expect(sign.inputs.map(p => p.label)).eql(['Run', 'Text']);
+		expect(sign.outputs.map(p => p.label)).eql(['Done', 'Refused']);
+		board.pinActivate('use.next');
+		expect(board.linkable('readSign.in')).true;
+		expect(board.linkable('readSign.value')).false;
+		board.pinActivate('readSign.in');
+		expect(board.graph.execution).eql([['use.next', 'readSign.in']]);
+		board.setValue('readSign', 'value', 'North');
+		board.pinActivate('use.actor');
+		expect(board.linkable('readSign.value')).false;
+		board.pinActivate('readSign.value');
+		expect(board.error).to.contain('player').and.contain('string');
+		expect(board.graph.values).empty;
+		add('const.string');
+		board.connect('string.value', 'readSign.value');
+		expect(board.nodes[1].inputs[1].field).undefined;
+		board.moved.readSign = { x: 0, y: 0 };
+		board.moved.string = { x: 320, y: 0 };
+		const wire = board.wire(board.graph.values[0]);
+		expect(wire).include({ type: 'string', text: 'Text' });
+		expect(wire.y).greaterThan(board.height(sign));
+		board.moved.string.y = 200;
+		expect(board.wire(board.graph.values[0]).y).within(board.height(sign), 200);
+		board.breakPin('readSign.value');
+		expect(board.nodes[1].inputs[1].field?.value).equal('North');
+		add('use:expedition.tryOpenChest');
+		expect(board.nodes.at(-1)!.inputs[1].label).equal('Wood');
+	});
+
 	it('highlights new Logic connections and keeps constant fields while their output is wired', () => {
 		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');
 		const board: any = new LogicEditor(cd, hostStub());
@@ -238,7 +289,7 @@ describe('Map editor', () => {
 		board.pinActivate('branch.in');
 		board.setValue('boolean', 'value', true);
 		board.connect('boolean.value', 'branch.condition');
-		expect(board.fields(board.nodes.find((n: any) => n.id === 'boolean'))).length(1);
+		expect(board.nodes.find((n: any) => n.id === 'boolean').inputs[0].field).eql({ kind: 'boolean', value: true });
 		expect(board.issue).undefined;
 		expect(board.graph.execution).eql([['use.next', 'branch.in']]);
 	});
@@ -643,7 +694,7 @@ describe('Map editor', () => {
 		board.input(3);
 		board.toggle('values', board.ports.values[2]);
 		board.delay(2);
-		expect(board.problem).includes('action.wood');
+		expect(board.problem).includes('Open locked chest · Wood');
 		board.toggle('values', board.ports.values[2]);
 		const json = JSON.parse(JSON.stringify(board.binding));
 		json.graph.execution.reverse();
@@ -687,7 +738,8 @@ describe('Map editor', () => {
 		board.selectEntry(board.catalog.find(e => e.category === 'Recipe')!);
 		expect(board.nodes.map(n => n.id)).eql(['use', 'input', 'action']);
 		expect(board.nodes[0].outputs.map(p => p.port)).eql(['use.next', 'use.actor', 'use.target']);
-		expect(board.nodes[2].inputs.map(p => p.label)).eql(['Run', 'actor', 'target', 'amount']);
+		expect(board.nodes[2].inputs.map(p => p.label)).eql(['Run', 'Actor', 'Target', 'Amount']);
+		expect(board.nodes[2].inputs.map(p => p.type)).eql(['exec', 'player', 'object', 'int']);
 		expect(board.position('use').x < board.position('action').x).true;
 		const before = JSON.stringify(board.binding);
 		board.nodeKey({ key: 'ArrowRight', shiftKey: false, preventDefault() {} } as any, 'use');
@@ -698,7 +750,7 @@ describe('Map editor', () => {
 		expect(board.linkable('action.exec')).true;
 		expect(board.linkable('action.actor')).false;
 		board.pinActivate('action.exec');
-		expect(board.problem).match(/use\.next/);
+		expect(board.problem).equal('Connect Use · Run → Take · Run.');
 		board.pinActivate('action.exec');
 		board.pinActivate('use.next');
 		expect(board.problem).undefined;
@@ -706,7 +758,7 @@ describe('Map editor', () => {
 		expect(board.error).match(/not part of Use v1/);
 		expect(board.problem).undefined;
 		board.disconnect(['input.value', 'action.amount']);
-		expect(board.problem).match(/input\.value/);
+		expect(board.problem).equal('Connect Integer input · Amount → Take · Amount.');
 		board.go(board.index - 1);
 		expect(board.problem).undefined;
 

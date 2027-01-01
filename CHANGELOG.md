@@ -3,6 +3,7 @@
 ## Season 3 — Patch 1 | Experimental
 
 - Map authors can open Blueprint from Inspect, drag a wire to find a matching node and try the graph in Preview. Use events, variables, branches and loops to show a personal panel or run an object action.
+- In both Blueprint editors, white arrows run actions and colored circles pass data. Select a pin to highlight compatible connections.
 - Move and duplicate scenery such as benches, bridges and boats. Restore one object or the original map in a private draft before publishing.
 - Drag to raise or lower a terrace. Add a step on its north edge and walk the route in Playtest.
 - Fixed movement while editing a map and accidental changes to numbers when scrolling the inspector.

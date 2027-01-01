@@ -32,7 +32,7 @@ const ref = runtime.add({ id: 'trail', sprite: 'barrel', x: 5, y: 6 }, compileGr
 runtime.start([ref])
 ```
 
-With a matching build, use the barrel in range. Only the actor sees the sign text. In Blueprint, use **On Use** and connect **next** to **Read sign**. Fill **value** with the same text. These paths share the [registered operation](./logic.md#registered-use-operations). Edit and Bind are required to author a graph. Publish controls installation. A TypeScript builder is trusted startup code. A client cannot install one.
+With a matching build, use the barrel in range. Only the actor sees the sign text. In Blueprint, connect the **Run** arrow on **On Use** to **Run** on **Read sign**. Enter the same line beside **Text**. [Try a wired text input](./logic.md#connect-an-event-to-an-action). These paths share the [registered operation](./logic.md#registered-use-operations). Edit and Bind are required to author a graph. Publish controls installation. A TypeScript builder is trusted startup code. A client cannot install one.
 
 Export a complete schema 2 binding as `{ graph, key?, area? }`. Preserve its graph versions, placement ID, key and area when editing a copy. A direct Use or schema 1 binding can stay in its original format. Import it through the matching controls behind **Blueprint**. Keep the original file if a registration is missing. A compiled callback, closure, native class or arbitrary TypeScript function cannot be recovered as graph source.
 
@@ -58,7 +58,9 @@ The canvas alone supplies selection, layout, undo, draft files and keyboard edit
 
 Generated from the [same definitions](/source/src/ts/common/logicCatalog.ts.txt) as the inspector. Town registers **Read sign**. Expedition adds **Cut a key**, **Key trader** and **Open locked chest**. The mode builder controls availability. All live handlers execute on the server. An unregistered operation or incompatible version fails validation. Blank required fields in a new draft need author input.
 
-Data inputs use the types shown below. A declared variable specializes a generic value port. A missing value is `null`. Find, reads and position queries may return it. Required arithmetic, list and text operations stop on a missing operand. Connect **Is missing** or **Exists** before dependent effects. A bad dynamic input stops the current handler and records its failing node. Committed effects stay committed. Use **refused** when offered for a normal denial. See [budgets and order](./logic.md#execution), [areas and references](./logic.md#positions-collision-and-areas) and [ownership](./logic.md#show-a-panel-to-a-player).
+The table uses the IDs from graph files. The [canvas](/source/src/ts/components/shared/map-editor/graphPin.ts.txt) labels the `next` output and the `in` input **Run**. Named paths such as `true`, `false`, `done` and `refused` keep their names. Registered operations label the `value` input with their argument name, such as **Text** or **Wood**.
+
+Data inputs use the types shown below. A declared variable specializes a generic value port. A missing value is `null`. Find, reads and position queries may return it. Required arithmetic, list and text operations stop on a missing operand. Connect **Is missing** or **Exists** before dependent effects. A bad dynamic input stops the current handler and records its failing node. Committed effects stay committed. Use **Refused** when offered for a normal denial. See [budgets and order](./logic.md#execution), [areas and references](./logic.md#positions-collision-and-areas) and [ownership](./logic.md#show-a-panel-to-a-player).
 
 <table>
 <thead><tr><th>Node and version</th><th>Data and execution</th><th>Code and behavior</th></tr></thead>

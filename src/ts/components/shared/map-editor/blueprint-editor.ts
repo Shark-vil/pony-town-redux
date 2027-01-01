@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
+import { GraphPin, graphPin, graphWire } from './graphPin';
 import { Blueprint, argumentRange, graphError, initialValue, operationHelp, useGraph, usePorts, UseStep, useSteps, validArgument, validGraph } from '../../../common/blueprint';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
 import { operationExamples } from '../../../modes/client';
@@ -8,8 +9,7 @@ import type { GraphBinding, MapObject, MapOperation, UseValue } from '../../../c
 
 /** Node positions and viewport state are editor-only. They never enter the published binding. */
 interface Point { x: number; y: number }
-interface Pin { port: string; label: string; type: string }
-interface GraphNode { id: UseStep; inputs: Pin[]; outputs: Pin[]; rows: number }
+interface GraphNode { id: UseStep; inputs: GraphPin[]; outputs: GraphPin[]; rows: number }
 interface CatalogEntry {
 	key: string;
 	name: string;
@@ -18,8 +18,8 @@ interface CatalogEntry {
 	node?: UseStep;
 	operation?: MapOperation;
 }
-// Node geometry mirrors blueprint-editor.scss, so wires need no DOM measurement.
-const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
+// Node geometry mirrors _graph-layout.scss, so wires need no DOM measurement.
+const NODE_WIDTH = 210, HEADER = 28, ROW = 30;
 
 @Component({
 	standalone: false,
@@ -135,7 +135,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		}
 		for (const kind of ['execution', 'values'] as const) {
 			const missing = this.ports[kind].find(edge => !this.connected(kind, edge));
-			if (missing) return 'Connect ' + missing.join(' → ') + '.';
+			if (missing) return 'Connect ' + missing.map(port => this.portTitle(port)).join(' → ') + '.';
 		}
 		return graphError(binding, op);
 	}
@@ -268,7 +268,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.push({ ...this.binding, graph: { ...graph, nodes, delay: value, execution } });
 	}
 	trackNode(_index: number, node: GraphNode) { return node.id; }
-	trackPin(_index: number, pin: Pin) { return pin.port; }
+	trackPin(_index: number, pin: GraphPin) { return pin.port; }
 	trackWire(_index: number, edge: string[]) { return edge.join(); }
 	setBreakpoint(step: string) {
 		if (this.trace.includes(step as UseStep)) this.breakpoint = step as UseStep;
@@ -326,11 +326,17 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 	// Graph workspace. Coordinates are world units scaled by zoom. Only ports of the closed
 	// Use v1 program exist, so every wire is one of the allowed edges.
 
-	private pin(port: string): Pin {
+	pin(port: string) {
 		const name = port.split('.')[1];
-		if (name === 'next' || name === 'exec') return { port, label: 'Run', type: 'exec' };
-		if (name === 'actor' || name === 'target') return { port, label: name, type: name };
-		return { port, label: this.op?.field || name, type: 'value' };
+		if (name === 'next' || name === 'exec') return graphPin(port, name, 'exec');
+		if (name === 'actor') return graphPin(port, name, 'player');
+		if (name === 'target') return graphPin(port, name, 'object');
+		const op = this.op;
+		const type = op?.type === 'integer' ? 'int' : op?.type === 'text' ? 'string' : op?.type;
+		return graphPin(port, op?.field || name, type || 'any');
+	}
+	portTitle(port: string) {
+		return this.nodeTitle(port.split('.')[0]) + ' · ' + this.pin(port).label;
 	}
 	private buildNodes() {
 		const before = this.nodes.length;
@@ -338,7 +344,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 			const id = node.id as UseStep;
 			const inputs = this.edges.filter(e => e[1].startsWith(id + '.')).map(e => this.pin(e[1]));
 			const outputs = this.edges.filter(e => e[0].startsWith(id + '.')).map(e => this.pin(e[0]));
-			const fields = id === 'input' ? this.offer ? 2 : 1 : 0;
+			const fields = id === 'input' && this.offer ? 2 : 0;
 			return { id, inputs, outputs, rows: Math.max(inputs.length, outputs.length) + fields };
 		});
 		if (before && before !== this.nodes.length && !this.adjusted) this.fit();
@@ -352,29 +358,27 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (id === 'input') return { x: 0, y: 160 };
 		return { x: id === 'action' ? wait ? 560 : 340 : 0, y: 0 };
 	}
-	height(node: GraphNode) { return HEADER + node.rows * ROW + 8; }
-	pinPosition(port: string): Point {
+	height(node: GraphNode) { return HEADER + 4 + node.rows * ROW + 8; }
+	pinPosition(port: string) {
 		const node = this.nodes.find(n => n.id === port.split('.')[0])!;
 		const at = this.position(node.id);
 		const out = node.outputs.findIndex(p => p.port === port);
 		const row = out >= 0 ? out : node.inputs.findIndex(p => p.port === port);
-		return { x: at.x + (out >= 0 ? NODE_WIDTH : 0), y: at.y + HEADER + 4 + row * ROW + ROW / 2 };
+		return {
+			x: at.x + (out >= 0 ? NODE_WIDTH : 0), y: at.y + HEADER + 4 + row * ROW + ROW / 2,
+			top: at.y, bottom: at.y + this.height(node),
+		};
 	}
-	private curve(a: Point, b: Point) {
-		const bend = Math.max(40, Math.abs(b.x - a.x) / 2);
-		return 'M ' + a.x + ' ' + a.y + ' C ' + (a.x + bend) + ' ' + a.y + ', ' + (b.x - bend) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
-	}
-	wirePath(edge: string[]) { return this.curve(this.pinPosition(edge[0]), this.pinPosition(edge[1])); }
-	wireType(edge: string[]) { return this.pin(edge[1]).type; }
-	wireLabel(edge: string[]) {
-		const a = this.pinPosition(edge[0]), b = this.pinPosition(edge[1]);
-		return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, text: this.pin(edge[1]).label };
+	wire(edge: string[]) {
+		const route = graphWire(this.pinPosition(edge[0]), this.pinPosition(edge[1]));
+		const { type, label } = this.pin(edge[1]);
+		return { ...route, type, text: label };
 	}
 	linkPath() {
 		if (!this.link || !this.cursor) return '';
 		const pin = this.pinPosition(this.link);
 		const output = this.edges.some(e => e[0] === this.link);
-		return output ? this.curve(pin, this.cursor) : this.curve(this.cursor, pin);
+		return output ? graphWire(pin, this.cursor).path : graphWire(this.cursor, pin).path;
 	}
 	nodeTitle(id: string) {
 		if (id === 'use') return 'Use';
@@ -598,7 +602,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		const minX = Math.min(...boxes.map(b => b.x)), minY = Math.min(...boxes.map(b => b.y));
 		const width = Math.max(...boxes.map(b => b.x)) + NODE_WIDTH - minX;
 		const height = Math.max(...boxes.map(b => b.y + b.height)) - minY;
-		this.zoom = Math.min(1.4, Math.max(.4, Math.min((viewport.clientWidth - 40) / width, (viewport.clientHeight - 40) / height)));
+		this.zoom = Math.min(1.4, Math.max(.4, Math.min((viewport.clientWidth - 64) / width, (viewport.clientHeight - 64) / height)));
 		this.panX = (viewport.clientWidth - width * this.zoom) / 2 - minX * this.zoom;
 		this.panY = (viewport.clientHeight - height * this.zoom) / 2 - minY * this.zoom;
 	}

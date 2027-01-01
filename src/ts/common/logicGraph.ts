@@ -285,6 +285,11 @@ export function operationSpec(operation: MapOperation): NodeSpec {
 		inputs: ports(inputs), outputs: [], exec: ['done', 'refused'], execIn: true };
 }
 
+/** The registered argument has a descriptive name. The graph still stores its scalar input as value. */
+export function operationPinName(spec: NodeSpec, name: string) {
+	return name === 'value' && spec.operation ? spec.operation.field : name;
+}
+
 export function operationArgument(op: MapOperation, args: Readonly<Record<string, Value>>): UseValue | undefined {
 	if (!plain(args)) return;
 	const value = op.type === 'offer' ? args : Object.keys(args).length === 1 && Object.hasOwn(args, 'value') ? args.value : undefined;
@@ -539,8 +544,11 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 	for (const { from, output, to, input, bad } of data) {
 		const type = resolve(from, output, true);
 		const expected = resolve(to, input, false);
-		if (!compatible(type, expected) || (input.name === 'item' && to.op.startsWith('list.') && type.startsWith('list:')))
-			return { ...bad, message: bad.message + ' Expected ' + expected + ', got ' + type + '.' };
+		if (!compatible(type, expected) || (input.name === 'item' && to.op.startsWith('list.') && type.startsWith('list:'))) {
+			const spec = getSpec(to.op, operations)!;
+			return { ...bad, message: 'Incompatible wire to ' + spec.title + ' · ' +
+				operationPinName(spec, input.name) + '. Expected ' + expected + ', got ' + type + '.' };
+		}
 	}
 	// A delayed continuation cannot resume a loop, so reject Delay anywhere under a loop body.
 	const after = (from: string): string[] => graph.execution.filter(([a]) => a.startsWith(from + '.')).map(([, b]) => b.split('.')[0]);
@@ -584,7 +592,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 			if (spec.operation) {
 				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
 					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);
-				if (!valid) return { node: node.id, port: port.name, message: 'Check ' + port.name + ' for ' + spec.title + '.' };
+				if (!valid) return { node: node.id, port: port.name, message: 'Check ' + operationPinName(spec, port.name) + ' for ' + spec.title + '.' };
 			}
 			// An unwired player input on a variable node means "not a player variable".
 			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;

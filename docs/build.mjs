@@ -22,7 +22,7 @@ paths.push('src/ts/tests/server/range.spec.ts', 'src/ts/tests/server/fixtures/ra
 paths.push('src/ts/tests/server/modeNetwork.spec.ts', 'src/ts/tests/server/playerUtils.spec.ts', 'src/ts/tests/server/protocolCompatibility.spec.ts',
 	'src/ts/tests/common/encoders/updateEncoder.spec.ts', 'src/ts/components/shared/notification/notification-list.pug')
 paths.push('src/ts/server/editorScenery.ts', 'src/ts/server/editorDocks.ts')
-paths.push('src/ts/components/shared/map-editor/map-editor.ts', 'src/ts/components/shared/map-editor/blueprint-editor.ts',
+paths.push('src/ts/components/shared/map-editor/graphPin.ts', 'src/ts/components/shared/map-editor/map-editor.ts', 'src/ts/components/shared/map-editor/blueprint-editor.ts',
 	'src/ts/tests/server/mapEditor.spec.ts', 'src/ts/tests/server/fixtures/coin.ts', 'src/ts/tests/server/logic.spec.ts', 'src/ts/components/shared/map-editor/logic-editor.ts', 'src/ts/components/shared/game-ui/game-ui.ts', 'src/ts/common/logicUi.ts')
 paths.push('src/ts/common/entities.ts', 'src/ts/client/entityViews.ts', 'src/ts/tools/game-data.ts',
 	'src/ts/tests/server/mapSlots.spec.ts', 'src/ts/tests/server/world.spec.ts')

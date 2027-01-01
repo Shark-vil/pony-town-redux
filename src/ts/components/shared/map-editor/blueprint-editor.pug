@@ -31,15 +31,16 @@
 		.empty(*ngIf="!nodes.length")
 			p.mb-1 Right-click the canvas or choose Add node to begin.
 			button.btn.btn-sm.btn-default(*ngIf="direct as action", type="button", (click)="convert(); view.focus({preventScroll: true})") Convert direct Use · {{action.name}}
-		.world([style.transform]="'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'")
+		.world([class.linking]="!!link", [style.transform]="'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'")
 			svg.wires(width="1" height="1")
-				svg:g(*ngFor="let edge of wires; trackBy: trackWire", [attr.class]="'edge ' + wireType(edge)")
-					svg:path.wire([attr.d]="wirePath(edge)")
-					svg:path.wire-hit([attr.d]="wirePath(edge)" tabindex="0" role="button",
-						[attr.aria-label]="'Disconnect ' + edge[0] + ' → ' + edge[1]", (click)="disconnect(edge)", (keydown)="wireKey($event, edge)")
-						svg:title Disconnect {{edge[0]}} → {{edge[1]}}
-					svg:text(*ngIf="wireType(edge) !== 'exec'", [attr.x]="wireLabel(edge).x", [attr.y]="wireLabel(edge).y") {{wireLabel(edge).text}}
-				svg:path.wire.pending(*ngIf="linkPath() as path", [attr.d]="path")
+				ng-container(*ngFor="let edge of wires; trackBy: trackWire")
+					svg:g(*ngIf="wire(edge) as route", [attr.class]="'edge ' + route.type")
+						svg:path.wire([attr.d]="route.path")
+						svg:path.wire-hit([attr.d]="route.path" tabindex="0" role="button",
+							[attr.aria-label]="'Disconnect ' + portTitle(edge[0]) + ' → ' + portTitle(edge[1])", (click)="disconnect(edge)", (keydown)="wireKey($event, edge)")
+							svg:title Disconnect {{portTitle(edge[0])}} → {{portTitle(edge[1])}}
+						svg:text(*ngIf="route.type !== 'exec'", [attr.x]="route.x", [attr.y]="route.y") {{route.text}}
+				svg:path(*ngIf="linkPath() as path", [attr.class]="'wire pending ' + pin(link!).type", [attr.d]="path")
 			.node(*ngFor="let node of nodes; trackBy: trackNode", [class]="'node ' + node.id", [class.current]="trace[step] === node.id",
 				[style.left.px]="position(node.id).x", [style.top.px]="position(node.id).y", [style.height.px]="height(node)")
 				button.header(type="button", [attr.aria-pressed]="breakpoint === node.id",
@@ -50,16 +51,16 @@
 				.pins.in
 					button.pin(type="button", *ngFor="let pin of node.inputs; trackBy: trackPin", [class]="'pin ' + pin.type", [attr.data-port]="pin.port",
 						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [attr.aria-pressed]="link === pin.port",
-						[attr.aria-label]="'Input ' + pin.port", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						[title]="pin.hint", [attr.aria-label]="'Input ' + pin.hint", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
 						i
 						span {{pin.label}}
 				.pins.out
 					button.pin(type="button", *ngFor="let pin of node.outputs; trackBy: trackPin", [class]="'pin ' + pin.type", [attr.data-port]="pin.port",
 						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [attr.aria-pressed]="link === pin.port",
-						[attr.aria-label]="'Output ' + pin.port", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
+						[title]="pin.hint", [attr.aria-label]="'Output ' + pin.hint", (pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
 						span {{pin.label}}
 						i
-				.fields(*ngIf="node.id === 'input' && op as op", (pointerdown)="$event.stopPropagation()")
+				.fields(*ngIf="node.id === 'input' && op as op", [class.inline]="!offer", (pointerdown)="$event.stopPropagation()")
 					input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [attr.aria-label]="op.field", [min]="op.min", [max]="op.max", [ngModel]="binding.args[op.field]", (ngModelChange)="input($event)")
 					input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [attr.aria-label]="op.field", [maxlength]="op.maxLength", [ngModel]="binding.args[op.field]", (ngModelChange)="input($event)")
 					ng-container(*ngIf="offer as sale")
@@ -118,7 +119,7 @@
 .toolbar.mt-2(*ngIf="replacement && !picker")
 	ng-container(*ngTemplateOutlet="replace")
 .toolbar.mt-2
-	small.me-auto(role="status") {{error || (link ? 'Choose a pin or Add connected node. Escape cancels.' : problem) || 'Drag between pins, or select two, to connect. Select a wire to disconnect it.'}}
+	small.me-auto(role="status") {{error || (link ? pin(link).hint + ' · Choose a highlighted pin or Add connected node. Escape cancels.' : problem) || 'Connect arrows to run actions and circles to pass data. Select a wire to disconnect it.'}}
 	button.btn.btn-default((click)="back.emit()") Back
 	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!problem") Use graph
 

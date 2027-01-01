@@ -15,86 +15,12 @@ small { font-size: 13px; }
 }
 output { overflow-wrap: anywhere; }
 
-.world { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; }
-.wires {
-	position: absolute;
-	overflow: visible;
-	pointer-events: none;
-	text { font-size: 11px; text-anchor: middle; fill: currentColor; paint-order: stroke; stroke: #222224; stroke-width: 3px; }
-}
-.wire { fill: none; stroke: currentColor; stroke-width: 2px; }
-.pending { color: #edb284; stroke-dasharray: 6 4; }
-.wire-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; cursor: pointer; outline: none; }
-.wire-hit:hover, .wire-hit:focus-visible { stroke: #edb28480; }
-.exec { color: #f2f2f2; }
-.actor { color: #5b9dff; }
-.target { color: #ffad8f; }
-.value { color: #5fd6bd; }
-
-// Sizes match NODE_WIDTH, HEADER and ROW in blueprint-editor.ts.
-.node {
-	position: absolute;
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	grid-template-rows: 28px;
-	align-content: start;
-	width: 210px;
-	border-radius: 4px;
-	background: #111113;
-	color: white;
-	box-shadow: 0 2px 8px #0008;
-	font-size: 12px;
-	&.current { outline: 2px solid white; outline-offset: 2px; }
-}
-.header {
-	grid-column: 1 / -1;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	height: 28px;
-	min-height: 0;
-	margin-bottom: 4px;
-	padding: 0 8px;
-	border: 0;
-	border-radius: 4px 4px 0 0;
-	background: #35499a;
-	color: white;
-	font-weight: bold;
-	cursor: move;
-	touch-action: none;
-	user-select: none;
-	span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
 .use .header { background: #991111; }
 .wait .header { background: #66666a; }
 .input .header { background: #2d7d3b; }
-.dot { color: #ffb02e; }
-.pins { display: flex; flex-direction: column; min-width: 0; }
-.pins.in { grid-column: 1; align-items: flex-start; }
-.pins.out { grid-column: 2; align-items: flex-end; }
-.pin {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	height: 26px;
-	min-height: 0;
-	max-width: 100%;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	cursor: crosshair;
-	touch-action: none;
-	i { flex: none; width: 12px; height: 12px; border: 2px solid currentColor; }
-	&.connected i { background: currentColor; }
-	span { color: white; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	&[aria-pressed="true"] i, &.linkable i { box-shadow: 0 0 0 3px #edb284; }
-}
-// Centre the square on the node edge, where the wire ends.
-.in .pin { margin-left: -6px; }
-.out .pin { margin-right: -6px; }
 .fields {
 	grid-column: 1 / -1;
 	padding: 0 8px;
-	input { height: 24px; min-height: 0; margin-bottom: 2px; padding: 0 6px; font-size: 12px; }
+	input { margin-bottom: 2px; }
+	&.inline { grid-column: 1; grid-row: 2; align-self: center; }
 }
-:focus-visible { outline: 2px solid #edb284; outline-offset: 1px; }
