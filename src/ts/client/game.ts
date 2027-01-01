@@ -164,6 +164,11 @@ export class PonyTownGame implements Game {
 	worldFlags = WorldStateFlags.None;
 	minimap: Minimap | undefined = undefined;
 	mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
+	set editingMap(value: boolean) {
+		// Clearing a held pointer must not finish a live building stroke.
+		if (value) this.wallStart = this.floorStart = undefined;
+		this.input.suspended = value;
+	}
 	editor = {
 		type: '',
 		elevation: '',

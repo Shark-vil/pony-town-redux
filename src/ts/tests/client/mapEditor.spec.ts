@@ -839,6 +839,20 @@ describe('Map editor', () => {
 		expect(editor.pendingObject).false;
 	});
 
+	it('focuses the grid before the Playtest request and when End playtest disappears', async () => {
+		const focus = stub();
+		const send = stub().resolves({});
+		const editor = new Editor({ mapEditorAccess: { value: {} }, editor: {}, send } as any, cd);
+		editor.view = { nativeElement: { focus } } as any;
+		stub(editor, 'draw');
+		await editor.send({ action: 'playtest' });
+		expect(focus.calledOnce && focus.calledBefore(send)).true;
+		editor.playing = { x: 4, y: 3 };
+		editor.cancel();
+		expect(editor.playing).undefined;
+		expect(focus.calledTwice).true;
+	});
+
 	it('keeps unapplied Use fields until Apply, Reset fields or a confirmed close', async () => {
 		const original = { id: 'copy', sprite: 'barrel', x: 2, y: 3, label: '', collision: 'sprite', range: 2 } as const;
 		const other = { ...original, id: 'other' };

@@ -81,7 +81,7 @@ export class KeyboardController implements InputController {
 		this.stack.length = 0;
 	}
 	private keydown = (e: KeyboardEvent) => {
-		if (!this.manager.disabledKeyboard && !isKeyEventInvalid(e)) {
+		if (!this.manager.suspended && !isKeyEventInvalid(e)) {
 			const code = withNumpadKeyCode(fixKeyCode(e.keyCode), e);
 			this.manager.setValue(code, 1);
 

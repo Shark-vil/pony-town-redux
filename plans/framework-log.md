@@ -1309,3 +1309,13 @@ Retested in Debian 12 with a fresh Chromium 161 headless profile, software WebGL
 3. Restarted the preserved server and used **Reload to update** again. The old bundle replaced the new one and Town admitted the same character. Observed failed network requests during simulated offline periods and HTTP 400 on the deliberate stale-client transitions. Offline support covers the shell. Play needs a server.
 
 Next follow the two-trader race and publication recovery in Expedition, restore copied saves and measure the matched workloads. The Windows worker modification is still a local compatibility limitation.
+
+### Keep the live pony still in Playtest
+
+After 01ee8e05, the [private draft exercise](../docs/guide/editor.md#try-a-private-draft) twice moved the live player. In a separate production login and Expedition (no Tools or beta), press Playtest and Left. The grid remained at its old position, focus fell to the body and a second client saw the movement. A reconnect restored the wrong position. See the [reproduction](audits/verify-later-logic.md#input-in-playtest).
+
+Focus the grid before the request disables Playtest and when End playtest disappears. Suspend live [game input](../src/ts/client/input/inputManager.ts) while Map and either Blueprint are mounted. Clear held keys and touches, cancel live building strokes before clearing a held pointer and resume on destruction, including permission loss. This also covers focus falling to the page during inspector changes. No change to network input, positions or saves.
+
+The two new assertions failed on the old behavior. Ran the focused client input, editor, SDK, site, world, contract and visibility suites via ts-node (545 passing), changed-file ESLint, TypeScript, source architecture (zero boundary violations) and diff checks. Built `npm run build -- --fast --main` in the lab.
+
+Chrome Playwright `bootstrap-b527abbcc6.js`, owner and regular player, copied publication with two traders and a chest. From spawn, Right moved the preview from x 16 to 16.5. Both ends kept grid focus. Reopened at 16 after six runs including two returns from Blueprint and explicit blur with D and E. Observer and saved position stayed at spawn. Close restored Settings, the prior body overflow and zero editors. The first list selection installed 12 Playwright window listeners including its own check event. After priming that control, five additional cycles ended with identical listener types and counts on window (26), document (14) and visual viewport (1). Clicking chat focused Chat message. Typing and holding Left there left the player still. Left during normal Play moved the player again. Next run the reward comparison through BrowserMCP.

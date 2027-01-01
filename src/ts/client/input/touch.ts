@@ -102,6 +102,7 @@ export class TouchController implements InputController {
 		}
 	}
 	clear() {
+		this.reset();
 	}
 	private reset() {
 		this.touch2Id = -1;

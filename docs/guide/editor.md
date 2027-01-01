@@ -17,8 +17,8 @@ Edit allows private drafts. Add Publish to apply a revision or roll it back. Add
 1. Turn on **Pan** and drag the view, or move with the arrow keys. Hold Shift to jump eight tiles. Use the zoom buttons or scroll. Turn off Pan.
 2. Choose **Terrain → Paint → Brick** and drag across two tiles. In **Objects**, search for a table, select it and tap the grid. With keyboard focus on the grid, press Enter to use the tool at the white square.
 3. In **Inspect**, name the copy, select **Solid tile** and set Use range to 2 tiles. Click **Apply**. Drag the copy, or type coordinates and click **Apply**. Choose **Reset fields** to cancel unapplied changes. Try Remove, Undo and Redo. The selector identifies each copy even if two overlap.
-4. Choose **Playtest** and walk up to the table with the arrow keys. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
-5. Choose **End playtest**, then **Cancel → Discard**. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
+4. Choose **Playtest**. The map grid receives focus. Walk up to the table with the arrow keys. You can also tap the ground. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
+5. Choose **End playtest** to return to the grid. Choose **Cancel → Discard** to return to the game. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
 
 ## Remove base scenery
 

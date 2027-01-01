@@ -53,3 +53,5 @@ After a8627ee4, [shared placement replies and returns](plans/framework-log.md#wa
 After 15d1c470, [made existing signs editable](plans/framework-log.md#move-existing-signs-and-check-the-use-distance). Preserved the native item and text actions. Reproduced and fixed a mismatch between client and server Use distances for signs and grouped interactions.
 
 After 4150150d, [restored three guide links and checked the two-player examples](plans/framework-log.md#follow-the-printed-guides-on-a-clean-build). The site build now rejects missing source listings. Recorded the matched token result, Studio exports, offline cache, warm update and rollback.
+
+After 01ee8e05, [isolated Playtest movement](plans/framework-log.md#keep-the-live-pony-still-in-playtest). Verified the competing live input before the fix, a stationary observer view afterwards, chat focus and cleanup across repeated opens.

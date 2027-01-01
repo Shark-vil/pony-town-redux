@@ -76,3 +76,9 @@ Physical touch and a second independently signed-in browser session have not bee
 ## Socket teardown replay
 
 On 1 January at 7c5778cc, run `node tools/pending-socket.test.cjs` in fresh processes on Windows with Node 24.22.1. Three of 20 processes remained alive at four seconds after printing all four passes. A local diagnostic attached to the server listen and connection events traced the open TCP handle to the text frame tests at line 99. Closing the HTTP listener does not close an upgraded peer. Explicitly disconnect the server end as the queued frame test already does. After this change 50 of 50 processes exited 0 without forced exit and the full tools suite exited 0 with all 51 tests passing against isolated MongoDB.
+
+## Input in Playtest
+
+On 1 January in production `bootstrap-ff4a883da9.js`, join Expedition at spawn with an owner and an observer. Open **Settings → Map editor → Playtest** as owner. Without clicking the canvas, hold Left for about a third of a second. The preview coordinates stay put and the observer sees the real pony walk. The new position survives reconnect. Both Playtest and End playtest lose focus to the body when the originating button disappears. A keydown then bypasses the [editor](../../src/ts/components/shared/map-editor/map-editor.ts) and reaches the live [keyboard controller](../../src/ts/client/input/keyboard.ts).
+
+Fixed in the [input replay](../framework-log.md#keep-the-live-pony-still-in-playtest). This is separate from the reported exit on Use creation, which remains unconfirmed.

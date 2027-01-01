@@ -125,6 +125,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			if (!access || access !== this.access) this.close.emit();
 		});
 		if (!this.access) return;
+		this.game.editingMap = true;
 		this.resize = new ResizeObserver(() => { this.lost(); this.draw(); });
 		this.resize.observe(this.view.nativeElement);
 		window.visualViewport?.addEventListener('resize', this.fitDialog);
@@ -144,6 +145,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	};
 	ngOnDestroy() {
 		this.disposed = true;
+		this.game.editingMap = false;
 		this.lost();
 		this.changes?.unsubscribe();
 		this.resize?.disconnect();
@@ -166,7 +168,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.busy = true;
 		this.message = this.error = '';
 		const { key, revision } = this.access;
-		if (this.confirmation) this.view.nativeElement.focus({ preventScroll: true });
+		if (this.confirmation || command.action === 'playtest') this.view.nativeElement.focus({ preventScroll: true });
 		this.confirmation = undefined;
 		try {
 			const result = await this.game.send(s => s.mapEditor({ key, revision, token: this.token, ...command }));
@@ -274,6 +276,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (this.impact) return this.cancelResize();
 		if (this.playing) {
 			this.playing = undefined;
+			this.view.nativeElement.focus({ preventScroll: true });
 			this.message = '';
 			this.draw();
 		} else if (this.dirty || this.pendingObject) {
