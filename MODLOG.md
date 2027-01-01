@@ -57,3 +57,5 @@ After 4150150d, [restored three guide links and checked the two-player examples]
 After 01ee8e05, [isolated Playtest movement](plans/framework-log.md#keep-the-live-pony-still-in-playtest). Verified the competing live input before the fix, a stationary observer view afterwards, chat focus and cleanup across repeated opens.
 
 After 8f6dd3d3, [compared four entry points for the last reward](plans/framework-log.md#race-with-the-same-registered-reward). Added a working SDK example and the matching Logic steps. Rechecked actual player replies, rejoin and rollback.
+
+After c555b9f2, [kept numeric fields stable on scroll](plans/framework-log.md#scroll-to-apply-without-changing-a-value). The same wheel gesture previously shortened a chest's range just before Apply. Checked all three inspectors.

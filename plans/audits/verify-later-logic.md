@@ -82,3 +82,9 @@ On 1 January at 7c5778cc, run `node tools/pending-socket.test.cjs` in fresh proc
 On 1 January in production `bootstrap-ff4a883da9.js`, join Expedition at spawn with an owner and an observer. Open **Settings → Map editor → Playtest** as owner. Without clicking the canvas, hold Left for about a third of a second. The preview coordinates stay put and the observer sees the real pony walk. The new position survives reconnect. Both Playtest and End playtest lose focus to the body when the originating button disappears. A keydown then bypasses the [editor](../../src/ts/components/shared/map-editor/map-editor.ts) and reaches the live [keyboard controller](../../src/ts/client/input/keyboard.ts).
 
 Fixed in the [input replay](../framework-log.md#keep-the-live-pony-still-in-playtest). This is separate from the reported exit on Use creation, which remains unconfirmed.
+
+## Scrolling to Apply
+
+On the clean 8f6dd3d3 release, open Inspect at 1397 × 629. Set a barrel's **Use range** to 3. Keep the pointer over that focused input and scroll down to **Apply**. The first scroll can lower the value to 2. A player at (16, 17) then sees the label at (17.5, 18.5) but cannot use the chest.
+
+BrowserMCP in Edge recorded input 3, wheel delta 33, input 2 and a click on Apply in that order. The server stored 2. Chrome reproduced two downward steps and one upward step. Tabbing to the next control before scrolling kept 3. Opening and leaving Blueprint preserved the actual field. Fixed in the [editor wheel handler](../../src/ts/components/shared/map-editor/map-editor.ts).

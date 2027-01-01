@@ -839,6 +839,25 @@ describe('Map editor', () => {
 		expect(editor.pendingObject).false;
 	});
 
+	it('scrolls the editor panel without stepping its focused number or stealing zoom', () => {
+		const editor = new Editor({ mapEditorAccess: { value: {} }, editor: {} } as any, cd);
+		const panel = { scrollTop: 0, clientHeight: 200 };
+		const doc = { activeElement: null as unknown };
+		const target = { type: 'number', offsetHeight: 30, closest: () => panel, ownerDocument: doc };
+		const preventDefault = stub();
+		const event = { target, preventDefault, deltaY: 33, deltaMode: 0, DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 };
+		editor.scrollField(event as any);
+		doc.activeElement = target;
+		editor.scrollField({ ...event, ctrlKey: true } as any);
+		editor.scrollField({ ...event, defaultPrevented: true } as any);
+		expect(preventDefault.called).false;
+		editor.scrollField(event as any);
+		expect(preventDefault.calledOnce).true;
+		expect(panel.scrollTop).equal(33);
+		editor.scrollField({ ...event, deltaMode: 1, deltaY: 2 } as any);
+		expect(panel.scrollTop).equal(93);
+	});
+
 	it('focuses the grid before the Playtest request and when End playtest disappears', async () => {
 		const focus = stub();
 		const send = stub().resolves({});

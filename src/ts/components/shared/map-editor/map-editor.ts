@@ -629,6 +629,18 @@ export class MapEditor implements OnInit, OnDestroy {
 		} else return;
 		event.preventDefault();
 	}
+	scrollField(event: WheelEvent) {
+		const field = event.target as HTMLInputElement;
+		if (event.defaultPrevented || event.ctrlKey || event.metaKey || !event.deltaY ||
+			field.type !== 'number' || field !== field.ownerDocument.activeElement) return;
+		const panel = field.closest<HTMLElement>('.panel > .fields, .inspector');
+		if (!panel) return;
+		// Chromium can step a focused number while the author scrolls to Apply.
+		event.preventDefault();
+		const unit = event.deltaMode === event.DOM_DELTA_LINE ? field.offsetHeight :
+			event.deltaMode === event.DOM_DELTA_PAGE ? panel.clientHeight : 1;
+		panel.scrollTop += event.deltaY * unit;
+	}
 	wheel(event: WheelEvent) {
 		if (event.ctrlKey || event.metaKey || !event.deltaY) return;
 		event.preventDefault();
