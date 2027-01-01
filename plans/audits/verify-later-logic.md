@@ -112,3 +112,7 @@ Publish a Logic copy with key door and replace its binding with decoration. On r
 On 36372a9c publish passable copies at the starting spawn, a named spawn and the edge of a boat trigger. Connect On Created to Set collision on Self. All turn solid. Repeat with a delayed move over a relocated dock arrival, trigger and dormant island exit. Set position can also put a blocker at (5.9, 5) or (5, 5.69) with a pony at (5, 5). Preview reports the unsnapped position.
 
 After simple rounding the generated collider still covers a pony at Y 16.125 for a block at Y 16.84 and at Y 386/24 for a block at Y 15.46. Region-local floors shift an edge. Strict checks miss it on movement and respawn. See [the corrected replay](../framework-log.md#keep-the-routes-and-player-pixels-clear).
+
+## Retired reward speaker
+
+On 8dd23505 wire On Use to Open locked chest and connect done to Remove on Self. Give A a key. With B in range, claim the chest. The actor and observer receive different system lines addressed to the retired ID. The [client](../../src/ts/client/clientActions.ts) has already removed it when it displays chat and the info lookup can only recover players. A move or a collision change replaces the entity in the same way. [Replay and fix](../framework-log.md#deliver-the-reward-even-if-the-chest-disappears).

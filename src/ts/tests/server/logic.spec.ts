@@ -9,10 +9,11 @@ import { generateRegionCollider } from '../../common/region';
 import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
 import { compileGraph, connectLogic, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
-import { MapType, TileType } from '../../common/interfaces';
+import { MapType, MessageType, SayData, TileType } from '../../common/interfaces';
 import { openChest, keyTrader, installRewards } from '../../modes/expedition/server/rewards';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { createCoinAction } from './fixtures/coin';
+import { sayTo } from '../../server/chat';
 import { readSign } from '../../server/mapActions';
 import { createInteractions } from '../../server/sdk';
 import { mapLogic, MapLogic } from '../../server/logic';
@@ -314,6 +315,45 @@ describe('Object logic', () => {
 			}
 		}
 	});
+
+	for (const change of ['move', 'collision', 'remove', 'none']) {
+		it('delivers private and public claim lines through a live speaker after ' + change, () => {
+			Object.assign(world, { mode: { ...town, operations: [openChest] } });
+			const inventory = createInventory();
+			installRewards(map, inventory);
+			inventory.change(first.characterId, 1);
+			expect(inventory.cutKey(first.characterId)).true;
+			const received = [first, second].map(client => {
+				const lines: SayData[] = [];
+				client.update = (_removed, _snapshots, _adds, _updates, says) => lines.push(...says);
+				world.addEntity(client.pony, map);
+				client.regions.push(client.pony.region!);
+				client.pony.region!.clients.push(client);
+				sayTo(client, first.pony, 'before', MessageType.Chat);
+				return lines;
+			});
+			const ref = logic.add({ id: 'chest', sprite, x: 5, y: 6.5 }, {
+				use: ctx => {
+					if (!ctx.run(openChest.id, 1, 1, { value: 3 })) return;
+					if (change === 'move') ctx.setPosition(ctx.self, [6, 6]);
+					if (change === 'collision') ctx.setCollision(ctx.self, true);
+					if (change === 'remove') ctx.remove(ctx.self);
+				},
+			});
+			const chest = logic.entity(ref)!;
+			use(ref, first);
+			expect(!!world.getEntityById(chest.id)).equal(change === 'none');
+			world.update(100, world.now + 100);
+			for (const [index, client] of [first, second].entries()) {
+				const speaker = change === 'none' ? chest : client.pony;
+				expect(world.getEntityById(speaker.id)).equal(speaker);
+				expect(received[index]).eql([
+					[first.pony.id, 'before', MessageType.Chat],
+					[speaker.id, index ? 'The chest opened.' : 'Chest opened! +3 wood. Bag: 3.', MessageType.System],
+				]);
+			}
+		});
+	}
 
 	it('keeps done and the committed claim label through a viewer failure and entity recreation', () => {
 		const other = { ...openChest, id: 'fixture.other', onClaim: { ...openChest.onClaim!, suffix: 'Wrong' } };

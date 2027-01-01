@@ -27,7 +27,7 @@ To wire a graph yourself, add **Use** in Event, a registered **Action**, and the
 
 ## Race for the last reward
 
-Stand near the new chest and click without a key. Expect **You need a key.** [Gather wood](./gather.md) and click the cutter with each character. After both see **Key ready**, click the same chest together. One character gains three wood and spends one key. Other eligible observers in the area hear a sound and see the opening. The second claimant keeps their key. A bag above 96 wood cannot accept three more. Store wood and try again.
+Stand near the new chest and click without a key. Expect **You need a key.** [Gather wood](./gather.md) and click the cutter with each character. After both see **Key ready**, click the same chest together. One character gains three wood and spends one key. Other eligible observers in the area hear a sound and see the opening. The second claimant keeps their key. A Logic handler might immediately move the chest, change its collision or remove it. In that case each recipient sees the system message above their own pony. The balance stays private. A bag above 96 wood cannot accept three more. Store wood and try again.
 
 Reconnect in the same server process. Hover over the copy to see **Locked chest · Open**. A claimed chest remains open, including across publication and rollback of the same copy. A new Expedition map load or server restart restores published bindings and starts with empty bags, no keys and fresh claims. These session rewards never enter town saves.
 

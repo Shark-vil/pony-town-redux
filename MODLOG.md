@@ -69,3 +69,5 @@ After eca27c19, [limited variable events to the right listeners](plans/framework
 After f20997c2, [protected the last rollback when a mode claims the same Logic placement](plans/framework-log.md#retain-a-rollback-after-a-mode-change). Three reproductions now preserve both versions through grants, refusal and retry.
 
 After 36372a9c, [guarded live Logic collision and returns](plans/framework-log.md#keep-the-routes-and-player-pixels-clear). Checked current dock approaches, spawns, hidden doors and both sides of region boundaries. Preview reports the installed coordinates.
+
+After 8dd23505, [restored reward confirmations from retired speakers](plans/framework-log.md#deliver-the-reward-even-if-the-chest-disappears). Verified the private balance and the separate public notice in two live clients.

@@ -415,14 +415,16 @@ export class World {
 			cancelInteractions(client);
 		});
 	}
+	private resolveSystemSpeakers(client: IClient) {
+		// Clients process removals before speech. A graph may retire its speaker just after a committed Use.
+		for (const line of client.saysQueue) {
+			if (line[2] === MessageType.System && !this.getEntityById(line[0])) line[0] = client.pony.id;
+		}
+	}
 	refreshPublishedMap(map: ServerMap) {
 		if (map === this.getMainMap()) this.mainMinimap = undefined;
 		this.forPublishedPlayers(map, client => {
 			unsubscribeFromAllRegions(client, true);
-			// Keep chat in order. A committed Use may have replied from a copy that was just retired.
-			for (const line of client.saysQueue) {
-				if (line[2] === MessageType.System && !this.getEntityById(line[0])) line[0] = client.pony.id;
-			}
 			client.pony.vx = client.pony.vy = 0;
 			this.resetCamera(client);
 			centerCameraOn(client.camera, client.pony);
@@ -437,6 +439,7 @@ export class World {
 			updateClientCamera(client);
 			client.subscribes.length = 0;
 			subscribeToRegionsInRange(client);
+			this.resolveSystemSpeakers(client);
 			client.update([], client.subscribes, null, [], client.saysQueue);
 			resetClientUpdates(client);
 		});
@@ -622,8 +625,10 @@ timingStart('updateCamera + updateSubscriptions');
 					clientsWithAdds++;
 				if (regionUpdates.length > 0)
 					clientsWithUpdates++;
-				if (saysQueue.length > 0)
+				if (saysQueue.length > 0) {
+					this.resolveSystemSpeakers(client);
 					clientsWithSays++;
+				}
 				totalSays += saysQueue.length;
 
 				setupTiming(client);
