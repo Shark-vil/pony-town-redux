@@ -180,3 +180,9 @@ On 91081415 the graph checker accepted Counter, which the SDK and Preview refuse
 ## Undo closes the inspector
 
 On b3730c31 import a Logic graph, select Show panel, edit Panel name and undo. The original graph exported correctly but the inspector lost its selected node. The same loss occurred with a multi-selection. [Resolution and checks](../framework-log.md#keep-the-inspector-open-through-undo)
+
+## Play waits for the second status after a cold login
+
+Reproduced on `6rwmXqPFRj` and `GaWASJTC3F`. Use a disposable combined login, admin and Town process with the current browser files. Restart the process and enter the signed-in page within one second of its listening message. Try Play as soon as the home page appears. In the slow case the game was reported offline until the next status response ten seconds later. Loading the same page after waiting 2.5 seconds bypassed the problem. A real offline or incompatible server must still be refused. This is separate from the intentional delay when reloading a game without leaving.
+
+[The initial state](../../src/ts/server/internal.ts) starts with `dead: true`. The [poller](../../src/ts/server/polling.ts) waited one second before asking the local HTTP API for state. The [browser](../../src/ts/components/services/gameService.ts) waits ten seconds between successful status responses, including an offline report. The initial fetch now starts when the listener is available. Startup still requires a successful response before marking the server live. [Reproduction, timings and tests](../framework-log.md#check-play-status-when-the-listener-opens)

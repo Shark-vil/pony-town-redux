@@ -1548,3 +1548,62 @@ The closed door stopped a rightward walk at x = 17.1. The visitor used the lever
 Fresh detached checkout on Windows, Node 24.22.1 and npm 12.2.1, with all 1,110 LFS file hashes checked. Used the [docs CI configuration](../.github/workflows/docs.yml) and a private MongoDB for tool tests. Game install took 27.63 s, the sprite build 221.14 s and the following regular build 141.98 s. Other browser checks overlapped those builds. Both architecture runs passed on 505 modules. Verified the compiled dependencies in `src/scripts`. No-emit type check, lint, diff check, both docs commands and both suites passed. 3,701 compiled tests passed with 23 pending. All 52 tools tests passed and the process exited. The checkout stayed clean.
 
 Build `GaWASJTC3F`, stamp 2730832713. Checked the 1,319 mapped sources for `bootstrap-8601153f4c.js` (2,976,189 bytes). All eight Map and Blueprint source and template entries were present. No server, Tools, Studio, admin or test suite modules appeared. Both bundles include the editor and `expedition:branch_pine`. Only `bootstrap-tools-4b9107b21c.js` contained Redux Studio, key-post and the seekAnimation hook. Checked both bundles for disposable mode and reward names and embedded developer notes. None found. Next record the matched workload and cold and warm load timings.
+
+### Matched workload on 2141e2b5
+
+Windows, Node 24.22.1 and private MongoDB 8.0.19. Compared the preserved `6rwmXqPFRj` game (P) with `GaWASJTC3F` (N). Stopped the other lab game and preview services. No builds running. The SHA-256 prefixes of the compiled [workload](../src/ts/tools/perf-workload.ts) and [simulation](../src/ts/tools/perf-simulation.ts) matched across copies, respectively 5671f186ccd17d81 and af8d368a1fda69d6.
+
+Reused the [December parameters](#production-workload-repeat) with one loopback host, separate test database and the same two disposable players for both versions. Started a new process with `--login --admin --game test --local` for each trial. The test ID ran Town. Timed fork to the first ready message. Set `PONY_PERF_FILE` for each run, `PONY_PERF_WARMUP_MS=6000` and `PONY_PERF_DURATION_MS=6500`. After the host and fixture arguments used `motion 2 13 52` then `reconnect 2 6 52` at 640 × 360. Stopped the server, then ran `perf-simulation clustered 32 52` for one second without warmup. Order P1, N1, N2, P2, P3, N3, N4, P4.
+
+Times in ms. CPU is server user plus system time in the motion window. Memory is the highest sampled RSS in MiB. Join and chat columns give each run's p95 for connection and observation at the other client. With two motion connections, four reconnect connections and six and three chat probes respectively these are maxima. Received bytes are client totals. The clients sent 2,059 and 121 bytes each run. Each simulation had 11 callbacks.
+
+| Trial | Start | Ticks | Callback p50 / p95 / p99 | Interval p95 | CPU / RSS | Motion join / chat | Reconnect join / chat | Received motion / reconnect | Cluster p95 |
+| --- | ---: | ---: | --- | ---: | --- | --- | --- | --- | ---: |
+| P1 | 4607 | 62 | 0.392 / 0.871 / 2.132 | 108.74 | 172 / 213.8 | 354 / 128 | 342 / 51 | 233497 / 444100 | 8.029 |
+| P2 | 2394 | 61 | 0.423 / 0.867 / 1.348 | 108.64 | 296 / 216.2 | 313 / 111 | 358 / 110 | 234070 / 445200 | 5.52 |
+| P3 | 2061 | 62 | 0.344 / 0.854 / 1.121 | 108.65 | 219 / 216.7 | 360 / 110 | 359 / 110 | 234586 / 444053 | 5.663 |
+| P4 | 2148 | 61 | 0.413 / 0.766 / 1.992 | 108.81 | 219 / 209.3 | 339 / 110 | 360 / 110 | 235661 / 443268 | 6.608 |
+| N1 | 1811 | 61 | 0.418 / 1.068 / 1.792 | 108.71 | 94 / 219.3 | 347 / 108 | 359 / 111 | 236028 / 443915 | 3.93 |
+| N2 | 1866 | 62 | 0.378 / 0.915 / 1.344 | 108.73 | 250 / 216.8 | 318 / 122 | 375 / 110 | 228313 / 443730 | 4.541 |
+| N3 | 2121 | 62 | 0.36 / 0.658 / 1.826 | 108.64 | 218 / 214.3 | 291 / 111 | 389 / 110 | 231910 / 444607 | 9.599 |
+| N4 | 2095 | 62 | 0.313 / 0.714 / 0.962 | 108.66 | 110 / 214.1 | 315 / 110 | 364 / 110 | 244256 / 443742 | 5.024 |
+
+Per version, all eight initial and sixteen reconnect scenario connections succeeded and all 36 timed probes arrived. Each observed 400 remote moves. Zero corrections, duplicate or out-of-order probes and unexpected disconnects. The 246 and 247 measured callbacks and 44 simulation callbacks per build had no missed deadlines, failures or work over the 100 ms budget. Windows intervals reached 111.57 and 112.28 ms.
+
+Across the four run summaries, the median callback p95 was 0.861 and 0.815 ms. Median join p95 was 347 and 317 ms, reconnect 358 and 369 ms, motion chat 110.3 and 110.4 ms. Median peak RSS was 215.0 and 215.6 MiB, simulation 103.3 and 113.3 MiB. The slowest startup came first. N3 had the largest reconnect and cluster values, N4 the most motion bytes. These small samples leave normal run variation and larger player counts unresolved.
+
+### Browser load and join times
+
+Debian WSL, Node 24.22.1, Chromium 161 headless with SwiftShader and a private MongoDB. Ran the two builds above on the same origin with `--login --admin --game town --local --nocleanup`. Alternated P N N P then N P P N in eight fresh contexts in the same browser process. Each started a new server, registered a disposable account and loaded the shell. Measured from navigation to the character field and game choice being visible. Cold here means empty browser storage for that origin. Each warm navigation followed 1.1 s in Play. All 24 warm documents returned 200 from the service worker. Verified one registration, the matching bundle, no private paths and no page or console errors.
+
+| Measurement in ms, min / median / max | P | N | Per version |
+| --- | --- | --- | ---: |
+| Cold page | 358 / 417 / 697 | 358 / 375.5 / 380 | 4 |
+| Warm page | 171 / 210.5 / 707 | 103 / 200.5 / 288 | 12 |
+| First Play request to Settings visible, including time waiting for the button | 255 / 345 / 9,160 | 234 / 247.5 / 9,117 | 4 |
+| Play requested 0.55 s after a warm page | 1,829 / 1,863.5 / 1,898 | 1,821 / 1,844.5 / 1,869 | 4 |
+| Play requested 4.2 s after a warm page | 1,822 / 1,830.5 / 1,833 | 1,823 / 1,828 / 1,833 | 4 |
+
+The [Play button](../src/ts/components/shared/play-box/play-box.ts) waits 1.5 s after a reload during play. Separate phase timings found the HTTP join request starting about 1.52 s after the button click returned. The [game service](../src/ts/components/services/gameService.ts) remembers the previous session until a clean leave.
+
+### Check Play status when the listener opens
+
+After a9657af3, traced the first-click outliers in the [browser measurements](#browser-load-and-join-times). In a short eight-session sample, all UI waits were below 0.5 s. In a separate set of eight first joins and sixteen rejoins the first button was disabled in seven cases across the two builds. Playwright waited 8,920–8,933 ms for the click to complete. Settings appeared only 180–221 ms later. No browser errors. [Steps](audits/verify-later-logic.md#play-waits-for-the-second-status-after-a-cold-login)
+
+Repeated the experiment with the same signed-in browser cookies in fresh contexts. After restarting N and P the first responses at 782 and 737 ms returned HTTP 200 with offline true and incompatible false. The client displayed Selected server is offline. The next responses 10,005 and 10,006 ms later enabled Play. Waiting 2.5 seconds before loading the page gave immediate service on each build.
+
+The [new regression](../src/ts/tests/server/api/game.spec.ts) saw zero initial calls. Switching to pollImmediate alone also failed. It waited a second time before the next request. The [listener](../src/ts/server/server.ts) now starts polling on listen and [both schedules](../src/ts/server/polling.ts) wait a single period between completed calls. The disk, memory and certificate checks keep an immediate first read and repeat after their configured interval. Cleanup tasks retain their first delay. There is no new browser timer or change to the stamp or join checks.
+
+In isolated copies of the 2141e2b5 production build replaced just the two compiled server modules. Reused the same `bootstrap-8601153f4c.js` and authenticated lab cookies in fresh Chromium contexts on Debian WSL. After a warm control, alternated four starts of the corrected server with two more of the original. The corrected first reads at 713, 759, 716 and 743 ms all reported online. Play took 263, 272, 252 and 240 ms. The two original runs reported offline first and took 9,682 and 9,668 ms. No page or console errors. A request can still precede the first successful internal read, particularly when the game itself starts later.
+
+On Windows the prior `--fast --main` build lacked the admin script and that page returned a script 404. Retried in the isolated copy of the full production build with separate Town, Expedition and login with admin, no Tools, all on loopback. In Chrome Playwright a regular user received 403 on the admin route. The owner received 200, saw both servers and saw the player count change from 0 to 1 after the visitor joined Expedition. The count stayed at 1 on reconnect. Reloading admin opened a second socket without a version warning. In About both saw the same eight public release notes with identical screenshot hashes. The owner received and saw nine developer notes. The visitor received none. No console errors on the full build. The follow-up developer entry on status checks brings that count to ten. Recheck the rendered count after rebuilding.
+
+60 focused tests passed with 19 already skipped in Model. Source architecture, type check, changed-file lint and diff checks passed. Independent read-only review by inherited GPT-6 returned **APPROVE** on f63d85c6. The reviewer's fake clock also covered a 3.2 s failed read, serialized retries at 4.2 and 5.2 s, admin health intervals and cleanup after an exception.
+
+The matched driver against the corrected process joined both players, reconnected four times and delivered six and three probes respectively. Zero corrections, callback p95 0.786 ms and cluster p95 5.129 ms. The [clean baseline](#combined-production-build-on-2141e2b5) comparison also has a new detached build of a7ac8b3a. All 1,109 LFS hashes matched. Installation took 21.97 s, sprite generation and build 134.44 s and the following production build 90.37 s. Next repeat from the combined sources.
+
+### Close both editors and rejoin
+
+On the same complete production copy the Expedition owner used Chrome Playwright through Play. Each round opened Map editor, placed a barrel, right-clicked the bottom edge of the Logic canvas, searched for On Use, accepted it, returned with Back and reopened the same copy. Esc returned to the inspector. Cancel and Discard removed the draft. Six cycles each kept the ID and node across navigation, restored focus to Settings and removed the editor, backdrop, picker and modal body lock. No Use exit or browser error.
+
+Counted listener types through the Chrome debugger and tracked pending frame requests, timers, sockets, page workers, XHR and fetch in the disposable context. The window count rose by 12 on the first interaction, also seen with Playwright during the earlier [input test](#keep-the-live-pony-still-in-playtest). Compared the next five cycles to this warmed baseline. After every close, listener counts for window, document, visual viewport and body returned to 26 / 14 / 1 / 1 with matching types. Two samples while the board was open gave 26 / 15 / 2 / 1. Five Leave and Play cycles settled at the same counts after rejoining. At four seconds after Leave there was no socket. After rejoining there was one socket, one pending frame, three intervals and two timeouts. Neither state accumulated pending requests or page workers. Service worker counts are separate in the browser load test.

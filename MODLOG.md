@@ -109,3 +109,5 @@ After b3730c31, [kept the Logic inspector selection through Undo](plans/framewor
 After b1467386, [updated the operator, author and Expedition entry points](plans/framework-log.md#publish-the-author-instructions-in-the-same-build) and both Experimental release notes. The parser, role checks and link checks passed. Next check both roles in About.
 
 After 2141e2b5, [checked both production bundles](plans/framework-log.md#combined-production-build-on-2141e2b5), [replayed the guide door](plans/framework-log.md#replay-the-guide-door-through-play) and recorded the two earlier Edge sessions. All 3,701 active tests and 52 tools checks passed. The plan separates the original reward from the remaining SDK and scene coverage. Next measure the workloads.
+
+After a9657af3, [compared the two builds](plans/framework-log.md#matched-workload-on-2141e2b5) and [reproduced a stale offline report](plans/framework-log.md#check-play-status-when-the-listener-opens). Start the state read when the HTTP listener opens. Checked failed reads, a version mismatch, recovery, admin and Play. Independent review approved the timer change. Next verify the complete build and examples.

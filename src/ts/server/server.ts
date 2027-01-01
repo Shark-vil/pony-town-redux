@@ -402,10 +402,6 @@ database.then(async () => {
 		stats.startStatTracking();
 	}
 
-	if (args.login || args.admin) {
-		pollServers();
-	}
-
 	if (args.admin && !args.nocleanup) {
 		startStrayAuthsCleanup(removedDocument);
 		startClearOldIgnores();
@@ -426,6 +422,9 @@ database.then(async () => {
 	}
 
 	httpServer.listen({ port, host: process.env.PONY_DEV_BIND }, () => {
+		// A combined login and game process polls its own HTTP listener.
+		if (args.login || args.admin) pollServers();
+
 		const options = compact([
 			app.get('env'),
 			args.login && 'login',

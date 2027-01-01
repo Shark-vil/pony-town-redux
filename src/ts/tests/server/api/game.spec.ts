@@ -1,7 +1,9 @@
 import '../../lib';
 import { STAMP } from '../../../generated/hash';
-import { SinonStub, stub, assert } from 'sinon';
+import { SinonStub, stub, assert, useFakeTimers } from 'sinon';
 import { expect } from 'chai';
+import { loginServers, servers } from '../../../server/internal';
+import { pollServers } from '../../../server/polling';
 import { toServerStateShort } from '../../../server/routes/api2';
 import { createJoinGame, JoinGame } from '../../../server/api/game';
 import { SERVER_VERSION_ERROR, VERSION_ERROR } from '../../../common/errors';
@@ -127,6 +129,36 @@ describe('api game', () => {
 			assert.notCalled(findCharacter);
 			assert.notCalled(addOrigin);
 			assert.notCalled(join);
+		});
+
+		it('checks the first Play status immediately and refreshes it once per second after a restart', async () => {
+			const state = stub().resolves({ dead: false, stamp: STAMP });
+			state.onSecondCall().rejects(new Error('game stopped'));
+			state.onThirdCall().resolves({ dead: false, stamp: STAMP + 1 });
+			server.state.dead = true;
+			server.api.state = state;
+			const clock = useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			const login = loginServers.splice(0);
+			const games = servers.splice(0, servers.length, server);
+			try {
+				pollServers();
+				await clock.tickAsync(0);
+				assert.calledOnce(state);
+				expect(toServerStateShort(server)).include({ offline: false, incompatible: false });
+				await clock.tickAsync(999);
+				assert.calledOnce(state);
+				await clock.tickAsync(1);
+				expect(toServerStateShort(server)).include({ offline: true, incompatible: false });
+				await clock.tickAsync(1000);
+				expect(toServerStateShort(server)).include({ offline: true, incompatible: true });
+				await clock.tickAsync(1000);
+				expect(toServerStateShort(server)).include({ offline: false, incompatible: false });
+				assert.callCount(state, 4);
+			} finally {
+				servers.splice(0, servers.length, ...games);
+				loginServers.push(...login);
+				clock.restore();
+			}
 		});
 
 		it('reports incompatible games as unavailable and clears the flag after a matching restart', () => {

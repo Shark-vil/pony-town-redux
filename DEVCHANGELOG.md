@@ -7,6 +7,7 @@
 - Added registered scenery groups for docks, signs, interactions and other map objects. Bind protects changes to their actions. Duplicate creates a separate copy. Restore map defaults keeps grants and saved variables.
 - Added private text notices, temporary signs and timed returns to the SDK and Logic. Show panel v3 and Hide panel v2 check names before publication. Renaming a legacy panel upgrades that node.
 - Map records still read versions 1 and 2. Logic requires version 3, raised areas version 4 and scenery overrides version 5. The record covers the current and previous layouts. Persistent Logic variables stay in a separate state file. Back up both files before changing builds.
+- Login and admin start checking server status when their HTTP listener opens. This shortens the offline warning after a combined restart.
 - Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.
 - Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.
 - Added 254 Ogg hoofstep samples through Git LFS and documented their sources in `licenses/LICENSE_HOOFSTEPS.txt`. Added browser preferences for the player sound audience, volume and UI feedback.
