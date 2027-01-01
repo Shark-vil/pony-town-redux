@@ -1371,7 +1371,7 @@ Independent GPT-6 read-only review of 619f5fea through 90b3dd9a, tree 25c2bef8, 
 
 Reproduced [four collision and preview failures](audits/verify-later-logic.md#solid-logic-after-publication). [MapLogic](../src/ts/server/logic.ts) checks the rounded collider against players, current spawns, neighboring trigger rectangles and island groups even when hidden. The region query includes one region of margin. Published and restored On Created left three protected sites passable and closed the ordinary door. A delayed move followed a moved return route and could use the old location. [Preview](../src/ts/client/logicPreview.ts) rounds initial placements, moves and temporary spawns to map pixels. Its single-object simulation still assumes clear space.
 
-On the first proposal 24bab13b, independent GPT-6 review returned **REQUEST CHANGES** for two region-edge cases. Confirmed both in the generated collider, on Set position and on return. Added one vertical pixel of clearance at runtime, leaving saved terrace coverage unchanged. This may also defer a placement immediately outside the collider. Replaying all 32,640 full-tile blocker Y positions through the rounding arithmetic found 5,372 missed comparisons before and zero afterwards among 1,000,856 overlapping pixel-center pairs. The reviewer's separate in-memory sample checked 95,445 pairs and found zero misses across 70,518 solid positions. **APPROVE** on revised tree 166f4dee. All 561 focused tests, TypeScript, changed-file lint, source architecture and diff checks passed.
+On the first proposal 24bab13b, independent GPT-6 review returned **REQUEST CHANGES** for two region-edge cases. Confirmed both in the generated collider, on Set position and on return. Added one vertical pixel of clearance at runtime, leaving saved terrace coverage unchanged. This may also defer a placement immediately outside the collider. Replaying all 32,640 full-tile blocker Y positions through the rounding arithmetic found 5,372 missed comparisons before and zero afterwards among 1,000,856 overlapping pixel positions paired with blockers. The reviewer's separate in-memory sample checked 95,445 pairs and found zero misses across 70,518 solid positions. **APPROVE** on revised tree 166f4dee. All 561 focused tests, TypeScript, changed-file lint, source architecture and diff checks passed.
 
 Chrome Playwright on the isolated Expedition fast build `bootstrap-846539b97d.js` checked two separate Play clients on the first proposal. Both received the debit refusal and the refusal to obstruct the spawn. The writer received one matching map change. The same-name private listener stayed silent and the second player got no copy of the message. Rolled back. Next verify actual delivery when a reward's speaker leaves before the tick.
 
@@ -1411,7 +1411,7 @@ The production HUD had unreadable text despite the correct DOM and frame values.
 
 ### Read and use the Meadow counter
 
-Reproduced [a contrast and overlap problem](audits/verify-later-logic.md#meadow-counter-and-take) in the public example, then corrected both [SDK](../docs/guide/network-sdk.md#_3-show-the-current-values) and [Native](../docs/guide/network-native.md) source blocks. The white text class follows the existing version notice. The counter clears the top buttons, allows for the top safe area and wraps long output. Updated the Native cleanup instructions for the publication check in ba37142a. Matched all eight Native snippets against a separate fresh 948a6d92 checkout and the SDK against all four tutorial blocks.
+Reproduced [a contrast and overlap problem](audits/verify-later-logic.md#meadow-counter-and-take) in the public example, then corrected both [SDK](../docs/guide/network-sdk.md#3-show-the-current-values) and [Native](../docs/guide/network-native.md) source blocks. The white text class follows the existing version notice. The counter clears the top buttons, allows for the top safe area and wraps long output. Updated the Native cleanup instructions for the publication check in ba37142a. Matched all eight Native snippets against a separate fresh 948a6d92 checkout and the SDK against all four tutorial blocks.
 
 Fresh Native install, sprite build, compiled architecture, type check and 3,668 passing with 23 pending on the contrast change. Tested the final position in both fast main builds with Chrome Playwright, two signed-in sessions per mode. SDK `bootstrap-443af6c810.js` and Native `bootstrap-17c3b607d1.js` both showed one token, then one winning bag and no stock after simultaneous Take clicks. White text on RGB 34, 34, 34 measured 15.91 to 1. Checked the button centre, game control rectangles and overflow at 320, 390, 430 and 820 CSS pixels wide, plus the 1,397-wide initial view and 780 × 420 after the race. No intersections or clipping in these samples. Physical touch remains open. BrowserMCP in Edge rejoined both games with the same two identities. SDK showed bags 0 and 1, Native 1 and 0, both with empty shared stock. Verified all four rendered counters with screenshots and zero captured console errors. The relay dropped a Native Play response. The subsequent live display confirmed the join.
 
@@ -1607,3 +1607,73 @@ The matched driver against the corrected process joined both players, reconnecte
 On the same complete production copy the Expedition owner used Chrome Playwright through Play. Each round opened Map editor, placed a barrel, right-clicked the bottom edge of the Logic canvas, searched for On Use, accepted it, returned with Back and reopened the same copy. Esc returned to the inspector. Cancel and Discard removed the draft. Six cycles each kept the ID and node across navigation, restored focus to Settings and removed the editor, backdrop, picker and modal body lock. No Use exit or browser error.
 
 Counted listener types through the Chrome debugger and tracked pending frame requests, timers, sockets, page workers, XHR and fetch in the disposable context. The window count rose by 12 on the first interaction, also seen with Playwright during the earlier [input test](#keep-the-live-pony-still-in-playtest). Compared the next five cycles to this warmed baseline. After every close, listener counts for window, document, visual viewport and body returned to 26 / 14 / 1 / 1 with matching types. Two samples while the board was open gave 26 / 15 / 2 / 1. Five Leave and Play cycles settled at the same counts after rejoining. At four seconds after Leave there was no socket. After rejoining there was one socket, one pending frame, three intervals and two timeouts. Neither state accumulated pending requests or page workers. Service worker counts are separate in the browser load test.
+
+### Production verification on 85c8cce0
+
+A clean Windows checkout of `85c8cce0` with Node 24.22.1 and npm 12.2.1 used the [CI configuration](../.github/ci-config.json) and MongoDB 8.0.19 on a separate loopback port. Verified the SHA-256 of every one of the 1,110 LFS files before installing. The index and working tree in the verification checkout were clean before and after the matrix.
+
+| Command | Result | Seconds |
+| --- | --- | ---: |
+| `npm ci` | Fresh game installation | 28.14 |
+| `npm run build-sprites` | Production build from source assets | 125.12 |
+| `npm run build` | Regular production build | 92.07 |
+| `npm run check-architecture` | 505 modules, zero boundary violations | 13.72 |
+| `npm run check-architecture -- --compiled` | Node resolution verified, zero boundary violations | 14.09 |
+| `node node_modules/typescript/bin/tsc --noEmit` | Passed | 7.17 |
+| `npm run lint` | Passed | 8.28 |
+| `npm test` | 3,702 passing, 23 pending | 58.09 |
+| `node --test tools/*.test.cjs` | 52 passed, none skipped, exited normally | 4.63 |
+| `git diff --check` | Passed in the checkout and separately over both commit ranges | 0.04 |
+| `npm ci --prefix docs` | Fresh docs installation | 3.19 |
+| `npm run docs:build` | Production site built | 25.96 |
+
+Build `Rz93N__yLg`, stamp 4151137208. Checked all 1,319 source map entries of `bootstrap-ab7f528cd9.js` (2,976,189 bytes). No server code, admin components, Studio code, build tools or tests in that source list. Redux Studio, seekAnimation and the key-post example were present only in `bootstrap-tools-61a9dfd75a.js` (3,408,797 bytes) of the two bundles checked. Both included Map editor, Use v1 and the Expedition key. Neither contained the disposable Meadow mode, test players or developer release text.
+
+### Matched runs after the startup correction
+
+Compared the preserved `6rwmXqPFRj` output (U) with `Rz93N__yLg` (V) using the [same commands and sampling windows](#matched-workload-on-2141e2b5). Verified identical compiled measurement scripts. Order U1, V1, V2, U2, U3, V3, V4, U4. No concurrent builds or gameplay. Started the separate docs preview during V2. The crawl ran after the trials. Each column below is the median of four trial results. Times in ms, with per-run p95 for tick, chat, join and reconnect. There are too few connections in a trial to infer a population percentile.
+
+| Trial result | U | V |
+| --- | ---: | ---: |
+| Process to ready | 1,841 | 1,916 |
+| Motion join | 368.5 | 327 |
+| Motion chat to second player | 110.5 | 110.5 |
+| Reconnect | 344.5 | 370 |
+| Reconnect chat to second player | 100 | 102.5 |
+| Motion tick callback | 0.900 | 0.903 |
+| Motion tick interval | 108.80 | 108.74 |
+| Motion CPU, user and system | 219 | 227 |
+| Motion peak RSS in MiB | 218.75 | 219.35 |
+| Motion bytes received | 230,682.5 | 229,535 |
+| Reconnect bytes received | 443,510.5 | 443,808 |
+| Clustered callback, 32 clients | 5.650 | 5.396 |
+
+Each build had eight motion connections, 16 reconnects, 400 moves, 24 motion probes, 12 reconnect probes and 44 simulation ticks. The live samples included 247 and 248 ticks. No movement corrections, late or missed ticks, duplicate probes or order changes. The first U startup took 3,129 ms. The longest V reconnect took 676 ms on V2. The other three V reconnect maxima were 379, 359 and 361 ms. These timings include local process and scheduling noise. See also the [separate browser measurements](#browser-load-and-join-times).
+
+### Compare untouched scenes
+
+Ran the compiled builders on a7ac8b3a and 85c8cce0 with seed 4 reset before each map. Used the template world plus an entity ID table so the island can test visibility. Compared Town, Cave, Expedition, island and house with season and holiday pairs (1, 0), (2, 2), (4, 1) and (8, 4). All 20 terrain hashes matched. Compared entity multisets by type, position, flags, order, colliders, trigger bounds, height, name, interaction range and presence of trigger and interaction callbacks. The only change was the [island return](../src/ts/server/maps/islandMap.ts) switching from a remote interaction to a walk-on trigger in all four cases.
+
+The registered group counts were 757, 12, 11, 3 and 0 in those five maps. Town had 3,885 to 4,403 live parts. Its uncompressed UTF-8 editor scene JSON grew from 88,558–101,509 to 154,755–168,309 bytes. These are editor snapshots, separate from normal Play updates. Measure again before extending the 768-site limit.
+
+### Check the production guide, startup and update
+
+Served `npm run docs:preview` on loopback. Resolved 50,304 references on 1,049 HTML pages, including fragments, with no broken targets. All 120 published source listings matched their sources after BOM removal. The first HTTP comparison detected different bytes on all 1,049 HTML pages. The local Windows filter added one script from local.adguard.org to each page. After excluding only that addition from the comparison, all 1,201 requests returned 200, with matching HTML and source listing bytes. Left the filter and system settings intact.
+
+Chrome Playwright followed the production preview from Two players and one reward to Meadow, the channel, the Studio bench and the locked chest. Opened the 94-row node table, SDK reference, code for the registered sites, boat builder and map registrations, Expedition reward code, both network tutorials and the privateNotice API link back to the guide. No page errors. See the [actual trials](#play-the-sdk-and-native-tutorials), [HUD correction](#read-and-use-the-meadow-counter) and [reward race](#race-with-the-same-registered-reward) for the revisions on which the separate examples ran.
+
+Started `--game town` and `--game expedition` individually with `--local --nocleanup` and the isolated configuration. Each bound only its own loopback port with no login process. With the production login and admin enabled, the response and rendered About page had eight player entries for each account and ten developer entries for the owner alone. The visitor had no developer notes.
+
+Repeated the [offline upgrade procedure](#recover-from-an-offline-update) on Debian WSL with the preserved `6rwmXqPFRj`, then `Rz93N__yLg`, then the preserved version again. The two update notices appeared on the outgoing page. Play entered Town on each build. Both offline tests returned the correct shell with HTTP 200 and excluded all six private or missing paths. One worker, 15 entries, one current game bundle and zero private entries after each transition. This run verified the unmodified worker. The Windows interception described in the earlier trial still limits conclusions on this machine.
+
+### Rebuild the source archive
+
+Used [the release packer](../.github/release-archive.py) on the clean production checkout of 85c8cce0. The archive passed CRC testing. All 1,724 distinct paths matched the checkout by SHA-256. No private config, settings, tests, temporary mode, prompt, plans or compiled server output. Extracted into a new directory, copied the config template, ran `npm ci` (34.9 s) and `npm run build-sprites` (158.8 s). The [inventory](audits/fw03b-inventory.py) returned 381 records per build. All 337 logical assets matched the normal web build byte for byte, including 14 images, 259 sounds and 64 music files. The generated terrain hash started with 887b96f059cdf9a1. The other generated files, maps, public files, views and favicons in the inventory also matched.
+
+Docker Desktop had no running Linux engine. Kept the [earlier Docker evidence](audits/fw03b-assets.md#rebuild-from-the-combined-source) separate. For a Linux comparison extracted the same archive into Debian WSL. The first attempt picked up the Windows npm launcher and failed on canvas. Started in a fresh directory, explicitly invoking Linux Node 24.22.1 and npm 11.19.1. Ran `npm ci --omit=dev --no-audit --no-fund`, `node node_modules/gulp/bin/gulp.js sprites --fast` and `npm run build -- --fast`. Installation took 33.0 s, sprites 30.0 s and the build 97.8 s. The Linux inventory had the same 381 records and 337 logical keys. All 323 audio files and terrain matched byte for byte. All 14 images differed in encoding. All 29 decoded frames matched dimensions, RGBA pixels and durations. No container was built in this session. FW03B remains open for permissions or cleared replacements.
+
+### Exercise the corrected legacy reader
+
+On 85c8cce0, repeated the [archived fixture replay](#replay-a-house-and-island-and-reject-malformed-item-options) in a new disposable database after the range check in 0e42ac72. Two Chrome Play sessions joined Town. The owner walked to the island, loaded and saved the map, entered the house, rejoined, loaded it again and brought the visitor there. The visitor had no save confirmation. The owner saved successfully. Both joined Expedition with no editor access for the visitor. Both then joined Town. The owner returned from the house to the main map. No reported page errors.
+
+Both 52-character appearance records and the 1,746-byte island record matched the originals. The 16 × 16 furnished house serialized to 2,168 bytes from 2,447. Parsed dimensions, tiles, walls and all 41 objects matched. Used copies throughout. See the [handoff](framework-checkpoint.md#current-authoring-checkpoint) for supported paths, open checks and commit order. The remaining verification on the handoff itself is a clean build and two separate BrowserMCP Play sessions.
