@@ -1111,6 +1111,60 @@ describe('Map editor', () => {
 			return target.regions.flatMap(r => r.entities).filter(e => e.editorSceneryId === id);
 		}
 
+		it('keeps spawn and exit cells clear when On Created closes a door on publication and restore', async () => {
+			const routes = (target: ServerMap) => {
+				target.spawns.set('east', { x: 14, y: 5, w: 1, h: 1 });
+				world.addEntity(triggerBoat(12, 3), target);
+			};
+			routes(map);
+			const logic: ObjectLogic = { graph: {
+				schema: 2, variables: [], nodes: [
+					{ id: 'init', op: 'event.init', version: 1 }, { id: 'self', op: 'object.self', version: 1 },
+					{ id: 'close', op: 'object.setCollision', version: 1, values: { solid: true } },
+				], execution: [['init.next', 'close.in']], values: [['self.result', 'close.target']],
+			} };
+			await send({ action: 'open' });
+			for (const [x, y] of [[0, 0], [14, 5], [10, 3], [5, 2]]) {
+				const placed = await send({ action: 'place', sprite, x, y });
+				const item = placed.layout!.objects.find(o => o.id === placed.selected)!;
+				expect((await send({ action: 'change', object: { ...item, collision: 'pass', logic } })).error).undefined;
+			}
+			expect(await send(publish)).eql({});
+			const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			routes(fresh);
+			restoreEditor(world, fresh);
+			for (const target of [map, fresh]) {
+				expect(target.editorIssue).undefined;
+				const entities = target.regions.flatMap(r => r.entities);
+				const doors = target.editor!.layout.objects.map(o => entities.find(e => e.editorId === o.id)!);
+				expect(doors.map(e => e.options!.editor!.collision)).eql(['pass', 'pass', 'pass', 'block']);
+			}
+		});
+
+		it('checks delayed solid moves against current dock arrivals, triggers and a hidden island door', async () => {
+			visit(createIslandMap(world, true));
+			loadMap(world, map, {
+				...defaultIslandSave!, entities: [], removedIslandScenery: [...map.islandScenery!.groups.keys()],
+			}, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+			const pier = visibleScenery(map, defaults(map)).get('base:return-pier')!;
+			const logic = mapLogic(world, map);
+			const moved: boolean[] = [];
+			const ref = logic.add({ id: 'gate', sprite, x: 10, y: 10, collision: 'block' }, {
+				init: ctx => ctx.after(1, () => {
+					moved.push(ctx.setPosition(ctx.self, [map.spawnArea.x, map.spawnArea.y]));
+					moved.push(ctx.setPosition(ctx.self, [45.5, 14.8]));
+					moved.push(ctx.setPosition(ctx.self, [27.5, 22.5]));
+					moved.push(ctx.setPosition(ctx.self, [45.5, 24.8]));
+				}),
+			});
+			logic.start([ref]);
+			await send({ action: 'open' });
+			expect((await send({ action: 'change', object: { ...pier, y: pier.y - 10 } })).error).undefined;
+			expect(await send(publish)).eql({});
+			logic.update(0, world.now / 1000 + 1);
+			expect(moved).eql([false, false, false, true]);
+		});
+
 		it('moves a return pier and all its parts after a durable save, then restores travel across a restart and rollback', async () => {
 			const mainland = map;
 			visit(createIslandMap(world, true));

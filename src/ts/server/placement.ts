@@ -1,3 +1,4 @@
+import { toWorldY } from '../common/positionUtils';
 import type { Rect } from '../common/interfaces';
 import type { UseResult } from '../common/logic';
 import { saySystem } from './chat';
@@ -22,8 +23,14 @@ export function completeUse(world: World, map: ServerMap, entity: ServerEntity, 
 	return due;
 }
 
+// Subtracting the region origin before flooring can shift either Y edge by a pixel.
+// Keep this margin out of the saved elevation mask. Horizontal pixels are exact fractions of 32.
+export function liveClearance(area: Rect) {
+	return { ...area, y: area.y - toWorldY(1), h: area.h + toWorldY(2) };
+}
+
 /** The next check in seconds, or undefined when the entire return spot is clear. */
 export function waitForReturn(world: World, map: ServerMap, now: number, due: number, footprint: Rect) {
 	if (now < due || map.editorInterrupted || !world.maps.includes(map)) return due;
-	return findEntitiesInBounds(map, footprint).some(e => e.client) ? now + 1 : undefined;
+	return findEntitiesInBounds(map, liveClearance(footprint)).some(e => e.client) ? now + 1 : undefined;
 }

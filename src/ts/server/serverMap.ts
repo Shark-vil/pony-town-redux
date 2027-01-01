@@ -606,7 +606,7 @@ export function findEntities(map: ServerMap, predicate: (entity: ServerEntity) =
 }
 
 // TODO: maybe only regions in bounds, instead of adding 1 region border ?
-function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (region: ServerRegion) => void) {
+export function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (region: ServerRegion) => void) {
 	const minX = Math.max(0, Math.floor(bounds.x / REGION_SIZE) - 1) | 0;
 	const minY = Math.max(0, Math.floor(bounds.y / REGION_SIZE) - 1) | 0;
 	const maxX = Math.min(Math.floor((bounds.x + bounds.w) / REGION_SIZE) + 1, map.regionsX - 1) | 0;

@@ -144,6 +144,19 @@ describe('Local Logic preview', () => {
 		expect(repeat.current.variables.flag).true;
 	});
 
+	it('reports the same pixel position as a live object after a fractional move', () => {
+		const test = watch({
+			...emptyGraph(), variables: [{ name: 'where', scope: 'object', type: 'vector', initial: null }],
+			nodes: [click, node('self', 'object.self'), node('move', 'object.setPosition', { values: { position: [5.9, 5.69] } }),
+				node('position', 'object.position'), node('set', 'var.set', { name: 'where' })],
+			execution: [['click.next', 'move.in'], ['move.done', 'set.in']],
+			values: [['self.result', 'move.target'], ['self.result', 'position.target'], ['position.result', 'set.value']],
+		});
+		test.advance(true);
+		expect(test.current.error).undefined;
+		expect(test.current.variables.where).eql([188 / 32, 136 / 24]);
+	});
+
 	it('simulates a clear return and refuses a second action during one Use', () => {
 		for (const seconds of [1, 2]) {
 			const test = watch({

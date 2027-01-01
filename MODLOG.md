@@ -67,3 +67,5 @@ After 90f61160, [kept a late Studio import from changing the open Blueprint](pla
 After eca27c19, [limited variable events to the right listeners](plans/framework-log.md#notify-the-declared-variable-and-debit-it-once) and refused a Take that cannot change the balance. Covered two users and two consecutive preview calls.
 
 After f20997c2, [protected the last rollback when a mode claims the same Logic placement](plans/framework-log.md#retain-a-rollback-after-a-mode-change). Three reproductions now preserve both versions through grants, refusal and retry.
+
+After 36372a9c, [guarded live Logic collision and returns](plans/framework-log.md#keep-the-routes-and-player-pixels-clear). Checked current dock approaches, spawns, hidden doors and both sides of region boundaries. Preview reports the installed coordinates.

@@ -106,3 +106,9 @@ Try two Takes from number stock 1e16 at a cost of 1, or from integer stock 1 at 
 ## Rollback after mode registration
 
 Publish a Logic copy with key door and replace its binding with decoration. On restart let the mode place an object with the same key. Repeat with the same ID and an overlapping persistent list address. The decoration loads. Rollback fails but changing a grant is possible. On f20997c2 a subsequent paint-only publish still rotated away the conflicting Logic layout. The [regression](../framework-log.md#retain-a-rollback-after-a-mode-change) checks the stored layouts, the new grant and the live revision and draft.
+
+## Solid Logic after publication
+
+On 36372a9c publish passable copies at the starting spawn, a named spawn and the edge of a boat trigger. Connect On Created to Set collision on Self. All turn solid. Repeat with a delayed move over a relocated dock arrival, trigger and dormant island exit. Set position can also put a blocker at (5.9, 5) or (5, 5.69) with a pony at (5, 5). Preview reports the unsnapped position.
+
+After simple rounding the generated collider still covers a pony at Y 16.125 for a block at Y 16.84 and at Y 386/24 for a block at Y 15.46. Region-local floors shift an edge. Strict checks miss it on movement and respawn. See [the corrected replay](../framework-log.md#keep-the-routes-and-player-pixels-clear).

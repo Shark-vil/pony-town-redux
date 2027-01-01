@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { opaque, readRecord, writeRecord } from './editorRecords';
 import { join } from 'node:path';
-import { tileHeight, tileWidth } from '../common/constants';
-import { ponyCollidersBounds } from '../common/colliders';
+import { rectsIntersect } from '../common/rect';
+import { containsPoint } from '../common/utils';
 import { isOutsideMap } from '../common/collision';
 import type { MapObject } from '../common/mapEditor';
 import { logicUiContract, logicUiMessages, UI_PANEL_NAME, panelState, PanelState } from '../common/logicUi';
@@ -14,11 +14,12 @@ import {
 	Value, Variable, variableActions, Vector,
 } from '../common/logic';
 import { placementFootprint } from '../common/elevation';
-import { completeUse, waitForReturn } from './placement';
+import { completeUse, liveClearance, waitForReturn } from './placement';
 import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
-import { toWorldX, toWorldY } from '../common/positionUtils';
+import { roundPosition } from '../common/positionUtils';
+import { forEachRegionInBounds } from './serverMap';
 import { filterBadWords } from '../common/swears';
 import { filterUrls } from './chat';
 import { ServerFlags } from '../common/interfaces';
@@ -473,16 +474,27 @@ export class MapLogic {
 		};
 	}
 
-	/** Whether a solid object here would trap a connected player. */
+	/** Guard the installed footprint even when a graph changes it after publication. */
 	private occupied(place: LogicPlacement) {
 		const probe: ServerEntity = createEntity(getEntityType(place.sprite), 0, place.x, place.y,
 			{ editor: { collision: place.collision || 'pass', range: 1, use: false } }, this.world);
-		const bounds = probe.collidersBounds;
-		if (!bounds) return false;
-		const pony = ponyCollidersBounds;
-		const x = place.x + toWorldX(bounds.x + pony.x), y = place.y + toWorldY(bounds.y + pony.y);
-		const w = (bounds.w + pony.w) / tileWidth, h = (bounds.h + pony.h) / tileHeight;
-		return this.world.clients.some(c => c.map === this.map && c.pony.x >= x && c.pony.x <= x + w && c.pony.y >= y && c.pony.y <= y + h);
+		if (!probe.collidersBounds) return false;
+		roundPosition(probe);
+		const area = liveClearance(placementFootprint(probe)), map = this.map;
+		if (this.world.clients.some(c => c.map === map && containsPoint(0, 0, area, c.pony.x, c.pony.y))) return true;
+		if (rectsIntersect(area, map.spawnArea)) return true;
+		for (const spawn of map.spawns.values()) if (rectsIntersect(area, spawn)) return true;
+		const blocks = (e: ServerEntity) => {
+			const b = e.triggerBounds;
+			return b && rectsIntersect(area, { ...b, x: e.x + b.x, y: e.y + b.y });
+		};
+		// The region query includes one neighboring region, wider than every catalog trigger.
+		let blocked = false;
+		forEachRegionInBounds(map, area, region => { blocked ||= region.entities.some(blocks); });
+		if (blocked) return true;
+		// A slot may hide the island door until the original house is restored.
+		for (const group of map.islandScenery?.groups.values() || []) if (group.entities.some(blocks)) return true;
+		return false;
 	}
 
 	private updateArea(object: Instance, { w, h }: { w: number; h: number }) {

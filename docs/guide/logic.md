@@ -56,7 +56,7 @@ Focus the graph and hold B, D, S or F while clicking empty space to add Branch, 
 } }
 ```
 
-Collision is not saved. **On Created** restores it from the saved `open` variable.
+Collision is not saved. **On Created** restores it from the saved `open` variable. The live server refuses to close or move a solid object over a player, spawn, dock arrival or exit trigger. It checks the bounding box with room for a pony and a pixel of vertical clearance for rounding at region edges. Wire **refused** to handle a blocked door.
 
 `lever.json`:
 
@@ -138,7 +138,7 @@ The [local preview](/source/src/ts/client/logicPreview.ts.txt) compiles a copy a
 
 This is an isolated example. A single test player starts at the copy. A message or UI input can supply test text. Self messages, variable changes, timers and delays run locally. Other named draft objects expose their positions, collision choices and initial public values. Their event handlers do not run. Only registered examples such as the locked chest evaluate a mode rule. For other Use actions, choose whether to assume a refusal. Preview never calls a server handler or writes a save.
 
-The test copy can own 16 simultaneous spawns, 16 delayed continuations, 16 named timers and four panel names. Preview stops at 64 pending jobs. Test a publication in a disposable map for multiplayer, tick timing, map-wide limits, real permissions, inventory, terrain and occupied positions.
+Objects use the installed pixel position in Preview and in Play. X rounds down to 1/32 tile and Y to 1/24 tile. Preview assumes free space, including at spawns and exits. The test copy can own 16 simultaneous spawns, 16 delayed continuations, 16 named timers and four panel names. Preview stops at 64 pending jobs. Test a publication in a disposable map for multiplayer, tick timing, map-wide limits, real permissions, inventory, terrain and occupied positions.
 
 ## Execution
 

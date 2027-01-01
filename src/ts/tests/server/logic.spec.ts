@@ -4,6 +4,8 @@ import { createSandbox } from 'sinon';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isStaticCollision } from '../../common/collision';
+import { generateRegionCollider } from '../../common/region';
 import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
 import { compileGraph, connectLogic, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
@@ -404,6 +406,57 @@ describe('Object logic', () => {
 		use(d, first);
 		expect(closed).false;
 	});
+
+	it('tests the installed pixel on both axes before moving a solid copy', () => {
+		second.pony.x = 10;
+		const attempts: boolean[] = [];
+		const door = logic.add({ id: 'door', sprite, x: 5, y: 6.5, collision: 'block' }, {
+			use: ctx => {
+				attempts.push(ctx.setPosition(ctx.self, [5.9, 5]));
+				attempts.push(ctx.setPosition(ctx.self, [5, 5.69]));
+			},
+		});
+		const before = logic.entity(door)!;
+		use(door, first);
+		expect(attempts).eql([false, false]);
+		expect(logic.entity(door)).equal(before);
+		first.pony.x = 4;
+		use(door, first);
+		expect(attempts.slice(2)).eql([true, true]);
+		expect(logic.entity(door)).include({ x: 5, y: 136 / 24 });
+	});
+
+	for (const [at, standing] of [[16.84, 16.125], [15.46, 386 / 24]]) {
+		it('keeps a blocker off an occupied region pixel at Y ' + at + ' on move and return', () => {
+			const target = createServerMap('edge', MapType.None, 4, 4, TileType.Grass);
+			world.maps.push(target);
+			const runtime = mapLogic(world, target);
+			first.map = second.map = target;
+			first.pony.y = standing;
+			world.addEntity(first.pony, target);
+			second.pony.y = at;
+			second.pony.x = 6.5;
+			const gate = runtime.add({ id: 'gate', sprite, x: 5, y: at, collision: 'block' }, {
+				use: ctx => { ctx.finishUse({ message: 'Hold', respawnSeconds: 1 }); },
+			});
+			// Prove the region-relative pixel is solid before testing either placement guard.
+			generateRegionCollider(first.pony.region!, target);
+			expect(isStaticCollision(first.pony, target, true)).true;
+			const entity = runtime.entity(gate)!;
+			entity.interact!(entity, second);
+			expect(runtime.entity(gate)).undefined;
+			let moved: boolean | undefined;
+			const other = runtime.add({ id: 'other', sprite, x: 8, y: 9, collision: 'block' }, {
+				init: ctx => { moved = ctx.setPosition(ctx.self, [5, at]); },
+			});
+			runtime.start([other]);
+			runtime.update(0, world.now / 1000 + 1);
+			expect([moved, !!runtime.entity(gate)]).eql([false, false]);
+			world.removeEntity(first.pony, target);
+			runtime.update(0, world.now / 1000 + 2);
+			expect(runtime.entity(gate)).to.exist;
+		});
+	}
 
 	it('restores a sprite collider after opening', () => {
 		const d = logic.add({ id: 'door', sprite, x: 8, y: 8, collision: 'sprite' }, {

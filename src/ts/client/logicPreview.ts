@@ -7,6 +7,7 @@ import {
 import { compileGraph, LogicNode, operationArgument, Trace } from '../common/logicGraph';
 import { panelState, UI_PANEL_NAME } from '../common/logicUi';
 import type { EditorBounds, MapObject, MapOperation, ObjectLogic } from '../common/mapEditor';
+import { roundPositionX, roundPositionY } from '../common/positionUtils';
 import { operationExamples } from '../modes/client';
 
 interface Frame extends Trace {
@@ -59,8 +60,9 @@ export class LogicPreview {
 		const targets = new Map<string, Target>();
 		const keys = new Map<string, string>();
 		const owned = new Set<string>(), panels = new Set<string>();
+		const position = ([x, y]: Vector): Vector => [roundPositionX(x), roundPositionY(y)];
 		const add = (ref: string, copy: Copy, logic?: ObjectLogic) => {
-			targets.set(ref, { position: [copy.x ?? 0, copy.y ?? 0], solid: copy.collision !== 'pass', logic });
+			targets.set(ref, { position: position([copy.x ?? 0, copy.y ?? 0]), solid: copy.collision !== 'pass', logic });
 			if (logic?.key) keys.set(logic.key, ref);
 		};
 		add(self, this.copy, this.binding);
@@ -139,7 +141,7 @@ export class LogicPreview {
 						const target = targets.get(ref!);
 						if (!target || !live() || away(ref) || !inside(at)) return false;
 						if (ref === self) replaced = true;
-						target.position = at;
+						target.position = position(at);
 						return true;
 					},
 					collision: ref => live() && !away(ref) ? targets.get(ref!)?.solid ?? null : null,
@@ -154,7 +156,7 @@ export class LogicPreview {
 						if (!live() || owned.size >= SPAWN_LIMIT || !inside(at) || !editorEntities.some(e => e.type === getEntityType(sprite))) return null;
 						const ref = objectPrefix + 'copy' + ++spawned;
 						owned.add(ref);
-						targets.set(ref, { position: at, solid: false });
+						targets.set(ref, { position: position(at), solid: false });
 						return ref;
 					},
 					spawnSign: (at, label, text) => validSignField('label', label) && validSignField('text', text) ? ctx.spawn('sign', at) : null,
