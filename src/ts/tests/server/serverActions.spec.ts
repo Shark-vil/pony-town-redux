@@ -10,7 +10,8 @@ import {
 	ChatType, TileType, Action, FriendStatusFlags, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
 	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
-import { hammer, placeableEntities, triggerBoat } from '../../common/entities';
+import { createBoxOfLanterns } from '../../server/controllerUtils';
+import { boxFruits, hammer, lanternOn, placeableEntities, triggerBoat } from '../../common/entities';
 import { CharacterState, GameServerSettings } from '../../common/adminInterfaces';
 import { ServerConfig } from '../../server/adminInterfaces';
 import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
@@ -312,6 +313,32 @@ describe('ServerActions', () => {
 			client.map = second;
 			serverActions.interact(target.id);
 			assert.calledOnce(interact);
+		});
+
+		it('checks range before native item callbacks and built-in actions', () => {
+			client.map = createServerMap('main', 0, 3, 1);
+			world.maps.push(client.map);
+			Object.assign(client.pony, { x: 1, y: 1, options: {} });
+			const fruits = world.addEntity(boxFruits(16, 1), client.map);
+			const box = world.addEntity(createBoxOfLanterns(18, 1), client.map);
+			serverActions.interact(fruits.id);
+			const fruit = client.pony.options!.hold;
+			serverActions.interact(box.id);
+			expect([fruit, client.pony.options!.hold]).eql([undefined, undefined]);
+			client.pony.x = 14;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).undefined;
+			client.pony.x = 14.03125;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).equal(lanternOn.type);
+			client.pony.x = 1;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).equal(lanternOn.type);
+			client.pony.x = 17;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).undefined;
+			serverActions.interact(fruits.id);
+			expect(client.pony.options!.hold).a('number');
 		});
 
 		it('uses the island return trigger only from the boat, even with its current entity ID', () => {

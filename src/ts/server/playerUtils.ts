@@ -7,7 +7,7 @@ import { supporterLevel } from '../common/adminUtils';
 import { isShadowed, isMuted } from './adminUtils';
 import { handlePromiseDefault } from './serverUtils';
 import {
-	removeItem, hasFlag, distance, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
+	removeItem, hasFlag, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
 } from '../common/utils';
 import { CharacterState, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
@@ -34,7 +34,7 @@ import {
 import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
+	canBoopOrKiss, entityInRange, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
 } from '../common/entityUtils';
 import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
@@ -364,7 +364,9 @@ export function interactWith(client: IClient, target: ServerEntity | undefined) 
 	if (target) {
 		const pony = client.pony;
 
-		if (target.interact && (!target.interactRange || distance(pony, target) < target.interactRange)) {
+		// Native item boxes can have both a callback and a built-in fallback.
+		if (!entityInRange(target, pony)) return;
+		if (target.interact) {
 			target.interact(target, client);
 		} else if (target.triggerBounds && target.trigger) {
 			if (containsPointWitBorder(target.x, target.y, target.triggerBounds, pony.x, pony.y, 3)) {

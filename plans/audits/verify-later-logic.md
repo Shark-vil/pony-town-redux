@@ -152,3 +152,7 @@ Open Inspect with four plants in the plot. The old label showed 87 parts even th
 On 71c0638e remove the Town bridge, paint Water over x 110–112 and y 37–38, then restore it. The draft accepted a deck with Water over its two walking rows. Moving it back by hand had the same gap. The [authoring handler](../../src/ts/server/mapEditor.ts) now rejects newly covered paint and lets the author clear that patch. Old paint on an already published deck continues to load and roll back.
 
 Place the bridge at (113.4375, 27.5). A grounded collision probe at (113.25, 27.875) returned true on tile 7. A rock on the lower rail caught the pony's edge. The [builder](../../src/ts/server/maps/mainMap.ts) now reserves the expanded footprint separately from elevation. [Verification](../framework-log.md#move-the-river-bridge)
+
+## Native box range
+
+On 59be4037 place a fruit box at (16, 1) and a native lantern box at (18, 1). In [ServerActions](../../src/ts/tests/server/serverActions.spec.ts) keep the connected player in their map at (1, 1) and call Interact with each target. Both changed the held item. The callback range check failed on the lantern box, then execution continued into the built-in action. The fruit box has only the built-in action. Both now check range before dispatch. [Verification](../framework-log.md#check-native-item-range)

@@ -89,3 +89,5 @@ After a96af947, [bound the two fence cats and 53 Christmas sprigs to their sites
 After ccf98371, [made the Town carrot field editable](plans/framework-log.md#move-the-carrot-field) with its planting area. A shared limit, rollback checks and the updated inspector cover the original and a copy.
 
 After 6aac34c1, [added Town's river bridge and a paint eraser](plans/framework-log.md#move-the-river-bridge). Verified winter recovery, older painted surfaces and a two-way crossing.
+
+After 59be4037, [reproduced remote item use](plans/framework-log.md#check-native-item-range) at the server entry point and applied the same range rule to both native interaction paths.
