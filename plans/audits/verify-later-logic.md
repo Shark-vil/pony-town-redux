@@ -172,3 +172,7 @@ In a 16 × 8 mode put a blocking Logic barrel at (10, 2) with key gate. Move it 
 ## Panel name disagreement
 
 On 91081415 the graph checker accepted Counter, which the SDK and Preview refused. It rejected test-panel, which the SDK accepted. Reproduced through Play on the previous production build and with the current source tests. New panel nodes share the SDK rule. The old refusal remains available to a saved graph. [Checks and migration](../framework-log.md#check-panel-names-before-publication)
+
+## Undo closes the inspector
+
+On b3730c31 import a Logic graph, select Show panel, edit Panel name and undo. The original graph exported correctly but the inspector lost its selected node. The same loss occurred with a multi-selection. [Resolution and checks](../framework-log.md#keep-the-inspector-open-through-undo)

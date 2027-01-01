@@ -55,6 +55,7 @@ describe('Map editor', () => {
 		expect(board.issue).undefined;
 		expect(board.graph.nodes[1].version).equal(2);
 		expect(board.legacyPanel).equal('panel');
+		board.headerClick({} as MouseEvent, 'panel');
 		board.setName('panel', 'Counter2');
 		expect(board.issue?.message).contain('lowercase');
 		board.setName('panel', 'counter-2');
@@ -63,6 +64,9 @@ describe('Map editor', () => {
 		expect(board.legacyPanel).undefined;
 		board.go(0);
 		expect(board.graph.nodes[1]).include({ version: 2, name: 'Counter' });
+		expect(board.selectedNode?.id).equal('panel');
+		board.go(1);
+		expect(board.selectedNode?.name).equal('Counter2');
 	});
 
 	it('builds a logic graph on the canvas: nodes, typed wires, variables, undo and errors', async () => {
@@ -461,6 +465,10 @@ describe('Map editor', () => {
 		board.selected = 'boolean';
 		board.multi = true;
 		for (const id of ['branch', 'sequence']) board.headerClick({} as MouseEvent, id);
+		const index = board.index;
+		board.setValue('boolean', 'value', false);
+		board.go(index);
+		expect([...board.selection]).eql(['boolean', 'branch', 'sequence']);
 		board.copy();
 		board.paste();
 		expect(board.issue).undefined;

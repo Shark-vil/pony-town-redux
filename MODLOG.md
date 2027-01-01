@@ -103,3 +103,5 @@ After c7275234, [rejected server-only range data before replacing furniture](pla
 After 0e42ac72, [kept SDK startup placements reserved](plans/framework-log.md#keep-the-mode-builders-placements-recoverable) through live moves, removals and map changes. 888 focused tests passed. The independent reviewer found and then cleared a south-edge case. Next match panel names across authoring and Play.
 
 After 91081415, [checked panel names against the SDK](plans/framework-log.md#check-panel-names-before-publication) and preserved earlier refusal paths. 890 focused tests passed. Independent integration review cleared all four findings. Next fix Undo losing the inspector selection.
+
+After b3730c31, [kept the Logic inspector selection through Undo](plans/framework-log.md#keep-the-inspector-open-through-undo). 890 focused tests and a two-player replay passed. Next check the combined production build.

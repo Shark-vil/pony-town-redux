@@ -609,6 +609,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			if (event.ctrlKey || event.metaKey || event.shiftKey || this.multi) {
 				if (!this.selection.delete(id)) this.selection.add(id);
 			} else this.selected = id;
+			this.frames[this.index].selected = [...this.selection];
 		}
 		this.dragged = false;
 	}
@@ -685,7 +686,10 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			this.panY = panY + e.clientY - event.clientY;
 		}, e => {
 			if (event.button === 2 && !moved) this.openPicker(e);
-			else if (!event.button && !moved && !this.multi) this.selected = undefined;
+			else if (!event.button && !moved && !this.multi) {
+				this.selected = undefined;
+				this.frames[this.index].selected = [];
+			}
 		}, () => { this.panX = panX; this.panY = panY; });
 	}
 	panKey(event: KeyboardEvent) {
