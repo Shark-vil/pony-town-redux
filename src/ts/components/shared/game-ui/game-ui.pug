@@ -1,4 +1,4 @@
-section.game-ui(*ngIf="panel as p", [attr.aria-label]="p.title", (keydown)="$event.stopPropagation()", (keyup)="$event.stopPropagation()", (keydown.escape)="onEscape($event)")
+section.game-ui(*ngIf="panel as p", [attr.aria-label]="p.title", (keydown)="$event.stopPropagation()", (keydown.escape)="onEscape($event)")
 	strong.title {{p.title}}
 	span.text(*ngIf="p.text") {{p.text}}
 	.progress(*ngIf="(p.progress ?? -1) >= 0", role="progressbar", [attr.aria-label]="(p.title || 'Panel') + ' progress'", [attr.aria-valuenow]="p.progress", aria-valuemin="0", aria-valuemax="100")

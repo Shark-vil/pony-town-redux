@@ -59,3 +59,5 @@ After 01ee8e05, [isolated Playtest movement](plans/framework-log.md#keep-the-liv
 After 8f6dd3d3, [compared four entry points for the last reward](plans/framework-log.md#race-with-the-same-registered-reward). Added a working SDK example and the matching Logic steps. Rechecked actual player replies, rejoin and rollback.
 
 After c555b9f2, [kept numeric fields stable on scroll](plans/framework-log.md#scroll-to-apply-without-changing-a-value). The same wheel gesture previously shortened a chest's range just before Apply. Checked all three inspectors.
+
+After 90b3dd9a, [fixed movement on focus transfer](plans/framework-log.md#release-a-key-in-the-personal-panel). Reproduced a stuck key in Play and tested both controls with two signed-in players.

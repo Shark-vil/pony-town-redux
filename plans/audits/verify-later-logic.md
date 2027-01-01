@@ -88,3 +88,7 @@ Fixed in the [input replay](../framework-log.md#keep-the-live-pony-still-in-play
 On the clean 8f6dd3d3 release, open Inspect at 1397 × 629. Set a barrel's **Use range** to 3. Keep the pointer over that focused input and scroll down to **Apply**. The first scroll can lower the value to 2. A player at (16, 17) then sees the label at (17.5, 18.5) but cannot use the chest.
 
 BrowserMCP in Edge recorded input 3, wheel delta 33, input 2 and a click on Apply in that order. The server stored 2. Chrome reproduced two downward steps and one upward step. Tabbing to the next control before scrolling kept 3. Opening and leaving Blueprint preserved the actual field. Fixed in the [editor wheel handler](../../src/ts/components/shared/map-editor/map-editor.ts).
+
+## Holding a key across panel focus
+
+On 90b3dd9a with a personal panel containing a text field, hold S for 115 ms on the canvas. Click the field, release S and wait 1.3 seconds. On `bootstrap-92d1fa40bc.js` the owner moved from (16, 17) to (16, 22.7). The window received keyup during capture only. Stopping propagation on the panel prevented the [keyboard controller](../../src/ts/client/input/keyboard.ts) from releasing a direction pressed outside it. See the [replay after the fix](../framework-log.md#release-a-key-in-the-personal-panel).
