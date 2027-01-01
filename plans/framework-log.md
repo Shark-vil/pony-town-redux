@@ -1105,3 +1105,7 @@ The final production build emitted `bootstrap-585acfcb2e.js`. Clean `npm ci`, `n
 | 7c5778cc | Subject marker. The previously unstaged declaration is committed. tsc --noEmit exited 2 with TS2741 in [MapLogic.context](../src/ts/server/logic.ts), the only implementer. [Direct Use and schema 1](../src/ts/server/mapActions.ts) share execution. Schema 2 has no authorized dispatch. |
 
 The isolated pending-socket file passed four tests and exited 0 once. The full tools run stalled on that child and exited 1 after manual termination. Three of 20 fresh child processes timed out after all assertions with an open TCP socket. Next, isolate the owner and retest cleanup, then implement the registered operation path. Keep FW03B, FW05 and FW05.3 open.
+
+### Socket teardown
+
+After c5821158, [traced the leaking peer](audits/verify-later-logic.md#socket-teardown-replay) to the frame tests. Added server-side teardown in tools/pending-socket.test.cjs. All 50 repeated processes and all 51 tool tests exited cleanly. Production socket behavior is unchanged. Next, restore the failing SDK contract.

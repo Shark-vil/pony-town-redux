@@ -11,3 +11,5 @@ The 16 original [Linden sources](assets-source/objects) use the same two layers,
 ## January framework authoring
 
 See the [revision matrix and reproduction](plans/framework-log.md#january-authoring-baseline). The branch advanced to 7c5778cc. Reproduced the missing LogicContext implementation and intermittent socket test hang. Preserve direct Use, both graph schemas and the existing map and state files during the repair.
+
+After c5821158, closed the server end of the frame test connections. [Reproduction and retry](plans/audits/verify-later-logic.md#socket-teardown-replay) cover 50 clean exits and the MongoDB-enabled tools suite.

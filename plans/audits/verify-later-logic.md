@@ -72,3 +72,7 @@ The test suite prints an intentionally exercised shader-link failure from `light
 ## Verification limits
 
 Physical touch and a second independently signed-in browser session have not been tested. Automated tests cover two-player claims, private panels, publication, rollback, saved editor records and protocol fixtures. The reported Use-creation exit remains unconfirmed.
+
+## Socket teardown replay
+
+On 1 January at 7c5778cc, run `node tools/pending-socket.test.cjs` in fresh processes on Windows with Node 24.22.1. Three of 20 processes remained alive at four seconds after printing all four passes. A local diagnostic attached to the server listen and connection events traced the open TCP handle to the text frame tests at line 99. Closing the HTTP listener does not close an upgraded peer. Explicitly disconnect the server end as the queued frame test already does. After this change 50 of 50 processes exited 0 without forced exit and the full tools suite exited 0 with all 51 tests passing against isolated MongoDB.

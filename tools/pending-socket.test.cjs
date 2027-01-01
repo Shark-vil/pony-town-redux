@@ -86,7 +86,11 @@ for (const forceBinary of [false, true]) {
 		const http = createServer();
 		const result = Promise.withResolvers();
 		const actions = { subscribe: (...args) => result.resolve(args) };
-		const socket = createServerRaw(http, () => actions, {
+		const socket = createServerRaw(http, client => {
+			// Closing the listener leaves upgraded connections alive.
+			t.after(() => client.disconnect(true));
+			return actions;
+		}, {
 			server: ['subscribe'], client: [], forceBinary,
 		}, {
 			handleError: (_, error) => result.reject(error),
