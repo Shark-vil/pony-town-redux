@@ -81,7 +81,8 @@ export class WallController implements Controller {
 			}
 		};
 
-		this.styleAt = (x, y, type) => styleOf(getAt(type === TileType.WallH ? hWalls : vWalls, x - this.offsetX, y - this.offsetY));
+		this.entityAt = (x, y, type) => getAt(type === TileType.WallH ? hWalls : vWalls, x - this.offsetX, y - this.offsetY);
+		this.styleAt = (x, y, type) => styleOf(this.entityAt(x, y, type));
 		this.setWall = (x, y, type, style) => {
 			if (!this.canEdit(x, y, type)) return;
 			x -= this.offsetX;
@@ -124,6 +125,7 @@ export class WallController implements Controller {
 	update() {
 	}
 	styleAt: (x: number, y: number, type: TileType) => WallStyle | undefined;
+	entityAt: (x: number, y: number, type: TileType) => Entity | undefined;
 	setWall: (x: number, y: number, type: TileType, style?: WallStyle) => void;
 	canEdit(x: number, y: number, type: TileType) {
 		x -= this.offsetX;

@@ -51,6 +51,8 @@ export interface Behavior {
 	destroy?: Handler;
 	enter?: Handler;
 	exit?: Handler;
+	/** Once at zero HP. Actor is the participating player, source is the defeated NPC or null for the player. */
+	death?: Handler;
 	message?: Readonly<Record<string, Handler>>;
 	timer?: Readonly<Record<string, Handler>>;
 	/** Map listeners must declare the same map variable, including type and persistence. */
@@ -107,6 +109,18 @@ export interface LogicContext {
 	spawn(sprite: string, at: Vector): string | null;
 	/** Create an owned, passable sign. Its label is public. Each visitor reads the message privately. */
 	spawnSign(at: Vector, label: string, text: string): string | null;
+	/** Opt into this object's combat session from Use. The map builder registers the available definitions. */
+	enterCombat(player: string | null): boolean;
+	leaveCombat(player: string | null): boolean;
+	health(ref: string | null): number | null;
+	damage(ref: string | null, amount: number): boolean;
+	respawn(player: string | null, spawn: string): boolean;
+	spawnNpc(kind: string, at: Vector): string | null;
+	moveNpc(ref: string | null, at: Vector): boolean;
+	equip(player: string | null, weapon: string): boolean;
+	ammo(player: string | null): number | null;
+	refill(player: string | null, rounds: number): boolean;
+	shoot(player: string | null, weapon: string, target: string | null, aim: Vector): boolean;
 	remove(ref: string | null): boolean;
 	/** Private system message. */
 	say(player: string | null, text: string): boolean;

@@ -113,6 +113,7 @@ export class LogicPreview {
 					case 'event.destroy': handler = compiled.destroy; break;
 					case 'event.enter': handler = compiled.enter; break;
 					case 'event.exit': handler = compiled.exit; break;
+					case 'event.death': handler = compiled.death; break;
 					case 'event.message': handler = compiled.message?.[name]; break;
 					case 'event.timer': handler = compiled.timer?.[name]; break;
 					case 'event.changed': handler = compiled.changed?.[name]; break;
@@ -132,8 +133,15 @@ export class LogicPreview {
 					attempted = true;
 					return true;
 				};
+				const serverOnly = () => {
+					result = 'Combat needs a live map with registered definitions. Following refused.';
+					return false;
+				};
 				const ctx: LogicContext = {
 					self, ...variableActions(get, set, lookup, live),
+					enterCombat: serverOnly, leaveCombat: serverOnly, health: () => null, ammo: () => null,
+					spawnNpc: () => { serverOnly(); return null; }, moveNpc: serverOnly, damage: serverOnly,
+					respawn: serverOnly, shoot: serverOnly, equip: serverOnly, refill: serverOnly,
 					find: key => live() && targets.has(keys.get(key)!) ? keys.get(key)! : null,
 					exists: ref => live() && targets.has(ref!),
 					position: ref => !live() || away(ref) ? null : ref === player ? playerPosition : targets.get(ref!)?.position ?? null,

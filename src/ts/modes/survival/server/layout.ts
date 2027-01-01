@@ -1,10 +1,11 @@
 import * as art from '../../../common/entities';
 import { MapType, TileType } from '../../../common/interfaces';
 import { rect } from '../../../common/rect';
-import { WallController } from '../../../server/controllers/wallController';
+import { setEntityName } from '../../../server/entityUtils';
 import { createSignWithText } from '../../../server/sdk';
 import { createServerMap, setTile } from '../../../server/serverMap';
 import type { World } from '../../../server/world';
+import { Defenses } from './defenses';
 
 function island(world: World, id: string) {
 	const map = createServerMap(id, MapType.Island, 4, 4, TileType.Water);
@@ -18,7 +19,7 @@ function island(world: World, id: string) {
 		...art.pine(8, 10, 0), art.pine2(6, 12), ...art.pine(21, 7, 0), art.pine2(23, 8), art.tree3(25, 12),
 		art.rock(8, 11), art.rock2(8.7, 11.5), art.rock(24.5, 12), art.rock3(24, 12.5),
 		art.cloverPatch4(11, 9.5), art.flowerPatch3(21, 9), art.tree3(7, 22), art.rock(24, 22),
-		art.flowerPatch5(9, 21), ...art.pine(22, 24, 0), art.pine2(10, 25), art.rock2(11, 25),
+		art.flowerPatch5(9, 21), ...art.pine(24, 24.5, 0), art.pine2(10, 25), art.rock2(11, 25),
 	]) world.addEntity(prop, map);
 	return map;
 }
@@ -48,12 +49,10 @@ export function makeArena(world: World, instance: string) {
 	const map = island(world, 'cabin');
 	map.instance = instance;
 	map.spawnArea = rect(14, 15, 4, 3);
-	const walls = new WallController(world, map, art.woodenWalls);
-	walls.top = 11;
-	map.controllers.push(walls);
+	const defenses = new Defenses(world, map);
 	for (let x = 10; x < 22; x++) {
-		walls.toggleWall(x, 11, TileType.WallH);
-		walls.toggleWall(x, 21, TileType.WallH);
+		defenses.wall(x, 11, TileType.WallH);
+		defenses.wall(x, 21, TileType.WallH);
 		for (let y = 11; y < 21; y++) setTile(map, x, y, TileType.Wood);
 	}
 	for (const x of [10, 22]) {
@@ -62,17 +61,23 @@ export function makeArena(world: World, instance: string) {
 				setTile(map, x - 1, y, TileType.Stone);
 				setTile(map, x, y, TileType.Stone);
 			} else {
-				walls.toggleWall(x, y, TileType.WallV);
+				defenses.wall(x, y, TileType.WallV);
 			}
 		}
 	}
+	const crate = world.addEntity(art.box(16, 14), map);
+	setEntityName(crate, 'Supplies');
 	for (const prop of [
 		art.window1(12, 11.17), art.window1(20, 11.17), art.lanternOnWall(16, 11.17),
+		art.leaves3(12.5, 15.5), art.leaves2(20.5, 16.5), art.leaves1(13, 19.5),
+		art.plank1(14, 20.25), art.plankShort2(13.5, 19.75), art.plankShort1(17, 12.5),
+		art.plank3(19.25, 18.5), art.plankShort3(19.5, 18), art.rock3(19, 19.5),
+		art.lanternOn(15.1, 13.9), art.lanternOn(16.9, 13.9),
 		art.table1(11.5, 12.5), art.crate1B(20.8, 12.5), art.crate3A(19.8, 12.5),
 		art.barrel(11, 19.8), art.rock2(11.8, 19.8), art.rock3(12.2, 20.25),
 		art.crate3A(20.5, 19.75), art.lanternOn(21.3, 19.75),
 		art.torchOn(9.4, 14.8), art.torchOn(22.6, 14.8),
 		art.rock(9, 17.8), art.rock2(9.4, 18.1), art.rock(23, 17.9),
 	]) world.addEntity(prop, map);
-	return map;
+	return { map, defenses, crate };
 }

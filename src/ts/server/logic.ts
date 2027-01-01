@@ -15,6 +15,7 @@ import {
 } from '../common/logic';
 import { placementFootprint } from '../common/elevation';
 import { completeUse, liveClearance, waitForReturn } from './placement';
+import { Combat, CombatDefinitions } from './combat';
 import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
@@ -54,7 +55,7 @@ interface Viewer {
 	revision?: number;
 }
 
-type Use = Pick<LogicContext, 'run' | 'finishUse'>;
+type Use = Pick<LogicContext, 'run' | 'finishUse'> & { enter(): boolean };
 
 interface Instance {
 	ref: string;
@@ -124,6 +125,7 @@ export class MapLogic {
 	private dirty = false;
 	private saved = 0;
 	private broken = false;
+	private combat?: Combat;
 	private stamp?: string;
 	private channel?: ModeChannel;
 	private offUi?: () => void;
@@ -133,6 +135,12 @@ export class MapLogic {
 
 	constructor(private world: World, readonly map: ServerMap, private file?: string) {
 		this.load();
+	}
+
+	/** Opt this map into combat. A script still needs a player's live Use to enter a session. */
+	registerCombat(definitions: CombatDefinitions) {
+		if (this.disposed || this.combat) throw new Error('Cannot register combat');
+		this.combat = new Combat(this.world, this.map, definitions);
 	}
 
 	/** @internal */
@@ -279,6 +287,7 @@ export class MapLogic {
 
 	update(_delta: number, now: number) {
 		if (this.disposed) return;
+		this.combat?.update();
 		if (this.channel && this.channel !== activeChannel(this.map)) this.offUi?.();
 		for (const ref of this.viewers.keys()) {
 			if (!this.client(ref)) {
@@ -333,6 +342,7 @@ export class MapLogic {
 		if (this.disposed) return;
 		this.flush();
 		this.disposed = true;
+		this.combat?.dispose();
 		this.offUi?.();
 		if (logics.get(this.map) === this) {
 			logics.delete(this.map);
@@ -470,6 +480,7 @@ export class MapLogic {
 				return true;
 			};
 			this.emit(object, behavior.use, { actor: this.player(client) }, {
+				enter: () => attempt() && canUseObject(world, map, client, target),
 				run: (id, version, moduleVersion, args) => {
 					const op = operations?.find(entry => entry.id === id);
 					if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion)
@@ -571,6 +582,7 @@ export class MapLogic {
 			this.safely(ref, () => object.behavior.destroy!(this.context(object, event), event));
 		}
 		object.removed = true;
+		this.combat?.release(ref);
 		object.timers.clear();
 		object.delays.length = 0;
 		for (const [other, child] of this.objects) {
@@ -597,6 +609,14 @@ export class MapLogic {
 
 	private context(owner: Instance, event: LogicEvent, use?: Use): LogicContext {
 		const self = owner.ref;
+		const { actor } = event, combat = this.combat;
+		let session = combat?.get(actor)?.owner;
+		const participant = () => actor && owner.alive && !owner.removing && this.client(actor);
+		const permitted = (ref: string | null) => {
+			const scope = combat?.get(ref)?.owner;
+			return scope && scope === session && scope.object === self && scope.actor === actor && participant() ? ref : null;
+		};
+		const death = (ref: string) => this.emit(owner, owner.behavior.death, { actor, source: ref === actor ? null : ref });
 		const viewer = (ref?: string | null) => {
 			if (!owner.alive || !ref) return;
 			// A TypeScript Use handler may also supply the current actor's character ID.
@@ -675,7 +695,28 @@ export class MapLogic {
 			run: use?.run || (() => null),
 			finishUse: use?.finishUse || (() => false),
 			find: key => owner.alive ? this.keys.get(key) ?? null : null,
-			exists: ref => !!object(ref),
+			exists: ref => !!object(ref) || !!(ref && ref !== actor && permitted(ref)),
+			enterCombat: ref => {
+				const client = participant();
+				if (!combat || !actor || ref !== actor || !client || !use?.enter() ||
+					!combat.join(client, death, { object: self, actor })) return false;
+				session = combat.get(actor)?.owner;
+				return !!session;
+			},
+			leaveCombat: ref => {
+				if (!combat || !actor || ref !== actor || !permitted(actor)) return false;
+				combat.remove(actor);
+				return true;
+			},
+			health: ref => combat?.get(permitted(ref))?.health ?? null,
+			damage: (ref, value) => !!combat?.damage(permitted(ref), value),
+			respawn: (ref, key) => !!combat?.respawn(permitted(ref), key),
+			spawnNpc: (id, at) => combat && session && permitted(actor) ? combat.spawnNpc(id, at, death, session) : null,
+			moveNpc: (ref, at) => !!combat?.moveNpc(permitted(ref), at),
+			equip: (ref, weapon) => !!combat?.equip(permitted(ref), weapon),
+			ammo: ref => ref === actor ? combat?.get(permitted(ref))?.ammo ?? null : null,
+			refill: (ref, rounds) => !!combat?.refill(permitted(ref), rounds),
+			shoot: (ref, weapon, target, aim) => !!combat?.shoot(permitted(ref), weapon, permitted(target), aim),
 			...variableActions(get, set, lookup, () => owner.alive),
 			read: (ref, name) => {
 				const other = object(ref);
@@ -704,6 +745,8 @@ export class MapLogic {
 			position: ref => {
 				const target = object(ref);
 				if (target) return target.returnAt === undefined ? [target.entity.x, target.entity.y] : null;
+				const npc = combat?.get(permitted(ref));
+				if (npc) return [npc.body.x, npc.body.y];
 				const client = viewer(ref);
 				return client ? [client.pony.x, client.pony.y] : null;
 			},
@@ -734,6 +777,10 @@ export class MapLogic {
 			spawn: (sprite, at) => spawn(sprite, at),
 			spawnSign: (at, label, text) => spawn('sign', at, { label, text }),
 			remove: ref => {
+				if (ref && ref !== actor && combat && permitted(ref)) {
+					combat.remove(ref);
+					return true;
+				}
 				const target = object(ref);
 				if (!target) return false;
 				this.destroy(ref!, target, true);

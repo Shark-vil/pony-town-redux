@@ -1,0 +1,248 @@
+import { randomUUID } from 'node:crypto';
+import { compressPonyString } from '../common/compressPony';
+import { PONY_TYPE } from '../common/constants';
+import { pony } from '../common/entities';
+import type { Point, PonyInfo } from '../common/interfaces';
+import { isScalar, objectPrefix, playerPrefix, SPAWN_LIMIT, Vector } from '../common/logic';
+import { roundPosition } from '../common/positionUtils';
+import { obstruction } from '../common/trace';
+import { distance } from '../common/utils';
+import { encryptInfo } from './characterUtils';
+import { moveTowards, setEntityName, updateEntity, updateEntityVelocity } from './entityUtils';
+import { modeClientReady } from './modeNetwork';
+import { teleportTo } from './playerUtils';
+import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
+import { findEntitiesInBounds } from './serverMap';
+import type { World } from './world';
+
+interface Weapon { damage: number; range: number; cooldownMs: number; rounds: number; }
+interface Npc { name: string; appearance: PonyInfo; health: number; speed: number; }
+
+/** Only a server map builder supplies these definitions. Graphs select entries by key. */
+export interface CombatDefinitions {
+	health: number;
+	spawns: Record<string, readonly Vector[]>;
+	weapons: Record<string, Weapon>;
+	npcs: Record<string, Npc>;
+}
+
+interface Owner { object: string; actor: string; }
+interface Fighter {
+	ref: string;
+	body: ServerEntity;
+	health: number;
+	owner?: Owner;
+	death: (ref: string) => void;
+	valid: () => boolean;
+	weapon: string;
+	ammo: number;
+	nextShot: number;
+	speed: number;
+}
+
+const amount = (n: number) => Number.isInteger(n) && n > 0 && n <= 10000;
+const point = (v: Vector) => ({ x: v[0], y: v[1] });
+
+function entries<T>(record: Record<string, T>, valid: (item: T) => boolean) {
+	const entries = Object.entries(record);
+	if (entries.length > 64 || !entries.every(([key, item]) => /^[a-z][a-z0-9_-]{0,31}$/.test(key) && valid(item)))
+		throw new Error('Invalid combat definition');
+	return new Map(entries);
+}
+
+/** One map, no persistence. Live player handles expire even on a round trip to the same map. */
+export class Combat {
+	private fighters = new Map<string, Fighter>();
+	private weapons: Map<string, Weapon>;
+	private npcs: Map<string, Npc>;
+	private spawns: Map<string, readonly Vector[]>;
+	private disposed = false;
+	private spawnTick = -1;
+	private spawned = 0;
+
+	constructor(private world: World, private map: ServerMap, private definitions: CombatDefinitions) {
+		if (!amount(definitions.health)) throw new Error('Invalid starting health');
+		this.spawns = entries(definitions.spawns, spots => spots.length > 0 && spots.length <= 128 &&
+			spots.every(v => isScalar('vector', v) && v[0] >= 0 && v[1] >= 0 && v[0] < map.width && v[1] < map.height));
+		this.weapons = entries(definitions.weapons, w => amount(w.damage) && amount(w.rounds) && Number.isFinite(w.range) && w.range > 0 && w.range <= 32 &&
+			Number.isInteger(w.cooldownMs) && w.cooldownMs >= 100 && w.cooldownMs <= 60000);
+		this.npcs = entries(definitions.npcs, n => amount(n.health) && Number.isFinite(n.speed) && n.speed >= .1 && n.speed <= 6 &&
+			isScalar('string', n.name) && !!n.name.trim());
+	}
+
+	join(client: IClient, death: Fighter['death'], owner?: Owner) {
+		const { pony: body, interactionRevision, characterId } = client;
+		const valid = () => client.map === this.map && modeClientReady(this.world, client) &&
+			client.pony === body && client.characterId === characterId && client.interactionRevision === interactionRevision;
+		if (this.disposed || !valid()) return null;
+		const ref = owner?.actor || playerPrefix + randomUUID();
+		const old = this.get(ref);
+		if (old) return old.body === body && old.owner?.object === owner?.object ? ref : null;
+		if (this.fighters.size >= 128 || [...this.fighters.values()].some(f => f.body === body && f.valid())) return null;
+		this.fighters.set(ref, {
+			ref, body, valid, owner, death, health: this.definitions.health, weapon: '', ammo: 0, nextShot: 0, speed: 0,
+		});
+		return ref;
+	}
+
+	get(ref: string | null): Readonly<Fighter> | undefined {
+		return this.current(ref);
+	}
+
+	private current(ref: string | null) {
+		const f = ref && this.fighters.get(ref);
+		if (!f || !f.valid() || this.world.getEntityById(f.body.id) !== f.body) return;
+		const region = f.body.region;
+		return region && this.map.regions[region.x + region.y * this.map.regionsX] === region ? f : undefined;
+	}
+
+	private vacant(at: Point, except?: ServerEntity) {
+		return !obstruction(this.map, at, at) && !findEntitiesInBounds(this.map,
+			{ x: at.x - .8, y: at.y - .4, w: 1.6, h: .8 }).some(e => e !== except && e.type === PONY_TYPE);
+	}
+
+	spawnPoint(key: string, except?: ServerEntity) {
+		if (this.disposed) return;
+		for (const v of this.spawns.get(key) || []) {
+			const at = point(v);
+			roundPosition(at);
+			if (this.vacant(at, except)) return at;
+		}
+		return undefined;
+	}
+
+	respawn(ref: string | null, key: string) {
+		const f = this.current(ref);
+		if (!f?.body.client || f.health) return false;
+		const at = this.spawnPoint(key, f.body);
+		if (!at) return false;
+		updateEntityVelocity(f.body, 0, 0, this.world.now / 1000);
+		teleportTo(f.body.client, at.x, at.y);
+		f.health = this.definitions.health;
+		return true;
+	}
+
+	spawnNpc(id: string, position: Vector, death: Fighter['death'], owner?: Owner) {
+		const npc = this.npcs.get(id);
+		if (!npc || this.disposed || !this.world.maps.includes(this.map) || this.map.editorInterrupted ||
+			this.fighters.size >= 128 || !isScalar('vector', position)) return null;
+		if (owner && (!this.get(owner.actor)?.health || this.get(owner.actor)?.owner !== owner ||
+			[...this.fighters.values()].filter(f => f.owner?.object === owner.object && !f.body.client).length >= SPAWN_LIMIT)) return null;
+		if (this.spawnTick !== this.world.now) {
+			this.spawnTick = this.world.now;
+			this.spawned = 0;
+		}
+		// Spawning and immediately removing the same NPC must not bypass the per-tick limit.
+		if (this.spawned >= SPAWN_LIMIT) return null;
+		const at = point(position);
+		roundPosition(at);
+		if (!this.vacant(at)) return null;
+		const body = pony(at.x, at.y) as ServerEntity;
+		setEntityName(body, npc.name);
+		body.info = body.infoSafe = compressPonyString(npc.appearance);
+		body.encryptedInfoSafe = encryptInfo(body.info);
+		body.crc = 0;
+		this.world.addEntity(body, this.map);
+		this.spawned++;
+		const ref = objectPrefix + randomUUID();
+		const expires = this.world.now + 120000;
+		const valid = () => this.world.now < expires && !!body.region && this.world.maps.includes(this.map) &&
+			!this.map.editorInterrupted && (!owner || !!this.get(owner.actor));
+		this.fighters.set(ref, {
+			ref, body, valid, owner, death, health: npc.health, speed: npc.speed, weapon: '', ammo: 0, nextShot: 0,
+		});
+		return ref;
+	}
+
+	/** One straight leg. Recheck each swept step because a wall can appear during motion. */
+	moveNpc(ref: string | null, position: Vector) {
+		const f = this.get(ref);
+		if (!f?.speed || !isScalar('vector', position)) return false;
+		const { body, speed } = f, to = point(position);
+		if (distance(body, to) > 8 || obstruction(this.map, body, to)) return false;
+		const stop = () => {
+			body.advance = undefined;
+			updateEntityVelocity(body, 0, 0, this.world.now / 1000);
+		};
+		if (!distance(body, to)) {
+			stop();
+			return true;
+		}
+		body.advance = delta => {
+			const last = distance(body, to) <= Math.min(delta, .2) * speed;
+			const step = last ? to : { x: body.x + body.vx * Math.min(delta, .2), y: body.y + body.vy * Math.min(delta, .2) };
+			if (!this.get(ref) || obstruction(this.map, body, step)) return stop();
+			body.x = step.x;
+			body.y = step.y;
+			if (last) stop();
+			else if (delta > .2) updateEntity(body, false);
+		};
+		moveTowards(body, to.x, to.y, speed, this.world.now / 1000);
+		return true;
+	}
+
+	damage(ref: string | null, value: number) {
+		const f = this.current(ref);
+		if (!f?.health || !amount(value)) return false;
+		f.health = Math.max(0, f.health - value);
+		if (!f.health) {
+			if (!f.body.client) this.remove(f.ref);
+			f.death(f.ref);
+		}
+		return true;
+	}
+
+	equip(ref: string | null, key: string) {
+		const weapon = this.weapons.get(key);
+		const f = this.current(ref);
+		if (!weapon || !f?.health || !f.body.client || f.weapon === key) return false;
+		f.weapon = key;
+		f.ammo = weapon.rounds;
+		return true;
+	}
+
+	refill(ref: string | null, rounds: number) {
+		const f = this.current(ref);
+		if (!f?.health || !f.weapon || !amount(rounds) || f.ammo + rounds > 10000) return false;
+		f.ammo += rounds;
+		return true;
+	}
+
+	/** A rejected shot spends nothing. No user callback runs between validation and the hit. */
+	shoot(player: string | null, weapon: string, target: string | null, aim: Vector) {
+		const from = this.current(player), to = this.get(target), w = this.weapons.get(weapon);
+		if (!from?.health || !from.body.client || !to?.health || to.body.client || !w || from.weapon !== weapon ||
+			!from.ammo || this.world.now < from.nextShot || !isScalar('vector', aim)) return false;
+		const end = point(aim);
+		if (distance(end, to.body) > .65 || distance(from.body, to.body) > w.range ||
+			obstruction(this.map, from.body, end, false) || obstruction(this.map, from.body, to.body, false)) return false;
+		from.ammo--;
+		from.nextShot = this.world.now + w.cooldownMs;
+		return this.damage(target, w.damage);
+	}
+
+	remove(ref: string) {
+		const f = this.fighters.get(ref);
+		if (!f) return;
+		this.fighters.delete(ref);
+		if (!f.speed) {
+			if (f.owner) for (const other of this.fighters.values()) if (other.owner?.actor === ref) this.remove(other.ref);
+		} else if (this.world.getEntityById(f.body.id) === f.body) {
+			f.body.advance = undefined;
+			this.world.removeEntity(f.body, this.map);
+		}
+	}
+
+	release(object: string) {
+		for (const f of this.fighters.values()) if (f.owner?.object === object) this.remove(f.ref);
+	}
+
+	update() {
+		for (const f of this.fighters.values()) if (!this.get(f.ref)) this.remove(f.ref);
+	}
+
+	dispose() {
+		this.disposed = true;
+		for (const ref of this.fighters.keys()) this.remove(ref);
+	}
+}

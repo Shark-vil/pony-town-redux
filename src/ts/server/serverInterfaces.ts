@@ -342,6 +342,8 @@ export interface ServerEntity extends Entity {
 	plant?: Point & { id: string };
 	onCrop?: () => void;
 	waypoints?: Point[];
+	/** Server-controlled motion with a specific stopping point. Velocity still drives client prediction. */
+	advance?: (seconds: number) => void;
 	islandSceneryKey?: string;
 	// flags
 	canFly?: boolean;

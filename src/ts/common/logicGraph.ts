@@ -111,6 +111,7 @@ event('event.init', 'On Created');
 event('event.destroy', 'On Removed');
 event('event.enter', 'On Enter area');
 event('event.exit', 'On Exit area');
+event('event.death', 'On Death');
 event('event.message', 'On Message', 'name');
 event('event.timer', 'On Timer', 'name');
 event('event.changed', 'On Variable changed', 'variable');
@@ -242,6 +243,33 @@ pure('object.read', 'Object', 'Read property', 'target:object', 'value:any', (re
 pure('object.position', 'Object', 'Get position', 'target:object', 'result:vector', (read, ctx) => ({ result: ctx.position(ref(read('target'))) }));
 pure('object.collision', 'Object', 'Get collision', 'target:object', 'result:boolean', (read, ctx) => ({ result: ctx.collision(ref(read('target'))) }));
 const result = (ok: boolean) => ({ out: ok ? 'done' : 'refused' });
+act('player.enterCombat', 'Player', 'Enter combat', 'player:player', '', 'done refused', (read, ctx) =>
+	result(ctx.enterCombat(ref(read('player')))));
+act('player.leaveCombat', 'Player', 'Leave combat', 'player:player', '', 'done refused', (read, ctx) =>
+	result(ctx.leaveCombat(ref(read('player')))));
+for (const type of ['player', 'object'] as const) {
+	const category = type === 'player' ? 'Player' : 'Object';
+	pure(type + '.health', category, category + ' health', 'target:' + type, 'result:int', (read, ctx) =>
+		({ result: ctx.health(ref(read('target'))) }));
+	act(type + '.damage', category, 'Damage ' + type, 'target:' + type + ' amount:int', '', 'done refused', (read, ctx) =>
+		result(ctx.damage(ref(read('target')), read('amount') as number)));
+}
+act('player.respawn', 'Player', 'Respawn', 'player:player spawn:string', '', 'done refused', (read, ctx) =>
+	result(ctx.respawn(ref(read('player')), read('spawn') as string)));
+act('object.spawnNpc', 'Object', 'Spawn NPC', 'kind:string position:vector', 'created:object', 'done refused', (read, ctx) => {
+	const created = ctx.spawnNpc(read('kind') as string, read('position') as Vector);
+	return { ...result(created !== null), values: { created } };
+});
+act('object.moveNpc', 'Object', 'Move NPC', 'target:object position:vector', '', 'done refused', (read, ctx) =>
+	result(ctx.moveNpc(ref(read('target')), read('position') as Vector)));
+act('player.equip', 'Player', 'Equip weapon', 'player:player weapon:string', '', 'done refused', (read, ctx) =>
+	result(ctx.equip(ref(read('player')), read('weapon') as string)));
+pure('player.ammo', 'Player', 'Ammunition', 'player:player', 'result:int', (read, ctx) =>
+	({ result: ctx.ammo(ref(read('player'))) }));
+act('player.refill', 'Player', 'Add ammunition', 'player:player rounds:int', '', 'done refused', (read, ctx) =>
+	result(ctx.refill(ref(read('player')), read('rounds') as number)));
+act('player.shoot', 'Player', 'Shoot NPC', 'player:player weapon:string target:object aim:vector', '', 'done refused', (read, ctx) =>
+	result(ctx.shoot(ref(read('player')), read('weapon') as string, ref(read('target')), read('aim') as Vector)));
 act('object.send', 'Object', 'Send message', 'target:object value:any', '', 'done refused', (read, ctx, node) =>
 	result(ctx.send(ref(read('target')), node.name!, read('value'))), 'name');
 act('object.setPosition', 'Object', 'Set position', 'target:object position:vector', '', 'done refused', (read, ctx) =>
@@ -366,6 +394,7 @@ export function availablePort(graph: LogicGraph, node: LogicNode, name: string) 
 		return graph.variables.some(v => v.name === node.name && v.scope === 'player');
 	if (!node.op.startsWith('event.')) return true;
 	if (name === 'actor') return !['event.init', 'event.destroy', 'event.timer'].includes(node.op);
+	if (node.op === 'event.death') return name === 'source';
 	if (name === 'value' && node.op === 'event.ui') return node.name === 'input';
 	return node.op === 'event.message' || node.op === 'event.changed';
 }
@@ -523,7 +552,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 	};
 	const cycle = graph.nodes.find(n => cyclic(n.id));
 	if (cycle) return { node: cycle.id, message: 'Wires form a cycle. Use For or For each to repeat.' };
-	const requiresUse = (n: LogicNode) => n.op.startsWith('use:') || n.op === 'object.finishUse';
+	const requiresUse = (n: LogicNode) => n.op.startsWith('use:') || n.op === 'object.finishUse' || n.op === 'player.enterCombat';
 	if (wiring?.[1].endsWith('.in') && graph.nodes.some(requiresUse)) {
 		const reachable = (roots: string[]) => {
 			const seen = new Set(roots);

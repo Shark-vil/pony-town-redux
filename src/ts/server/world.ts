@@ -516,7 +516,8 @@ export class World {
 					if (delta > 0) {
 						if (entity.vx !== 0 || entity.vy !== 0) {
 							++movingEntities;
-							updatePosition(entity, delta, map);
+							if (entity.advance) entity.advance(delta);
+							else updatePosition(entity, delta, map);
 						}
 
 						entity.timestamp = nowSeconds;

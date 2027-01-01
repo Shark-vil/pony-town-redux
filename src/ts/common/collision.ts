@@ -85,7 +85,7 @@ function isPonyColliding<T extends Region | undefined>(x: number, y: number, map
 	return (pixel & mask) !== 0;
 }
 
-function isColliding(x: number, y: number, mask: number, map: IMap<Region | undefined>) {
+export function isColliding(x: number, y: number, mask: number, map: IMap<Region | undefined>) {
 	if (x < 0 || x >= (map.width * tileWidth) || y < 0 || y >= (map.height * tileHeight)) {
 		return true;
 	} else {
