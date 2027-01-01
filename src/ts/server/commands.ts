@@ -645,7 +645,7 @@ export function createCommands(world: World): Command[] {
 
 			if (map) {
 				const { x, y } = randomPoint(map.spawnArea);
-				world.switchToMap(client, map, x, y);
+				if (!world.switchToMap(client, map, x, y)) return saySystem(client, 'Map transfer refused.');
 				saySystem(client, `Teleported to ${id}${instance ? ` (${instance})` : ''}`);
 			} else {
 				throw new UserError(`Map "${id}" not found or instance mismatch`);

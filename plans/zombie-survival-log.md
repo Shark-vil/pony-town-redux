@@ -1,0 +1,12 @@
+# Zombie Survival work log
+
+Follow the [demo brief](zombie-survival-prompt.md) and the [plan index](README.md#redux-framework). Times below use UTC. Test accounts, database, configuration, local builds and raw browser output stay outside version control.
+
+## 1. Lobby, admission and return
+
+- 2027-01-01 22:10 · Started on `gamemode/zombie-siege` at `ebae26bc`. No tracked changes. Checked the contributor and design specifications, Expedition, the [channel guide](../docs/guide/network-sdk.md), [logic inventory](../docs/guide/sdk-and-blueprint.md) and [FW07 range](audits/fw07-range.md).
+- 22:12 · Traced party membership, server selection, character state, queued travel and instance disposal. The party island follows live membership. A run needs a frozen roster and a second admission check when travel completes. Chose the house WallController and the private game panel as visual references.
+- 22:16–22:18 · Added a separate `survival` registration, private readiness, the cabin and the return timer. Fixed a tree assembly call caught by TypeScript. First production build took 2 min. The focused run passed 224 tests across Survival, World, PartyService, mode selection, mode networking, Logic UI and character handling. Source and compiled checks found zero boundary violations.
+- 22:19–22:24 · Launched isolated production login, town and demo processes with `--local`, a disposable MongoDB 8 database and four test accounts. BrowserMCP in Edge opened four loopback origins. Used the installed `browse mcp` stdio transport after the initial execute call stalled. Each player selected **Zombie Survival → Play**. Corrected the local fixture to encode string colors with `compressPonyString`. Rechecked the torchlit scene in color.
+- 22:25–22:35 · Two leaders invited teammates through Player options. Each accepted in Notifications. With one ready in each group, teammates saw the right names at 1/2. Checked click and Enter. Rechecked actual UI after relay timeouts. Background animation frames were sometimes a second apart.
+- 22:35–22:36 · Both pairs entered separate cabins through Ready. Each scene showed its own two players. Private panel reads showed 12/12 seconds on the first pair and 19/19 on the second. The first pair returned while the second still had 4 seconds. All four ended at 0/2. Edge captured service worker origin errors from using four loopback hostnames with a single configured host. No other console errors or server exceptions in this replay. The first increment used a timed scouting phase before combat.

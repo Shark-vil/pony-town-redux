@@ -1,6 +1,16 @@
 import { boundedFrame, Contract, frame, Message } from '../common/modeNetwork';
 import type { GameServer } from '../common/serverContracts';
 import { uiClientMode } from './logicUiMode';
+import type { PonyTownGame } from './game';
+
+/** Local buttons for a typed channel. The server still authorizes each request. */
+export interface ModePanel {
+	title: string;
+	text: string;
+	progress?: number;
+	status?: string;
+	actions: { label: string; disabled?: boolean; run(): void }[];
+}
 
 /** A static mode entry. Return a cleanup function for the view and any DOM listeners. */
 export interface ClientMode {
@@ -17,6 +27,7 @@ function notify(run: () => void) {
 
 /** A single live map session. Old handles cannot send after travel. */
 export class ClientChannel {
+	panel?: ModePanel;
 	private listeners = new Map<string, Listener>();
 	private pending = new Set<() => void>();
 	private sent = 0;
@@ -25,7 +36,8 @@ export class ClientChannel {
 	private closed = false;
 
 	constructor(readonly schema: Contract, readonly ticket: string, private server: Pick<GameServer, 'modeCommand' | 'modeRequest'>,
-		private outstanding: Set<Promise<unknown>>, private traffic: { time: number; bytes: number }[]) { }
+		private outstanding: Set<Promise<unknown>>, private traffic: { time: number; bytes: number }[],
+		readonly game?: PonyTownGame) { }
 
 	private encode<T>(m: Message, data: T) {
 		if (this.closed) throw new Error('disconnect');
@@ -109,6 +121,7 @@ export class ClientChannel {
 		}
 		this.listeners.clear();
 		this.received.clear();
+		this.panel = undefined;
 	}
 }
 
@@ -120,7 +133,7 @@ export class ModeConnection {
 	channel?: ClientChannel;
 	private dispose?: () => void;
 
-	constructor(private modes: readonly ClientMode[]) { }
+	constructor(private modes: readonly ClientMode[], private game?: PonyTownGame) { }
 
 	receive(server: GameServer, ticket: string, sequence: number, id: string, data: string) {
 		if (!sequence) {
@@ -131,7 +144,7 @@ export class ModeConnection {
 				try { mode = uiClientMode(id); } catch { return false; }
 			}
 			if (mode.schema.signature !== data) return false;
-			this.channel = new ClientChannel(mode.schema, ticket, server, this.outstanding, this.traffic);
+			this.channel = new ClientChannel(mode.schema, ticket, server, this.outstanding, this.traffic, this.game);
 			this.dispose = mode.open(this.channel);
 		} else if (ticket === this.channel?.ticket) {
 			if (!id) this.close();

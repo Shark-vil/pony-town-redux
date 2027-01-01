@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import type { PanelState, UiEvent } from '../../../common/logicUi';
+import type { ModePanel } from '../../../client/modeNetwork';
 
 /** Shows the server-owned panel for one player. Labels are rendered as text. */
 @Component({
@@ -10,9 +11,11 @@ import type { PanelState, UiEvent } from '../../../common/logicUi';
 })
 export class GameUi implements OnChanges {
 	@Input() panel?: PanelState;
+	@Input() mode?: ModePanel;
 	@Output() action = new EventEmitter<UiEvent>();
 	value = '';
 	ngOnChanges() { this.value = ''; }
+	trackAction(index: number) { return index; }
 	press() {
 		if (this.panel?.enabled) this.action.emit({ generation: this.panel.generation, element: 'button', value: '' });
 	}

@@ -6,6 +6,7 @@ import type { ServerMap } from '../server/serverInterfaces';
 import type { World } from '../server/world';
 import { town } from '../server/maps/town';
 import { expedition } from './expedition/server';
+import { survival } from './survival/server';
 
 export interface ServerMode {
 	readonly id: string;
@@ -16,7 +17,7 @@ export interface ServerMode {
 	updateSeason?(world: World, map: ServerMap, season: Season, holiday: Holiday): void;
 }
 
-const modes = [town, expedition];
+const modes = [town, expedition, survival];
 export type ModeId = typeof modes[number]['id'];
 
 export function registerModes(entries: readonly ServerMode[]) {

@@ -53,6 +53,8 @@ export interface ServerNotification {
 }
 
 export interface ServerParty {
+	/** Changes when an accepted member joins, leaves or replaces a session. */
+	rosterRevision?: number;
 	editorLayouts?: Map<string, string>;
 	name?: string;
 	invite?: { code: string; expires: number };
@@ -142,6 +144,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 	readonly regionsX: number;
 	readonly regionsY: number;
 	instance: string | undefined;
+	/** A temporary instance with a fixed admission policy. Never editable or retained while empty. */
+	admit?: (client: IClient) => boolean;
 	editor?: {
 		revision: number;
 		layout: EditorLayout;

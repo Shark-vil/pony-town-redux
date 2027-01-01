@@ -33,7 +33,7 @@ function findPonyById(map: WorldMap, id: number) {
 }
 
 export class ClientActions implements SocketClient, GameClient {
-	readonly modes = new ModeConnection(clientModes);
+	readonly modes = new ModeConnection(clientModes, this.game);
 
 	modeMessage(ticket: string, sequence: number, id: string, data: string) {
 		const socket = this.game.socket;

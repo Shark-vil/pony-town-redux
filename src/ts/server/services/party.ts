@@ -139,6 +139,7 @@ export class PartyService {
 		if (party) {
 			const existing = party.clients[index];
 			party.clients[index] = client;
+			party.rosterRevision = (party.rosterRevision || 0) + 1;
 			client.party = party;
 			client.partyPermissions = existing.partyPermissions;
 
@@ -190,6 +191,7 @@ export class PartyService {
 		if (includes(party.clients, client)) {
 			this.cancelInvites(party, client);
 			removeItem(party.clients, client);
+			party.rosterRevision = (party.rosterRevision || 0) + 1;
 			client.party = undefined;
 			client.partyPermissions = undefined;
 
@@ -391,6 +393,7 @@ export class PartyService {
 	private addMember(party: ServerParty, client: IClient) {
 		party.leader.reporter.systemLog(`Invite accepted by [${client.accountId}]`);
 		party.clients.push(client);
+		party.rosterRevision = (party.rosterRevision || 0) + 1;
 		client.party = party;
 		this.sendPartyUpdateToAll(party);
 		this.parties.filter(p => p.pending.some(x => x.client === client))

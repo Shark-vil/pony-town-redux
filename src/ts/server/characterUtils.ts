@@ -204,6 +204,9 @@ export async function swapCharacter(client: IClient, world: World, query: MongoQ
 
 	const character = await queryCharacter(query);
 
+	if (client.isSwitchingMap || client.map.admit)
+		return saySystem(client, 'Change characters after leaving this instance.');
+
 	if (!character) {
 		return saySystem(client, `Can't find character`);
 	}

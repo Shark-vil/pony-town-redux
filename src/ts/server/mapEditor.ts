@@ -26,7 +26,7 @@ export { editorKey };
 
 export function editorAccess(world: World, map: ServerMap, client: IClient): EditorAccess | null {
 	// A visitor can have an explicit grant without gaining the owner's island tools.
-	if (client.playerView) return null;
+	if (client.playerView || map.admit) return null;
 	const manage = isAdmin(client.account);
 	if (!manage && !map.editorGrants?.length) return null;
 	const key = editorKey(world, map);

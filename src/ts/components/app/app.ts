@@ -158,6 +158,9 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		return this.model.supporter >= 4;
 	}
 	gameUi = currentUiPanel();
+	get modePanel() {
+		return this.game.socket?.client?.modes.channel?.panel;
+	}
 	sendUiAction(event: UiEvent) {
 		const channel = this.game.socket?.client?.modes.channel;
 		if (!channel || !this.gameUi) return;

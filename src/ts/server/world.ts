@@ -329,6 +329,7 @@ export class World {
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number, options?: MapSwitchOptions) {
+		if (map.admit && (!this.maps.includes(map) || !map.admit(client))) return false;
 		if (client.map === map) {
 			DEVELOPMENT && logger.error(`Switching to the same map`);
 			return false;
@@ -550,6 +551,12 @@ timingStart('updateCamera + updateSubscriptions');
 		timingStart('actualSwitchToMap');
 		for (let i = 0; i < MAP_SWITCHES_PER_UPDATE && this.mapSwitchQueue.length; i++) {
 			const { client, map, x, y, localDebug, playerTeleport } = this.mapSwitchQueue.shift()!;
+			// A temporary destination can close or revoke admission while travel is queued.
+			if (map.admit && (!this.maps.includes(map) || !map.admit(client))) {
+				this.actualSwitchToMap(client, client.map, client.pony.x, client.pony.y);
+				playerTeleport?.complete(false);
+				continue;
+			}
 			if (localDebug && (!client.isConnected || !this.featureFlags.localDebug || client.playerView ||
 				!hasRole(client.account, 'owner') || (map.instance && !ownsMapInstance(map, client)))) {
 				this.kick(client, 'stale debug transfer', LeaveReason.None, true);
@@ -733,16 +740,16 @@ timingStart('updateCamera + updateSubscriptions');
 		const discardTimeout = this.maps.length > MAP_SOFT_LIMIT ? 5 * MINUTE : MAP_DISCARD_TIMEOUT;
 		const mapDiscardThreshold = now - discardTimeout;
 
-		for (const map of this.maps) {
-			if (map.instance && (hasAnyClients(map) || this.mapSwitchQueue.some(q => q.map === map))) {
-				map.lastUsed = now;
-			}
-		}
-
 		for (let i = this.maps.length - 1; i > 0; i--) {
 			const map = this.maps[i];
+			if (!map.instance) continue;
+			if (hasAnyClients(map) || this.mapSwitchQueue.some(q => q.map === map) ||
+				(map.admit && this.clients.some(c => c.map === map))) {
+				map.lastUsed = now;
+				continue;
+			}
 
-			if (map.instance && map.lastUsed < mapDiscardThreshold) {
+			if (map.admit || map.lastUsed < mapDiscardThreshold) {
 				this.maps.splice(i, 1);
 				disposeChannel(map);
 				for (const controller of map.controllers) controller.dispose?.();
