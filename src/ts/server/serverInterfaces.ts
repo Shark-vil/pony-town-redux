@@ -169,6 +169,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[]; bindings?: PlacementBinding[] }>;
 	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
 	placementStates?: Map<string, PlacementState>;
+	/** Dormant code placements without a visible entity to reserve their return spot. */
+	logicReturns?: Set<ServerEntity>;
 	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;

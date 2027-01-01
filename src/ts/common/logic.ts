@@ -58,6 +58,22 @@ export interface Behavior {
 	ui?: Readonly<Record<string, Handler>>;
 }
 
+/** Server SDK v1. Result of a successful interaction with a live placement. */
+export interface UseResult {
+	/** Private system message for the player who used the object. */
+	message: string;
+	/** A finite positive delay in seconds removes the object until its return spot is clear. */
+	respawnSeconds?: number;
+}
+
+export function validUseMessage(value: unknown): value is string {
+	return typeof value === 'string' && !!value.trim() && isScalar('string', value);
+}
+
+export function validReturnSeconds(value: unknown): value is number {
+	return typeof value === 'number' && (value === 0 || value >= DELAY_MIN && value <= DELAY_LIMIT);
+}
+
 /**
  * Everything authored logic can do. Every method validates its target on the current map.
  * Methods returning a boolean report false when the server refuses the change.
@@ -96,6 +112,8 @@ export interface LogicContext {
 	/** Show a panel to one connected player. A newer panel replaces the previous one. */
 	showUi(player: string | null, panel: string, content: UiPanel): boolean;
 	hideUi(player: string | null, panel: string): boolean;
+	/** Finish the current Use with a private reply and an optional return. Shares the single attempt with run. */
+	finishUse(result: UseResult): boolean;
 	/**
 	 * Attempt one registered operation from Use or its delayed continuation. Other events return null. The same
 	 * operation, argument rules, one-use claim and reply as a direct Use binding. `args` holds `value`
@@ -107,7 +125,7 @@ export interface LogicContext {
 }
 
 export function validSignField(field: string, value: unknown) {
-	return typeof value === 'string' && !!value.trim() && isScalar('string', value) &&
+	return validUseMessage(value) &&
 		(field === 'text' || field === 'label' && value.length <= SIGN_LABEL_LIMIT);
 }
 

@@ -125,6 +125,26 @@ describe('Local Logic preview', () => {
 		expect(repeat.current.variables.flag).true;
 	});
 
+	it('simulates a clear return and refuses a second action during one Use', () => {
+		for (const seconds of [1, 2]) {
+			const test = watch({
+				...emptyGraph(), variables: [{ name: 'where', scope: 'object', type: 'vector', initial: [0, 0] }],
+				nodes: [click, node('hide', 'object.finishUse', { values: { message: 'Wait', seconds: 2 } }),
+					node('delay', 'flow.delay', { values: { seconds } }), node('self', 'object.self'),
+					node('position', 'object.position'), node('set', 'var.set', { name: 'where' }),
+					node('second', 'use:' + lockedChest.id, { values: { value: 3 } })],
+				execution: [['click.next', 'hide.in'], ['hide.done', 'delay.in'], ['delay.next', 'set.in'], ['set.next', 'second.in']],
+				values: [['self.result', 'position.target'], ['position.result', 'set.value']],
+			});
+			test.breakpoint = 'set';
+			test.advance(true);
+			expect(test.current.result).contain('Return at 2 s if clear');
+			test.advance(true);
+			expect(test.current.variables.where).eql(seconds === 1 ? null : [4, 6]);
+			expect(test.current.result).contain('Use refused');
+		}
+	});
+
 	it('uses the created sign reference and declines an oversized wired label', () => {
 		for (const length of [48, 49]) {
 			const test = watch({

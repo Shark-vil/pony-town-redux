@@ -12,6 +12,7 @@ import { openChest, keyTrader, installRewards } from '../../modes/expedition/ser
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { createCoinAction } from './fixtures/coin';
 import { readSign } from '../../server/mapActions';
+import { createInteractions } from '../../server/sdk';
 import { mapLogic, MapLogic } from '../../server/logic';
 import { logger } from '../../server/consoleLogger';
 import { createChannel, disposeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
@@ -124,6 +125,177 @@ describe('Object logic', () => {
 		tick(1);
 		expect(replies).eql([null, null, null, 'Sign · Hello']);
 		expect(said(first)).eql(['Sign · Hello']);
+	});
+
+	for (const kind of ['placement', 'handler', 'graph']) {
+		it('returns a ' + kind + ' box after the full footprint clears and replies only to the actor', () => {
+			const result = { message: 'Taken', respawnSeconds: 5 };
+			if (kind === 'placement') {
+				createInteractions(world, map)('box', 5, 6, 'Box', () => result);
+			} else {
+				const behavior: Behavior = kind === 'handler' ? { use: ctx => { ctx.finishUse(result); } } : compileGraph({
+					...emptyGraph(), nodes: [node('use', 'event.use'),
+						node('answer', 'object.finishUse', { values: { message: result.message, seconds: result.respawnSeconds } })],
+					execution: [['use.next', 'answer.in']],
+				});
+				logic.add({ id: 'box', sprite: 'box', x: 5, y: 6, collision: 'sprite', label: 'Box' }, behavior);
+			}
+			const visible = () => map.regions.flatMap(r => r.entities).filter(e => e.name === 'Box');
+			const update = (seconds: number) => {
+				tick(seconds);
+				for (const controller of map.controllers) controller.update(1, world.now / 1000);
+			};
+			const [box] = visible();
+			interactWith(first, box);
+			box.interact!(box, second);
+			expect(said(first)).eql(['Taken']);
+			expect(said(second)).empty;
+			expect(visible()).empty;
+			update(4);
+			expect(visible()).empty;
+			Object.assign(second.pony, { id: 0, x: 5, y: 5.25 });
+			world.addEntity(second.pony, map);
+			update(1);
+			expect(visible()).empty;
+			world.removeEntity(second.pony, map);
+			update(1);
+			expect(visible()).length(1);
+			const [back] = visible();
+			expect(back.id).not.equal(box.id);
+			expect(back.collidersBounds).eql(box.collidersBounds);
+			expect(back.interactRange).equal(box.interactRange);
+			box.interact!(box, second);
+			expect(said(second)).empty;
+			interactWith(second, back);
+			expect(said(second)).eql(['Taken']);
+			expect(visible()).empty;
+		});
+	}
+
+	it('rechecks the actor, range and copy on a delayed finish and shares one attempt with registered Use', () => {
+		const outcomes: unknown[] = [];
+		const result = { message: 'See 127.0.0.1' };
+		const read = (ctx: LogicContext) => ctx.run(readSign.id, 1, 1, { value: 'extra' });
+		let last!: LogicContext;
+		const ref = logic.add({ id: 'pad', sprite, x: 5, y: 6 }, {
+			init: ctx => { outcomes.push(ctx.finishUse(result)); },
+			use: ctx => {
+				last = ctx;
+				ctx.after(1, () => outcomes.push(ctx.finishUse(result), read(ctx)));
+			},
+		});
+		logic.start([ref]);
+		use(ref, first);
+		first.interactionRevision = (first.interactionRevision || 0) + 1;
+		tick(1);
+		expect(outcomes).eql([false]);
+		expect(last.finishUse(result)).false;
+		use(ref, first);
+		first.pony.x = 14;
+		tick(1);
+		first.pony.x = 5;
+		use(ref, first);
+		last.setPosition(ref, [5, 6]);
+		tick(1);
+		use(ref, first);
+		tick(1);
+		expect(outcomes).eql([false, false, null, false, null, true, null]);
+		expect(said(first)).eql(['See [LINK]']);
+		expect(logic.entity(ref)).not.undefined;
+		use(ref, first);
+		expect(read(last)).equal('Sign · extra');
+		tick(1);
+		expect(outcomes.slice(-2)).eql([false, null]);
+	});
+
+	it('preserves variables and timers during absence, suppresses the area and cancels returns on removal', () => {
+		const seen: unknown[] = [];
+		let current!: LogicContext;
+		const ref = logic.add({ id: 'spot', sprite, x: 5, y: 6, area: { w: 4, h: 4 } }, {
+			variables: [{ name: 'left', scope: 'object', type: 'int', initial: 2 }],
+			use: ctx => {
+				current = ctx;
+				if (ctx.finishUse({ message: 'Wait', respawnSeconds: 3 })) ctx.take('left', 1);
+				ctx.startTimer('test', 1);
+			},
+			timer: { test: ctx => { seen.push(ctx.get('left')); } },
+			enter: () => { seen.push('enter'); },
+		});
+		use(ref, first);
+		expect(current.exists(ref)).true;
+		expect(logic.entity(ref)).undefined;
+		expect(current.position(ref)).null;
+		expect(current.collision(ref)).null;
+		expect(current.setPosition(ref, [7, 7])).false;
+		expect(current.setCollision(ref, true)).false;
+		tick(1);
+		expect(seen).eql([1]);
+		map.editorInterrupted = true;
+		tick(2);
+		expect(logic.entity(ref)).undefined;
+		map.editorInterrupted = false;
+		tick();
+		expect(seen).eql([1, 'enter', 'enter']);
+		expect(current.position(ref)).eql([5, 6]);
+		use(ref, first);
+		expect(current.remove(ref)).true;
+		tick(9);
+		expect(seen).eql([1, 'enter', 'enter']);
+		expect(current.exists(ref)).false;
+		expect(map.logicReturns?.size).equal(0);
+		expect(map.regions.flatMap(r => r.entities)).empty;
+	});
+
+	it('returns before a Delay with the same fractional deadline', () => {
+		const seen: unknown[] = [];
+		const ref = logic.add({ id: 'supply', sprite, x: 5, y: 6 }, {
+			use: ctx => {
+				ctx.finishUse({ message: 'Taken', respawnSeconds: 0.2 });
+				ctx.after(0.2, () => seen.push(ctx.position(ctx.self)));
+			},
+		});
+		world.now = 1798761600002;
+		interactWith(first, logic.entity(ref)!);
+		tick(0.2);
+		expect(seen).eql([[5, 6]]);
+	});
+
+	it('never commits a fallback action after a missing or invalid Finish Use input', () => {
+		const log = sandbox.stub(logger, 'warn');
+		for (const [field, type, initial] of [['message', 'string', null], ['seconds', 'number', null],
+			['message', 'string', ' '], ['seconds', 'number', -1]] as const) {
+			const graph: LogicGraph = {
+				...emptyGraph(), variables: [{ name: 'input', type, scope: 'object', initial }],
+				nodes: [node('use', 'event.use'), node('get', 'var.get', { name: 'input' }),
+					node('finish', 'object.finishUse', { values: { message: 'First', seconds: 5 } }),
+					node('second', 'object.finishUse', { values: { message: 'Second', seconds: 1 } })],
+				execution: [['use.next', 'finish.in'], ['finish.refused', 'second.in']], values: [['get.value', 'finish.' + field]],
+			};
+			const ref = logic.add({ id: field + initial, sprite, x: 5, y: 6 }, compileGraph(graph));
+			use(ref, first);
+			expect(said(first)).empty;
+			expect(logic.entity(ref)).not.undefined;
+		}
+		expect(log.calledTwice).true;
+	});
+
+	it('confines Finish Use to the real interaction and bounds both arguments', () => {
+		const done = node('done', 'object.finishUse', { values: { message: 'Taken', seconds: 1 } });
+		const graph: LogicGraph = { ...emptyGraph(), nodes: [node('init', 'event.init'), done] };
+		expect(connectLogic(graph, 'init.next', 'done.in')).include({ node: 'done' });
+		for (const seconds of [-1, 0.09, 3601, null]) {
+			done.values!.seconds = seconds;
+			expect(logicError(graph)).include({ node: 'done', port: 'seconds' });
+		}
+		done.values!.seconds = 0;
+		done.values!.message = ' ';
+		expect(logicError(graph)).include({ node: 'done', port: 'message' });
+		done.values!.message = 'Taken';
+		graph.execution = [['init.next', 'done.in']];
+		const ref = logic.add({ id: 'pad', sprite, x: 5, y: 6 }, compileGraph(graph));
+		logic.start([ref]);
+		expect(said(first)).empty;
+		expect(logic.entity(ref)).not.undefined;
 	});
 
 	it('checks each literal offer field when the other input comes from a wire', () => {

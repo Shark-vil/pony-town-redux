@@ -1,7 +1,8 @@
 import { editorEntities, getEntityType } from '../common/entities';
 import {
 	DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, LOGIC_STEPS, PANEL_LIMIT,
-	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validSignField, Value, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validReturnSeconds, validSignField, validUseMessage,
+	Value, variableActions, Vector,
 } from '../common/logic';
 import { compileGraph, LogicNode, operationArgument, Trace } from '../common/logicGraph';
 import { panelState, UI_PANEL_NAME } from '../common/logicUi';
@@ -68,6 +69,8 @@ export class LogicPreview {
 		let variables: Record<string, Value> = Object.fromEntries(graph.variables.map(v => [v.name, initialValue(v)]));
 		let time = 0, result = '', panel = '', spawned = 0, attempted = false, replaced = false, removing = false;
 		const live = () => targets.has(self);
+		let returnAt = 0;
+		const away = (ref: string | null) => ref === self && time < returnAt;
 		const inside = ([x, y]: Vector) => x >= 0 && y >= 0 && (!this.bounds || x < this.bounds.width && y < this.bounds.height);
 		const record = ({ node, values }: Trace) => {
 			if (this.frames.length >= LOGIC_STEPS - 1) throw new Error('Preview trace limit reached');
@@ -122,22 +125,27 @@ export class LogicPreview {
 					const changed = this.events.find(n => n.op === 'event.changed' && n.name === key);
 					if (changed) schedule(() => dispatch(changed, variable.scope === 'player' ? player : actor, next));
 				};
+				const attempt = () => {
+					if (!live() || removing || replaced || node.op !== 'event.use' || attempted) return false;
+					attempted = true;
+					return true;
+				};
 				const ctx: LogicContext = {
 					self, ...variableActions(get, set, lookup, live),
 					find: key => live() && targets.has(keys.get(key)!) ? keys.get(key)! : null,
 					exists: ref => live() && targets.has(ref!),
-					position: ref => !live() ? null : ref === player ? playerPosition : targets.get(ref!)?.position ?? null,
+					position: ref => !live() || away(ref) ? null : ref === player ? playerPosition : targets.get(ref!)?.position ?? null,
 					setPosition: (ref, at) => {
 						const target = targets.get(ref!);
-						if (!target || !live() || !inside(at)) return false;
+						if (!target || !live() || away(ref) || !inside(at)) return false;
 						if (ref === self) replaced = true;
 						target.position = at;
 						return true;
 					},
-					collision: ref => live() ? targets.get(ref!)?.solid ?? null : null,
+					collision: ref => live() && !away(ref) ? targets.get(ref!)?.solid ?? null : null,
 					setCollision: (ref, solid) => {
 						const target = targets.get(ref!);
-						if (!target || !live()) return false;
+						if (!target || !live() || away(ref)) return false;
 						if (ref === self && target.solid !== solid) replaced = true;
 						target.solid = solid;
 						return true;
@@ -198,16 +206,24 @@ export class LogicPreview {
 						panel = '';
 						return true;
 					},
+					finishUse: ({ message, respawnSeconds = 0 }) => {
+						if (!attempt() || !validUseMessage(message) || !validReturnSeconds(respawnSeconds)) {
+							result = 'Finish Use · Use refused';
+							return false;
+						}
+						returnAt = time + respawnSeconds;
+						result = 'Private message · ' + message + (respawnSeconds ? ' · Return at ' + returnAt + ' s if clear' : '');
+						return true;
+					},
 					run: (id, version, moduleVersion, args) => {
 						const op = this.operations.find(o => o.id === id);
 						if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion) throw new Error('Unavailable operation');
 						const input = operationArgument(op, args);
 						if (input === undefined) throw new Error('Invalid argument for ' + op.id);
-						if (!live() || replaced || node.op !== 'event.use' || attempted) {
+						if (!attempt()) {
 							result = op.name + ' · Use refused';
 							return null;
 						}
-						attempted = true;
 						const example = operationExamples(op, input)[this.example];
 						const accepted = example ? example.accepted : !this.refuse;
 						result = op.name + ' · ' + (example?.outcome ?? (accepted ? 'Assumed success' : 'Assumed refusal'));

@@ -10,8 +10,11 @@ import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeN
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import {
 	Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, PANEL_LIMIT,
-	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validSignField, Value, Variable, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validReturnSeconds, validSignField, validUseMessage,
+	Value, Variable, variableActions, Vector,
 } from '../common/logic';
+import { placementFootprint } from '../common/elevation';
+import { completeUse, waitForReturn } from './placement';
 import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
@@ -50,6 +53,8 @@ interface Viewer {
 	revision?: number;
 }
 
+type Use = Pick<LogicContext, 'run' | 'finishUse'>;
+
 interface Instance {
 	ref: string;
 	place: LogicPlacement;
@@ -61,6 +66,8 @@ interface Instance {
 	authored: boolean;
 	alive: boolean;
 	removing?: boolean;
+	/** Retain this instance's data and timers while its entity is away. */
+	returnAt?: number;
 	/** Collider restored by setCollision. An object placed as pass becomes a full tile. */
 	solid: 'sprite' | 'block';
 	inside: Set<string>;
@@ -108,7 +115,7 @@ export class MapLogic {
 	private disposed = false;
 	private keys = new Map<string, string>();
 	private placed = { claimed: new Map<string, string>(), exchanges: new Map<string, number>() };
-	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: LogicContext['run'] }[] = [];
+	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: Use }[] = [];
 	private memory = new Map<string, Value>();
 	private owners = new Map<string, string>();
 	private pumping = false;
@@ -242,7 +249,8 @@ export class MapLogic {
 	}
 
 	entity(ref: string) {
-		return this.objects.get(ref)?.entity;
+		const object = this.objects.get(ref);
+		return object?.returnAt === undefined ? object?.entity : undefined;
 	}
 
 	initialize() { }
@@ -258,8 +266,19 @@ export class MapLogic {
 		}
 		for (const object of this.objects.values()) {
 			if (!object.alive) continue;
+			if (object.returnAt !== undefined && now >= object.returnAt) {
+				const target = object.entity;
+				const wait = waitForReturn(this.world, this.map, now, object.returnAt, placementFootprint(target));
+				if (wait === undefined) {
+					object.place.x = target.x;
+					object.place.y = target.y;
+					this.createEntity(object);
+					this.map.logicReturns?.delete(target);
+				}
+				object.returnAt = wait;
+			}
 			const { area } = object.place;
-			if (area) this.updateArea(object, area);
+			if (area && object.returnAt === undefined) this.updateArea(object, area);
 			for (const [name, due] of object.timers) {
 				if (due > now * 1000) continue;
 				object.timers.delete(name);
@@ -309,7 +328,8 @@ export class MapLogic {
 			object.alive = false;
 			object.delays.length = 0;
 			object.timers.clear();
-			if (this.world.maps.includes(this.map)) this.world.removeEntity(object.entity, this.map);
+			if (object.returnAt !== undefined) this.map.logicReturns?.delete(object.entity);
+			else if (this.world.maps.includes(this.map)) this.world.removeEntity(object.entity, this.map);
 		}
 		this.placed.claimed.clear();
 		this.placed.exchanges.clear();
@@ -391,7 +411,7 @@ export class MapLogic {
 		const editor = { collision: place.collision || 'pass', range: place.range || 3, use: !!behavior.use };
 		const entity: ServerEntity = createEntity(getEntityType(place.sprite), 0, place.x, place.y, { editor }, this.world);
 		if (place.label) setEntityName(entity, place.label);
-		if (object.entity) this.world.removeEntity(object.entity, this.map);
+		if (object.entity && object.returnAt === undefined) this.world.removeEntity(object.entity, this.map);
 		this.attach(object, this.world.addEntity(entity, this.map));
 	}
 
@@ -420,17 +440,34 @@ export class MapLogic {
 			const cooldown = client.nextMapAction = world.now + 250;
 			let attempted = false;
 			// Only the original Use handler and its continuations inherit this one-shot authority.
-			this.emit(object, behavior.use, { actor: this.player(client) }, (id, version, moduleVersion, args) => {
-				const op = operations?.find(entry => entry.id === id);
-				if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion)
-					throw new Error('Unavailable operation or version');
-				const value = operationArgument(op, args);
-				if (value === undefined) throw new Error('Invalid argument for ' + op.id);
-				if (attempted || !ledger || !object.alive || object.entity !== target || map.editor !== live ||
+			const attempt = () => {
+				if (attempted || !object.alive || object.removing || object.entity !== target || map.editor !== live ||
 					client.pony !== pony || client.accountId !== accountId || client.characterId !== characterId ||
-					client.interactionRevision !== interactionRevision || client.nextMapAction !== cooldown) return null;
+					client.interactionRevision !== interactionRevision || client.nextMapAction !== cooldown) return false;
 				attempted = true;
-				return executeUse(world, map, ledger, object.place, target, client, op, value);
+				return true;
+			};
+			this.emit(object, behavior.use, { actor: this.player(client) }, {
+				run: (id, version, moduleVersion, args) => {
+					const op = operations?.find(entry => entry.id === id);
+					if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion)
+						throw new Error('Unavailable operation or version');
+					const value = operationArgument(op, args);
+					if (value === undefined) throw new Error('Invalid argument for ' + op.id);
+					if (!ledger || !attempt()) return null;
+					return executeUse(world, map, ledger, object.place, target, client, op, value);
+				},
+				finishUse: ({ message, respawnSeconds = 0 }) => {
+					if (!attempt() || !validUseMessage(message) || !validReturnSeconds(respawnSeconds) ||
+						!canUseObject(world, map, client, target) || map.editorIssue || client.pendingMapAction) return false;
+					object.returnAt = completeUse(world, map, target, client, { message: filterBadWords(filterUrls(message)), respawnSeconds });
+					if (object.returnAt !== undefined) {
+						object.inside.clear();
+						// A mode placement survives publication. Its return spot follows the map during a resize.
+						if (!object.authored) (map.logicReturns ||= new Set()).add(target);
+					}
+					return true;
+				},
 			});
 			this.pump();
 		};
@@ -461,7 +498,7 @@ export class MapLogic {
 		for (const actor of before) if (!now.has(actor)) this.emit(object, object.behavior.exit, { actor });
 	}
 
-	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: LogicContext['run']): void {
+	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: Use): void {
 		if (!run) return;
 		if (this.queue.length >= QUEUE_LIMIT) {
 			logger.warn('Logic event queue is full', this.map.id);
@@ -507,7 +544,8 @@ export class MapLogic {
 			if (child.owner === ref) this.destroy(other, child, notify);
 		}
 		for (const [character, entry] of this.panels) if (entry.owner === object) this.panels.delete(character);
-		this.world.removeEntity(object.entity, this.map);
+		if (object.returnAt !== undefined) this.map.logicReturns?.delete(object.entity);
+		else this.world.removeEntity(object.entity, this.map);
 		this.objects.delete(ref);
 		this.objectIds.delete(object.place.id);
 		if (!object.authored) {
@@ -524,7 +562,7 @@ export class MapLogic {
 		}
 	}
 
-	private context(owner: Instance, event: LogicEvent, use?: LogicContext['run']): LogicContext {
+	private context(owner: Instance, event: LogicEvent, use?: Use): LogicContext {
 		const self = owner.ref;
 		const viewer = (ref?: string | null) => {
 			if (!owner.alive || !ref) return;
@@ -595,7 +633,8 @@ export class MapLogic {
 		};
 		return {
 			self,
-			run: use || (() => null),
+			run: use?.run || (() => null),
+			finishUse: use?.finishUse || (() => false),
 			find: key => owner.alive ? this.keys.get(key) ?? null : null,
 			exists: ref => !!object(ref),
 			...variableActions(get, set, lookup, () => owner.alive),
@@ -625,14 +664,14 @@ export class MapLogic {
 			cancelTimer: name => { owner.timers.delete(name); },
 			position: ref => {
 				const target = object(ref);
-				if (target) return [target.entity.x, target.entity.y];
+				if (target) return target.returnAt === undefined ? [target.entity.x, target.entity.y] : null;
 				const client = viewer(ref);
 				return client ? [client.pony.x, client.pony.y] : null;
 			},
 			// Players are not valid targets: only logic objects can be moved, changed or removed.
 			setPosition: (ref, [x, y]) => {
 				const target = object(ref);
-				if (!target || !this.inside(x, y)) return false;
+				if (!target || target.returnAt !== undefined || !this.inside(x, y)) return false;
 				const place = { ...target.place, x, y };
 				if (place.collision !== 'pass' && this.occupied(place)) return false;
 				target.place = place;
@@ -641,11 +680,11 @@ export class MapLogic {
 			},
 			collision: ref => {
 				const target = object(ref);
-				return target ? (target.place.collision || 'pass') !== 'pass' : null;
+				return target && target.returnAt === undefined ? (target.place.collision || 'pass') !== 'pass' : null;
 			},
 			setCollision: (ref, solid) => {
 				const target = object(ref);
-				if (!target) return false;
+				if (!target || target.returnAt !== undefined) return false;
 				if (((target.place.collision || 'pass') !== 'pass') === solid) return true;
 				const place = { ...target.place, x: target.entity.x, y: target.entity.y, collision: solid ? target.solid : 'pass' as const };
 				if (solid && this.occupied(place)) return false;

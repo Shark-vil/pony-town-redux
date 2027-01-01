@@ -47,3 +47,5 @@ After bf19597b, [filled the browser window](plans/framework-log.md#one-window-fo
 After b8f1c358, [separated live Logic references from text](plans/framework-log.md#keep-player-references-out-of-text). Preserved old variable comparisons and genuine references in messages. Reproduced the issues in the server suite.
 
 After 7e4e80ed, [added signs to Objects and Blueprint](plans/framework-log.md#leave-a-readable-sign). Verified private replies for a fixed copy and a temporary sign. Owners can remove their spawned signs and reuse the capacity.
+
+After a8627ee4, [shared placement replies and returns](plans/framework-log.md#wait-for-a-clear-return) with SDK callbacks and Finish Use. A hidden copy retains its data, area and timer ownership. Compared three entry points, a blocked return and rollback.

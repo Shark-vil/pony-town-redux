@@ -4,7 +4,8 @@
  */
 import {
 	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isRuntimeValue, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
-	LOGIC_STEPS, LIST_LIMIT, normalizeVector, referenceKind, sameValue, scaleVector, SIGN_LABEL_LIMIT, subtractVector, TEXT_LIMIT, validSignField, Value, ValueType, Variable, vectorLength, Vector,
+	LOGIC_STEPS, LIST_LIMIT, normalizeVector, referenceKind, sameValue, scaleVector, SIGN_LABEL_LIMIT, subtractVector, TEXT_LIMIT,
+	validReturnSeconds, validSignField, validUseMessage, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 import { validDialogue, validStock } from './trader';
@@ -249,6 +250,8 @@ act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created
 	const created = ctx.spawn(str(read('sprite')), vec(read('position')));
 	return { ...result(created !== null), values: { created } };
 });
+act('object.finishUse', 'Object', 'Finish Use', 'message:string seconds:number', '', 'done refused', (read, ctx) =>
+	result(ctx.finishUse({ message: str(read('message')), respawnSeconds: num(read('seconds')) })));
 act('object.spawnSign', 'Object', 'Spawn sign', 'position:vector label:string text:string', 'created:object', 'done refused', (read, ctx) => {
 	const position = read('position'), label = read('label'), text = read('text');
 	const created = position === null || label === null || text === null ? null : ctx.spawnSign(vec(position), str(label), str(text));
@@ -509,7 +512,8 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 	};
 	const cycle = graph.nodes.find(n => cyclic(n.id));
 	if (cycle) return { node: cycle.id, message: 'Wires form a cycle. Use For or For each to repeat.' };
-	if (wiring?.[1].endsWith('.in') && graph.nodes.some(n => n.op.startsWith('use:'))) {
+	const requiresUse = (n: LogicNode) => n.op.startsWith('use:') || n.op === 'object.finishUse';
+	if (wiring?.[1].endsWith('.in') && graph.nodes.some(requiresUse)) {
 		const reachable = (roots: string[]) => {
 			const seen = new Set(roots);
 			for (const id of seen) {
@@ -521,7 +525,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 		const use = reachable(graph.nodes.filter(n => n.op === 'event.use').map(n => n.id));
 		const other = reachable(graph.nodes.filter(n => n.op.startsWith('event.') && n.op !== 'event.use').map(n => n.id));
 		for (const id of downstream) {
-			if (nodes.get(id)!.op.startsWith('use:') && other.has(id) && !use.has(id))
+			if (requiresUse(nodes.get(id)!) && other.has(id) && !use.has(id))
 				return { node: id, message: 'Only On Use can authorize this action.' };
 		}
 	}
@@ -558,6 +562,12 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 					return { node: node.id, port: port.name, message: 'Check the list item type.' };
 			}
 			if (editing) continue;
+			if (node.op === 'object.finishUse') {
+				if (port.name === 'message' && !validUseMessage(value))
+					return { node: node.id, port: port.name, message: 'Enter a private message.' };
+				if (port.name === 'seconds' && !validReturnSeconds(value))
+					return { node: node.id, port: port.name, message: 'Use zero or ' + DELAY_MIN + ' to ' + DELAY_LIMIT + ' seconds.' };
+			}
 			if (node.op === 'object.spawnSign' && port.type === 'string' && !validSignField(port.name, value))
 				return { node: node.id, port: port.name, message: 'Enter ' + port.name + ' for the sign (up to ' + literalLimit(node.op, port.name) + ' characters).' };
 			// Version 1 allowed long saved labels, including inactive literals behind a wire.

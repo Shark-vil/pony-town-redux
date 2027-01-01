@@ -7,9 +7,10 @@ import { baseSceneryId } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { rect } from '../common/rect';
-import { saySystem } from './chat';
+import type { UseResult } from '../common/logic';
+import { completeUse, waitForReturn } from './placement';
 import { canUseObject, setEntityName } from './entityUtils';
-import { createServerMap, findEntitiesInBounds, setTile } from './serverMap';
+import { createServerMap, setTile } from './serverMap';
 import { Controller, PlacementBinding, PlacementState, ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
@@ -18,7 +19,7 @@ export type { RegisteredOperation } from './mapActions';
 export { createChannel, ModeChannel } from './modeNetwork';
 export { mapLogic, MapLogic } from './logic';
 export type { LogicPlacement } from './logic';
-export type { Behavior, Handler, LogicContext, LogicEvent, ScalarType, Scope, UiPanel, Value, ValueType, Variable, Vector } from '../common/logic';
+export type { Behavior, Handler, LogicContext, LogicEvent, ScalarType, Scope, UiPanel, UseResult, Value, ValueType, Variable, Vector } from '../common/logic';
 export { createLogicNode, logicCatalog } from '../common/logicCatalog';
 export { compileGraph, logicError } from '../common/logicGraph';
 export type { GraphIssue, LogicGraph, LogicNode, PortType, Trace } from '../common/logicGraph';
@@ -28,14 +29,6 @@ const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };
 
 /** @inline */
 type PlacementKind = keyof typeof objects;
-
-/** Server SDK v1. Result of a successful interaction with a live placement. */
-export interface UseResult {
-	/** Private system message for the player who used the object. */
-	message: string;
-	/** A finite positive delay in seconds removes the object until its return spot is clear. */
-	respawnSeconds?: number;
-}
 
 /**
  * Server SDK v1. Prepare a deferred interaction. Call accept with a function that checks
@@ -126,12 +119,8 @@ export function createInteractions(world: World, map: ServerMap): Interactions {
 					client.characterId === characterId && client.accountId === accountId && canUseObject(world, map, client, entity);
 				if (!valid()) return;
 
-				const finish = ({ message, respawnSeconds }: UseResult) => {
-					if (respawnSeconds !== undefined && Number.isFinite(respawnSeconds) && respawnSeconds > 0) {
-						world.removeEntity(entity, map);
-						state.returns[index] = world.now / 1000 + respawnSeconds;
-					}
-					saySystem(client, message);
+				const finish = (result: UseResult) => {
+					state.returns[index] = completeUse(world, map, entity, client, result);
 				};
 				const result = use(characterId);
 				if (typeof result !== 'function') return finish(result);
@@ -150,9 +139,10 @@ export function createInteractions(world: World, map: ServerMap): Interactions {
 			dispose() { active = false; },
 			update(_, now) {
 				const due = state.returns[index];
-				if (!active || due === undefined || now < due || map.editorInterrupted || !world.maps.includes(map)) return;
-				if (findEntitiesInBounds(map, footprint).some(e => e.client)) {
-					state.returns[index] = now + 1;
+				if (!active || due === undefined) return;
+				const wait = waitForReturn(world, map, now, due, footprint);
+				if (wait !== undefined) {
+					state.returns[index] = wait;
 					return;
 				}
 				const next = placement.pending!;

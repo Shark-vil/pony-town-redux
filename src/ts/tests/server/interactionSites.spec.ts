@@ -2,6 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { randomUUID } from 'node:crypto';
 import { TileType } from '../../common/interfaces';
+import { emptyGraph, LogicGraph } from '../../common/logicGraph';
 import { SceneryObject } from '../../common/mapEditor';
 import { placeChest } from '../../modes/expedition/server/chest';
 import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
@@ -11,7 +12,7 @@ import { checkElevation, defaults, prepareLayout, published, resize, scene } fro
 import { visibleScenery } from '../../server/editorScenery';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { interactWith } from '../../server/playerUtils';
-import { createInteractions } from '../../server/sdk';
+import { createInteractions, mapLogic } from '../../server/sdk';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { createServerMap } from '../../server/serverMap';
 import { World } from '../../server/world';
@@ -176,6 +177,77 @@ describe('Native interaction sites', () => {
 		map.controllers[0].dispose!();
 		requests[2]();
 		expect(commits).equal(1);
+	});
+
+	it('keeps the same elevation footprint while a mode box waits for a clear spot', () => {
+		const logic = mapLogic(world, map);
+		const ref = logic.add({ id: 'supply', sprite: 'box', x: 5.625, y: 6, collision: 'sprite' }, {
+			use: ctx => { ctx.finishUse({ message: 'Taken', respawnSeconds: 2 }); },
+		});
+		const raised = { ...published(map), raised: [4 + 2 * map.width] };
+		const reserved = () => scene(world, map, owner, raised).reserved;
+		expect(checkElevation(world, map, raised).error).equal('');
+		const before = reserved();
+		Object.assign(owner.pony, { x: 5, y: 5 });
+		interactWith(owner, logic.entity(ref)!);
+		expect(logic.entity(ref)).undefined;
+		expect(checkElevation(world, map, raised).error).equal('');
+		expect(reserved()).equal(before);
+		apply(raised);
+		tick(2);
+		expect(reserved()).equal(before);
+	});
+
+	it('translates a hidden mode copy once and protects its future collision through a resize', () => {
+		const logic = mapLogic(world, map);
+		map.spawnArea.x = 16;
+		const ref = logic.add({ id: 'supply', sprite: 'box', x: 5, y: 6, collision: 'sprite' }, {
+			use: ctx => { ctx.finishUse({ message: 'Taken', respawnSeconds: 2 }); },
+		});
+		Object.assign(owner.pony, { x: 5, y: 5 });
+		interactWith(owner, logic.entity(ref)!);
+		expect(logic.entity(ref)).undefined;
+		expect(resize(map, published(map), 'west', -1)!.impact.blocked.join()).include('Script placement');
+		const raised = { ...published(map), raised: [5 + 6 * map.width] };
+		expect(checkElevation(world, map, raised).error).contain('clear');
+		const grow = resize(map, published(map), 'west', 1)!;
+		apply(grow.next, 'write failed');
+		apply(grow.next);
+		tick(2);
+		expect(logic.entity(ref)).include({ x: 13, y: 6 });
+		expect(map.logicReturns?.size).equal(0);
+		owner.pony.x = 13;
+		interactWith(owner, logic.entity(ref)!);
+		expect(map.logicReturns?.size).equal(1);
+		logic.dispose();
+		expect(map.logicReturns?.size).equal(0);
+		tick(10);
+		expect(map.regions.flatMap(r => r.entities)).empty;
+	});
+
+	it('preserves a graph return after a refused write and cancels it on publication', () => {
+		const graph: LogicGraph = {
+			...emptyGraph(), nodes: [
+				{ id: 'use', op: 'event.use', version: 1 },
+				{ id: 'finish', op: 'object.finishUse', version: 1, values: { message: 'Taken', seconds: 2 } },
+			], execution: [['use.next', 'finish.in']],
+		};
+		const id = randomUUID();
+		const visible = () => map.regions.flatMap(r => r.entities).filter(e => e.editorId === id);
+		apply({ ...published(map), objects: [{ id, sprite: 'box', x: 5, y: 6, range: 3, label: 'Box', collision: 'sprite', logic: { graph } }] });
+		Object.assign(owner.pony, { x: 5, y: 5 });
+		interactWith(owner, visible()[0]);
+		expect(visible()).empty;
+		apply(defaults(map), 'write failed');
+		tick(2);
+		expect(visible()).length(1);
+		interactWith(owner, visible()[0]);
+		expect(visible()).empty;
+		apply();
+		tick(8);
+		expect(visible()).empty;
+		apply(map.editor!.previous);
+		expect(visible()).length(1);
 	});
 
 	it('keeps unchanged harvest sites clear of relocated boats even before their return', () => {

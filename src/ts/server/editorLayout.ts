@@ -90,9 +90,11 @@ function blockers(map: ServerMap, bounds: EditorLayout) {
 		if (arrivals.has(name)) continue;
 		if (!inside(r.x + dx, r.y + dy, bounds) || r.x + dx + r.w > width || r.y + dy + r.h > height) block('Spawn ' + (name || 'start'));
 	}
-	for (const { placement } of map.controllers) {
-		if (placement && !placement.site && !inside(placement.x + dx, placement.y + dy, bounds)) block('Script placement or return');
-	}
+	const checkReturn = ({ x, y }: Point) => {
+		if (!inside(x + dx, translateY(y, dy), bounds)) block('Script placement or return');
+	};
+	for (const { placement } of map.controllers) if (placement && !placement.site) checkReturn(placement);
+	map.logicReturns?.forEach(checkReturn);
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			// Clouds and flying critters can already be outside the map. Their controllers follow the new bounds.
@@ -215,14 +217,14 @@ function fixedGround(map: ServerMap, layout: EditorLayout, docks = dockPlan(map,
 			if (e.triggerBounds) reserve(e.triggerBounds, e.x + dx, translateY(e.y, dy));
 		}
 	}
-	for (const region of map.regions) {
-		for (const e of region.entities) {
-			if (e.client || e.type === PONY_TYPE || e.editorId || e.editorSceneryId || e.islandSceneryKey || e.onCrop || (e.flags & EntityFlags.Debug)) continue;
-			if (e.triggerBounds) reserve(e.triggerBounds, e.x + dx, translateY(e.y, dy));
-			if (!(e.flags & EntityFlags.Movable) && (e.colliders || e.interact || e.interactAction !== undefined))
-				footprint(layout, e, mark, e.x + dx, translateY(e.y, dy));
-		}
-	}
+	const fixed = (e: ServerEntity) => {
+		if (e.client || e.type === PONY_TYPE || e.editorId || e.editorSceneryId || e.islandSceneryKey || e.onCrop || (e.flags & EntityFlags.Debug)) return;
+		if (e.triggerBounds) reserve(e.triggerBounds, e.x + dx, translateY(e.y, dy));
+		if (!(e.flags & EntityFlags.Movable) && (e.colliders || e.interact || e.interactAction !== undefined))
+			footprint(layout, e, mark, e.x + dx, translateY(e.y, dy));
+	};
+	for (const region of map.regions) region.entities.forEach(fixed);
+	map.logicReturns?.forEach(fixed);
 	return cells;
 }
 
@@ -318,6 +320,7 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 			const pending = placement?.pending;
 			if (pending) retain(pending);
 		}
+		map.logicReturns?.forEach(retain);
 		// Slots can hide colliders until the next visitor loads the original island.
 		for (const group of map.islandScenery?.groups.values() || []) group.entities.forEach(retain);
 		const onDock = (r: Rect) => intersects({ ...r, x: r.x - dx, y: r.y - dy });
@@ -518,6 +521,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 				e.region = region;
 			}
 		}
+		map.logicReturns?.forEach(move);
 		for (let i = map.controllers.length - 1; i >= 0; i--) {
 			const controller = map.controllers[i], placement = controller.placement;
 			if (placement?.site && replaced.has(placement.site)) {

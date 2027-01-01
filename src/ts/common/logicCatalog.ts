@@ -20,6 +20,7 @@ export function createLogicNode(id: string, op: string, operations?: readonly Ma
 	else if (op === 'flow.for') node.values = { count: 4 };
 	else if (op === 'flow.delay' || op === 'timer.start') node.values = { seconds: 1 };
 	else if (op === 'var.take') node.values = { amount: 1 };
+	else if (op === 'object.finishUse') node.values = { seconds: 5 };
 	else if (op === 'object.spawnSign') node.values = { label: 'Sign' };
 	else if (op === 'object.find') node.values = { key: '' };
 	else if (op === 'ui.show') node.values = { title: 'Panel' };
@@ -64,6 +65,7 @@ const hints: Record<string, string> = {
 	'object.find': 'Find a live Logic object by key on this map. Use Exists to test for a missing target.',
 	'object.read': 'Read a public object variable by name. A missing or private value returns null.',
 	'object.spawn': 'Create an unsaved decoration with no behavior. Up to ' + SPAWN_LIMIT + ' at a time per owner. It leaves with the owner.',
+	'object.finishUse': 'On Use only. Reply privately and hide this copy until the spot is clear. Use zero to keep it or ' + delays + ' Shares the attempt with registered actions.',
 	'object.spawnSign': 'Create a walk-through sign. Public label up to ' + SIGN_LABEL_LIMIT + ' characters, message up to ' + TEXT_LIMIT + '. Click from less than five tiles away. Shares the Spawn limit and lifetime.',
 	'object.send': 'Queue a named message for a live target. The message carries no Use authority.',
 	'object.remove': 'Retire a live Logic object and its owned copies, timers and delays.',
