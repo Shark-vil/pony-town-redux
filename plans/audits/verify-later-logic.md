@@ -116,3 +116,9 @@ After simple rounding the generated collider still covers a pony at Y 16.125 for
 ## Retired reward speaker
 
 On 8dd23505 wire On Use to Open locked chest and connect done to Remove on Self. Give A a key. With B in range, claim the chest. The actor and observer receive different system lines addressed to the retired ID. The [client](../../src/ts/client/clientActions.ts) has already removed it when it displays chat and the info lookup can only recover players. A move or a collision change replaces the entity in the same way. [Replay and fix](../framework-log.md#deliver-the-reward-even-if-the-chest-disappears).
+
+## One failed mode send
+
+On a2ff1da0 attach two clients to personal panels. Throw once on A's channel opening, panel show or empty panel frame and run a world tick. The exception interrupts B. With an outer diagnostic catch, the following sync sent state to A without the missed handshake, or left A's old panel visible after a missed clear. A failed event also blocked the next recipient.
+
+On the first fix e8d7a17e throw on close during a forced kick or map transfer. Player removal stops before the region and account cleanup. Travel stops after queueing. The [retest](../framework-log.md#recover-individual-mode-sends) checks ordinary cleanup, the next state frame and publication failure handling.

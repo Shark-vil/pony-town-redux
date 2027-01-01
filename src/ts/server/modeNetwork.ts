@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { boundedFrame, Contract, frame, Message, ModeReply } from '../common/modeNetwork';
+import { logger } from './consoleLogger';
 import { canUseObject } from './entityUtils';
 import { isHiddenBy } from './playerVisibility';
 import { isSubscribedToRegion } from './regionUtils';
@@ -13,6 +14,7 @@ type Reader = (characterId: string) => unknown;
 
 interface Session {
 	channel: ModeChannel;
+	closing?: boolean;
 	character: string;
 	pony: ServerEntity;
 	ticket: string;
@@ -31,6 +33,23 @@ interface Budget {
 
 const channels = new WeakMap<ServerMap, ModeChannel>();
 const sessions = new WeakMap<IClient, Session>();
+
+// One failed socket must not interrupt delivery to the rest of the map.
+function trySend(send: () => void) {
+	try {
+		send();
+		return true;
+	} catch {
+		logger.warn('Mode message delivery failed');
+		return false;
+	}
+}
+
+function sendState(client: IClient, session: Session, id: string, json: string) {
+	if (!trySend(() => client.modeMessage(session.ticket, ++session.next, id, json))) return;
+	if (json) session.values.set(id, json);
+	else session.values.delete(id);
+}
 
 export function modeClientReady(world: World, actor: IClient) {
 	return !actor.map.editorInterrupted && actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
@@ -137,14 +156,14 @@ export class ModeChannel {
 		const json = frame(m.data.read(data));
 		for (const recipient of recipients) {
 			const session = sessions.get(recipient);
-			if (!session || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
+			if (!session || session.closing || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
 				session.character !== recipient.characterId || session.pony !== recipient.pony || !modeClientReady(world, recipient) ||
 				recipient.map !== map && audience !== 'world' || isHiddenBy(recipient, actor) ||
 				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region))) continue;
 			const traffic = budget(recipient, world.now);
 			if (traffic.sent >= 8) continue;
 			traffic.sent++;
-			recipient.modeMessage(session.ticket, ++session.next, m.id, json);
+			trySend(() => recipient.modeMessage(session.ticket, ++session.next, m.id, json));
 		}
 	}
 
@@ -154,8 +173,7 @@ export class ModeChannel {
 		for (const id of session.values.keys()) {
 			if (!this.readers.has(id) && traffic.sent < 12) {
 				traffic.sent++;
-				client.modeMessage(session.ticket, ++session.next, id, '');
-				session.values.delete(id);
+				sendState(client, session, id, '');
 			}
 		}
 		if (!this.readers.size || traffic.sent >= 12) return;
@@ -171,15 +189,13 @@ export class ModeChannel {
 			} catch {
 				// A broken mode reader must not abort the world tick or leave stale private state visible.
 				if (!session.values.has(id)) continue;
-				session.values.delete(id);
-				client.modeMessage(session.ticket, ++session.next, id, '');
 				traffic.sent++;
+				sendState(client, session, id, '');
 				continue;
 			}
 			if (session.values.get(id) === json) continue;
 			traffic.sent++;
-			client.modeMessage(session.ticket, ++session.next, id, json);
-			session.values.set(id, json);
+			sendState(client, session, id, json);
 		}
 	}
 
@@ -206,9 +222,12 @@ export class ModeChannel {
 
 export function closeChannel(client: IClient) {
 	const session = sessions.get(client);
-	if (!session) return;
+	if (!session) return true;
+	// Revoke immediately. If the close frame fails, the next sync still owes it to this viewer.
+	session.closing = true;
+	if (client.isConnected && !client.offline && !trySend(() => client.modeMessage(session.ticket, ++session.next, '', ''))) return false;
 	sessions.delete(client);
-	if (client.isConnected && !client.offline) client.modeMessage(session.ticket, ++session.next, '', '');
+	return true;
 }
 
 /** Flush after region updates. Slow state changes coalesce to the latest snapshot. */
@@ -216,17 +235,18 @@ export function syncChannel(world: World, client: IClient) {
 	const channel = channels.get(client.map);
 	let session = sessions.get(client);
 	if (!channel && !session) return;
-	if (session && (session.channel !== channel || session.character !== client.characterId ||
+	if (session && (session.closing || session.channel !== channel || session.character !== client.characterId ||
 		session.pony !== client.pony || !modeClientReady(world, client))) {
-		closeChannel(client);
+		if (!closeChannel(client)) return;
 		session = undefined;
 	}
 	if (!channel || !modeClientReady(world, client)) return;
 	if (!session) {
-		session = { channel, character: client.characterId, pony: client.pony, ticket: randomUUID(),
+		const ticket = randomUUID();
+		if (!trySend(() => client.modeMessage(ticket, 0, channel.schema.mode, channel.schema.signature))) return;
+		session = { channel, character: client.characterId, pony: client.pony, ticket,
 			last: 0, next: 0, cursor: 0, values: new Map() };
 		sessions.set(client, session);
-		client.modeMessage(session.ticket, 0, channel.schema.mode, channel.schema.signature);
 	}
 	channel.sync(client, session);
 }
@@ -234,7 +254,7 @@ export function syncChannel(world: World, client: IClient) {
 export function receiveMode(world: World, actor: IClient, data: string, kind: 'command' | 'request'): ModeReply {
 	const session = sessions.get(actor);
 	const refused = { error: 'refused' } as const;
-	if (!session || session.character !== actor.characterId || session.pony !== actor.pony ||
+	if (!session || session.closing || session.character !== actor.characterId || session.pony !== actor.pony ||
 		!modeClientReady(world, actor) || channels.get(actor.map) !== session.channel) return refused;
 	const traffic = budget(actor, world.now);
 	if (++traffic.received > 8 || !boundedFrame(data)) return refused;

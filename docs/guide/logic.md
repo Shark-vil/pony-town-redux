@@ -204,7 +204,7 @@ Before delivery and on a command the server checks the original viewer and the l
 
 ## Limits
 
-One object's logic file is limited to 3,000 bytes so it fits the editor connection. A map holds 256 logic objects. Editing logic needs **Bind**. Records containing logic use version 3, which earlier releases refuse to load.
+One object's logic file is limited to 3,000 bytes so it fits the editor connection. A map holds 256 logic objects. Editing logic needs **Bind**. Logic requires at least version 3 of the map record. A raised area requires version 4. Scenery overrides require version 5. The server picks the highest version needed by either the current layout or its rollback. Back up both before upgrading.
 
 ## Not available yet
 

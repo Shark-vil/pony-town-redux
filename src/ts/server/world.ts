@@ -316,13 +316,13 @@ export class World {
 		if (!this.mainMinimap) this.mainMinimap = createMinimap(this, map);
 		client.mapTest(map.width, map.height, this.mainMinimap);
 	}
-	private sendMapState(client: IClient, map: ServerMap) {
+	private sendMapState(client: IClient, map: ServerMap, publishing = false) {
 		const info = getMapInfo(map);
 		if (client.useOwnMap) info.useOwnMap = true;
 		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
-		cancelInteractions(client);
+		cancelInteractions(client, publishing);
 		client.mapState(info, map.state);
 		refreshEditorAccess(this, client, map);
 		this.sendChatCommands(client, map);
@@ -412,7 +412,7 @@ export class World {
 	cancelMapInteractions(map: ServerMap) {
 		this.forPublishedPlayers(map, client => {
 			client.editorDraft = undefined;
-			cancelInteractions(client);
+			cancelInteractions(client, true);
 		});
 	}
 	private resolveSystemSpeakers(client: IClient) {
@@ -429,7 +429,7 @@ export class World {
 			this.resetCamera(client);
 			centerCameraOn(client.camera, client.pony);
 			client.mapSwitching();
-			this.sendMapState(client, map);
+			this.sendMapState(client, map, true);
 			fixPosition(client.pony, map, client.safeX, client.safeY, true);
 			saySystem(client, 'Published map revision ' + map.editor!.revision + '.');
 		});

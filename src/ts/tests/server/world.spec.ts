@@ -3,6 +3,8 @@ import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { stub, assert, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { World, findOrCreateMapForClient, goToMap, refreshMap } from '../../server/world';
+import { createChannel, syncChannel } from '../../server/modeNetwork';
+import { logicUiContract } from '../../common/logicUi';
 import { sayToEveryone } from '../../server/chat';
 import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createInteractions, createMode, placePlatforms } from '../../server/sdk';
@@ -1029,6 +1031,42 @@ describe('World', () => {
 			expect(client.regions).contain(next);
 			expect(next.clients).contain(client);
 		});
+
+		for (const action of ['kick', 'travel']) {
+			it('finishes ' + action + ' after the mode close frame throws', () => {
+				client.isConnected = true;
+				spawn(client);
+				world.clientsByAccount.set(client.accountId, client);
+				const sent = stub(client, 'modeMessage');
+				const disconnect = stub(client, 'disconnect');
+				createChannel(world, map, logicUiContract('town'));
+				syncChannel(world, client);
+				assert.calledOnce(sent);
+				sent.onSecondCall().throws(new Error('missed close'));
+				if (action === 'kick') {
+					expect(world.kick(client, 'removed', undefined, true)).true;
+					expect(world.clients).not.include(client);
+					expect(world.clientsByAccount.has(client.accountId)).false;
+					expect(world.getEntityById(client.pony.id)).undefined;
+					expect(client.regions).empty;
+					assert.calledOnce(disconnect);
+				} else {
+					const house = createServerMap('house', MapType.House, 1, 1);
+					world.maps.push(house);
+					expect(world.switchToMap(client, house, 3, 3)).true;
+					expect(client.isSwitchingMap).true;
+					world.update(16, 2016);
+					world.update(16, 2032);
+					expect(client.map).equal(house);
+					expect(client.regions).eql(house.regions);
+					expect(world.mapSwitchQueue).empty;
+					expect(sent.thirdCall.args.slice(2)).eql(['', '']);
+					assert.notCalled(disconnect);
+				}
+				expect(sent.secondCall.args.slice(2)).eql(['', '']);
+				expect(map.regions.some(r => r.clients.includes(client) || r.entities.includes(client.pony))).false;
+			});
+		}
 
 		it('clears deferred subscriptions when changing maps or leaving during travel', () => {
 			spawn(client);

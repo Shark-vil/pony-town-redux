@@ -91,6 +91,36 @@ describe('Mode network', () => {
 		expect(received(outside)).deep.equal(['all']);
 		expect(received(foreign)).empty;
 	});
+	it('revokes a ticket even if the close fails and retries the close before a new handshake', () => {
+		const { channel, a, b } = setup();
+		channel.on(capacity, () => 1);
+		expect(a.call(1, capacity.id, {})).eql({ data: '1' });
+		const broken = stub(a.actor, 'modeMessage').throws(new Error('missed close'));
+		a.actor.loading = true;
+		a.tick();
+		a.actor.loading = false;
+		expect(a.call(2, capacity.id, {})).eql({ error: 'refused' });
+		channel.send(b.actor, a.actor, effect, 'flash');
+		expect(broken.calledOnce).true;
+		broken.restore();
+		a.tick();
+		expect(a.frames[1]).eql([a.ticket, 2, '', '']);
+		expect(a.frames[2][0]).not.equal(a.ticket);
+		expect(a.frames[2].slice(1)).eql([0, 'meadow', schema.signature]);
+	});
+	it('drops a failed effect only for its recipient and closes other sessions after a failed disposal frame', () => {
+		const { channel, a, b } = setup();
+		const original = a.actor.modeMessage;
+		a.actor.modeMessage = () => { throw new Error('unreachable'); };
+		channel.send(b.actor, 'instance', effect, 'flash');
+		expect(b.frames.at(-1)!.slice(2)).eql([effect.id, '"flash"']);
+		channel.dispose();
+		expect(b.frames.at(-1)!.slice(2)).eql(['', '']);
+		a.actor.modeMessage = original;
+		a.tick();
+		expect(a.frames.slice(1).map(f => f.slice(2))).eql([['', '']]);
+	});
+
 	it('revokes the old ticket and clears owner state on a character round trip between ticks', () => {
 		const { channel, a, b } = setup();
 		const original = a.actor.character;

@@ -2,9 +2,9 @@
 
 ## Season 3 — Patch 1 | Experimental
 
-- Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. Editor records containing logic use version 3. Persistent logic variables are stored beside the editor records. The Logic canvas edits schema 2 with typed wires, variables and undo. A personal panel uses the built-in mode channel with plain-text labels. Preview, records and UI lists are not included.
-- Kept partial Blueprint graphs and node layout in the workspace. Direct and graph bindings still use the same validated Use v1 format and mode operations.
-- Published scenery removals use stable map-local keys in version 2 editor records. Version 1 records still load. The cliff palette reuses existing sprite and collider registrations.
+- Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. The Logic canvas includes typed wires, variable and list editors, local Preview and breakpoints. Records as a variable type and lists of UI controls remain open.
+- Open direct Use, Use v1 and Logic from Blueprint. A registered action runs with one live Use attempt in the SDK or a graph. Personal panels use version 2 of `uiPanel` and `uiEvent`. Rebuild the game client and server together.
+- Map records still read versions 1 and 2. Logic requires version 3, raised areas version 4 and scenery overrides version 5. The record covers the current and previous layouts. Persistent Logic variables stay in a separate state file. Back up both files before changing builds.
 - Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.
 - Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.
 - Added 254 Ogg hoofstep samples through Git LFS and documented their sources in `licenses/LICENSE_HOOFSTEPS.txt`. Added browser preferences for the player sound audience, volume and UI feedback.

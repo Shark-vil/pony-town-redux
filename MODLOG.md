@@ -71,3 +71,5 @@ After f20997c2, [protected the last rollback when a mode claims the same Logic p
 After 36372a9c, [guarded live Logic collision and returns](plans/framework-log.md#keep-the-routes-and-player-pixels-clear). Checked current dock approaches, spawns, hidden doors and both sides of region boundaries. Preview reports the installed coordinates.
 
 After 8dd23505, [restored reward confirmations from retired speakers](plans/framework-log.md#deliver-the-reward-even-if-the-chest-disappears). Verified the private balance and the separate public notice in two live clients.
+
+After a2ff1da0, [isolated failed mode sends](plans/framework-log.md#recover-individual-mode-sends). Checked two recipients, close retries, kicks, travel and publication. Independent combined review approved all ten fixes.

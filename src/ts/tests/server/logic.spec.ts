@@ -768,6 +768,54 @@ describe('Object logic', () => {
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
 	});
 
+	for (const fail of ['open', 'show', 'clear']) {
+		it('isolates a failed panel ' + fail + ' and retries on the next world update', () => {
+			const delivered: Parameters<IClient['modeMessage']>[][] = [[], []];
+			let rejected: string | undefined;
+			const log = sandbox.stub(logger, 'warn');
+			for (const [i, client] of [first, second].entries()) {
+				client.modeMessage = (...args) => {
+					const [ticket, seq, , data] = args;
+					const operation = !seq ? 'open' : data ? 'show' : 'clear';
+					if (!i && operation === fail && !rejected) {
+						rejected = ticket;
+						throw new Error('one missed frame');
+					}
+					delivered[i].push(args);
+				};
+			}
+			let visible = true;
+			const box = logic.add({ id: 'panel', sprite, x: 5, y: 6 }, {
+				use: (ctx, { actor }) => {
+					if (visible) ctx.showUi(actor, 'info', { title: 'Private' });
+					else ctx.hideUi(actor, 'info');
+				},
+			});
+			const both = () => {
+				use(box, first);
+				use(box, second);
+				world.update(100, world.now + 100);
+			};
+			both();
+			if (fail === 'clear') {
+				visible = false;
+				both();
+			}
+			const frames = (i: number) => delivered[i].map(([, seq, , data]) => !seq ? 'open' : data ? JSON.parse(data).title : 'clear');
+			const expected = fail === 'clear' ? ['open', 'Private', 'clear'] : ['open', 'Private'];
+			expect(rejected).to.be.a('string');
+			expect(frames(1)).eql(expected);
+			expect(frames(0)).eql(expected.slice(0, fail === 'open' ? 0 : -1));
+			world.update(100, world.now + 100);
+			world.update(100, world.now + 100);
+			expect(frames(0)).eql(expected);
+			expect(frames(1)).eql(expected);
+			expect(delivered[0].every(([ticket]) => ticket === delivered[0][0][0])).true;
+			if (fail === 'open') expect(delivered[0][0][0]).not.equal(rejected);
+			expect(log.calledOnce).true;
+		});
+	}
+
 	it('binds each submission to the delivered panel even if two owners show the same labels', () => {
 		const frames: any[] = [], seen: string[] = [];
 		first.modeMessage = (...args) => frames.push(args);

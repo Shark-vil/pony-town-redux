@@ -71,10 +71,11 @@ export function createClientAndPony(
 }
 
 // A round trip can finish before a deferred operation resumes, even with the same pony, map and IDs.
-export function cancelInteractions(client: IClient) {
+export function cancelInteractions(client: IClient, publishing = false) {
 	client.interactionRevision = (client.interactionRevision || 0) + 1;
 	client.pendingMapAction = undefined;
-	closeChannel(client);
+	// Publication drops a failed recipient. Normal travel and removal must still finish cleanup.
+	if (!closeChannel(client) && publishing) throw new Error('Cannot close the previous mode channel');
 }
 
 export function updateClientCharacter(client: IClient, character: ICharacter) {
