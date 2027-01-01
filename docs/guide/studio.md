@@ -10,7 +10,7 @@ Use the selected pack to turn a bench into a new catalog object. Then make a reu
 node pony-town.js --login --admin --game test --local --tools
 ```
 
-Open `/tools/` on that login origin and choose **Redux Studio**. Keep this local authoring server private. The Tools flag does not grant map rights. Leave the flag off a public production login. Changing the flag requires restarting that process. Other players can join the published map without Studio.
+Sign in on the login origin first. In the same browser profile, open `/tools/` and choose **Redux Studio**. If the page says **Forbidden**, check that you signed in on the same host and port. Keep this local authoring server private. The Tools flag does not grant map rights. Leave the flag off a public production login. Changing the flag requires restarting that process. Other players can join the published map without Studio.
 
 Expand **Pack**. Check the ID, version, credits and `assetFingerprint` in `build/asset-pack.json`. Studio uses this fingerprint to match artwork. The separate `fingerprint` also tracks code, including changes to the catalog. The [Orchard exercise](./orchard.md) uses a partial pack. Both Orchard and legacy contain inherited artwork. Check credit, license and permission separately before sharing an export.
 
