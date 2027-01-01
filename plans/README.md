@@ -110,6 +110,7 @@ Keep the social game as the default and [Expedition](framework.md#expedition) as
 - [x] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · [Two traders, direct and visual claims, restart and rollback](framework-log.md#two-traders-and-two-claims) · [Interpreter first](framework-log.md#blueprint-and-reward-trials) · [Editor and two-player races](framework-log.md#blueprint-and-direct-use-in-play) · [Recovery](framework-log.md#publication-and-pending-actions)
 	- [ ] **P2** Extend [Logic and SDK coverage](framework.md#logic-and-sdk-coverage) · **In progress** · [Inventory](../docs/guide/sdk-and-blueprint.md) · [Review and reproductions](audits/verify-later-logic.md) · [Four reward paths](framework-log.md#race-with-the-same-registered-reward)
 - [x] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · [Disposable range and cart](audits/fw07-range.md#moving-obstacle-and-map-transfer) · [Matched timing runs](audits/fw07-range.md#matched-replay-with-separated-seats)
+- [ ] **P2** [Zombie Survival demo](zombie-survival-prompt.md) · **Planned** · Party arenas and reusable entity capabilities for SDK and Blueprint
 - [x] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · [Install, update and restore a reviewed mode](../docs/guide/distribution.md#evaluation) with direct imports
 
 ## Using the index
