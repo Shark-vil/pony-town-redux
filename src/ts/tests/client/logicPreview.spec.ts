@@ -40,6 +40,23 @@ describe('Local Logic preview', () => {
 		expect(copy.logic).undefined;
 	});
 
+	it('prints reference kinds in a preview and accepts ordinary text without interpreting it as a player', () => {
+		const test = watch({
+			...emptyGraph(), nodes: [click, node('format', 'text.format'), node('reply', 'player.say')],
+			execution: [['click.next', 'reply.in']],
+			values: [['click.actor', 'format.value'], ['click.actor', 'reply.player'], ['format.result', 'reply.text']],
+		});
+		test.advance(true);
+		expect(test.current.result).equal('Private message · player');
+		const note = watch({
+			...emptyGraph(), nodes: [node('message', 'event.message', { name: 'note' }), node('say', 'player.say', { values: { text: 'Private' } })],
+			execution: [['message.next', 'say.in']], values: [['message.value', 'say.player']],
+		});
+		note.input = 'p@test';
+		note.advance(true);
+		expect(note.current.result).empty;
+	});
+
 	it('models changed and self messages with the real actor and typed values', () => {
 		const test = watch({
 			...emptyGraph(), variables: [{ name: 'label', scope: 'player', type: 'string', initial: '' }],

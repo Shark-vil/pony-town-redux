@@ -1,7 +1,7 @@
 import { editorEntities, getEntityType } from '../common/entities';
 import {
 	DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, LOGIC_STEPS, PANEL_LIMIT,
-	PENDING_LIMIT, sameValue, SPAWN_LIMIT, Value, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, Value, variableActions, Vector,
 } from '../common/logic';
 import { compileGraph, LogicNode, operationArgument, Trace } from '../common/logicGraph';
 import { panelState, UI_PANEL_NAME } from '../common/logicUi';
@@ -54,7 +54,7 @@ export class LogicPreview {
 
 	private record() {
 		const { graph } = this.binding;
-		const self = 'o@draft', player = 'p@test';
+		const self = objectPrefix + 'draft', player = playerPrefix + 'test';
 		const targets = new Map<string, Target>();
 		const keys = new Map<string, string>();
 		const owned = new Set<string>(), panels = new Set<string>();
@@ -64,7 +64,7 @@ export class LogicPreview {
 		};
 		add(self, this.copy, this.binding);
 		const playerPosition = targets.get(self)!.position;
-		for (const copy of this.objects) if (copy.id !== this.copy.id && copy.logic?.key) add('o@' + copy.id, copy, copy.logic);
+		for (const copy of this.objects) if (copy.id !== this.copy.id && copy.logic?.key) add(objectPrefix + copy.id, copy, copy.logic);
 		let variables: Record<string, Value> = Object.fromEntries(graph.variables.map(v => [v.name, initialValue(v)]));
 		let time = 0, result = '', panel = '', spawned = 0, attempted = false, replaced = false, removing = false;
 		const live = () => targets.has(self);
@@ -94,6 +94,7 @@ export class LogicPreview {
 		};
 		let active = this.event;
 		try {
+			if (this.acceptsText && referenceKind(this.input)) throw new Error('Enter plain text here.');
 			const compiled = compileGraph(graph, trace => { active = trace.node; record(trace); }, this.operations);
 			const dispatch = (node: LogicNode, actor: string | null, value: Value = null) => {
 				const name = node.name!;
@@ -143,7 +144,7 @@ export class LogicPreview {
 					},
 					spawn: (sprite, at) => {
 						if (!live() || owned.size >= SPAWN_LIMIT || !inside(at) || !editorEntities.some(e => e.type === getEntityType(sprite))) return null;
-						const ref = 'o@copy' + ++spawned;
+						const ref = objectPrefix + 'copy' + ++spawned;
 						owned.add(ref);
 						targets.set(ref, { position: at, solid: false });
 						return ref;

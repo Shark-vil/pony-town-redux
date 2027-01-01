@@ -4,7 +4,7 @@
  */
 import {
 	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isRuntimeValue, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
-	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, TEXT_LIMIT, Value, ValueType, Variable, vectorLength, Vector,
+	LOGIC_STEPS, LIST_LIMIT, normalizeVector, referenceKind, sameValue, scaleVector, subtractVector, TEXT_LIMIT, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 import { validDialogue, validStock } from './trader';
@@ -172,7 +172,9 @@ pure('math.round', 'Math', 'Round', 'a:number', 'result:int', read => ({ result:
 pure('text.join', 'Text', 'Join text', 'a:string b:string', 'result:string', read => ({ result: (str(read('a')) + str(read('b'))).slice(0, 96) }));
 pure('text.format', 'Text', 'Format value', 'value:any', 'result:string', read => {
 	const v = read('value');
-	return { result: (v === null ? 'none' : Array.isArray(v) ? '[' + v.join(', ') + ']' : String(v)).slice(0, 96) };
+	// Legacy temporary lists may be nested. Mask each item before joining and truncating.
+	const format = (item: Value): string => Array.isArray(item) ? item.map(format).join(',') : referenceKind(item) || String(item ?? '');
+	return { result: (v === null ? 'none' : Array.isArray(v) ? '[' + v.map(format).join(', ') + ']' : format(v)).slice(0, TEXT_LIMIT) };
 });
 
 pure('vector.make', 'Vector', 'Make vector', 'x:number y:number', 'result:vector', read => ({ result: [num(read('x')), num(read('y'))] }));
@@ -420,11 +422,15 @@ export function draftError(graph: LogicGraph, operations?: readonly MapOperation
 	return checkGraph(graph, operations, true);
 }
 
+function liveLiteral(value: Value) {
+	return Array.isArray(value) ? value.some(referenceKind) : !!referenceKind(value);
+}
+
 function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | undefined, editing?: true | [string, string]): GraphIssue | undefined {
 	const wiring = editing === true ? undefined : editing;
 	if (!only(graph, ['schema', 'types', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2 ||
 		(graph.types !== undefined && graph.types !== 1)) return { message: 'Unknown graph schema or type version.' };
-	if (!validVariables(graph.variables)) return { message: 'Check variable names, types, scopes and initial values.' };
+	if (!validVariables(graph.variables) || graph.variables.some(v => liveLiteral(v.initial))) return { message: 'Check variable names, types, scopes and initial values.' };
 	if (!Array.isArray(graph.nodes) || graph.nodes.length > 96 || !Array.isArray(graph.execution) || graph.execution.length > 160 ||
 		!Array.isArray(graph.values) || graph.values.length > 192) return { message: 'Graph size limit exceeded.' };
 	const nodes = new Map<string, LogicNode>();
@@ -452,7 +458,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 			const port = spec.inputs.find(p => p.name === key);
 			const type = port && portType(graph, node, port);
 			const ok = type && (type === 'any' ? valueTypes.some(t => isValue(t, v)) : isValue(type, v));
-			if (!ok) return { node: node.id, port: key, message: 'Value does not match ' + (type || 'any port') + '.' };
+			if (!ok || liveLiteral(v)) return { node: node.id, port: key, message: 'Value does not match ' + (type || 'any port') + '.' };
 		}
 	}
 	const split = (end: string) => {
@@ -628,8 +634,11 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 			if (source.types && name === 'item' && Array.isArray(result) && !isScalar('vector', result))
 				throw new Error('Expected a scalar or vector');
 			// Untyped sources are checked where they meet a typed input.
-			const type = portType(source, node, definitions.get(node.id)!.inputs.find(p => p.name === name)!);
+			const port = definitions.get(node.id)!.inputs.find(p => p.name === name)!;
+			const type = portType(source, node, port);
 			if (type !== 'any' && !isRuntimeValue(type, result)) throw new Error(name + ' expects ' + type);
+			// A generic message can carry a real reference. Text must never reach the SDK's character ID alias.
+			if ((port.type === 'player' || port.type === 'object') && !referenceKind(result)) return null;
 			return result;
 		};
 	}

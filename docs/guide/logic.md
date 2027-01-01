@@ -154,6 +154,8 @@ Use **Get position** for a logic object and **Player position** for a player. Bo
 
 Mode code should pass the reference returned by `add` to `start`. Its older `o:<placement ID>` form remains available for starting a placement. In graph literals replace hand-written IDs with **Find by key** or event pins. The reader retains old strings, but a raw ID does not grant access to an object or another player. Timers belong to the owner. **Delay** also rechecks the original event's player and sender and drops the continuation if either has left.
 
+Live references work in reference variables, lists and messages between objects. **Format value** displays only `player` or `object`, even inside a list. A panel reply, text literal or character ID cannot select a player. Connect a player pin from the event or keep the reference in a nonpersistent player-typed variable. Scripted messages can carry the actual reference. Older saved reference strings remain readable as data and do not resolve to a new session. Trusted TypeScript callbacks retain their current-actor character ID alias. A graph cannot use that alias.
+
 Positions are map tiles. Runtime position and collision changes are not saved. Only logic objects can be moved, changed or removed; players and base scenery cannot. Enabling collision or moving a solid object onto a player is refused. Spawned objects are never saved, leave with their owner and are limited to 16 per owner.
 
 `area` is a rectangle in tiles centred on the object. Enter and exit fire once per change, including teleport and disconnect. After publication an area starts empty, so players inside enter again.

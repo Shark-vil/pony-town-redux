@@ -492,6 +492,25 @@ describe('Object logic', () => {
 		});
 	}
 
+	for (const type of ['object', 'player'] as const) {
+		it('keeps an inert legacy ' + type + ' value for Set and Compare and set', () => {
+			const seen: unknown[] = [];
+			const old = type === 'object' ? 'o:old' : 'p:old';
+			const graph = compileGraph({
+				schema: 2, variables: [{ name: 'ref', type, scope: 'object', initial: null }],
+				nodes: [node('use', 'event.use'), node('cas', 'var.compareAndSet', { name: 'ref', values: { expected: old, value: 'other' } }),
+					node('set', 'var.set', { name: 'ref', values: { value: old } })],
+				execution: [['use.next', 'cas.in'], ['cas.refused', 'set.in']], values: [],
+			});
+			const ref = logic.add({ id: 'notice', sprite, x: 5, y: 6 }, {
+				...graph, changed: { ref: (_, event) => { seen.push(event.value); } },
+			});
+			use(ref, first);
+			use(ref, second);
+			expect(seen).eql([old, 'other']);
+		});
+	}
+
 	it('preserves legacy declarations while denying opposite-kind initial references on Get and Reset', () => {
 		const target = logic.add({ id: 'target', sprite, x: 7, y: 6 });
 		const seen: unknown[] = [];
@@ -606,6 +625,72 @@ describe('Object logic', () => {
 		syncChannel(world, first);
 		expect(frames.some(f => f[3] === '')).true;
 		expect(logic.panelsSize()).equal(0);
+	});
+
+	it('formats a reference by kind without putting its live identity in messages or a list', () => {
+		const actor = logic.add({ id: 'notice', sprite, x: 5, y: 6 }, compileGraph({
+			...emptyGraph(), nodes: [
+				node('use', 'event.use'), node('self', 'object.self'), node('add', 'list.append', { values: { list: [] } }),
+				node('one', 'text.format'), node('two', 'text.format'), node('join', 'text.join'), node('say', 'player.say'),
+			],
+			execution: [['use.next', 'say.in']],
+			values: [['use.actor', 'one.value'], ['self.result', 'add.item'], ['add.result', 'two.value'],
+				['one.result', 'join.a'], ['two.result', 'join.b'], ['join.result', 'say.text'], ['use.actor', 'say.player']],
+		}));
+		use(actor, first);
+		const replies = said(first);
+		expect(replies).eql(['player[object]']);
+		expect(said(second)).empty;
+	});
+
+	it('keeps text from panels, literals and generic messages separate from references', () => {
+		const frames: any[] = [];
+		second.modeMessage = (...args) => frames.push(args);
+		let active = '';
+		const owner = logic.add({ id: 'source', sprite, x: 5, y: 6 }, { use: (_, { actor }) => { active = actor!; } });
+		use(owner, first);
+		const prompt = logic.add({ id: 'prompt', sprite, x: 5, y: 6 }, compileGraph({
+			...emptyGraph(), nodes: [
+				node('use', 'event.use'), node('dialog', 'ui.show', { version: 2, name: 'main', values: { title: 'Reply', input: 'Text' } }),
+				node('entry', 'event.ui', { name: 'input' }), node('self', 'object.self'), node('send', 'object.send', { name: 'answer' }),
+				node('receive', 'event.message', { name: 'answer' }), node('say', 'player.say', { values: { text: 'Received' } }),
+			],
+			execution: [['use.next', 'dialog.in'], ['entry.next', 'send.in'], ['receive.next', 'say.in']],
+			values: [['use.actor', 'dialog.player'], ['entry.value', 'send.value'], ['self.result', 'send.target'], ['receive.value', 'say.player']],
+		}));
+		use(prompt, second);
+		syncChannel(world, second);
+		const ticket = frames.find(f => f[1] === 0)[0];
+		const { generation } = JSON.parse(frames.at(-1)[3]);
+		for (const [i, value] of [active, second.characterId, 'ordinary text'].entries()) {
+			receiveMode(world, second, JSON.stringify([ticket, i + 1, 'town:uiEvent', 2, { generation, element: 'input', value }]), 'command');
+		}
+		expect(said(first)).empty;
+		expect(said(second)).empty;
+		const literal = { ...emptyGraph(), nodes: [node('use', 'event.use'),
+			node('say', 'player.say', { values: { player: active, text: 'Hello' } })], execution: [['use.next', 'say.in']] as [string, string][] };
+		expect(logicError(literal)).include({ node: 'say', port: 'player' });
+		expect(logicError({ ...emptyGraph(), variables: [{ name: 'ids', scope: 'object', type: 'list:object', initial: [owner] }] })).not.undefined;
+	});
+
+	it('keeps genuine references in messages and refuses their use as text or persisted strings', () => {
+		const seen: boolean[] = [];
+		const receiver = logic.add({ id: 'receiver', sprite, x: 5, y: 6 }, compileGraph({
+			...emptyGraph(), nodes: [node('inbox', 'event.message', { name: 'note' }), node('reply', 'player.say', { values: { text: 'OK' } })],
+			execution: [['inbox.next', 'reply.in']], values: [['inbox.value', 'reply.player']],
+		}));
+		const source = logic.add({ id: 'source', sprite, x: 5, y: 6 }, {
+			variables: [{ name: 'saved', type: 'string', scope: 'object', initial: '', persist: true }],
+			use: (ctx, { actor }) => {
+				seen.push(ctx.send(receiver, 'note', actor));
+				seen.push(ctx.say(actor, 'Name ' + ctx.self), ctx.showUi(actor, 'main', { title: actor! }));
+				try { ctx.set('saved', actor); } catch { seen.push(true); }
+			},
+		});
+		use(source, first);
+		expect(seen).eql([true, false, false, true]);
+		expect(said(first)).eql(['OK']);
+		expect(said(second)).empty;
 	});
 
 	it('keeps player variables by character while typed references retire with the session', () => {

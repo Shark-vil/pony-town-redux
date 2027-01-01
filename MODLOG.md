@@ -43,3 +43,5 @@ After 2fc70700, added [editable piers and boats](plans/framework-log.md#move-a-w
 After 045fb03d, added [editable native interactions](plans/framework-log.md#move-a-working-interaction) to Expedition. Chest controls, branch counters and pending returns follow the site. Duplicates start with fresh state. Confirmed movement and rollback with two BrowserMCP sessions.
 
 After bf19597b, [filled the browser window](plans/framework-log.md#one-window-for-map-and-blueprint) with the map and both canvases. Kept the search and its wire across a resize. Verified page zoom, visible focus on return and a two-node draft in BrowserMCP.
+
+After b8f1c358, [separated live Logic references from text](plans/framework-log.md#keep-player-references-out-of-text). Preserved old variable comparisons and genuine references in messages. Reproduced the issues in the server suite.

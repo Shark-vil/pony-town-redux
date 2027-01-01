@@ -10,7 +10,7 @@ import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeN
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import {
 	Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, PANEL_LIMIT,
-	PENDING_LIMIT, sameValue, SPAWN_LIMIT, Value, Variable, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, Value, Variable, variableActions, Vector,
 } from '../common/logic';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
@@ -129,7 +129,7 @@ export class MapLogic {
 	add(place: LogicPlacement, behavior: Behavior = {}, authored = false, existing?: ServerEntity): string {
 		if (this.disposed) throw new Error('Map logic is disposed');
 		// Storage keeps the authored ID. Live references identify this incarnation on this map only.
-		const ref = 'o@' + randomUUID();
+		const ref = objectPrefix + randomUUID();
 		if (this.objectIds.has(place.id) || (place.key && this.keys.has(place.key))) throw new Error('Duplicate object ID or key');
 		if (!sprites.has(getEntityType(place.sprite)) || !this.inside(place.x, place.y) || !validVariables(behavior.variables || []) ||
 			this.objects.size >= OBJECT_LIMIT) throw new Error('Invalid logic object ' + place.id);
@@ -188,6 +188,7 @@ export class MapLogic {
 				const ref = this.byClient.get(actor);
 				const entry = ref && this.panels.get(ref);
 				if (!entry || entry.panel.generation !== data.generation || !entry.owner.alive || this.client(ref) !== actor || entry.panel.enabled === false) return;
+				if (referenceKind(data.value)) return;
 				if (data.element !== 'button' && data.element !== 'input' || !entry.panel[data.element]) return;
 				this.emit(entry.owner, entry.owner.behavior.ui?.[data.element], { actor: ref, value: data.element === 'input' ? data.value : null });
 				this.pump();
@@ -369,7 +370,7 @@ export class MapLogic {
 			this.viewers.delete(old);
 			this.panels.delete(old);
 		}
-		const ref = 'p@' + randomUUID();
+		const ref = playerPrefix + randomUUID();
 		this.viewers.set(ref, { client, character: client.characterId, account: client.accountId, pony: client.pony, revision: client.interactionRevision });
 		this.byClient.set(client, ref);
 		return ref;
@@ -647,7 +648,7 @@ export class MapLogic {
 			},
 			say: (player, text) => {
 				const client = viewer(player);
-				if (!client) return false;
+				if (!client || referenceKind(text)) return false;
 				saySystem(client, filterBadWords(filterUrls(text)));
 				return true;
 			},
@@ -655,7 +656,7 @@ export class MapLogic {
 				const client = viewer(player);
 				if (!client || !owner.alive || !UI_PANEL_NAME.test(name) || !this.uiChannel()) return false;
 				const clean = panelState(content, randomUUID());
-				if (!clean) return false;
+				if (!clean || Object.values(clean).some(referenceKind)) return false;
 				// An owner uses at most 4 panel names. Each player sees one panel.
 				const names = this.panelNames.get(owner) || new Set<string>();
 				if (!names.has(name) && names.size >= PANEL_LIMIT) return false;

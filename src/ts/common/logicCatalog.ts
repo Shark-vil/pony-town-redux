@@ -71,6 +71,7 @@ const hints: Record<string, string> = {
 	'player.say': 'Send filtered text privately to a live player.',
 	'ui.show': 'One panel per viewer. Title and placeholder up to ' + panelLimits.title + ', button up to ' + panelLimits.button + '. Enabled by default.',
 	'ui.hide': 'Close this owner’s named panel for the chosen player.',
+	'text.format': 'Format a value or list. A live reference shows only its kind, player or object.',
 	'list.get': 'Zero-based. A missing item returns null.',
 	'list.replace': 'Return a new list. An invalid index stops this handler.',
 	'list.remove': 'Return a new list without this index. A missing index leaves the items unchanged.',

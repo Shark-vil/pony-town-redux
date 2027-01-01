@@ -126,6 +126,16 @@ export function isValue(type: ValueType, value: unknown): value is Value {
 	return true;
 }
 
+// A live reference belongs to a different domain from all valid Logic strings.
+// The separator cannot enter through a text field, be joined from text or be saved as text.
+export const objectPrefix = 'o@\x1f', playerPrefix = 'p@\x1f';
+export function referenceKind(value: unknown) {
+	if (typeof value !== 'string') return;
+	if (value.includes(objectPrefix)) return 'object';
+	if (value.includes(playerPrefix)) return 'player';
+	return;
+}
+
 /** Keep legacy literals readable, but never let a live handle cross reference domains via untyped data. */
 export function isRuntimeValue(type: ValueType, value: Value) {
 	if (!isValue(type, value)) return false;
