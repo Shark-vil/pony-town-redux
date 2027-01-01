@@ -35,12 +35,30 @@ place('pine', 13, 20, 'Gather wood', id => {
 
 Stop both processes, run `npm run build`, restart and reload. Walk a couple of tiles west from spawn so both trees are within reach. Click the small pine at (13, 20), then the leafy tree at (13, 17). Both have the label **Gather wood**. Starting empty with the default reward, your bag should show two wood, then four. Each tree returns eight seconds after its own harvest if the spot is clear.
 
+## Register a movable group
+
+Inside the same `placeGatheringSpots` function use this example in place of the extra pine. The [group registration](/api/types/Interactions.html) runs once at map construction. Give the group a unique lowercase key of 1–59 letters, digits or hyphens, beginning with a letter or digit. Keep it and the order of its parts stable. Use a new key for an incompatible replacement. The first object anchors all the others.
+
+```ts
+place.group('counter', () => ({ visits: 0 }), add => {
+	add('sign', 13, 20, 'Count', (_, state) => {
+		state.visits++;
+		return { message: 'Visitors so far: ' + state.visits };
+	});
+	add('sign', 14, 20, 'Check', (_, state) => ({ message: String(state.visits) }));
+});
+```
+
+Rebuild and restart. Click Count, then Check. Both should report 1. In [Map editor](./editor.md#edit-an-expedition-interaction), duplicate the group. Check on the new pair starts at 0. Only the player who clicked receives the reply. Remove the example after restoring a publication and rollback without edits to this group.
+
+Use the supplied `add` function only during registration. Each copy creates its own state on first use. All its parts share that state until this map ends. For a deferred action, make changes in the accepted commit. A successful publication cancels earlier proposals. Returning to a moved site keeps the original timer and checks for players before spawning. A plain `place(...)` call still works outside the inspector.
+
 ## Try gathering without storage
 
-For a short test, remove the `placeChest(place, inventory);` call and its import from [index.ts](/source/src/ts/modes/expedition/server/index.ts.txt). Repeat the build, restart and reload. The box and the withdrawal sign east of spawn should be gone. Both trees still pay into your bag. You cannot empty a full bag until the map resets. Trailhead and the full-bag messages still mention the chest.
+Start on a fresh instance with no editor changes to the chest in either saved revision. For a short test, remove the `placeChest(place, inventory);` call and its import from [index.ts](/source/src/ts/modes/expedition/server/index.ts.txt). Repeat the build, restart and reload. The box and the withdrawal sign east of spawn should be gone. Both trees still pay into your bag. You cannot empty a full bag until the map resets. Trailhead and the full-bag messages still mention the chest.
 
 To undo both edits, remove the extra `place` call. Restore the chest call and import. Rebuild, restart and reload. Check that the box and sign are back and the extra pine is gone.
 
 ## Follow the rule
 
-[The entry point](/source/src/ts/modes/expedition/server/index.ts.txt) calls <a href="/api/functions/createInteractions.html" target="_self">createInteractions</a> once. Its <a href="/api/types/Place.html" target="_self">Place</a> function supplies only the character ID to your rule. [Inventory](/source/src/ts/modes/expedition/server/inventory.ts.txt) checks counts. [Chest](/source/src/ts/modes/expedition/server/chest.ts.txt) makes the transfer before replying. See [the SDK source](/source/src/ts/server/sdk.ts.txt) for range checks and timing.
+[The entry point](/source/src/ts/modes/expedition/server/index.ts.txt) calls <a href="/api/functions/createInteractions.html" target="_self">createInteractions</a> once. Its <a href="/api/types/Place.html" target="_self">Place</a> function supplies only the character ID to a standalone rule. A registered group also supplies per-copy state. [Inventory](/source/src/ts/modes/expedition/server/inventory.ts.txt) checks counts. [Chest](/source/src/ts/modes/expedition/server/chest.ts.txt) makes the transfer before replying. See [the SDK source](/source/src/ts/server/sdk.ts.txt) for range checks and timing.

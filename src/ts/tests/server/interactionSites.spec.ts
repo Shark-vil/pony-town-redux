@@ -1,0 +1,252 @@
+import '../lib';
+import { expect } from 'chai';
+import { randomUUID } from 'node:crypto';
+import { TileType } from '../../common/interfaces';
+import { SceneryObject } from '../../common/mapEditor';
+import { placeChest } from '../../modes/expedition/server/chest';
+import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
+import { createInventory } from '../../modes/expedition/server/inventory';
+import { expedition } from '../../modes/expedition/server';
+import { checkElevation, defaults, prepareLayout, published, resize, scene } from '../../server/editorLayout';
+import { visibleScenery } from '../../server/editorScenery';
+import { createIslandMap } from '../../server/maps/islandMap';
+import { interactWith } from '../../server/playerUtils';
+import { createInteractions } from '../../server/sdk';
+import { IClient, ServerMap } from '../../server/serverInterfaces';
+import { createServerMap } from '../../server/serverMap';
+import { World } from '../../server/world';
+import { mockClient } from '../mocks';
+
+describe('Native interaction sites', () => {
+	let world: World, map: ServerMap, owner: IClient, other: IClient;
+	function join() {
+		const client = mockClient({ map, isConnected: true });
+		world.clients.push(client);
+		world.clientsByAccount.set(client.accountId, client);
+		return client;
+	}
+	function site(id: string) {
+		return visibleScenery(map, published(map)).get(id)!;
+	}
+	function live(id: string) {
+		return map.regions.flatMap(r => r.entities).filter(e => e.editorSceneryId === id);
+	}
+	function act(client: IClient, id: string, part = 0, distance = 1) {
+		const entity = live(id).sort((a, b) => a.y - b.y)[part];
+		Object.assign(client.pony, { x: entity.x - distance, y: entity.y });
+		interactWith(client, entity);
+	}
+	function tick(now: number) {
+		world.now = now * 1000;
+		for (const c of map.controllers) c.update(1, now);
+	}
+	function apply(layout = defaults(map), error?: string) {
+		const install = prepareLayout(world, map, layout, (map.editor?.revision || 0) + 1, published(map));
+		if (typeof install === 'string') throw new Error(install);
+		expect(install(() => error)).equal(error);
+	}
+	function edit(scenery: SceneryObject[], removedScenery?: string[]) {
+		return { ...published(map), scenery: scenery.length ? scenery : undefined, removedScenery };
+	}
+	beforeEach(() => {
+		const unused = {} as any;
+		world = new World({ id: 'test', flags: {} } as any, expedition, { partyChanged: { subscribe() {} } } as any,
+			unused, unused, unused, () => ({}), unused, { stats: () => ({}) } as any);
+		world.maps.push(map = createServerMap('expedition', 0, 4, 4, TileType.Grass));
+		owner = join();
+		other = join();
+	});
+
+	it('preserves both chest controls and contents on a move while duplicates have independent state', () => {
+		const inventory = createInventory();
+		placeChest(createInteractions(world, map), inventory);
+		const id = 'base:wood-chest';
+		const next = { ...site(id), x: 21, range: 2, label: 'Store here' };
+		const copy = { ...next, id: randomUUID(), x: 25 };
+		const original = live(id);
+		inventory.change(owner.characterId, 3);
+		act(owner, id);
+		expect(inventory.count(owner.characterId)).equal(2);
+		const draft = edit([next, copy]);
+		expect(scene(world, map, owner, draft).sites).eql({ [id]: ['Store one wood', 'Take one wood'] });
+		apply(draft, 'no space');
+		expect(live(id)).eql(original);
+		expect(live(copy.id)).empty;
+		expect(map.controllers).length(2);
+		apply(draft);
+		expect(original.every(e => world.getEntityById(e.id) === undefined)).true;
+		expect(live(id).map(e => [e.name, e.x, e.y, e.interactRange])).eql([['Store here', 21, 17, 2], ['Take one wood', 21, 19, 2]]);
+		expect(map.controllers).length(4);
+		act(other, copy.id, 1);
+		expect(inventory.count(other.characterId)).equal(0);
+		act(other, id, 1, 2);
+		expect(other.saysQueue).length(1);
+		act(other, id, 1);
+		expect(inventory.count(other.characterId)).equal(1);
+		expect(owner.saysQueue.map(s => s[1])).eql(['Bag: 2 wood. Shared chest: 1.']);
+		act(owner, copy.id);
+		apply(edit([next]));
+		expect(live(copy.id)).empty;
+		expect(map.controllers).length(2);
+		apply(map.editor!.previous);
+		act(other, copy.id, 1);
+		expect(inventory.count(other.characterId)).equal(2);
+		apply();
+		apply({ ...published(map), tiles: [[2, 1, TileType.Dirt]] });
+		expect(map.placementStates!.has(copy.id)).false;
+		expect(map.controllers).length(2);
+		expect(live(id).find(e => e.name === 'Store one wood')!.x).equal(19);
+	});
+
+	it('keeps elapsed time and the other branch through a move, removal, rollback and blocked return', () => {
+		const bag = createInventory();
+		placeGatheringSpots(createInteractions(world, map), bag, (_, accept) => accept({ amount: 1, respawnSeconds: 8 }));
+		const id = 'base:branch-pine', tree = 'base:wood-tree';
+		const original = site(id);
+		const controllers = () => map.controllers.filter(c => c.placement?.site === id);
+		const old = controllers()[0];
+		const gather = live(tree)[0];
+		act(owner, id);
+		tick(2);
+		apply(edit([{ ...original, x: 22 }]));
+		expect(live(tree)[0]).equal(gather);
+		expect(controllers()).length(1);
+		act(other, id);
+		expect(live(id)).empty;
+		const moved = edit([{ ...original, x: 24 }]);
+		tick(4);
+		apply(moved, 'failed');
+		expect(controllers()[0].placement!.x).equal(22);
+		apply(moved);
+		expect(live(id)).empty;
+		expect(controllers()[0].placement!.x).equal(24);
+		const west = resize(map, published(map), 'west', 1)!;
+		expect(west.impact.blocked).empty;
+		apply(west.next);
+		expect(controllers()[0].placement!.x).equal(32);
+		apply(edit([], [id]));
+		expect(controllers()).empty;
+		old.update(1, 20);
+		tick(8);
+		expect(live(id)).empty;
+		apply(map.editor!.previous);
+		expect(controllers()).length(1);
+		tick(9);
+		expect(live(id)).empty;
+		Object.assign(owner.pony, { x: 32, y: 20 });
+		world.addEntity(owner.pony, map);
+		tick(10);
+		expect(live(id)).empty;
+		world.removeEntity(owner.pony, map);
+		tick(11);
+		expect(live(id)).length(1);
+		expect(live(id)[0].x).equal(32);
+		act(owner, id);
+		expect(live(id)).length(1);
+		expect(bag.count(owner.characterId)).equal(2);
+		expect(bag.count(other.characterId)).equal(1);
+	});
+
+	it('invalidates delayed actions only on successful publication, even after undoing the move', () => {
+		const id = 'base:store';
+		const requests: (() => void)[] = [];
+		let commits = 0;
+		const place = createInteractions(world, map);
+		place.group('store', () => ({}), add => {
+			add('box', 12, 12, 'Store', () => accept => {
+				requests.push(() => accept(() => ({ message: String(++commits) })));
+			});
+		});
+		act(owner, id);
+		const original = live(id)[0];
+		const target = edit([{ ...site(id), x: 14 }]);
+		apply(target, 'not saved');
+		requests[0]();
+		expect(commits).equal(1);
+		act(owner, id);
+		expect(requests).length(2);
+		apply(target);
+		apply(map.editor!.previous);
+		requests[1]();
+		interactWith(owner, original);
+		expect(requests).length(2);
+		expect(commits).equal(1);
+		act(owner, id);
+		expect(requests).length(3);
+		map.controllers[0].dispose!();
+		requests[2]();
+		expect(commits).equal(1);
+	});
+
+	it('keeps unchanged harvest sites clear of relocated boats even before their return', () => {
+		world.maps.push(map = createIslandMap(world, true));
+		owner = join();
+		createInteractions(world, map).group('driftwood', () => ({}), add => {
+			add('tree', 5, 7, 'Harvest', () => ({ message: 'Taken', respawnSeconds: 15 }));
+		});
+		const dock = { ...site('base:return-pier'), x: 5.03125, y: 6 };
+		const probe = () => prepareLayout(world, map, edit([dock]), 1);
+		expect(probe()).equal('Keep the boat trigger clear.');
+		act(owner, 'base:driftwood');
+		expect(live('base:driftwood')).empty;
+		expect(probe()).equal('Keep the boat trigger clear.');
+		apply(edit([dock, { ...site('base:driftwood'), x: 9 }]));
+		tick(16);
+		expect(live('base:driftwood')[0].x).equal(9);
+	});
+
+	it('stops future returns if retiring another part of the site fails after persistence', () => {
+		const id = 'base:stock';
+		createInteractions(world, map).group('stock', () => ({}), add => {
+			add('box', 5, 6, 'Box', () => ({ message: 'Taken', respawnSeconds: 2 }));
+			add('sign', 5, 8, 'Sale', () => ({ message: 'Hello' }));
+		});
+		act(owner, id);
+		expect(live(id)).length(1);
+		world.removeEntity = () => { throw new Error('interrupted'); };
+		expect(() => apply(edit([], [id]))).to.throw('interrupted');
+		expect(map.editorInterrupted).true;
+		tick(3);
+		expect(live(id)).length(1);
+	});
+
+	it('does not let a nested registration overwrite live parts under the same key', () => {
+		const place = createInteractions(world, map);
+		expect(() => place.group('twice', () => ({}), add => {
+			place.group('twice', () => ({}), inner => inner('box', 4, 4, 'Inner', () => ({ message: 'OK' })));
+			add('sign', 5, 5, 'Outer', () => ({ message: 'OK' }));
+		})).to.throw(/site/);
+		expect(live('base:twice').map(e => e.name)).eql(['Inner']);
+		expect(map.controllers).length(1);
+	});
+
+	it('protects site identities, all parts and future returns, including during crop and reload', () => {
+		const id = 'base:stock';
+		const place = createInteractions(world, map);
+		place.group('stock', () => ({}), add => {
+			add('box', 5, 6, 'Box', () => ({ message: 'Taken', respawnSeconds: 30 }));
+			add('sign', 5, 8, 'Sale', () => ({ message: 'Hello' }));
+		});
+		expect(() => place.group('stock', () => ({}), () => {})).to.throw(/site/);
+		expect(() => place.group('bad key', () => ({}), () => {})).to.throw(/site/);
+		const original = site(id);
+		expect(prepareLayout(world, map, edit([{ ...original, y: 30 }]), 1)).a('string');
+		expect(prepareLayout(world, map, edit([{ ...original, range: 5 }]), 1)).a('string');
+		expect(prepareLayout(world, map, edit([{ ...original, collision: 'pass' }]), 1)).a('string');
+		act(owner, id);
+		expect(live(id)).length(1);
+		const raised = { ...published(map), raised: [5 + 6 * map.width] };
+		expect(checkElevation(world, map, raised).error).contain('clear');
+		const moved = edit([{ ...original, x: 18 }]);
+		expect(checkElevation(world, map, { ...moved, raised: raised.raised }).error).equal('');
+		map.spawnArea.x = 16;
+		expect(resize(map, published(map), 'west', -1)!.impact.blocked).not.empty;
+		const crop = resize(map, moved, 'west', -1)!;
+		expect(crop.impact.blocked).empty;
+		apply(crop.next);
+		expect(live(id)).length(1);
+		tick(30);
+		expect(live(id)).length(2);
+		expect(live(id).every(e => e.x === 10)).true;
+	});
+});

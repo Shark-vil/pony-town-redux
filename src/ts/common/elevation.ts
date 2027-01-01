@@ -2,7 +2,9 @@ import { tileHeight, tileWidth } from './constants';
 import * as cliffs from './entities';
 import { Entity, MAX_FLOOR_AREA, Rect } from './interfaces';
 import { copyCount, EDITOR_COPY_LIMIT, EDITOR_PAINT_LIMIT, EditorBounds, EditorLayout, ElevationStroke } from './mapEditor';
-import { toScreenX, toScreenY } from './positionUtils';
+import { toScreenX, toScreenY, toWorldX, toWorldY } from './positionUtils';
+import { ponyCollidersBounds } from './colliders';
+import { rect } from './rect';
 
 export function validElevation({ raised, steps, width, height, tiles }: EditorLayout) {
 	const cells = (a: number[]) => Array.isArray(a) && !!a.length && a.length <= EDITOR_PAINT_LIMIT &&
@@ -67,10 +69,19 @@ export function footprint(bounds: Pick<EditorBounds, 'width' | 'height'>, e: Ent
 	}
 }
 
+export function placementFootprint(entity: Entity) {
+	const bounds = entity.collidersBounds || rect(0, 0, 0, 0);
+	const pony = ponyCollidersBounds;
+	// generateRegionCollider includes left/top pixels but findEntitiesInBounds uses strict edges.
+	return rect(entity.x + toWorldX(bounds.x + pony.x - 1), entity.y + toWorldY(bounds.y + pony.y - 1),
+		toWorldX(bounds.w + pony.w + 1), toWorldY(bounds.h + pony.h + 1));
+}
+
 // Old terraces can pass underneath crowns, webs and spiders with no collision.
-export function sceneryFootprint(bounds: EditorBounds, parts: readonly Entity[], mark: (index: number) => void) {
+export function sceneryFootprint(bounds: EditorBounds, parts: readonly Entity[], mark: (index: number) => void, native = false) {
 	for (const part of parts) {
-		if (part === parts[0] || part.colliders || part.triggerBounds) footprint(bounds, part, mark);
+		if (native) cover(bounds, placementFootprint(part), mark);
+		if (native || part === parts[0] || part.colliders || part.triggerBounds) footprint(bounds, part, mark);
 	}
 }
 

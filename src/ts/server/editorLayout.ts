@@ -17,7 +17,7 @@ import { mapLogic } from './logic';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
 import { logger } from './consoleLogger';
-import { IClient, ServerEntity, ServerMap } from './serverInterfaces';
+import { Controller, IClient, PlacementState, ServerEntity, ServerMap } from './serverInterfaces';
 import { createServerMap, encodeTiles, mapTiles, snapshotTiles, translateY, validMapSize } from './serverMap';
 import { addEntityToRegion, removeEntityFromRegion } from './serverRegion';
 import type { World } from './world';
@@ -91,7 +91,7 @@ function blockers(map: ServerMap, bounds: EditorLayout) {
 		if (!inside(r.x + dx, r.y + dy, bounds) || r.x + dx + r.w > width || r.y + dy + r.h > height) block('Spawn ' + (name || 'start'));
 	}
 	for (const { placement } of map.controllers) {
-		if (placement && !inside(placement.x + dx, placement.y + dy, bounds)) block('Script placement or return');
+		if (placement && !placement.site && !inside(placement.x + dx, placement.y + dy, bounds)) block('Script placement or return');
 	}
 	for (const region of map.regions) {
 		for (const e of region.entities) {
@@ -207,7 +207,7 @@ function fixedGround(map: ServerMap, layout: EditorLayout, docks = dockPlan(map,
 		const x = n % baseWidth + layout.offsetX, y = Math.floor(n / baseWidth) + layout.offsetY;
 		if (inside(x, y, layout)) mark(x + y * layout.width);
 	}
-	for (const c of map.controllers) if (c.placement) reserve(c.placement.footprint);
+	for (const c of map.controllers) if (c.placement && !c.placement.site) reserve(c.placement.footprint);
 	// A slot can hide an entire group that will be present on the next template load.
 	for (const group of map.islandScenery?.groups.values() || []) {
 		for (const e of group.entities) {
@@ -230,7 +230,7 @@ export function checkElevation(world: World, map: ServerMap, layout: EditorLayou
 	const cells = fixedGround(map, layout);
 	const mark = (n: number) => { cells[n] = 1; };
 	for (const item of visibleScenery(map, layout).values()) {
-		sceneryFootprint(layout, sceneryParts(world, map, item), mark);
+		sceneryFootprint(layout, sceneryParts(world, map, item), mark, !!map.editorScenery?.get(item.source)?.bindings);
 	}
 	for (const { sprite, x, y, collision, range } of layout.objects) {
 		const e = createEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, world);
@@ -257,13 +257,16 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 			append(e, e.x + dx, translateY(e.y, dy));
 		}
 	}
-	for (const [id, { parts }] of map.editorScenery || []) {
+	const sites: EditorScene['sites'] = {};
+	for (const [id, { parts, bindings }] of map.editorScenery || []) {
+		if (bindings) sites[id] = parts.map(e => e.name!);
 		for (const e of parts) append(e, e.x + layout.offsetX, translateY(e.y, layout.offsetY), id);
 	}
 	const docks = dockPlan(map, layout);
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true), docks.tiles);
 	return {
 		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
+		sites: map.placementStates && sites,
 		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
@@ -309,6 +312,11 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 		};
 		for (const region of map.regions) {
 			for (const e of region.colliders) if (!e.islandSceneryKey) retain(e);
+		}
+		// A harvest cannot make a temporary berth that becomes invalid on respawn or restart.
+		for (const { placement } of map.controllers) {
+			const pending = placement?.pending;
+			if (pending) retain(pending);
 		}
 		// Slots can hide colliders until the next visitor loads the original island.
 		for (const group of map.islandScenery?.groups.values() || []) group.entities.forEach(retain);
@@ -402,16 +410,30 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		add(entity);
 	}
 	const dockParts: ServerEntity[] = [];
+	const incoming: Controller[] = [];
+	const returning = new Set<ServerEntity>();
+	const states = new Map(map.placementStates);
 	const before = visibleScenery(map, published(map));
 	const after = visibleScenery(map, layout);
 	for (const [id, item] of after) {
 		const old = before.get(id);
 		before.delete(id);
-		if (old && old.disabled === item.disabled && old.source === item.source && old.label === item.label && old.collision === item.collision &&
-			old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
+		if (old && old.disabled === item.disabled && old.source === item.source && old.label === item.label &&
+			old.collision === item.collision && old.range === item.range && old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
 		replaced.add(id);
-		for (const entity of sceneryParts(world, map, item)) {
-			copies.push(entity);
+		const { bindings } = map.editorScenery!.get(item.source)!;
+		const parts = sceneryParts(world, map, item);
+		if (bindings) {
+			const state: PlacementState = states.get(id) || { source: item.source, returns: [] };
+			if (state.source !== item.source) return 'Native interaction ID belongs to another group.';
+			states.set(id, state);
+			for (const [i, bind] of bindings.entries()) {
+				incoming.push(bind(parts[i], state, item.range));
+				if (state.returns[i] !== undefined) returning.add(parts[i]);
+			}
+		}
+		for (const entity of parts) {
+			if (!returning.has(entity)) copies.push(entity);
 			if (map.docks?.has(item.source)) dockParts.push(entity);
 			else add(entity);
 		}
@@ -419,6 +441,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	for (const id of before.keys()) replaced.add(id);
 	const issue = obstruction(map, next, tiles, dx, dy, docks, replaced, dockParts);
 	if (issue) return issue;
+	// Reserve the landing during validation, then leave the object absent until its original deadline.
+	for (const entity of returning) removeEntityFromRegion(getRegionGlobal(next, entity.x, entity.y), entity, next);
 	for (const region of next.regions) {
 		for (let y = 0; y < REGION_SIZE; y++) {
 			const start = (region.y * REGION_SIZE + y) * width + region.x * REGION_SIZE;
@@ -494,11 +518,22 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 				e.region = region;
 			}
 		}
-		for (const { placement } of map.controllers) {
-			if (placement) {
+		for (let i = map.controllers.length - 1; i >= 0; i--) {
+			const controller = map.controllers[i], placement = controller.placement;
+			if (placement?.site && replaced.has(placement.site)) {
+				controller.dispose?.();
+				map.controllers.splice(i, 1);
+			} else if (placement) {
 				shift(placement);
 				shift(placement.footprint);
 			}
+		}
+		if (map.placementStates) {
+			// Original sites can always be restored. Keep duplicate state only while its ID can return.
+			const recoverable = new Set(previous?.scenery?.map(o => o.id));
+			for (const [id, state] of states) if (id !== state.source && !after.has(id) && !recoverable.has(id)) states.delete(id);
+			map.placementStates = states;
+			map.controllers.push(...incoming);
 		}
 		shift(map.spawnArea);
 		map.spawns.forEach(shift);

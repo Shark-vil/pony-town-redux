@@ -188,6 +188,8 @@ export interface EditorScene {
 	season: Season;
 	scenery: Scenery[];
 	docks?: DockInfo[];
+	/** Public labels of native groups. Callbacks and session state stay on the server. */
+	sites?: Record<string, string[]>;
 	x: number;
 	y: number;
 }

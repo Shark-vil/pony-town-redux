@@ -59,7 +59,8 @@ function validEdit(item: SceneryObject) {
 		typeof item.source === 'string' && baseSceneryId.test(item.source) &&
 		typeof item.id === 'string' && (item.id === item.source || /^[a-f0-9-]{36}$/.test(item.id)) &&
 		typeof item.sprite === 'string' && Number.isFinite(item.x) && Number.isFinite(item.y) && validLabel(item.label) &&
-		['sprite', 'pass', 'block'].includes(item.collision) && item.range === 4 && (item.disabled === undefined || item.disabled === true) &&
+		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 4 &&
+		(item.disabled === undefined || item.disabled === true) &&
 		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled'].includes(k));
 }
 
@@ -92,20 +93,21 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 	let added = 0;
 	for (const item of visibleScenery(map, layout).values()) {
 		const source = map.editorScenery?.get(item.source);
-		const parts = source?.parts;
-		if (!parts || getEntityKeys()[parts[0].type] !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
+		if (!source || getEntityKeys()[source.parts[0].type] !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
 		const dock = map.docks?.get(item.source);
+		const { parts, bindings, dormant } = source;
+		if (bindings ? item.collision !== 'sprite' : item.range !== 4) return 'Check the native collision and Use range.';
 		if (item.disabled && !dock?.route || dock && item.collision !== 'sprite') return 'Check the dock route and fixed collision.';
 		if (parts.length > 1 && item.collision === 'block') return 'Use Sprite or Walk through for the whole group.';
 		if (!fits(map, layout, item)) return 'Keep all of ' + item.source + ' inside the map.';
-		if (item.id !== item.source) added += parts.length + source!.dormant.length + Number(!!dock?.attachment);
+		if (item.id !== item.source) added += parts.length + dormant.length + Number(!!dock?.attachment);
 	}
 	if (added > HOUSE_ENTITY_LIMIT) return 'Too many duplicated scenery parts.';
 	return dockPlan(map, layout).error || undefined;
 }
 
 export function sceneryParts(world: World, map: ServerMap, item: SceneryObject): ServerEntity[] {
-	const { parts } = map.editorScenery!.get(item.source)!;
+	const { parts, bindings } = map.editorScenery!.get(item.source)!;
 	const dock = map.docks?.get(item.source);
 	const barrel = dock?.attachment && map.editorScenery!.get(dock.attachment);
 	return groupParts(item, parts, barrel ? barrel.parts : undefined).map(part => {
@@ -113,7 +115,7 @@ export function sceneryParts(world: World, map: ServerMap, item: SceneryObject):
 		const entity: ServerEntity = item.collision === 'sprite' ? { ...part, x, y } :
 			createEntity(part.type, 0, x, y, { ...part.options, editor: { collision: item.collision, range: item.range } }, world);
 		entity.editorSceneryId = item.id;
-		if (item.label && (!dock || part === parts[0])) setEntityName(entity, item.label);
+		if (item.label && (!dock && !bindings || part === parts[0])) setEntityName(entity, item.label);
 		return entity;
 	});
 }

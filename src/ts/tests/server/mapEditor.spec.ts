@@ -1391,6 +1391,53 @@ describe('Map editor', () => {
 				expect(prepareLayout(world, target, moved, 1)).equal('Keep the boat trigger clear.');
 		});
 
+		it('protects native groups with Bind through edits, rollback and defaults and round-trips the site', async () => {
+			const register = (target: ServerMap) => {
+				createInteractions(world, target).group('shelf', () => ({ n: 0 }), add => {
+					add('box', 6, 2, 'Supply', (_, state) => ({ message: 'Count ' + ++state.n }));
+				});
+			};
+			const id = 'base:shelf';
+			register(map);
+			await send({ action: 'open' });
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+			await send({ action: 'open' }, player);
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			const change = { action: 'change', object: { ...original, x: 8, range: 3 } } as const;
+			expect((await send(change, player)).error).contain('Bind');
+			expect((await send({ action: 'remove', id }, player)).error).contain('Bind');
+			expect((await send({ action: 'duplicate', id }, player)).error).contain('Bind');
+			expect((await send(change)).error).undefined;
+			expect(await send(publish)).eql({});
+			admin.loading = player.loading = false;
+			await send({ action: 'open' }, player);
+			expect((await send(rollback, player)).error).contain('Bind');
+			expect((await send({ action: 'defaults', confirm: true }, player)).error).contain('Bind');
+			expect((await send({ action: 'restore', id, confirm: true }, player)).error).contain('Bind');
+			const live = partsOf(id)[0];
+			Object.assign(player.pony, { x: 7, y: 2 });
+			interactWith(player, live);
+			interactWith(player, live);
+			expect(player.saysQueue.at(-1)![1]).equal('Count 2');
+			const record = readFileSync(file, 'utf8');
+			const missing = createServerMap('main', 0, 2, 1);
+			restoreEditor(world, missing);
+			expect(missing.editorIssue).to.exist;
+			expect(readFileSync(file, 'utf8')).equal(record);
+			const fresh = createServerMap('main', 0, 2, 1);
+			register(fresh);
+			world.maps.push(fresh);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			const restored = partsOf(id, fresh)[0];
+			expect(restored).include({ x: 8, y: 2, name: 'Supply', interactRange: 3 });
+			player.map = fresh;
+			interactWith(player, restored);
+			expect(player.saysQueue.at(-1)![1]).equal('Count 1');
+			expect(partsOf(id)[0]).equal(live);
+		});
+
 		it('keeps older panel literals behind connected pins in both saved revisions', async () => {
 			await send({ action: 'open' });
 			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];

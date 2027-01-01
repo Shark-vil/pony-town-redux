@@ -26,6 +26,15 @@ In **Inspect**, tap a registered object or choose it from **Inspect object**. La
 
 The [map registrations](/source/src/ts/server/editorScenery.ts.txt) cover Town's named tree groups and selected barrels, rocks, lanterns and boxes, Expedition's three large pines, rock and torches, and the island pier barrel. The builder supplies the artwork and attachments for the current template. You can rename or move a group without changing the registered sprite. Use a separate placed copy for custom Blueprint behavior. Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, animals, fences, fixed cliffs and unregistered scripts remain under mode control.
 
+## Edit an Expedition interaction
+
+1. With Edit and Bind, choose `wood-tree`, `branch-pine` or `wood-chest` in **Inspect**. The chest has two controls. The box deposits and the sign withdraws. Moving or removing either moves or removes both.
+2. **Label** changes the first part. **Use range** accepts 1–4 tiles for the group. A shorter built-in range still applies. Use **Apply** and **Duplicate**, then move the copy. The registered collision and rules stay with each part.
+3. Check positions in **Playtest**. The preview shows the ready group even if a player just harvested it. Only a published map runs [the actual rules](./gather.md#register-a-movable-group). Test both chests in Play. Moving the original keeps its wood. The duplicate starts empty.
+4. Removing a group stops its interactions and automatic returns. In the same map session a restored original or rolled-back copy keeps its contents, branch count and return deadlines. A harvested tree returns at its new position when the deadline has passed and the spot is free. Restarting creates fresh runtime state. The file stores only the authored settings.
+
+The mode registers the callbacks. The inspector cannot replace those rules with a graph. Place a separate object to bind a custom Blueprint.
+
 ## Move a pier or boat
 
 1. In **Inspect**, choose `harbor-pier` in Town or `return-pier` or `lone-boat` on the island. Drag a plank or the boat, or change X and Y and select **Apply**. The group moves in whole tiles relative to its original anchor. Keep the deck and hull over open water on the original map. Leave room beside other docks and outside the private building area.

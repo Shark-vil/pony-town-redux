@@ -107,7 +107,7 @@ export class MapPreview {
 					});
 					this.baseScenery.set(item.id, parts);
 				}
-				sceneryFootprint(layout, this.baseScenery.get(item.id)!, mark);
+				sceneryFootprint(layout, this.baseScenery.get(item.id)!, mark, !!this.scene.sites?.[item.source]);
 			}
 			for (const { id, x, y, sprite, collision, range } of layout.objects) {
 				const e = createAnEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, mockPaletteManager, this.scene);

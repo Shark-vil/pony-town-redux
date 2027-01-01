@@ -18,7 +18,7 @@ import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
 const denied = { error: 'Map editor access required.' };
-const bindRequired = { error: 'Bind permission required to change, move or remove a bound object or route.' };
+const bindRequired = { error: 'Bind permission required to change, move or remove a bound object, route or native interaction.' };
 const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
 export { editorKey };
@@ -79,7 +79,8 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 // A plain origin shift keeps every bound copy in the same place relative to the template.
 function sameBindings(map: ServerMap, source: EditorLayout, target: EditorLayout) {
 	const bindings = (layout: EditorLayout) => layout.objects.filter(o => o.binding || o.logic)
-		.concat(dockObjects(map, layout).filter(o => map.docks?.get(o.source)?.route));
+		.concat(dockObjects(map, layout).filter(o => map.docks?.get(o.source)?.route))
+		.concat(map.placementStates ? [...visibleScenery(map, layout).values()].filter(o => map.editorScenery?.get(o.source)?.bindings) : []);
 	const bound = new Map(bindings(source).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
 	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);

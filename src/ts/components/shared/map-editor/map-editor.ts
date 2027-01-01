@@ -67,7 +67,8 @@ export class MapEditor implements OnInit, OnDestroy {
 	findObjects() {
 		const query = this.find.trim().toLowerCase();
 		this.matches = query ? this.inspectable.filter(item =>
-			[item.id, item.sprite, item.label, item.logic?.key].some(text => text?.toLowerCase().includes(query))) : this.inspectable;
+			[item.id, item.sprite, item.label, item.logic?.key, ...this.siteNames(item) || []]
+				.some(text => text?.toLowerCase().includes(query))) : this.inspectable;
 	}
 	blueprint?: 'use' | 'logic';
 	pausedUse?: GraphBinding;
@@ -303,7 +304,13 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route);
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site);
+	}
+	private siteNames(item: MapObject) {
+		return 'source' in item ? this.preview?.scene?.sites?.[(item as SceneryObject).source] : undefined;
+	}
+	get site() {
+		return this.selected && this.siteNames(this.selected);
 	}
 	get dock() {
 		return this.scenery && this.preview?.scene?.docks?.find(d => d.id === this.scenery!.source);
@@ -325,6 +332,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return this.selected && this.preview?.baseScenery.get(this.selected.id);
 	}
 	get partNames() {
+		if (this.site) return 'Native · ' + this.site.join(' · ');
 		if (this.dock) return this.parts?.length + ' parts · boat, planks, lights and collision. Move in whole tiles over water.';
 		return this.parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
 	}

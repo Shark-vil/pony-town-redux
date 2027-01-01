@@ -2,13 +2,15 @@ import { box, modeEntities, pine2, sign, tree3 } from '../common/entities';
 import { MapType, Rect, TileType } from '../common/interfaces';
 import { paintPlatforms } from '../common/worldMap';
 import { isOutsideMap } from '../common/collision';
-import { ponyCollidersBounds } from '../common/colliders';
-import { toWorldX, toWorldY } from '../common/positionUtils';
+import { placementFootprint } from '../common/elevation';
+import { baseSceneryId } from '../common/mapEditor';
+import { roundPosition } from '../common/positionUtils';
+import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { rect } from '../common/rect';
 import { saySystem } from './chat';
 import { canUseObject, setEntityName } from './entityUtils';
 import { createServerMap, findEntitiesInBounds, setTile } from './serverMap';
-import { ServerEntity, ServerMap } from './serverInterfaces';
+import { Controller, PlacementBinding, PlacementState, ServerEntity, ServerMap } from './serverInterfaces';
 import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
@@ -60,6 +62,23 @@ export type Place = (
 	use: (characterId: string) => UseResult | PrepareUse
 ) => void;
 
+/** A member of an editable native group. State belongs to this copy for one map session. */
+export type GroupPlace<T extends object> = (
+	kind: PlacementKind, x: number, y: number, name: string,
+	use: (characterId: string, state: T) => UseResult | PrepareUse
+) => void;
+
+/** The original placement function with an opt-in editor registration. */
+export type Interactions = Place & {
+	/**
+	 * Register a permanent map-local site. The builder runs synchronously once during map construction.
+	 * @param key - Unique lowercase site key without the base prefix.
+	 * @param initial - Create the private state of one original or duplicate on its first use.
+	 * @param build - Place the ordered parts of this site, starting with the anchor.
+	 */
+	group<T extends object>(key: string, initial: () => T, build: (place: GroupPlace<T>) => void): void;
+};
+
 /**
  * Server SDK v1. Bind placement to one map. Only a connected, visible player on that map
  * within four tiles (or a shorter range set by the catalog) can use the object.
@@ -73,21 +92,36 @@ export type Place = (
  * place('pine', 13, 20, 'Try me', () => ({ message: 'Back soon!', respawnSeconds: 8 }));
  * ```
  */
-export function createInteractions(world: World, map: ServerMap): Place {
-	return (kind, x, y, name, use) => {
+export function createInteractions(world: World, map: ServerMap): Interactions {
+	function make(kind: PlacementKind, x: number, y: number, name: string) {
 		if (!Number.isFinite(x) || !Number.isFinite(y) || isOutsideMap(x, y, map) || !name.trim()) {
 			throw new Error(`Invalid placement for ${kind} at (${x}, ${y})`);
 		}
+		const entity = objects[kind](x, y) as ServerEntity;
+		roundPosition(entity);
+		setEntityName(entity, name);
+		return entity;
+	}
 
-		const placement = { x, y, footprint: rect(0, 0, 0, 0) };
-		function spawn() {
-			const entity = objects[kind](placement.x, placement.y) as ServerEntity;
-			setEntityName(entity, name);
-			entity.interactRange = Math.min(4, entity.interactRange || 4);
+	function bind(first: ServerEntity, range: number, state: PlacementState, index: number,
+		use: (id: string) => UseResult | PrepareUse): Controller {
+		const { x, y, editorSceneryId: site } = first;
+		const footprint = placementFootprint(first);
+		let active = true;
+		// Spawn from the authored template, never the harvested instance or its retired entity ID.
+		const template = { ...first, id: 0, region: undefined };
+		const placement = {
+			x, y, site, footprint,
+			get pending(): ServerEntity | undefined {
+				return state.returns[index] === undefined ? undefined : { ...template, x: this.x, y: this.y };
+			},
+		};
+		function attach(entity: ServerEntity) {
+			entity.interactRange = Math.min(range, entity.interactRange || 4);
 			entity.interact = (target, client) => {
 				const { accountId, characterId, pony, interactionRevision } = client;
 				const revision = map.editor;
-				const valid = () => client.interactionRevision === interactionRevision && map.editor === revision &&
+				const valid = () => active && client.interactionRevision === interactionRevision && map.editor === revision &&
 					target === entity && client.pony === pony &&
 					client.characterId === characterId && client.accountId === accountId && canUseObject(world, map, client, entity);
 				if (!valid()) return;
@@ -95,7 +129,7 @@ export function createInteractions(world: World, map: ServerMap): Place {
 				const finish = ({ message, respawnSeconds }: UseResult) => {
 					if (respawnSeconds !== undefined && Number.isFinite(respawnSeconds) && respawnSeconds > 0) {
 						world.removeEntity(entity, map);
-						due = world.now / 1000 + respawnSeconds;
+						state.returns[index] = world.now / 1000 + respawnSeconds;
 					}
 					saySystem(client, message);
 				};
@@ -108,30 +142,66 @@ export function createInteractions(world: World, map: ServerMap): Place {
 					finish(commit());
 				});
 			};
-			return world.addEntity(entity, map);
 		}
-
-		let due: number | undefined;
-		const first = spawn();
-		const bounds = first.collidersBounds || rect(0, 0, 0, 0);
-		const pony = ponyCollidersBounds;
-		// generateRegionCollider includes left/top pixels but findEntitiesInBounds uses strict edges.
-		const footprint = placement.footprint = rect(first.x + toWorldX(bounds.x + pony.x - 1), first.y + toWorldY(bounds.y + pony.y - 1),
-			toWorldX(bounds.w + pony.w + 1), toWorldY(bounds.h + pony.h + 1));
-		map.controllers.push({
+		attach(first);
+		return {
 			placement,
 			initialize() { },
+			dispose() { active = false; },
 			update(_, now) {
-				if (due === undefined || now < due || !world.maps.includes(map)) return;
+				const due = state.returns[index];
+				if (!active || due === undefined || now < due || map.editorInterrupted || !world.maps.includes(map)) return;
 				if (findEntitiesInBounds(map, footprint).some(e => e.client)) {
-					due = now + 1;
+					state.returns[index] = now + 1;
 					return;
 				}
-				due = undefined;
-				spawn();
+				const next = placement.pending!;
+				attach(next);
+				world.addEntity(next, map);
+				state.returns[index] = undefined;
 			},
-		});
+		};
+	}
+
+	const place: Place = (kind, x, y, name, use) => {
+		const entity = make(kind, x, y, name);
+		const controller = bind(entity, 4, { source: '', returns: [] }, 0, use);
+		world.addEntity(entity, map);
+		map.controllers.push(controller);
 	};
+	function group<T extends object>(key: string, initial: () => T, build: (place: GroupPlace<T>) => void) {
+		const id = 'base:' + key;
+		const entries = map.editorScenery ||= new Map();
+		const checkKey = () => {
+			if (!baseSceneryId.test(id) || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT)
+				throw new Error('Invalid interaction site: ' + id);
+		};
+		checkKey();
+		const parts: ServerEntity[] = [];
+		const bindings: PlacementBinding[] = [];
+		let open = true;
+		build((kind, x, y, name, use) => {
+			if (!open || parts.length >= HOUSE_ENTITY_LIMIT) throw new Error('Invalid group placement: ' + id);
+			const part = make(kind, x, y, name);
+			part.editorSceneryId = id;
+			const index = parts.push(part) - 1;
+			bindings.push((entity, state, range) => bind(entity, range, state, index,
+				actor => use(actor, (state.value ||= initial()) as T)));
+		});
+		open = false;
+		if (!parts.length) throw new Error('Empty interaction site: ' + id);
+		checkKey(); // Another registration can run inside the builder.
+		entries.set(id, { parts, dormant: [], bindings });
+		const state: PlacementState = { source: id, returns: [] };
+		(map.placementStates ||= new Map()).set(id, state);
+		parts.forEach((part, i) => {
+			const entity = { ...part };
+			const controller = bindings[i](entity, state, 4);
+			world.addEntity(entity, map);
+			map.controllers.push(controller);
+		});
+	}
+	return Object.assign(place, { group });
 }
 
 /**
@@ -164,7 +234,7 @@ export function placePlatforms(map: ServerMap, x: number, y: number, platforms: 
  * ```
  */
 export function createMode<Id extends string>(
-	id: Id, x: number, y: number, build: (place: Place, world: World, map: ServerMap) => void
+	id: Id, x: number, y: number, build: (place: Interactions, world: World, map: ServerMap) => void
 ) {
 	if (!id.trim() || id === 'house' || id === 'island') throw new Error(`Invalid public map name "${id}"`);
 	return {

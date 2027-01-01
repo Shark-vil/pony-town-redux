@@ -114,6 +114,14 @@ export const enum MapUsage {
 	Party,
 }
 
+export interface PlacementState {
+	source: string;
+	value?: object;
+	returns: (number | undefined)[];
+}
+
+export type PlacementBinding = (entity: ServerEntity, state: PlacementState, range: number) => Controller;
+
 export interface ServerDock extends DockInfo {
 	area: Rect;
 	decks: Rect[];
@@ -158,7 +166,9 @@ export interface ServerMap extends IMap<ServerRegion> {
 	docks?: Map<string, ServerDock>;
 	/** Fixed shore and water before island owners load or paint their floors. */
 	dockGround?: Uint8Array;
-	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[] }>;
+	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[]; bindings?: PlacementBinding[] }>;
+	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
+	placementStates?: Map<string, PlacementState>;
 	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;
@@ -358,7 +368,7 @@ export interface ServerEntityWithClient extends ServerEntity {
 }
 
 export interface Controller {
-	placement?: Point & { footprint: Rect };
+	placement?: Point & { footprint: Rect; site?: string; readonly pending?: ServerEntity };
 	initialize(now: number): void;
 	update(delta: number, now: number): void;
 	dispose?(): void;

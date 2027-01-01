@@ -1,6 +1,6 @@
 import { isDev } from '../../../common/accountUtils';
 import type { ScriptReport } from '../../../common/scriptReport';
-import type { Place } from '../../../server/sdk';
+import type { Interactions } from '../../../server/sdk';
 import type { World } from '../../../server/world';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { Initialize, Proposal, RequestRule } from '../../../server/scripts/contract';
@@ -48,18 +48,19 @@ export function gatheringRules(world: World, map: ServerMap): RequestRule<Resour
 	};
 }
 
-export function placeGatheringSpots(place: Place, inventory: Inventory, request: RequestRule<Resource>) {
+export function placeGatheringSpots(place: Interactions, inventory: Inventory, request: RequestRule<Resource>) {
 	function gather(kind: Resource, x: number, y: number, name: string) {
-		let branches = 2;
-		function commit(id: string, { amount, respawnSeconds }: Proposal) {
+		function commit(id: string, state: { branches: number }, { amount, respawnSeconds }: Proposal) {
 			if (!inventory.change(id, amount)) return { message: 'Bag full. Store wood in the chest.' };
 			const message = `Gathered ${amount} wood. Bag: ${inventory.count(id)}.`;
 			if (kind === 'tree') return { message, respawnSeconds };
-			if (--branches) return { message: message + ' One branch left.' };
-			branches = 2;
+			if (--state.branches) return { message: message + ' One branch left.' };
+			state.branches = 2;
 			return { message: message + ' The pine will regrow.', respawnSeconds };
 		}
-		place(kind, x, y, name, id => accept => request(kind, proposal => accept(() => commit(id, proposal))));
+		place.group(kind === 'tree' ? 'wood-tree' : 'branch-pine', () => ({ branches: 2 }), add => {
+			add(kind, x, y, name, (id, state) => accept => request(kind, proposal => accept(() => commit(id, state, proposal))));
+		});
 	}
 
 	gather('tree', 13, 17, 'Gather wood');
