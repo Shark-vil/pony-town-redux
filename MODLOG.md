@@ -73,3 +73,5 @@ After 36372a9c, [guarded live Logic collision and returns](plans/framework-log.m
 After 8dd23505, [restored reward confirmations from retired speakers](plans/framework-log.md#deliver-the-reward-even-if-the-chest-disappears). Verified the private balance and the separate public notice in two live clients.
 
 After a2ff1da0, [isolated failed mode sends](plans/framework-log.md#recover-individual-mode-sends). Checked two recipients, close retries, kicks, travel and publication. Independent combined review approved all ten fixes.
+
+After ba37142a, [added Duplicate for placed objects](plans/framework-log.md#duplicate-a-placed-object). Checked the shared copy limit, Bind, version checks, keyboard targeting, independent one-use claims and saved values.

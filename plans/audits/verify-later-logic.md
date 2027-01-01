@@ -122,3 +122,9 @@ On 8dd23505 wire On Use to Open locked chest and connect done to Remove on Self.
 On a2ff1da0 attach two clients to personal panels. Throw once on A's channel opening, panel show or empty panel frame and run a world tick. The exception interrupts B. With an outer diagnostic catch, the following sync sent state to A without the missed handshake, or left A's old panel visible after a missed clear. A failed event also blocked the next recipient.
 
 On the first fix e8d7a17e throw on close during a forced kick or map transfer. Player removal stops before the region and account cleanup. Travel stops after queueing. The [retest](../framework-log.md#recover-individual-mode-sends) checks ordinary cleanup, the next state frame and publication failure handling.
+
+## Duplicate and the keyboard cursor
+
+On ba37142a place a barrel in Inspect, then try Duplicate. The button appeared only for registered scenery. Sending the existing command with a placed ID returned `Invalid map edit.` Four new [server cases](../../src/ts/tests/server/mapEditor.spec.ts) failed across decorative, direct Use, Use v1 and Logic copies.
+
+On the first proposal select a trader at (14.5, 18.5), set it to (25.5, 6.5), Apply and use Duplicate. Tab from Tools to the map grid and press Enter. Chrome moved the new copy from (27.5, 6.5) back to (14.5, 18.5). Omitting Duplicate sent the original back to the same stale cell. The [client test](../../src/ts/tests/client/mapEditor.spec.ts) failed on the cursor assertion. After sharing the dropdown's centering behavior across Apply, Duplicate and Restore, both Enter trials kept their coordinates. Dragging still follows the pointer.

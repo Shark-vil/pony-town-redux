@@ -223,9 +223,11 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.find = '';
 			this.findObjects();
 			const item = this.inspectable.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
+			const moved = command.action === 'change' && command.object === this.selected &&
+				(command.object.x !== this.original?.x || command.object.y !== this.original?.y);
+			if (item && (moved || command.action === 'restore' || command.action === 'duplicate')) this.centerOn(item);
 			this.inspect(item);
-			if ((command.action === 'restore' || command.action === 'duplicate') && item) this.center = { x: item.x, y: item.y };
-			if (command.action === 'duplicate') this.message = 'Duplicate selected. Drag the group or enter its position.';
+			if (command.action === 'duplicate') this.message = 'Duplicate selected. Drag it or enter its position.';
 			if (command.action === 'change') this.message = 'Object updated.';
 			if (command.action === 'place') this.setTool('Inspect');
 			this.draw();
@@ -299,12 +301,15 @@ export class MapEditor implements OnInit, OnDestroy {
 		const query = this.search.trim().toLowerCase();
 		this.items = this.palette.filter(i => i.name.toLowerCase().includes(query) || i.key.toLowerCase().includes(query));
 	}
+	private centerOn(item: MapObject) {
+		this.center = { x: item.x, y: item.y };
+		this.cursor = this.cell(item);
+	}
 	selectById(id: string) {
 		if (this.busy || this.pendingObject) return;
 		const item = this.inspectable.find(item => item.id === id);
 		if (item) {
-			this.center = { x: item.x, y: item.y };
-			this.cursor = this.cell(item);
+			this.centerOn(item);
 			this.select(item);
 		}
 	}

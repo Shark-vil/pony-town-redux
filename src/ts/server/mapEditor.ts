@@ -1,4 +1,4 @@
-import { isEqual } from 'lodash';
+import { cloneDeep, isEqual } from 'lodash';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
 import { elevate } from '../common/elevation';
@@ -18,7 +18,7 @@ import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
 const denied = { error: 'Map editor access required.' };
-const bindRequired = { error: 'Bind permission required to change, move or remove a bound object, route or native interaction.' };
+const bindRequired = { error: 'Bind permission required to change, move, duplicate or remove a bound object, route or native interaction.' };
 const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
 export { editorKey };
@@ -118,6 +118,16 @@ function publish(world: World, map: ServerMap, access: EditorAccess, layout: Edi
 		world.cancelMapInteractions(map);
 		return { error: map.editorIssue };
 	}
+}
+
+function duplicateObject(source: MapObject, width: number) {
+	const copy = cloneDeep(source);
+	copy.id = randomUUID();
+	copy.x += copy.x + 2 < width ? 2 : -2;
+	if (copy.binding?.graph) copy.binding.graph.id = copy.id;
+	// Keep Find by key pointing to its authored targets, including the original.
+	if (copy.logic) delete copy.logic.key;
+	return copy;
 }
 
 function edit(world: World, map: ServerMap, client: IClient, access: EditorAccess, request: EditorRequest): EditorResult {
@@ -246,7 +256,6 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 				}
 				break;
 			}
-			if (request.action === 'duplicate') return invalid;
 			const index = layout.objects.findIndex(item => item.id === id);
 			if (index === -1) return { error: 'Select an object in this draft.' };
 			const objects = layout.objects.slice();
@@ -254,14 +263,17 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			if (!access.bind && (scripted(objects[index]) || request.action === 'change' && scripted(request.object))) return bindRequired;
 			if (request.action === 'remove') objects.splice(index, 1);
 			else {
-				const action = resolveBinding(world.mode, request.object);
+				if (request.action === 'duplicate' && copyCount(layout) >= HOUSE_ENTITY_LIMIT) return { error: 'Object limit reached.' };
+				const item = request.action === 'change' ? request.object : duplicateObject(objects[index], layout.width);
+				const action = resolveBinding(world.mode, item);
 				if (typeof action === 'string') return { error: action };
-				if (!validObject(request.object, layout, world.mode.operations)) return { error: 'Check the sprite, position, label, collision and use range.' };
-				const logicKey = request.object.logic?.key;
+				if (!validObject(item, layout, world.mode.operations)) return { error: 'Check the sprite, position, label, collision and use range.' };
+				const logicKey = item.logic?.key;
 				if (logicKey !== undefined && objects.some((o, i) => i !== index && o.logic?.key === logicKey))
 					return { error: 'Logic key ' + logicKey + ' is already used in this map.' };
-				objects[index] = request.object;
-				selected = id;
+				if (request.action === 'duplicate') objects.push(item);
+				else objects[index] = item;
+				selected = item.id;
 			}
 			next = { ...layout, objects };
 			break;

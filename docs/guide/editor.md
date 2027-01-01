@@ -10,7 +10,7 @@ Map and Blueprint fill the browser window. **Tools** hides the map sidebar and b
 
 Check the server ID, map, instance and revision in the header. Bring the creator to that instance. Choose **Access**, find their character, check **Edit**, then **Save access**. They can open Map editor here. To change their rights, select **Bind** or **Publish** separately. Clear Edit and save to revoke the grant. Saving closes their private draft, so let them finish first. Existing party, house and building permissions remain independent.
 
-Edit allows private drafts. Add Publish to apply a revision or roll it back. Add Bind to [set a Use action](./actions.md), move or edit a bound copy, change a boat route, or remove a bound group. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
+Edit allows private drafts. Add Publish to apply a revision or roll it back. Add Bind to [set a Use action](./actions.md), move, duplicate or edit a bound copy, change a boat route, or remove a bound group. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
 
 ## Try a private draft
 
@@ -19,6 +19,12 @@ Edit allows private drafts. Add Publish to apply a revision or roll it back. Add
 3. In **Inspect**, name the copy, select **Solid tile** and set Use range to 2 tiles. Click **Apply**. Drag the copy, or type coordinates and click **Apply**. Choose **Reset fields** to cancel unapplied changes. Try Remove, Undo and Redo. The selector identifies each copy even if two overlap.
 4. Choose **Playtest**. The map grid receives focus. Walk up to the table with the arrow keys. You can also tap the ground. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
 5. Choose **End playtest** to return to the grid. Choose **Cancel → Discard** to return to the game. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
+
+## Duplicate a placed object
+
+In **Inspect**, select a copy. Apply or reset any changes, then choose **Duplicate**. The editor selects the new copy two tiles to the right, or to the left near the edge. Drag it clear of any overlap or set **X** and **Y**. Applying coordinates moves the view and keyboard cursor to that copy. Undo removes just that duplicate. Redo brings it back with the same ID.
+
+A decorative copy needs Edit. Direct Use, Use v1 and Logic also need Bind. The duplicate keeps its settings, arguments, trigger size and wires. It gets a fresh placement ID, its own one-use claims and trader stock, and the initial values of object variables. Map and player variables still use their shared scopes. A Use v1 graph takes the new ID. A Logic key stays on the original. **Find by key** still points to the same targets. Use **Self** for behavior that should act on each copy separately.
 
 ## Remove base scenery
 

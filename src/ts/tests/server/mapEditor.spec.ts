@@ -26,7 +26,7 @@ import { createChannel, receiveMode, syncChannel } from '../../server/modeNetwor
 import { createInteractions } from '../../server/sdk';
 import { interactWith, updateClientCharacter } from '../../server/playerUtils';
 import { createCoinAction } from './fixtures/coin';
-import { EDITOR_HISTORY_LIMIT } from '../../server/constants';
+import { EDITOR_HISTORY_LIMIT, HOUSE_ENTITY_LIMIT } from '../../server/constants';
 import * as db from '../../server/db';
 import { editorAccess, editorKey, manageEditor } from '../../server/mapEditor';
 import { town } from '../../server/maps/town';
@@ -505,6 +505,66 @@ describe('Map editor', () => {
 			const result = await send({ action: 'change', object });
 			expect(result.error).undefined;
 			return object;
+		}
+
+		it('duplicates decorative copies within the shared limit near the right border', async () => {
+			await send({ action: 'open' });
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: false, bind: false } });
+			await send({ action: 'open' }, player);
+			const placed = await send({ action: 'place', sprite, x: map.width - .5, y: 1.5 }, player);
+			const command = { action: 'duplicate', id: placed.selected! } as const;
+			for (let i = 1; i < HOUSE_ENTITY_LIMIT; i++) {
+				const result = await send(command, player);
+				expect(result.error).undefined;
+				expect(result.layout!.objects[i].x).equal(map.width - 2.5);
+			}
+			expect((await send(command, player)).error).contain('limit');
+			expect((await send(publish, player)).error).contain('access');
+			expect(copies()).empty;
+		});
+
+		for (const path of ['direct Use', 'Use v1']) {
+			it('duplicates ' + path + ' with a fresh claim, preserving the original and requiring Bind', async () => {
+				await send({ action: 'open' });
+				const binding: GraphBinding | UseBinding = path === 'direct Use' ? directUse(operations[1], 1) :
+					{ event: coin.event, graph: useGraph('original-id', operations[1]), args: coin.args };
+				const original = await place(binding);
+				expect(await send(publish)).eql({});
+				ready();
+				interactWith(player, copies()[0]);
+				expect(map.editor!.claimed.size).equal(1);
+				await send({ action: 'open' });
+				const [guest] = (await send({ action: 'people' })).people!;
+				await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+				await send({ action: 'open' }, player);
+				const command = { action: 'duplicate', id: original.id } as const;
+				expect((await send(command, player)).error).contain('Bind');
+				operations[1].version = 2;
+				expect((await send(command)).error).contain('version');
+				operations[1].version = 1;
+				const result = await send(command);
+				expect(result.error).undefined;
+				const copy = result.layout!.objects[1];
+				expect(copy.id).equal(result.selected).and.not.equal(original.id);
+				expect(copy).eql({ ...original, x: 6.5, id: copy.id, binding: binding.graph ?
+					{ ...binding, graph: useGraph(copy.id, operations[1]) } : binding });
+				if (binding.graph) expect(binding.graph.id).equal('original-id');
+				expect((await send({ action: 'undo' })).layout!.objects).eql([original]);
+				expect((await send({ action: 'redo' })).layout!.objects).eql([original, copy]);
+				expect(copies()).length(1);
+				expect(await send(publish)).eql({});
+				ready();
+				interactWith(admin, copies().find(o => o.editorId === original.id)!);
+				expect(admin.saysQueue).empty;
+				const target = copies().find(o => o.editorId === copy.id)!;
+				interactWith(player, target);
+				expect(map.editor!.claimed.size).equal(1);
+				world.now += 500;
+				interactWith(player, target);
+				expect(player.saysQueue.map(s => s[1])).include('Coin +1 · Your balance is 2.');
+				expect(map.editor!.claimed.size).equal(2);
+			});
 		}
 
 		it('compiles only a complete typed Use graph and never runs a parallel direct binding', async () => {
@@ -2159,6 +2219,47 @@ describe('Map editor', () => {
 			restoreEditor(world, other);
 			expect(other.width).equal(16);
 			expect(editorAccess(world, other, player)).null;
+		});
+
+		it('duplicates Logic without cloning its lookup key or saved object values', async () => {
+			const logic: ObjectLogic = { key: 'vault', area: { w: 2, h: 3 }, graph: {
+				schema: 2, types: 1, variables: [{ name: 'stock', type: 'int', scope: 'object', initial: 1, persist: true }],
+				nodes: [{ id: 'use', op: 'event.use', version: 1 }, { id: 'find', op: 'object.find', version: 1, values: { key: 'vault' } },
+					{ id: 'take', op: 'var.take', version: 1, name: 'stock', values: { amount: 1 } },
+					{ id: 'say', op: 'player.say', version: 1, values: { text: 'Taken' } }],
+				execution: [['use.next', 'take.in'], ['take.taken', 'say.in']], values: [['use.actor', 'say.player']],
+			} };
+			await send({ action: 'open' });
+			const placed = await send({ action: 'place', sprite: 'barrel', x: 4.5, y: 5.5 });
+			const original = { ...placed.layout!.objects[0], logic };
+			expect((await send({ action: 'change', object: original })).error).undefined;
+			expect(await send(publish)).eql({});
+			function take(id: string) {
+				admin.loading = player.loading = false;
+				world.now += 1000;
+				interactWith(player, map.regions.flatMap(r => r.entities).find(e => e.editorId === id)!);
+				return player.saysQueue.splice(0).filter(s => s[1] === 'Taken').length;
+			}
+			expect(take(original.id)).equal(1);
+			mapLogic(world, map).flush();
+			await send({ action: 'open' });
+			const result = await send({ action: 'duplicate', id: original.id });
+			expect(result.error).undefined;
+			const copy = result.layout!.objects[1];
+			expect(copy.logic).eql({ graph: logic.graph, area: logic.area });
+			expect(original.logic.key).equal('vault');
+			expect(await send(publish)).eql({});
+			visit(createServerMap('main', MapType.None, 2, 1, TileType.Grass));
+			restoreEditor(world, map);
+			expect(map.editorIssue).undefined;
+			expect(map.editor!.layout.objects).eql([original, copy]);
+			expect(take(original.id)).equal(0);
+			expect(take(copy.id)).equal(1);
+			expect(take(copy.id)).equal(0);
+			await send({ action: 'open' });
+			expect(await send({ action: 'rollback', confirm: true })).eql({});
+			expect(map.editor!.layout.objects).eql([original]);
+			expect(take(original.id)).equal(0);
 		});
 
 		it('restores graph data with fresh claims and preserves the file on a version mismatch', async () => {

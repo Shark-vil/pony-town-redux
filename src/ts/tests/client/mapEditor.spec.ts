@@ -897,6 +897,30 @@ describe('Map editor', () => {
 		expect(focus.calledTwice).true;
 	});
 
+	it('centers a duplicate and protects unapplied fields from a second request', async () => {
+		const original = { id: 'source', sprite: 'barrel', x: 2, y: 3, label: '', collision: 'sprite', range: 2 } as const;
+		const copy = { ...original, id: 'copy', x: 4 };
+		const layout = { width: 16, height: 16, offsetX: 0, offsetY: 0, tiles: [], objects: [original, copy] };
+		const send = stub().resolves({ layout, selected: copy.id });
+		const editor = new Editor({ mapEditorAccess: { value: { bind: false } }, editor: {}, send } as any, cd);
+		stub(editor, 'draw');
+		editor.select(original);
+		await editor.send({ action: 'duplicate', id: original.id });
+		expect(editor.selected).eql(copy);
+		expect(editor.center).eql({ x: 4, y: 3 });
+		expect(editor.cursor).eql({ x: 4, y: 3 });
+		editor.selected!.label = 'Changed';
+		await editor.send({ action: 'duplicate', id: copy.id });
+		expect(send.calledOnce).true;
+		expect(editor.selected!.label).equal('Changed');
+		expect(copy.label).equal('');
+		editor.selected!.x = 12.5;
+		send.resolves({ layout: { ...layout, objects: [original, editor.selected] }, selected: copy.id });
+		await editor.send({ action: 'change', object: editor.selected! });
+		expect(editor.center).eql({ x: 12.5, y: 3 });
+		expect(editor.cursor).eql({ x: 12, y: 3 });
+	});
+
 	it('keeps unapplied Use fields until Apply, Reset fields or a confirmed close', async () => {
 		const original = { id: 'copy', sprite: 'barrel', x: 2, y: 3, label: '', collision: 'sprite', range: 2 } as const;
 		const other = { ...original, id: 'other' };
