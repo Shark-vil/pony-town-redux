@@ -11,6 +11,7 @@ import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { compileGraph, objectLogicError } from '../common/logicGraph';
+import { dockObjects, dockPlan, dockSurface } from './editorDocks';
 import { inside, sceneryError, sceneryParts, validLabel, validScenery, visibleScenery } from './editorScenery';
 import { mapLogic } from './logic';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
@@ -18,7 +19,7 @@ import { setEntityName } from './entityUtils';
 import { logger } from './consoleLogger';
 import { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { createServerMap, encodeTiles, mapTiles, snapshotTiles, translateY, validMapSize } from './serverMap';
-import { addEntityToRegion } from './serverRegion';
+import { addEntityToRegion, removeEntityFromRegion } from './serverRegion';
 import type { World } from './world';
 
 const available = new Set(editorEntities.map(item => item.type));
@@ -84,8 +85,10 @@ function blockers(map: ServerMap, bounds: EditorLayout) {
 	if (bounds.offsetX <= -baseWidth || bounds.offsetY <= -baseHeight) block('Original map');
 	if (map.editableArea && (bounds.offsetX < 0 || bounds.offsetY < 0 ||
 		bounds.offsetX + baseWidth > width || bounds.offsetY + baseHeight > height)) block('Saved building area');
-	for (const [name, r] of [['start', map.spawnArea] as const, ...map.spawns]) {
-		if (!inside(r.x + dx, r.y + dy, bounds) || r.x + dx + r.w > width || r.y + dy + r.h > height) block('Spawn ' + name);
+	const { arrivals } = dockPlan(map, bounds);
+	for (const [name, r] of [['', map.spawnArea] as const, ...map.spawns]) {
+		if (arrivals.has(name)) continue;
+		if (!inside(r.x + dx, r.y + dy, bounds) || r.x + dx + r.w > width || r.y + dy + r.h > height) block('Spawn ' + (name || 'start'));
 	}
 	for (const { placement } of map.controllers) {
 		if (placement && !inside(placement.x + dx, placement.y + dy, bounds)) block('Script placement or return');
@@ -163,7 +166,7 @@ export function resize(map: ServerMap, layout: EditorLayout, edge: EditorEdge, r
 	return { next, impact };
 }
 
-function terrain(map: ServerMap, bounds: EditorBounds, source: Uint8Array) {
+function terrain(map: ServerMap, bounds: EditorBounds, source: Uint8Array, dockTiles: Map<number, TileType>) {
 	const { width, height, offsetX, offsetY } = bounds;
 	const w = map.editor?.baseWidth || map.width, h = map.editor?.baseHeight || map.height;
 	const result = new Uint8Array(width * height);
@@ -172,18 +175,22 @@ function terrain(map: ServerMap, bounds: EditorBounds, source: Uint8Array) {
 	for (let y = Math.max(0, -offsetY); y < Math.min(h, height - offsetY); y++) {
 		result.set(source.subarray(y * w + start, y * w + end), (y + offsetY) * width + start + offsetX);
 	}
+	for (const [n, tile] of dockTiles) result[n] = dockSurface(tile, result[n]);
 	return result;
 }
 
 /** The client sees blocked cells, not player positions, controller state or trigger payloads. */
-function fixedGround(map: ServerMap, layout: EditorLayout) {
+function fixedGround(map: ServerMap, layout: EditorLayout, docks = dockPlan(map, layout)) {
 	const { dx, dy } = translation(map, layout);
 	const cells = new Uint8Array(layout.width * layout.height);
 	const mark = (n: number) => { cells[n] = 1; };
 	const reserve = (r: Rect, ox = dx, oy = dy) => cover(layout, { ...r, x: r.x + ox, y: r.y + oy }, mark);
-	reserve(map.spawnArea);
-	for (const r of map.spawns.values()) reserve(r);
-	for (const deck of map.woodenDecks || []) reserve(deck, layout.offsetX, layout.offsetY);
+	if (!docks.arrivals.has('')) reserve(map.spawnArea);
+	for (const [name, r] of map.spawns) if (!docks.arrivals.has(name)) reserve(r);
+	for (const r of docks.arrivals.values()) if (r) reserve(r, 0, 0);
+	for (const r of docks.triggers) reserve(r, 0, 0);
+	for (const deck of docks.decks) reserve(deck, 0, 0);
+	if (!map.docks) for (const deck of map.woodenDecks || []) reserve(deck, layout.offsetX, layout.offsetY);
 	for (const n of map.lockedTiles) {
 		const x = n % map.width + dx, y = Math.floor(n / map.width) + dy;
 		if (inside(x, y, layout)) mark(x + y * layout.width);
@@ -253,17 +260,20 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	for (const [id, { parts }] of map.editorScenery || []) {
 		for (const e of parts) append(e, e.x + layout.offsetX, translateY(e.y, layout.offsetY), id);
 	}
-	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true));
+	const docks = dockPlan(map, layout);
+	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true), docks.tiles);
 	return {
 		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
-		reserved: fromByteArray(encodeTiles(fixedGround(map, layout))),
+		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
+		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
 		type: map.type, season: map.state.environment?.season || world.season, scenery, x: client.pony.x + dx, y: client.pony.y + dy,
 	};
 }
 
 // Test the editor layer alone. Slot furniture and seasonal scenery can disappear before the next load.
-function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx: number, dy: number) {
+function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx: number, dy: number,
+	docks: ReturnType<typeof dockPlan>, replaced: Set<string>, dockParts: ServerEntity[]) {
 	const probe = createBaseEntity(PONY_TYPE, 0, 0, 0);
 	const blocked = (x: number, y: number) => {
 		probe.x = x + dx;
@@ -286,9 +296,31 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 		}
 		return false;
 	};
-	if (intersects(map.spawnArea)) return 'Keep the starting spawn clear.';
+	// A relocated route can meet an unchanged collider. Probe it here, before adding the pier's own railings.
+	if (docks.triggers.length) {
+		const piers = new Set(dockObjects(map, published(map)).map(o => o.id));
+		const retained: ServerEntity[] = [];
+		const retain = (e: ServerEntity) => {
+			if (!e.colliders || e.editorId || e.client || (e.flags & EntityFlags.Movable) ||
+				e.editorSceneryId && (replaced.has(e.editorSceneryId) || piers.has(e.editorSceneryId))) return;
+			const copy = { ...e, x: e.x + dx, y: translateY(e.y, dy) };
+			retained.push(copy);
+			addEntityToRegion(getRegionGlobal(candidate, copy.x, copy.y), copy, candidate);
+		};
+		for (const region of map.regions) {
+			for (const e of region.colliders) if (!e.islandSceneryKey) retain(e);
+		}
+		// Slots can hide colliders until the next visitor loads the original island.
+		for (const group of map.islandScenery?.groups.values() || []) group.entities.forEach(retain);
+		const onDock = (r: Rect) => intersects({ ...r, x: r.x - dx, y: r.y - dy });
+		for (const arrival of docks.arrivals.values()) if (arrival && onDock(arrival)) return 'Keep dock arrivals clear.';
+		if (docks.triggers.some(onDock)) return 'Keep the boat trigger clear.';
+		for (const e of retained) removeEntityFromRegion(getRegionGlobal(candidate, e.x, e.y), e, candidate);
+	}
+	for (const e of dockParts) addEntityToRegion(getRegionGlobal(candidate, e.x, e.y), e, candidate);
+	if (!docks.arrivals.has('') && intersects(map.spawnArea)) return 'Keep the starting spawn clear.';
 	for (const [key, spawn] of map.spawns) {
-		if (intersects(spawn)) return 'Keep spawn ' + key + ' clear.';
+		if (!docks.arrivals.has(key) && intersects(spawn)) return 'Keep spawn ' + key + ' clear.';
 	}
 	const blocksTrigger = (e: ServerEntity) => {
 		const b = e.triggerBounds;
@@ -297,7 +329,7 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			if (e.client && blocked(e.x, e.y)) return 'Move the object or ask the player to step aside.';
-			if (!e.islandSceneryKey && blocksTrigger(e)) return 'Keep exits and triggers clear.';
+			if (!e.editorSceneryId && !e.islandSceneryKey && blocksTrigger(e)) return 'Keep exits and triggers clear.';
 		}
 	}
 	for (const group of map.islandScenery?.groups.values() || []) {
@@ -310,6 +342,11 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	if (!validLayout(layout, world.mode.operations)) return 'Invalid map bounds, tile or placed object.';
 	const previousError = previous && sceneryError(map, previous);
 	if (previousError) return previousError;
+	const docks = dockPlan(map, layout);
+	if (docks.error) return docks.error;
+	for (const { arrivals } of previous ? [docks, dockPlan(map, previous)] : [docks]) {
+		if (arrivals.has('') && !arrivals.get('')) return 'Keep a return pier open for island arrivals.';
+	}
 	for (const item of layout.objects) {
 		const action = resolveBinding(world.mode, item);
 		if (typeof action === 'string') return action;
@@ -324,11 +361,12 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	const { width, height } = layout;
 	const baseWidth = map.editor?.baseWidth || map.width, baseHeight = map.editor?.baseHeight || map.height;
 	const baseTiles = map.editor?.baseTiles || mapTiles(map, true);
-	const tiles = terrain(map, layout, baseTiles);
-	const paint = new Set<number>();
+	const tiles = terrain(map, layout, baseTiles, docks.tiles);
+	const paint = new Set(docks.tiles.keys());
 	for (const [x, y, tile] of layout.tiles) {
 		const index = x + y * width;
 		tiles[index] = tile;
+		docks.tiles.delete(index);
 		paint.add(index);
 	}
 	const next = createServerMap(map.id, map.type, width / REGION_SIZE, height / REGION_SIZE, TileType.Grass, map.usage);
@@ -340,6 +378,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		if (plan.error) return plan.error;
 		for (const n of layout.raised) {
 			tiles[n] = TileType.ElevatedDirt;
+			docks.tiles.delete(n);
 			paint.add(n);
 		}
 		for (const entity of plan.edges as ServerEntity[]) {
@@ -362,21 +401,23 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		if (item.binding) bindObject(world, map, layout, item, entity);
 		add(entity);
 	}
+	const dockParts: ServerEntity[] = [];
 	const before = visibleScenery(map, published(map));
 	const after = visibleScenery(map, layout);
 	for (const [id, item] of after) {
 		const old = before.get(id);
 		before.delete(id);
-		if (old && old.source === item.source && old.label === item.label && old.collision === item.collision &&
+		if (old && old.disabled === item.disabled && old.source === item.source && old.label === item.label && old.collision === item.collision &&
 			old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
 		replaced.add(id);
 		for (const entity of sceneryParts(world, map, item)) {
 			copies.push(entity);
-			add(entity);
+			if (map.docks?.has(item.source)) dockParts.push(entity);
+			else add(entity);
 		}
 	}
 	for (const id of before.keys()) replaced.add(id);
-	const issue = obstruction(map, next, tiles, dx, dy);
+	const issue = obstruction(map, next, tiles, dx, dy, docks, replaced, dockParts);
 	if (issue) return issue;
 	for (const region of next.regions) {
 		for (let y = 0; y < REGION_SIZE; y++) {
@@ -461,6 +502,11 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		shift(map.spawnArea);
 		map.spawns.forEach(shift);
+		for (const [key, area] of docks.arrivals) {
+			if (!key) map.spawnArea = area!;
+			else if (area) map.spawns.set(key, area);
+			else map.spawns.delete(key);
+		}
 		if (map.editableArea) {
 			map.editableArea.h = Math.min(map.editableArea.h, map.height - map.editableArea.y);
 			shift(map.editableArea);
@@ -475,7 +521,10 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 			for (const id of claimed.keys()) if (!ids.has(id)) claimed.delete(id);
 			for (const id of exchanges.keys()) if (!ids.has(id)) exchanges.delete(id);
 		}
-		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed, exchanges };
+		map.editor = {
+			layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed, exchanges,
+			dockTiles: map.docks && docks.tiles, decks: map.docks && docks.decks,
+		};
 		if (logic) {
 			logic.start(logical.map(item => {
 				const { id, sprite, label, collision, range } = item;

@@ -5,7 +5,7 @@ import { REGION_SIZE, tileWidth } from '../common/constants';
 import { elevationPlan, footprint, sceneryFootprint } from '../common/elevation';
 import { getEntityKeys, getEntityType } from '../common/entities';
 import { MapFlags, Point, TileType, ToolsMapInfo } from '../common/interfaces';
-import { EditorLayout, EditorScene, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
+import { EditorLayout, EditorScene, groupParts, projectScenery, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
 import { roundPosition, toScreenYWithZ } from '../common/positionUtils';
 import { createRegion } from '../common/region';
 import { HOUR_LENGTH } from '../common/timeUtils';
@@ -85,12 +85,10 @@ export class MapPreview {
 		for (const entity of this.objects.values()) removeEntity(this.map, entity);
 		this.objects.clear();
 		fakePaletteManager(() => {
-			const visible = new Map(this.originals);
-			for (const id of layout.removedScenery || []) visible.delete(id);
-			for (const item of layout.scenery || []) visible.set(item.id, item);
+			const visible = projectScenery(this.originals, layout, this.scene.docks);
 			for (const old of this.visibleScenery) {
 				const next = visible.get(old.id);
-				if (next && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
+				if (next && old.disabled === next.disabled && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
 				for (const part of this.baseScenery.get(old.id)!) removeEntity(this.map, part);
 				this.baseScenery.delete(old.id);
 			}
@@ -98,7 +96,9 @@ export class MapPreview {
 			for (const item of this.visibleScenery) {
 				if (!this.baseScenery.has(item.id)) {
 					const anchor = this.originals.get(item.source)!;
-					const parts = this.templates.get(item.source)!.map(([type, x, y, finish]) => {
+					const attachment = this.scene.docks?.find(d => d.id === item.source)?.attachment;
+					const members = groupParts(item, this.templates.get(item.source)!, attachment ? this.templates.get(attachment) : undefined);
+					const parts = members.map(([type, x, y, finish]) => {
 						const pos = sceneryPosition(item, anchor, { x, y });
 						const editor = item.collision === 'sprite' ? undefined : { collision: item.collision, range: item.range };
 						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor }, mockPaletteManager, this.scene);

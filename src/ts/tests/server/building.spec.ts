@@ -177,6 +177,10 @@ describe('Player building', () => {
 
 	it('reports only the original floor grid and editor tiles within it after an island expansion', () => {
 		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		serverActions.paintArea({ x: 44, y: 22, w: 1, h: 1, type: TileType.Wood });
+		expect(getTile(map, 44, 22)).equal(TileType.Wood);
 		const west = resize(map, published(map), 'west', 1)!.next;
 		west.tiles.push([2, 8, TileType.Ice], [8, 8, TileType.Ice], [9, 9, TileType.Ice], [10, 0, TileType.Ice], [63, 55, TileType.Ice]);
 		const apply = prepareLayout(world, map, west, 1);
@@ -184,6 +188,9 @@ describe('Player building', () => {
 		apply();
 		const info = getMapInfo(map);
 		expect(info.floorBounds).deep.equal({ x: 8, y: 0, w: 56, h: 56 });
+		expect(getTile(map, 52, 22)).equal(TileType.Wood);
+		serverActions.paintArea({ x: 52, y: 22, w: 1, h: 1, type: TileType.Ice });
+		expect(getTile(map, 52, 22)).equal(TileType.Ice);
 		expect(info.protectedFloors).deep.equal([8 + 8 * 64, 9 + 9 * 64, 10, 63 + 55 * 64]);
 	});
 

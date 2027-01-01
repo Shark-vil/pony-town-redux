@@ -10,6 +10,7 @@ import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENT
 import { findAccount } from './db';
 import { logger } from './consoleLogger';
 import { IClient, ServerMap } from './serverInterfaces';
+import { dockObjects, dockPlan } from './editorDocks';
 import { checkElevation, defaults, prepareLayout, published, resize, scene, validObject } from './editorLayout';
 import { changeScenery, removeScenery, restoreScenery, visibleScenery } from './editorScenery';
 import { describeOperation, resolveBinding } from './mapActions';
@@ -17,7 +18,7 @@ import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
 
 const denied = { error: 'Map editor access required.' };
-const bindRequired = { error: 'Bind permission required to change, move or remove an object with a Use action.' };
+const bindRequired = { error: 'Bind permission required to change, move or remove a bound object or route.' };
 const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
 export { editorKey };
@@ -76,12 +77,13 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 }
 
 // A plain origin shift keeps every bound copy in the same place relative to the template.
-function sameBindings(source: EditorLayout, target: EditorLayout) {
-	const bound = new Map(source.objects.filter(o => o.binding || o.logic).map(o => [o.id, o]));
+function sameBindings(map: ServerMap, source: EditorLayout, target: EditorLayout) {
+	const bindings = (layout: EditorLayout) => layout.objects.filter(o => o.binding || o.logic)
+		.concat(dockObjects(map, layout).filter(o => map.docks?.get(o.source)?.route));
+	const bound = new Map(bindings(source).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
 	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);
-	for (const item of target.objects) {
-		if (!item.binding && !item.logic) continue;
+	for (const item of bindings(target)) {
 		const old = bound.get(item.id);
 		if (!old || toScreenX(item.x) - toScreenX(old.x) !== dx || toScreenY(item.y) - toScreenY(old.y) !== dy ||
 			!isEqual(item, { ...old, x: item.x, y: item.y })) return false;
@@ -92,7 +94,7 @@ function sameBindings(source: EditorLayout, target: EditorLayout) {
 
 function publish(world: World, map: ServerMap, access: EditorAccess, layout: EditorLayout): EditorResult {
 	if (map.editorIssue) return { error: map.editorIssue };
-	if (!access.bind && !sameBindings(published(map), layout)) return bindRequired;
+	if (!access.bind && !sameBindings(map, published(map), layout)) return bindRequired;
 	if (world.mapSwitchQueue.some(q => q.map === map || q.client.map === map) ||
 		world.clients.some(c => c.map === map && (c.isSwitchingMap || c.loading))) {
 		return { error: 'A player is changing maps. Retry in a moment.' };
@@ -200,6 +202,12 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const { x, y, w, h, tile } = request;
 			if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
 				x + w > layout.width || y + h > layout.height || !editorTiles.some(t => t.type === tile)) return invalid;
+			const dock = dockPlan(map, layout);
+			for (let ty = y; ty < y + h; ty++) {
+				for (let tx = x; tx < x + w; tx++) {
+					if (dock.surface.has(tx + ty * layout.width)) return { error: 'Move the dock before painting its surface.' };
+				}
+			}
 			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
 			if (layout.raised?.some(n => n % layout.width >= x && n % layout.width < x + w &&
 				Math.floor(n / layout.width) >= y && Math.floor(n / layout.width) < y + h))
@@ -269,7 +277,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			break;
 		default: return invalid;
 	}
-	if (!access.bind && (next || destination !== cursor) && !sameBindings(draft.initial, next || history[destination])) return bindRequired;
+	if (!access.bind && (next || destination !== cursor) && !sameBindings(map, draft.initial, next || history[destination])) return bindRequired;
 	if (next?.raised && request.action !== 'revert' && request.action !== 'resize' && request.action !== 'paint') {
 		const { error } = checkElevation(world, map, next);
 		if (error) return { error };
@@ -284,7 +292,8 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 	const current = history[draft.cursor];
 	if (!result.impact) draft.preview = undefined;
 	if (current.width !== layout.width || current.height !== layout.height || current.offsetX !== layout.offsetX ||
-		current.offsetY !== layout.offsetY || request.action === 'defaults' || request.action === 'revert' || request.action === 'restore') {
+		current.offsetY !== layout.offsetY || (current !== layout && !!map.docks && !isEqual(dockObjects(map, layout), dockObjects(map, current))) ||
+		request.action === 'defaults' || request.action === 'revert' || request.action === 'restore') {
 		result.scene = scene(world, map, client, current);
 	}
 	if (result.people) draft.grantRevision = map.editorGrantRevision || 0;

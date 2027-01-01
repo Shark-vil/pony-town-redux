@@ -6,7 +6,7 @@ Join the intended server in **Play**. Start on a disposable map with two account
 
 Check the server ID, map, instance and revision in the header. Bring the creator to that instance. Choose **Access**, find their character, check **Edit**, then **Save access**. They can open Map editor here. To change their rights, select **Bind** or **Publish** separately. Clear Edit and save to revoke the grant. Saving closes their private draft, so let them finish first. Existing party, house and building permissions remain independent.
 
-Edit allows private drafts. Add Publish to apply a revision or roll it back. Add Bind to [set a Use action](./actions.md), move or edit a bound copy, or remove one by cropping. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
+Edit allows private drafts. Add Publish to apply a revision or roll it back. Add Bind to [set a Use action](./actions.md), move or edit a bound copy, change a boat route, or remove a bound group. If another administrator saves first, select **Refresh players** before changing access. If closing is rate-limited, wait a second and try again. The editor closes after the server acknowledges the discard.
 
 ## Try a private draft
 
@@ -25,6 +25,17 @@ In **Inspect**, tap a registered object or choose it from **Inspect object**. La
 3. **Remove base scenery** hides the entire original in the draft. **Remove** on a duplicate removes only that copy. Try Undo and Redo. Publish to change the live instance and roll back to recover the previous groups. Before cropping, move or remove any group that crosses the new edge.
 
 The [map registrations](/source/src/ts/server/editorScenery.ts.txt) cover Town's named tree groups and selected barrels, rocks, lanterns and boxes, Expedition's three large pines, rock and torches, and the island pier barrel. The builder supplies the artwork and attachments for the current template. You can rename or move a group without changing the registered sprite. Use a separate placed copy for custom Blueprint behavior. Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, animals, fences, fixed cliffs and unregistered scripts remain under mode control.
+
+## Move a pier or boat
+
+1. In **Inspect**, choose `harbor-pier` in Town or `return-pier` or `lone-boat` on the island. Drag a plank or the boat, or change X and Y and select **Apply**. The group moves in whole tiles relative to its original anchor. Keep the deck and hull over open water on the original map. Leave room beside other docks and outside the private building area.
+2. **Duplicate** tries nearby water. Check the place it selects. The deck, sign, lights, hull, invisible walls, trigger and wooden footstep surface move together. Collision stays fixed to the parts. **Label** names the boat. An original pier carries its barrel unless the barrel has its own edit or removal. Restore the pier before restoring its barrel. A duplicate includes a fresh barrel.
+3. **Travel to Party Island** or **Travel to Town** controls the sign, trigger and arrival. Changing a travel group requires Bind, even when travel is off. The small boat has no route. **Playtest** checks movement. Travel itself starts only in the published map.
+4. Keep one return pier active before publishing the island. To replace it, duplicate it first. Visitors arrive at the active original or the first active copy by permanent ID. Without a Town pier, returning visitors use the regular Town spawn. Check the new route in both directions in Play. Try **Resize → Roll back last publication** to restore the previous route.
+
+The map tool reserves the boat and deck surface for the pier. Private building slots keep their floors and building permissions under an unmoved pier. Moving one checks the map template for open water. The changed surface covers the slot floor until you restore the original location. Frozen lake tiles keep the wooden surface through a season change.
+
+The [dock builder](/source/src/ts/server/editorDocks.ts.txt) owns the destinations. A graph cannot redirect a ferry or supply a trigger. The bridge and shore barrels remain separate from the Town boat.
 
 ## Restore one object or the map
 

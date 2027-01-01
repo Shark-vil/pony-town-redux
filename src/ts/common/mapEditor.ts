@@ -82,6 +82,36 @@ export interface MapObject {
 export interface SceneryObject extends MapObject {
 	source: string;
 	version: 1;
+	/** Hide the registered dock sign and stop departures and arrivals. */
+	disabled?: true;
+}
+
+export interface DockInfo {
+	id: string;
+	route?: string;
+	attachment?: string;
+}
+
+/** A barrel with a pre-existing, independent edit no longer follows its pier. */
+export function projectScenery(originals: Map<string, SceneryObject>, layout: EditorLayout, docks?: Iterable<DockInfo>) {
+	const visible = new Map(originals);
+	for (const id of layout.removedScenery || []) visible.delete(id);
+	for (const item of layout.scenery || []) visible.set(item.id, item);
+	for (const { id, attachment } of docks || []) {
+		if (!attachment) continue;
+		const barrel = originals.get(attachment);
+		if (!barrel || visible.get(attachment) !== barrel) continue;
+		const pier = visible.get(id);
+		if (!pier) visible.delete(attachment);
+		else visible.set(attachment, { ...barrel, ...sceneryPosition(pier, originals.get(id)!, barrel) });
+	}
+	return visible;
+}
+
+// Registered travel groups put the trigger and sign last. A duplicate owns its own barrel.
+export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[]) {
+	const shown = item.disabled ? parts.slice(0, -2) : parts;
+	return attachment && item.id !== item.source ? shown.concat(attachment) : shown;
 }
 
 export function sceneryRoot(id: string, sprite: string, x: number, y: number): SceneryObject {
@@ -157,6 +187,7 @@ export interface EditorScene {
 	defaultTile: TileType;
 	season: Season;
 	scenery: Scenery[];
+	docks?: DockInfo[];
 	x: number;
 	y: number;
 }
@@ -181,7 +212,7 @@ export type EditorCommand =
 	| { action: 'paint'; x: number; y: number; w: number; h: number; tile: TileType }
 	| { action: 'place'; sprite: string; x: number; y: number }
 	| { action: 'duplicate'; id: string }
-	| { action: 'change'; object: MapObject }
+	| { action: 'change'; object: MapObject | SceneryObject }
 	| { action: 'remove'; id: string };
 
 export type EditorRequest = EditorTarget & EditorCommand & { token?: string };

@@ -147,7 +147,7 @@ export function getMapInfo(map: ServerMap): MapInfo {
 	};
 	if (map.woodenDecks?.length) {
 		const { offsetX = 0, offsetY = 0 } = map.editor?.layout || {};
-		info.woodenDecks = map.woodenDecks.map(deck => ({ ...deck, x: deck.x + offsetX, y: deck.y + offsetY }));
+		info.woodenDecks = map.editor?.decks || map.woodenDecks.map(deck => ({ ...deck, x: deck.x + offsetX, y: deck.y + offsetY }));
 	}
 	if (map.lockedTiles.size && map.editableArea) info.lockedTiles = Array.from(map.lockedTiles);
 	if (map.editor && map.editableArea) {

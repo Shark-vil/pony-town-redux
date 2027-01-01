@@ -37,3 +37,5 @@ After ea1d964d, separated [draft, object and mode restoration](plans/framework-l
 After 2156c182, registered [whole trees and named scenery](plans/framework-log.md#move-existing-trees-and-props) with stable site keys, attachment-aware selection and independent copies. Protected seasonal bounds, pre-existing terraces and critter targets.
 
 After 39b22070, [bounded the return boat](plans/framework-log.md#return-to-town-from-the-boat) through the standard trigger path. Reproduced long-distance travel with an otherwise valid island session.
+
+After 2fc70700, added [editable piers and boats](plans/framework-log.md#move-a-working-pier). Movement carries the deck, collision, arrival and travel. Protected private floors, dormant rock positions, raised terrain and seasonal restore.

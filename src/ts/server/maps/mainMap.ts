@@ -9,6 +9,7 @@ import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags 
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
 import { footprint } from '../../common/elevation';
+import { dockBuilder, dockSurface } from '../editorDocks';
 import { addEditorScenery } from '../editorScenery';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
@@ -1567,11 +1568,15 @@ export function updateMainMapSeason(world: World, map: ServerMap, season: Season
 
 	for (const { index, cold, warm } of seasonalTiles) {
 		const tx = index % mainMapData.width, ty = Math.floor(index / mainMapData.width);
-		const tile = season !== Season.Winter ? warm : tx > 18 ? cold : mainMapTiles[index];
+		let tile = season !== Season.Winter ? warm : tx > 18 ? cold : mainMapTiles[index];
 		const x = tx + (map.editor?.layout.offsetX || 0), y = ty + (map.editor?.layout.offsetY || 0);
 		if (map.editor) {
 			map.editor.baseTiles[index] = tile;
-			if (x < 0 || x >= map.width || y < 0 || y >= map.height || map.editor.paint.has(x + y * map.width)) continue;
+			if (x < 0 || x >= map.width || y < 0 || y >= map.height) continue;
+			const n = x + y * map.width;
+			const dock = map.editor.dockTiles?.get(n);
+			if (dock !== undefined) tile = dockSurface(dock, tile);
+			else if (map.editor.paint.has(n)) continue;
 		}
 		const region = getRegionGlobal(map, x, y);
 		const i = (x & 7) | ((y & 7) << 3);
@@ -2036,17 +2041,18 @@ export function createMainMap(world: World): ServerMap {
 	const pierX = 0;
 	const pierY = 8 / tileHeight;
 
-	add(createSignWithText(pierX + 8.5, pierY + 71.1, 'Party Island',
+	const pier = dockBuilder(add);
+	pier.place(createSignWithText(pierX + 8.5, pierY + 71.1, 'Party Island',
 		`Hop on the boat to travel to an island, that is unique to your party`));
 
-	add(entities.triggerBoat(7.5, 70)).trigger = (_, client) => goToMap(world, client, 'island');
+	pier.place(entities.triggerBoat(7.5, 70)).trigger = (_, client) => goToMap(world, client, 'island');
 
-	addEntities(entities.fullBoat(7, 69.66));
-	add(entities.pierLeg(pierX + 10, pierY + 72.6));
-	add(entities.pierLeg(pierX + 11.9, pierY + 72.6));
-	add(entities.pierLeg(pierX + 5, pierY + 74.6));
-	add(entities.pierLeg(pierX + 6.9, pierY + 74.6));
-	add(entities.pierLeg(pierX + 8.8, pierY + 74.6));
+	entities.fullBoat(7, 69.66).forEach(pier.place);
+	pier.place(entities.pierLeg(pierX + 10, pierY + 72.6));
+	pier.place(entities.pierLeg(pierX + 11.9, pierY + 72.6));
+	pier.place(entities.pierLeg(pierX + 5, pierY + 74.6));
+	pier.place(entities.pierLeg(pierX + 6.9, pierY + 74.6));
+	pier.place(entities.pierLeg(pierX + 8.8, pierY + 74.6));
 	const plankOffsets = [0, -1, 0, -2, -1, -1, 0, -2, -1].map(x => x / tileWidth);
 
 	for (let y = 0; y < 9; y++) {
@@ -2057,59 +2063,61 @@ export function createMainMap(world: World): ServerMap {
 		for (let x = 0; x < maxX; x++) {
 			if ((x === 0 && (y % 2)) || (x === (maxX - 1) && (y % 2))) {
 				const ox = x === 0 ? (18 / tileWidth) : (-18 / tileWidth);
-				add(shortPlank()(baseX + ox + x * plankWidth, baseY + y * plankHeight));
+				pier.place(shortPlank()(baseX + ox + x * plankWidth, baseY + y * plankHeight));
 			} else {
-				add(plank()(baseX + x * plankWidth, baseY + y * plankHeight));
+				pier.place(plank()(baseX + x * plankWidth, baseY + y * plankHeight));
 			}
 		}
 	}
 
-	add(entities.collider1x3(3.5, 69));
-	add(entities.collider1x3(3.5, 72));
-	add(entities.collider1x1(3.5, 75));
+	pier.place(entities.collider1x3(3.5, 69));
+	pier.place(entities.collider1x3(3.5, 72));
+	pier.place(entities.collider1x1(3.5, 75));
 
-	add(entities.collider3x1(4, 69));
-	add(entities.collider3x1(7, 69));
-	add(entities.collider1x1(9, 70));
-	add(entities.collider1x2(9.6, 69));
-	add(entities.collider3x1(10, 70.3));
-	add(entities.collider2x1(4, 70));
-	add(entities.collider1x3(4, 71));
-	add(entities.collider1x2(4, 73));
-	add(entities.collider1x2(4, 73));
-	add(entities.collider3x1(4, 75));
-	add(entities.collider3x1(7, 75));
-	add(entities.collider1x2(9, 73));
-	add(entities.collider3x1(10, 73));
+	pier.place(entities.collider3x1(4, 69));
+	pier.place(entities.collider3x1(7, 69));
+	pier.place(entities.collider1x1(9, 70));
+	pier.place(entities.collider1x2(9.6, 69));
+	pier.place(entities.collider3x1(10, 70.3));
+	pier.place(entities.collider2x1(4, 70));
+	pier.place(entities.collider1x3(4, 71));
+	pier.place(entities.collider1x2(4, 73));
+	pier.place(entities.collider1x2(4, 73));
+	pier.place(entities.collider3x1(4, 75));
+	pier.place(entities.collider3x1(7, 75));
+	pier.place(entities.collider1x2(9, 73));
+	pier.place(entities.collider3x1(10, 73));
 
-	add(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 6));
-	add(entities.plankShadowShort(pierX + 5.06, pierY + 74.08 - plankHeight * 4));
-	add(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 2));
-	add(entities.plankShadowShort(pierX + 5.06, pierY + 74.08));
+	pier.place(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 6));
+	pier.place(entities.plankShadowShort(pierX + 5.06, pierY + 74.08 - plankHeight * 4));
+	pier.place(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 2));
+	pier.place(entities.plankShadowShort(pierX + 5.06, pierY + 74.08));
 
-	add(entities.plankShadowShort(pierX + 8.84, pierY + 74.12 - plankHeight * 2));
-	add(entities.plankShadowShort(pierX + 8.78, pierY + 74.12 - plankHeight));
-	add(entities.plankShadowShort(pierX + 8.81, pierY + 74.12));
+	pier.place(entities.plankShadowShort(pierX + 8.84, pierY + 74.12 - plankHeight * 2));
+	pier.place(entities.plankShadowShort(pierX + 8.78, pierY + 74.12 - plankHeight));
+	pier.place(entities.plankShadowShort(pierX + 8.81, pierY + 74.12));
 
-	add(entities.plankShadow(pierX + 11.68, pierY + 72.62));
-	add(entities.plankShadow2(pierX + 11.68 - plankWidth, pierY + 72.62));
-	add(entities.plankShadowShort(pierX + 13.5, pierY + 72.45));
+	pier.place(entities.plankShadow(pierX + 11.68, pierY + 72.62));
+	pier.place(entities.plankShadow2(pierX + 11.68 - plankWidth, pierY + 72.62));
+	pier.place(entities.plankShadowShort(pierX + 13.5, pierY + 72.45));
 
-	add(entities.plankShadow2(pierX + 5.75, pierY + 74.62));
-	add(entities.plankShadow(pierX + 5.75 + plankWidth, pierY + 74.62));
+	pier.place(entities.plankShadow2(pierX + 5.75, pierY + 74.62));
+	pier.place(entities.plankShadow(pierX + 5.75 + plankWidth, pierY + 74.62));
 
-	add(entities.lanternOn(pierX + 13.25, pierY + 70.83));
-	add(entities.lanternOn(pierX + 13.31, pierY + 73.04));
-	add(entities.lanternOn(pierX + 9.31, pierY + 73.10));
-	add(entities.lanternOn(pierX + 9.63, pierY + 70.88));
-	add(entities.lanternOn(pierX + 4.72, pierY + 70.96));
-	add(entities.lanternOn(pierX + 4.69, pierY + 74.96));
+	pier.place(entities.lanternOn(pierX + 13.25, pierY + 70.83));
+	pier.place(entities.lanternOn(pierX + 13.31, pierY + 73.04));
+	pier.place(entities.lanternOn(pierX + 9.31, pierY + 73.10));
+	pier.place(entities.lanternOn(pierX + 9.63, pierY + 70.88));
+	pier.place(entities.lanternOn(pierX + 4.72, pierY + 70.96));
+	pier.place(entities.lanternOn(pierX + 4.69, pierY + 74.96));
 
 	addEditorScenery(world, map, 'harbor-barrel-dock-north', entities.barrel(pierX + 13.75, pierY + 73.71));
 	addEditorScenery(world, map, 'harbor-barrel-dock-west', entities.barrel(pierX + 13.56, pierY + 74.46));
 	addEditorScenery(world, map, 'harbor-barrel-dock-east', entities.barrel(pierX + 14.34, pierY + 74.17));
 	addEditorScenery(world, map, 'harbor-barrel-southeast', entities.barrel(pierX + 16.56, pierY + 76.62));
 	addEditorScenery(world, map, 'harbor-barrel-boat', entities.barrel(pierX + 5.41, pierY + 71.21));
+	pier.register(map, 'harbor-pier', rect(3, 69, 11, 7), map.woodenDecks.slice(1),
+		{ route: 'Party Island', spawn: 'harbor', barrel: 'harbor-barrel-boat' });
 	addEditorScenery(world, map, 'harbor-barrel-road-west', entities.barrel(pierX + 13.96, pierY + 67.67));
 	addEditorScenery(world, map, 'harbor-barrel-road-east', entities.barrel(pierX + 14.75, pierY + 67.96));
 

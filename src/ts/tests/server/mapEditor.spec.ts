@@ -9,7 +9,7 @@ import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
 import { barrel, bat, boxFruits, cliffS2, getEntityKeys, pine, placeableEntities, tree, triggerBoat } from '../../common/entities';
-import { tileWidth } from '../../common/constants';
+import { tileHeight, tileWidth } from '../../common/constants';
 import { EntityFlags, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
 import { contract, frame, integer, record, request } from '../../common/modeNetwork';
@@ -37,7 +37,7 @@ import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap'
 import { findTrees, updateTreehidingEntities } from '../../server/controllers/flyingCritterController';
 import { addEditorScenery, visibleScenery } from '../../server/editorScenery';
 import { checkElevation, defaults, prepareLayout, published } from '../../server/editorLayout';
-import { createServerMap, getMapInfo, loadMap } from '../../server/serverMap';
+import { createServerMap, getMapInfo, loadMap, saveMap } from '../../server/serverMap';
 import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -1094,6 +1094,302 @@ describe('Map editor', () => {
 			file = joinPath(directory, key + '.json');
 		});
 		afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+		function visit(target: ServerMap) {
+			world.maps.push(map = target);
+			for (const c of [admin, player]) {
+				c.map = map;
+				c.regions.length = 0;
+				c.loading = false;
+			}
+			key = editorKey(world, map);
+			file = joinPath(directory, key + '.json');
+		}
+
+		function partsOf(id: string, target = map) {
+			return target.regions.flatMap(r => r.entities).filter(e => e.editorSceneryId === id);
+		}
+
+		it('moves a return pier and all its parts after a durable save, then restores travel across a restart and rollback', async () => {
+			const mainland = map;
+			visit(createIslandMap(world, true));
+			const id = 'base:return-pier', extra = 'base:pier-barrel';
+			const before = partsOf(id), barrel = partsOf(extra)[0];
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			const opened = await send({ action: 'open' });
+			expect(opened.scene!.docks!.find(d => d.id === id)).eql({ id, route: 'Town', attachment: extra });
+			const change = { action: 'change', object: { ...original, x: original.x + .1, y: original.y - 10.1, label: 'Home' } } as const;
+			const moved = await send(change);
+			expect(moved.error).undefined;
+			expect(moved.scene).to.exist;
+			expect(moved.layout!.scenery![0]).include({ x: original.x, y: original.y - 10 });
+			expect((await send({ action: 'undo' })).scene!.tiles).equal(opened.scene!.tiles);
+			expect((await send({ action: 'redo' })).scene!.tiles).equal(moved.scene!.tiles);
+			expect(getTile(map, 45, 24)).equal(TileType.Boat);
+			expect(getTile(map, 45, 14)).equal(TileType.Water);
+			const initial = { ...map.spawnArea };
+			writeFileSync(file + '.tmp', 'busy');
+			expect((await send(publish)).error).contain('storage');
+			expect(map.spawnArea).eql(initial);
+			expect(before.every(e => world.getEntityById(e.id) === e)).true;
+			expect(partsOf(id)).length(before.length);
+			unlinkSync(file + '.tmp');
+			expect(await send(publish)).eql({});
+			expect(before.every(e => !world.getEntityById(e.id))).true;
+			expect(world.getEntityById(barrel.id)).undefined;
+			const travel = sandbox.stub(world, 'switchToMap');
+			for (const target of [map, createIslandMap(world, true)]) {
+				if (target !== map) restoreEditor(world, target);
+				expect(target.editorIssue).undefined;
+				const parts = partsOf(id, target);
+				expect(parts).length(before.length);
+				expect(partsOf(extra, target)[0].y * tileHeight).equal(barrel.y * tileHeight - 10 * tileHeight);
+				expect(parts.some(e => e.name === 'Home')).true;
+				expect(parts.some(e => e.interact && e.name === 'Return to land')).true;
+				expect(target.spawnArea).eql({ ...initial, y: initial.y - 10 });
+				expect(getMapInfo(target).woodenDecks).deep.include({ x: 40, y: 8, w: 8, h: 4 });
+				expect(getMapInfo(target).woodenDecks).not.deep.include({ x: 40, y: 18, w: 8, h: 4 });
+				expect(getTile(target, 45, 24)).equal(TileType.Water);
+				expect(getTile(target, 45, 14)).equal(TileType.Boat);
+				expect(isStaticCollision({ ...admin.pony, x: 43.5, y: 18.5 }, target, true)).false;
+				expect(isStaticCollision({ ...admin.pony, x: 43.5, y: 8.5 }, target, true)).true;
+				const trigger = parts.find(e => e.trigger)!;
+				expect(trigger.y * tileHeight).equal((before.find(e => e.trigger)!.y * tileHeight) - 10 * tileHeight);
+				admin.map = target;
+				Object.assign(admin.pony, { x: trigger.x, y: trigger.y + 10 });
+				interactWith(admin, trigger);
+				expect(travel.called).false;
+				admin.pony.y = trigger.y;
+				interactWith(admin, trigger);
+				expect(travel.calledOnceWith(admin, mainland)).true;
+				travel.resetHistory();
+			}
+			admin.map = map;
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(map.spawnArea).eql(initial);
+			expect(partsOf(id).find(e => e.trigger)!.y).equal(before.find(e => e.trigger)!.y);
+			expect(partsOf(extra)[0].y).equal(barrel.y);
+			expect(getTile(map, 45, 24)).equal(TileType.Boat);
+			expect(getTile(map, 45, 14)).equal(TileType.Water);
+		});
+
+		it('requires Bind for routes, supports alternate island arrivals and retires the original trigger and hull', async () => {
+			visit(createIslandMap(world, true));
+			const id = 'base:return-pier';
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			const remove = { action: 'remove', id } as const;
+			await send({ action: 'open' });
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+			await send({ action: 'open' }, player);
+			expect((await send({ action: 'duplicate', id }, player)).error).contain('Bind');
+			expect((await send(remove, player)).error).contain('Bind');
+			expect((await send({ action: 'change', object: { ...original, disabled: true } }, player)).error).contain('Bind');
+			expect((await send({ action: 'change', object: { ...original, collision: 'pass' } })).error).contain('collision');
+			expect((await send({ action: 'change', object: { ...original, x: 26 } })).error).contain('private');
+			expect((await send({ ...paint, x: 45, y: 24 })).error).contain('dock');
+			expect((await send(remove)).error).undefined;
+			expect((await send(publish)).error).contain('return pier');
+			await send({ action: 'undo' });
+			const duplicate = await send({ action: 'duplicate', id });
+			expect(duplicate.error).undefined;
+			const copy = duplicate.layout!.scenery![0];
+			const shift = copy.y - original.y, spawn = map.spawnArea.y;
+			expect(shift).not.equal(0);
+			expect((await send({ action: 'change', object: { ...copy, y: original.y } })).error).contain('clear');
+			await send(remove);
+			expect(await send(publish)).eql({});
+			expect(map.spawnArea.y).equal(spawn + shift);
+			expect(partsOf(id)).empty;
+			expect(partsOf('base:pier-barrel')).empty;
+			expect(partsOf(copy.id).filter(e => e.type === barrel.type)).length(1);
+			expect(map.regions.flatMap(r => r.entities).filter(e => e.type === triggerBoat.type).map(e => e.editorSceneryId)).eql([copy.id]);
+			admin.loading = player.loading = false;
+			await send({ action: 'open' }, player);
+			expect((await send({ action: 'defaults', confirm: true }, player)).error).contain('Bind');
+			expect((await send({ action: 'restore', id, confirm: true }, player)).error).contain('Bind');
+			expect((await send(rollback, player)).error).contain('Bind');
+		});
+
+		it('moves the lone boat independently of return travel and replays a private slot below its surface', async () => {
+			visit(createIslandMap(world, true));
+			const id = 'base:lone-boat';
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			const trigger = partsOf('base:return-pier').find(e => e.trigger)!;
+			await send({ action: 'open' });
+			expect((await send({ action: 'change', object: { ...original, disabled: true } })).error).contain('route');
+			expect((await send({ action: 'change', object: { ...original, y: 50 } })).error).undefined;
+			expect(await send(publish)).eql({});
+			loadMap(world, map, defaultIslandSave!, { loadEntities: true, loadEntitiesAsEditable: true });
+			expect(world.getEntityById(trigger.id)).equal(trigger);
+			expect(getTile(map, 27, 42)).equal(TileType.Water);
+			expect(getTile(map, 27, 50)).equal(TileType.Boat);
+			expect(getMapInfo(map).woodenDecks).deep.include({ x: 27, y: 48, w: 1, h: 2 });
+			expect(partsOf(id).every(e => !e.trigger)).true;
+		});
+
+		it('keeps moved harbor floors through winter, north expansion and route shutdown', async () => {
+			visit(createMainMap(world));
+			updateMainMapSeason(world, map, Season.Summer, Holiday.None);
+			const id = 'base:harbor-pier';
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			const arrival = { ...map.spawns.get('harbor')! };
+			await send({ action: 'open' });
+			const moved = { ...original, x: original.x + 124, y: original.y - 13 };
+			expect((await send({ action: 'change', object: { ...original, x: 27 } })).error).contain('water');
+			expect((await send({ action: 'change', object: moved })).error).undefined;
+			expect((await expand('north')).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(map.spawns.get('harbor')).eql({ ...arrival, x: arrival.x + 124, y: arrival.y - 5 });
+			expect(getMapInfo(map).woodenDecks).deep.include({ x: 128, y: 66, w: 9, h: 3 });
+			expect(getMapInfo(map).woodenDecks).deep.include({ x: 110, y: 45, w: 3, h: 3 });
+			expect(getTile(map, 132, 67)).equal(TileType.WalkableWater);
+			updateMainMapSeason(world, map, Season.Winter, Holiday.Christmas);
+			expect(getTile(map, 132, 67)).equal(TileType.WalkableIce);
+			expect(getTile(map, 131, 65)).equal(TileType.Boat);
+			expect(getTile(map, 7, 78)).equal(TileType.Water);
+			const boat = partsOf(id).find(e => e.trigger)!;
+			expect(boat.x).equal(131.5);
+			admin.loading = player.loading = false;
+			const scene = await send({ action: 'open' });
+			const [pier] = scene.layout!.scenery!;
+			expect((await send({ action: 'change', object: { ...pier, disabled: true } })).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(partsOf(id).some(e => e.trigger || e.interact)).false;
+			expect(map.spawns.has('harbor')).false;
+			expect(world.getEntityById(boat.id)).undefined;
+			expect(getTile(map, 131, 65)).equal(TileType.Boat);
+			expect(getTile(map, 132, 67)).equal(TileType.WalkableIce);
+			const fresh = createMainMap(world);
+			updateMainMapSeason(world, fresh, Season.Summer, Holiday.None);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(fresh.spawns.has('harbor')).false;
+			expect(getTile(fresh, 132, 67)).equal(TileType.WalkableWater);
+			expect(partsOf(id, fresh).some(e => e.trigger || e.interact)).false;
+		});
+
+		it('removes the entire harbor and its surface without reviving or moving a detached barrel', async () => {
+			visit(createMainMap(world));
+			const id = 'base:harbor-pier', extra = 'base:harbor-barrel-boat';
+			const before = partsOf(id);
+			const barrel = visibleScenery(map, defaults(map)).get(extra)!;
+			await send({ action: 'open' });
+			expect((await send({ action: 'change', object: { ...barrel, x: 17 } })).error).undefined;
+			expect((await send({ action: 'remove', id })).error).undefined;
+			expect((await send({ action: 'restore', id: extra, confirm: true })).error).contain('pier');
+			expect(await send(publish)).eql({});
+			expect(before.every(e => !world.getEntityById(e.id))).true;
+			expect(partsOf(extra)[0].x).equal(17);
+			expect(partsOf(id)).empty;
+			expect(getTile(map, 7, 70)).equal(TileType.Water);
+			expect(getMapInfo(map).woodenDecks).eql([{ x: 110, y: 37, w: 3, h: 3 }]);
+			expect(map.spawns.has('harbor')).false;
+			expect(isStaticCollision({ ...admin.pony, x: 4.5, y: 72.5 }, map, true)).false;
+		});
+
+		it('checks a relocated dock against retained scenery just as on a fresh install', async () => {
+			visit(createIslandMap(world, true));
+			const originals = visibleScenery(map, defaults(map));
+			const barrel = originals.get('base:pier-barrel')!;
+			const pier = originals.get('base:return-pier')!;
+			const object = { ...barrel, x: 45, y: 11, collision: 'block' as const };
+			await send({ action: 'open' });
+			expect((await send({ action: 'change', object })).error).undefined;
+			expect(await send(publish)).eql({});
+			const saved = readFileSync(file, 'utf8');
+			const live = partsOf(barrel.id)[0];
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			const change = await send({ action: 'change', object: { ...pier, y: 14 } });
+			expect(change.error).undefined;
+			const fresh = createIslandMap(world, true);
+			expect(prepareLayout(world, fresh, change.layout!, 2, published(map))).equal('Keep dock arrivals clear.');
+			expect((await send(publish)).error).equal('Keep dock arrivals clear.');
+			expect(readFileSync(file, 'utf8')).equal(saved);
+			expect(world.getEntityById(live.id)).equal(live);
+			expect((await send({ action: 'change', object: { ...pier, y: 34 } })).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(world.getEntityById(live.id)).equal(live);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(fresh.spawnArea).eql(map.spawnArea);
+		});
+
+		it('keeps new cliffs and paint over a removed harbor across a season change', async () => {
+			visit(createMainMap(world));
+			await send({ action: 'open' });
+			await send({ action: 'remove', id: 'base:harbor-pier' });
+			expect((await send({ ...paint, x: 5, y: 71 })).error).undefined;
+			expect((await send({ action: 'elevate', tool: 'raise', version: 1, x: 6, y: 72, w: 1, h: 1 })).error).undefined;
+			expect(await send(publish)).eql({});
+			for (const season of [Season.Winter, Season.Summer]) {
+				updateMainMapSeason(world, map, season, Holiday.None);
+				expect(getTile(map, 5, 71)).equal(TileType.Wood);
+				expect(getTile(map, 6, 72)).equal(TileType.ElevatedDirt);
+				expect(getTile(map, 8, 72)).equal(TileType.Water);
+			}
+		});
+
+		it('keeps a summer harbor above snow-covered ice available as a live or rollback revision', () => {
+			const summer = createMainMap(world);
+			updateMainMapSeason(world, summer, Season.Summer, Holiday.None);
+			const defaultsOnly = defaults(summer);
+			const ship = visibleScenery(summer, defaultsOnly).get('base:harbor-pier')!;
+			const harbor = { ...defaultsOnly, scenery: [{ ...ship, x: 123, y: ship.y - 13 }] };
+			for (const [season, holiday] of [[Season.Summer, Holiday.None], [Season.Winter, Holiday.Christmas]] as const) {
+				const target = createMainMap(world);
+				updateMainMapSeason(world, target, season, holiday);
+				for (const [current, previous] of [[harbor, defaultsOnly], [defaultsOnly, harbor]]) {
+					const install = prepareLayout(world, target, current, 1, previous);
+					if (typeof install === 'string') throw new Error(install);
+					expect(install()).undefined;
+					if (current === harbor) expect(getTile(target, 122, 60)).equal(
+						season === Season.Winter ? TileType.WalkableIce : TileType.WalkableWater);
+				}
+			}
+		});
+
+		it('checks dock moves against the island template and keeps private slot floors recoverable', async () => {
+			visit(createIslandMap(world, true));
+			const ship = visibleScenery(map, defaults(map)).get('base:lone-boat')!;
+			world.setTile(map, 27, 39, TileType.Water);
+			const illegal = { ...defaults(map), scenery: [{ ...ship, y: 41 }] };
+			expect(prepareLayout(world, map, illegal, 1)).equal('Place the deck and boat over open water.');
+			world.setTile(map, 27, 50, TileType.Wood);
+			const slot = saveMap(map, { saveTiles: true, saveOnlyEditableEntities: true });
+			await send({ action: 'open' });
+			expect((await send({ action: 'change', object: { ...ship, y: 50 } })).error).undefined;
+			expect(await send(publish)).eql({});
+			const fresh = createIslandMap(world, true);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			for (const target of [map, fresh]) {
+				loadMap(world, target, slot, { loadEntitiesAsEditable: true });
+				expect(getTile(target, 27, 50)).equal(TileType.Boat);
+				expect(saveMap(target, { saveTiles: true, saveOnlyEditableEntities: true })).eql(slot);
+				const restore = prepareLayout(world, target, defaults(target), 2, published(target));
+				if (typeof restore === 'string') throw new Error(restore);
+				expect(restore()).undefined;
+				expect(getTile(target, 27, 50)).equal(TileType.Wood);
+			}
+		});
+
+		it('keeps new return triggers clear of rocks that a private island slot can restore', () => {
+			const island = createIslandMap(world, true);
+			const removedIslandScenery = ['water-rock-:6.41,15.92', 'water-rock-:6.06,16.33'];
+			loadMap(world, island, { ...defaultIslandSave!, removedIslandScenery }, { loadEntities: true, loadEntitiesAsEditable: true });
+			for (const key of removedIslandScenery) {
+				const group = island.islandScenery!.groups.get(key)!;
+				expect(group.entities.every(e => world.getEntityById(e.id) !== e)).true;
+			}
+			const pier = visibleScenery(island, defaults(island)).get('base:return-pier')!;
+			const moved = { ...defaults(island), scenery: [{ ...pier, x: pier.x - 40, y: 15 }] };
+			for (const target of [createIslandMap(world, true), island])
+				expect(prepareLayout(world, target, moved, 1)).equal('Keep the boat trigger clear.');
+		});
 
 		it('keeps older panel literals behind connected pins in both saved revisions', async () => {
 			await send({ action: 'open' });

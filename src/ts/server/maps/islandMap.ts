@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { sample } from 'lodash';
 import * as entities from '../../common/entities';
+import { dockBuilder } from '../editorDocks';
 import { addEditorScenery } from '../editorScenery';
 import { pathTo } from '../paths';
 import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
@@ -121,17 +122,18 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 	const plankHeight = 12 / tileHeight;
 	const plankOffsets = [0, -1, 0, -2, -1, -1, 0, -2, -1, 0].map(x => x / tileWidth);
 
-	addEntities(entities.fullBoat(45.06, 24));
-	add(entities.pierLeg(41.31, 20.54));
-	add(entities.pierLeg(43.00, 22.58));
-	add(entities.pierLeg(44.84, 22.58));
-	add(entities.pierLeg(46.65, 22.58));
+	const pier = dockBuilder(add);
+	entities.fullBoat(45.06, 24).forEach(pier.place);
+	pier.place(entities.pierLeg(41.31, 20.54));
+	pier.place(entities.pierLeg(43.00, 22.58));
+	pier.place(entities.pierLeg(44.84, 22.58));
+	pier.place(entities.pierLeg(46.65, 22.58));
 	addEditorScenery(world, map, 'pier-barrel', entities.barrel(46.83, 23.35));
-	add(entities.lanternOn(46.19, 23.38));
-	add(entities.lanternOn(42.63, 21.42));
-	add(entities.lanternOn(47.00, 18.96));
-	add(entities.triggerBoat(45.5, 24.8)).trigger = (_, client) => goToMap(world, client, 'main', 'harbor');
-	add(createSignWithText(43, 23.5, 'Return to land', `Hop on the boat to return to the mainland`));
+	pier.place(entities.lanternOn(46.19, 23.38));
+	pier.place(entities.lanternOn(42.63, 21.42));
+	pier.place(entities.lanternOn(47.00, 18.96));
+	pier.place(entities.triggerBoat(45.5, 24.8)).trigger = (_, client) => goToMap(world, client, 'main', 'harbor');
+	pier.place(createSignWithText(43, 23.5, 'Return to land', `Hop on the boat to return to the mainland`));
 
 	for (let y = 0; y < 10; y++) {
 		const minX = y < 5 ? 0 : 1;
@@ -143,70 +145,76 @@ export function createIslandMap(world: World, instanced: boolean, template = fal
 			if ((x === minX && (y % 2)) || (x === (maxX - 1) && (y % 2))) {
 				const ox = x === minX ? (18 / tileWidth) : (-18 / tileWidth);
 				const plank = sample(entities.planksShort)!;
-				add(plank(baseX + ox + x * plankWidth, baseY + y * plankHeight));
+				pier.place(plank(baseX + ox + x * plankWidth, baseY + y * plankHeight));
 			} else {
 				const plank = sample(entities.planks)!;
-				add(plank(baseX + x * plankWidth, baseY + y * plankHeight));
+				pier.place(plank(baseX + x * plankWidth, baseY + y * plankHeight));
 			}
 		}
 	}
 
-	add(entities.plankShadow(41.31, 20.58));
-	add(entities.plankShadowShort(43.03, 21.08));
-	add(entities.plankShadowShort(43, 21.08 + plankHeight * 2));
+	pier.place(entities.plankShadow(41.31, 20.58));
+	pier.place(entities.plankShadowShort(43.03, 21.08));
+	pier.place(entities.plankShadowShort(43, 21.08 + plankHeight * 2));
 
 	const baseY = 18.58;
 	const baseX = 46.71;
-	add(entities.plankShadowShort(baseX, baseY));
-	add(entities.plankShadowShort(baseX + 2 * px, baseY + plankHeight));
-	add(entities.plankShadowShort(baseX, baseY + plankHeight * 2));
-	add(entities.plankShadowShort(baseX + 1 * px, baseY + plankHeight * 3));
-	add(entities.plankShadowShort(baseX - 1 * px, baseY + plankHeight * 4));
-	add(entities.plankShadowShort(baseX + 2 * px, baseY + plankHeight * 5));
-	add(entities.plankShadowShort(baseX, baseY + plankHeight * 6));
-	add(entities.plankShadowShort(baseX + 1 * px, baseY + plankHeight * 7));
-	add(entities.plankShadowShort(baseX - 1 * px, baseY + plankHeight * 8));
-	add(entities.plankShadowShort(baseX + 3 * px, baseY + plankHeight * 9));
+	pier.place(entities.plankShadowShort(baseX, baseY));
+	pier.place(entities.plankShadowShort(baseX + 2 * px, baseY + plankHeight));
+	pier.place(entities.plankShadowShort(baseX, baseY + plankHeight * 2));
+	pier.place(entities.plankShadowShort(baseX + 1 * px, baseY + plankHeight * 3));
+	pier.place(entities.plankShadowShort(baseX - 1 * px, baseY + plankHeight * 4));
+	pier.place(entities.plankShadowShort(baseX + 2 * px, baseY + plankHeight * 5));
+	pier.place(entities.plankShadowShort(baseX, baseY + plankHeight * 6));
+	pier.place(entities.plankShadowShort(baseX + 1 * px, baseY + plankHeight * 7));
+	pier.place(entities.plankShadowShort(baseX - 1 * px, baseY + plankHeight * 8));
+	pier.place(entities.plankShadowShort(baseX + 3 * px, baseY + plankHeight * 9));
 
-	add(entities.collider3x1(40, 18));
-	add(entities.collider3x1(43, 18));
-	add(entities.collider2x1(46, 18));
-	add(entities.collider1x3(47, 19));
-	add(entities.collider1x3(47, 22));
+	pier.place(entities.collider3x1(40, 18));
+	pier.place(entities.collider3x1(43, 18));
+	pier.place(entities.collider2x1(46, 18));
+	pier.place(entities.collider1x3(47, 19));
+	pier.place(entities.collider1x3(47, 22));
 
-	add(entities.collider3x1(40, 21));
-	add(entities.collider1x3(42, 22));
-	add(entities.collider1x1(43, 24));
-	add(entities.collider3x1(42, 25));
-	add(entities.collider3x1(45, 25));
-	add(entities.collider1x3(47.6, 23));
-	add(entities.collider1x3(41.5, 22));
+	pier.place(entities.collider3x1(40, 21));
+	pier.place(entities.collider1x3(42, 22));
+	pier.place(entities.collider1x1(43, 24));
+	pier.place(entities.collider3x1(42, 25));
+	pier.place(entities.collider3x1(45, 25));
+	pier.place(entities.collider1x3(47.6, 23));
+	pier.place(entities.collider1x3(41.5, 22));
+
+	pier.register(map, 'return-pier', rect(40, 18, 9, 8), map.woodenDecks.slice(0, 2),
+		{ route: 'Town', spawn: '', barrel: 'pier-barrel' });
 
 	// lone boat
 
-	addEntities(entities.fullBoat(27.12, 42, false));
-	add(entities.plankShort3(27.43, 39.67));
-	add(entities.plankShort3(27.46, 40.21));
-	add(entities.plankShort3(27.43, 40.75));
-	add(entities.plankShort3(27.46, 41.21));
-	add(entities.pierLeg(27.96, 40.88));
-	add(entities.pierLeg(27.02, 40.79));
-	add(entities.plankShadowShort(27.5, 39.67));
-	add(entities.plankShadowShort(27.5 + 1 * px, 39.67 + plankHeight));
-	add(entities.plankShadowShort(27.5, 39.67 + plankHeight * 2));
-	add(entities.plankShadowShort(27.5 + 1 * px, 39.67 + plankHeight * 3));
-	add(entities.lanternOn(28.77, 42.27));
+	const skiff = dockBuilder(add);
+	entities.fullBoat(27.12, 42, false).forEach(skiff.place);
+	skiff.place(entities.plankShort3(27.43, 39.67));
+	skiff.place(entities.plankShort3(27.46, 40.21));
+	skiff.place(entities.plankShort3(27.43, 40.75));
+	skiff.place(entities.plankShort3(27.46, 41.21));
+	skiff.place(entities.pierLeg(27.96, 40.88));
+	skiff.place(entities.pierLeg(27.02, 40.79));
+	skiff.place(entities.plankShadowShort(27.5, 39.67));
+	skiff.place(entities.plankShadowShort(27.5 + 1 * px, 39.67 + plankHeight));
+	skiff.place(entities.plankShadowShort(27.5, 39.67 + plankHeight * 2));
+	skiff.place(entities.plankShadowShort(27.5 + 1 * px, 39.67 + plankHeight * 3));
+	skiff.place(entities.lanternOn(28.77, 42.27));
 
-	add(entities.collider3x1(24, 41));
-	add(entities.collider2x1(24, 42));
-	add(entities.collider1x2(26, 40));
-	add(entities.collider1x2(28, 40));
-	add(entities.collider2x1(28, 41));
-	add(entities.collider3x1(24, 43));
-	add(entities.collider3x1(27, 43));
-	add(entities.collider1x1(29, 42));
-	add(entities.collider1x3(29.7, 41));
-	add(entities.collider1x3(23.5, 41));
+	skiff.place(entities.collider3x1(24, 41));
+	skiff.place(entities.collider2x1(24, 42));
+	skiff.place(entities.collider1x2(26, 40));
+	skiff.place(entities.collider1x2(28, 40));
+	skiff.place(entities.collider2x1(28, 41));
+	skiff.place(entities.collider3x1(24, 43));
+	skiff.place(entities.collider3x1(27, 43));
+	skiff.place(entities.collider1x1(29, 42));
+	skiff.place(entities.collider1x3(29.7, 41));
+	skiff.place(entities.collider1x3(23.5, 41));
+
+	skiff.register(map, 'lone-boat', rect(23, 39, 8, 5), map.woodenDecks.slice(2));
 
 	const addWoodenFence = createWoodenFenceMaker(world, map, addScenery);
 

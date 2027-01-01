@@ -1,6 +1,6 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
-import type { EditorGrant, EditorLayout } from '../common/mapEditor';
+import type { DockInfo, EditorGrant, EditorLayout } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
@@ -114,6 +114,14 @@ export const enum MapUsage {
 	Party,
 }
 
+export interface ServerDock extends DockInfo {
+	area: Rect;
+	decks: Rect[];
+	tiles: EditorLayout['tiles'];
+	/** An empty key denotes the primary spawn. */
+	arrival?: { key: string; area: Rect };
+}
+
 export interface ServerMap extends IMap<ServerRegion> {
 	id: string;
 	usage: MapUsage;
@@ -132,6 +140,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 		baseHeight: number;
 		baseTiles: Uint8Array;
 		paint: Set<number>;
+		dockTiles?: Map<number, TileType>;
+		decks?: Rect[];
 		/** Copy ID to the operation that committed the claim. */
 		claimed: Map<string, string>;
 		exchanges: Map<string, number>;
@@ -145,6 +155,9 @@ export interface ServerMap extends IMap<ServerRegion> {
 	/** Template cells used by default furnishings or seasonal objects and their locks. */
 	templateGround?: Set<number>;
 	/** Original templates. The first member anchors all attachments. */
+	docks?: Map<string, ServerDock>;
+	/** Fixed shore and water before island owners load or paint their floors. */
+	dockGround?: Uint8Array;
 	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[] }>;
 	editorGrantRevision?: number;
 	defaultTile: TileType;

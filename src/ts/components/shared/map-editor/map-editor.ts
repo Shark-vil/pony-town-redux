@@ -13,6 +13,7 @@ import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
 import { editorEntities, getEntityKeys } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
+import { addRect, rect } from '../../../common/rect';
 import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
@@ -302,7 +303,17 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic);
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route);
+	}
+	get dock() {
+		return this.scenery && this.preview?.scene?.docks?.find(d => d.id === this.scenery!.source);
+	}
+	travel(enabled: boolean) {
+		const item = this.scenery;
+		if (item && this.dock?.route && !this.locked && !this.busy) {
+			if (enabled) delete item.disabled;
+			else item.disabled = true;
+		}
 	}
 	get scenery() {
 		return this.selected && 'source' in this.selected ? this.selected as SceneryObject : undefined;
@@ -314,6 +325,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return this.selected && this.preview?.baseScenery.get(this.selected.id);
 	}
 	get partNames() {
+		if (this.dock) return this.parts?.length + ' parts · boat, planks, lights and collision. Move in whole tiles over water.';
 		return this.parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
 	}
 	get pendingObject() {
@@ -472,8 +484,9 @@ export class MapEditor implements OnInit, OnDestroy {
 				this.select(drag.object);
 				if (Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) {
 					if (this.scenery && !this.locked && !this.pendingObject) {
-						const x = this.scenery.x + Math.round((end.x - drag.start.x) * 2) / 2;
-						const y = this.scenery.y + Math.round((end.y - drag.start.y) * 2) / 2;
+						const units = this.dock ? 1 : 2;
+						const x = this.scenery.x + Math.round((end.x - drag.start.x) * units) / units;
+						const y = this.scenery.y + Math.round((end.y - drag.start.y) * units) / units;
 						this.send({ action: 'change', object: { ...this.scenery, x, y } });
 					} else this.place(this.cursor);
 				}
@@ -616,9 +629,14 @@ export class MapEditor implements OnInit, OnDestroy {
 			ctx.strokeStyle = selected ? '#ffe190' : 'rgba(255,255,255,.65)';
 			ctx.lineWidth = selected ? 2 : 1;
 			if (selected && this.parts) {
+				const group = this.dock && rect(item.x * tileWidth, item.y * tileHeight, 0, 0);
 				for (const { x, y, bounds } of this.parts) {
-					if (bounds) ctx.strokeRect(x * tileWidth + bounds.x, y * tileHeight + bounds.y, bounds.w, bounds.h);
+					if (!bounds) continue;
+					const left = x * tileWidth + bounds.x, top = y * tileHeight + bounds.y;
+					if (group) addRect(group, rect(left, top, bounds.w, bounds.h));
+					else ctx.strokeRect(left, top, bounds.w, bounds.h);
 				}
+				if (group) ctx.strokeRect(group.x, group.y, group.w, group.h);
 			}
 			ctx.strokeRect((item.x - .5) * tileWidth, (item.y - .5) * tileHeight, tileWidth, tileHeight);
 		}

@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { createEntity, editorEntities, getEntityKeys, spider } from '../common/entities';
 import { EntityFlags, ServerFlags } from '../common/interfaces';
-import { baseSceneryId, copyCount, EditorBounds, EditorLayout, MapObject, sceneryPosition, sceneryRoot, SceneryObject } from '../common/mapEditor';
+import {
+	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryPosition, sceneryRoot, SceneryObject
+} from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
+import { dockPlan } from './editorDocks';
 import { setEntityName } from './entityUtils';
 import { ServerEntity, ServerMap } from './serverInterfaces';
 import { translateY } from './serverMap';
@@ -46,13 +49,9 @@ function original(map: ServerMap, layout: EditorLayout, id: string) {
 }
 
 export function visibleScenery(map: ServerMap, layout: EditorLayout) {
-	const visible = new Map<string, SceneryObject>();
-	const hidden = new Set(layout.removedScenery);
-	for (const id of map.editorScenery?.keys() || []) {
-		if (!hidden.has(id)) visible.set(id, original(map, layout, id)!);
-	}
-	for (const item of layout.scenery || []) visible.set(item.id, item);
-	return visible;
+	const originals = new Map<string, SceneryObject>();
+	for (const id of map.editorScenery?.keys() || []) originals.set(id, original(map, layout, id)!);
+	return projectScenery(originals, layout, map.docks?.values());
 }
 
 function validEdit(item: SceneryObject) {
@@ -60,8 +59,8 @@ function validEdit(item: SceneryObject) {
 		typeof item.source === 'string' && baseSceneryId.test(item.source) &&
 		typeof item.id === 'string' && (item.id === item.source || /^[a-f0-9-]{36}$/.test(item.id)) &&
 		typeof item.sprite === 'string' && Number.isFinite(item.x) && Number.isFinite(item.y) && validLabel(item.label) &&
-		['sprite', 'pass', 'block'].includes(item.collision) && item.range === 4 &&
-		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range'].includes(k));
+		['sprite', 'pass', 'block'].includes(item.collision) && item.range === 4 && (item.disabled === undefined || item.disabled === true) &&
+		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled'].includes(k));
 }
 
 export function validScenery(layout: EditorLayout) {
@@ -95,22 +94,26 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		const source = map.editorScenery?.get(item.source);
 		const parts = source?.parts;
 		if (!parts || getEntityKeys()[parts[0].type] !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
+		const dock = map.docks?.get(item.source);
+		if (item.disabled && !dock?.route || dock && item.collision !== 'sprite') return 'Check the dock route and fixed collision.';
 		if (parts.length > 1 && item.collision === 'block') return 'Use Sprite or Walk through for the whole group.';
 		if (!fits(map, layout, item)) return 'Keep all of ' + item.source + ' inside the map.';
-		if (item.id !== item.source) added += parts.length + source!.dormant.length;
+		if (item.id !== item.source) added += parts.length + source!.dormant.length + Number(!!dock?.attachment);
 	}
 	if (added > HOUSE_ENTITY_LIMIT) return 'Too many duplicated scenery parts.';
-	return undefined;
+	return dockPlan(map, layout).error || undefined;
 }
 
 export function sceneryParts(world: World, map: ServerMap, item: SceneryObject): ServerEntity[] {
 	const { parts } = map.editorScenery!.get(item.source)!;
-	return parts.map(part => {
+	const dock = map.docks?.get(item.source);
+	const barrel = dock?.attachment && map.editorScenery!.get(dock.attachment);
+	return groupParts(item, parts, barrel ? barrel.parts : undefined).map(part => {
 		const { x, y } = sceneryPosition(item, parts[0], part);
 		const entity: ServerEntity = item.collision === 'sprite' ? { ...part, x, y } :
 			createEntity(part.type, 0, x, y, { ...part.options, editor: { collision: item.collision, range: item.range } }, world);
 		entity.editorSceneryId = item.id;
-		if (item.label) setEntityName(entity, item.label);
+		if (item.label && (!dock || part === parts[0])) setEntityName(entity, item.label);
 		return entity;
 	});
 }
@@ -129,7 +132,8 @@ export function restoreScenery(map: ServerMap, layout: EditorLayout, id: string)
 	const next = withoutEdit(layout, id);
 	next.removedScenery = layout.removedScenery?.filter(key => key !== id);
 	if (!next.removedScenery?.length) delete next.removedScenery;
-	return next;
+	if (!visibleScenery(map, next).has(id)) return 'Restore its pier first.';
+	return sceneryError(map, next) || next;
 }
 
 export function removeScenery(layout: EditorLayout, id: string) {
@@ -142,13 +146,31 @@ export function changeScenery(map: ServerMap, layout: EditorLayout, current: Sce
 	const item = changed ? { ...changed } as SceneryObject : { ...current, id: randomUUID() };
 	if (changed && (!validEdit(item) || item.source !== current.source || item.sprite !== current.sprite))
 		return 'Check the scenery template, position, label and collision.';
+	const dock = map.docks?.get(item.source);
+	if (!changed && copyCount(layout) >= HOUSE_ENTITY_LIMIT) return 'Object limit reached.';
+	if (dock && !changed) {
+		// Try a bounded ring of neighbouring berths without scanning the entire map.
+		const { w, h } = dock.area;
+		for (const n of [0, -1, 1, -2, 2, -3, 3]) {
+			for (const [dx, dy] of [[n, h + 1], [n, -h - 1], [w + 1, n], [-w - 1, n]]) {
+				const copy = { ...item, x: item.x + dx, y: translateY(item.y, dy) };
+				const next = { ...layout, scenery: [...layout.scenery || [], copy] };
+				if (fits(map, layout, copy) && !dockPlan(map, next).error)
+					return sceneryError(map, next) || { next, selected: copy.id };
+			}
+		}
+		return 'No open water nearby. Move the dock to make room for a copy.';
+	}
 	if (!changed) {
-		if (copyCount(layout) >= HOUSE_ENTITY_LIMIT) return 'Object limit reached.';
 		// Prefer a visible neighbour. An overlapping copy remains selectable by its own ID.
 		item.x = [current.x + 2, current.x - 2].find(x => fits(map, layout, { ...item, x })) ?? current.x;
 	}
 	if (!inside(item.x, item.y, layout)) return 'Choose a position on this map.';
-	roundPosition(item);
+	if (dock) {
+		const anchor = map.editorScenery!.get(item.source)!.parts[0];
+		item.x = anchor.x + Math.round(item.x - anchor.x);
+		item.y = translateY(anchor.y, Math.round(item.y - anchor.y));
+	} else roundPosition(item);
 	const next = withoutEdit(layout, item.id);
 	next.scenery = [...next.scenery || [], item];
 	return sceneryError(map, next) || { next, selected: item.id };

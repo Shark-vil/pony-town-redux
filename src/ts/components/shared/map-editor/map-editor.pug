@@ -74,6 +74,7 @@
 						ng-container(*ngIf="scenery as group")
 							strong {{group.id === group.source ? 'Original' : 'Duplicate'}} · {{group.source.slice(5)}}
 							small {{partNames}}
+							custom-checkbox(*ngIf="dock?.route", [checked]="!group.disabled", (checkedChange)="travel($event)", [disabled]="busy || locked") Travel to {{dock?.route}}
 							.pair
 								button.btn.btn-sm.btn-default(type="button", (click)="send({action:'duplicate', id:item.id})", [disabled]="pendingObject") Duplicate
 								button.btn.btn-sm.btn-default(*ngIf="changedScenery", type="button", (click)="ask('restore', item.id)", [disabled]="pendingObject") Restore original
@@ -88,11 +89,11 @@
 							input.form-control.form-control-sm(type="text" maxlength="48", [(ngModel)]="item.label" placeholder="Optional hover text")
 						.pair
 							label X
-								input.form-control.form-control-sm(type="number" step=".5", [(ngModel)]="item.x")
+								input.form-control.form-control-sm(type="number", [attr.step]="dock ? 'any' : '.5'", [(ngModel)]="item.x")
 							label Y
-								input.form-control.form-control-sm(type="number" step=".5", [(ngModel)]="item.y")
+								input.form-control.form-control-sm(type="number", [attr.step]="dock ? 'any' : '.5'", [(ngModel)]="item.y")
 						.pair
-							label Collision
+							label(*ngIf="!dock") Collision
 								select.form-select.form-select-sm([(ngModel)]="item.collision")
 									option(value="sprite") Sprite
 									option(value="pass") Walk through
