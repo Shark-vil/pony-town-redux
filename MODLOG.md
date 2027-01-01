@@ -61,3 +61,5 @@ After 8f6dd3d3, [compared four entry points for the last reward](plans/framework
 After c555b9f2, [kept numeric fields stable on scroll](plans/framework-log.md#scroll-to-apply-without-changing-a-value). The same wheel gesture previously shortened a chest's range just before Apply. Checked all three inspectors.
 
 After 90b3dd9a, [fixed movement on focus transfer](plans/framework-log.md#release-a-key-in-the-personal-panel). Reproduced a stuck key in Play and tested both controls with two signed-in players.
+
+After 90f61160, [kept a late Studio import from changing the open Blueprint](plans/framework-log.md#keep-the-board-opened-during-a-file-read). Browser and component replays now resume the same two nodes and wire.

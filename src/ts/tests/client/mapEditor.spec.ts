@@ -769,6 +769,31 @@ describe('Map editor', () => {
 		expect(editor.selected!.binding).undefined;
 	});
 
+	it('ignores a trader that finishes loading while Logic has an uncommitted edit', async () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		editor.operations = [{ type: 'offer', field: 'offer', name: 'Trade', id: 'test.trade' }];
+		editor.select({ id: 'copy', sprite: 'barrel', x: 1, y: 2, label: '', range: 2, collision: 'pass' });
+		const data = JSON.stringify({
+			version: 1, kind: 'trader', pack: selectedPack.fingerprint, id: 'post', sprite: 'barrel', label: 'Merchant', range: 3,
+			operation: 'test.trade', operationVersion: 1, moduleVersion: 1, offer: { stock: 1, dialogue: 'Hello' },
+		});
+		const reading = editor.loadTrader({ files: [{ size: data.length, text: async () => data }] } as any);
+		editor.openBlueprint();
+		const board = new Logic(cd, hostStub());
+		board.item = editor.selected!;
+		board.ngOnInit();
+		board.selectEntry(board.catalog.find(e => e.key === 'flow.branch')!);
+		Object.assign(editor, { board });
+		await reading;
+		editor.backToMap();
+		editor.openBlueprint();
+		expect(editor.blueprint).equal('logic');
+		expect(editor.pausedLogic).eql(board.binding);
+		expect(editor.trader).undefined;
+		expect(editor.selected!.binding).undefined;
+	});
+
 	it('applies a validated trader twice and keeps overrides separate from the local file', async () => {
 		const access = { bind: true };
 		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);

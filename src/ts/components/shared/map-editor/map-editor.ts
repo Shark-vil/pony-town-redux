@@ -86,6 +86,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	openBlueprint() {
 		if (!this.selected || this.scenery || !this.access.bind) return;
+		this.traderRead++; // A late Studio import must not replace the board being edited.
 		this.blueprint = this.pausedUse || this.selected.binding ? 'use' : 'logic';
 	}
 	trader?: TraderPrefab;

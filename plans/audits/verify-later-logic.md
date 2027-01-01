@@ -92,3 +92,7 @@ BrowserMCP in Edge recorded input 3, wheel delta 33, input 2 and a click on Appl
 ## Holding a key across panel focus
 
 On 90b3dd9a with a personal panel containing a text field, hold S for 115 ms on the canvas. Click the field, release S and wait 1.3 seconds. On `bootstrap-92d1fa40bc.js` the owner moved from (16, 17) to (16, 22.7). The window received keyup during capture only. Stopping propagation on the panel prevented the [keyboard controller](../../src/ts/client/input/keyboard.ts) from releasing a direction pressed outside it. See the [replay after the fix](../framework-log.md#release-a-key-in-the-personal-panel).
+
+## Studio import during Logic editing
+
+On 90f61160 start importing a valid trader on an unbound copy. Delay the file promise. Open Blueprint and edit Logic, then resolve the promise before Back. Reopen Blueprint. Use v1 opens and the paused Logic changes are inaccessible. The parent only registers the pending edit on Back. The selected object identity and permissions still match when the file completes. See the [replay](../framework-log.md#keep-the-board-opened-during-a-file-read).
