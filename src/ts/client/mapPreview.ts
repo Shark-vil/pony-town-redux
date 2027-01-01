@@ -2,10 +2,10 @@ import { createCamera } from '../common/camera';
 import { isStaticCollision } from '../common/collision';
 import { deserializeTiles } from '../common/compress';
 import { REGION_SIZE, tileWidth } from '../common/constants';
-import { elevationPlan, footprint } from '../common/elevation';
+import { elevationPlan, footprint, sceneryFootprint } from '../common/elevation';
 import { getEntityKeys, getEntityType } from '../common/entities';
 import { MapFlags, Point, TileType, ToolsMapInfo } from '../common/interfaces';
-import { EditorLayout, EditorScene, MapObject, Scenery } from '../common/mapEditor';
+import { EditorLayout, EditorScene, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
 import { roundPosition, toScreenYWithZ } from '../common/positionUtils';
 import { createRegion } from '../common/region';
 import { HOUR_LENGTH } from '../common/timeUtils';
@@ -50,16 +50,22 @@ export class MapPreview {
 	readonly reserved = this.fixed.slice();
 	readonly cliffs: Entity[] = [];
 	readonly objects = new Map<string, Entity>();
-	private readonly scenery = new Map<string, Scenery>();
-	readonly baseScenery = new Map<string, Entity>();
-	visibleScenery: MapObject[] = [];
+	private readonly templates = new Map<string, Scenery[]>();
+	private readonly originals = new Map<string, SceneryObject>();
+	readonly baseScenery = new Map<string, Entity[]>();
+	visibleScenery: SceneryObject[] = [];
 
 	constructor(readonly scene: EditorScene) {
 		fakePaletteManager(() => {
 			for (const entry of scene.scenery) {
 				const [type, x, y, finish, id] = entry;
-				if (id) this.scenery.set(id, entry);
-				else addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
+				if (id) {
+					if (!this.templates.has(id)) {
+						this.templates.set(id, []);
+						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y));
+					}
+					this.templates.get(id)!.push(entry);
+				} else addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
 			}
 		});
 	}
@@ -79,22 +85,29 @@ export class MapPreview {
 		for (const entity of this.objects.values()) removeEntity(this.map, entity);
 		this.objects.clear();
 		fakePaletteManager(() => {
-			const hidden = new Set(layout.removedScenery);
-			this.visibleScenery = [];
-			for (const [id, [type, x, y, finish]] of this.scenery) {
-				const current = this.baseScenery.get(id);
-				if (hidden.has(id)) {
-					if (current) removeEntity(this.map, current);
-					this.baseScenery.delete(id);
-				} else {
-					if (!current) {
-						const entity = createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, this.scene);
-						this.baseScenery.set(id, entity);
+			const visible = new Map(this.originals);
+			for (const id of layout.removedScenery || []) visible.delete(id);
+			for (const item of layout.scenery || []) visible.set(item.id, item);
+			for (const old of this.visibleScenery) {
+				const next = visible.get(old.id);
+				if (next && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
+				for (const part of this.baseScenery.get(old.id)!) removeEntity(this.map, part);
+				this.baseScenery.delete(old.id);
+			}
+			this.visibleScenery = [...visible.values()];
+			for (const item of this.visibleScenery) {
+				if (!this.baseScenery.has(item.id)) {
+					const anchor = this.originals.get(item.source)!;
+					const parts = this.templates.get(item.source)!.map(([type, x, y, finish]) => {
+						const pos = sceneryPosition(item, anchor, { x, y });
+						const editor = item.collision === 'sprite' ? undefined : { collision: item.collision, range: item.range };
+						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor }, mockPaletteManager, this.scene);
 						addEntity(this.map, entity);
-					}
-					footprint(layout, this.baseScenery.get(id)!, mark);
-					this.visibleScenery.push({ id, sprite: getEntityKeys()[type], x, y, label: '', collision: 'sprite', range: 4 });
+						return entity;
+					});
+					this.baseScenery.set(item.id, parts);
 				}
+				sceneryFootprint(layout, this.baseScenery.get(item.id)!, mark);
 			}
 			for (const { id, x, y, sprite, collision, range } of layout.objects) {
 				const e = createAnEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, mockPaletteManager, this.scene);

@@ -1422,7 +1422,7 @@ interface TreeParams {
 	crownCollider?: MixinEntity;
 }
 
-type CreateTreeMethod = (x: number, y: number, v: number, hasWeb?: boolean, hasSpider?: boolean) => Entity[];
+type CreateTreeMethod = (x: number, y: number, v: number, hasWeb?: boolean, hasSpider?: boolean, spiderTime?: number) => Entity[];
 
 const webs = [
 	{ webX: 0, webY: 0, spiderHeight: 19 },
@@ -1441,7 +1441,7 @@ function createTree(
 	const crowns = times(count, i => register(name + '-crown-' + i, seasonal(true),
 		...(crownCollider ? [crownCollider] : []), mixServerFlags(ServerFlags.TreeCrown), mixMinimap(0x386c4fff, rect(-1, -1, 3, 3), 2)));
 
-	function tree(x: number, y: number, variant: number, hasWeb?: boolean, hasSpider?: boolean): Entity[] {
+	function tree(x: number, y: number, variant: number, hasWeb?: boolean, hasSpider?: boolean, spiderTime?: number): Entity[] {
 		const v = variant || 0;
 		const trunk = trunks[v];
 		const { webX, webY, spiderHeight } = webs[v % webs.length];
@@ -1450,7 +1450,7 @@ function createTree(
 			trunk && trunk(x, y),
 			crowns[v](x, y + (crownOffset / tileHeight)),
 			hasWeb ? web(x + (webX / tileWidth), y + (webY / tileHeight)) : undefined,
-			hasSpider ? spider(x - 1, y + 0.3, { height: spiderHeight, time: Math.random() * 100 }) : undefined,
+			hasSpider ? spider(x - 1, y + 0.3, { height: spiderHeight, time: spiderTime ?? Math.random() * 100 }) : undefined,
 		]);
 	}
 

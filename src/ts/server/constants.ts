@@ -27,6 +27,7 @@ export { EDITOR_COPY_LIMIT as HOUSE_ENTITY_LIMIT, EDITOR_PAINT_LIMIT } from '../
 export const BUILD_WALL_LIMIT = 500;
 export const MAP_REGION_LIMIT = 1024;
 export const EDITOR_RECORD_BYTES = 512 * 1024;
+export const EDITOR_SCENERY_LIMIT = 768;
 export const EDITOR_HISTORY_LIMIT = 32;
 export const EDITOR_GRANT_LIMIT = 32;
 

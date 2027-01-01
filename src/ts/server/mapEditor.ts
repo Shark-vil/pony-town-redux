@@ -3,14 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
 import { elevate } from '../common/elevation';
 import { MAX_FLOOR_AREA } from '../common/interfaces';
-import { editorTiles } from '../common/mapEditor';
+import { copyCount, editorTiles } from '../common/mapEditor';
 import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
 import { toScreenX, toScreenY } from '../common/positionUtils';
 import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { findAccount } from './db';
 import { logger } from './consoleLogger';
 import { IClient, ServerMap } from './serverInterfaces';
-import { checkElevation, defaults, prepareLayout, published, resize, restoreScenery, scene, validObject } from './editorLayout';
+import { checkElevation, defaults, prepareLayout, published, resize, scene, validObject } from './editorLayout';
+import { changeScenery, removeScenery, restoreScenery, visibleScenery } from './editorScenery';
 import { describeOperation, resolveBinding } from './mapActions';
 import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
@@ -211,7 +212,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			break;
 		}
 		case 'place': {
-			if (layout.objects.length >= HOUSE_ENTITY_LIMIT) return { error: 'Object limit reached.' };
+			if (copyCount(layout) >= HOUSE_ENTITY_LIMIT) return { error: 'Object limit reached.' };
 			const item: MapObject = {
 				id: randomUUID(), x: request.x, y: request.y, sprite: request.sprite, label: '', collision: 'sprite', range: 4,
 			};
@@ -220,15 +221,22 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			next = { ...layout, objects: [...layout.objects, item] };
 			break;
 		}
+		case 'duplicate':
 		case 'change':
 		case 'remove': {
-			const id = request.action === 'remove' ? request.id : request.object?.id;
-			if (request.action === 'remove' && map.editorScenery?.has(id)) {
-				const removed = layout.removedScenery || [];
-				if (removed.includes(id)) return { error: 'That base scenery is already removed.' };
-				next = { ...layout, removedScenery: [...removed, id] };
+			const id = request.action === 'change' ? request.object?.id : request.id;
+			const current = visibleScenery(map, layout).get(id);
+			if (current) {
+				if (request.action === 'remove') next = removeScenery(layout, id);
+				else {
+					const changed = changeScenery(map, layout, current, request.action === 'change' ? request.object : undefined);
+					if (typeof changed === 'string') return { error: changed };
+					next = changed.next;
+					selected = changed.selected;
+				}
 				break;
 			}
+			if (request.action === 'duplicate') return invalid;
 			const index = layout.objects.findIndex(item => item.id === id);
 			if (index === -1) return { error: 'Select an object in this draft.' };
 			const objects = layout.objects.slice();

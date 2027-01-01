@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { sample } from 'lodash';
 import * as entities from '../../common/entities';
-import { addEditorScenery } from '../editorLayout';
+import { addEditorScenery } from '../editorScenery';
 import { pathTo } from '../paths';
 import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
 import { World, goToMap } from '../world';

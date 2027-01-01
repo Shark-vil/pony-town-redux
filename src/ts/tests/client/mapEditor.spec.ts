@@ -4,6 +4,7 @@ import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
 import { createLogicNode } from '../../common/logicCatalog';
+import { sceneryRoot } from '../../common/mapEditor';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
 import type { LogicValue } from '../../components/shared/map-editor/logic-value';
@@ -826,6 +827,32 @@ describe('Map editor', () => {
 		editor.resetFields();
 		expect(editor.selected!.binding!.args).eql({ text: 'Keep this sign' });
 		expect(editor.pendingObject).false;
+	});
+
+	it('drags the front crown in a pair of overlapping pines by the pointer delta', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const send = stub(editor, 'send');
+		const first = sceneryRoot('base:west', 'pine-stump-tall-0', 10, 12);
+		const second = sceneryRoot('base:north', 'pine-stump-tall-0', 12, 10);
+		editor.inspectable = [first, second];
+		editor.find = 'WEST';
+		editor.findObjects();
+		expect(editor.matches).eql([first]);
+		editor.tool = 'Inspect';
+		editor.preview = { objects: new Map(), baseScenery: new Map(editor.inspectable.map(item => [item.id, [
+			{ ...item, y: item.y + .7, z: 0, order: 0, bounds: { x: -68, y: -160, w: 136, h: 180 } },
+		]])) } as any;
+		editor.view = { nativeElement: {
+			focus() {}, width: 640, height: 480, getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }),
+		} } as any;
+		const down = { pointerId: 1, button: 0, clientX: 320, clientY: 210 } as PointerEvent;
+		editor.down(down);
+		editor.up({ ...down, clientX: 416, clientY: 258 });
+		expect(editor.selected).eql(first);
+		expect(send.firstCall.args[0]).eql({ action: 'change', object: { ...first, x: 13, y: 14 } });
+		editor.openBlueprint();
+		expect(editor.blueprint).undefined;
 	});
 
 	it('names the template and losses before changing a draft and cancels without sending', () => {

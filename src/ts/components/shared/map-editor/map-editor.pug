@@ -63,19 +63,25 @@
 					details(*ngIf="layout.removedScenery?.length")
 						summary Removed scenery ({{layout.removedScenery?.length}})
 						button.btn.btn-sm.btn-default.d-block.mt-1(*ngFor="let id of layout.removedScenery", (click)="ask('restore', id)", [disabled]="busy || pendingObject") Restore {{id.slice(5)}}
+					input.form-control.form-control-sm(*ngIf="inspectable.length > 12" type="search" placeholder="Find by name, sprite, site or key" aria-label="Find on map", [(ngModel)]="find", (ngModelChange)="findObjects()", [disabled]="busy || pendingObject")
+					small(*ngIf="find && !matches.length") No matching objects.
 					select.form-select.form-select-sm(*ngIf="inspectable.length" aria-label="Inspect object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
 						option(value="" disabled) Select scenery or a copy
-						option(*ngFor="let item of inspectable", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
+						option(*ngFor="let item of matches; trackBy: trackObject", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
 					small(*ngIf="locked") You need Bind permission to edit this copy.
-					ng-container(*ngIf="baseSelected && selected as item")
-						small Base scenery · {{item.x | number:'1.0-2'}}, {{item.y | number:'1.0-2'}}. Remove it in this draft or place another from Objects.
-						button.btn.btn-sm.btn-danger(type="button", (click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove base scenery
-					fieldset.properties(*ngIf="!baseSelected && selected as item", [disabled]="busy || locked")
+					small Fixed map features, players and private building slots stay outside this inspector.
+					fieldset.properties(*ngIf="selected as item", [disabled]="busy || locked")
+						ng-container(*ngIf="scenery as group")
+							strong {{group.id === group.source ? 'Original' : 'Duplicate'}} · {{group.source.slice(5)}}
+							small {{partNames}}
+							.pair
+								button.btn.btn-sm.btn-default(type="button", (click)="send({action:'duplicate', id:item.id})", [disabled]="pendingObject") Duplicate
+								button.btn.btn-sm.btn-default(*ngIf="changedScenery", type="button", (click)="ask('restore', item.id)", [disabled]="pendingObject") Restore original
 						.pair(*ngIf="trade")
 							button.btn.btn-sm.btn-default((click)="traderFile.click()", [disabled]="pendingObject") Load trader
 							input.d-none(#traderFile type="file" accept=".json", (change)="loadTrader(traderFile)")
 							button.btn.btn-sm.btn-default(*ngIf="trader", (click)="applyTrader()", [disabled]="pendingObject") Use {{trader.id}}
-						label Sprite
+						label(*ngIf="!scenery") Sprite
 							select.form-select.form-select-sm([(ngModel)]="item.sprite")
 								option(*ngFor="let entry of palette", [value]="entry.key") {{entry.name}}
 						label Label
@@ -90,10 +96,10 @@
 								select.form-select.form-select-sm([(ngModel)]="item.collision")
 									option(value="sprite") Sprite
 									option(value="pass") Walk through
-									option(value="block") Solid tile
-							label Use range (tiles)
+									option(*ngIf="!parts || parts.length === 1", value="block") Solid tile
+							label(*ngIf="!scenery") Use range (tiles)
 								input.form-control.form-control-sm(type="number" min="1" max="5", [(ngModel)]="item.range")
-						.pair.binding(*ngIf="!paused && access.bind && operations.length && !item.binding?.graph && !item.logic")
+						.pair.binding(*ngIf="!scenery && !paused && access.bind && operations.length && !item.binding?.graph && !item.logic")
 							label Event
 								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
 									option(value="") Decorative
@@ -101,7 +107,7 @@
 							label(*ngIf="item.binding as use") Operation
 								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
-						.pair(*ngIf="access.bind")
+						.pair(*ngIf="!scenery && access.bind")
 							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="openBlueprint()") Blueprint
 							button.btn.btn-sm.btn-default(*ngIf="paused", (click)="dropPaused()") Discard Blueprint edits
 							button.btn.btn-sm.btn-default(*ngIf="!paused && item.binding?.graph", (click)="setOperation('')") Unbind graph
@@ -123,7 +129,7 @@
 						.pair
 							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy || paused") Apply
 							button.btn.btn-sm.btn-default(*ngIf="pendingObject && !paused", (click)="resetFields()") Reset fields
-							button.btn.btn-sm.btn-danger(*ngIf="!pendingObject", (click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove
+							button.btn.btn-sm.btn-danger(*ngIf="!pendingObject", (click)="send({action:'remove', id:item.id})", [disabled]="busy") {{scenery && scenery.id === scenery.source ? 'Remove base scenery' : 'Remove'}}
 			ng-container(*ngIf="tool === 'Resize'")
 				.fields
 					.pair
@@ -180,7 +186,7 @@
 			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
 	ng-template(#actions)
 		small.me-auto(role="status", [class.text-danger]="error")
-			| {{error || access.issue || (busy ? 'Updating…' : paused ? 'Reopen Blueprint or discard its edits.' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
+			| {{error || access.issue || (busy ? 'Updating…' : paused ? 'Reopen Blueprint or discard its edits.' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag an object or tap empty ground to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
 		button.btn.btn-primary(*ngIf="playing", (click)="cancel()") End playtest
 		ng-container(*ngIf="!playing")
 			button.btn.btn-default((click)="cancel()", [disabled]="busy") Cancel

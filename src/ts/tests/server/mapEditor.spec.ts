@@ -1,5 +1,6 @@
 import '../lib';
 import { expect } from 'chai';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
@@ -7,7 +8,7 @@ import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
-import { barrel, bat, boxFruits, cliffS2, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
+import { barrel, bat, boxFruits, cliffS2, getEntityKeys, pine, placeableEntities, tree, triggerBoat } from '../../common/entities';
 import { tileWidth } from '../../common/constants';
 import { EntityFlags, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
@@ -33,7 +34,9 @@ import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
 import { createMainMap, updateMainMapSeason } from '../../server/maps/mainMap';
 import { createHouseMap, defaultHouseSave } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
-import { addEditorScenery, checkElevation, defaults, prepareLayout, published } from '../../server/editorLayout';
+import { findTrees, updateTreehidingEntities } from '../../server/controllers/flyingCritterController';
+import { addEditorScenery, visibleScenery } from '../../server/editorScenery';
+import { checkElevation, defaults, prepareLayout, published } from '../../server/editorLayout';
 import { createServerMap, getMapInfo, loadMap } from '../../server/serverMap';
 import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
@@ -208,6 +211,23 @@ describe('Map editor', () => {
 	const raise = { action: 'elevate', version: 1, x: 9, y: 2, w: 1, h: 1, tool: 'raise' } as const;
 	const publish = { action: 'publish', confirm: true } as const;
 	const rollback = { action: 'rollback', confirm: true } as const;
+	it('retargets a flying critter after a crown disappears and retires it safely without trees', () => {
+		addEditorScenery(world, map, 'pine', pine(9, 3, 0));
+		expect(visibleScenery(map, published(map)).size).equal(1);
+		const [crown] = findTrees(map);
+		const batEntity = world.addEntity(bat(1, 2), map);
+		const active = [Object.assign(batEntity, { targetTree: tree(2, 2, 0)[2] })];
+		const tick = () => updateTreehidingEntities(active, world, map, 1, 1, 1, bat, () => false);
+		tick();
+		expect(active[0].targetTree).equal(crown);
+		const install = prepareLayout(world, map, { ...published(map), removedScenery: ['base:pine'] }, 1);
+		if (typeof install === 'string') throw new Error(install);
+		expect(install()).undefined;
+		tick();
+		expect(active).empty;
+		expect(world.getEntityById(batEntity.id)).undefined;
+	});
+
 	function populate() {
 		for (const c of [admin, player]) {
 			Object.assign(c.pony, { x: 3, y: 5 });
@@ -346,6 +366,29 @@ describe('Map editor', () => {
 		for (const target of [island, createIslandMap(world, true)]) {
 			const layout = { ...published(target), raised: [20 + 20 * target.width] };
 			expect(checkElevation(world, target, layout).error).contain('clear');
+		}
+	});
+
+	it('reserves the Halloween attachments of a summer tree before a move, a duplication or a cliff', () => {
+		world.season = Season.Summer;
+		world.holiday = Holiday.None;
+		const summer = createMainMap(world);
+		const base = published(summer);
+		const site = visibleScenery(summer, base).get('base:tree-y4k')!;
+		const oak = { ...site, x: 112, y: 14, collision: 'pass' as const };
+		const edge = { ...base, scenery: [{ ...oak, x: .5, y: 80 }] };
+		const copies = { ...base, scenery: Array.from({ length: 31 }, () => ({ ...oak, id: randomUUID() })) };
+		const overCliff = { ...base, scenery: [oak], raised: [110 + 14 * base.width] };
+		expect(summer.editorScenery!.get(site.id)!.parts).length(3);
+		world.season = Season.Autumn;
+		world.holiday = Holiday.Halloween;
+		const autumn = createMainMap(world);
+		expect(autumn.editorScenery!.get(site.id)!.parts).length(5);
+		for (const target of [autumn, summer]) {
+			expect(prepareLayout(world, target, edge, 1)).a('string');
+			expect(prepareLayout(world, target, base, 2, copies)).a('string');
+			expect(prepareLayout(world, target, overCliff, 1)).a('function');
+			expect(prepareLayout(world, target, { ...base, scenery: [oak] }, 1)).a('function');
 		}
 	});
 
@@ -1105,6 +1148,119 @@ describe('Map editor', () => {
 			expect(readFileSync(file, 'utf8')).equal(raw);
 		});
 
+		it('keeps the v4 terrace below a noncolliding crown after tree registration', () => {
+			const source = createMainMap(world);
+			const legacy = { ...published(source), raised: [28 + 23 * source.width] };
+			expect(saveEditor(world, source, key, legacy)).undefined;
+			expect(JSON.parse(readFileSync(file, 'utf8')).version).equal(4);
+			const target = createMainMap(world);
+			restoreEditor(world, target);
+			expect(target.editorIssue).undefined;
+			expect(getTile(target, 28, 23)).equal(TileType.ElevatedDirt);
+			expect(published(target)).eql(legacy);
+		});
+
+		it('moves a webbed tree, duplicates it independently and removes every owned part on publication', async () => {
+			const id = 'base:grove';
+			const parts = tree(5.5, 3.25, 0, true, true);
+			const members = (target: ServerMap, key: string) => target.regions.flatMap(r => r.entities)
+				.filter(e => e.editorSceneryId === key).sort((a, b) => a.type - b.type);
+			const blocked = (target: ServerMap, x: number) => isStaticCollision({ ...admin.pony, x, y: 3.25 }, target, true);
+			addEditorScenery(world, map, 'grove', parts);
+			const opened = await send({ action: 'open' });
+			const preview = opened.scene!.scenery.filter(e => e[4] === id);
+			expect(preview).length(5);
+			expect(preview[4][3]).to.have.keys('height', 'time');
+			const original = visibleScenery(map, opened.layout!).get(id)!;
+			const moved = { ...original, x: 9.5, label: 'Oak' };
+			expect((await send({ action: 'change', object: moved })).layout!.scenery).eql([moved]);
+			const duplicated = await send({ action: 'duplicate', id });
+			const duplicate = duplicated.layout!.scenery![1];
+			expect(duplicate.id).equal(duplicated.selected).and.not.equal(id);
+			expect(duplicate.source).equal(id);
+			expect(duplicate.x).equal(11.5);
+			await send({ action: 'change', object: { ...duplicate, collision: 'pass', label: 'Shade' } });
+			expect(members(map, id)).length(5);
+			expect(members(map, duplicate.id)).empty;
+			writeFileSync(file + '.tmp', 'busy');
+			expect((await send(publish)).error).contain('storage');
+			expect(parts.every(e => world.getEntityById(e.id) === e)).true;
+			expect(findTrees(map)).length(1);
+			unlinkSync(file + '.tmp');
+			expect(await send(publish)).eql({});
+			expect(JSON.parse(readFileSync(file, 'utf8')).version).equal(5);
+			expect(parts.every(e => !world.getEntityById(e.id))).true;
+			const active = members(map, id);
+			expect(active.map(e => [e.type, e.x, e.y, e.name])).eql(parts.slice().sort((a, b) => a.type - b.type)
+				.map(e => [e.type, e.x + 4, e.y, 'Oak']));
+			expect(blocked(map, 5.5)).false;
+			expect(blocked(map, 9.5)).true;
+			expect(blocked(map, 11.5)).false;
+			const independent = members(map, duplicate.id);
+			expect(independent).length(5);
+			expect(independent.every(e => e.name === 'Shade' && !e.colliders)).true;
+			expect(findTrees(map)).length(2);
+
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			await send({ action: 'remove', id });
+			expect((await send({ action: 'undo' })).layout!.scenery![0]).eql(moved);
+			await send({ action: 'redo' });
+			expect(await send(publish)).eql({});
+			expect(members(map, id)).empty;
+			expect(blocked(map, 9.5)).false;
+			expect(findTrees(map)).length(1);
+			expect(independent.every(e => world.getEntityById(e.id) === e)).true;
+			const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			addEditorScenery(world, fresh, 'grove', tree(5.5, 3.25, 0, true, true));
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(members(fresh, duplicate.id)).length(5);
+			expect(members(fresh, id)).empty;
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(members(map, id)).length(5);
+			expect(blocked(map, 9.5)).true;
+		});
+
+		it('rejects forged changes and protects the full attachment footprint through resizing and restore', async () => {
+			addEditorScenery(world, map, 'grove', tree(7.5, 3, 0, true, true));
+			addEditorScenery(world, map, 'box', barrel(4, 3));
+			const opened = await send({ action: 'open' });
+			const id = 'base:grove';
+			const item = visibleScenery(map, opened.layout!).get(id)!;
+			for (const change of [{ source: 'base:box' }, { version: 2 }, { sprite: 'barrel' }, { trigger: {} }, { binding: coin },
+				{ x: 0.5 }, { y: 7 }, { label: 'bad\nname' }, { collision: 'block' }] as const) {
+				expect((await send({ action: 'change', object: { ...item, ...change } })).error).a('string');
+				expect(admin.editorDraft!.token).equal(opened.token);
+			}
+			const moved = { ...item, x: 8.5 };
+			await send({ action: 'change', object: moved });
+			expect((await send({ action: 'previewResize', edge: 'east', regions: -1 })).impact!.blocked.join()).contain('grove');
+			const shifted = await expand('north');
+			expect(shifted.layout!.scenery![0]).eql({ ...moved, y: 11 });
+			const restored = await send({ action: 'restore', id, confirm: true });
+			expect(restored.layout!.scenery).undefined;
+			expect(restored.scene!.scenery.find(e => e[4] === id)!.slice(1, 3)).eql([7.5, 11]);
+			expect((await send({ action: 'undo' })).layout!.scenery).eql(shifted.layout!.scenery);
+			const collision = { ...shifted.layout!, raised: [8 + 11 * 16] };
+			expect(checkElevation(world, map, collision).error).contain('clear');
+			expect(await send(publish)).eql({});
+			const raw = readFileSync(file, 'utf8');
+			for (const mismatch of [{ version: 4 }, { current: { ...collision, scenery: [{ ...moved, version: 9 }] } },
+				{ previous: { ...opened.layout, scenery: [{ ...item, source: 'base:other' }] } }]) {
+				const invalid = JSON.stringify({ ...JSON.parse(raw), ...mismatch });
+				writeFileSync(file, invalid);
+				const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				addEditorScenery(world, fresh, 'grove', tree(7.5, 3, 0, true, true));
+				restoreEditor(world, fresh);
+				expect(fresh.editorIssue).a('string');
+				expect(fresh.editor).undefined;
+				expect(readFileSync(file, 'utf8')).equal(invalid);
+			}
+		});
+
 		it('restores a hidden site only inside the draft and keeps it reversible after cropping', async () => {
 			addEditorScenery(world, map, 'east', barrel(10.5, 5.5));
 			const restore = { action: 'restore', id: 'base:east', confirm: true } as const;
@@ -1208,7 +1364,7 @@ describe('Map editor', () => {
 			admin.loading = player.loading = false;
 			await send({ action: 'open' });
 			expect(await send({ action: 'rollback', confirm: true })).eql({});
-			const restoredOriginal = map.editorScenery!.get(remove.id)!.entity;
+			const restoredOriginal = map.regions.flatMap(r => r.entities).find(e => e.editorSceneryId === remove.id)!;
 			expect(world.getEntityById(restoredOriginal.id)).equal(restoredOriginal);
 			expect(restoredOriginal.colliders).eql(eligible.colliders);
 			expect(published(map).removedScenery).undefined;

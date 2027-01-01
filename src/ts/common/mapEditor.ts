@@ -1,5 +1,6 @@
+import { tileHeight, tileWidth } from './constants';
 import { houseTiles, TileType } from './interfaces';
-import type { MapType, Season, WallStyle } from './interfaces';
+import type { MapType, Point, Season, WallStyle } from './interfaces';
 import type { Offer } from './trader';
 import type { Blueprint } from './blueprint';
 import type { LogicGraph } from './logicGraph';
@@ -77,6 +78,28 @@ export interface MapObject {
 	logic?: ObjectLogic;
 }
 
+/** Only a registered template can supply the parts of a scenery object. */
+export interface SceneryObject extends MapObject {
+	source: string;
+	version: 1;
+}
+
+export function sceneryRoot(id: string, sprite: string, x: number, y: number): SceneryObject {
+	return { id, source: id, version: 1, sprite, x, y, label: '', collision: 'sprite', range: 4 };
+}
+
+// Derive positions from the original anchors in pixels so repeated moves never separate attachments.
+export function sceneryPosition(root: Point, anchor: Point, part: Point) {
+	return {
+		x: (Math.floor(root.x * tileWidth) + Math.round((part.x - anchor.x) * tileWidth)) / tileWidth,
+		y: (Math.floor(root.y * tileHeight) + Math.round((part.y - anchor.y) * tileHeight)) / tileHeight,
+	};
+}
+
+export function copyCount(layout: EditorLayout) {
+	return layout.objects.length + (layout.scenery?.reduce((count, item) => count + Number(item.id !== item.source), 0) || 0);
+}
+
 export interface ObjectLogic {
 	graph: LogicGraph;
 	/** Unique name in the map for Find by key. */
@@ -107,6 +130,8 @@ export interface EditorLayout extends EditorBounds {
 	tiles: [x: number, y: number, tile: TileType][];
 	objects: MapObject[];
 	removedScenery?: string[];
+	/** Changed originals and independent duplicates. */
+	scenery?: SceneryObject[];
 	/** Sorted row-major indices. The overlay leaves the material underneath intact. */
 	raised?: number[];
 	steps?: number[];
@@ -117,6 +142,8 @@ export type Scenery = [type: number, x: number, y: number, finish?: {
 	buildColor?: number;
 	buildDirection?: number;
 	wall?: WallStyle;
+	height?: number;
+	time?: number;
 }, id?: string];
 
 export interface EditorScene {
@@ -153,6 +180,7 @@ export type EditorCommand =
 	| { action: 'grant'; id: string; rights: EditorRights }
 	| { action: 'paint'; x: number; y: number; w: number; h: number; tile: TileType }
 	| { action: 'place'; sprite: string; x: number; y: number }
+	| { action: 'duplicate'; id: string }
 	| { action: 'change'; object: MapObject }
 	| { action: 'remove'; id: string };
 

@@ -1,7 +1,7 @@
 import { tileHeight, tileWidth } from './constants';
 import * as cliffs from './entities';
 import { Entity, MAX_FLOOR_AREA, Rect } from './interfaces';
-import { EDITOR_COPY_LIMIT, EDITOR_PAINT_LIMIT, EditorBounds, EditorLayout, ElevationStroke } from './mapEditor';
+import { copyCount, EDITOR_COPY_LIMIT, EDITOR_PAINT_LIMIT, EditorBounds, EditorLayout, ElevationStroke } from './mapEditor';
 import { toScreenX, toScreenY } from './positionUtils';
 
 export function validElevation({ raised, steps, width, height, tiles }: EditorLayout) {
@@ -67,10 +67,18 @@ export function footprint(bounds: Pick<EditorBounds, 'width' | 'height'>, e: Ent
 	}
 }
 
+// Old terraces can pass underneath crowns, webs and spiders with no collision.
+export function sceneryFootprint(bounds: EditorBounds, parts: readonly Entity[], mark: (index: number) => void) {
+	for (const part of parts) {
+		if (part === parts[0] || part.colliders || part.triggerBounds) footprint(bounds, part, mark);
+	}
+}
+
 /** Generation 1. Tile centres on X, whole tile anchors on Y, like the Town mine. */
 export function elevationPlan(layout: EditorLayout, reserved?: ArrayLike<number>) {
 	const { width, height } = layout;
 	const high = new Set(layout.raised), steps = new Set(layout.steps);
+	const copies = copyCount(layout);
 	const occupied = new Set(high), edges: Entity[] = [];
 	const at = (x: number, y: number) => x >= 0 && x < width && high.has(x + y * width);
 	const south = (x: number, y: number) => at(x, y) && !at(x, y + 1);
@@ -104,7 +112,7 @@ export function elevationPlan(layout: EditorLayout, reserved?: ArrayLike<number>
 			add(cliffs.cliffTopSb(cx, y + 1));
 			if (depth === 2) add(cliffs.cliffBotSb(cx, y + 2));
 		}
-		if (edges.length + layout.objects.length > EDITOR_COPY_LIMIT) {
+		if (edges.length + copies > EDITOR_COPY_LIMIT) {
 			error = 'Cliff pieces and placed copies share the ' + EDITOR_COPY_LIMIT + ' object limit.';
 			break;
 		}

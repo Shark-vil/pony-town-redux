@@ -6,11 +6,14 @@ import { Subscription } from 'rxjs';
 import { PonyTownGame } from '../../../client/game';
 import * as icons from '../../../client/icons';
 import { MapPreview } from '../../../client/mapPreview';
+import type { Entity } from '../../../client/interfaces';
+import { getAnyBounds } from '../../../client/worldMap';
+import { compareEntities } from '../../../common/entityUtils';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
 import { editorEntities, getEntityKeys } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
-import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
+import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
 import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
@@ -57,6 +60,14 @@ export class MapEditor implements OnInit, OnDestroy {
 	confirmation?: { command: Extract<EditorCommand, { confirm: boolean }>; question: string; label: string };
 	selected?: MapObject;
 	inspectable: MapObject[] = [];
+	matches: MapObject[] = [];
+	find = '';
+	trackObject(_index: number, item: MapObject) { return item.id; }
+	findObjects() {
+		const query = this.find.trim().toLowerCase();
+		this.matches = query ? this.inspectable.filter(item =>
+			[item.id, item.sprite, item.label, item.logic?.key].some(text => text?.toLowerCase().includes(query))) : this.inspectable;
+	}
 	blueprint?: 'use' | 'logic';
 	pausedUse?: GraphBinding;
 	pausedLogic?: ObjectLogic;
@@ -72,7 +83,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		else this.pausedLogic = draft;
 	}
 	openBlueprint() {
-		if (!this.selected || !this.access.bind) return;
+		if (!this.selected || this.scenery || !this.access.bind) return;
 		this.blueprint = this.pausedUse || this.selected.binding ? 'use' : 'logic';
 	}
 	trader?: TraderPrefab;
@@ -188,9 +199,12 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.redo = !!result.redo;
 			this.preview?.update(layout);
 			this.inspectable = [...this.preview?.visibleScenery || [], ...layout.objects];
+			this.find = '';
+			this.findObjects();
 			const item = this.inspectable.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
 			this.inspect(item);
-			if (command.action === 'restore' && item) this.center = { x: item.x, y: item.y };
+			if ((command.action === 'restore' || command.action === 'duplicate') && item) this.center = { x: item.x, y: item.y };
+			if (command.action === 'duplicate') this.message = 'Duplicate selected. Drag the group or enter its position.';
 			if (command.action === 'change') this.message = 'Object updated.';
 			if (command.action === 'place') this.setTool('Inspect');
 			this.draw();
@@ -200,7 +214,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (!this.preview || this.busy || this.pendingObject || this.playing) return;
 		this.lost();
 		const { baseWidth, baseHeight } = this.preview.scene;
-		const { objects, tiles, raised, removedScenery } = this.layout;
+		const { objects, tiles, raised, removedScenery, scenery } = this.layout;
 		const labels = {
 			publish: 'Confirm publication', rollback: 'Confirm rollback', restore: 'Restore object',
 			defaults: 'Restore map defaults', revert: 'Reset draft',
@@ -211,7 +225,8 @@ export class MapEditor implements OnInit, OnDestroy {
 			restore: 'Restore ' + id?.slice(5) + ' at its original site in this draft?',
 			revert: 'Replace your draft with publication ' + this.access.revision + '? You can undo this.',
 			defaults: 'Restore ' + this.access.map + ' · ' + this.access.instance + ' to ' + baseWidth + ' × ' + baseHeight +
-				' in this draft? Remove copies (' + objects.length + '), paint (' + tiles.length + ') and raised cells (' +
+				' in this draft? Clear copies (' + objects.length + '), scenery edits (' + (scenery?.length || 0) +
+				'), paint (' + tiles.length + ') and raised cells (' +
 				(raised?.length || 0) + '). Restore hidden scenery (' + (removedScenery?.length || 0) + '). Keep private slots, grants and saved variables.',
 		};
 		const command = action === 'restore' ? { action, confirm: true, id: id! } as const : { action, confirm: true };
@@ -266,11 +281,14 @@ export class MapEditor implements OnInit, OnDestroy {
 		const item = this.inspectable.find(item => item.id === id);
 		if (item) {
 			this.center = { x: item.x, y: item.y };
+			this.cursor = this.cell(item);
 			this.select(item);
 		}
 	}
 	select(item: MapObject) {
 		if (this.busy || this.pendingObject) return;
+		this.find = '';
+		this.findObjects();
 		this.inspect(item);
 		this.setTool('Inspect');
 	}
@@ -286,7 +304,18 @@ export class MapEditor implements OnInit, OnDestroy {
 	get locked() {
 		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic);
 	}
-	get baseSelected() { return !!this.selected && baseSceneryId.test(this.selected.id); }
+	get scenery() {
+		return this.selected && 'source' in this.selected ? this.selected as SceneryObject : undefined;
+	}
+	get changedScenery() {
+		return this.scenery && this.scenery.id === this.scenery.source && this.layout.scenery?.some(item => item.id === this.scenery!.id);
+	}
+	get parts() {
+		return this.selected && this.preview?.baseScenery.get(this.selected.id);
+	}
+	get partNames() {
+		return this.parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
+	}
 	get pendingObject() {
 		return this.paused || !isEqual(this.selected, this.original);
 	}
@@ -298,7 +327,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return op?.type === 'offer' ? this.selected!.binding!.args[op.field] as Offer : undefined;
 	}
 	get trade() {
-		return this.access.bind && this.operations.some(op => op.type === 'offer');
+		return !this.scenery && this.access.bind && this.operations.some(op => op.type === 'offer');
 	}
 	async loadTrader(input: HTMLInputElement) {
 		const file = input.files?.[0];
@@ -322,7 +351,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	applyTrader() {
 		const { trader, selected } = this;
-		if (!this.access.bind || !trader || !selected || this.pendingObject || this.busy) return;
+		if (!this.trade || !trader || !selected || this.pendingObject || this.busy) return;
 		const trade = traderOperation(trader, this.operations);
 		if (!trade) {
 			this.error = 'This trade or its version is unavailable.';
@@ -355,7 +384,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.finishGraph();
 	}
 	setOperation(id: string) {
-		if (!this.selected || !this.access.bind) return;
+		if (!this.selected || this.scenery || !this.access.bind) return;
 		this.message = this.error = '';
 		const op = this.operations.find(o => o.id === id);
 		if (op) {
@@ -378,19 +407,28 @@ export class MapEditor implements OnInit, OnDestroy {
 		};
 	}
 	private objectAt(p: Point) {
-		// Prefer the cell under the sprite, then test the painted bounds for tall objects.
-		const list = this.inspectable;
-		for (let i = list.length - 1; i >= 0; i--) {
-			if (Math.floor(list[i].x) === Math.floor(p.x) && Math.floor(list[i].y) === Math.floor(p.y)) return list[i];
+		// Prefer a part's anchor cell. In overlapping crowns use the same order as the renderer.
+		let hit: MapObject | undefined;
+		let top: Entity | undefined;
+		let onCell = false;
+		for (const item of this.inspectable) {
+			const copy = this.preview?.objects.get(item.id);
+			const parts = this.preview?.baseScenery.get(item.id) || (copy && [copy]);
+			for (const part of parts || []) {
+				const cell = Math.floor(part.x) === Math.floor(p.x) && Math.floor(part.y) === Math.floor(p.y);
+				if (!cell) {
+					const bounds = getAnyBounds(part);
+					const dx = (p.x - part.x) * tileWidth, dy = (p.y - part.y) * tileHeight;
+					if (onCell || !bounds || dx < bounds.x || dx >= bounds.x + bounds.w || dy < bounds.y || dy >= bounds.y + bounds.h) continue;
+				}
+				if (!top || (cell && !onCell) || compareEntities(part, top) >= 0) {
+					top = part;
+					onCell = cell;
+					hit = item;
+				}
+			}
 		}
-		for (let i = list.length - 1; i >= 0; i--) {
-			const item = list[i];
-			const bounds = (this.preview?.objects.get(item.id) || this.preview?.baseScenery.get(item.id))?.bounds;
-			const dx = (p.x - item.x) * tileWidth;
-			const dy = (p.y - item.y) * tileHeight;
-			if (bounds && dx >= bounds.x && dx < bounds.x + bounds.w && dy >= bounds.y && dy < bounds.y + bounds.h) return item;
-		}
-		return undefined;
+		return hit;
 	}
 	down(event: PointerEvent) {
 		if (!this.preview || this.busy || this.drag || this.blueprint || this.confirmClose || this.confirmation) return;
@@ -432,7 +470,13 @@ export class MapEditor implements OnInit, OnDestroy {
 		else if (!drag.pan) {
 			if (drag.object) {
 				this.select(drag.object);
-				if (!this.baseSelected && Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) this.place(this.cursor);
+				if (Math.hypot(drag.start.x - end.x, drag.start.y - end.y) > .4) {
+					if (this.scenery && !this.locked && !this.pendingObject) {
+						const x = this.scenery.x + Math.round((end.x - drag.start.x) * 2) / 2;
+						const y = this.scenery.y + Math.round((end.y - drag.start.y) * 2) / 2;
+						this.send({ action: 'change', object: { ...this.scenery, x, y } });
+					} else this.place(this.cursor);
+				}
 			} else this.place(this.cell(drag.start));
 		}
 		this.draw();
@@ -483,7 +527,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			}
 		} else if (this.tool === 'Objects' && this.sprite) {
 			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + (this.sprite.startsWith('cliff-') ? 0 : .5) });
-		} else if (this.tool === 'Inspect' && this.selected && !this.locked && !this.baseSelected) {
+		} else if (this.tool === 'Inspect' && this.selected && !this.locked) {
 			this.send({ action: 'change', object: { ...this.selected, x: x + .5, y: y + (this.selected.sprite.startsWith('cliff-') ? 0 : .5) } });
 		} else {
 			const item = this.objectAt(start);
@@ -562,8 +606,8 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 		for (const item of this.inspectable) {
 			const selected = item.id === this.selected?.id;
-			if (baseSceneryId.test(item.id) && (!selected || this.tool !== 'Inspect')) continue;
-			if (selected && this.tool === 'Inspect' && !this.baseSelected) {
+			if ('source' in item && (!selected || this.tool !== 'Inspect')) continue;
+			if (selected && this.tool === 'Inspect' && !this.scenery) {
 				ctx.beginPath();
 				ctx.ellipse(item.x * tileWidth, item.y * tileHeight, item.range * tileWidth, item.range * tileHeight, 0, 0, 2 * Math.PI);
 				ctx.strokeStyle = 'rgba(255,255,255,.8)';
@@ -571,6 +615,11 @@ export class MapEditor implements OnInit, OnDestroy {
 			}
 			ctx.strokeStyle = selected ? '#ffe190' : 'rgba(255,255,255,.65)';
 			ctx.lineWidth = selected ? 2 : 1;
+			if (selected && this.parts) {
+				for (const { x, y, bounds } of this.parts) {
+					if (bounds) ctx.strokeRect(x * tileWidth + bounds.x, y * tileHeight + bounds.y, bounds.w, bounds.h);
+				}
+			}
 			ctx.strokeRect((item.x - .5) * tileWidth, (item.y - .5) * tileHeight, tileWidth, tileHeight);
 		}
 		if (this.impact) {
