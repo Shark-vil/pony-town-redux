@@ -4,6 +4,8 @@
 
 - Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. The Logic canvas includes typed wires, variable and list editors, local Preview and breakpoints. Records as a variable type and lists of UI controls remain open.
 - Open direct Use, Use v1 and Logic from Blueprint. A registered action runs with one live Use attempt in the SDK or a graph. Personal panels use version 2 of `uiPanel` and `uiEvent`. Rebuild the game client and server together.
+- Added registered scenery groups for docks, signs, interactions and other map objects. Bind protects changes to their actions. Duplicate creates a separate copy. Restore map defaults keeps grants and saved variables.
+- Added private text notices, temporary signs and timed returns to the SDK and Logic. Show panel v3 and Hide panel v2 check names before publication. Renaming a legacy panel upgrades that node.
 - Map records still read versions 1 and 2. Logic requires version 3, raised areas version 4 and scenery overrides version 5. The record covers the current and previous layouts. Persistent Logic variables stay in a separate state file. Back up both files before changing builds.
 - Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.
 - Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.

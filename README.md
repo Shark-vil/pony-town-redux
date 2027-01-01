@@ -496,6 +496,8 @@ With Compose, run the command inside the server container using `docker compose 
 
 Join the intended server through **Play**. As an `admin` or `owner`, open **Settings → Map editor** on any map. This works in development and production without `--tools`, `--beta`, `dev` or a feature flag. In **Access**, grant another player **Edit** on this instance. Choose **Bind** and **Publish** separately. Island building permissions remain independent. Follow the [draft and playtest walkthrough](docs/README.md#edit-a-map).
 
+[Raise a terrace](docs/guide/editor.md#raise-a-terrace) or edit a registered group such as a dock, a sign or the Expedition chest. Test movement in the private draft. [Restore one object or the map](docs/guide/editor.md#restore-one-object-or-the-map) before publishing if you want to return to the mode defaults.
+
 Use **Resize** to preview a change in eight-tile steps. **Publish** replaces the live layout for everyone on that instance. **Resize → Roll back last publication** restores the previous version. Keep `settings/map-editor` with your private server data. The Compose settings volume preserves it between starts. See [publication and recovery](docs/README.md#resize-and-publish).
 
 ### Bind Use to one object
@@ -504,9 +506,9 @@ Try a private sign on [two copies of a barrel](docs/README.md#bind-use-to-one-ob
 
 ### Redux Studio and Blueprint
 
-For local authoring, start the login process with `--tools` and open **Tools → Redux Studio** at `/tools/studio`. [Prepare a bench and reusable trader](docs/guide/studio.md). Projects and drafts stay in your browser or downloaded files. Import a trader through **Inspect → Load trader** on a map that offers the trade. The selected pack must match. Rebuild both applications to add a catalog object or operation in source.
+For local authoring, start the login process with `--tools`, sign in on that origin and choose **Redux Studio** at `/tools/`. [Prepare a bench and reusable trader](docs/guide/studio.md). Projects and drafts stay in your browser or downloaded files. Import a trader through **Inspect → Load trader** on a map that offers the trade. The selected pack must match. Rebuild both applications to add a catalog object or operation in source.
 
-On [Expedition](#optional-expedition-server), use **Inspect → Blueprint** to [connect a locked chest](docs/guide/blueprint.md). Try a local breakpoint, apply and publish, then race another player. Keys, claims, remaining stock and wood last for one map load. Published copy IDs and bindings survive restart. Back up `settings/map-editor` with the matching build before changing a registration or its version.
+**Inspect → Blueprint** opens [Logic](docs/guide/logic.md) on a decorative copy. Direct Use actions and earlier graphs open the [Use v1 canvas](docs/guide/blueprint.md). On [Expedition](#optional-expedition-server), try the locked chest in either editor. Set a local breakpoint, apply and publish, then race another player. Keys, claims, remaining stock and wood last for one map load. Published copy IDs and bindings survive restart. Back up `settings/map-editor` with the matching build before changing a registration or its version.
 
 Follow [Two players and one reward](docs/guide/index.md#two-players-and-one-reward) to build a temporary mode, export artwork, race for stock, and compare a visual rule with the same direct action.
 

@@ -105,3 +105,5 @@ After 0e42ac72, [kept SDK startup placements reserved](plans/framework-log.md#ke
 After 91081415, [checked panel names against the SDK](plans/framework-log.md#check-panel-names-before-publication) and preserved earlier refusal paths. 890 focused tests passed. Independent integration review cleared all four findings. Next fix Undo losing the inspector selection.
 
 After b3730c31, [kept the Logic inspector selection through Undo](plans/framework-log.md#keep-the-inspector-open-through-undo). 890 focused tests and a two-player replay passed. Next check the combined production build.
+
+After b1467386, [updated the operator, author and Expedition entry points](plans/framework-log.md#publish-the-author-instructions-in-the-same-build) and both Experimental release notes. The parser, role checks and link checks passed. Next check both roles in About.

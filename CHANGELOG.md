@@ -2,9 +2,10 @@
 
 ## Season 3 — Patch 1 | Experimental
 
-- Map authors can build object logic on a canvas in Map editor: several events, variables, typed wires, branches and loops. Objects can show a small panel to one player with text, a progress bar, a button and an input.
-- Blueprint opens empty on decorative copies. Add nodes from the searchable right-click menu, use a connected recipe, or explicitly convert an existing Use binding.
-- In Map editor, remove eligible base scenery from a draft and place a fresh copy from Objects. Build cliff edges with existing faces, corners, trim and terrain.
+- Map authors can open Blueprint from Inspect, drag a wire to find a matching node and try the graph in Preview. Use events, variables, branches and loops to show a personal panel or run an object action.
+- Move and duplicate scenery such as benches, bridges and boats. Restore one object or the original map in a private draft before publishing.
+- Drag to raise or lower a terrace. Add a step on its north edge and walk the route in Playtest.
+- Fixed movement while editing a map and accidental changes to numbers when scrolling the inspector.
 - Grounded hoofsteps on the Town bridge and wooden piers sound like wood. Water still splashes beside them.
 - Turn on Sound effects in Settings → Game to hear hoofsteps on dirt, grass, snow, wood and stone, plus splashes and landings. Steps echo in houses and caves.
 - Adjust Player volume and choose Only me, Friends and party or Everyone. Other ponies fade out eight tiles away. You can switch off UI and other sounds separately.

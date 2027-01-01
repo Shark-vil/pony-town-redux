@@ -23,7 +23,7 @@ Keep live edits in `server/rules/` and use static imports for helpers from that 
 
 ## Try a map draft
 
-Join Expedition with an admin or owner account. Open **Settings → Map editor** and check the server ID and map before granting another creator access. [Paint and playtest a draft](../../../../docs/README.md#edit-a-map) beside Trailhead. The pine and chest are mode scenery. Adding a decorative copy cannot run their rules. Choose **Cancel → Discard** to leave the live layout unchanged.
+Join Expedition with an admin or owner account. Open **Settings → Map editor** and check the server ID and map before granting another creator access. [Paint and playtest a draft](../../../../docs/README.md#edit-a-map) beside Trailhead. Select the original pine or chest in **Inspect** with Bind access. [Duplicate](../../../../docs/guide/editor.md#edit-an-expedition-interaction) keeps the interaction and gives the copy separate state. Placing the same artwork from **Objects** creates decoration. You can also [edit the Trailhead message](../../../../docs/guide/editor.md#edit-a-sign). Choose **Cancel → Discard** to leave the live layout unchanged.
 
 On a disposable server, [expand west and north](../../../../docs/README.md#resize-and-publish) by one region each. Publish while the pine is absent. The original 32 × 32 map grows to 40 × 40. The start moves from (16, 17) to (24, 25). The pine returns at (26, 28) on its existing deadline. Check the second player’s bag and the shared chest. Reopen **Resize → Roll back last publication** to return to the original layout. A server restart keeps published terrain and objects but creates a new Expedition inventory and chest.
 
@@ -35,7 +35,7 @@ On that disposable map, [bind Use to one barrel](../../../../docs/README.md#bind
 
 Run [Studio](../../../../docs/guide/studio.md#use-a-trader-twice) on your authoring login. Save the barrel trader, place it twice and override one copy's dialogue and stock. The [shared offer](shared/trader.ts) pins the `expedition.keyTrader` versions. The [handler](server/rewards.ts) exchanges one wood for one key. Another purchase while carrying a key spends nothing. If you prefer a direct action without stock, use **Cut a key**.
 
-[Build a locked chest](../../../../docs/guide/blueprint.md) in the object inspector. Try the four local examples and compare the [chest calculation](shared/reward.ts) with the [direct and graph tests](../../tests/server/mapEditor.spec.ts). The first authorized player in range with a key and enough space wins. The reward is 1–10 wood. Bags hold at most 99. The ordinary box continues to support storing and withdrawing wood.
+[Build a locked chest](../../../../docs/guide/blueprint.md) in the object inspector. Try the four local examples in Use v1. Compare the [chest calculation](shared/reward.ts) with the [direct and graph tests](../../tests/server/mapEditor.spec.ts). The first authorized player in range with a key and enough space wins. The reward is 1–10 wood. Bags hold at most 99. The ordinary box continues to support storing and withdrawing wood.
 
 Reconnecting preserves your bag and the copy's remaining stock. Publishing or rolling back the same copy preserves its claim and sales during this map load. Restart loads the last published layout with empty bags, no keys and fresh claims and stock. Remove bindings from both stored revisions before retiring their code. Stop the processes and restore the matching files to undo a failed upgrade.
 

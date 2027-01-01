@@ -1520,3 +1520,9 @@ The [panel guide](../docs/guide/logic.md) describes the upgrade on rename. Earli
 Both [selection checks](../src/ts/tests/client/mapEditor.spec.ts) failed on b3730c31. [Logic](../src/ts/components/shared/map-editor/logic-editor.ts) now records header selection and clearing the canvas selection on the current history frame. A click alone adds no edit. [Reproduction](audits/verify-later-logic.md#undo-closes-the-inspector)
 
 Repeated the preceding Expedition scenario in two Chrome Playwright sessions with fast main `bootstrap-33200b9273.js`. Undo kept exactly one node selected, Panel name was Counter without a second click and the export still matched the original. Published both renamed nodes at revision 31. Only the visitor saw My counter. Close and rollback 32 succeeded. Type check, changed-file ESLint, source architecture and diff checks passed. The first run alongside the build timed out loading the terrain sheet at two seconds. Repeating the same command alone passed all 890 tests in nine seconds without changing the timeout. Next verify the combined production build.
+
+### Publish the author instructions in the same build
+
+Checked the [operator instructions](../README.md#map-editor), [developer guide](../docs/README.md#edit-a-map) and [Expedition](../src/ts/modes/expedition/README.md#try-a-map-draft) against the current map controls and mode registrations. The links distinguish a decorative sprite from a copy with native rules, a map reset from a rollback and Logic from the compatibility canvas. The [public](../CHANGELOG.md) and [developer](../DEVCHANGELOG.md) notes stay under the current Experimental heading.
+
+The Gulp parser found eight public entries and nine developer entries under Season 3 Patch 1. Both asset tool tests and five changelog tests passed. Checked 20 changed links, their local Markdown anchors and the diff. Next inspect both roles in the combined production build and repeat the isolated workload.
