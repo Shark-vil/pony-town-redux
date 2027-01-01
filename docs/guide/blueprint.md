@@ -51,11 +51,31 @@ export const graph: GraphBinding = {
 };
 ```
 
-These values show what the inspector writes. You only need one of them in a copy's `binding`. To run both implementations in a clean build, run `node node_modules/mocha/bin/mocha src/scripts/tests/server/mapEditor.spec.js --grep "last reward atomic" --exit` with the test database configured. Expect two passes. The [coin exercise](./actions.md#try-the-one-use-coin) uses the same comparison.
+These values show what the inspector writes. You only need one of them in a copy's `binding`. To check the registered operation in a clean build, run `node node_modules/mocha/bin/mocha src/scripts/tests/server/mapEditor.spec.js --grep "last reward atomic" --exit` with the test database configured. Expect three passes for direct Use, Use v1 and Logic. The [coin exercise](./actions.md#try-the-one-use-coin) uses the same comparison.
 
 Both paths call [the same server operation](/source/src/ts/modes/expedition/server/rewards.ts.txt). Compare the [direct and graph tests](/source/src/ts/tests/server/mapEditor.spec.ts.txt). To preserve a direct binding while opening Blueprint, choose **Back**. To convert it, explicitly choose **Convert direct Use**. Conversion keeps its operation and argument and still needs **Use graph** and **Apply**.
 
 To add a guide in Town or Expedition, place and name a new barrel, open **Blueprint → Use v1 recipes**, and choose **Read sign** in Recipe. Enter `Welcome. Trade one wood for a key.` in **Text**. Run the preview to check the input and order. **Use graph → Apply**, then publish and click it with one player. Only that player should see the line. To restore a decorative object remove the graph or choose **Decorative**, then apply and publish. To restore the prior published layout use **Resize → Roll back last publication → Confirm rollback**.
+
+### Use the same rule in Logic and code
+
+After rolling back the direct barrel, put a fresh barrel at (14.5, 15.5). Name it `Logic chest` and set **Use range** to 3. Open **Blueprint** and use **Add node** to add **On Use**. Tap its **next** pin and choose **Add connected node**. Search for `expedition.tryOpenChest`. Choose **Open locked chest**, then change **value** from 1 to 3 on the node. **Use logic → Apply → Publish** installs the graph after confirmation. Restart the disposable Expedition server to reset both stalls and bags before the test. Gather two wood each and buy a key at each stall. Race on the new barrel, then have the losing player open the original chest. The server supplies the player and target. The **done** and **refused** outputs can stay empty.
+
+To compare the SDK, roll back that publication and stop the disposable server. Keep the two traders and the original locked chest. In [Expedition's builder](/source/src/ts/modes/expedition/server/index.ts.txt), add `mapLogic` to the import from `../../../server/sdk`. After `placeChest(place, inventory)` insert the following lines.
+
+```ts
+const runtime = mapLogic(world, map);
+const reward = runtime.add({
+	id: 'sdk-reward', sprite: 'barrel', label: 'SDK chest', x: 14.5, y: 15.5, range: 3,
+}, {
+	use(ctx) {
+		ctx.run('expedition.tryOpenChest', 1, 1, { value: 3 });
+	},
+});
+runtime.start([reward]);
+```
+
+Rebuild and start Expedition. Repeat the race with two new keys. Check the hover name and retry with the losing player. The winner's bag count is private. The losing player can still spend their key on the original chest. To finish, remove the added lines, restore the original import and rebuild. A mode placement lasts for this map load. It stays outside the editor's undo history. See [registered Use operations](./logic.md#registered-use-operations) for version checks, delays and refusal behavior.
 
 ## What the server accepts
 

@@ -55,3 +55,5 @@ After 15d1c470, [made existing signs editable](plans/framework-log.md#move-exist
 After 4150150d, [restored three guide links and checked the two-player examples](plans/framework-log.md#follow-the-printed-guides-on-a-clean-build). The site build now rejects missing source listings. Recorded the matched token result, Studio exports, offline cache, warm update and rollback.
 
 After 01ee8e05, [isolated Playtest movement](plans/framework-log.md#keep-the-live-pony-still-in-playtest). Verified the competing live input before the fix, a stationary observer view afterwards, chat focus and cleanup across repeated opens.
+
+After 8f6dd3d3, [compared four entry points for the last reward](plans/framework-log.md#race-with-the-same-registered-reward). Added a working SDK example and the matching Logic steps. Rechecked actual player replies, rejoin and rollback.
