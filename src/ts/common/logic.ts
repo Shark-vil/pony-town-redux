@@ -89,6 +89,14 @@ export interface LogicContext {
 	/** Show a panel to one connected player. A newer panel replaces the previous one. */
 	showUi(player: string | null, panel: string, content: UiPanel): boolean;
 	hideUi(player: string | null, panel: string): boolean;
+	/**
+	 * Run a registered mode operation on this object for the player who started the event. The same
+	 * operation, argument rules, one-use claim and reply as a direct Use binding. `args` holds `value`
+	 * for an integer or text operation and `dialogue` with `stock` for a trader offer.
+	 * Returns the private reply, or null when the server declines. An unavailable operation, a wrong
+	 * version or an argument outside its bounds is an error that stops the handler.
+	 */
+	run(id: string, version: number, module: number, args: Readonly<Record<string, Value>>): string | null;
 }
 
 export function isScalar(type: ScalarType, value: unknown): boolean {
