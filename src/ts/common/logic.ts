@@ -15,6 +15,7 @@ export const LOGIC_STEPS = 512;
 export const LOGIC_ITERATIONS = 64;
 export const LIST_LIMIT = 32;
 export const TEXT_LIMIT = 96;
+export const SIGN_LABEL_LIMIT = 48;
 export const DELAY_MIN = 0.1;
 export const DELAY_LIMIT = 3600;
 // Per owner, independent of capacity shared by all scripts on the live map.
@@ -87,6 +88,8 @@ export interface LogicContext {
 	setCollision(ref: string | null, solid: boolean): boolean;
 	/** Create a runtime object. It is never saved into the map and leaves with its owner. */
 	spawn(sprite: string, at: Vector): string | null;
+	/** Create an owned, passable sign. Its label is public. Each visitor reads the message privately. */
+	spawnSign(at: Vector, label: string, text: string): string | null;
 	remove(ref: string | null): boolean;
 	/** Private system message. */
 	say(player: string | null, text: string): boolean;
@@ -101,6 +104,11 @@ export interface LogicContext {
 	 * version or an argument outside its bounds is an error that stops the handler.
 	 */
 	run(id: string, version: number, module: number, args: Readonly<Record<string, Value>>): string | null;
+}
+
+export function validSignField(field: string, value: unknown) {
+	return typeof value === 'string' && !!value.trim() && isScalar('string', value) &&
+		(field === 'text' || field === 'label' && value.length <= SIGN_LABEL_LIMIT);
 }
 
 export function isScalar(type: ScalarType, value: unknown): boolean {

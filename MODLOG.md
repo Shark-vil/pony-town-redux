@@ -45,3 +45,5 @@ After 045fb03d, added [editable native interactions](plans/framework-log.md#move
 After bf19597b, [filled the browser window](plans/framework-log.md#one-window-for-map-and-blueprint) with the map and both canvases. Kept the search and its wire across a resize. Verified page zoom, visible focus on return and a two-node draft in BrowserMCP.
 
 After b8f1c358, [separated live Logic references from text](plans/framework-log.md#keep-player-references-out-of-text). Preserved old variable comparisons and genuine references in messages. Reproduced the issues in the server suite.
+
+After 7e4e80ed, [added signs to Objects and Blueprint](plans/framework-log.md#leave-a-readable-sign). Verified private replies for a fixed copy and a temporary sign. Owners can remove their spawned signs and reuse the capacity.

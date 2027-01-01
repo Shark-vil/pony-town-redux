@@ -20,7 +20,8 @@ import { logicUiContract, uiPanelMessage, uiEventMessage } from '../../common/lo
 import { createServerMap } from '../../server/serverMap';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { town } from '../../server/maps/town';
-import { cancelInteractions } from '../../server/playerUtils';
+import { createSignWithText } from '../../server/controllerUtils';
+import { cancelInteractions, interactWith } from '../../server/playerUtils';
 import { World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -258,6 +259,100 @@ describe('Object logic', () => {
 		use(box, second);
 		expect(said(first)).eql(['Taken']);
 		expect(said(second)).eql(['Empty']);
+	});
+
+	for (const graph of [false, true]) {
+		it('creates a movable, owned private sign through ' + (graph ? 'schema 2' : 'the SDK'), () => {
+			const source: LogicGraph = {
+				...emptyGraph(), nodes: [
+					node('use', 'event.use'), node('spawn', 'object.spawnSign', { values: { position: [10, 5], label: 'East', text: 'Orchard' } }),
+					node('move', 'object.setPosition', { values: { position: [9, 5] } }),
+				],
+				execution: [['use.next', 'spawn.in'], ['spawn.done', 'move.in']], values: [['spawn.created', 'move.target']],
+			};
+			const behavior: Behavior = graph ? compileGraph(source) : {
+				use: ctx => { ctx.setPosition(ctx.spawnSign([10, 5], 'East', 'Orchard'), [9, 5]); },
+			};
+			const owner = logic.add({ id: 'pad', sprite, x: 5, y: 5 }, behavior);
+			use(owner, first);
+			const spawned = map.regions.flatMap(r => r.entities).find(e => e.name === 'East')!;
+			const native = world.addEntity(createSignWithText(9, 5, 'East', 'Orchard'), map);
+			expect(spawned.type).equal(native.type);
+			expect(spawned.x).equal(9);
+			expect(spawned.colliders).undefined;
+			expect(spawned.interactRange).equal(native.interactRange);
+			for (const sign of [spawned, native]) {
+				interactWith(second, sign);
+				first.pony.x = 4;
+				interactWith(first, sign);
+			}
+			expect(first.saysQueue).empty;
+			expect(second.saysQueue.map(s => s.slice(0, 2))).eql([[spawned.id, 'Orchard'], [native.id, 'Orchard']]);
+			logic.remove(owner);
+			expect(world.getEntityById(spawned.id)).undefined;
+			expect(world.getEntityById(native.id)).equal(native);
+			world.now += 1000;
+			interactWith(second, spawned);
+			expect(second.saysQueue).length(2);
+		});
+	}
+
+	it('keeps reference identities out of public labels and visitor messages', () => {
+		const owner = logic.add({ id: 'notice', sprite, x: 5, y: 6 }, compileGraph({
+			...emptyGraph(), nodes: [
+				node('use', 'event.use'), node('self', 'object.self'), node('fmt', 'text.format'),
+				node('list', 'list.append', { values: { list: [] } }), node('message', 'text.format'),
+				node('sign', 'object.spawnSign', { values: { position: [5, 6] } }),
+			],
+			execution: [['use.next', 'sign.in']],
+			values: [['use.actor', 'fmt.value'], ['fmt.result', 'sign.label'], ['self.result', 'list.item'],
+				['list.result', 'message.value'], ['message.result', 'sign.text']],
+		}));
+		use(owner, first);
+		const spawned = map.regions.flatMap(r => r.entities).find(e => e.name === 'player')!;
+		interactWith(second, spawned);
+		expect(said(first)).empty;
+		expect(said(second)).eql(['[object]']);
+	});
+
+	it('rejects missing sign coordinates in the draft and takes refused on a null wire', () => {
+		const spawn = node('sign', 'object.spawnSign', { values: { position: null, label: 'Sign', text: 'East' } });
+		const graph: LogicGraph = {
+			...emptyGraph(), variables: [{ name: 'title', type: 'string', scope: 'object', initial: null }],
+			nodes: [node('use', 'event.use'), spawn, node('get', 'var.get', { name: 'title' }),
+				node('say', 'player.say', { values: { text: 'Empty' } })],
+			execution: [['use.next', 'sign.in'], ['sign.refused', 'say.in']], values: [['get.value', 'sign.label'], ['use.actor', 'say.player']],
+		};
+		expect(logicError(graph)).include({ node: 'sign', port: 'position' });
+		spawn.values!.position = [4, 4];
+		use(logic.add({ id: 'owner', x: 4, y: 5, sprite }, compileGraph(graph)), first);
+		expect(said(first)).eql(['Empty']);
+	});
+
+	it('bounds signs like other spawns and rejects invalid literals and runtime values', () => {
+		const spawn = node('sign', 'object.spawnSign', { values: { position: [4, 4], label: 'A'.repeat(49), text: 'East' } });
+		const graph: LogicGraph = { ...emptyGraph(), nodes: [node('use', 'event.use'), spawn], execution: [['use.next', 'sign.in']] };
+		expect(logicError(graph)).include({ node: 'sign', port: 'label' });
+		spawn.values!.label = 'Sign';
+		spawn.values!.text = ' ';
+		expect(logicError(graph)).include({ node: 'sign', port: 'text' });
+		let context!: LogicContext;
+		const owner = logic.add({ id: 'owner', x: 4, y: 5, sprite }, { init: ctx => { context = ctx; } });
+		logic.start([owner]);
+		expect(context.spawnSign([0, -1], 'A', 'B')).null;
+		expect(context.spawnSign([6, 6], 'Name ' + owner, 'B')).null;
+		expect(context.spawnSign([6, 6], 'A', owner)).null;
+		expect(context.spawnSign([6, 6], 'A'.repeat(49), 'B')).null;
+		expect(context.spawnSign([6, 6], 'A', 'B'.repeat(97))).null;
+		const sign = context.spawnSign([6, 6], 'Sign', 'See 127.0.0.1')!;
+		use(sign, first);
+		expect(said(first)).eql(['See [LINK]']);
+		for (let i = 0; i < 15; i++) expect(context.spawn(sprite, [4, 4])).a('string');
+		expect(context.spawnSign([4, 4], 'A', 'B')).null;
+		expect(context.remove(sign)).true;
+		expect(context.spawnSign([4, 4], 'A', 'B')).a('string');
+		logic.remove(owner);
+		expect(context.spawnSign([4, 4], 'A', 'B')).null;
 	});
 
 	it('fires enter and exit once, spawns for a pad and removes the copy and its timers', () => {

@@ -1,7 +1,7 @@
 import { editorEntities, getEntityType } from '../common/entities';
 import {
 	DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, LOGIC_STEPS, PANEL_LIMIT,
-	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, Value, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validSignField, Value, variableActions, Vector,
 } from '../common/logic';
 import { compileGraph, LogicNode, operationArgument, Trace } from '../common/logicGraph';
 import { panelState, UI_PANEL_NAME } from '../common/logicUi';
@@ -149,6 +149,7 @@ export class LogicPreview {
 						targets.set(ref, { position: at, solid: false });
 						return ref;
 					},
+					spawnSign: (at, label, text) => validSignField('label', label) && validSignField('text', text) ? ctx.spawn('sign', at) : null,
 					remove: ref => {
 						if (!live() || !ref || !targets.has(ref)) return false;
 						if (ref === self) return retire();

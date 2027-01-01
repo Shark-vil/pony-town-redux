@@ -125,6 +125,22 @@ describe('Local Logic preview', () => {
 		expect(repeat.current.variables.flag).true;
 	});
 
+	it('uses the created sign reference and declines an oversized wired label', () => {
+		for (const length of [48, 49]) {
+			const test = watch({
+				...emptyGraph(), variables: [{ scope: 'object', name: 'free', type: 'int', initial: 1 }],
+				nodes: [click, node('label', 'const.string', { values: { value: 'A'.repeat(length) } }),
+					node('sign', 'object.spawnSign', { values: { position: [4, 6], text: 'Next stop' } }),
+					node('remove', 'object.remove'), node('take', 'var.take', { name: 'free' })],
+				execution: [['click.next', 'sign.in'], ['sign.done', 'remove.in'], ['remove.done', 'take.in']],
+				values: [['label.value', 'sign.label'], ['sign.created', 'remove.target']],
+			});
+			test.advance(true);
+			expect(test.current.error).undefined;
+			expect(test.current.variables.free).equal(length === 48 ? 0 : 1);
+		}
+	});
+
 	it('limits simultaneous spawns, distinct panels and active timers per owner', () => {
 		const test = watch({
 			...emptyGraph(), variables: [{ scope: 'object', name: 'free', type: 'int', initial: 17 }],

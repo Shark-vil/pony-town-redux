@@ -36,6 +36,10 @@ export function createSign(x: number, y: number, name: string, interact: Interac
 	return entity;
 }
 
+export function signReader(text: string): Interact {
+	return (entity, client) => sayTo(client, entity, text, MessageType.System);
+}
+
 /**
  * Server SDK v1. Create a sign that shows a private bubble to the player who clicks it.
  * The default sign accepts any player closer than five tiles. Use free coordinates inside the map.
@@ -52,7 +56,7 @@ export function createSign(x: number, y: number, name: string, interact: Interac
  * ```
  */
 export function createSignWithText(x: number, y: number, name: string, text: string, create = entities.sign) {
-	return createSign(x, y, name, (entity, client) => sayTo(client, entity, text, MessageType.System), create);
+	return createSign(x, y, name, signReader(text), create);
 }
 
 export function boopLight(this: ServerEntity) {

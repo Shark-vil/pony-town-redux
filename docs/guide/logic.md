@@ -158,6 +158,14 @@ Live references work in reference variables, lists and messages between objects.
 
 Positions are map tiles. Runtime position and collision changes are not saved. Only logic objects can be moved, changed or removed; players and base scenery cannot. Enabling collision or moving a solid object onto a player is refused. Spawned objects are never saved, leave with their owner and are limited to 16 per owner.
 
+### Leave a sign
+
+For a fixed sign, choose **Objects → Sign**, then bind **Read sign** on the copy. For a temporary sign, put **On Created → Spawn sign** on a different object. Set **position** to an in-bounds tile vector, **label** to `Orchard` and **text** to `Apples are east.` Keep the **created** reference in an object variable to move or remove it later. The same effect in an SDK handler is `ctx.spawnSign([12, 9], 'Orchard', 'Apples are east.')`.
+
+The temporary sign is passable. Its label is public. Each visitor closer than five tiles can click for their own copy of the message. Use information intended for every visitor. The label and message are filtered and must be nonblank, at most 48 and 96 characters respectively. Invalid literal fields prevent publication. Null inputs, blank text, a long label, an out-of-bounds position or full capacity take **refused** and return null at runtime. A wrong type from a generic wire stops the handler. All spawned objects share the same 16 places per owner. The sign leaves when the owner leaves. Preview tests creation and references locally. Check reading and range in Play.
+
+### Areas and timers
+
 `area` is a rectangle in tiles centred on the object. Enter and exit fire once per change, including teleport and disconnect. After publication an area starts empty, so players inside enter again.
 
 Mode placements and published Logic objects must have distinct permanent IDs and keys. An object handle cannot fill a player variable or vice versa, including through a message or list. A default with the opposite kind reads and resets to `null`. Removing the owner invalidates retained contexts. Reads return `null`, atomic updates fail and pending delays lose their slots on the next tick if their sender or player has left.

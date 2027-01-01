@@ -10,8 +10,9 @@ import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeN
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import {
 	Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, PANEL_LIMIT,
-	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, Value, Variable, variableActions, Vector,
+	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validSignField, Value, Variable, variableActions, Vector,
 } from '../common/logic';
+import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
@@ -572,6 +573,26 @@ export class MapLogic {
 			return this.world.now + seconds * 1000;
 		};
 
+		const spawn = (sprite: string, [x, y]: Vector, sign?: { label: string; text: string }) => {
+			const owned = [...this.objects.values()].filter(o => o.owner === self).length;
+			if (!owner.alive || owned >= SPAWN_LIMIT || this.objects.size >= OBJECT_LIMIT ||
+				!sprites.has(getEntityType(sprite)) || !this.inside(x, y)) return null;
+			const place: LogicPlacement = { id: 'spawn-' + randomUUID(), sprite, x, y };
+			const behavior: Behavior = {};
+			if (sign) {
+				if (!validSignField('label', sign.label) || !validSignField('text', sign.text)) return null;
+				place.label = filterBadWords(filterUrls(sign.label.trim()));
+				place.range = 5;
+				const read = signReader(filterBadWords(filterUrls(sign.text.trim())));
+				behavior.use = (ctx, { actor }) => {
+					const client = this.client(actor), target = this.entity(ctx.self);
+					if (client && target && canUseObject(this.world, this.map, client, target)) read(target, client);
+				};
+			}
+			const ref = this.add(place, behavior, owner.authored);
+			this.objects.get(ref)!.owner = self;
+			return ref;
+		};
 		return {
 			self,
 			run: use || (() => null),
@@ -632,14 +653,8 @@ export class MapLogic {
 				this.createEntity(target);
 				return true;
 			},
-			spawn: (sprite, [x, y]: Vector) => {
-				const owned = [...this.objects.values()].filter(o => o.owner === self).length;
-				if (!owner.alive || owned >= SPAWN_LIMIT || this.objects.size >= OBJECT_LIMIT ||
-					!sprites.has(getEntityType(sprite)) || !this.inside(x, y)) return null;
-				const ref = this.add({ id: 'spawn-' + randomUUID(), sprite, x, y }, {}, owner.authored);
-				this.objects.get(ref)!.owner = self;
-				return ref;
-			},
+			spawn: (sprite, at) => spawn(sprite, at),
+			spawnSign: (at, label, text) => spawn('sign', at, { label, text }),
 			remove: ref => {
 				const target = object(ref);
 				if (!target) return false;

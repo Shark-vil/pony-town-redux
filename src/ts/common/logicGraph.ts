@@ -4,7 +4,7 @@
  */
 import {
 	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isRuntimeValue, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
-	LOGIC_STEPS, LIST_LIMIT, normalizeVector, referenceKind, sameValue, scaleVector, subtractVector, TEXT_LIMIT, Value, ValueType, Variable, vectorLength, Vector,
+	LOGIC_STEPS, LIST_LIMIT, normalizeVector, referenceKind, sameValue, scaleVector, SIGN_LABEL_LIMIT, subtractVector, TEXT_LIMIT, validSignField, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 import { validDialogue, validStock } from './trader';
@@ -17,6 +17,7 @@ export function nodeVersion(spec: NodeSpec) {
 }
 
 export function literalLimit(op: string, name: string) {
+	if (op === 'object.spawnSign' && name === 'label') return SIGN_LABEL_LIMIT;
 	return op === 'ui.show' && Object.hasOwn(panelLimits, name) ? panelLimits[name as keyof typeof panelLimits] : TEXT_LIMIT;
 }
 
@@ -246,6 +247,11 @@ act('object.setCollision', 'Object', 'Set collision', 'target:object solid:boole
 	result(ctx.setCollision(ref(read('target')), bool(read('solid')))));
 act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created:object', 'done refused', (read, ctx) => {
 	const created = ctx.spawn(str(read('sprite')), vec(read('position')));
+	return { ...result(created !== null), values: { created } };
+});
+act('object.spawnSign', 'Object', 'Spawn sign', 'position:vector label:string text:string', 'created:object', 'done refused', (read, ctx) => {
+	const position = read('position'), label = read('label'), text = read('text');
+	const created = position === null || label === null || text === null ? null : ctx.spawnSign(vec(position), str(label), str(text));
 	return { ...result(created !== null), values: { created } };
 });
 pure('player.position', 'Player', 'Player position', 'player:player', 'result:vector', (read, ctx) => ({ result: ctx.position(ref(read('player'))) }));
@@ -552,6 +558,8 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 					return { node: node.id, port: port.name, message: 'Check the list item type.' };
 			}
 			if (editing) continue;
+			if (node.op === 'object.spawnSign' && port.type === 'string' && !validSignField(port.name, value))
+				return { node: node.id, port: port.name, message: 'Enter ' + port.name + ' for the sign (up to ' + literalLimit(node.op, port.name) + ' characters).' };
 			// Version 1 allowed long saved labels, including inactive literals behind a wire.
 			if (node.op === 'ui.show' && (node.version >= 2 || port.name === 'input') && typeof value === 'string') {
 				const limit = literalLimit(node.op, port.name);
@@ -567,7 +575,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 			// A message and a UI panel can carry no payload.
 			if ((node.op === 'object.send' && port.name === 'value') ||
 				(node.op === 'ui.show' && ['text', 'progress', 'button', 'input', 'enabled'].includes(port.name))) continue;
-			if (node.values?.[port.name] === undefined)
+			if (value === undefined || node.op === 'object.spawnSign' && value === null)
 				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
 		}
 	}
