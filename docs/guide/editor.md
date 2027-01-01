@@ -50,6 +50,12 @@ Clear **Grow carrots** to empty the field on publication. A duplicate starts emp
 
 Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, roaming animals, fixed cliffs and unregistered scripts remain under mode control.
 
+## Move a box of lanterns
+
+With Edit and Bind, choose `market-lanterns` in Town. Search for **Box of lanterns** to find all 13 sites. Set **Label** and **Use range** from 1 to 4 tiles. Keep the original label by leaving the field empty. After publishing, have a visitor click the box within range to take a lantern and click again to put it away.
+
+The Cave has `upper-lanterns`, `supply-lanterns` and `crystal-lanterns`. The last site gives a crystal lantern when the visitor holds a crystal and a regular lantern otherwise. Duplicates keep their source's action. The box on a private island still belongs to the building tools.
+
 ## Edit a sign
 
 With Edit and Bind, choose `trailhead` in Expedition or `town-info` in Town under **Inspect**. A sign keeps its original artwork and collision. Set the position, **Label** and **Use range** from 1 to 5 tiles. Enter a one-line **Message** of up to 96 characters. Clearing the field restores the mode's message. Only the player who clicks sees the filtered reply. Use **Apply**, then publish on a test map and check from inside and outside the range.

@@ -111,7 +111,7 @@
 									option(value="pass") Walk through
 									option(*ngIf="allowSolidTile", value="block") Solid tile
 							label(*ngIf="!scenery || site || sign") Use range (tiles)
-								input.form-control.form-control-sm(type="number" min="1", [attr.max]="site ? 4 : 5", [(ngModel)]="item.range")
+								input.form-control.form-control-sm(type="number" min="1", [attr.max]="site ? 4 : (sign?.maxRange ?? 5)", [(ngModel)]="item.range")
 						.pair.binding(*ngIf="!scenery && !paused && access.bind && operations.length && !item.binding?.graph && !item.logic")
 							label Event
 								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")

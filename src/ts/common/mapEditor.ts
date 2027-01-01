@@ -93,9 +93,11 @@ export interface SceneryObject extends MapObject {
 	signKind?: SignInfo['kind'];
 }
 
+/** Version 5 shares this record between signs and fixed item sources. Original signs reach five tiles. */
 export interface SignInfo {
 	name: string;
 	kind: 'text' | 'item';
+	maxRange?: number;
 }
 
 export interface DockInfo {
@@ -133,7 +135,7 @@ export function sceneryAnchorKey(sprite: string) {
 }
 
 export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo, holly = false): SceneryObject {
-	const root: SceneryObject = { id, source: id, version: 1, sprite: sceneryAnchorKey(sprite), x, y, label: '', collision: 'sprite', range: sign ? 5 : 4 };
+	const root: SceneryObject = { id, source: id, version: 1, sprite: sceneryAnchorKey(sprite), x, y, label: '', collision: 'sprite', range: sign ? sign.maxRange ?? 5 : 4 };
 	if (sign) root.signKind = sign.kind;
 	if (holly) root.holly = true;
 	return root;

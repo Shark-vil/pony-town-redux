@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { randomUUID } from 'node:crypto';
-import { createEntity, letter, rose } from '../../common/entities';
+import { boxLanterns, createEntity, lanternOn, letter, rose } from '../../common/entities';
 import { entityInRange } from '../../common/entityUtils';
 import { decodeUpdate } from '../../common/encoders/updateDecoder';
 import { encodeRegionSimple } from '../updatePackets';
@@ -63,9 +63,9 @@ describe('Native interaction sites', () => {
 		other = join();
 	});
 
-	for (const source of ['trailhead', 'wood-chest', 'branch-pine']) {
+	for (const source of ['trailhead', 'wood-chest', 'branch-pine', 'market-lanterns']) {
 		it('keeps the published ' + source + ' range and pick bounds on the client', () => {
-			world.maps.push(map = createExpedition(world));
+			world.maps.push(map = source === 'market-lanterns' ? createMainMap(world) : createExpedition(world));
 			owner = join();
 			const id = 'base:' + source;
 			const sign = source === 'trailhead' ? { signText: 'Private reply' } : {};
@@ -110,6 +110,47 @@ describe('Native interaction sites', () => {
 		expect(live(copy.id)).empty;
 		act(owner, id);
 		expect(owner.saysQueue.at(-1)![1]).contain('Welcome to Expedition!');
+	});
+
+	it('moves all lantern boxes with the same item toggle and retires stale clicks', () => {
+		world.maps.push(map = createMainMap(world));
+		owner = join();
+		other = join();
+		const id = 'base:market-lanterns';
+		const boxes = map.regions.flatMap(r => r.entities).filter(e => e.type === boxLanterns.type && e.interact);
+		expect(boxes).length(13);
+		for (const box of boxes) {
+			expect(box.editorSceneryId).a('string');
+			expect(site(box.editorSceneryId!)).include({ signKind: 'item', range: 4 });
+			if (box.editorSceneryId !== id) expect(box.name).undefined;
+		}
+		const first = live(id)[0];
+		expect(first.name).equal('Box of lanterns');
+		const moved = { ...site(id), x: 68, y: 58, label: 'Night lights', range: 1 };
+		const copy = { ...moved, id: randomUUID(), x: 71, range: 3 };
+		for (const patch of [{ range: 5 }, { signKind: 'text' as const }, { signText: 'Not a sign' }, { collision: 'pass' as const }]) {
+			expect(prepareLayout(world, map, edit([{ ...copy, ...patch }]), 1)).a('string');
+		}
+		apply(edit([moved, copy]));
+		expect(live(id)[0].name).equal('Night lights');
+		Object.assign(owner.pony, { x: first.x, y: first.y });
+		interactWith(owner, first);
+		expect(owner.pony.options?.hold).undefined;
+		act(owner, id);
+		expect(owner.pony.options?.hold).undefined;
+		act(owner, id, 0, .75);
+		expect(owner.pony.options?.hold).equal(lanternOn.type);
+		const duplicate = live(copy.id)[0];
+		act(other, copy.id, 0, 2);
+		expect(other.pony.options?.hold).equal(lanternOn.type);
+		act(owner, id, 0, .75);
+		expect(owner.pony.options?.hold).undefined;
+		apply();
+		interactWith(other, duplicate);
+		expect(other.pony.options?.hold).equal(lanternOn.type);
+		expect(live(copy.id)).empty;
+		act(other, id);
+		expect(other.pony.options?.hold).undefined;
 	});
 
 	it('preserves the fixed item sign action on a duplicate and retires the original', () => {

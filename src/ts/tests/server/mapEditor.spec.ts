@@ -8,7 +8,7 @@ import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
-import { barrel, bat, carrot3, carrotHeld, cat, CatAnimation, boxFruits, cliffS2, getEntityKeys, holly, pine, placeableEntities, tree, triggerBoat, woodenFencePole1, woodenFencePole5 } from '../../common/entities';
+import { barrel, bat, carrot3, carrotHeld, cat, CatAnimation, boxFruits, cliffS2, crystalHeld, crystalLantern, getEntityKeys, holly, lanternOn, pine, placeableEntities, tree, triggerBoat, woodenFencePole1, woodenFencePole5 } from '../../common/entities';
 import { tileHeight, tileWidth } from '../../common/constants';
 import { EntityFlags, getAnimationFromEntityState, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
@@ -31,6 +31,7 @@ import * as db from '../../server/db';
 import { editorAccess, editorKey, manageEditor } from '../../server/mapEditor';
 import { town } from '../../server/maps/town';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
+import { createCaveMap } from '../../server/maps/caveMap';
 import { createMainMap, updateMainMapSeason } from '../../server/maps/mainMap';
 import { createHouseMap, defaultHouseSave } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
@@ -1665,6 +1666,41 @@ describe('Map editor', () => {
 			const moved = { ...defaults(island), scenery: [{ ...pier, x: pier.x - 40, y: 15 }] };
 			for (const target of [createIslandMap(world, true), island])
 				expect(prepareLayout(world, target, moved, 1)).equal('Keep the boat trigger clear.');
+		});
+
+		it('keeps the Cave lantern recipe behind Bind on both copies and after a cold load', async () => {
+			visit(createCaveMap(world));
+			const id = 'base:crystal-lanterns';
+			const opened = await send({ action: 'open' });
+			const original = visibleScenery(map, opened.layout!).get(id)!;
+			expect(original).include({ range: 4, signKind: 'item' });
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+			await send({ action: 'open' }, player);
+			expect((await send({ action: 'remove', id }, player)).error).contain('Bind');
+			expect((await send({ action: 'duplicate', id }, player)).error).contain('Bind');
+			expect((await send({ action: 'change', object: { ...original, range: 1 } }, player)).error).contain('Bind');
+			const copy = (await send({ action: 'duplicate', id })).layout!.scenery![0];
+			expect((await send({ action: 'change', object: { ...copy, range: 2, label: 'Cut crystals' } })).error).undefined;
+			expect(await send(publish)).eql({});
+			for (const target of [map, createCaveMap(world)]) {
+				if (target !== map) {
+					world.maps.push(target);
+					restoreEditor(world, target);
+				}
+				expect(target.editorIssue).undefined;
+				const box = partsOf(copy.id, target)[0];
+				expect(box).include({ name: 'Cut crystals', interactRange: 2 });
+				player.loading = false;
+				player.map = target;
+				for (const key of [copy.id, id, 'base:upper-lanterns', 'base:supply-lanterns']) {
+					const item = partsOf(key, target)[0];
+					Object.assign(player.pony, { x: item.x - 1, y: item.y, client: player });
+					player.pony.options = { hold: crystalHeld.type };
+					interactWith(player, item);
+					expect(player.pony.options.hold).equal(key === id || key === copy.id ? crystalLantern.type : lanternOn.type);
+				}
+			}
 		});
 
 		it('keeps sign messages private and protects their action across edits, publication and reload', async () => {

@@ -11,6 +11,7 @@ import * as entities from '../../common/entities';
 import { WallController } from '../controllers/wallController';
 import { createBoxOfLanterns, give } from '../controllerUtils';
 import { holdItem } from '../playerUtils';
+import { addEditorLanternBox } from '../editorScenery';
 
 const mapData = JSON.parse(fs.readFileSync(pathTo('src', 'maps', 'cave.json'), 'utf8'));
 
@@ -559,16 +560,18 @@ export function createCaveMap(world: World): ServerMap {
 
 	add(entities.box(32.03, 49.13));
 
-	add(createBoxOfLanterns(30.97, 49.63)).interact = (_, client) => {
+	const crystalBox = createBoxOfLanterns(30.97, 49.63);
+	crystalBox.interact = (_, client) => {
 		if (client.pony.options!.hold === entities.crystalHeld.type) {
 			holdItem(client.pony, entities.crystalLantern.type);
 		} else {
 			holdItem(client.pony, entities.lanternOn.type);
 		}
 	};
+	addEditorLanternBox(world, map, 'crystal-lanterns', crystalBox);
 
 	// top rooms
-	add(createBoxOfLanterns(9.34, 11.46));
+	addEditorLanternBox(world, map, 'upper-lanterns', createBoxOfLanterns(9.34, 11.46));
 	add(entities.crate1A(17.78, 11.21));
 	add(entities.crate1A(18.84, 11.29));
 	add(entities.crate1A(7.69, 4.13));
@@ -849,7 +852,9 @@ export function createCaveMap(world: World): ServerMap {
 	add(entities.toolboxFull(34.28, 22.96)).interact = give(entities.pickaxe.type);
 	add(entities.box(38.22, 29.96));
 	add(entities.ropeRack(34.31, 22.20)).interact = give(entities.rope.type);
-	add(entities.boxLanterns(35.63, 24.04)).interact = give(entities.lanternOn.type);
+	const supply = entities.boxLanterns(35.63, 24.04) as ServerEntity;
+	supply.interact = give(entities.lanternOn.type);
+	addEditorLanternBox(world, map, 'supply-lanterns', supply);
 	add(entities.crate1A(38.19, 28.79));
 	add(entities.crate1A(34.81, 28.58));
 	add(entities.crate1A(34.72, 29.88));

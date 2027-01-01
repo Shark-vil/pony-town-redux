@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
-	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, cat, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
+	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, boxLanterns, cat, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
 	holly, lanternOnWall, sign, spider, trees1, trees2, trees3
 } from '../common/entities';
 import { validUseMessage } from '../common/logic';
 import { filterBadWords } from '../common/swears';
-import { EntityFlags, ServerFlags } from '../common/interfaces';
+import { EntityFlags, InteractAction, ServerFlags } from '../common/interfaces';
 import {
 	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryAnchorKey,
 	sceneryPosition, sceneryRoot, SceneryObject, SignInfo
@@ -29,7 +29,7 @@ export function validLabel(label: string) {
 	return typeof label === 'string' && label.length <= 48 && !/[\x00-\x1f\x7f]/.test(label);
 }
 
-function bindSign(world: World, map: ServerMap, entity: ServerEntity, text?: string) {
+function bindFixedUse(world: World, map: ServerMap, entity: ServerEntity, text?: string) {
 	const read = text ? signReader(filterBadWords(filterUrls(text.trim()))) : entity.interact!;
 	entity.interact = (target, client) => {
 		if (target === entity && canUseObject(world, map, client, entity)) read(entity, client);
@@ -38,8 +38,14 @@ function bindSign(world: World, map: ServerMap, entity: ServerEntity, text?: str
 
 /** Only fixed, stateless sign callbacks can be copied. Author overrides are confined to text signs. */
 export function addEditorSign(world: World, map: ServerMap, key: string, entity: ServerEntity, kind: SignInfo['kind']) {
-	if (entity.type !== sign.type || !entity.interact || !entity.name || entity.interactRange !== 5) throw new Error('Invalid editor sign');
+	if (entity.type !== sign.type || !entity.interact || entity.interactAction !== undefined || !entity.name || entity.interactRange !== 5) throw new Error('Invalid editor sign');
 	register(world, map, key, entity, [], { name: entity.name, kind });
+}
+
+export function addEditorLanternBox(world: World, map: ServerMap, key: string, entity: ServerEntity) {
+	if (entity.type !== boxLanterns.type || !entity.interact || entity.interactAction !== InteractAction.GiveLantern || entity.interactRange !== 4)
+		throw new Error('Invalid lantern box');
+	register(world, map, key, entity, [], { name: entity.name || 'Box of lanterns', kind: 'item', maxRange: 4 });
 }
 
 /** Map builders give one permanent name to the anchor and all of its attachments. */
@@ -73,7 +79,8 @@ function register(world: World, map: ServerMap, name: string, value: ServerEntit
 	const all = dormant.length ? parts.concat(dormant) : parts;
 	if (!baseSceneryId.test(id) || new Set(all).size !== all.length || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT ||
 		!validGroup(parts, all.length) ||
-		all.some(e => !inside(e.x, e.y, map) || e.id || e.region || e.client || e.serverUpdate || (e.interact && !info) || e.interactAction !== undefined || e.trigger ||
+		all.some(e => !inside(e.x, e.y, map) || e.id || e.region || e.client || e.serverUpdate || e.trigger ||
+			(!info && (e.interact || e.interactAction !== undefined)) ||
 			e.triggerBounds || e.onCrop || e.options?.editor || e.islandSceneryKey || e.waypoints || e.boop ||
 			(e.flags & (EntityFlags.Movable | EntityFlags.Debug)) || (e.flags & EntityFlags.Critter) && e.type !== spider.type)) {
 		throw new Error('Invalid removable scenery: ' + id);
@@ -87,7 +94,7 @@ function register(world: World, map: ServerMap, name: string, value: ServerEntit
 	entries.set(id, { parts: parts.map(e => ({ ...e, id: 0, region: undefined })), dormant });
 	if (info) {
 		(map.editorSigns ||= new Map()).set(id, info);
-		bindSign(world, map, parts[0]);
+		bindFixedUse(world, map, parts[0]);
 	}
 }
 
@@ -154,7 +161,7 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		const info = map.editorSigns?.get(item.source);
 		if (item.signKind !== info?.kind) return 'Sign type changed for ' + item.source + '.';
 		if (bindings || info) {
-			if (item.collision !== 'sprite' || item.range > (info ? 5 : 4)) return 'Check the native collision and Use range.';
+			if (item.collision !== 'sprite' || item.range > (info ? info.maxRange ?? 5 : 4)) return 'Check the native collision and Use range.';
 		} else if (item.range !== 4) return 'Check the scenery range.';
 		if (item.disabled && !dock?.route || dock && item.collision !== 'sprite') return 'Check the dock route and fixed collision.';
 		if (parts.length > 1 && item.collision === 'block') return 'Use Sprite or Walk through for the whole group.';
@@ -178,7 +185,7 @@ export function sceneryParts(world: World, map: ServerMap, item: SceneryObject):
 		if (decoration) entity.serverFlags! |= ServerFlags.Seasonal;
 		if (map.editorSigns?.has(item.source)) {
 			setNativeRange(entity, item.range);
-			bindSign(world, map, entity, item.signText);
+			bindFixedUse(world, map, entity, item.signText);
 		}
 		if (item.label && (!dock && !bindings || part === parts[0])) setEntityName(entity, item.label);
 		return entity;

@@ -10,7 +10,7 @@ import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
 import { cover, footprint, placementFootprint } from '../../common/elevation';
 import { dockBuilder, dockSurface } from '../editorDocks';
-import { addEditorScenery, addEditorSign, sceneryParts, visibleScenery } from '../editorScenery';
+import { addEditorLanternBox, addEditorScenery, addEditorSign, sceneryParts, visibleScenery } from '../editorScenery';
 import { published } from '../editorLayout';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
@@ -1583,6 +1583,11 @@ export function createMainMap(world: World): ServerMap {
 	}
 
 	const giveLantern = give(entities.lanternOn.type);
+	function lanternBox(key: string, x: number, y: number) {
+		const box = entities.boxLanterns(x, y) as ServerEntity;
+		box.interact = giveLantern;
+		addEditorLanternBox(world, map, key + '-lanterns', box);
+	}
 
 	const isWinter = world.season === Season.Winter;
 	const isHalloween = world.holiday === Holiday.Halloween;
@@ -1951,7 +1956,7 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.rock2(73.88, 27.42));
 	scenery('lantern-p4r', entities.lanternOn(74.59, 29.20));
 	scenery('lantern-c4n', entities.lanternOn(78.88, 27.67));
-	add(createBoxOfLanterns(79.84, 29.00));
+	addEditorLanternBox(world, map, 'market-lanterns', createBoxOfLanterns(79.84, 29.00));
 
 	// addEntities(entities.tree5(74.25, 30.00, 0));
 	// addEntities(entities.tree5(78.53, 30.04, 0));
@@ -2348,7 +2353,7 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-m6z', entities.lanternOn(7.06, 17.92));
 	scenery('lantern-z8d', entities.lanternOn(7.78, 22.96));
 	scenery('lantern-j9k', entities.lanternOn(11.72, 19.04));
-	add(entities.boxLanterns(5.66, 21.88)).interact = giveLantern;
+	lanternBox('west-road', 5.66, 21.88);
 	scenery('wall-north-west', [
 		...stone(
 			[6, 32, 3],
@@ -2532,10 +2537,10 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-x7h', entities.lanternOn(29.84, 105.04));
 	scenery('lantern-f2q', entities.lanternOn(24.34, 108.92));
 	scenery('lantern-f9c', entities.lanternOn(29.59, 109.92));
-	add(entities.boxLanterns(15.66, 154.88)).interact = giveLantern;
-	add(entities.boxLanterns(31.72, 134.50)).interact = giveLantern;
-	add(entities.boxLanterns(138.97, 27.33)).interact = giveLantern;
-	add(entities.boxLanterns(139.47, 10.83)).interact = giveLantern;
+	lanternBox('south-west', 15.66, 154.88);
+	lanternBox('west-grove', 31.72, 134.50);
+	lanternBox('east-farm', 138.97, 27.33);
+	lanternBox('north-east', 139.47, 10.83);
 	scenery('stump-y7g', entities.treeStump1(23.09, 145.67));
 	scenery('stump-j9h', entities.treeStump2(30.78, 132.92));
 	scenery('stump-y2r', entities.treeStump1(35.31, 143.04));
@@ -2572,7 +2577,7 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-h6j', entities.lanternOn(12.69, 90.08));
 	scenery('lantern-t3w', entities.lanternOn(8.88, 94.42));
 	scenery('lantern-f3c', entities.lanternOn(8.97, 90.75));
-	add(entities.boxLanterns(12.38, 87.96)).interact = giveLantern;
+	lanternBox('pier-road', 12.38, 87.96);
 	scenery('pine-q9q', entities.pine(72.63, 153.08, 0));
 	scenery('pine-f7s', entities.pine(70.41, 157.92, 0));
 
@@ -2974,9 +2979,9 @@ export function createMainMap(world: World): ServerMap {
 	]);
 
 	// forest path
-	add(entities.boxLanterns(52.50, 133.96)).interact = giveLantern;
-	add(entities.boxLanterns(124.53, 112.67)).interact = giveLantern;
-	add(entities.boxLanterns(142.59, 118.54)).interact = giveLantern;
+	lanternBox('south-road', 52.50, 133.96);
+	lanternBox('east-woods', 124.53, 112.67);
+	lanternBox('east-road', 142.59, 118.54);
 
 	scenery('fence-forest-east', wood([132, 108, 6, false]));
 	scenery('fence-forest-path', wood([125, 121, 4, false]));
@@ -3177,7 +3182,7 @@ export function createMainMap(world: World): ServerMap {
 	scenery('rock-m9w', entities.rock(118.06, 49.20));
 	scenery('rock-s3y', entities.rock(104.56, 47.65));
 
-	add(entities.boxLanterns(113.45, 95.16)).interact = giveLantern;
+	lanternBox('east-camp', 113.45, 95.16);
 	add(entities.box(105.90, 88.81));
 	scenery('lantern-c2k', entities.lanternOn(113.31, 95.48));
 	scenery('lantern-x8v', entities.lanternOn(112.64, 94.42));
@@ -3232,8 +3237,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-b3x', entities.lanternOn(66.75, 62));
 	scenery('lantern-p3p', entities.lanternOn(67.7, 62.8));
 	scenery('lantern-y7t', entities.lanternOn(69.5, 62.2));
-	add(entities.boxLanterns(67.6, 62.6)).interact = giveLantern;
-	add(entities.boxLanterns(66.5, 63.3)).interact = giveLantern;
+	lanternBox('plaza-east', 67.6, 62.6);
+	lanternBox('plaza-west', 66.5, 63.3);
 
 	scenery('stump-m1t', entities.treeStump1(70, 62.5));
 
