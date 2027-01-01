@@ -27,3 +27,5 @@ After 0d2b4e4d, bound Logic references to live instances and personal input to o
 After 204ef1a1, kept invalid or concurrently edited Logic files intact and protected stored lists and object variable ownership. [Recovery tests and limits](plans/framework-log.md#logic-state-recovery) include old addresses and the independent review.
 
 After 8ef4e195, exposed the same node construction and descriptions to the SDK, inspector and generated guide. The [coverage checks and remaining code-only capabilities](plans/framework-log.md#sdk-and-node-coverage) include both public classes.
+
+After 6a3a1f8c, added a [local Blueprint trace](plans/framework-log.md#preview-without-publication) for schema 2 with stepping, breakpoints, initial values, owner limits and registered chest examples. No server calls or live writes.

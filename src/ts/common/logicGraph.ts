@@ -593,6 +593,12 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 		if (++run.steps > LOGIC_STEPS) throw new Error('Step limit reached');
 	};
 
+	// Name the innermost failing node once. Effects already committed stay committed.
+	function failure(id: string, error: Error & { node?: string }): never {
+		if (error.node) throw error;
+		throw Object.assign(new Error(id + ' · ' + error.message), { node: id });
+	}
+
 	function reader(run: Run, node: LogicNode): Read {
 		return name => {
 			const from = inputs.get(node.id + '.' + name);
@@ -603,9 +609,13 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 				const spec = definitions.get(other.id)!;
 				if (spec.pure) {
 					// Pure nodes are recomputed on every pull, so they always see current state.
-					spend(run);
-					result = spec.pure(reader(run, other), run.ctx, other, run.event)[port];
-					trace?.({ node: id, values: { [port]: result } });
+					try {
+						spend(run);
+						result = spec.pure(reader(run, other), run.ctx, other, run.event)[port];
+						trace?.({ node: id, values: { [port]: result } });
+					} catch (error) {
+						failure(id, error);
+					}
 				} else if (spec.category === 'Event') {
 					result = run.event[port as keyof LogicEvent];
 				} else {
@@ -677,9 +687,7 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 				}
 			}
 		} catch (e) {
-			// Name the innermost failing node once. Effects already committed stay committed.
-			if (e.node) throw e;
-			throw Object.assign(new Error(node.id + ' · ' + e.message), { node: node.id });
+			failure(node.id, e);
 		}
 	}
 

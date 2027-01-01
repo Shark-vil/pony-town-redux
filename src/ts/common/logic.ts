@@ -17,6 +17,10 @@ export const LIST_LIMIT = 32;
 export const TEXT_LIMIT = 96;
 export const DELAY_MIN = 0.1;
 export const DELAY_LIMIT = 3600;
+// Per owner, independent of capacity shared by all scripts on the live map.
+export const SPAWN_LIMIT = 16;
+export const PENDING_LIMIT = 16;
+export const PANEL_LIMIT = 4;
 
 export interface Variable {
 	name: string;
@@ -133,6 +137,26 @@ export function isRuntimeValue(type: ValueType, value: Value) {
 
 export function initialValue({ type, initial }: Variable) {
 	return isRuntimeValue(type, initial) ? initial : null;
+}
+
+/** Shared by live variables and the inspector's in-memory trace. Storage owns validation and notifications. */
+export function variableActions(get: LogicContext['get'], set: LogicContext['set'], lookup: (name: string) => Variable,
+	alive: () => boolean): Pick<LogicContext, 'get' | 'set' | 'reset' | 'take' | 'compareAndSet'> {
+	return {
+		get, set,
+		reset: (name, player) => set(name, initialValue(lookup(name)), player),
+		take: (name, amount, player) => {
+			const have = get(name, player);
+			if (!(amount > 0) || typeof have !== 'number' || have < amount) return false;
+			set(name, have - amount, player);
+			return true;
+		},
+		compareAndSet: (name, expected, value, player) => {
+			if (!alive() || !sameValue(get(name, player), expected)) return false;
+			set(name, value, player);
+			return true;
+		},
+	};
 }
 
 export function sameValue(a: Value, b: Value): boolean {

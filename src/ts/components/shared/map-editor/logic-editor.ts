@@ -6,7 +6,8 @@ import {
 import { createLogicNode, describeNode } from '../../../common/logicCatalog';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
-import type { MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
+import { LogicPreview } from '../../../client/logicPreview';
+import type { EditorBounds, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 
 interface Point { x: number; y: number }
 interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
@@ -26,7 +27,17 @@ const FIELD = 48;
 })
 export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	@Input() resume?: ObjectLogic;
-	@Input() item!: { id: string; logic?: ObjectLogic };
+	@Input() item!: Pick<MapObject, 'id'> & Partial<MapObject>;
+	@Input() bounds?: EditorBounds;
+	preview?: LogicPreview;
+	togglePreview() {
+		if (this.preview) {
+			this.preview = undefined;
+			return;
+		}
+		this.inspectorOpen = true;
+		this.preview = new LogicPreview(this.binding, this.item, this.objects, this.operations, this.bounds);
+	}
 	@Input() objects: readonly MapObject[] = [];
 	targetsByKey: { key: string; label: string }[] = [];
 	@Input() operations: readonly MapOperation[] = [];
@@ -138,6 +149,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.cancelLink();
 		this.endGesture?.();
 		this.resize?.disconnect();
+		this.preview = undefined;
 		this.disposed = true;
 		this.read++;
 	}
@@ -158,6 +170,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.read++;
 		this.endGesture?.();
 		this.closePicker(false);
+		this.preview = undefined;
 		this.index = index;
 		this.moved = { ...this.frames[index].at };
 		this.selection = new Set(this.frames[index].selected);
@@ -798,7 +811,11 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			if (read !== this.read || this.graph !== before) return;
 			const issue = objectLogicError(binding, this.operations);
 			if (issue) throw new Error([issue.node, issue.port].filter(Boolean).join('.') + ' · ' + issue.message);
+			this.moved = {};
+			this.selected = undefined;
+			this.adjusted = false;
 			this.push(binding.graph, binding);
+			this.fit();
 		} catch (e) {
 			if (read === this.read && this.graph === before) {
 				this.error = 'Cannot import this graph. ' + (e instanceof SyntaxError ? 'Invalid JSON.' : e.message) + ' Your draft is unchanged.';

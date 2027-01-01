@@ -120,6 +120,16 @@ The actor sees the sign. Use `value` for text or an integer in the registered ra
 
 The operation runs synchronously. An SDK caller gets the private string or null. A graph receives only **done** or **refused**. The server sends any reply directly to the actor. A claim can also update a name and notify eligible observers. Claims and sales belong to the copy for this map load. They survive republication and rollback while the copy remains in either saved layout. A mode-created object's ledger lasts until removal. Keep the key, capacity check and reward in the registered operation. Separate variable nodes do not make a transaction.
 
+## Preview one object
+
+Open **Blueprint** on a placed copy. Add **On Use**, **Delay** and a registered operation, then connect the execution pins in order. With Expedition's **Open locked chest**, set the value to 3. Choose **Preview**, start at On Use, set **Break at** to the chest and select **Run**. The inspector stops on that node after the simulated delay. Choose **Step** to see a bag with four wood in the first example. Choose **Reset** and try the example without a key. The refusal leaves the test bag unchanged.
+
+The [local preview](/source/src/ts/client/logicPreview.ts.txt) compiles a copy and records at most 512 trace entries, including follow-up events. Run and Step move through the trace. An action shows its input state before its effects. A pure node shows the value it returned. Watch the current node, output pins, elapsed seconds, variables and most recent result. Set a breakpoint on a repeated node and use Run again to reach its next visit. A failing instruction stops the trace and identifies the node. **End preview**, an edit, Undo, Redo or leaving Blueprint drops the trace. Reset starts the same scenario from its initial values.
+
+This is an isolated example. A single test player starts at the copy. A message or UI input can supply test text. Self messages, variable changes, timers and delays run locally. Other named draft objects expose their positions, collision choices and initial public values. Their event handlers do not run. Only registered examples such as the locked chest evaluate a mode rule. For other Use actions, choose whether to assume a refusal. Preview never calls a server handler or writes a save.
+
+The test copy can own 16 simultaneous spawns, 16 delayed continuations, 16 named timers and four panel names. Preview stops at 64 pending jobs. Test a publication in a disposable map for multiplayer, tick timing, map-wide limits, real permissions, inventory, terrain and occupied positions.
+
 ## Execution
 
 - Events wait in one queue per map. A handler never runs inside another handler. At most 64 events run per pump and 256 can wait; extra events are dropped and logged.
@@ -178,6 +188,6 @@ One object's logic file is limited to 3,000 bytes so it fits the editor connecti
 
 ## Not available yet
 
-Preview for schema 2, records, UI lists and automatic migration from Use v1 remain open. Use v1 and direct bindings keep working unchanged.
+Records, UI lists and automatic migration from Use v1 remain open. Use v1 and direct bindings keep working unchanged.
 
 Tests: [runtime](/source/src/ts/tests/server/logic.spec.ts.txt) and [publication](/source/src/ts/tests/server/mapEditor.spec.ts.txt).

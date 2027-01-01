@@ -532,6 +532,25 @@ describe('Map editor', () => {
 		expect(editor.selected!.logic).undefined;
 	});
 
+	it('drops a preview when the graph changes, on undo and on disposal', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'copy' };
+		board.ngOnInit();
+		board.selectEntry(board.catalog.find(e => e.key === 'event.use')!);
+		board.togglePreview();
+		const test = board.preview!;
+		test.advance(true);
+		expect(test.finished).true;
+		board.selectEntry(board.catalog.find(e => e.key === 'flow.return')!);
+		expect(board.preview).undefined;
+		board.togglePreview();
+		board.go(board.index - 1);
+		expect(board.preview).undefined;
+		board.togglePreview();
+		board.ngOnDestroy();
+		expect(board.preview).undefined;
+	});
+
 	it('steps a delayed graph by its edges and runs chest examples without a live connection', async () => {
 		const board = new Blueprint(cd, hostStub());
 		board.item = { id: 'copy', sprite: 'barrel', x: 1, y: 2, label: 'Chest', collision: 'sprite', range: 2 };

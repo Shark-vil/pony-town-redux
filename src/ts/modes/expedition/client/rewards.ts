@@ -9,7 +9,7 @@ export function rewardExamples(op: MapOperation, value: UseValue) {
 		const label = (open ? 'Open' : 'Locked') + ' · ' + (key ? 'key' : 'no key') + ' · ' + wood + ' wood';
 		const result = open ? alreadyOpen : chestResult(wood, key, value);
 		const outcome = typeof result === 'string' ? result + ' Unchanged.' : 'Open · no key · ' + result + ' wood';
-		return { label, outcome };
+		return { label, outcome, accepted: typeof result === 'number' };
 	};
 	return [test(1, true), test(1, false), test(99, true), test(1, true, true)];
 }

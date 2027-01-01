@@ -1,5 +1,5 @@
 import { initialValue, operationHelp } from './blueprint';
-import { DELAY_LIMIT, DELAY_MIN, LIST_LIMIT, LOGIC_ITERATIONS, TEXT_LIMIT } from './logic';
+import { DELAY_LIMIT, DELAY_MIN, LIST_LIMIT, LOGIC_ITERATIONS, SPAWN_LIMIT, TEXT_LIMIT } from './logic';
 import { availablePort, emptyGraph, getSpec, LogicNode, NodeSpec, nodeSpecs, nodeVersion, operationSpec } from './logicGraph';
 import { panelLimits } from './logicUi';
 import type { MapOperation } from './mapEditor';
@@ -62,7 +62,7 @@ const hints: Record<string, string> = {
 	'var.reset': 'Restore the initial value for this scope.',
 	'object.find': 'Find a live Logic object by key on this map. Use Exists to test for a missing target.',
 	'object.read': 'Read a public object variable by name. A missing or private value returns null.',
-	'object.spawn': 'Create an unsaved decoration with no behavior. Up to 16 per owner. It leaves with the owner.',
+	'object.spawn': 'Create an unsaved decoration with no behavior. Up to ' + SPAWN_LIMIT + ' at a time per owner. It leaves with the owner.',
 	'object.send': 'Queue a named message for a live target. The message carries no Use authority.',
 	'object.remove': 'Retire a live Logic object and its owned copies, timers and delays.',
 	'object.setCollision': 'Refuses a solid shape that would cover a player.',

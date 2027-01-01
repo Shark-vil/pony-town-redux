@@ -15,7 +15,7 @@ for (const name of ['index', 'gathering', 'inventory', 'rewards', 'chest', 'rule
 }
 paths.push('src/ts/modes/expedition/shared/trader.ts', 'src/ts/modes/expedition/shared/reward.ts', 'src/ts/modes/expedition/client/rewards.ts')
 paths.push('src/ts/components/tools/tools-studio/tools-studio.ts', 'src/ts/client/studioAtlas.ts',
-	'src/ts/server/controllers/torchController.ts', 'src/ts/client/studioPreview.ts', 'src/ts/client/studioDraft.ts', 'src/ts/client/spriteLayers.ts',
+	'src/ts/server/controllers/torchController.ts', 'src/ts/client/logicPreview.ts', 'src/ts/client/studioPreview.ts', 'src/ts/client/studioDraft.ts', 'src/ts/client/spriteLayers.ts',
 	'src/ts/tests/client/studio.spec.ts', 'src/ts/tests/client/spriteProject.spec.ts', 'src/ts/tests/client/mapEditor.spec.ts')
 paths.push('src/ts/server/controllers/fakeClientController.ts')
 paths.push('src/ts/tests/server/range.spec.ts', 'src/ts/tests/server/fixtures/range.ts', 'src/ts/tests/server/move.spec.ts')

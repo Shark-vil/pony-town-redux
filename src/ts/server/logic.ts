@@ -8,7 +8,10 @@ import type { MapObject } from '../common/mapEditor';
 import { logicUiContract, logicUiMessages, UI_PANEL_NAME, panelState, PanelState } from '../common/logicUi';
 import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeNetwork';
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
-import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
+import {
+	Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, PANEL_LIMIT,
+	PENDING_LIMIT, sameValue, SPAWN_LIMIT, Value, Variable, variableActions, Vector,
+} from '../common/logic';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
@@ -64,9 +67,7 @@ interface Instance {
 	delays: { due: number; actor: string | null; source: string | null; run(): void }[];
 }
 
-const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, SPAWN_LIMIT = 16, OBJECT_LIMIT = 256, DELAY_QUEUE = 16;
-/** One panel per player per map. */
-const PANEL_LIMIT = 4;
+const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, OBJECT_LIMIT = 256;
 const STATE_BYTES = 256 * 1024, VARIABLE_LIMIT = 4096;
 const sprites = new Set(editorEntities.map(e => e.type));
 const logics = new WeakMap<ServerMap, MapLogic>();
@@ -575,19 +576,7 @@ export class MapLogic {
 			run: use || (() => null),
 			find: key => owner.alive ? this.keys.get(key) ?? null : null,
 			exists: ref => !!object(ref),
-			get, set,
-			reset: (name, player) => set(name, initialValue(lookup(name)), player),
-			take: (name, amount, player) => {
-				const have = get(name, player);
-				if (!(amount > 0) || typeof have !== 'number' || have < amount) return false;
-				set(name, have - amount, player);
-				return true;
-			},
-			compareAndSet: (name, expected, value, player) => {
-				if (!owner.alive || !sameValue(get(name, player), expected)) return false;
-				set(name, value, player);
-				return true;
-			},
+			...variableActions(get, set, lookup, () => owner.alive),
 			read: (ref, name) => {
 				const other = object(ref);
 				const variable = other && declared(other, name);
@@ -603,12 +592,12 @@ export class MapLogic {
 			},
 			after: (seconds, run) => {
 				const due = delayed(seconds);
-				if (owner.delays.length >= DELAY_QUEUE) throw new Error('Too many pending delays');
+				if (owner.delays.length >= PENDING_LIMIT) throw new Error('Too many pending delays');
 				if (owner.alive) owner.delays.push({ due, actor: event.actor, source: event.source, run });
 			},
 			startTimer: (name, seconds) => {
 				const due = delayed(seconds);
-				if (!owner.timers.has(name) && owner.timers.size >= DELAY_QUEUE) throw new Error('Too many timers');
+				if (!owner.timers.has(name) && owner.timers.size >= PENDING_LIMIT) throw new Error('Too many timers');
 				if (owner.alive) owner.timers.set(name, due);
 			},
 			cancelTimer: name => { owner.timers.delete(name); },

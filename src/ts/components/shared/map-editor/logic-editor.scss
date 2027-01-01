@@ -163,6 +163,7 @@ output { overflow-wrap: anywhere; }
 	section { max-height: 220px; }
 }
 
+.node.traced { outline: 3px dashed #ffd664; outline-offset: 3px; }
 .node.error { outline: 2px solid #ff7a6b; outline-offset: 2px; }
 .node.current.error { box-shadow: 0 0 0 2px white; }
 .pin.error { color: #ff7a6b; }

@@ -9,6 +9,7 @@
 	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!issue") Save draft
 	button.btn.btn-sm.btn-default(type="button", (click)="file.click()") Load draft
 	input.d-none(#file type="file" accept=".json", (change)="load(file)")
+	button.btn.btn-sm.btn-default(type="button", (click)="togglePreview()", [class.active]="!!preview", [attr.aria-pressed]="!!preview") Preview
 	.zoom.ms-auto
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(.8)" aria-label="Zoom out" title="Zoom out") −
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(1.25)" aria-label="Zoom in" title="Zoom in") {{'+'}}
@@ -48,7 +49,7 @@
 						svg:title Disconnect {{edge[0]}} → {{edge[1]}}
 					svg:text(*ngIf="wireType(edge) !== 'exec'", [attr.x]="wireLabel(edge).x", [attr.y]="wireLabel(edge).y") {{wireLabel(edge).text}}
 				svg:path.wire.pending(*ngIf="linkPath() as path", [attr.d]="path")
-			.node(*ngFor="let node of nodes; trackBy: trackNode", [class.event]="node.spec.category === 'Event'", [class.pure]="!node.spec.execIn && !node.spec.exec.length", [class.current]="selection.has(node.id)", [class.error]="issue?.node === node.id",
+			.node(*ngFor="let node of nodes; trackBy: trackNode", [class.event]="node.spec.category === 'Event'", [class.pure]="!node.spec.execIn && !node.spec.exec.length", [class.current]="selection.has(node.id)", [class.traced]="preview?.current?.node === node.id", [class.error]="issue?.node === node.id",
 				[style.left.px]="position(node.id).x", [style.top.px]="position(node.id).y", [style.height.px]="height(node)")
 				button.header(type="button", [attr.aria-pressed]="selection.has(node.id)", [title]="nodeTitle(node) + '. Drag or use arrow keys to move. Select to edit.'",
 					(pointerdown)="headerDown($event, node.id)", (click)="headerClick($event, node.id)", (keydown)="nodeKey($event, node.id)")
@@ -82,7 +83,41 @@
 			(keydown)="pickerKey($event)")
 			input.form-control.form-control-sm(#pickerSearch type="search" aria-label="Search nodes" placeholder="Search nodes", [(ngModel)]="pickerQuery")
 			ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(pickerQuery) }")
-	section.inspector(*ngIf="inspectorOpen" aria-label="Inspector")
+	section.inspector(*ngIf="inspectorOpen && preview as test" aria-label="Local preview")
+		strong Preview
+		small Test player · Local clock · No live changes
+		small(*ngIf="issue") {{issue.node}} {{issue.message}}
+		small(*ngIf="!test.events.length") Add an event to start.
+		ng-container(*ngIf="!issue && test.events.length")
+			label Start at
+				select.form-select.form-select-sm([ngModel]="test.event", (ngModelChange)="test.event = $event; test.reset()")
+					option(*ngFor="let event of test.events", [value]="event.id") {{nodeTitle(event)}}
+			label(*ngIf="test.acceptsText") Test value
+				input.form-control.form-control-sm(type="text" maxlength="96", [ngModel]="test.input", (ngModelChange)="test.input = $event; test.reset()")
+			label(*ngIf="test.examples.length") Chest example
+				select.form-select.form-select-sm([ngModel]="test.example", (ngModelChange)="test.example = $event; test.reset()")
+					option(*ngFor="let e of test.examples; let i = index", [ngValue]="i") {{e.label}}
+			label.check(*ngIf="test.hasAssumptions")
+				input(type="checkbox", [ngModel]="test.refuse", (ngModelChange)="test.refuse = $event; test.reset()")
+				| Assume refusal for actions without examples
+			label Break at
+				select.form-select.form-select-sm([(ngModel)]="test.breakpoint")
+					option(value="") No breakpoint
+					option(*ngFor="let n of nodes; trackBy: trackNode", [value]="n.id") {{nodeTitle(n)}} ({{n.id}})
+			.toolbar
+				button.btn.btn-sm.btn-default(type="button", (click)="test.advance(true)", [disabled]="test.finished") Run
+				button.btn.btn-sm.btn-default(type="button", (click)="test.advance(false)", [disabled]="test.finished") Step
+				button.btn.btn-sm.btn-default(type="button", (click)="test.reset()") Reset
+			output(*ngIf="test.current as frame", aria-live="polite")
+				strong {{frame.error ? 'Stopped at ' + frame.node : test.finished ? 'Finished' : 'At ' + frame.node}}
+				span Step {{test.step + 1}} · {{frame.time | number:'1.0-3'}} s
+				strong(*ngIf="frame.error") {{frame.error}}
+				span(*ngFor="let port of frame.values | keyvalue") {{port.key}} = {{port.value | json}}
+				strong(*ngIf="frame.result") {{frame.result}}
+				span(*ngFor="let v of graph.variables; trackBy: trackVariable") {{v.name}} = {{frame.variables[v.name] | json}}
+			small Other objects expose initial public values. Their handlers, terrain and real player checks need Play.
+		button.btn.btn-sm.btn-default(type="button", (click)="togglePreview()") End preview
+	section.inspector(*ngIf="inspectorOpen && !preview" aria-label="Inspector")
 		strong Inspector
 		small {{issue ? (issue.node ? issue.node + (issue.port ? '.' + issue.port : '') + ' · ' : '') + issue.message : 'Graph is valid.'}}
 		details
