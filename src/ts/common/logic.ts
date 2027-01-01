@@ -53,6 +53,7 @@ export interface Behavior {
 	exit?: Handler;
 	message?: Readonly<Record<string, Handler>>;
 	timer?: Readonly<Record<string, Handler>>;
+	/** Map listeners must declare the same map variable, including type and persistence. */
 	changed?: Readonly<Record<string, Handler>>;
 	/** Button presses and input submissions by element: `button` or `input`. */
 	ui?: Readonly<Record<string, Handler>>;
@@ -86,7 +87,7 @@ export interface LogicContext {
 	get(name: string, player?: string | null): Value;
 	set(name: string, value: Value, player?: string | null): void;
 	reset(name: string, player?: string | null): void;
-	/** Atomically subtract a positive amount from an int or number variable if enough remains. */
+	/** Subtract a positive amount atomically. Refuse fractional int debits and changes lost to rounding. */
 	take(name: string, amount: number, player?: string | null): boolean;
 	/** Atomically replace a variable only while it equals `expected`. */
 	compareAndSet(name: string, expected: Value, value: Value, player?: string | null): boolean;
@@ -183,8 +184,10 @@ export function variableActions(get: LogicContext['get'], set: LogicContext['set
 		reset: (name, player) => set(name, initialValue(lookup(name)), player),
 		take: (name, amount, player) => {
 			const have = get(name, player);
-			if (!(amount > 0) || typeof have !== 'number' || have < amount) return false;
-			set(name, have - amount, player);
+			if (!Number.isFinite(amount) || amount <= 0 || typeof have !== 'number' || have < amount) return false;
+			const left = have - amount;
+			if (left === have || (lookup(name).type === 'int' && !Number.isSafeInteger(amount))) return false;
+			set(name, left, player);
 			return true;
 		},
 		compareAndSet: (name, expected, value, player) => {

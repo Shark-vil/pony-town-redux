@@ -40,6 +40,25 @@ describe('Local Logic preview', () => {
 		expect(copy.logic).undefined;
 	});
 
+	it('refuses consecutive Takes without a representable debit and keeps valid fractions for numbers', () => {
+		for (const [type, initial, amount, outcome, balance] of [
+			['number', 1e16, 1, 'refused', 1e16], ['int', 1, 1e-20, 'refused', 1],
+			['int', 1, .5, 'refused', 1], ['number', 1, .5, 'taken', 0],
+		] as const) {
+			const pay = { name: 'coins', values: { amount } };
+			const test = watch({
+				...emptyGraph(), variables: [{ name: 'coins', scope: 'map', type, initial }],
+				nodes: [click, node('first', 'var.take', pay), node('again', 'var.take', pay), node('report', 'player.say', { values: { text: outcome } })],
+				execution: [['click.next', 'first.in'], ['first.' + outcome, 'again.in'], ['again.' + outcome, 'report.in']],
+				values: [['click.actor', 'report.player']],
+			});
+			test.advance(true);
+			expect(test.current.error).undefined;
+			expect(test.current.result).equal('Private message · ' + outcome);
+			expect(test.current.variables.coins).equal(balance);
+		}
+	});
+
 	it('prints reference kinds in a preview and accepts ordinary text without interpreting it as a player', () => {
 		const test = watch({
 			...emptyGraph(), nodes: [click, node('format', 'text.format'), node('reply', 'player.say')],

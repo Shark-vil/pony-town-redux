@@ -603,7 +603,13 @@ export class MapLogic {
 			const listeners = variable.scope === 'map' ? [...this.objects.values()] : [owner];
 			const actor = variable.scope === 'player' ? this.player(viewer(player)!) : event.actor;
 			for (const listener of listeners) {
-				this.emit(listener, listener.behavior.changed?.[name], { actor, source: self, value });
+				const handler = listener.behavior.changed?.[name];
+				if (!handler) continue;
+				if (listener !== owner) {
+					const other = declared(listener, name);
+					if (other?.scope !== 'map' || address(listener, other) !== key) continue;
+				}
+				this.emit(listener, handler, { actor, source: self, value });
 			}
 		};
 		const delayed = (seconds: number) => {

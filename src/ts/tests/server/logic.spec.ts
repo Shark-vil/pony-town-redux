@@ -425,6 +425,37 @@ describe('Object logic', () => {
 		values: [['use.actor', 'yes.player'], ['use.actor', 'no.player']],
 	};
 
+	it('notifies only the writer and listeners that share the map variable address', () => {
+		const seen: string[] = [];
+		const shared = { name: 'open', scope: 'map', type: 'boolean', initial: false } as const;
+		const add = (id: string, variables: Behavior['variables']) => logic.add({ id, sprite, x: 5, y: 6 }, {
+			variables, use: ctx => ctx.set('open', true),
+			changed: { open: (_, event) => { seen.push(id + ':' + event.value); } },
+		});
+		const writer = add('writer', [shared]);
+		add('reader', [{ ...shared, persist: false }]);
+		add('saved', [{ ...shared, persist: true }]);
+		add('other-type', [{ ...shared, type: 'int', initial: 0 }]);
+		add('private', [{ ...shared, scope: 'object' }]);
+		add('personal', [{ ...shared, scope: 'player' }]);
+		add('undeclared', []);
+		use(writer, first);
+		use(writer, second);
+		expect(seen).eql(['writer:true', 'reader:true']);
+	});
+
+	for (const [type, initial, amount] of [['number', 1e16, 1], ['int', 1, 1e-20], ['int', 1, .5]] as const) {
+		it('refuses both consumers when Take cannot deduct ' + amount + ' from ' + type + ' stock', () => {
+			const box = logic.add({ id: 'box', sprite, x: 5, y: 6 }, compileGraph({
+				...storage, variables: [{ name: 'stock', type, scope: 'map', initial }],
+				nodes: storage.nodes.map(n => n.id === 'take' ? { ...n, values: { amount } } : n),
+			}));
+			use(box, first);
+			use(box, second);
+			expect([said(first), said(second)]).eql([['Empty'], ['Empty']]);
+		});
+	}
+
 	it('gives the last unit to one player', () => {
 		const box = logic.add({ id: 'box', sprite, x: 5, y: 6 }, compileGraph(storage));
 		use(box, first);

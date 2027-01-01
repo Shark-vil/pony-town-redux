@@ -96,3 +96,9 @@ On 90b3dd9a with a personal panel containing a text field, hold S for 115 ms on 
 ## Studio import during Logic editing
 
 On 90f61160 start importing a valid trader on an unbound copy. Delay the file promise. Open Blueprint and edit Logic, then resolve the promise before Back. Reopen Blueprint. Use v1 opens and the paused Logic changes are inaccessible. The parent only registers the pending edit on Back. The selected object identity and permissions still match when the file completes. See the [replay](../framework-log.md#keep-the-board-opened-during-a-file-read).
+
+## Map listeners and Take
+
+At eca27c19 write a boolean map variable and observe the handlers of seven objects with the same change name. All seven fire, including one player variable, one private variable, a persistent map declaration, a different type and a listener without a declaration. Only two share the written address.
+
+Try two Takes from number stock 1e16 at a cost of 1, or from integer stock 1 at 1e-20. Both attempts follow taken as the subtraction rounds to the same value. Taking 0.5 from the integer throws before either output. [Live and preview replay](../framework-log.md#notify-the-declared-variable-and-debit-it-once) covers both refusals and valid fractional number amounts.
