@@ -15,9 +15,9 @@
 	logic-editor(#board [bounds]="layout", [objects]="layout.objects", [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
 	.controls.mb-2(*ngIf="!blueprint")
 		.btn-group
-			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")
+			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!confirmation")
 				fa-icon([icon]="icons.faUndo")
-			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || pendingObject || playing || confirmClose || !!publishAction")
+			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || pendingObject || playing || confirmClose || !!confirmation")
 				fa-icon([icon]="icons.faRedo")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Zoom out" aria-label="Zoom out", (click)="changeZoom(-1)", [disabled]="zoom <= .5")
@@ -33,7 +33,7 @@
 			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
 			(pointerup)="up($event)", (pointercancel)="lost($event)", (lostpointercapture)="lost($event)", (contextmenu)="$event.preventDefault()",
 			(wheel)="$event.preventDefault(); changeZoom(-$event.deltaY)")
-		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!publishAction")
+		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!confirmation")
 			nav(aria-label="Editing tools")
 				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy || pendingObject") {{t}}
 			ng-container(*ngIf="tool === 'Objects'")
@@ -60,6 +60,9 @@
 			ng-container(*ngIf="tool === 'Inspect'")
 				.fields
 					small(*ngIf="!inspectable.length") Place a sprite in Objects to inspect it.
+					details(*ngIf="layout.removedScenery?.length")
+						summary Removed scenery ({{layout.removedScenery?.length}})
+						button.btn.btn-sm.btn-default.d-block.mt-1(*ngFor="let id of layout.removedScenery", (click)="ask('restore', id)", [disabled]="busy || pendingObject") Restore {{id.slice(5)}}
 					select.form-select.form-select-sm(*ngIf="inspectable.length" aria-label="Inspect object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
 						option(value="" disabled) Select scenery or a copy
 						option(*ngFor="let item of inspectable", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : ''}}
@@ -146,7 +149,12 @@
 						.pair
 							button.btn.btn-sm.btn-default((click)="cancelResize()", [disabled]="busy") Cancel resize
 							button.btn.btn-sm([class.btn-danger]="i.removedTiles", [class.btn-primary]="!i.removedTiles", (click)="resizeDraft('resize')", [disabled]="busy || i.blocked.length") {{i.removedTiles ? 'Confirm crop' : 'Apply resize'}}
-					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="lost(); publishAction = 'rollback'", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
+					strong.mt-auto Map defaults · {{p.scene.baseWidth}} × {{p.scene.baseHeight}}
+					small Reset this draft to its publication or restore the original size, terrain and scenery for this instance. Review before publishing.
+					.pair
+						button.btn.btn-sm.btn-default((click)="ask('revert')", [disabled]="busy || !dirty || !!impact") Reset draft
+						button.btn.btn-sm.btn-default((click)="ask('defaults')", [disabled]="busy || !!impact || !!access.issue") Restore map defaults
+					button.btn.btn-sm.btn-default(*ngIf="access.publish && access.rollback", (click)="ask('rollback')", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
 			ng-container(*ngIf="tool === 'Access'")
 				.fields
 					button.btn.btn-sm.btn-default((click)="send({action:'people'})", [disabled]="busy") Refresh players
@@ -161,14 +169,14 @@
 						button.btn.btn-sm.btn-default((click)="grant(person)", [disabled]="busy") Save access
 
 .modal-footer.py-2(*ngIf="!blueprint")
-	ng-container(*ngIf="publishAction as action; else closing")
-		span.me-auto(role="alert") {{action === 'publish' ? 'Publish this draft' : 'Restore the previous map'}} and refresh this map for all players? Other drafts will close.
-		button.btn.btn-default((click)="publishAction = undefined", [disabled]="busy") Keep editing
-		button.btn.btn-primary((click)="send({action:action, confirm:true})", [disabled]="busy") {{action === 'publish' ? 'Confirm publication' : 'Confirm rollback'}}
+	ng-container(*ngIf="confirmation as prompt; else closing")
+		span.me-auto(role="alert") {{prompt.question}}
+		button.btn.btn-default(#keepEditing (click)="cancel()", [disabled]="busy") Keep editing
+		button.btn.btn-primary((click)="send(prompt.command)", [disabled]="busy") {{prompt.label}}
 	ng-template(#closing)
 		ng-container(*ngIf="confirmClose; else actions")
 			span.me-auto(role="alert") {{error || 'Discard the unpublished draft?'}}
-			button.btn.btn-default((click)="confirmClose = false", [disabled]="busy") Keep editing
+			button.btn.btn-default(#keepEditing (click)="cancel()", [disabled]="busy") Keep editing
 			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
 	ng-template(#actions)
 		small.me-auto(role="status", [class.text-danger]="error")
@@ -179,4 +187,4 @@
 			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || pendingObject || !!impact")
 				fa-icon.me-1([icon]="icons.faPlay")
 				| Playtest
-			button.btn.btn-primary(*ngIf="access.publish", (click)="lost(); publishAction = 'publish'", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish
+			button.btn.btn-primary(*ngIf="access.publish", (click)="ask('publish')", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish

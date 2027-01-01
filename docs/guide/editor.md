@@ -22,6 +22,22 @@ In **Inspect**, select an eligible object on the grid or from **Inspect object**
 
 Playtest checks the draft's collision. Publish to remove the original for everyone in the instance. Roll back to restore its original position, appearance and collision. Other map instances keep their own scenery. On islands, the existing construction tools still handle their own scenery and save slots.
 
+## Restore one object or the map
+
+Choose the smallest scope that fits.
+
+- **Inspect → Reset fields** drops unapplied changes to the selected copy.
+- **Inspect → Removed scenery** lists hidden originals. Choose a name and confirm **Restore object**. If the site was cropped, expand that edge first.
+- **Resize → Reset draft** returns to the publication you opened. **Undo** brings your edits back, even if the opening layout has fallen out of the undo list.
+- **Resize → Restore map defaults** shows the map, instance, original size and counts to clear. Confirm to remove the editor layer in the draft. The mode still supplies its configured terrain, current seasonal surface, generated scenery and original objects. The command keeps grants, other instances and private building slots. A reload uses the template built for that session.
+- **Cancel → Discard** closes the draft and drops its history. **Resize → Roll back last publication** replaces the live layout with the previous publication and refreshes players immediately after confirmation.
+
+Restoring a site or the template supports Undo and Playtest. Publish separately to apply the change for everyone. The server rechecks Bind for affected scripts, player positions and exits. A failed check leaves your draft open. On the confirmation, press Esc or **Keep editing** to go back without changing the map.
+
+A layout reset leaves saved Logic variables, player records and global mode state alone. Publishing stops the replaced graphs and cancels their pending work. A restored copy can read saved values under its original key. Back up the map and its state before replacing either on disk.
+
+If a direct Use action or a schema 1 operation is available only in the previous layout and the build no longer supplies it, the current layout can still load. Publishing will refuse to overwrite that recovery copy. Restore compatible registrations and versions, restart and retry.
+
 ## Raise a terrace
 
 1. On a disposable Expedition map, choose **Terrain → Raise**. Start five tiles east and one north of the spawn. Drag six tiles across and four down. The light area includes the south wall. Dark shapes show the cliff collision. The inspector explains a rejected rectangle. Release once to change the private draft. Esc, losing focus or cancelling a touch drops a drag.

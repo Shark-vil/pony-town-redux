@@ -828,6 +828,22 @@ describe('Map editor', () => {
 		expect(editor.pendingObject).false;
 	});
 
+	it('names the template and losses before changing a draft and cancels without sending', () => {
+		const access = { map: 'main', instance: 'private', revision: 3 };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		const send = stub(editor, 'send');
+		editor.preview = { scene: { baseWidth: 16, baseHeight: 8 } } as any;
+		editor.layout = { width: 24, height: 8, offsetX: 8, offsetY: 0, tiles: [], objects: [], removedScenery: ['base:east'] };
+		editor.ask('defaults');
+		expect(editor.confirmation!.question).contain('main · private').and.contain('16 × 8').and.contain('hidden scenery (1)');
+		editor.cancel();
+		expect(editor.confirmation).undefined;
+		editor.ask('restore', 'base:east');
+		expect(editor.confirmation!.command).eql({ action: 'restore', id: 'base:east', confirm: true });
+		editor.cancel();
+		expect(send.called).false;
+	});
+
 	it('sends one elevation rectangle on release and drops interrupted gestures and blocked footprints', () => {
 		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
 		stub(editor, 'draw');

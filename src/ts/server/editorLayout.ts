@@ -38,8 +38,25 @@ export function addEditorScenery(world: World, map: ServerMap, name: string, ent
 	entries.set(id, { entity, x: entity.x, y: entity.y });
 }
 
+// The mode builds the actual terrain and scenery. Removing the overlay reveals this instance's current template.
+export function defaults(map: ServerMap): EditorLayout {
+	return {
+		width: map.editor?.baseWidth || map.width, height: map.editor?.baseHeight || map.height,
+		offsetX: 0, offsetY: 0, tiles: [], objects: [],
+	};
+}
+
 export function published(map: ServerMap): EditorLayout {
-	return map.editor?.layout || { width: map.width, height: map.height, offsetX: 0, offsetY: 0, tiles: [], objects: [] };
+	return map.editor?.layout || defaults(map);
+}
+
+export function restoreScenery(map: ServerMap, layout: EditorLayout, id: string): EditorLayout | string {
+	const source = map.editorScenery?.get(id);
+	if (!source || !layout.removedScenery?.includes(id)) return 'Choose removed scenery on this map.';
+	if (!inside(source.x + layout.offsetX, translateY(source.y, layout.offsetY), layout)) return 'Expand the map to include the original site.';
+	const next: EditorLayout = { ...layout, removedScenery: layout.removedScenery.filter(key => key !== id) };
+	if (!next.removedScenery!.length) delete next.removedScenery;
+	return next;
 }
 
 function inside(x: number, y: number, bounds: Pick<EditorBounds, 'width' | 'height'>) {
@@ -271,6 +288,7 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	}
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true));
 	return {
+		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
 		type: map.type, season: map.state.environment?.season || world.season, scenery, x: client.pony.x + dx, y: client.pony.y + dy,

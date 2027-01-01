@@ -33,7 +33,7 @@ import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
 import { createMainMap, updateMainMapSeason } from '../../server/maps/mainMap';
 import { createHouseMap, defaultHouseSave } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
-import { addEditorScenery, checkElevation, prepareLayout, published } from '../../server/editorLayout';
+import { addEditorScenery, checkElevation, defaults, prepareLayout, published } from '../../server/editorLayout';
 import { createServerMap, getMapInfo, loadMap } from '../../server/serverMap';
 import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
@@ -144,6 +144,12 @@ describe('Map editor', () => {
 		expect(result.layout!.objects).length(1);
 		expect(result.undo).false;
 		expect(result.dirty).true;
+		expect((await send({ action: 'revert', confirm: false })).error).a('string');
+		const reverted = await send({ action: 'revert', confirm: true });
+		expect(reverted.layout).eql(published(map));
+		expect(reverted.dirty).false;
+		expect((await send({ action: 'undo' })).layout).eql(result.layout);
+		expect((await send({ action: 'redo' })).dirty).false;
 	});
 
 	it('cancels an admin write across a character swap and return during the roles check', async () => {
@@ -361,7 +367,7 @@ describe('Map editor', () => {
 		const reopen = prepareLayout(world, winter, location, 1);
 		if (typeof reopen === 'string') throw new Error(reopen);
 		expect(reopen()).undefined;
-		const lower = prepareLayout(world, winter, { ...location, raised: undefined }, 2, location);
+		const lower = prepareLayout(world, winter, defaults(winter), 2, location);
 		if (typeof lower === 'string') throw new Error(lower);
 		expect(lower()).undefined;
 		expect(getTile(winter, 110, 14)).equal(TileType.Ice);
@@ -840,7 +846,7 @@ describe('Map editor', () => {
 			ready();
 			await send({ action: 'open' }, player);
 			for (const edit of [{ action: 'remove', id: bound.id }, { action: 'change', object: { ...bound, range: 5 } },
-				{ action: 'change', object: { ...bound, binding: undefined } }, rollback] as const) {
+				{ action: 'change', object: { ...bound, binding: undefined } }, { action: 'defaults', confirm: true }, rollback] as const) {
 				expect((await send(edit, player)).error).contain('Bind');
 			}
 			const crop = { action: 'resize', edge: 'east', regions: -1, confirm: true } as const;
@@ -1097,6 +1103,73 @@ describe('Map editor', () => {
 			restoreEditor(world, invalid);
 			expect(invalid.editorIssue).not.undefined;
 			expect(readFileSync(file, 'utf8')).equal(raw);
+		});
+
+		it('restores a hidden site only inside the draft and keeps it reversible after cropping', async () => {
+			addEditorScenery(world, map, 'east', barrel(10.5, 5.5));
+			const restore = { action: 'restore', id: 'base:east', confirm: true } as const;
+			const initial = await send({ action: 'open' });
+			expect((await send(restore)).error).contain('removed');
+			await send({ action: 'remove', id: restore.id });
+			expect((await send({ ...restore, confirm: false })).error).a('string');
+			expect((await send({ ...restore, id: 'base:other' })).error).contain('removed');
+			await expand('east', -1);
+			expect((await send(restore)).error).contain('Expand');
+			await send({ action: 'undo' });
+			const restored = await send(restore);
+			expect(restored.layout).eql(initial.layout);
+			expect(restored.dirty).false;
+			expect(restored.selected).equal(restore.id);
+			expect((await send({ action: 'undo' })).layout!.removedScenery).eql([restore.id]);
+			expect((await send({ action: 'redo' })).dirty).false;
+		});
+
+		it('previews the mode defaults, preserves grants and restores the edited publication on rollback', async () => {
+			addEditorScenery(world, map, 'east', barrel(10.5, 5.5));
+			const original = (await send({ action: 'open' })).layout!;
+			const [{ id }] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id, rights: { edit: true, publish: false, bind: false } });
+			await send({ action: 'remove', id: 'base:east' });
+			await send(paint);
+			await send({ action: 'place', x: 12, y: 3, sprite: 'barrel' });
+			const changed = (await expand('west')).layout!;
+			expect(await send(publish)).eql({});
+			admin.loading = player.loading = false;
+			const restore = { action: 'defaults', confirm: true } as const;
+			await send({ action: 'open' }, player);
+			expect((await send(restore, player)).layout).eql(original);
+			expect((await send(publish, player)).error).contain('access');
+			expect((await send({ action: 'open' })).scene).include({ baseWidth: 16, baseHeight: 8, width: 24 });
+			expect((await send({ ...restore, confirm: false })).error).a('string');
+			const saved = readFileSync(file, 'utf8');
+			const reset = await send(restore);
+			expect(reset.layout).eql(original);
+			expect(reset.dirty).true;
+			expect(reset.scene!.scenery.some(e => e[4] === 'base:east')).true;
+			expect((await send({ action: 'undo' })).layout).eql(changed);
+			expect((await send({ action: 'redo' })).layout).eql(original);
+			expect((await send({ action: 'revert', confirm: true })).layout).eql(changed);
+			await send({ action: 'undo' });
+			expect(published(map)).eql(changed);
+			expect(getTile(map, 9, 2)).equal(TileType.Wood);
+			expect(readFileSync(file, 'utf8')).equal(saved);
+			expect(await send(publish)).eql({});
+			expect(getTile(map, 1, 2)).equal(TileType.Grass);
+			expect(published(map)).eql(original);
+			expect(map.editor!.previous).eql(changed);
+			expect(map.editorGrants![0].id).equal(id);
+			const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Dirt);
+			addEditorScenery(world, fresh, 'east', barrel(10.5, 5.5));
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(getTile(fresh, 1, 2)).equal(TileType.Dirt);
+			expect(fresh.editor!.previous).eql(changed);
+			expect(fresh.editorGrants).eql(map.editorGrants);
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(published(map)).eql(changed);
+			expect(getTile(map, 9, 2)).equal(TileType.Wood);
 		});
 
 		it('round-trips base scenery overrides by permanent identity and rolls them back', async () => {
@@ -1500,6 +1573,18 @@ describe('Map editor', () => {
 			expect(incompatible.editorIssue).contain('version');
 			expect(incompatible.editor).undefined;
 			expect(readFileSync(file, 'utf8')).equal(raw);
+			operations[1].version = 1;
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			await send({ action: 'change', object: { ...object, binding: undefined } });
+			expect(await send(publish)).eql({});
+			const before = readFileSync(file, 'utf8');
+			operations[1].version = 2;
+			const decorative = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			restoreEditor(world, decorative);
+			expect(decorative.editorIssue).undefined;
+			expect(saveEditor(world, decorative, key, defaults(decorative))).contain('version');
+			expect(readFileSync(file, 'utf8')).equal(before);
 		});
 
 		it('resolves the saved copy against the installed operations without losing an unavailable revision', async () => {
@@ -1549,6 +1634,20 @@ describe('Map editor', () => {
 			expect(decorative.editorIssue).undefined;
 			expect(decorative.regions[0].entities[0].interact).undefined;
 			expect(prepareLayout(world, decorative, decorative.editor!.previous!, 3)).contain('unavailable');
+			const before = readFileSync(file, 'utf8');
+			admin.loading = false;
+			world.maps.push(decorative);
+			admin.map = decorative;
+			await send({ action: 'open' });
+			const reset = await send({ action: 'defaults', confirm: true });
+			expect(reset.dirty).true;
+			expect((await send(publish)).error).contain('unavailable');
+			expect(readFileSync(file, 'utf8')).equal(before);
+			expect(admin.editorDraft!.token).equal(reset.token);
+			expect(decorative.editor!.previous!.objects).eql([object]);
+			expect(decorative.editor!.layout.objects[0].binding).undefined;
+			operations[1] = createCoinAction();
+			expect(await send(publish)).eql({});
 		});
 
 		it('keeps the file, live region objects and draft intact on lock, conflicting write or malformed load', async () => {

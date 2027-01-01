@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { opaque, readRecord, writeRecord } from './editorRecords';
 export { opaque } from './editorRecords';
 import { join } from 'node:path';
+import { objectLogicError } from '../common/logicGraph';
 import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import { EDITOR_GRANT_LIMIT, EDITOR_RECORD_BYTES } from './constants';
+import { resolveBinding } from './mapActions';
 import { prepareLayout, published, validLayout } from './editorLayout';
 import type { ServerMap } from './serverInterfaces';
 import type { World } from './world';
@@ -72,6 +74,16 @@ export function restoreEditor(world: World, map: ServerMap) {
 export function saveEditor(world: World, map: ServerMap, key: string, layout?: EditorLayout, grants?: EditorGrant[]) {
 	if (map.editorIssue) return map.editorIssue;
 	const current = published(map);
+	// A compatible live layout can still have an unavailable rollback. Never rotate that last copy away.
+	if (layout) {
+		for (const saved of [current, map.editor?.previous]) {
+			for (const item of saved?.objects || []) {
+				const action = resolveBinding(world.mode, item);
+				const error = typeof action === 'string' ? action : item.logic && objectLogicError(item.logic, world.mode.operations)?.message;
+				if (error) return 'Cannot replace saved revision. ' + error;
+			}
+		}
+	}
 	const previous = layout ? current : map.editor?.previous;
 	const record: MapRecord = {
 		// Require a reader that understands both the visible scene and its rollback.

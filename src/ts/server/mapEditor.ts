@@ -10,7 +10,7 @@ import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENT
 import { findAccount } from './db';
 import { logger } from './consoleLogger';
 import { IClient, ServerMap } from './serverInterfaces';
-import { checkElevation, prepareLayout, published, resize, scene, validObject } from './editorLayout';
+import { checkElevation, defaults, prepareLayout, published, resize, restoreScenery, scene, validObject } from './editorLayout';
 import { describeOperation, resolveBinding } from './mapActions';
 import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
@@ -153,6 +153,22 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			if (request.confirm !== true || !target || target === draft.initial) return invalid;
 			return publish(world, map, access, target);
 		}
+		case 'defaults':
+		case 'revert':
+		case 'restore': {
+			if (request.confirm !== true) return invalid;
+			if (request.action === 'restore') {
+				const restored = restoreScenery(map, layout, request.id);
+				if (typeof restored === 'string') return { error: restored };
+				next = restored;
+				selected = request.id;
+			} else {
+				next = request.action === 'revert' ? draft.initial : defaults(map);
+			}
+			if (isEqual(next, draft.initial)) next = draft.initial;
+			if (next === layout || next !== draft.initial && isEqual(next, layout)) return { error: 'The draft already matches.' };
+			break;
+		}
 		case 'previewResize':
 		case 'resize': {
 			const { edge, regions } = request;
@@ -246,7 +262,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		default: return invalid;
 	}
 	if (!access.bind && (next || destination !== cursor) && !sameBindings(draft.initial, next || history[destination])) return bindRequired;
-	if (next?.raised && request.action !== 'resize' && request.action !== 'paint') {
+	if (next?.raised && request.action !== 'revert' && request.action !== 'resize' && request.action !== 'paint') {
 		const { error } = checkElevation(world, map, next);
 		if (error) return { error };
 	}
@@ -259,7 +275,10 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 	}
 	const current = history[draft.cursor];
 	if (!result.impact) draft.preview = undefined;
-	if (current.width !== layout.width || current.height !== layout.height) result.scene = scene(world, map, client, current);
+	if (current.width !== layout.width || current.height !== layout.height || current.offsetX !== layout.offsetX ||
+		current.offsetY !== layout.offsetY || request.action === 'defaults' || request.action === 'revert' || request.action === 'restore') {
+		result.scene = scene(world, map, client, current);
+	}
 	if (result.people) draft.grantRevision = map.editorGrantRevision || 0;
 	draft.token = randomUUID();
 	return {

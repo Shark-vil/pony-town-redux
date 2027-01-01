@@ -31,3 +31,5 @@ After 8ef4e195, exposed the same node construction and descriptions to the SDK, 
 After 6a3a1f8c, added a [local Blueprint trace](plans/framework-log.md#preview-without-publication) for schema 2 with stepping, breakpoints, initial values, owner limits and registered chest examples. No server calls or live writes.
 
 After 65a79ef9, built [one-step elevation gestures](plans/framework-log.md#raised-terrain-with-one-undo-step) with real cliff collision, a walking entrance, seasonal ground and a compatible private house restore. Old cliff copies and paint keep their original meaning.
+
+After ea1d964d, separated [draft, object and mode restoration](plans/framework-log.md#restore-the-mode-scene) from publication rollback. Protected the last incompatible recovery copy and kept keyboard focus during confirmation.

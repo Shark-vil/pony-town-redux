@@ -29,6 +29,10 @@ export class MapEditor implements OnInit, OnDestroy {
 	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
 	@ViewChild('board') private board?: { history: (ObjectLogic | GraphBinding)[]; binding: ObjectLogic | GraphBinding };
 	@ViewChild('graphOpener') graphOpener?: ElementRef<HTMLButtonElement>;
+	// Disabling the inspector blurs the opener. Keep Esc and Tab in the editor throughout confirmation.
+	@ViewChild('keepEditing') set keepEditing(button: ElementRef<HTMLButtonElement> | undefined) {
+		button?.nativeElement.focus();
+	}
 	@Output() close = new EventEmitter<void>();
 	readonly icons = icons;
 	readonly tiles = editorTiles;
@@ -50,7 +54,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	regions = 1;
 	shrink = false;
 	impact?: EditorImpact;
-	publishAction?: 'publish' | 'rollback';
+	confirmation?: { command: Extract<EditorCommand, { confirm: boolean }>; question: string; label: string };
 	selected?: MapObject;
 	inspectable: MapObject[] = [];
 	blueprint?: 'use' | 'logic';
@@ -133,7 +137,8 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.busy = true;
 		this.message = this.error = '';
 		const { key, revision } = this.access;
-		this.publishAction = undefined;
+		if (this.confirmation) this.view.nativeElement.focus({ preventScroll: true });
+		this.confirmation = undefined;
 		try {
 			const result = await this.game.send(s => s.mapEditor({ key, revision, token: this.token, ...command }));
 			if (!result) throw new Error();
@@ -161,6 +166,9 @@ export class MapEditor implements OnInit, OnDestroy {
 			else this.center.y = this.edge === 'south' ? height - d : d;
 		}
 		if (command.action === 'elevate') this.message = 'Elevation updated. Use Playtest to check the edges.';
+		if (command.action === 'defaults') this.message = 'Map defaults in draft. Review the scene before publishing.';
+		if (command.action === 'restore') this.message = 'Object restored in draft.';
+		if (command.action === 'revert') this.message = 'Draft matches the current publication. Undo to recover your edits.';
 		if (command.action === 'resize') this.message = 'Draft resized. Publish to update the live map.';
 		if (people) this.people = people;
 		if (command.action === 'grant') this.message = 'Access updated.';
@@ -182,10 +190,32 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.inspectable = [...this.preview?.visibleScenery || [], ...layout.objects];
 			const item = this.inspectable.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
 			this.inspect(item);
+			if (command.action === 'restore' && item) this.center = { x: item.x, y: item.y };
 			if (command.action === 'change') this.message = 'Object updated.';
 			if (command.action === 'place') this.setTool('Inspect');
 			this.draw();
 		}
+	}
+	ask(action: 'publish' | 'rollback' | 'defaults' | 'revert' | 'restore', id?: string) {
+		if (!this.preview || this.busy || this.pendingObject || this.playing) return;
+		this.lost();
+		const { baseWidth, baseHeight } = this.preview.scene;
+		const { objects, tiles, raised, removedScenery } = this.layout;
+		const labels = {
+			publish: 'Confirm publication', rollback: 'Confirm rollback', restore: 'Restore object',
+			defaults: 'Restore map defaults', revert: 'Reset draft',
+		};
+		const questions = {
+			publish: 'Publish this draft and refresh this map for all players? Other drafts will close.',
+			rollback: 'Restore the previous map and refresh it for all players? Other drafts will close.',
+			restore: 'Restore ' + id?.slice(5) + ' at its original site in this draft?',
+			revert: 'Replace your draft with publication ' + this.access.revision + '? You can undo this.',
+			defaults: 'Restore ' + this.access.map + ' · ' + this.access.instance + ' to ' + baseWidth + ' × ' + baseHeight +
+				' in this draft? Remove copies (' + objects.length + '), paint (' + tiles.length + ') and raised cells (' +
+				(raised?.length || 0) + '). Restore hidden scenery (' + (removedScenery?.length || 0) + '). Keep private slots, grants and saved variables.',
+		};
+		const command = action === 'restore' ? { action, confirm: true, id: id! } as const : { action, confirm: true };
+		this.confirmation = { command, label: labels[action], question: questions[action] };
 	}
 	resizeDraft(action: 'previewResize' | 'resize') {
 		this.send({ action, edge: this.edge, regions: this.shrink ? -this.regions : this.regions, confirm: action === 'resize' });
@@ -202,8 +232,10 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.backToMap();
 			return;
 		}
-		if (this.publishAction) {
-			this.publishAction = undefined;
+		if (this.confirmation || this.confirmClose) {
+			this.confirmation = undefined;
+			this.confirmClose = false;
+			this.view?.nativeElement.focus({ preventScroll: true });
 			return;
 		}
 		if (this.impact) return this.cancelResize();
@@ -211,8 +243,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.playing = undefined;
 			this.message = '';
 			this.draw();
-		} else if (this.confirmClose) this.confirmClose = false;
-		else if (this.dirty || this.pendingObject) {
+		} else if (this.dirty || this.pendingObject) {
 			this.error = '';
 			this.confirmClose = true;
 		} else this.discard();
@@ -362,7 +393,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return undefined;
 	}
 	down(event: PointerEvent) {
-		if (!this.preview || this.busy || this.drag || this.blueprint || this.confirmClose || this.publishAction) return;
+		if (!this.preview || this.busy || this.drag || this.blueprint || this.confirmClose || this.confirmation) return;
 		const canvas = this.view.nativeElement;
 		canvas.focus({ preventScroll: true });
 		if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
@@ -394,7 +425,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		const drag = this.drag;
 		if (!drag || drag.id !== event.pointerId) return;
 		this.drag = this.stroke = undefined;
-		if (this.busy || this.confirmClose || this.publishAction || this.blueprint || this.disposed) return;
+		if (this.busy || this.confirmClose || this.confirmation || this.blueprint || this.disposed) return;
 		const end = this.point(event);
 		this.cursor = this.cell(end);
 		if (this.playing) this.walk(end);
@@ -475,7 +506,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.drag || this.blueprint || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.drag || this.blueprint || this.confirmClose || this.confirmation || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;

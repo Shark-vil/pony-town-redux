@@ -120,6 +120,8 @@ export type Scenery = [type: number, x: number, y: number, finish?: {
 }, id?: string];
 
 export interface EditorScene {
+	baseWidth: number;
+	baseHeight: number;
 	width: number;
 	height: number;
 	tiles: string;
@@ -145,7 +147,8 @@ export interface ElevationStroke {
 export type EditorCommand =
 	| ElevationStroke
 	| { action: 'previewResize' | 'resize'; edge: EditorEdge; regions: number; confirm?: boolean }
-	| { action: 'publish' | 'rollback'; confirm: boolean }
+	| { action: 'publish' | 'rollback' | 'defaults' | 'revert'; confirm: boolean }
+	| { action: 'restore'; id: string; confirm: boolean }
 	| { action: 'open' | 'close' | 'undo' | 'redo' | 'playtest' | 'people' }
 	| { action: 'grant'; id: string; rights: EditorRights }
 	| { action: 'paint'; x: number; y: number; w: number; h: number; tile: TileType }
