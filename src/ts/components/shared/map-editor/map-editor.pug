@@ -27,13 +27,14 @@
 		.btn-group(*ngIf="!playing")
 			button.btn.btn-sm.btn-default((click)="lost(); pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
 			button.btn.btn-sm.btn-default((click)="grid = !grid; draw()", [attr.aria-pressed]="grid", [class.active]="grid") Grid
+		button.btn.btn-sm.btn-default(*ngIf="!playing", (click)="panelOpen = !panelOpen", [attr.aria-expanded]="panelOpen", [class.active]="panelOpen") Tools
 		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
-	.workspace([class.test]="playing", [class.d-none]="blueprint")
+	.workspace([class.wide]="playing || !panelOpen", [class.d-none]="blueprint")
 		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
 			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
 			(pointerup)="up($event)", (pointercancel)="lost($event)", (lostpointercapture)="lost($event)", (contextmenu)="$event.preventDefault()",
-			(wheel)="$event.preventDefault(); changeZoom(-$event.deltaY)")
-		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!confirmation")
+			(wheel)="wheel($event)")
+		fieldset.panel(*ngIf="!playing && preview as p", [class.d-none]="!panelOpen", [disabled]="confirmClose || !!confirmation")
 			nav(aria-label="Editing tools")
 				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy || pendingObject") {{t}}
 			ng-container(*ngIf="tool === 'Objects'")

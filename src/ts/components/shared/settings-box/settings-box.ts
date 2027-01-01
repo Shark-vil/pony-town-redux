@@ -260,7 +260,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 	}
 	openModal(template: TemplateRef<any>) {
 		this.modalRef = this.modalService.show(template, {
-			ignoreBackdropClick: true, ...(template === this.mapEditorModal ? { class: 'modal-xl', keyboard: false } : {}),
+			ignoreBackdropClick: true, ...(template === this.mapEditorModal ? { class: 'map-editor-dialog', keyboard: false } : {}),
 		});
 		this.setPlayerModalState(true);
 

@@ -373,6 +373,58 @@ describe('Map editor', () => {
 		}
 	});
 
+	it('keeps a pending wire and its search when a keyboard resizes either canvas', () => {
+		const { document, ResizeObserver } = globals;
+		const view = { focus() {}, getBoundingClientRect: () => ({ top: 50, left: 20, width: 380, height: 190 }) };
+		const host = { nativeElement: { querySelector: () => view } } as any;
+		let resize!: () => void;
+		globals.ResizeObserver = class {
+			constructor(callback: () => void) { resize = callback; }
+			observe() {}
+			disconnect() {}
+		};
+		globals.document = new EventTarget();
+		try {
+			for (const board of [new Logic(cd, host), new Blueprint(cd, host)]) {
+				board.item = { id: 'copy', sprite: 'box', x: 2, y: 3, label: '', range: 2, collision: 'pass' };
+				board.operations = [lockedChest];
+				board.ngOnInit();
+				board.ngAfterViewInit();
+				if (board instanceof Logic) board.selectEntry(board.catalog.find(e => e.key === 'event.use')!);
+				else board.selectEntry(board.catalog.find(e => e.node === 'use')!);
+				board.pinActivate('use.next');
+				board.openPicker({ clientX: 390, clientY: 210 } as MouseEvent);
+				const point = board.picker!.at;
+				board.pickerQuery = 'wait';
+				resize();
+				expect(board.link).equal('use.next');
+				expect(board.picker?.at).equal(point);
+				expect(board.pickerQuery).equal('wait');
+				board.ngOnDestroy();
+				expect(board.picker).undefined;
+				expect(board.link).undefined;
+			}
+		} finally {
+			if (document === undefined) delete globals.document;
+			else globals.document = document;
+			if (ResizeObserver === undefined) delete globals.ResizeObserver;
+			else globals.ResizeObserver = ResizeObserver;
+		}
+	});
+
+	it('preserves browser zoom, composition and a held Escape when returning to the map', () => {
+		const editor = new Editor({ mapEditorAccess: { value: {} }, editor: {} } as any, cd);
+		const zoom = stub(editor, 'changeZoom'), cancel = stub(editor, 'cancel'), preventDefault = stub();
+		const wheel = { deltaY: 10, preventDefault };
+		for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) editor.wheel({ ...wheel, ...modifier } as any);
+		for (const modifier of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }])
+			editor.key({ key: 'Escape', preventDefault, stopPropagation() {}, ...modifier } as any);
+		expect(preventDefault.called || zoom.called || cancel.called).false;
+		editor.wheel(wheel as any);
+		expect(zoom.calledOnceWithExactly(-10)).true;
+		expect(preventDefault.calledOnce).true;
+	});
+
 	it('copies only internal wires, remaps their ends, and undoes movement and deletion together', () => {
 		const board = new Logic(cd, hostStub());
 		board.item = { id: 'a' };

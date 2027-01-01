@@ -55,7 +55,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	readonly valueTypes = valueTypes;
 	search = '';
 	pickerQuery = '';
-	picker?: { x: number; y: number; width: number; height: number; at?: Point; opener: HTMLElement | null };
+	picker?: { x: number; y: number; at?: Point; opener: HTMLElement | null };
 	error = '';
 	history: ObjectLogic[] = [];
 	index = -1;
@@ -137,8 +137,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		viewport?.focus({ preventScroll: true });
 		if (!viewport || typeof ResizeObserver === 'undefined') return;
 		this.resize = new ResizeObserver(() => {
-			if (this.picker) this.closePicker(false);
-			if (this.adjusted) return;
+			this.endGesture?.();
+			if (this.picker || this.adjusted) return;
 			this.fit();
 			this.cd.markForCheck();
 		});
@@ -741,21 +741,14 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const view = this.viewport()!;
 		this.endGesture?.();
 		this.closePicker(false);
-		if (opener) view.scrollIntoView({ block: 'nearest' });
 		const rect = view.getBoundingClientRect();
-		const left = Math.max(rect.left, 0), top = Math.max(rect.top, 0);
-		const right = Math.min(rect.right, document.documentElement.clientWidth);
-		const bottom = Math.min(rect.bottom, document.documentElement.clientHeight);
-		const width = Math.min(320, right - left), height = Math.min(320, bottom - top);
-		if (width <= 0 || height <= 0) return this.cancelLink();
-		const clientX = event?.clientX ?? (left + right) / 2;
-		const clientY = event?.clientY ?? (top + bottom) / 2;
+		const clientX = event?.clientX ?? rect.left + rect.width / 2;
+		const clientY = event?.clientY ?? rect.top + rect.height / 2;
 		this.pickerQuery = '';
 		if (this.link) this.cursor = this.toWorld({ clientX, clientY });
 		this.picker = {
-			x: Math.max(left, Math.min(clientX, right - width)) - rect.left,
-			y: Math.max(top, Math.min(clientY, bottom - height)) - rect.top,
-			width, height, at: event || this.adjusted ? this.toWorld({ clientX, clientY }) : undefined, opener: opener || view,
+			x: clientX - rect.left, y: clientY - rect.top,
+			at: event || this.adjusted ? this.toWorld({ clientX, clientY }) : undefined, opener: opener || view,
 		};
 		document.addEventListener('pointerdown', this.outsidePicker, true);
 	}

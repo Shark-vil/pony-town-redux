@@ -2,6 +2,10 @@
 
 Join the intended server in **Play**. Start on a disposable map with two accounts. The first needs the `admin` or `owner` role. Either role opens **Settings → Map editor** on any map in development and production, including the current house or island. No tools site, beta flag or developer role is required.
 
+Map and Blueprint fill the browser window. **Tools** hides the map sidebar and brings it back. In Blueprint, toggle **Nodes** or **Inspector** for more room. On narrow screens the panels move under the canvas. Swipe across the top row or use Tab to reach more buttons. The zoom buttons change only the canvas. Browser zoom still scales the whole interface.
+
+**Back** returns to the selected object. Reopen Blueprint to continue an unapplied edit, or choose **Discard Blueprint edits**. Close the map with the × button or Escape. Check the discard prompt before leaving a changed draft.
+
 ## Give a creator access
 
 Check the server ID, map, instance and revision in the header. Bring the creator to that instance. Choose **Access**, find their character, check **Edit**, then **Save access**. They can open Map editor here. To change their rights, select **Bind** or **Publish** separately. Clear Edit and save to revoke the grant. Saving closes their private draft, so let them finish first. Existing party, house and building permissions remain independent.

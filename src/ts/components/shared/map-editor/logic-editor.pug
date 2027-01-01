@@ -1,8 +1,11 @@
 .toolbar.mb-2
-	strong.me-2 Blueprint · Logic
-	button.btn.btn-sm.btn-default(*ngIf="operations.length && !item.logic && !index" type="button", (click)="legacy.emit()", title="Open the compatibility editor for Use, Wait and one registered action") Use v1 recipes
+	strong.me-2
+		span Blueprint ·
+		|  Logic
 	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
+	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
 	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") {{link ? 'Add connected node' : 'Add node'}}
+	button.btn.btn-sm.btn-default(*ngIf="operations.length && !item.logic && !index" type="button", (click)="legacy.emit()", title="Open the compatibility editor for Use, Wait and one registered action") Use v1 recipes
 	button.btn.btn-sm.btn-default(*ngIf="link as pin" type="button", (click)="breakPin(pin)") Disconnect pin
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
@@ -14,7 +17,6 @@
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(.8)" aria-label="Zoom out" title="Zoom out") −
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(1.25)" aria-label="Zoom in" title="Zoom in") {{'+'}}
 		button.btn.btn-sm.btn-default(type="button", (click)="fit()" title="Fit graph in view") Fit
-	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
 .board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
 	section.library(*ngIf="panelOpen" aria-label="Graph and nodes")
 		strong Graph
@@ -79,7 +81,7 @@
 						input.form-control.form-control-sm(*ngIf="row.kind === 'text'", type="text", [attr.maxlength]="row.max", [attr.aria-label]="row.name",
 							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event)")
 		.node-picker(*ngIf="picker as menu" role="group" aria-label="Add Logic node",
-			[style.left.px]="menu.x", [style.top.px]="menu.y", [style.width.px]="menu.width", [style.maxHeight.px]="menu.height",
+			[style.--picker-x]="menu.x + 'px'", [style.--picker-y]="menu.y + 'px'",
 			(keydown)="pickerKey($event)")
 			input.form-control.form-control-sm(#pickerSearch type="search" aria-label="Search nodes" placeholder="Search nodes", [(ngModel)]="pickerQuery")
 			ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(pickerQuery) }")

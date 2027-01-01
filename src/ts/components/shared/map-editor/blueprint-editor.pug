@@ -1,6 +1,9 @@
 .toolbar.mb-2
-	strong.me-2 Blueprint · Use
+	strong.me-2
+		span Blueprint ·
+		|  Use
 	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
+	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
 	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") {{link ? 'Add connected node' : 'Add node'}}
 	button.btn.btn-sm.btn-default(*ngIf="link as pin" type="button", (click)="breakPin(pin)") Disconnect pin
 	button.btn.btn-sm.btn-default(*ngIf="item.binding" type="button", (click)="saveOriginal()") Export original
@@ -13,7 +16,6 @@
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(.8)" aria-label="Zoom out" title="Zoom out") −
 		button.btn.btn-sm.btn-default(type="button", (click)="zoomBy(1.25)" aria-label="Zoom in" title="Zoom in") {{'+'}}
 		button.btn.btn-sm.btn-default(type="button", (click)="fit()" title="Fit graph in view") Fit
-	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
 .board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
 	section.library(*ngIf="panelOpen" aria-label="Graph and operations")
 		strong Graph
@@ -64,7 +66,7 @@
 						input.form-control.form-control-sm(type="text" maxlength="64" aria-label="Dialogue", [ngModel]="sale.dialogue", (ngModelChange)="inputOffer('dialogue', $event)")
 						input.form-control.form-control-sm(type="number" min="1" max="99" step="1" aria-label="Stock per map load", [ngModel]="sale.stock", (ngModelChange)="inputOffer('stock', $event)")
 		.node-picker(*ngIf="picker as menu" role="group" aria-label="Add Blueprint node",
-			[style.left.px]="menu.x", [style.top.px]="menu.y", [style.width.px]="menu.width", [style.maxHeight.px]="menu.height",
+			[style.--picker-x]="menu.x + 'px'", [style.--picker-y]="menu.y + 'px'",
 			(keydown)="pickerKey($event)")
 			input.form-control.form-control-sm(#pickerSearch type="search" aria-label="Search nodes" placeholder="Search nodes or recipes", [(ngModel)]="pickerQuery")
 			ng-container(*ngIf="replacement; else pickerEntries")

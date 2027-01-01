@@ -101,6 +101,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	pan = false;
 	grid = true;
 	zoom = 1;
+	panelOpen = true;
 	center = { x: 0, y: 0 };
 	cursor = { x: 0, y: 0 };
 	playing?: Point;
@@ -126,13 +127,28 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (!this.access) return;
 		this.resize = new ResizeObserver(() => { this.lost(); this.draw(); });
 		this.resize.observe(this.view.nativeElement);
+		window.visualViewport?.addEventListener('resize', this.fitDialog);
+		window.visualViewport?.addEventListener('scroll', this.fitDialog);
+		this.fitDialog();
 		this.send({ action: 'open' });
 	}
+	// The software keyboard can shrink and pan the visible area without resizing the page.
+	private fitDialog = () => {
+		const view = window.visualViewport;
+		const dialog = this.view.nativeElement.closest<HTMLElement>('.map-editor-dialog');
+		if (!dialog || !view || view.scale !== 1) return;
+		dialog.style.top = view.offsetTop + 'px';
+		dialog.style.height = view.height + 'px';
+		const field = document.activeElement;
+		if (field?.matches('input, textarea, select') && dialog.contains(field)) field.scrollIntoView({ block: 'nearest' });
+	};
 	ngOnDestroy() {
 		this.disposed = true;
 		this.lost();
 		this.changes?.unsubscribe();
 		this.resize?.disconnect();
+		window.visualViewport?.removeEventListener('resize', this.fitDialog);
+		window.visualViewport?.removeEventListener('scroll', this.fitDialog);
 		cancelAnimationFrame(this.frame);
 		this.preview?.dispose();
 	}
@@ -270,6 +286,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.impact = undefined;
 		this.lost();
 		this.tool = tool;
+		this.panelOpen = true;
 		this.pan = false;
 		if (tool === 'Access') this.send({ action: 'people' });
 		this.draw();
@@ -566,7 +583,9 @@ export class MapEditor implements OnInit, OnDestroy {
 	@HostListener('keydown', ['$event'])
 	key(event: KeyboardEvent) {
 		event.stopPropagation();
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape') {
+			if (event.repeat) return;
 			event.preventDefault();
 			this.cancel();
 			return;
@@ -593,6 +612,11 @@ export class MapEditor implements OnInit, OnDestroy {
 		} else return;
 		event.preventDefault();
 	}
+	wheel(event: WheelEvent) {
+		if (event.ctrlKey || event.metaKey || !event.deltaY) return;
+		event.preventDefault();
+		this.changeZoom(-event.deltaY);
+	}
 	changeZoom(step: number) {
 		this.lost();
 		this.zoom = clamp(this.zoom * (step > 0 ? 2 : .5), .5, 4);
@@ -604,7 +628,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.frame = 0;
 			if (this.focusAfterGraph) {
 				this.focusAfterGraph = false;
-				this.graphOpener?.nativeElement.focus({ preventScroll: true });
+				this.graphOpener?.nativeElement.focus();
 			}
 			if (this.preview) this.render(this.preview);
 		});
