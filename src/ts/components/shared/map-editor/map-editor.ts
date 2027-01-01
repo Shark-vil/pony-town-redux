@@ -11,7 +11,7 @@ import { getAnyBounds } from '../../../client/worldMap';
 import { compareEntities } from '../../../common/entityUtils';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
-import { editorEntities, getEntityKeys } from '../../../common/entities';
+import { editorEntities, getEntityKeys, lanternOnWall } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
 import { addRect, rect } from '../../../common/rect';
 import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
@@ -67,7 +67,8 @@ export class MapEditor implements OnInit, OnDestroy {
 	findObjects() {
 		const query = this.find.trim().toLowerCase();
 		this.matches = query ? this.inspectable.filter(item =>
-			[item.id, item.sprite, item.label, item.logic?.key, this.signInfo(item)?.name, ...this.siteNames(item) || []]
+			[item.id, (item as SceneryObject).source, item.sprite, item.label, item.logic?.key,
+				this.signInfo(item)?.name, ...this.siteNames(item) || []]
 				.some(text => text?.toLowerCase().includes(query))) : this.inspectable;
 	}
 	blueprint?: 'use' | 'logic';
@@ -374,7 +375,13 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (this.sign) return this.sign.name + (this.sign.kind === 'text' ? ' · Private message' : ' · Fixed item action');
 		if (this.site) return 'Native · ' + this.site.join(' · ');
 		if (this.dock) return this.parts?.length + ' parts · boat, planks, lights and collision. Move in whole tiles over water.';
-		return this.parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
+		const parts = this.parts, sprite = this.scenery?.sprite;
+		if (parts && parts.length > 5 && (sprite?.startsWith('stone-wall-') || sprite?.startsWith('wooden-fence-'))) {
+			const lights = parts.filter(p => p.type === lanternOnWall.type).length;
+			const material = sprite.startsWith('stone-wall-') ? 'Stone wall' : 'Wooden fence';
+			return parts.length + ' parts · ' + material + (lights ? ' · ' + lights + (lights === 1 ? ' lantern' : ' lanterns') : '');
+		}
+		return parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
 	}
 	get pendingObject() {
 		return this.paused || !isEqual(this.selected, this.original);

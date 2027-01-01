@@ -122,8 +122,13 @@ export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[])
 	return attachment && item.id !== item.source ? shown.concat(attachment) : shown;
 }
 
+// The Town builder samples cosmetic variants on each load. Save the common post shape.
+export function sceneryAnchorKey(sprite: string) {
+	return /^wooden-fence-pole-[1-5]$/.test(sprite) ? 'wooden-fence-pole-1' : sprite;
+}
+
 export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo): SceneryObject {
-	const root: SceneryObject = { id, source: id, version: 1, sprite, x, y, label: '', collision: 'sprite', range: sign ? 5 : 4 };
+	const root: SceneryObject = { id, source: id, version: 1, sprite: sceneryAnchorKey(sprite), x, y, label: '', collision: 'sprite', range: sign ? 5 : 4 };
 	if (sign) root.signKind = sign.kind;
 	return root;
 }

@@ -4,6 +4,7 @@ import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
 import { createLogicNode } from '../../common/logicCatalog';
+import { lanternOnWall, stoneWallPole1 } from '../../common/entities';
 import { sceneryRoot } from '../../common/mapEditor';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
@@ -987,6 +988,22 @@ describe('Map editor', () => {
 		expect(send.firstCall.args[0]).eql({ action: 'change', object: { ...first, x: 13, y: 14 } });
 		editor.openBlueprint();
 		expect(editor.blueprint).undefined;
+	});
+
+	it('summarizes a long wall with lights and keeps duplicates searchable by the original site', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: false } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const wall = sceneryRoot('base:wall-west', 'stone-wall-pole-1', 6, 32);
+		const copy = { ...wall, id: 'my-copy' };
+		const parts = [...Array(8).fill(stoneWallPole1(6, 32)), lanternOnWall(6, 32)];
+		editor.preview = { scene: {}, baseScenery: new Map([[copy.id, parts]]) } as any;
+		editor.inspectable = [wall, copy];
+		editor.find = 'wall-west';
+		editor.findObjects();
+		expect(editor.matches).eql([wall, copy]);
+		editor.select(copy);
+		expect(editor.partNames).equal('9 parts · Stone wall · 1 lantern');
+		expect(editor.locked).false;
 	});
 
 	it('searches the template name and resets only the registered sign override', () => {

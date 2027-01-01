@@ -38,7 +38,9 @@ The [map registrations](/source/src/ts/server/editorScenery.ts.txt) cover Town's
 
 Try `bench-south-east`. Drag either the seat or the back to move both together. The back carries the collision. **Walk through** removes it for the group. A decorative sapling can grow on raised ground. Choose **Solid tile** to give it a solid footprint away from the cliff.
 
-Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, animals, fences, fixed cliffs and unregistered scripts remain under mode control.
+Try `fence-barrels` for a wooden enclosure or `wall-north-west` for a stone wall with four lamps. Drag a rail, post or mounted lamp to move the group. The barrels inside have their own names. **Duplicate** counts every part against the limit of 150 extra scenery parts. Move the copy clear of the original. Search by site name to find both. A reload can change the finish of a wooden post. Its shape stays the same.
+
+Private island scenery still belongs to the building tools. The carrot field, fences with cats, scattered plants, seasonal event decorations, animals, fixed cliffs and unregistered scripts remain under mode control.
 
 ## Edit a sign
 

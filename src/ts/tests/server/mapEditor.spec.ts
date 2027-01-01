@@ -8,7 +8,7 @@ import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
-import { barrel, bat, boxFruits, cliffS2, getEntityKeys, pine, placeableEntities, tree, triggerBoat } from '../../common/entities';
+import { barrel, bat, boxFruits, cliffS2, getEntityKeys, pine, placeableEntities, tree, triggerBoat, woodenFencePole1, woodenFencePole5 } from '../../common/entities';
 import { tileHeight, tileWidth } from '../../common/constants';
 import { EntityFlags, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
@@ -1715,6 +1715,54 @@ describe('Map editor', () => {
 			expect(target.editorIssue).undefined;
 			expect(getTile(target, 28, 23)).equal(TileType.ElevatedDirt);
 			expect(published(target)).eql(legacy);
+		});
+
+		it('keeps rails, shared posts and the four wall lanterns with the right Town group', async () => {
+			visit(createMainMap(world));
+			const wood = 'base:fence-barrels', stone = 'base:wall-north-west', field = 'base:fence-pumpkins';
+			const opened = await send({ action: 'open' });
+			const sites = visibleScenery(map, opened.layout!);
+			const fence = sites.get(wood)!, wall = sites.get(stone)!;
+			expect(fence.sprite).equal('wooden-fence-pole-1');
+			const wrong = { ...fence, sprite: 'wooden-fence-beam-h-1' };
+			expect(prepareLayout(world, map, { ...opened.layout!, scenery: [wrong] }, 1)).a('string');
+			const geometry = (id: string, target = map) => partsOf(id, target)
+				.map(e => [getEntityKeys()[e.type].replace(/-\d$/, ''), e.x, e.y, !!e.colliders]).sort();
+			const panels = geometry(wood);
+			expect(panels).length(51);
+			expect(panels.every(p => p[3])).true;
+			const original = geometry(stone);
+			expect(original).length(29);
+			expect(original.filter(p => p[0] === 'lantern-on-wall')).length(4);
+			expect((await send({ action: 'change', object: { ...wall, x: map.width - 3 } })).error).contain('inside');
+			const moved = { ...fence, x: fence.x + 2 };
+			await send({ action: 'change', object: moved });
+			const duplicated = await send({ action: 'duplicate', id: stone });
+			const copy = duplicated.layout!.scenery!.find(e => e.id === duplicated.selected)!;
+			await send({ action: 'change', object: { ...copy, collision: 'pass' } });
+			await send({ action: 'remove', id: stone });
+			expect(geometry(stone)).eql(original);
+			expect(await send(publish)).eql({});
+			expect(geometry(stone)).empty;
+			expect(geometry(copy.id)).eql(original.map(([key, x, y]) => [key, Number(x) + 2, y, false]).sort());
+			expect(geometry(wood)).eql(panels.map(([key, x, y, solid]) => [key, Number(x) + 2, y, solid]).sort());
+			const fresh = createMainMap(world);
+			// A different random post on the next boot has exactly the same footprint.
+			const anchor = fresh.editorScenery!.get(wood)!.parts[0];
+			anchor.type = anchor.type === woodenFencePole5.type ? woodenFencePole1.type : woodenFencePole5.type;
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(geometry(wood, fresh)).eql(geometry(wood));
+			expect(geometry(stone, fresh)).empty;
+			expect(geometry(copy.id, fresh)).eql(geometry(copy.id));
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect((await send({ action: 'duplicate', id: field })).error).undefined;
+			expect((await send({ action: 'duplicate', id: field })).error).contain('parts');
+			expect(await send(rollback)).eql({});
+			expect(geometry(stone)).eql(original);
+			expect(geometry(wood)).eql(panels);
+			expect(geometry(copy.id)).empty;
 		});
 
 		it('keeps every Town bench together, including the two mirrored pairs at the south path', async () => {

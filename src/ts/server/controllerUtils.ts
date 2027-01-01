@@ -146,12 +146,12 @@ export function createWoodenFenceMaker(world: World, map: ServerMap, add?: (enti
 		], add);
 }
 
-export function createStoneWallFenceMaker(world: World, map: ServerMap) {
+export function createStoneWallFenceMaker(world: World, map: ServerMap, add?: (entity: ServerEntity) => ServerEntity) {
 	return createFenceMaker(world, map, 2, [
 		entities.stoneWallPole1,
 	], [
 			entities.stoneWallBeamH1,
 		], [
 			entities.stoneWallBeamV1,
-		]);
+		], add);
 }

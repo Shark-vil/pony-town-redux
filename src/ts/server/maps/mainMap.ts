@@ -1664,6 +1664,20 @@ export function createMainMap(world: World): ServerMap {
 		addEditorScenery(world, map, name, parts);
 	}
 
+	function sections(make: typeof createWoodenFenceMaker) {
+		return (...runs: Parameters<ReturnType<typeof make>>[]) => {
+			const parts: ServerEntity[] = [];
+			const build = make(world, map, entity => {
+				parts.push(entity);
+				return entity;
+			});
+			for (const run of runs) build(...run);
+			return parts;
+		};
+	}
+	const wood = sections(createWoodenFenceMaker);
+	const stone = sections(createStoneWallFenceMaker);
+
 	type Attachment = boolean | 'halloween';
 	function addTree(name: string, x: number, y: number, variant: number, web: Attachment = false, spider: Attachment = false) {
 		const active = (value: Attachment) => value === 'halloween' ? isHalloween : value;
@@ -1932,11 +1946,13 @@ export function createMainMap(world: World): ServerMap {
 	const shortPlank = () => sample(entities.planksShort)!;
 
 	// barrel storage
-	addWoodenFence(100, 24, 6);
-	addWoodenFence(100, 24, 2, false, true, false);
-	addWoodenFence(100, 29, 3, false, false, true);
-	addWoodenFence(106, 24, 8, false, true, true);
-	addWoodenFence(100, 32, 6);
+	scenery('fence-barrels', wood(
+		[100, 24, 6],
+		[100, 24, 2, false, true],
+		[100, 29, 3, false, false, true],
+		[106, 24, 8, false, true, true],
+		[100, 32, 6]
+	));
 	scenery('barrel-r8b', entities.barrel(104.56, 24.70));
 	scenery('barrel-r7k', entities.barrel(105.34, 25.08));
 	scenery('barrel-d4x', entities.barrel(104.90, 25.70));
@@ -2004,14 +2020,11 @@ export function createMainMap(world: World): ServerMap {
 	scenery('tree-w2s', entities.tree5(73.91, 36.17, 1));
 	scenery('tree-w3x', entities.tree5(72.00, 32.83, 2));
 	scenery('tree-w6j', entities.tree5(69.59, 36.04, 0));
-	addWoodenFence(62, 38, 9);
-	addWoodenFence(71, 38, 1, false, true, true);
-	addWoodenFence(71, 39, 3);
-	addWoodenFence(78, 39, 3);
-	addWoodenFence(81, 39, 1, false, true, true);
-	addWoodenFence(81, 40, 9);
-	addWoodenFence(69, 43, 8);
-	addWoodenFence(90, 28, 12, false, false, true);
+	scenery('fence-market-west', wood([62, 38, 9], [71, 38, 1, false, true, true], [71, 39, 3]));
+	// The southern run draws random variants before the eastern return.
+	const eastMarket = wood([78, 39, 3], [81, 39, 1, false, true, true], [81, 40, 9]);
+	scenery('fence-market-south', wood([69, 43, 8]));
+	scenery('fence-market-east', [...eastMarket, ...wood([90, 28, 12, false, false, true])]);
 	scenery('lantern-d4s', entities.lanternOn(77.97, 36.42));
 	scenery('lantern-n5q', entities.lanternOn(73.81, 39.21));
 	addEditorScenery(world, map, 'market-box-west', entities.box(81.91, 39.13));
@@ -2384,29 +2397,32 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-z8d', entities.lanternOn(7.78, 22.96));
 	scenery('lantern-j9k', entities.lanternOn(11.72, 19.04));
 	add(entities.boxLanterns(5.66, 21.88)).interact = giveLantern;
-	addStoneWall(6, 32, 3);
-	addStoneWall(6, 32, 4, false, true, true);
-	addStoneWall(12, 32, 1, false, true);
-	addStoneWall(12, 38, 1, false, false, true);
-	addStoneWall(6, 40, 3);
+	scenery('wall-north-west', [
+		...stone(
+			[6, 32, 3],
+			[6, 32, 4, false, true, true],
+			[12, 32, 1, false, true],
+			[12, 38, 1, false, false, true],
+			[6, 40, 3]
+		),
+		entities.lanternOnWall(7.97, 32.29),
+		entities.lanternOnWall(10.00, 40.33),
+		entities.lanternOnWall(6.00, 36.33),
+		entities.lanternOnWall(12.00, 34.33),
+	]);
 	scenery('barrel-k2s', entities.barrel(11.34, 33.08));
 	scenery('barrel-c5r', entities.barrel(10.31, 33.46));
 	scenery('barrel-v9v', entities.barrel(11.22, 33.96));
 	scenery('barrel-w8h', entities.barrel(6.63, 39.08));
 	scenery('barrel-v2g', entities.barrel(7.75, 39.21));
-	add(entities.lanternOnWall(7.97, 32.29));
-	add(entities.lanternOnWall(10.00, 40.33));
-	add(entities.lanternOnWall(6.00, 36.33));
-	add(entities.lanternOnWall(12.00, 34.33));
 
 	// north hill
-	addWoodenFence(52, 12.5, 11);
-	addWoodenFence(104.25, 9.25, 2, false, false, true);
-	addWoodenFence(101.25, 11.25, 3);
+	scenery('fence-hill-west', wood([52, 12.5, 11]));
+	scenery('fence-hill-east', wood([104.25, 9.25, 2, false, false, true], [101.25, 11.25, 3]));
 
 	// bridge
-	addWoodenFence(104, 36, 5);
-	addWoodenFence(105, 41, 3);
+	scenery('fence-bridge-north', wood([104, 36, 5]));
+	scenery('fence-bridge-south', wood([105, 41, 3]));
 
 	// north-east fields
 	addWoodenFence(116, 13, 9);
@@ -2416,18 +2432,12 @@ export function createMainMap(world: World): ServerMap {
 	addWoodenFence(118, 26, 7);
 	addWoodenFence(125, 13, 6, false, true);
 	addWoodenFence(125, 22, 4, false, false, true);
-	addWoodenFence(140, 25, 12);
-	addWoodenFence(140, 25, 9, false, true, true);
-	addWoodenFence(152, 25, 9, false, true, true);
-	addWoodenFence(140, 34, 5);
-	addWoodenFence(148, 34, 4);
+	scenery('fence-east-field', wood([140, 25, 12], [140, 25, 9, false, true, true], [152, 25, 9, false, true, true], [140, 34, 5], [148, 34, 4]));
 
 	// harbor
-	addStoneWall(13.2, 67, 1);
-	addStoneWall(15.2, 61, 3, false, false, true);
-	addStoneWall(20, 64, 3, false, false, true);
-	addStoneWall(20, 70, 4);
-	addStoneWall(16, 76, 3);
+	scenery('wall-harbor-west', stone([13.2, 67, 1], [15.2, 61, 3, false, false, true]));
+	scenery('wall-harbor-east', stone([20, 64, 3, false, false, true], [20, 70, 4]));
+	scenery('wall-harbor-south', stone([16, 76, 3]));
 
 	// north hills
 	scenery('tree-z6z', entities.tree(15.06, 48.38, 0));
@@ -2603,9 +2613,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('stump-h8k', entities.treeStump1(13.13, 88.33));
 	scenery('stump-f9g', entities.treeStump1(34.81, 90.54));
 	scenery('stump-v3c', entities.treeStump1(38.59, 115.58));
-	addWoodenFence(9, 95.5, 5);
-	addWoodenFence(13.5, 90, 1, false, false, true);
-	addWoodenFence(13.5, 91, 3);
+	scenery('fence-west-bank', wood([9, 95.5, 5]));
+	scenery('fence-west-turn', wood([13.5, 90, 1, false, false, true], [13.5, 91, 3]));
 	scenery('lantern-h6j', entities.lanternOn(12.69, 90.08));
 	scenery('lantern-t3w', entities.lanternOn(8.88, 94.42));
 	scenery('lantern-f3c', entities.lanternOn(8.97, 90.75));
@@ -2769,13 +2778,13 @@ export function createMainMap(world: World): ServerMap {
 
 	add(entities.mistletoe(43.00, 48.00));
 	add(entities.mistletoe(78.00, 85.70));
-	add(entities.fence3(46.50, 53.00));
+	scenery('fence-path-north', entities.fence3(46.50, 53.00));
 	add(entities.fence3(65.00, 71.00));
-	add(entities.fence3(64.00, 76.00));
-	add(entities.fence3(55.00, 76.50));
-	add(entities.fence2(92.00, 96.00));
-	add(entities.fence2(85.00, 97.00));
-	add(entities.fence1(48.00, 75.00));
+	scenery('fence-center-west', entities.fence3(64.00, 76.00));
+	scenery('fence-center-far', entities.fence3(55.00, 76.50));
+	scenery('fence-brook-east', entities.fence2(92.00, 96.00));
+	scenery('fence-brook-west', entities.fence2(85.00, 97.00));
+	scenery('fence-orchard', entities.fence1(48.00, 75.00));
 
 	// pine trees
 	scenery('sapling-west', entities.pine1(48.50, 65.50));
@@ -3005,12 +3014,12 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.boxLanterns(124.53, 112.67)).interact = giveLantern;
 	add(entities.boxLanterns(142.59, 118.54)).interact = giveLantern;
 
-	addWoodenFence(132, 108, 6, false);
-	addWoodenFence(125, 121, 4, false);
-	addWoodenFence(131, 130, 3, false);
-	addWoodenFence(125, 132, 4, false);
-	addWoodenFence(118, 100, 6);
-	addWoodenFence(117, 105, 3);
+	scenery('fence-forest-east', wood([132, 108, 6, false]));
+	scenery('fence-forest-path', wood([125, 121, 4, false]));
+	scenery('fence-forest-bend', wood([131, 130, 3, false]));
+	scenery('fence-forest-grove', wood([125, 132, 4, false]));
+	scenery('fence-forest-north', wood([118, 100, 6]));
+	scenery('fence-forest-west', wood([117, 105, 3]));
 
 	scenery('lantern-r4q', entities.lanternOn(123.59, 112.67));
 	scenery('lantern-k4m', entities.lanternOn(124.03, 116.42));
@@ -3064,38 +3073,42 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-t4s', entities.pine3(105.75, 124.75, 0));
 
 	// bottom center
-	addStoneWall(93, 141.5, 3);
-	addStoneWall(101, 141.5, 3);
-	addStoneWall(90, 146, 3);
-	addStoneWall(103, 146.5, 3);
+	scenery('wall-south-north-west', stone([93, 141.5, 3]));
+	scenery('wall-south-north-east', stone([101, 141.5, 3]));
+	scenery('wall-south-west', stone([90, 146, 3]));
+	scenery('wall-south-east', stone([103, 146.5, 3]));
 
 	// bottom right
-	addWoodenFence(118, 140, 4);
-	addWoodenFence(121, 145, 4);
-	addWoodenFence(136, 140, 6);
-	addWoodenFence(134, 144, 6);
-	addWoodenFence(143, 144.5, 2);
+	scenery('fence-south-west', wood([118, 140, 4]));
+	scenery('fence-south-lane', wood([121, 145, 4]));
+	scenery('fence-south-east', wood([136, 140, 6]));
+	scenery('fence-south-path', wood([134, 144, 6]));
+	scenery('fence-south-corner', wood([143, 144.5, 2]));
 
 	// pumpkin field
 	scenery('pine-g6d', entities.pine5(100.38, 120.58, 0));
 	scenery('pine-p7k', entities.pine5(93.31, 128.58, 0));
 	scenery('pine-s6r', entities.pine5(100.00, 137.75, 0));
 
-	addWoodenFence(76, 120, 12); // top
-	addWoodenFence(76, 120, 5, false, true); // left 1
-	addWoodenFence(76, 129, 7, false, false); // left 2
-	addWoodenFence(88, 120, 10, false, true); // right 1
-	addWoodenFence(88, 130, 1, true, true, true); // right 2
-	addWoodenFence(89, 130, 7, false, false, true); // right 3
-	addWoodenFence(76, 136, 6); // bottom 1
-	addWoodenFence(82, 136, 1, false, true, true); // bottom 2
-	addWoodenFence(82, 137, 7); // bottom 3
+	scenery('fence-pumpkins', wood(
+		[76, 120, 12],
+		[76, 120, 5, false, true],
+		[76, 129, 7, false],
+		[88, 120, 10, false, true],
+		[88, 130, 1, true, true, true],
+		[89, 130, 7, false, false, true],
+		[76, 136, 6],
+		[82, 136, 1, false, true, true],
+		[82, 137, 7]
+	));
 
-	addWoodenFence(82, 147, 6); // top
-	addWoodenFence(75, 147, 4); // top
-	addWoodenFence(88, 147, 10, false, true); // right
-	addWoodenFence(75, 157, 13, true, false, true); // bottom
-	addWoodenFence(75, 147, 10, false, true, true); // left
+	scenery('fence-pumpkins-south', wood(
+		[82, 147, 6],
+		[75, 147, 4],
+		[88, 147, 10, false, true],
+		[75, 157, 13, true, false, true],
+		[75, 147, 10, false, true, true]
+	));
 
 	if (true) {
 		add(entities.pumpkin(77.44, 124.67));
@@ -3172,8 +3185,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-r7c', entities.pine3(58.78, 110.04, 0));
 
 	scenery('sapling-k2q', entities.pine2(57.50, 109.00));
-	add(entities.fence3(86.43, 100.58));
-	add(entities.fence3(93.96, 100.50));
+	scenery('fence-bend-west', entities.fence3(86.43, 100.58));
+	scenery('fence-bend-east', entities.fence3(93.96, 100.50));
 
 	scenery('stump-b7c', entities.treeStump1(105.31, 89.12));
 	scenery('stump-k2f', entities.treeStump2(108.25, 88.16));
@@ -3208,8 +3221,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-v3v', entities.lanternOn(106.81, 100.67));
 	scenery('lantern-f7r', entities.lanternOn(102.94, 92.25));
 
-	add(entities.fence1(80.03, 97.00));
-	add(entities.fence2(74.81, 100.79));
+	scenery('fence-crossing', entities.fence1(80.03, 97.00));
+	scenery('fence-lane', entities.fence2(74.81, 100.79));
 
 	// rocks
 	scenery('rock-b6h', entities.rock(46.00, 50.00));

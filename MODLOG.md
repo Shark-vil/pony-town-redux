@@ -81,3 +81,5 @@ After 0adba70a, [exposed private mode text events to Use](plans/framework-log.md
 After 948a6d92, [corrected the HUD in both Meadow tutorials](plans/framework-log.md#read-and-use-the-meadow-counter). Rebuilt both disposable variants and tested the last token at desktop and phone widths.
 
 After 5a45fd58, [registered Town benches, stumps and saplings](plans/framework-log.md#move-a-town-bench). Checked the four seasonal templates, both sides of publication and the restored collision.
+
+After 7201c823, [grouped 42 Town fences and walls](plans/framework-log.md#move-a-generated-fence), kept random post finishes compatible across restarts and made copies searchable by the original site.

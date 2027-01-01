@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
-	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, createEntity, editorEntities, getEntityKeys, sign, spider, trees1, trees2, trees3
+	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
+	lanternOnWall, sign, spider, trees1, trees2, trees3
 } from '../common/entities';
 import { validUseMessage } from '../common/logic';
 import { filterBadWords } from '../common/swears';
 import { EntityFlags, ServerFlags } from '../common/interfaces';
 import {
-	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryPosition, sceneryRoot, SceneryObject, SignInfo
+	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryAnchorKey,
+	sceneryPosition, sceneryRoot, SceneryObject, SignInfo
 } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
@@ -45,12 +47,16 @@ export function addEditorScenery(world: World, map: ServerMap, name: string, val
 	register(world, map, name, value, dormant);
 }
 
-const singleProps = new Set([...editorEntities, bench1, ...trees1, ...trees2, ...trees3].map(e => e.type));
+const singleProps = new Set([...editorEntities, bench1, fence1, fence2, fence3, ...trees1, ...trees2, ...trees3].map(e => e.type));
 
 function validGroup(parts: ServerEntity[], total: number) {
 	if (parts.some(p => (p.serverFlags || 0) & ServerFlags.TreeCrown)) return parts.length >= 2 && total <= 5;
 	if (parts.length !== total || !total) return false;
 	if (total === 1) return singleProps.has(parts[0].type);
+	if (total > HOUSE_ENTITY_LIMIT) return false;
+	const keys = getEntityKeys(), root = keys[parts[0].type];
+	if (root.startsWith('wooden-fence-pole-')) return parts.every(p => keys[p.type].startsWith('wooden-fence-'));
+	if (root.startsWith('stone-wall-')) return parts.every(p => keys[p.type].startsWith('stone-wall-') || p.type === lanternOnWall.type);
 	if (total !== 2) return false;
 	const [back, seat] = parts;
 	return back.type === benchBack.type && seat.type === benchSeat.type ||
@@ -134,7 +140,7 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 	let added = 0;
 	for (const item of visibleScenery(map, layout).values()) {
 		const source = map.editorScenery?.get(item.source);
-		if (!source || getEntityKeys()[source.parts[0].type] !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
+		if (!source || sceneryAnchorKey(getEntityKeys()[source.parts[0].type]) !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
 		const dock = map.docks?.get(item.source);
 		const { parts, bindings, dormant } = source;
 		const info = map.editorSigns?.get(item.source);
