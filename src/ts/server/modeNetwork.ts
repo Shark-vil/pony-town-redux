@@ -58,6 +58,7 @@ export function modeClientReady(world: World, actor: IClient) {
 
 // A new map or character changes the ticket, never the socket's allowance.
 const budgets = new WeakMap<IClient, Budget>();
+const EVENT_LIMIT = 8;
 
 function budget(client: IClient, now: number) {
 	let current = budgets.get(client);
@@ -143,6 +144,21 @@ export class ModeChannel {
 		return this.register(this.readers, m, read);
 	}
 
+	private recipient(actor: IClient, recipient: IClient, audience: Audience) {
+		const session = sessions.get(recipient);
+		if (!session || session.closing || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
+			session.character !== recipient.characterId || session.pony !== recipient.pony || !modeClientReady(this.world, recipient) ||
+			recipient.map !== this.map && audience !== 'world' || isHiddenBy(recipient, actor) ||
+			audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region))) return;
+		return session;
+	}
+
+	/** @internal Check the same viewer and event budget before committing a private Use. */
+	canNotify(actor: IClient, event: Message<'event', string>) {
+		return channels.get(actor.map) === this && this.schema.find(event.id) === event &&
+			event.kind === 'event' && !!this.recipient(actor, actor, actor) && budget(actor, this.world.now).sent < EVENT_LIMIT;
+	}
+
 	/**
 	 * Send one transient effect. Select a client, an instance-local list or a named audience.
 	 * Nearby follows the actor's region subscribers. Only world delivery crosses instances.
@@ -155,13 +171,10 @@ export class ModeChannel {
 			typeof audience === 'string' ? world.clients : Array.isArray(audience) ? new Set(audience) : [audience as IClient];
 		const json = frame(m.data.read(data));
 		for (const recipient of recipients) {
-			const session = sessions.get(recipient);
-			if (!session || session.closing || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
-				session.character !== recipient.characterId || session.pony !== recipient.pony || !modeClientReady(world, recipient) ||
-				recipient.map !== map && audience !== 'world' || isHiddenBy(recipient, actor) ||
-				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region))) continue;
+			const session = this.recipient(actor, recipient, audience);
+			if (!session) continue;
 			const traffic = budget(recipient, world.now);
-			if (traffic.sent >= 8) continue;
+			if (traffic.sent >= EVENT_LIMIT) continue;
 			traffic.sent++;
 			trySend(() => recipient.modeMessage(session.ticket, ++session.next, m.id, json));
 		}

@@ -15,7 +15,7 @@ import { createInventory } from '../../modes/expedition/server/inventory';
 import { createCoinAction } from './fixtures/coin';
 import { sayTo } from '../../server/chat';
 import { readSign } from '../../server/mapActions';
-import { createInteractions } from '../../server/sdk';
+import { createInteractions, privateNotice } from '../../server/sdk';
 import { mapLogic, MapLogic } from '../../server/logic';
 import { logger } from '../../server/consoleLogger';
 import { createChannel, disposeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
@@ -74,6 +74,60 @@ describe('Object logic', () => {
 	afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
 	for (const graph of [false, true]) {
+		it('delivers an opted-in text event through ' + (graph ? 'schema 2' : 'the SDK') + ' only to the current user', () => {
+			const notice = message('town:notice', 2, 'event', text(32));
+			const schema = contract(town.id, notice);
+			const op = privateNotice('town.tip', 'Private tip', notice);
+			const operations = [op];
+			Object.assign(world, { mode: { ...town, operations } });
+			const value = 'Visit example.com';
+			const action = node('tip', 'use:' + op.id, { version: 2, moduleVersion: 1, values: { value } });
+			const source: LogicGraph = {
+				...emptyGraph(), nodes: [node('use', 'event.use'), action, node('fail', 'player.say', { values: { text: 'Unavailable' } })],
+				execution: [['use.next', 'tip.in'], ['tip.refused', 'fail.in']], values: [['use.actor', 'fail.player']],
+			};
+			const invalid: Partial<LogicNode>[] = [{ version: 1 }, { values: { value: 'x'.repeat(33) } }, { values: { value, audience: 'world' } }];
+			for (const patch of invalid) {
+				expect(logicError({ ...source, nodes: [source.nodes[0], { ...action, ...patch }, source.nodes[2]] }, operations)).not.undefined;
+			}
+			const behavior: Behavior = graph ? compileGraph(source, undefined, operations) : {
+				use: (ctx, event) => {
+					if (!ctx.run(op.id, 2, 1, { value })) ctx.say(event.actor, 'Unavailable');
+				},
+			};
+			const ref = logic.add({ id: 'tip', sprite, x: 5, y: 5 }, behavior);
+			const frames: string[] = [];
+			const seen: string[] = [];
+			first.modeMessage = (_ticket, _seq, id, data) => {
+				if (id === notice.id) frames.push(JSON.parse(data));
+			};
+			second.modeMessage = (_ticket, _seq, id) => { if (id === notice.id) seen.push(id); };
+			const channel = createChannel(world, map, schema);
+			use(ref, first);
+			expect(said(first)).eql(['Unavailable']);
+			syncChannel(world, first);
+			syncChannel(world, second);
+			use(ref, first);
+			expect(frames).eql(['Visit [LINK]']);
+			expect(said(first)).eql(['Unavailable']);
+			world.now += 1000;
+			for (let i = 0; i < 8; i++) channel.send(first, first, notice, 'full');
+			const target = logic.entity(ref)!;
+			target.interact!(target, first);
+			expect(frames).length(9);
+			expect(said(first)).length(2);
+			channel.dispose();
+			use(ref, first);
+			expect(said(first)).length(3);
+			createChannel(world, map, contract(town.id, { ...notice }));
+			syncChannel(world, first);
+			use(ref, first);
+			expect(frames).length(9);
+			expect(said(first)).length(4);
+			expect(seen).empty;
+			expect(said(second)).empty;
+		});
+
 		it('checks one registered call per Use through ' + (graph ? 'schema 2' : 'the SDK'), () => {
 			const coin = { ...createCoinAction(), version: 2, moduleVersion: 4 };
 			const operations = [coin, readSign];

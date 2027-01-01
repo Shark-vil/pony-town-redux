@@ -16,6 +16,7 @@ import { Controller, PlacementBinding, PlacementState, ServerEntity, ServerMap }
 import { World } from './world';
 
 export { createSignWithText } from './controllerUtils';
+export { privateNotice } from './mapActions';
 export type { RegisteredOperation } from './mapActions';
 export { createChannel, ModeChannel } from './modeNetwork';
 export { mapLogic, MapLogic } from './logic';

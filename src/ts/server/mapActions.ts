@@ -1,4 +1,7 @@
 import { BuildSound, MessageType, UpdateFlags } from '../common/interfaces';
+import { TEXT_LIMIT } from '../common/logic';
+import type { Message } from '../common/modeNetwork';
+import { activeChannel } from './modeNetwork';
 import { isHiddenBy } from './playerVisibility';
 import type { EditorLayout, GraphBinding, MapObject, MapOperation, UseBinding, UseValue } from '../common/mapEditor';
 import { Offer, validOffer } from '../common/trader';
@@ -31,7 +34,7 @@ export type RegisteredOperation = MapOperation & {
 	onClaim?: { label: string; suffix: string; notice: string; repeat: string; sound: BuildSound };
 } & (
 	{ type: 'integer'; run(actor: IClient, target: ServerEntity, value: number): string | undefined } |
-	{ type: 'text'; run(actor: IClient, target: ServerEntity, value: string): string | undefined } |
+	{ type: 'text'; replyEvent?: Message<'event', string>; run(actor: IClient, target: ServerEntity, value: string): string | undefined } |
 	{ type: 'offer'; run(actor: IClient, target: ServerEntity, value: Offer): string | undefined }
 );
 
@@ -51,6 +54,24 @@ export const readSign: RegisteredOperation = {
 	...signOperation,
 	run: (_actor: IClient, _target: ServerEntity, text: string) => 'Sign · ' + filterBadWords(filterUrls(text.trim())),
 };
+
+/**
+ * Offer a mode's text event as a private Use action. Register the same message in the map channel.
+ * Only the current actor receives the filtered text. Bump the message version when its meaning changes.
+ * @see [Send an event from Blueprint](/network-sdk.html#send-an-event-from-blueprint)
+ */
+export function privateNotice(id: string, name: string, event: Message<'event', string>): RegisteredOperation {
+	if (event.kind !== 'event' || !event.data.maxLength) throw new Error('Expected a mode text event');
+	const maxLength = Math.min(TEXT_LIMIT, event.data.maxLength);
+	return {
+		id, name, version: event.version, type: 'text', field: 'text', maxLength, replyEvent: event,
+		help: 'Send ' + event.id + ' privately to the player using this copy. Requires a live mode channel.',
+		run(_actor, _target, value) {
+			const reply = filterBadWords(filterUrls(value.trim()));
+			return reply.length <= maxLength ? reply : undefined;
+		},
+	};
+}
 
 export function validBinding(binding: UseBinding | GraphBinding) {
 	if (!binding || typeof binding !== 'object' || Object.getPrototypeOf(binding) !== Object.prototype ||
@@ -113,6 +134,9 @@ export function executeUse(world: World, map: ServerMap, live: UseLedger, item: 
 		if (op.onClaim) sayTo(actor, target, op.onClaim.repeat, MessageType.System);
 		return null;
 	}
+	const event = op.type === 'text' && op.replyEvent;
+	const channel = event && activeChannel(map);
+	if (event && (!channel || !channel.canNotify(actor, event))) return null;
 	let reply: string | undefined;
 	try {
 		if (op.type === 'offer') {
@@ -140,7 +164,8 @@ export function executeUse(world: World, map: ServerMap, live: UseLedger, item: 
 			markClaimed(target, item.label, op.onClaim);
 			pushUpdateEntity({ entity: target, flags: UpdateFlags.Name });
 		}
-		sayTo(actor, target, reply, MessageType.System);
+		if (event && channel) channel.send(actor, actor, event, reply);
+		else sayTo(actor, target, reply, MessageType.System);
 		if (op.onClaim) {
 			for (const viewer of target.region!.clients) {
 				if (viewer.map !== map || viewer.offline || viewer.loading || viewer.isSwitchingMap || !viewer.isConnected ||

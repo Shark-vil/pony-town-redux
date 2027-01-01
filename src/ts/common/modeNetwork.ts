@@ -4,6 +4,8 @@ import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 export interface Field<T> {
 	readonly shape: string;
 	readonly depth: number;
+	/** Declared maximum for a single text field. */
+	readonly maxLength?: number;
 	readonly read: (input: unknown) => T;
 }
 
@@ -40,10 +42,11 @@ export const boolean = field('bool', value => {
 
 export function text(max: number) {
 	requireValue(Number.isInteger(max) && max > 0 && max <= 512);
-	return field('text' + max, value => {
+	const reader = field('text' + max, value => {
 		requireValue(typeof value === 'string' && value.length <= max);
 		return value;
 	});
+	return Object.freeze({ ...reader, maxLength: max });
 }
 
 export function list<T>(item: Field<T>, max: number) {

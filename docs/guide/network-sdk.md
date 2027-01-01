@@ -133,3 +133,26 @@ Commands and effects have no acknowledgement. The server accepts up to eight inb
 A refusal can mean range, identity, invalid data or budget. A version error calls for a coordinated rebuild. A timeout after five seconds leaves the result unknown. Check current state before a retry. The server drops repeated and stale calls. Each client tracks the most recent sequence per message ID, so a later chest snapshot cannot suppress a bag update. A new call can still repeat the same operation. The example checks expected stock and never restocks. Use a durable operation ID for retryable persistent purchases. Four unresolved Native calls per socket cause `busy` until a reply or disconnect frees a slot. On travel or disconnect the channel rejects pending calls, clears observers and runs the view cleanup.
 
 For a rule with a shorter lifetime than its map, keep the returned function. For example, replace the bag registration with `const stopBag = net.state(bag, owned);` and call `stopBag()` to clear the count. The same pattern removes `on` handlers on either side. Call `net.dispose()` on the server to close the entire map channel early. Map teardown does this automatically.
+
+## Send an event from Blueprint
+
+For this optional trial keep Meadow installed after step 3. Give map authors a hint they can send to the player using a particular copy. Keep the token and bag rules unchanged.
+
+1. In `shared/messages.ts` add `export const hint = message('meadow:hint', 1, 'event', text(48));` before the schema. Append `hint` to the list in `contract`. In both `client/index.ts` and `server/index.ts` add `hint` to the import from `../shared/messages`.
+2. After `net.on(notice, …)` in the client, add `net.on(hint, value => status.textContent = 'Hint · ' + value);`. Use a separate label for authored text. Never interpret it as HTML or as proof of a transfer.
+3. In the server file import `mapLogic` and `privateNotice` from the SDK alongside `createMode`. Above the builder define `const tip = privateNotice('meadow.tip', 'Show a tip', hint);`. Change `export const meadow = createMode(` to `const base = createMode(`. After the builder add `export const meadow = { ...base, operations: [tip] };`.
+4. To compare with TypeScript, paste this example just after `const net = createChannel(world, map, schema);` inside the builder.
+
+```ts
+const logic = mapLogic(world, map);
+const guide = logic.add({ id: 'guide', sprite: 'barrel', label: 'Guide', x: 14.5, y: 18.5 }, {
+	use(ctx) {
+		ctx.run(tip.id, hint.version, 1, { value: 'Try the sign.' });
+	},
+});
+logic.start([guide]);
+```
+
+Rebuild both sides. Join the new Meadow in two Play sessions. Use **Guide** from nearby. Expect **Hint · Try the sign.** on just that player's bar. With Edit, Bind and Publish, place a barrel at (17.5, 18.5). In **Blueprint**, connect **On Use** to **Show a tip**, set **value** to `Try the sign.`, choose **Use logic** and **Apply**. Publish, then have the other player use the new barrel. Only that player's bar should change. Neither bag nor stock changes. Direct Use and Use v1 offer the same registered operation. Roll back the publication before removing the mode.
+
+[The factory](/source/src/ts/server/mapActions.ts.txt) accepts a text event and takes its version and maximum length, capped at 96 UTF-16 units. Keep the operation ID stable and increment the event version for a new reader or meaning. Supply nonblank text. The server filters links and swearing, checks the original player and range, and requires the same message in this map's open channel. A missing or replaced registration, closed session or full event budget can refuse the action. Like other events, a hint has no receipt. **done** means the server accepted the action. Delivery can still fail after commit. Graphs cannot choose an audience or access other messages by name.

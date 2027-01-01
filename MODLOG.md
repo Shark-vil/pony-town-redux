@@ -75,3 +75,5 @@ After 8dd23505, [restored reward confirmations from retired speakers](plans/fram
 After a2ff1da0, [isolated failed mode sends](plans/framework-log.md#recover-individual-mode-sends). Checked two recipients, close retries, kicks, travel and publication. Independent combined review approved all ten fixes.
 
 After ba37142a, [added Duplicate for placed objects](plans/framework-log.md#duplicate-a-placed-object). Checked the shared copy limit, Bind, version checks, keyboard targeting, independent one-use claims and saved values.
+
+After 0adba70a, [exposed private mode text events to Use](plans/framework-log.md#send-a-private-mode-event). Verified actor-only feedback in a disposable Meadow through TypeScript, Logic, direct Use and Use v1.

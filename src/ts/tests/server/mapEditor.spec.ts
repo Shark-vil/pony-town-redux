@@ -12,7 +12,7 @@ import { barrel, bat, boxFruits, cliffS2, getEntityKeys, pine, placeableEntities
 import { tileHeight, tileWidth } from '../../common/constants';
 import { EntityFlags, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
-import { contract, frame, integer, record, request } from '../../common/modeNetwork';
+import { contract, frame, integer, message, record, request, text } from '../../common/modeNetwork';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { installRewards, keyTrader, openChest } from '../../modes/expedition/server/rewards';
 import { EditorCommand, EditorEdge, EditorResult, GraphBinding, ObjectLogic, UseBinding } from '../../common/mapEditor';
@@ -23,7 +23,7 @@ import { expedition } from '../../modes/expedition/server';
 import { RegisteredOperation, readSign } from '../../server/mapActions';
 import { saySystem, sayTo, sayToEveryone } from '../../server/chat';
 import { createChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
-import { createInteractions } from '../../server/sdk';
+import { createInteractions, privateNotice } from '../../server/sdk';
 import { interactWith, updateClientCharacter } from '../../server/playerUtils';
 import { createCoinAction } from './fixtures/coin';
 import { EDITOR_HISTORY_LIMIT, HOUSE_ENTITY_LIMIT } from '../../server/constants';
@@ -590,6 +590,49 @@ describe('Map editor', () => {
 			expect(player.saysQueue.map(s => s[1])).include('Coin +1 · Your balance is 1.');
 			expect(admin.saysQueue).empty;
 			expect(map.editor!.claimed.size).equal(1);
+		});
+
+		it('pins a private event to its text schema and delivers direct and Use v1 replies after commit', async () => {
+			const event = message('town:hint', 3, 'event', text(18));
+			const op = privateNotice('town.tip', 'Private tip', event);
+			operations.push(op);
+			expect(() => registerModes([{ ...town, operations }])).not.to.throw();
+			for (const change of [{ version: 1 }, { maxLength: 20 }, { replyEvent: { ...event, id: 'other:hint' } }]) {
+				expect(() => registerModes([{ ...town, operations: [{ ...op, ...change }] }])).to.throw('operation');
+			}
+			for (const bad of [message('town:bad', 1, 'command', text(18)), message('town:bad', 1, 'event', integer(8))]) {
+				expect(() => privateNotice('town.bad', 'Bad', bad as any)).to.throw('text event');
+			}
+			const channel = createChannel(world, map, contract(town.id, event));
+			const catalog = (await send({ action: 'open' })).operations![2];
+			expect(catalog).include({ id: op.id, version: 3, maxLength: 18, type: 'text' });
+			expect(catalog).not.have.property('replyEvent');
+			const direct = await place(directUse(op, 'North'));
+			const old = { ...direct, binding: { ...directUse(op, 'North'), operationVersion: 1 } };
+			expect((await send({ action: 'change', object: old })).error).contain('version');
+			await place({ event: coin.event, graph: useGraph('note', op), args: { text: 'South' } }, 5.5);
+			expect(await send(publish)).eql({});
+			ready();
+			const feedback: [string, number][] = [];
+			const other: string[] = [];
+			player.modeMessage = (_ticket, _seq, id, data) => {
+				if (id === event.id) feedback.push([JSON.parse(data), player.nextMapAction! - world.now]);
+			};
+			admin.modeMessage = (_ticket, _seq, id) => { if (id === event.id) other.push(id); };
+			syncChannel(world, player);
+			syncChannel(world, admin);
+			const [north, south] = copies();
+			interactWith(player, north);
+			world.now += 500;
+			interactWith(player, south);
+			expect(feedback).eql([['North', 500], ['South', 500]]);
+			expect(other).empty;
+			expect(player.saysQueue).empty;
+			channel.dispose();
+			world.now += 500;
+			interactWith(player, north);
+			expect(feedback).length(2);
+			expect(player.nextMapAction).equal(world.now);
 		});
 
 		it('pins direct versions across draft and publication, including old unversioned v1 bindings', async () => {
