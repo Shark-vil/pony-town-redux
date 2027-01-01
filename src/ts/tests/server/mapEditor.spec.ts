@@ -1390,6 +1390,122 @@ describe('Map editor', () => {
 			expect(partsOf(id).every(e => !e.trigger)).true;
 		});
 
+		it('keeps new paint off a returning river bridge and lets an author clear just that patch', async () => {
+			visit(createMainMap(world));
+			updateMainMapSeason(world, map, Season.Summer, Holiday.None);
+			const id = 'base:river-bridge';
+			const bridge = visibleScenery(map, (await send({ action: 'open' })).layout!).get(id)!;
+			const action = { action: 'restore', id, confirm: true } as const;
+			const patch = { x: 110, y: 37, w: 3, h: 2 };
+			await send(paint);
+			await send({ action: 'remove', id });
+			const water = await send({ action: 'paint', ...patch, tile: TileType.Water });
+			expect(water.layout!.tiles).length(8);
+			expect((await send(action)).error).contain('Clear paint');
+			expect((await send({ action: 'unpaint', x: 0, y: 2, w: 145, h: 1 })).error).equal('Invalid map edit.');
+			const cleared = await send({ action: 'unpaint', ...patch });
+			expect(cleared.layout!.tiles).eql([[1, 2, paint.tile], [2, 2, paint.tile]]);
+			expect((await send({ action: 'undo' })).layout!.tiles).length(8);
+			expect((await send({ action: 'redo' })).layout!.tiles).eql(cleared.layout!.tiles);
+			expect((await send(action)).error).undefined;
+			await send({ action: 'change', object: { ...bridge, x: bridge.x + 3, y: bridge.y - 8 } });
+			await send({ action: 'paint', ...patch, tile: TileType.Water });
+			expect((await send({ action: 'change', object: bridge })).error).contain('Clear paint');
+			expect((await send({ action: 'unpaint', ...patch })).error).undefined;
+			expect((await send({ action: 'change', object: bridge })).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(getTile(map, 111, 38)).equal(TileType.WalkableWater);
+		});
+
+		it('keeps old terrain paint when removing the river bridge and rolling back', async () => {
+			visit(createMainMap(world));
+			const previous = defaults(map);
+			const legacy = JSON.stringify({
+				version: 1, key, revision: 1, grantRevision: 0, grants: [], baseWidth: map.width, baseHeight: map.height,
+				previous, current: { ...previous, tiles: [[111, 38, TileType.Wood]] },
+			});
+			writeFileSync(file, legacy);
+			restoreEditor(world, map);
+			expect(map.editorIssue).undefined;
+			expect(readFileSync(file, 'utf8')).equal(legacy);
+			const id = 'base:river-bridge';
+			expect(getTile(map, 111, 38)).equal(TileType.Wood);
+			await send({ action: 'open' });
+			const copy = await send({ action: 'duplicate', id });
+			expect(copy.error).undefined;
+			await send({ action: 'undo' });
+			expect((await send({ action: 'remove', id })).error).undefined;
+			expect(await send(publish)).eql({});
+			expect(partsOf(id)).empty;
+			expect(getTile(map, 111, 38)).equal(TileType.Wood);
+			expect(getMapInfo(map).woodenDecks).not.deep.include({ x: 110, y: 37, w: 3, h: 3 });
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(partsOf(id)).length(14);
+			expect(getTile(map, 111, 38)).equal(TileType.Wood);
+			expect(getMapInfo(map).woodenDecks).deep.include({ x: 110, y: 37, w: 3, h: 3 });
+		});
+
+		it('moves the river bridge deck with both railings and restores winter ice under the old span', async () => {
+			visit(createMainMap(world));
+			updateMainMapSeason(world, map, Season.Summer, Holiday.None);
+			const id = 'base:river-bridge';
+			const before = partsOf(id);
+			expect(before).length(14);
+			const opened = await send({ action: 'open' });
+			const bridge = visibleScenery(map, opened.layout!).get(id)!;
+			expect(bridge.sprite).equal('pier-leg');
+			const post = { ...bridge, x: bridge.x + 3, y: bridge.y - 8 };
+			const landing = { ...map.spawns.get('bridge')! };
+			const blocked = (target: ServerMap, x: number, y: number) => isStaticCollision({ ...admin.pony, x, y }, target, true);
+			expect((await send({ action: 'change', object: { ...bridge, disabled: true } })).error).contain('route');
+			expect((await send({ action: 'change', object: { ...bridge, x: 80 } })).error).contain('water');
+			expect((await send({ action: 'change', object: { ...bridge, x: bridge.x + 1, y: bridge.y - 4 } })).error).contain('water');
+			expect((await send({ action: 'change', object: { ...bridge, x: bridge.x + 1, y: bridge.y - 3 } })).error).contain('rocks');
+			// The rock at (113.28, 28.17) reaches a grounded pony in the row above the rail.
+			expect((await send({ action: 'change', object: { ...bridge, x: 113.4375, y: 27.5 } })).error).contain('rocks');
+			const draft = await send({ action: 'change', object: post });
+			expect(draft.error).undefined;
+			expect(draft.scene!.scenery.filter(entry => entry[4] === id)).length(14);
+			expect(getTile(map, 114, 30)).equal(TileType.Water);
+			const copy = await send({ action: 'duplicate', id });
+			expect(copy.error).undefined;
+			const other = copy.layout!.scenery!.find(o => o.id === copy.selected)!;
+			expect((await send({ action: 'change', object: { ...other, x: bridge.x + 1, y: bridge.y - 14 } })).error).undefined;
+			expect((await send({ action: 'remove', id: copy.selected! })).error).undefined;
+			await send({ action: 'undo' });
+			expect(await send(publish)).eql({});
+			expect(before.every(e => !world.getEntityById(e.id))).true;
+			for (const target of [map, createMainMap(world)]) {
+				if (target !== map) restoreEditor(world, target);
+				expect(target.editorIssue).undefined;
+				expect(partsOf(id, target)).length(14);
+				expect(partsOf(copy.selected!, target)).length(14);
+				expect(target.spawns.get('bridge')).eql(landing);
+				expect(getMapInfo(target).woodenDecks).deep.include({ x: 113, y: 29, w: 3, h: 3 });
+				expect(getMapInfo(target).woodenDecks).not.deep.include({ x: 110, y: 37, w: 3, h: 3 });
+				expect(getTile(target, 111, 38)).equal(TileType.Water);
+				expect(getTile(target, 114, 30)).equal(TileType.WalkableWater);
+				expect(blocked(target, 114, 28.5)).true;
+				expect(blocked(target, 114, 30)).false;
+				expect(blocked(target, 114, 31.5)).true;
+				expect(blocked(target, 112, 39.5)).false;
+				updateMainMapSeason(world, target, Season.Winter, Holiday.Christmas);
+				expect(getTile(target, 111, 38)).equal(TileType.Ice);
+				expect(getTile(target, 114, 30)).equal(TileType.WalkableIce);
+				expect(getTile(target, 114, 28)).equal(TileType.Ice);
+			}
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(partsOf(copy.selected!)).empty;
+			expect(getTile(map, 111, 38)).equal(TileType.WalkableIce);
+			expect(getTile(map, 114, 30)).equal(TileType.Ice);
+			expect(blocked(map, 112, 39.5)).true;
+			expect(blocked(map, 114, 28.5)).false;
+		});
+
 		it('keeps moved harbor floors through winter, north expansion and route shutdown', async () => {
 			visit(createMainMap(world));
 			updateMainMapSeason(world, map, Season.Summer, Holiday.None);

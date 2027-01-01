@@ -123,6 +123,8 @@ export interface PlacementState {
 export type PlacementBinding = (entity: ServerEntity, state: PlacementState, range: number) => Controller;
 
 export interface ServerDock extends DockInfo {
+	/** Template cells where a fixed obstruction would intrude into a walking row. */
+	bridgeObstacles?: ReadonlySet<number>;
 	area: Rect;
 	decks: Rect[];
 	tiles: EditorLayout['tiles'];

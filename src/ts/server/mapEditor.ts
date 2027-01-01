@@ -212,20 +212,28 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			next = change;
 			break;
 		}
+		case 'unpaint':
 		case 'paint': {
-			const { x, y, w, h, tile } = request;
+			const { x, y, w, h } = request;
 			if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
-				x + w > layout.width || y + h > layout.height || !editorTiles.some(t => t.type === tile)) return invalid;
+				x + w > layout.width || y + h > layout.height) return invalid;
+			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
+			if (layout.raised?.some(n => n % layout.width >= x && n % layout.width < x + w &&
+				Math.floor(n / layout.width) >= y && Math.floor(n / layout.width) < y + h))
+				return { error: 'Lower raised ground before painting it.' };
+			if (request.action === 'unpaint') {
+				if (tiles.length === layout.tiles.length) return { error: 'There is no paint here.' };
+				next = { ...layout, tiles };
+				break;
+			}
+			const { tile } = request;
+			if (!editorTiles.some(t => t.type === tile)) return invalid;
 			const dock = dockPlan(map, layout);
 			for (let ty = y; ty < y + h; ty++) {
 				for (let tx = x; tx < x + w; tx++) {
 					if (dock.surface.has(tx + ty * layout.width)) return { error: 'Move the dock before painting its surface.' };
 				}
 			}
-			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
-			if (layout.raised?.some(n => n % layout.width >= x && n % layout.width < x + w &&
-				Math.floor(n / layout.width) >= y && Math.floor(n / layout.width) < y + h))
-				return { error: 'Lower raised ground before painting it.' };
 			if (tiles.length + w * h + (layout.raised?.length || 0) > EDITOR_PAINT_LIMIT) return { error: 'Painted tile limit reached.' };
 			for (let ty = y; ty < y + h; ty++) {
 				for (let tx = x; tx < x + w; tx++) tiles.push([tx, ty, tile]);
@@ -294,7 +302,16 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		default: return invalid;
 	}
 	if (!access.bind && (next || destination !== cursor) && !sameBindings(map, draft.initial, next || history[destination])) return bindRequired;
-	if (next?.raised && request.action !== 'revert' && request.action !== 'resize' && request.action !== 'paint') {
+	// Preserve old painted decks when loading or rolling back. Newly covered cells must be clear.
+	if (next && selected && map.docks?.has(selected) && layout.tiles.length) {
+		const before = dockPlan(map, layout).surface;
+		const after = dockPlan(map, next).surface;
+		for (const [x, y] of layout.tiles) {
+			const n = x + y * layout.width;
+			if (!before.has(n) && after.has(n)) return { error: 'Clear paint under the original surface first.' };
+		}
+	}
+	if (next?.raised && request.action !== 'revert' && request.action !== 'resize' && request.action !== 'paint' && request.action !== 'unpaint') {
 		const { error } = checkElevation(world, map, next);
 		if (error) return { error };
 	}

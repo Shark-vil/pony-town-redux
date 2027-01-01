@@ -12,7 +12,7 @@ import { compareEntities } from '../../../common/entityUtils';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
 import { cat, editorEntities, getEntityKeys, holly, lanternOnWall } from '../../../common/entities';
-import { Point } from '../../../common/interfaces';
+import { Point, TileType } from '../../../common/interfaces';
 import { addRect, rect } from '../../../common/rect';
 import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
@@ -46,7 +46,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	items = this.palette;
 	search = '';
 	sprite = '';
-	tile = this.tiles[0].type;
+	tile: TileType | undefined = this.tiles[0].type;
 	readonly terrainTools = ['paint', 'raise', 'lower', 'step'] as const;
 	terrain: 'paint' | ElevationStroke['tool'] = 'paint';
 	stroke?: { error: string; label: string; plan?: ReturnType<typeof elevationPlan> };
@@ -400,7 +400,10 @@ export class MapEditor implements OnInit, OnDestroy {
 	get partNames() {
 		if (this.sign) return this.sign.name + (this.sign.kind === 'text' ? ' · Private message' : ' · Fixed item action');
 		if (this.site) return 'Native · ' + this.site.join(' · ');
-		if (this.dock) return this.parts?.length + ' parts · boat, planks, lights and collision. Move in whole tiles over water.';
+		if (this.dock) {
+			const detail = this.scenery?.sprite === 'pier-leg' ? 'bridge, rails and deck' : 'boat, planks, lights and collision';
+			return this.parts?.length + ' parts · ' + detail + '. Move in whole tiles over water.';
+		}
 		const parts = this.parts, sprite = this.scenery?.sprite;
 		if (parts && parts.length > 5 && (sprite?.startsWith('stone-wall-') || sprite?.startsWith('wooden-fence-'))) {
 			const lights = parts.filter(p => p.type === lanternOnWall.type).length;
@@ -614,7 +617,8 @@ export class MapEditor implements OnInit, OnDestroy {
 		const { x, y } = this.cursor;
 		if (this.tool === 'Terrain') {
 			const area = this.rectangle(start);
-			if (this.terrain === 'paint') this.send({ action: 'paint', ...area, tile: this.tile });
+			if (this.terrain === 'paint') this.send(this.tile === undefined ?
+				{ action: 'unpaint', ...area } : { action: 'paint', ...area, tile: this.tile });
 			else {
 				const command: ElevationStroke = { action: 'elevate', ...area, version: 1, tool: this.terrain };
 				const next = elevate(this.layout, command);

@@ -219,7 +219,10 @@ export function changeScenery(map: ServerMap, layout: EditorLayout, current: Sce
 		// Try a bounded ring of neighbouring berths without scanning the entire map.
 		const { w, h } = dock.area;
 		for (const n of [0, -1, 1, -2, 2, -3, 3]) {
-			for (const [dx, dy] of [[n, h + 1], [n, -h - 1], [w + 1, n], [-w - 1, n]]) {
+			const offsets = [[n, h + 1], [n, -h - 1], [w + 1, n], [-w - 1, n]];
+			// Search a second bend of the narrow river when the nearest sites contain rocks.
+			if (dock.bridgeObstacles) offsets.push([n, 2 * h], [n, -2 * h]);
+			for (const [dx, dy] of offsets) {
 				const copy = { ...item, x: item.x + dx, y: translateY(item.y, dy) };
 				const next = { ...layout, scenery: [...layout.scenery || [], copy] };
 				if (fits(map, layout, copy) && !dockPlan(map, next).error)

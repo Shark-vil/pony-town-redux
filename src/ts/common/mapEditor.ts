@@ -250,6 +250,7 @@ export type EditorCommand =
 	| { action: 'restore'; id: string; confirm: boolean }
 	| { action: 'open' | 'close' | 'undo' | 'redo' | 'playtest' | 'people' }
 	| { action: 'grant'; id: string; rights: EditorRights }
+	| { action: 'unpaint'; x: number; y: number; w: number; h: number }
 	| { action: 'paint'; x: number; y: number; w: number; h: number; tile: TileType }
 	| { action: 'place'; sprite: string; x: number; y: number }
 	| { action: 'duplicate'; id: string }

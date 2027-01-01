@@ -87,3 +87,5 @@ After 7201c823, [grouped 42 Town fences and walls](plans/framework-log.md#move-a
 After a96af947, [bound the two fence cats and 53 Christmas sprigs to their sites](plans/framework-log.md#move-a-fence-with-a-cat). Reproduced and fixed three review findings involving interrupted publication and winter reloads.
 
 After ccf98371, [made the Town carrot field editable](plans/framework-log.md#move-the-carrot-field) with its planting area. A shared limit, rollback checks and the updated inspector cover the original and a copy.
+
+After 6aac34c1, [added Town's river bridge and a paint eraser](plans/framework-log.md#move-the-river-bridge). Verified winter recovery, older painted surfaces and a two-way crossing.

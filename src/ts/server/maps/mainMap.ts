@@ -5,10 +5,10 @@ import { World, goToMap } from '../world';
 import { setRegionTile } from '../serverRegion';
 import { getRegionGlobal } from '../../common/region';
 import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } from '../serverMap';
-import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
+import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags, EntityFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
-import { footprint } from '../../common/elevation';
+import { cover, footprint, placementFootprint } from '../../common/elevation';
 import { dockBuilder, dockSurface } from '../editorDocks';
 import { addEditorScenery, addEditorSign, sceneryParts, visibleScenery } from '../editorScenery';
 import { published } from '../editorLayout';
@@ -1981,21 +1981,24 @@ export function createMainMap(world: World): ServerMap {
 
 	// bridge
 	map.woodenDecks = [rect(110, 37, 3, 3)];
-	add(plank()(110.7, 36.60));
-	add(shortPlank()(112.56, 36.60));
-	add(shortPlank()(110.18, 37.08));
-	add(plank()(112.06, 37.08));
-	add(plank()(110.71, 37.58));
-	add(shortPlank()(112.59, 37.58));
-	add(shortPlank()(110.21, 38.08));
-	add(plank()(112.09, 38.08));
-	add(plank()(110.63, 38.58));
-	add(shortPlank()(112.50, 38.58));
-	add(entities.plankShadow(111.46, 38.50));
-	add(entities.pierLeg(111.46, 38.50));
+	const bridge = dockBuilder(add);
+	bridge.place(plank()(110.7, 36.60));
+	bridge.place(shortPlank()(112.56, 36.60));
+	bridge.place(shortPlank()(110.18, 37.08));
+	bridge.place(plank()(112.06, 37.08));
+	bridge.place(plank()(110.71, 37.58));
+	bridge.place(shortPlank()(112.59, 37.58));
+	bridge.place(shortPlank()(110.21, 38.08));
+	bridge.place(plank()(112.09, 38.08));
+	bridge.place(plank()(110.63, 38.58));
+	bridge.place(shortPlank()(112.50, 38.58));
+	bridge.place(entities.plankShadow(111.46, 38.50));
+	bridge.place(entities.pierLeg(111.46, 38.50));
 
-	add(entities.collider3x1(110, 36));
-	add(entities.collider3x1(110, 39));
+	bridge.place(entities.collider3x1(110, 36));
+	bridge.place(entities.collider3x1(110, 39));
+	const bridgeObstacles = new Set(ground);
+	bridge.register(map, 'river-bridge', rect(110, 36, 3, 4), map.woodenDecks.slice(), { bridgeObstacles });
 
 	// pier
 	// The deck overlaps the walkable water tiles; stairs, shore and the boat keep their own surface.
@@ -3811,6 +3814,15 @@ export function createMainMap(world: World): ServerMap {
 	scenery('bench-west', [entities.benchBackH(26.97, 119.92), entities.benchSeatH(27.44, 117.21)]);
 	scenery('bench-south-east', [entities.benchBackH2(137.16, 153.96), entities.benchSeatH(136.63, 151.29)]);
 	scenery('bench-south-west', [entities.benchBackH(128.85, 153.96), entities.benchSeatH(129.34, 151.25)]);
+
+	// Reserve pony clearance around rocks for bridges without enlarging the saved elevation mask.
+	for (const region of map.regions) {
+		for (const e of region.colliders) {
+			if (!e.editorSceneryId && !(e.flags & (EntityFlags.Movable | EntityFlags.Debug))) {
+				cover(map, placementFootprint(e), n => bridgeObstacles.add(n));
+			}
+		}
+	}
 
 	updateMainMapSeason(world, map, world.season, world.holiday);
 

@@ -65,6 +65,12 @@ With Edit and Bind, choose `trailhead` in Expedition or `town-info` in Town unde
 
 The mode registers the callbacks. The inspector cannot replace those rules with a graph. Place a separate object to bind a custom Blueprint.
 
+## Move a river bridge
+
+In Town choose `river-bridge` in **Inspect**. The support leg anchors ten planks, a shadow, two invisible rails and the wooden footstep surface. Drag a plank or set **X** and **Y** to move the group in whole tiles. On the original map try X 114.4375 and Y 30.5. Keep all three columns and four rows over unpainted water. Both walking rows must clear fixed rocks. The shore fences and the named spawn stay on land.
+
+**Duplicate** looks for a free span nearby. Check the banks at both ends in **Playtest**. Publish and cross from both sides in Play. Moving or removing a bridge restores the original water or ice underneath. Terrain painted in an older editor stays on its own cells. If you have painted the exposed river, choose **Terrain → Paint → Clear paint** and drag over the affected cells before returning the bridge. This removes only the selected paint in one undoable step. Use **Restore original** for the template crossing or roll back the publication.
+
 ## Move a pier or boat
 
 1. In **Inspect**, choose `harbor-pier` in Town or `return-pier` or `lone-boat` on the island. Drag a plank or the boat, or change X and Y and select **Apply**. The group moves in whole tiles relative to its original anchor. Keep the deck and hull over open water on the original map. Leave room beside other docks and outside the private building area.

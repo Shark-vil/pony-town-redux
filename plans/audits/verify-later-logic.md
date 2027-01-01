@@ -146,3 +146,9 @@ On d9304a0d move `fence-center-west` to (61, 25) with Solid tile and Christmas h
 On tree 86131481, start the Town field with a sprout at (118.125, 16 + 14/24). Temporarily replace (120, 16) with Grass and publish a two-tile move east. The sprout survives. Set temporary Grass at (118, 16) and roll back. The sprout disappears although both permanent tiles are Dirt. The [installer](../../src/ts/server/editorLayout.ts) inspected the incoming region while temporary terrain was still being copied. Use the complete authored tile layer in both directions.
 
 Open Inspect with four plants in the plot. The old label showed 87 parts even though Duplicate charged only the 83 fence parts. The [inspector](../../src/ts/components/shared/map-editor/map-editor.ts) now lists the growing plants separately. [Verification](../framework-log.md#move-the-carrot-field)
+
+## Bridge surface and clearance
+
+On 71c0638e remove the Town bridge, paint Water over x 110–112 and y 37–38, then restore it. The draft accepted a deck with Water over its two walking rows. Moving it back by hand had the same gap. The [authoring handler](../../src/ts/server/mapEditor.ts) now rejects newly covered paint and lets the author clear that patch. Old paint on an already published deck continues to load and roll back.
+
+Place the bridge at (113.4375, 27.5). A grounded collision probe at (113.25, 27.875) returned true on tile 7. A rock on the lower rail caught the pony's edge. The [builder](../../src/ts/server/maps/mainMap.ts) now reserves the expanded footprint separately from elevation. [Verification](../framework-log.md#move-the-river-bridge)

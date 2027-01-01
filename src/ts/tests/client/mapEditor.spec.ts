@@ -1145,6 +1145,13 @@ describe('Map editor', () => {
 		editor.up(end);
 		expect(send.calledOnce).true;
 		expect(send.firstCall.args[0]).eql({ action: 'elevate', version: 1, tool: 'raise', x: 2, y: 2, w: 5, h: 3 });
+		editor.setTerrain('paint');
+		editor.tile = undefined;
+		editor.down(down);
+		editor.move(end);
+		editor.up(end);
+		expect(send.calledTwice).true;
+		expect(send.secondCall.args[0]).eql({ action: 'unpaint', x: 2, y: 2, w: 5, h: 3 });
 	});
 
 	it('keeps the draft open on rate limit and waits for the acknowledged close before hiding', async () => {

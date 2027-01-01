@@ -47,7 +47,7 @@
 			ng-container(*ngIf="tool === 'Terrain'")
 				.btn-group(role="group" aria-label="Terrain tool")
 					button.btn.btn-sm.btn-default(*ngFor="let t of terrainTools", (click)="setTerrain(t)", [class.active]="terrain === t", [attr.aria-pressed]="terrain === t") {{t | titlecase}}
-				small(*ngIf="terrain === 'paint'") Drag to paint up to 144 tiles at once.
+				small(*ngIf="terrain === 'paint'") Drag to paint or clear up to 144 tiles at once.
 				.fields(*ngIf="terrain !== 'paint'")
 					strong Elevation · {{layout.raised?.length || 0}} raised tiles · {{p.cliffs.length}} cliff pieces
 					span(*ngIf="terrain === 'raise'") Drag up to 144 tiles. South faces need up to three more rows. Shading shows the footprint and dark edges block walking.
@@ -55,6 +55,9 @@
 					span(*ngIf="terrain === 'step'") Tap a raised north edge to open or close a walking path. Leave room above it.
 					small(role="status", [class.text-danger]="stroke?.error") {{stroke?.label || 'One level · 0.5 high. Esc cancels a drag.'}}
 				.catalog(*ngIf="terrain === 'paint'")
+					button([attr.aria-pressed]="tile === undefined", (click)="tile = undefined; pan = false")
+						fa-icon([icon]="icons.faEraser" size="2x")
+						span Clear paint
 					button(*ngFor="let item of tiles", [attr.aria-pressed]="tile === item.type", (click)="tile = item.type; pan = false")
 						canvas([furniturePreview]="undefined", [floorPreview]="item.type", [mapSeason]="p.scene.season")
 						span {{item.name}}

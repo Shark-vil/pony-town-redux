@@ -1,4 +1,4 @@
-import { boatBob, getEntityKeys, triggerBoat } from '../common/entities';
+import { boatBob, getEntityKeys, pierLeg, triggerBoat } from '../common/entities';
 import { Rect, TileType } from '../common/interfaces';
 import { baseSceneryId, EditorLayout, sceneryRoot, SceneryObject } from '../common/mapEditor';
 import { rectsIntersect } from '../common/rect';
@@ -7,25 +7,29 @@ import { EDITOR_SCENERY_LIMIT } from './constants';
 import { ServerDock, ServerEntity, ServerMap } from './serverInterfaces';
 import { mapTiles, translateY } from './serverMap';
 
-/** Register only builder-owned boat groups. A client cannot supply callbacks, decks or destinations. */
+/** Register only builder-owned piers, boats and bridges. A client cannot supply callbacks, decks or destinations. */
 export function dockBuilder(add: (part: ServerEntity) => ServerEntity) {
 	const members: ServerEntity[] = [];
 	function place(part: ServerEntity) {
 		members.push(add(part));
 		return part;
 	}
-	function register(map: ServerMap, name: string, area: Rect, decks: Rect[], travel?: { route: string; spawn: string; barrel: string }) {
+	function register(map: ServerMap, name: string, area: Rect, decks: Rect[],
+		options?: { bridgeObstacles: ReadonlySet<number> } | { route: string; spawn: string; barrel: string }) {
+		const bridgeObstacles = options && 'bridgeObstacles' in options ? options.bridgeObstacles : undefined;
+		const travel = options && 'route' in options ? options : undefined;
 		const id = 'base:' + name;
 		const entries = map.editorScenery ||= new Map();
-		const boat = members.find(e => e.type === boatBob.type);
+		// The planks vary on every load. The support leg stays at the same spot.
+		const anchor = members.find(e => e.type === (bridgeObstacles ? pierLeg : boatBob).type);
 		const trigger = members.find(e => e.type === triggerBoat.type);
 		const sign = members.find(e => e.interact);
 		const attachment = travel && 'base:' + travel.barrel;
-		if (!baseSceneryId.test(id) || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT || !boat ||
+		if (!baseSceneryId.test(id) || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT || !anchor ||
 			(travel ? !trigger?.trigger || !sign || !entries.has(attachment!) : trigger || sign) ||
 			members.some(e => e.client || e.serverUpdate || e.editorSceneryId || e.trigger && e !== trigger || e.interact && e !== sign))
 			throw new Error('Invalid dock: ' + id);
-		const parts = [boat, ...members.filter(e => e !== boat && e !== trigger && e !== sign)];
+		const parts = [anchor, ...members.filter(e => e !== anchor && e !== trigger && e !== sign)];
 		if (travel) parts.push(trigger!, sign!);
 		for (const part of parts) part.editorSceneryId = id;
 		entries.set(id, { parts: parts.map(e => ({ ...e, id: 0, region: undefined })), dormant: [] });
@@ -33,11 +37,17 @@ export function dockBuilder(add: (part: ServerEntity) => ServerEntity) {
 		for (let y = area.y; y < area.y + area.h; y++) {
 			for (let x = area.x; x < area.x + area.w; x++) {
 				const tile = getTile(map, x, y);
-				if (tile === TileType.WalkableWater || tile === TileType.Boat) tiles.push([x, y, tile]);
+				// Town stores the river as ice. Project the saved deck into the season at its destination.
+				if (tile === TileType.WalkableWater || tile === TileType.WalkableIce) tiles.push([x, y, TileType.WalkableWater]);
+				else if (bridgeObstacles) {
+					// Also reserve the north rail so it cannot block a path on land.
+					if (tile !== TileType.Water && !frozen(tile)) throw new Error('Invalid bridge surface: ' + id);
+					tiles.push([x, y, TileType.Water]);
+				} else if (tile === TileType.Boat) tiles.push([x, y, tile]);
 			}
 		}
 		const arrival = travel && { key: travel.spawn, area: { ...(travel.spawn ? map.spawns.get(travel.spawn)! : map.spawnArea) } };
-		const dock: ServerDock = { id, area, decks, tiles, route: travel?.route, attachment, arrival };
+		const dock: ServerDock = { id, bridgeObstacles, area, decks, tiles, route: travel?.route, attachment, arrival };
 		map.dockGround ||= mapTiles(map);
 		(map.docks ||= new Map()).set(id, dock);
 	}
@@ -62,7 +72,11 @@ function shifted(r: Rect, dx: number, dy: number) {
 }
 
 export function dockSurface(tile: TileType, base: TileType) {
-	return tile === TileType.WalkableWater && frozen(base) ? TileType.WalkableIce : tile;
+	if (frozen(base) || base === TileType.WalkableIce) {
+		if (tile === TileType.WalkableWater) return TileType.WalkableIce;
+		if (tile === TileType.Water) return base === TileType.SnowOnIce ? base : TileType.Ice;
+	}
+	return tile;
 }
 
 function frozen(tile: TileType) {
@@ -98,7 +112,7 @@ export function dockPlan(map: ServerMap, layout: EditorLayout) {
 	const baseWidth = map.editor?.baseWidth || map.width;
 	const baseHeight = map.editor?.baseHeight || map.height;
 	for (const item of dockObjects(map, layout)) {
-		const { area, tiles: cells, decks: wood, arrival } = map.docks.get(item.source)!;
+		const { area, bridgeObstacles, tiles: cells, decks: wood, arrival } = map.docks.get(item.source)!;
 		const parts = map.editorScenery!.get(item.source)!.parts;
 		const dx = Math.round(item.x - parts[0].x), dy = Math.round(item.y - parts[0].y);
 		const bounds = shifted(area, dx, dy);
@@ -120,7 +134,10 @@ export function dockPlan(map: ServerMap, layout: EditorLayout) {
 			const base = map.dockGround![tx + ty * baseWidth];
 			if (tx < 0 || ty < 0 || tx >= baseWidth || ty >= baseHeight ||
 				!site.has(n) && base !== TileType.Water && !frozen(base))
-				return { ...plan, error: 'Place the deck and boat over open water.' };
+				return { ...plan, error: bridgeObstacles ? 'Place the bridge over open water.' : 'Place the deck and boat over open water.' };
+			// The top and bottom rails are already solid. Keep both walking rows clear.
+			if (y > area.y && y < area.y + area.h - 1 && bridgeObstacles?.has(tx + ty * baseWidth))
+				return { ...plan, error: 'Keep the bridge clear of rocks and fixed scenery.' };
 			if (painted.has(n))
 				return { ...plan, error: 'Keep moved docks clear of painted tiles.' };
 			tiles.set(n, tile);
