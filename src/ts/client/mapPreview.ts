@@ -100,11 +100,11 @@ export class MapPreview {
 					const attachment = this.scene.docks?.find(d => d.id === item.source)?.attachment;
 					const members = groupParts(item, this.templates.get(item.source)!,
 						attachment ? this.templates.get(attachment) : undefined, this.scene.holly?.[item.source]);
-					const parts = members.map(([type, x, y, finish]) => {
+					const parts = members.map(([type, x, y, finish], index) => {
 						const pos = sceneryPosition(item, anchor, { x, y });
 						const decoration = item.holly && type === holly.type;
 						const editor = item.collision === 'sprite' || decoration ? undefined : { collision: item.collision, range: item.range };
-						const nativeRange = item.signKind || this.scene.sites?.[item.source] ? item.range : undefined;
+						const nativeRange = item.signKind && index === 0 || this.scene.sites?.[item.source] ? item.range : undefined;
 						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor, nativeRange }, mockPaletteManager, this.scene);
 						addEntity(this.map, entity);
 						return entity;

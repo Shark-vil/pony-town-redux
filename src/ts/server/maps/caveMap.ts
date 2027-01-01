@@ -11,7 +11,7 @@ import * as entities from '../../common/entities';
 import { WallController } from '../controllers/wallController';
 import { createBoxOfLanterns, give } from '../controllerUtils';
 import { holdItem } from '../playerUtils';
-import { addEditorLanternBox } from '../editorScenery';
+import { addEditorCrystalCart, addEditorLanternBox, addEditorScenery } from '../editorScenery';
 
 const mapData = JSON.parse(fs.readFileSync(pathTo('src', 'maps', 'cave.json'), 'utf8'));
 
@@ -613,11 +613,8 @@ export function createCaveMap(world: World): ServerMap {
 	railsV(18, 43, 1);
 	add(entities.mineRailsSW(18.5, 42));
 
-	add(entities.mineCart(49, 40));
-	add(entities.crystalsCartPile(49, 40)).interact = give(entities.crystalHeld.type);
-
-	add(entities.mineCart(31.5, 46));
-	add(entities.crystalsCartPile(31.5, 46)).interact = give(entities.crystalHeld.type);
+	addEditorCrystalCart(world, map, 'crystal-cart-east', 49, 40);
+	addEditorCrystalCart(world, map, 'crystal-cart-west', 31.5, 46);
 
 	add(entities.mineRailsEndRight(50.5, 40.5));
 	railsH(38, 40, 9);
@@ -864,18 +861,19 @@ export function createCaveMap(world: World): ServerMap {
 	add(entities.crate1A(34.22, 43.38));
 	add(entities.crate1A(33.91, 44.50));
 
-	function placeMineCart(x: number, y: number) {
-		add(entities.mineCartBack(x + 0.22, y - 0.04));
-		add(entities.mineCartFront(x + 0.22, y + 0.83));
+	function placeMineCart(key: string, x: number, y: number) {
+		addEditorScenery(world, map, key, [
+			entities.mineCartFront(x + 0.22, y + 0.83), entities.mineCartBack(x + 0.22, y - 0.04),
+		]);
 	}
 
-	placeMineCart(41, 40);
-	placeMineCart(45, 40);
-	placeMineCart(16, 42);
-	placeMineCart(8, 46);
-	placeMineCart(12, 46);
-	placeMineCart(15, 46);
-	placeMineCart(28, 41);
+	placeMineCart('cart-east-inner', 41, 40);
+	placeMineCart('cart-east-outer', 45, 40);
+	placeMineCart('cart-west', 16, 42);
+	placeMineCart('cart-row-left', 8, 46);
+	placeMineCart('cart-row-middle', 12, 46);
+	placeMineCart('cart-row-right', 15, 46);
+	placeMineCart('cart-siding', 28, 41);
 
 	map.controllers.push(new TorchController(world, map));
 	map.controllers.push(new FlyingCritterController(world, map, entities.bat, 2, 10, () => true, true));

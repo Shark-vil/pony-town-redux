@@ -1668,6 +1668,73 @@ describe('Map editor', () => {
 				expect(prepareLayout(world, target, moved, 1)).equal('Keep the boat trigger clear.');
 		});
 
+		it('keeps the crystal cart pickup on the load and retires it with the cart body', async () => {
+			visit(createCaveMap(world));
+			const id = 'base:crystal-cart-west';
+			const opened = await send({ action: 'open' });
+			const cart = visibleScenery(map, opened.layout!).get(id)!;
+			expect(cart).include({ x: 31.5, y: 46, range: 3, signKind: 'item' });
+			expect(opened.scene!.scenery.filter(p => p[4] === id).map(p => getEntityKeys()[p[0]]))
+				.eql(['crystals-cart-pile', 'mine-cart']);
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+			await send({ action: 'open' }, player);
+			expect((await send({ action: 'duplicate', id }, player)).error).contain('Bind');
+			const copy = (await send({ action: 'duplicate', id })).layout!.scenery![0];
+			const object = { ...copy, label: 'Spares', x: 27.5, range: 1 };
+			expect((await send({ action: 'change', object: { ...object, range: 4 } })).error).contain('range');
+			expect((await send({ action: 'change', object })).error).undefined;
+			expect(await send(publish)).eql({});
+			admin.loading = player.loading = false;
+			const [load, body] = partsOf(copy.id);
+			expect(load).include({ name: 'Spares', x: 27.5, y: 46, interactRange: 1 });
+			expect(body).include({ x: load.x, y: load.y });
+			expect(body.colliders).eql(partsOf(id)[1].colliders).and.not.empty;
+			expect(body.interact).undefined;
+			expect(body.interactRange).undefined;
+			expect(body.options?.nativeRange).undefined;
+			Object.assign(player.pony, { x: 26.5, y: 46, client: player, options: {} });
+			interactWith(player, load);
+			expect(player.pony.options!.hold).undefined;
+			player.pony.x += 1 / tileWidth;
+			interactWith(player, load);
+			expect(player.pony.options!.hold).equal(crystalHeld.type);
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(partsOf(copy.id)).empty;
+			player.loading = false;
+			interactWith(player, load);
+			expect(player.pony.options!.hold).equal(crystalHeld.type);
+			player.pony.x = 30;
+			interactWith(player, partsOf(id)[0]);
+			expect(player.pony.options!.hold).not.equal(crystalHeld.type);
+		});
+
+		it('moves both empty cart pieces and keeps the original entrances to each cart', async () => {
+			visit(createCaveMap(world));
+			const id = 'base:cart-siding';
+			const opened = await send({ action: 'open' });
+			const carts = [...visibleScenery(map, opened.layout!).values()].filter(o => o.sprite === 'mine-cart-front');
+			expect(carts).length(7);
+			const original = partsOf(id);
+			const object = { ...carts.find(o => o.id === id)!, x: 28.5, y: 44 };
+			expect((await send({ action: 'change', object })).error).undefined;
+			expect(await send(publish)).eql({});
+			const fresh = createCaveMap(world);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			for (const target of [map, fresh]) {
+				const parts = partsOf(id, target);
+				expect(parts).length(2);
+				for (const part of parts) {
+					const old = original.find(e => e.type === part.type)!;
+					expect(part.colliders).eql(old.colliders);
+					expect(part.x).equal(object.x);
+					expect(part.y).closeTo(object.y + old.y - original[0].y, 1e-8);
+				}
+			}
+		});
+
 		it('keeps the Cave lantern recipe behind Bind on both copies and after a cold load', async () => {
 			visit(createCaveMap(world));
 			const id = 'base:crystal-lanterns';

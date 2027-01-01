@@ -1947,7 +1947,7 @@ export function createMainMap(world: World): ServerMap {
 		add(entities.mineRailsH(74.5, 28));
 		add(entities.mineRailsH(73.5, 28));
 		add(entities.mineRailsEndLeft(72.5, 28.5));
-		add(entities.mineCart(74, 28));
+		scenery('mine-cart', entities.mineCart(74, 28));
 	}
 
 	scenery('rock-b7f', entities.rock(79.09, 27.33));

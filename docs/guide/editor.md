@@ -56,6 +56,12 @@ With Edit and Bind, choose `market-lanterns` in Town. Search for **Box of lanter
 
 The Cave has `upper-lanterns`, `supply-lanterns` and `crystal-lanterns`. The last site gives a crystal lantern when the visitor holds a crystal and a regular lantern otherwise. Duplicates keep their source's action. The box on a private island still belongs to the building tools.
 
+## Move a mine cart
+
+Select `mine-cart` outside the Town mine or `cart-siding` in the Cave. Each of the seven empty Cave carts keeps its front, back and opening together. Use **Walk through** to remove its collision. The rails stay in place.
+
+With Edit and Bind, select **Cart of crystals** at the west or east site. Duplicate the cart and move it beside the tracks. Set **Use range** to 1–3 tiles. After publication, click the crystals to take one. The cart body keeps its collision and has no separate pickup. Removing the copy clears both parts.
+
 ## Edit a sign
 
 With Edit and Bind, choose `trailhead` in Expedition or `town-info` in Town under **Inspect**. A sign keeps its original artwork and collision. Set the position, **Label** and **Use range** from 1 to 5 tiles. Enter a one-line **Message** of up to 96 characters. Clearing the field restores the mode's message. Only the player who clicks sees the filtered reply. Use **Apply**, then publish on a test map and check from inside and outside the range.

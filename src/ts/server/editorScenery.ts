@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, boxLanterns, cat, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
-	holly, lanternOnWall, sign, spider, trees1, trees2, trees3
+	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, boxLanterns, cat, createEntity, crystalHeld,
+	crystalsCartPile, editorEntities, fence1, fence2, fence3, getEntityKeys, holly, lanternOnWall, mineCart, mineCartBack,
+	mineCartFront, sign, spider, trees1, trees2, trees3
 } from '../common/entities';
 import { validUseMessage } from '../common/logic';
 import { filterBadWords } from '../common/swears';
@@ -14,7 +15,7 @@ import { roundPosition } from '../common/positionUtils';
 import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { dockPlan } from './editorDocks';
 import { filterUrls } from './chat';
-import { signReader } from './controllerUtils';
+import { give, signReader } from './controllerUtils';
 import { setNativeRange } from '../common/entityUtils';
 import { canUseObject, setEntityName } from './entityUtils';
 import { ServerEntity, ServerMap } from './serverInterfaces';
@@ -48,13 +49,20 @@ export function addEditorLanternBox(world: World, map: ServerMap, key: string, e
 	register(world, map, key, entity, [], { name: entity.name || 'Box of lanterns', kind: 'item', maxRange: 4 });
 }
 
+export function addEditorCrystalCart(world: World, map: ServerMap, key: string, x: number, y: number) {
+	const load: ServerEntity = crystalsCartPile(x, y);
+	load.interact = give(crystalHeld.type);
+	// The load is the only clickable part. Draw order comes from the two sprite definitions.
+	register(world, map, key, [load, mineCart(x, y)], [], { name: 'Cart of crystals', kind: 'item', maxRange: load.interactRange });
+}
+
 /** Map builders give one permanent name to the anchor and all of its attachments. */
 export function addEditorScenery(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[] = []) {
 	register(world, map, name, value, dormant);
 	return map.editorScenery!.get('base:' + name)!;
 }
 
-const singleProps = new Set([...editorEntities, bench1, fence1, fence2, fence3, ...trees1, ...trees2, ...trees3].map(e => e.type));
+const singleProps = new Set([...editorEntities, mineCart, bench1, fence1, fence2, fence3, ...trees1, ...trees2, ...trees3].map(e => e.type));
 
 function validGroup(parts: ServerEntity[], total: number) {
 	if (parts.some(p => (p.serverFlags || 0) & ServerFlags.TreeCrown)) return parts.length >= 2 && total <= 5;
@@ -67,9 +75,11 @@ function validGroup(parts: ServerEntity[], total: number) {
 		keys[p.type].startsWith('stone-wall-') || p.type === lanternOnWall.type || i === total - 1 && p.type === cat.type);
 	if (parts[0].type === fence3.type) return total === 2 && parts[1].type === cat.type;
 	if (total !== 2) return false;
-	const [back, seat] = parts;
-	return back.type === benchBack.type && seat.type === benchSeat.type ||
-		(back.type === benchBackH.type || back.type === benchBackH2.type) && seat.type === benchSeatH.type;
+	const [first, second] = parts;
+	if (first.type === mineCartFront.type) return second.type === mineCartBack.type;
+	if (first.type === crystalsCartPile.type) return !!first.interact && second.type === mineCart.type;
+	return first.type === benchBack.type && second.type === benchSeat.type ||
+		(first.type === benchBackH.type || first.type === benchBackH2.type) && second.type === benchSeatH.type;
 }
 
 function register(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[], info?: SignInfo) {
@@ -183,11 +193,11 @@ export function sceneryParts(world: World, map: ServerMap, item: SceneryObject):
 			createEntity(part.type, 0, x, y, { ...part.options, editor: { collision: item.collision, range: item.range } }, world);
 		entity.editorSceneryId = item.id;
 		if (decoration) entity.serverFlags! |= ServerFlags.Seasonal;
-		if (map.editorSigns?.has(item.source)) {
+		if (item.signKind && part === parts[0]) {
 			setNativeRange(entity, item.range);
 			bindFixedUse(world, map, entity, item.signText);
 		}
-		if (item.label && (!dock && !bindings || part === parts[0])) setEntityName(entity, item.label);
+		if (item.label && (!dock && !bindings && !item.signKind || part === parts[0])) setEntityName(entity, item.label);
 		return entity;
 	});
 }
