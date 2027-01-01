@@ -44,6 +44,27 @@ describe('Map editor', () => {
 		expect(board.filterCatalog('compareAndSet')[0].spec.op).equal('var.compareAndSet');
 	});
 
+	it('warns about a legacy panel name and updates its rules only when renamed', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a', logic: { graph: {
+			...emptyGraph(), nodes: [createLogicNode('use', 'event.use'),
+				{ ...createLogicNode('panel', 'ui.show'), version: 2, name: 'Counter' }],
+			execution: [['use.next', 'panel.in']], values: [['use.actor', 'panel.player']],
+		} } };
+		board.ngOnInit();
+		expect(board.issue).undefined;
+		expect(board.graph.nodes[1].version).equal(2);
+		expect(board.legacyPanel).equal('panel');
+		board.setName('panel', 'Counter2');
+		expect(board.issue?.message).contain('lowercase');
+		board.setName('panel', 'counter-2');
+		expect(board.graph.nodes[1].version).equal(3);
+		expect(board.issue).undefined;
+		expect(board.legacyPanel).undefined;
+		board.go(0);
+		expect(board.graph.nodes[1]).include({ version: 2, name: 'Counter' });
+	});
+
 	it('builds a logic graph on the canvas: nodes, typed wires, variables, undo and errors', async () => {
 		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');
 		const board: any = new LogicEditor(cd, hostStub());

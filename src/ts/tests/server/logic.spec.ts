@@ -8,6 +8,7 @@ import { isStaticCollision } from '../../common/collision';
 import { generateRegionCollider } from '../../common/region';
 import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
+import { createLogicNode } from '../../common/logicCatalog';
 import { compileGraph, connectLogic, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
 import { MapType, MessageType, SayData, TileType } from '../../common/interfaces';
 import { openChest, keyTrader, installRewards } from '../../modes/expedition/server/rewards';
@@ -1023,6 +1024,39 @@ describe('Object logic', () => {
 		});
 		use(ref, first);
 		expect(seen).eql([null, null, null, null]);
+	});
+
+	it('checks panel names against the SDK and keeps legacy refusals readable', () => {
+		const panel = (op: string, name: string): LogicGraph => ({
+			...emptyGraph(), nodes: [node('use', 'event.use'), { ...createLogicNode('panel', op), name }],
+			execution: [['use.next', 'panel.in']], values: [['use.actor', 'panel.player']],
+		});
+		for (const op of ['ui.show', 'ui.hide']) {
+			for (const bad of ['Counter', '0', '-a', 'test panel', 'm'.repeat(33)]) {
+				expect(logicError(panel(op, bad))?.message).contain('lowercase');
+			}
+			expect(logicError(panel(op, 'a-B_9' + 'x'.repeat(27)))).undefined;
+			const old = panel(op, 'Counter');
+			for (const version of op === 'ui.show' ? [1, 2] : [1]) {
+				old.nodes[1].version = version;
+				expect(logicError(old)).undefined;
+				const ref = logic.add({ id: op + version, sprite, x: 5, y: 6 }, compileGraph(old));
+				use(ref, first);
+				expect(logic.panelsSize()).equal(0);
+			}
+			const fresh = panel(op, 'test-panel');
+			expect(logicError(fresh)).undefined;
+			const apply = compileGraph(fresh).use!;
+			let prepared = false;
+			const ref = logic.add({ id: op, sprite, x: 5, y: 6 }, { use: (ctx, event) => {
+				if (op === 'ui.hide') prepared = ctx.showUi(event.actor, 'test-panel', { title: 'Ready' });
+				apply(ctx, event);
+			} });
+			use(ref, first);
+			expect(prepared).equal(op === 'ui.hide');
+			expect(logic.panelsSize()).equal(op === 'ui.show' ? 1 : 0);
+			logic.remove(ref);
+		}
 	});
 
 	it('checks panel literals before publication and refuses invalid dynamic fields without a partial panel', () => {

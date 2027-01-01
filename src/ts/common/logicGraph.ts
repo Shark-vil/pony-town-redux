@@ -9,12 +9,14 @@ import {
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 import { validDialogue, validStock } from './trader';
-import { panelLimits } from './logicUi';
+import { panelLimits, UI_PANEL_NAME } from './logicUi';
 import { validArgument } from './blueprint';
 import type { MapOperation, ObjectLogic, UseValue } from './mapEditor';
 
+export const panelNameHint = 'Start a panel name with a lowercase letter. Use up to 32 letters, digits, _ or -.';
+
 export function nodeVersion(spec: NodeSpec) {
-	return spec.operation?.version ?? (spec.op === 'ui.show' ? 2 : 1);
+	return spec.operation?.version ?? (spec.op === 'ui.show' ? 3 : spec.op === 'ui.hide' ? 2 : 1);
 }
 
 export function literalLimit(op: string, name: string) {
@@ -56,7 +58,7 @@ export interface NodeSpec {
 	inputs: Port[];
 	outputs: Port[];
 	/** A UI handler is keyed by the element name. */
-	name?: 'variable' | 'name' | 'element';
+	name?: 'variable' | 'name' | 'element' | 'panel';
 	/** Execution outputs. A node without `in` and outputs is pure. */
 	exec: string[];
 	execIn: boolean;
@@ -267,9 +269,9 @@ act('ui.show', 'Player', 'Show panel', 'player:player title:string text:string p
 		progress: progress === null ? undefined : num(progress), button: button ? str(button) : undefined,
 		input: input ? str(input) : undefined, enabled: enabled === null ? true : bool(enabled),
 	}));
-}, 'name');
+}, 'panel');
 act('ui.hide', 'Player', 'Hide panel', 'player:player', '', 'done refused', (read, ctx, node) =>
-	result(ctx.hideUi(ref(read('player')), node.name!)), 'name');
+	result(ctx.hideUi(ref(read('player')), node.name!)), 'panel');
 act('object.remove', 'Object', 'Remove', 'target:object', '', 'done refused', (read, ctx) => result(ctx.remove(ref(read('target')))));
 act('player.say', 'Player', 'Private message', 'player:player text:string', '', 'done refused', (read, ctx) =>
 	result(ctx.say(ref(read('player')), str(read('text')))));
@@ -449,11 +451,15 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 		nodes.set(node.id, node);
 		const spec = getSpec(node.op, operations);
 		const op = spec?.operation;
-		const oldPanel = node.op === 'ui.show' && node.version === 1;
+		// Earlier panels accepted a graph identifier. Keep their original refusal path on reload.
+		const oldPanel = spec?.name === 'panel' && (node.version === 1 || node.op === 'ui.show' && node.version === 2);
 		if (!spec || !oldPanel && node.version !== nodeVersion(spec) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
 			return { node: node.id, message: 'Unknown node or version: ' + (typeof node.op === 'string' ? node.op.slice(0, 80) : '?') + '.' };
 		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
-		if (!editing && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
+		if (!editing && spec.name === 'panel' && !oldPanel) {
+			if (typeof node.name !== 'string' || !UI_PANEL_NAME.test(node.name))
+				return { node: node.id, message: panelNameHint };
+		} else if (!editing && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
 		if (!editing && spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
 		if (!editing && spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
 		if (spec.category === 'Event') {

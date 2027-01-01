@@ -121,7 +121,8 @@
 		button.btn.btn-sm.btn-default(type="button", (click)="togglePreview()") End preview
 	section.inspector(*ngIf="inspectorOpen && !preview" aria-label="Inspector")
 		strong Inspector
-		small {{issue ? (issue.node ? issue.node + (issue.port ? '.' + issue.port : '') + ' · ' : '') + issue.message : 'Graph is valid.'}}
+		small(*ngIf="!legacyPanel") {{issue ? (issue.node ? issue.node + (issue.port ? '.' + issue.port : '') + ' · ' : '') + issue.message : 'Graph is valid.'}}
+		small(*ngIf="legacyPanel") {{legacyPanel}} · This legacy panel name takes the refused output. Rename it to apply the current rules.
 		details
 			summary Object key and area
 			label Object key
@@ -142,13 +143,13 @@
 				small {{spec.category}}{{spec.execIn ? ' · Action' : spec.exec.length ? '' : ' · Pure value'}}
 				small {{operationHelp(spec)}}
 				label(*ngIf="spec.name")
-					| Name ({{spec.name}})
+					| {{spec.name === 'panel' ? 'Panel name' : 'Name (' + spec.name + ')'}}
 					select.form-select.form-select-sm(*ngIf="spec.name === 'variable'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
 						option(*ngFor="let v of graph.variables", [value]="v.name") {{v.name}}
 					select.form-select.form-select-sm(*ngIf="spec.name === 'element'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
 						option(value="button") button
 						option(value="input") input
-					input.form-control.form-control-sm(*ngIf="spec.name === 'name'", type="text", maxlength="48", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
+					input.form-control.form-control-sm(*ngIf="spec.name === 'name' || spec.name === 'panel'", type="text", maxlength="32", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
 				label(*ngIf="node.op === 'object.find' && !pinConnected(node.id + '.key')") Choose object
 					select.form-select.form-select-sm([ngModel]="node.values?.key || ''", (ngModelChange)="setValue(node.id, 'key', $event)")
 						option(value="") Enter key on node

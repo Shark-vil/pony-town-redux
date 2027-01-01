@@ -1,8 +1,9 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
 import {
-	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, objectLogicError, operationSpec, Port, portType, valueTypes,
+	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, nodeVersion, objectLogicError, operationSpec, Port, portType, valueTypes,
 } from '../../../common/logicGraph';
+import { UI_PANEL_NAME } from '../../../common/logicUi';
 import { createLogicNode, describeNode } from '../../../common/logicCatalog';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
@@ -84,6 +85,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	get graph() { return this.binding.graph; }
 	get wires() { return [...this.graph.execution, ...this.graph.values]; }
 	issue?: GraphIssue;
+	legacyPanel?: string;
 	get selectedNode() {
 		const id = this.selected;
 		return this.graph.nodes.find(n => n.id === id);
@@ -177,6 +179,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.issue = objectLogicError(this.binding, this.operations);
 		if (!this.issue && this.targetsByKey.some(o => o.key === this.binding.key))
 			this.issue = { message: 'Another object already uses this key.' };
+		this.legacyPanel = this.issue ? undefined :
+			this.graph.nodes.find(n => this.nodeSpec(n)?.name === 'panel' && !UI_PANEL_NAME.test(n.name!))?.id;
 		this.refreshCatalog();
 		this.error = '';
 		this.cancelLink();
@@ -252,6 +256,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const graph = this.clone();
 		const node = graph.nodes.find(n => n.id === id);
 		if (!node) return;
+		const spec = this.nodeSpec(node);
+		if (spec?.name === 'panel' && name !== node.name) node.version = nodeVersion(spec);
 		if (name) node.name = name;
 		else delete node.name;
 		this.push(graph);

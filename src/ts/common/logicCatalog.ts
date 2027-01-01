@@ -1,6 +1,6 @@
 import { initialValue, operationHelp } from './blueprint';
 import { DELAY_LIMIT, DELAY_MIN, LIST_LIMIT, LOGIC_ITERATIONS, SIGN_LABEL_LIMIT, SPAWN_LIMIT, TEXT_LIMIT } from './logic';
-import { availablePort, emptyGraph, getSpec, LogicNode, NodeSpec, nodeSpecs, nodeVersion, operationSpec } from './logicGraph';
+import { availablePort, emptyGraph, getSpec, LogicNode, NodeSpec, nodeSpecs, nodeVersion, operationSpec, panelNameHint } from './logicGraph';
 import { panelLimits } from './logicUi';
 import type { MapOperation } from './mapEditor';
 
@@ -10,7 +10,7 @@ export function createLogicNode(id: string, op: string, operations?: readonly Ma
 	if (!spec) throw new Error('Unavailable node ' + op);
 	const node: LogicNode = { id, op, version: nodeVersion(spec) };
 	if (spec.name === 'element') node.name = 'button';
-	if (spec.name === 'name') node.name = 'main';
+	if (spec.name === 'name' || spec.name === 'panel') node.name = 'main';
 	if (spec.operation) {
 		const value = initialValue(spec.operation);
 		node.moduleVersion = spec.operation.moduleVersion ?? 1;
@@ -83,6 +83,7 @@ const hints: Record<string, string> = {
 
 function help(spec: NodeSpec) {
 	if (spec.operation) return operationHelp(spec.operation);
+	if (spec.name === 'panel') return hints[spec.op] + ' ' + panelNameHint;
 	if (hints[spec.op]) return hints[spec.op];
 	switch (spec.category) {
 		case 'List': return 'Lists contain up to ' + LIST_LIMIT + ' items. Updates return a copy.';

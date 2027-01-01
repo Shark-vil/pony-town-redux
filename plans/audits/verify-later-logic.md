@@ -168,3 +168,7 @@ On c7275234 save an island slot and then add editable furniture. Insert a box-la
 ## Mode objects on a fresh instance
 
 In a 16 × 8 mode put a blocking Logic barrel at (10, 2) with key gate. Move it to (2, 6), raise the original cell, then repeat validation with the unchanged builder. On 0e42ac72 only the fresh map refused. After removing the barrel it was also possible to crop its region or to reuse its key. A removed blocker at (45.5, 14.8) let the island return boat move ten tiles north over a cold obstruction. On edd83171 a barrel at (4, 7.875) left its lower half unprotected when expanding south and raising (4, 8). [Resolution and checks](../framework-log.md#keep-the-mode-builders-placements-recoverable)
+
+## Panel name disagreement
+
+On 91081415 the graph checker accepted Counter, which the SDK and Preview refused. It rejected test-panel, which the SDK accepted. Reproduced through Play on the previous production build and with the current source tests. New panel nodes share the SDK rule. The old refusal remains available to a saved graph. [Checks and migration](../framework-log.md#check-panel-names-before-publication)
