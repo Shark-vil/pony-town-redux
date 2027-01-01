@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
+import { LogicContext } from '../../common/logic';
 import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
@@ -2909,6 +2910,68 @@ describe('Map editor', () => {
 			expect(receiveMode(world, player, frame([ticket, 1, room.id, 1, {}]), 'request')).eql({ data: '1' });
 			expect(readFileSync(file, 'utf8')).equal('broken');
 		});
+
+		for (const saved of [false, true]) {
+			it('runs pending Logic only if publication stopped before the write, saved = ' + saved, async () => {
+				const variables = [{ name: 'score', type: 'int', scope: 'map', initial: 0, persist: true }] as const;
+				const logic: ObjectLogic = { graph: {
+					schema: 2, variables: [...variables], nodes: [
+						{ id: 'init', op: 'event.init', version: 1 },
+						{ id: 'wait', op: 'flow.delay', version: 1, values: { seconds: 1 } },
+						{ id: 'set', op: 'var.set', version: 1, name: 'score', values: { value: 5 } },
+					], execution: [['init.next', 'wait.in'], ['wait.next', 'set.in']], values: [],
+				} };
+				await send({ action: 'open' });
+				for (const x of [6, 8]) {
+					const placed = await send({ action: 'place', sprite, x, y: 3 });
+					const item = placed.layout!.objects.find(o => o.id === placed.selected)!;
+					expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+				}
+				expect(await send(publish)).eql({});
+				admin.loading = player.loading = false;
+				const runtime = mapLogic(world, map);
+				const place = { id: 'counter', sprite, x: 4, y: 3 };
+				let stale!: LogicContext;
+				const timer = sandbox.stub();
+				const ref = runtime.add(place, {
+					variables: [...variables], init: ctx => {
+						stale = ctx;
+						ctx.set('score', 2);
+						ctx.startTimer('test', 1);
+					}, timer: { test: timer },
+				});
+				runtime.start([ref]);
+				if (saved) {
+					await send({ action: 'open' });
+					expect((await send({ action: 'defaults', confirm: true })).error).undefined;
+					sandbox.stub(logger, 'error');
+					sandbox.stub(world, 'removeEntity').callThrough().onFirstCall().throws(new Error('interrupted'));
+					expect((await send(publish)).error).contain('saved but not fully installed');
+				} else {
+					const install = prepareLayout(world, map, defaults(map), 2, published(map));
+					if (typeof install === 'string') throw new Error(install);
+					expect(install(() => 'write failed')).equal('write failed');
+				}
+				runtime.update(0, world.now / 1000 + 1.5);
+				const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				const reader = mapLogic(world, fresh);
+				const observed: unknown[] = [];
+				reader.start([reader.add(place, { variables: [...variables], init: ctx => observed.push(ctx.get('score')) })]);
+				expect(observed).eql([saved ? 2 : 5]);
+				expect(timer.called).equal(!saved);
+				if (saved) {
+					stale.set('score', 7);
+					expect(stale.get('score')).null;
+					expect(stale.setPosition(ref, [6, 5])).false;
+					expect(stale.spawn(sprite, [5, 6])).null;
+					expect(runtime.entity(ref)).undefined;
+					expect(() => runtime.add({ ...place, id: 'later' })).to.throw('interrupted');
+					runtime.start([ref]);
+					runtime.update(0, world.now / 1000 + 3);
+					expect(timer.called).false;
+				}
+			});
+		}
 
 		it('revokes deferred deliveries and tickets when the durable layout fails to activate', async () => {
 			let finish!: () => void;

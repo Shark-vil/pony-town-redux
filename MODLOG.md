@@ -95,3 +95,5 @@ After 59be4037, [reproduced remote item use](plans/framework-log.md#check-native
 After f1778c74, [made 16 lantern boxes editable](plans/framework-log.md#move-the-lantern-boxes). 880 focused tests passed. Two players checked pickup, light, restart and rollback in Town and the cave. Next check mine carts.
 
 After 5fbed500, [registered the ten mine carts](plans/framework-log.md#move-the-mine-carts) in Town and the Cave. 882 focused tests passed. Two players checked the crystal copy, restart and rollback. Next verify the combined build with archived saves.
+
+After d9f43ebb, [revoked Logic after interrupted activation](plans/framework-log.md#stop-logic-on-a-partially-installed-map). The old graph wrote 5 over a committed 2 on disk. Two publication controls and 882 other checks passed. Next reject server-only range fields in old save inputs.

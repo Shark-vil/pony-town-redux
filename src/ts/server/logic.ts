@@ -65,7 +65,8 @@ interface Instance {
 	/** Set for runtime objects. They are removed with their owner. */
 	owner?: string;
 	authored: boolean;
-	alive: boolean;
+	readonly alive: boolean;
+	removed?: boolean;
 	removing?: boolean;
 	/** Retain this instance's data and timers while its entity is away. */
 	returnAt?: number;
@@ -137,6 +138,8 @@ export class MapLogic {
 	/** Place an object with behavior. Throws on an invalid placement or declaration. */
 	add(place: LogicPlacement, behavior: Behavior = {}, authored = false, existing?: ServerEntity): string {
 		if (this.disposed) throw new Error('Map logic is disposed');
+		const { map } = this;
+		if (map.editorInterrupted) throw new Error('Map activation interrupted');
 		// Storage keeps the authored ID. Live references identify this incarnation on this map only.
 		const ref = objectPrefix + randomUUID();
 		if (this.objectIds.has(place.id) || (place.key && this.keys.has(place.key))) throw new Error('Duplicate object ID or key');
@@ -146,7 +149,9 @@ export class MapLogic {
 		if (this.addressConflict(place.id, variables)) throw new Error('Conflicting variable address on ' + place.id);
 		const object: Instance = {
 			ref, place: { ...place }, solid: place.collision === 'sprite' ? 'sprite' : 'block', behavior, variables,
-			entity: undefined!, authored, alive: true, inside: new Set(), timers: new Map(), delays: [],
+			entity: undefined!, authored, inside: new Set(), timers: new Map(), delays: [],
+			// A partial installation must also revoke timers, queued events and contexts retained by mode code.
+			get alive() { return !this.removed && !map.editorInterrupted; },
 		};
 		for (const variable of variables) {
 			if (variable.scope === 'object') this.owners.set(variableKey('o:' + place.id, variable), place.id);
@@ -251,7 +256,7 @@ export class MapLogic {
 
 	entity(ref: string) {
 		const object = this.objects.get(ref);
-		return object?.returnAt === undefined ? object?.entity : undefined;
+		return object?.alive && object.returnAt === undefined ? object.entity : undefined;
 	}
 
 	initialize() { }
@@ -326,7 +331,7 @@ export class MapLogic {
 		this.queue.length = 0;
 		this.panels.clear();
 		for (const object of this.objects.values()) {
-			object.alive = false;
+			object.removed = true;
 			object.delays.length = 0;
 			object.timers.clear();
 			if (object.returnAt !== undefined) this.map.logicReturns?.delete(object.entity);
@@ -511,7 +516,7 @@ export class MapLogic {
 	}
 
 	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: Use): void {
-		if (!run) return;
+		if (!run || !target.alive) return;
 		if (this.queue.length >= QUEUE_LIMIT) {
 			logger.warn('Logic event queue is full', this.map.id);
 			return;
@@ -549,7 +554,7 @@ export class MapLogic {
 			const event = { actor: null, source: null, value: null };
 			this.safely(ref, () => object.behavior.destroy!(this.context(object, event), event));
 		}
-		object.alive = false;
+		object.removed = true;
 		object.timers.clear();
 		object.delays.length = 0;
 		for (const [other, child] of this.objects) {

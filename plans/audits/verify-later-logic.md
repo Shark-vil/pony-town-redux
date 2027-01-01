@@ -156,3 +156,7 @@ Place the bridge at (113.4375, 27.5). A grounded collision probe at (113.25, 27.
 ## Native box range
 
 On 59be4037 place a fruit box at (16, 1) and a native lantern box at (18, 1). In [ServerActions](../../src/ts/tests/server/serverActions.spec.ts) keep the connected player in their map at (1, 1) and call Interact with each target. Both changed the held item. The callback range check failed on the lantern box, then execution continued into the built-in action. The fruit box has only the built-in action. Both now check range before dispatch. [Verification](../framework-log.md#check-native-item-range)
+
+## Logic after interrupted publication
+
+On d9f43ebb, publish two On Created → Delay one second → Set score to 5 graphs. Declare score as a persistent map integer. Set it to 2 through the SDK. Publish defaults with a successful disk write and throw during the first old entity removal. Advance 1.5 seconds and read the state in a new runtime. The surviving graph wrote 5 after activation had stopped. The same test with the write itself refused must still run the graph. [Fix and verification](../framework-log.md#stop-logic-on-a-partially-installed-map)
