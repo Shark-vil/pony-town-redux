@@ -1,4 +1,5 @@
 import { stubClass, stubFromInstance, resetStubMethods } from '../lib';
+import { createIslandMap } from '../../server/maps/islandMap';
 import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, spy, SinonSpy, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
@@ -9,7 +10,7 @@ import {
 	ChatType, TileType, Action, FriendStatusFlags, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
 	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
-import { hammer, placeableEntities } from '../../common/entities';
+import { hammer, placeableEntities, triggerBoat } from '../../common/entities';
 import { CharacterState, GameServerSettings } from '../../common/adminInterfaces';
 import { ServerConfig } from '../../server/adminInterfaces';
 import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
@@ -311,6 +312,21 @@ describe('ServerActions', () => {
 			client.map = second;
 			serverActions.interact(target.id);
 			assert.calledOnce(interact);
+		});
+
+		it('uses the island return trigger only from the boat, even with its current entity ID', () => {
+			const mainland = createServerMap('main', 0, 2, 1);
+			client.map = createIslandMap(world, false);
+			world.maps.push(mainland, client.map);
+			const trigger = client.map.regions.flatMap(r => r.entities).find(e => e.type === triggerBoat.type)!;
+			const travel = stub(world, 'switchToMap');
+			Object.assign(client.pony, { x: 27, y: 25 });
+			serverActions.interact(trigger.id);
+			assert.notCalled(travel);
+			Object.assign(client.pony, { x: trigger.x, y: trigger.y });
+			serverActions.interact(trigger.id);
+			assert.calledOnce(travel);
+			expect(travel.firstCall.args[1]).equal(mainland);
 		});
 
 		it('only routes a click from the active session after the map loads', () => {

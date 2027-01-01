@@ -159,7 +159,7 @@ describe('Named map saves', () => {
 		const startingObjects = map.state.building!.objects;
 		const boat = map.regions.reduce((entities, region) => entities.concat(region.entities), [] as typeof map.regions[0]['entities'])
 			.find(entity => entity.type === triggerBoat.type)!;
-		expect(boat.interact).to.exist;
+		expect(boat.trigger).to.be.a('function');
 		world.setTile(map, 33, 22, TileType.Ice);
 		world.toggleWall(map, 33, 22, TileType.WallH);
 		await run('save');

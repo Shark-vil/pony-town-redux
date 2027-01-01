@@ -35,3 +35,5 @@ After 65a79ef9, built [one-step elevation gestures](plans/framework-log.md#raise
 After ea1d964d, separated [draft, object and mode restoration](plans/framework-log.md#restore-the-mode-scene) from publication rollback. Protected the last incompatible recovery copy and kept keyboard focus during confirmation.
 
 After 2156c182, registered [whole trees and named scenery](plans/framework-log.md#move-existing-trees-and-props) with stable site keys, attachment-aware selection and independent copies. Protected seasonal bounds, pre-existing terraces and critter targets.
+
+After 39b22070, [bounded the return boat](plans/framework-log.md#return-to-town-from-the-boat) through the standard trigger path. Reproduced long-distance travel with an otherwise valid island session.
