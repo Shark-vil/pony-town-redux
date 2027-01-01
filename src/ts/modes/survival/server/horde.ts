@@ -25,7 +25,8 @@ export class Horde {
 	private spawnAt = 0;
 	private next = 0;
 
-	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private remaining: number) { }
+	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private remaining: number,
+		private interval: number) { }
 
 	get left() { return this.remaining + this.zombies.size; }
 	get targets() { return [...this.zombies.keys()]; }
@@ -47,7 +48,7 @@ export class Horde {
 				this.zombies.set(id, { ref, id, attackAt: now });
 				this.remaining--;
 			}
-			this.spawnAt = now + (ref ? 1800 : 200);
+			this.spawnAt = now + (ref ? this.interval : 200);
 		}
 		for (const zombie of this.zombies.values()) {
 			const body = this.combat.get(zombie.ref)?.body;

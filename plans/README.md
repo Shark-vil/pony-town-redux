@@ -82,7 +82,7 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 
 ### Redux framework
 
-Keep the social game as the default and [Expedition](framework.md#expedition) as the only bundled example. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. Town maps stay behind [their default entry](../src/ts/server/maps/town.ts). Full town extraction remains future work. Framework cards do not count toward the upstream gaps. Card IDs stay stable when priorities change.
+Keep the social game as the default. [Expedition](framework.md#expedition) and [Zombie Survival](zombie-survival-prompt.md) are opt-in examples. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. Town maps stay behind [their default entry](../src/ts/server/maps/town.ts). Full town extraction remains future work. Framework cards do not count toward the upstream gaps. Card IDs stay stable when priorities change.
 
 [FW02B implementation and verification instructions](https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md)
 

@@ -1,9 +1,12 @@
+import { drawWall } from '../../../client/buildPatterns';
 import { uiClientMode } from '../../../client/logicUiMode';
 import type { ModePanel } from '../../../client/modeNetwork';
+import { tileHeight, tileWidth } from '../../../common/constants';
 import type { Payload } from '../../../common/modeNetwork';
 import { obstruction } from '../../../common/trace';
 import { distance } from '../../../common/utils';
-import { fire, kit, pack, prices, ready, roster, schema, shop, wave } from '../shared/messages';
+import { barricade, fire, gates, kit, pack, prices, ready, roster, schema, shop, wave } from '../shared/messages';
+import { dress } from './equipment';
 
 export const survivalClient = uiClientMode(schema, net => {
 	net.on(roster, data => {
@@ -24,12 +27,17 @@ export const survivalClient = uiClientMode(schema, net => {
 	});
 	let state: Payload<typeof wave.data> | undefined;
 	let mine: Payload<typeof kit.data> | undefined;
+	let preview: keyof typeof gates | undefined;
+	const release = net.game && dress(net);
 	let hint = '';
-	function shoot() {
+	let nextShot = 0;
+	function shoot(picked?: number) {
 		const game = net.game, player = game?.player;
-		if (!game || !player || !state || !mine) return;
+		if (!game || !player || state?.phase !== 'Defend' || !mine?.hp || !mine.ammo) return;
+		if (performance.now() < nextShot) return;
 		let nearest = Infinity, target;
 		for (const id of state.targets) {
+			if (picked && id !== picked) continue;
 			const enemy = game.map.entitiesById.get(id);
 			if (!enemy || obstruction(game.map, player, enemy, false)) continue;
 			const d = distance(player, enemy);
@@ -38,25 +46,64 @@ export const survivalClient = uiClientMode(schema, net => {
 				nearest = d;
 			}
 		}
-		if (target) net.send(fire, { target: target.id, weapon: mine.weapon, x: target.x, y: target.y });
-		else {
+		if (target) {
+			// Keep repeated clicks and key repeat within the four commands per second budget.
+			nextShot = performance.now() + 250;
+			net.send(fire, { target: target.id, weapon: mine.weapon, x: target.x, y: target.y });
+		} else {
 			hint = 'No clear shot. Watch the stone entrances.';
 			draw();
 		}
 	}
+	net.interactPony = pony => {
+		if (!state?.targets.includes(pony.id)) return false;
+		shoot(pony.id);
+		return true;
+	};
 	function draw() {
-		if (!state || !mine) return;
+		net.preview = undefined;
+		if (!state || !mine) {
+			net.panel = undefined;
+			return;
+		}
 		const { phase, seconds, round, rounds, penalty, left } = state;
 		const { hp, weapon, ammo, credits, shopping, reply } = mine;
 		const actions: ModePanel['actions'] = [];
 		const offer = (item: string, label: string) => actions.push({ label, run: () => net.send(shop, { item, round }) });
+		let status = hint || reply;
 		let text = hp + ' HP · ' + ammo + ' rounds · ' + credits + ' credits';
+		if (!shopping || phase !== 'Prepare') preview = undefined;
 		if (phase === 'Joining') text = 'Waiting for the party…';
 		else if (phase === 'Prepare' && hp) {
-			if (shopping) {
+			if (preview) {
+				const side = preview, x = gates[side] * tileWidth;
+				const reason = mine[side] || (credits < prices.barricade ? 'Not enough credits.' : '');
+				const camera = net.game?.camera;
+				text += '\n' + (side === 'west' ? '← West entrance' : 'East entrance →');
+				if (camera && (x < camera.x || x > camera.x + camera.w)) text += ' · Zoom out';
+				status = reason || 'Block this doorway for the whole party?';
+				net.preview = (batch, season) => {
+					batch.globalAlpha = .65;
+					if (reason) batch.drawRect(0xff5454ff, x - 4, 15 * tileHeight, 8, 2 * tileHeight);
+					else {
+						for (const y of [15, 16]) drawWall(batch, barricade, 17, x, (y + .5) * tileHeight, false, season);
+						for (const y of [15, 16, 17]) drawWall(batch, barricade, 4, x, y * tileHeight + 3, false, season);
+					}
+				};
+				actions.push({ label: 'Build ' + side + ' · ' + prices.barricade, disabled: !!reason, run() {
+					preview = undefined;
+					net.send(shop, { item: side, round });
+					draw();
+				} });
+				actions.push({ label: 'Cancel', run() { preview = undefined; draw(); } });
+			} else if (shopping) {
 				offer('ammo', pack + ' rounds · ' + prices.ammo);
-				offer('west', 'West barricade · ' + prices.barricade);
-				offer('east', 'East barricade · ' + prices.barricade);
+				if (weapon !== 'rifle') {
+					if (round > 1) offer('rifle', 'Rifle · ' + prices.rifle);
+					else text += '\nRifle unlocks in wave 2.';
+				}
+				actions.push({ label: 'West barricade · ' + prices.barricade, run() { preview = 'west'; draw(); } });
+				actions.push({ label: 'East barricade · ' + prices.barricade, run() { preview = 'east'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
 				text += '\nDefend both stone entrances.';
@@ -64,16 +111,18 @@ export const survivalClient = uiClientMode(schema, net => {
 			}
 		} else if (phase === 'Defend') {
 			text += '\nZombies left · ' + left;
-			if (hp) actions.push({ label: ammo ? 'Fire ' + weapon : 'Out of ammunition', disabled: !ammo, run: shoot });
-			else text += '\nSpectating · wait for the party.';
+			if (hp) {
+				text += '\nTap a zombie or fire at the nearest.';
+				actions.push({ label: ammo ? 'Fire ' + weapon : 'Out of ammunition', disabled: !ammo, run: () => shoot() });
+			} else text += round < rounds ? '\nSpectating · return next wave.' : '\nSpectating · final wave.';
 		}
 		if (penalty) text += '\nDefender down · −' + penalty + ' credits each';
 		net.panel = {
 			title: 'Wave ' + round + '/' + rounds + ' · ' + phase + ' ' + seconds + 's',
-			text, actions, progress: phase === 'Joining' ? undefined : hp, status: hint || reply,
+			text, actions, progress: phase === 'Joining' ? undefined : hp, status,
 		};
 	}
 	net.on(wave, data => { state = data; hint = ''; draw(); });
 	net.on(kit, data => { mine = data; hint = ''; draw(); });
-	return () => { net.panel = undefined; };
+	return () => { release?.(); net.panel = undefined; };
 });

@@ -10,6 +10,7 @@ An Expedition server runs a small map on the same game engine as the social town
 - [Bind an action](./actions.md) to one of two identical barrels.
 - [Build a locked chest](./blueprint.md) with Blueprint and compare the direct action.
 - [Connect a lever to a door](./logic.md) with object logic, variables and messages.
+- [Defend the cabin](./survival.md) and compare the SDK and Blueprint shooting ranges in the lobby.
 - [Gather two branches](./pine.md) from one pine and change how fast it returns.
 - [Add a server-only mode](./mode.md) with its own map, spawn and sign.
 - [Install and update a mode](./distribution.md) with a staged rollback.

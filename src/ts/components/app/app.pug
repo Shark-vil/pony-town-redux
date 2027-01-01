@@ -20,7 +20,8 @@ ng-template(#gameCharacterModal)
 				(sendMessage)="messageToPony(chatBox, $event)")
 	editor-box#editor(*hasFeature="'editor'; also playing && isMod")
 	party-list#party-list
-	game-ui(*ngIf="playing && !account?.settings?.disableUI && (gameUi || modePanel)", [panel]="gameUi", [mode]="gameUi ? undefined : modePanel", (action)="sendUiAction($event)")
+	game-ui(*ngIf="playing && !account?.settings?.disableUI && (gameUi || modePanel)", [panel]="gameUi", [mode]="gameUi ? undefined : modePanel",
+		[class.with-map]="minimap?.visible", (action)="sendUiAction($event)")
 	settings-box#settings-box(#settingsBox [class.local-tools]="game.ownerTools")
 	swap-box#swap-box
 	.world-zoom(*ngIf="playing && !editingActions && !account?.settings?.disableUI", [class.with-map]="minimap?.visible"

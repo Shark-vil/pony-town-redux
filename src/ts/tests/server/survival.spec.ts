@@ -2,6 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { PARTY_LIMIT } from '../../common/constants';
 import { barrel } from '../../common/entities';
+import { logicUiMessages } from '../../common/logicUi';
 import { frame, Message } from '../../common/modeNetwork';
 import { EntityFlags } from '../../common/interfaces';
 import { obstruction } from '../../common/trace';
@@ -9,7 +10,7 @@ import { selectMode } from '../../modes/server';
 import { makeArena } from '../../modes/survival/server/layout';
 import { search } from '../../modes/survival/server/path';
 import { startRun } from '../../modes/survival/server/run';
-import { fire, kit, ready, roster, shop, wave } from '../../modes/survival/shared/messages';
+import { equipment, fire, kit, ready, roster, schema, shop, shot, wave } from '../../modes/survival/shared/messages';
 import { activeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { NotificationService } from '../../server/services/notification';
@@ -65,13 +66,61 @@ describe('Zombie Survival', () => {
 		function send<T>(m: Message<'command' | 'request', T>, value: T) {
 			return receiveMode(world, c, frame([ticket, ++sequence, m.id, m.version, value]), m.kind);
 		}
-		return { c, read, send, vote(value = true) { return send(ready, { value, revision: read(roster).revision }); } };
+		return { c, read, send, values, vote(value = true) { return send(ready, { value, revision: read(roster).revision }); } };
 	}
 
 	function invite(a: IClient, b: IClient) {
 		parties.invite(a, b);
 		notices.acceptNotification(b, b.notifications[0].id);
 		expect(b.party).equal(a.party).and.not.undefined;
+	}
+
+	for (const name of ['Blueprint practice', 'SDK practice']) {
+		it(name + ' moves and shoots one owned target, ignores stale input and cancels on travel', () => {
+			const { panel, event } = logicUiMessages(schema)!;
+			const a = join(), b = join();
+			const replies: string[] = [];
+			a.c.update = (_off, _on, _data, _regions, lines) => replies.push(...lines.map(line => line[1]));
+			const named = (label: string) => lobby.regions.flatMap(r => r.entities).find(e => e.name === label);
+			const sign = named(name)!;
+			const use = (player = a) => sign.interact!(sign, player.c);
+			use();
+			const target = named('Target')!;
+			expect(target.y).equal(15);
+			const { generation } = a.read(panel);
+			expect(a.read(panel)).include({ title: name, button: 'Cancel' });
+			use(b);
+			expect(b.c.saysQueue.map(s => s[1])).eql(['No clear shot. Try again near the stand.']);
+			b.read(roster);
+			expect(b.values.get(panel.id)).not.ok;
+			const cancel = { generation, value: '', element: 'button' };
+			b.send(event, cancel);
+			for (let i = 0; i < 12; i++) tick();
+			expect(target.y).equal(16);
+			a.send(event, cancel);
+			expect(named('Target')).undefined;
+			use();
+			const current = a.read(panel).generation;
+			expect(current).not.equal(generation);
+			a.send(event, cancel);
+			for (let i = 0; i < 20; i++) tick();
+			expect(a.read(panel).generation).equal(current);
+			expect(replies).empty;
+			for (let i = 0; i < 11; i++) tick();
+			expect(named('Target')).undefined;
+			expect(replies).eql(['Target down!']);
+			a.read(roster);
+			expect(a.values.get(panel.id)).not.ok;
+			use();
+			expect(named('Target')).ok;
+			a.vote();
+			tick();
+			tick();
+			tick(3100);
+			expect(named('Target')).undefined;
+			expect(a.read(kit)).include({ hp: 100, ammo: 12, credits: 40 });
+			expect(replies).eql(['Target down!']);
+		});
 	}
 
 	it('invalidates votes even when a party adds and removes a member between two ticks', () => {
@@ -211,13 +260,27 @@ describe('Zombie Survival', () => {
 		expect(obstruction(map, outside, inside)).undefined;
 	});
 
-	it('wins by firing through the real channel and rejects a different arena’s target', () => {
+	function defend(a: ReturnType<typeof join>) {
+		for (let i = 0; i < 500 && a.read(wave).phase === 'Defend'; i++) {
+			tick();
+			if (i % 7) continue;
+			const target = a.read(wave).targets.map(id => world.getEntityById(id)).find(t =>
+				t && !obstruction(a.c.map, a.c.pony, t, false));
+			if (target) a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
+		}
+	}
+
+	it('wins all three waves, refuses early and stale purchases, and rejects another arena’s target', () => {
 		const a = join(), b = join();
 		a.vote();
 		b.vote();
 		tick();
 		tick();
 		tick();
+		a.read(kit);
+		a.send(shop, { item: 'open', round: 1 });
+		a.send(shop, { item: 'rifle', round: 1 });
+		expect(a.read(kit)).include({ weapon: 'pistol', credits: 40, reply: 'The rifle unlocks in wave 2.' });
 		tick(20000);
 		tick();
 		const first = a.read(wave).targets[0], second = b.read(wave).targets[0];
@@ -228,17 +291,57 @@ describe('Zombie Survival', () => {
 		expect(first).not.equal(second);
 		shoot(second);
 		expect(a.read(kit).ammo).equal(12);
-		for (let i = 0; i < 250 && a.read(wave).phase === 'Defend'; i++) {
-			tick();
-			const id = a.read(wave).targets[0];
-			if (id && i % 6 === 0) shoot(id);
-		}
-		expect(a.read(wave).phase).equal('Victory');
-		expect(a.read(kit).ammo).equal(6);
+		defend(a);
+		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
+		expect(a.read(kit)).include({ credits: 80, ammo: 10 });
 		expect(b.read(kit).ammo).equal(12);
+		expect(b.values.has(shot.id)).false;
+		a.send(shop, { item: 'open', round: 2 });
+		a.send(shop, { item: 'rifle', round: 1 });
+		expect(a.read(kit).credits).equal(80);
+		a.send(shop, { item: 'rifle', round: 2 });
+		expect(a.read(kit)).include({ credits: 40, weapon: 'rifle', ammo: 12 });
+		expect(a.read(equipment).rifle).eql([a.c.pony.id]);
+		tick(18000);
+		defend(a);
+		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
+		tick(18000);
+		defend(a);
+		expect(a.read(wave).phase).equal('Victory');
+		expect(a.read(kit).ammo).equal(4);
 		tick(5100);
 		expect(a.c.map).equal(lobby);
 		expect(a.read(roster).ready).empty;
+	});
+
+	it('respawns a spectator on clear ground and scopes equipment and flashes to visible teammates', () => {
+		const a = join(), b = join();
+		invite(a.c, b.c);
+		a.vote();
+		b.vote();
+		tick();
+		tick();
+		tick();
+		expect(b.read(equipment).pistol).members([a.c.pony.id, b.c.pony.id]);
+		// Stagger the two attacks so a survivor can finish the wave after the west side falls.
+		for (const item of ['open', 'west', 'east']) b.send(shop, { item, round: 1 });
+		expect(b.read(kit).credits).equal(0);
+		a.c.hides.add(b.c.accountId);
+		expect(b.read(equipment).pistol).eql([b.c.pony.id]);
+		tick(20000);
+		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
+		expect(a.read(kit).hp).equal(0);
+		const enemy = world.getEntityById(b.read(wave).targets[0])!;
+		b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
+		expect(b.values.has(shot.id)).true;
+		expect(a.values.has(shot.id)).false;
+		a.c.hides.clear();
+		defend(b);
+		expect(a.values.has(shot.id)).true;
+		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
+		expect(a.read(kit)).include({ hp: 100, credits: 75 });
+		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).undefined;
+		expect(a.read(equipment).pistol).members([a.c.pony.id, b.c.pony.id]);
 	});
 
 	it('breaches the first reachable barricade and charges the entire party once per death', () => {

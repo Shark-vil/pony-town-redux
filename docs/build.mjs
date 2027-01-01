@@ -1,6 +1,7 @@
 import { relative, resolve } from 'node:path'
 import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import engine from './typedoc-engine.mjs'
 import sdk from './typedoc.mjs'
 
@@ -14,6 +15,11 @@ for (const name of ['index', 'gathering', 'inventory', 'rewards', 'chest', 'rule
 	paths.push('src/ts/modes/expedition/server/' + name + '.ts')
 }
 paths.push('src/ts/modes/expedition/shared/trader.ts', 'src/ts/modes/expedition/shared/reward.ts', 'src/ts/modes/expedition/client/rewards.ts')
+for (const name of ['index', 'practice', 'practiceBlueprint', 'run', 'rules', 'horde', 'defenses', 'layout', 'path']) {
+	paths.push('src/ts/modes/survival/server/' + name + '.ts')
+}
+paths.push('src/ts/modes/survival/client/index.ts', 'src/ts/modes/survival/client/equipment.ts', 'src/ts/modes/survival/shared/messages.ts',
+	'src/ts/server/combat.ts', 'src/ts/common/trace.ts', 'src/ts/tests/server/survival.spec.ts', 'src/ts/tests/server/combat.spec.ts')
 paths.push('src/ts/components/tools/tools-studio/tools-studio.ts', 'src/ts/client/studioAtlas.ts',
 	'src/ts/server/controllers/torchController.ts', 'src/ts/client/logicPreview.ts', 'src/ts/client/studioPreview.ts', 'src/ts/client/studioDraft.ts', 'src/ts/client/spriteLayers.ts',
 	'src/ts/tests/client/studio.spec.ts', 'src/ts/tests/client/spriteProject.spec.ts', 'src/ts/tests/client/mapEditor.spec.ts')
@@ -45,6 +51,8 @@ for (const path of paths) {
 	const source = readFileSync(resolve(game, path), 'utf8')
 	writeFileSync(target, '\uFEFF' + source.replace(/^\uFEFF/, ''))
 }
+const { practiceBlueprint } = createRequire(import.meta.url)('../src/ts/modes/survival/server/practiceBlueprint.ts')
+writeFileSync(resolve(output, 'source/practice.json'), JSON.stringify({ graph: practiceBlueprint }, null, 2) + '\n')
 for (const [name, options] of [['api', 'typedoc.mjs'], ['engine', 'typedoc-engine.mjs']]) {
 	execFileSync(process.execPath, [
 		resolve(import.meta.dirname, 'node_modules/typedoc/bin/typedoc'), '--options', resolve(import.meta.dirname, options),

@@ -153,6 +153,11 @@ export class ModeChannel {
 		return session;
 	}
 
+	/** @internal Use the event audience for a durable, per-viewer snapshot as well. */
+	nearby(actor: IClient, viewer: IClient) {
+		return actor.map === this.map && modeClientReady(this.world, actor) && !!this.recipient(actor, viewer, 'nearby');
+	}
+
 	/** @internal Check the same viewer and event budget before committing a private Use. */
 	canNotify(actor: IClient, event: Message<'event', string>) {
 		return channels.get(actor.map) === this && this.schema.find(event.id) === event &&
@@ -217,7 +222,11 @@ export class ModeChannel {
 		const handler = this.handlers.get(m.id);
 		if (!handler) return { error: 'refused' };
 		const result = handler(actor, m.data.read(data));
-		if (m.kind === 'command') return { data: '' };
+		if (m.kind === 'command') {
+			// A player can play entirely through a mode panel without moving or chatting.
+			actor.lastPacket = this.world.now;
+			return { data: '' };
+		}
 		return result === undefined ? { error: 'refused' } : { data: frame(m.reply!.read(result)) };
 	}
 

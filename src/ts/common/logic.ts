@@ -100,7 +100,7 @@ export interface LogicContext {
 	after(seconds: number, run: () => void): void;
 	startTimer(name: string, seconds: number): void;
 	cancelTimer(name: string): void;
-	/** Tile coordinates of a current logic object or player. */
+	/** Tile coordinates of a current logic object, owned NPC or player. */
 	position(ref: string | null): Vector | null;
 	setPosition(ref: string | null, at: Vector): boolean;
 	collision(ref: string | null): boolean | null;
@@ -111,15 +111,25 @@ export interface LogicContext {
 	spawnSign(at: Vector, label: string, text: string): string | null;
 	/** Opt into this object's combat session from Use. The map builder registers the available definitions. */
 	enterCombat(player: string | null): boolean;
+	/** Release the actor's equipment and NPCs. Old contexts cannot control a new session. */
 	leaveCombat(player: string | null): boolean;
+	/** Read the participating actor or an owned NPC. A missing or retired reference returns null. */
 	health(ref: string | null): number | null;
+	/** Apply 1–10000 damage. Reaching zero emits death once and retires a defeated NPC. */
 	damage(ref: string | null, amount: number): boolean;
+	/** Restore a dead actor at the first vacant point in the named spawn group. */
 	respawn(player: string | null, spawn: string): boolean;
+	/** Create a registered NPC on vacant ground. The returned object reference lasts up to two minutes. */
 	spawnNpc(kind: string, at: Vector): string | null;
+	/** Start a straight leg of up to eight tiles. A later obstruction stops the NPC. */
 	moveNpc(ref: string | null, at: Vector): boolean;
+	/** Select a different registered weapon with its starting rounds. Keeps the firing cooldown. */
 	equip(player: string | null, weapon: string): boolean;
+	/** Read the actor's supply. Returns zero before equipping and null outside the session. */
 	ammo(player: string | null): number | null;
+	/** Add whole rounds to the equipped weapon, up to 10000 total. */
 	refill(player: string | null, rounds: number): boolean;
+	/** Aim in tile coordinates at an owned NPC. Only a clear, in-range hit consumes a round. */
 	shoot(player: string | null, weapon: string, target: string | null, aim: Vector): boolean;
 	remove(ref: string | null): boolean;
 	/** Private system message. */

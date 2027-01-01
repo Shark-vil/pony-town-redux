@@ -118,14 +118,14 @@ export const meadowClient: ClientMode = {
 };
 ```
 
-In [modes/client.ts](/source/src/ts/modes/client.ts.txt), import `meadowClient` from `'./meadow/client'` and replace `export const clientModes: ClientMode[] = [];` with `export const clientModes: ClientMode[] = [meadowClient];`. Keep the pine view and checks.
+In [modes/client.ts](/source/src/ts/modes/client.ts.txt), import `meadowClient` from `'./meadow/client'` and append it to the existing list as `export const clientModes: ClientMode[] = [survivalClient, meadowClient];`. Keep the pine view and checks.
 
 ## 4. Test, diagnose and remove
 
 1. Use the [build and launch commands](./mode.md#_4-build-and-play), then select Meadow through Play. Use the token checks here in place of the original greeting. Both players start with **Bag 0** and **Chest 1/1**. The first number is replicated stock. The second comes from a read-only capacity request on each stock change. Move more than four tiles away and press **Take**. Expect `refused` and unchanged counts. Return to the sign.
 2. Press **Take** together. Expect one **Bag 1**, one **Bag 0** and both **Chest 0/1**. Swap characters. The old handle closes, the sign still has capacity one and the new character has its own bag. Rejoin using the same character. The latest values return. A one-time event does not replay. Restarting the process resets this example.
 3. [Build the Native equivalent](./network-native.md) or compare [Native requests](./network-rpc.md) and [recipient paths](./network-state.md). Use [the focused fixtures](/source/src/ts/tests/server/modeNetwork.spec.ts.txt) for hidden players, another instance, stale calls and late replies.
-4. Remove the client import and restore the empty array. [Remove Meadow](./mode.md#_5-undo-the-example), rebuild and rejoin town and Expedition. Keep the original server IDs and database.
+4. Remove the Meadow client import and its array entry. Keep `survivalClient`. [Remove Meadow](./mode.md#_5-undo-the-example), rebuild and rejoin the original servers. Keep their IDs and database.
 
 ### Delivery and errors
 

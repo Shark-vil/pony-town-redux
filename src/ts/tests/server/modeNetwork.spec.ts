@@ -53,6 +53,22 @@ function setup() {
 }
 
 describe('Mode network', () => {
+	it('counts a live mode command as player activity without counting sync, invalid frames or replays', () => {
+		const { channel, world, a } = setup();
+		channel.on(ready, () => {});
+		a.actor.lastPacket = 100;
+		a.tick();
+		const send = (seq: number, body: unknown) =>
+			receiveMode(world, a.actor, frame([a.ticket, seq, ready.id, ready.version, body]), 'command');
+		send(1, { extra: true });
+		expect(a.actor.lastPacket).equal(100);
+		send(2, {});
+		expect(a.actor.lastPacket).equal(world.now);
+		world.now += 1000;
+		send(2, {});
+		expect(a.actor.lastPacket).equal(world.now - 1000);
+	});
+
 	it('uses strict readers for bounded typed values', () => {
 		const signed = integer(8, true);
 		const data = record({ n: signed, f: finite, l: list(boolean, 2), t: text(2), b: bytes(3) });

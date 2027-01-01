@@ -15,7 +15,9 @@ import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { findEntitiesInBounds } from './serverMap';
 import type { World } from './world';
 
+/** @inline */
 interface Weapon { damage: number; range: number; cooldownMs: number; rounds: number; }
+/** @inline */
 interface Npc { name: string; appearance: PonyInfo; health: number; speed: number; }
 
 /** Only a server map builder supplies these definitions. Graphs select entries by key. */

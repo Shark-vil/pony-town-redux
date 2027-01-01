@@ -11,6 +11,7 @@ import { liveClearance } from '../../../server/placement';
 import { findEntitiesInBounds } from '../../../server/serverMap';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { World } from '../../../server/world';
+import { barricade, gates } from '../shared/messages';
 
 type Edge = { x: number; y: number; type: TileType; };
 interface Block { edges: Edge[]; hits: number; }
@@ -40,16 +41,22 @@ export class Defenses {
 		this.blocks.add({ edges: [{ x, y, type }], hits: 3 });
 	}
 
-	barricade(side: 'west' | 'east'): string | undefined {
-		const x = side === 'west' ? 10 : 22;
-		const edges = [15, 16].map(y => ({ x, y, type: TileType.WallV }));
-		for (const { y, type } of edges) {
-			if (!this.walls.canEdit(x, y, type) || this.walls.hasWall(x, y, type)) return 'Already barricaded.';
+	check(side: 'west' | 'east'): string {
+		const x = gates[side];
+		for (const y of [15, 16]) {
+			if (!this.walls.canEdit(x, y, TileType.WallV) || this.walls.hasWall(x, y, TileType.WallV)) return 'Already barricaded.';
 			const area = liveClearance(placementFootprint(woodenWalls.wallVShort(x, y + .5)));
 			if (findEntitiesInBounds(this.map, area).some(e => e.type === PONY_TYPE)) return 'Move clear of the doorway.';
 		}
-		if (obstruction(this.map, { x, y: 15.3 }, { x, y: 16.7 })) return 'The entrance is blocked.';
-		for (const { y, type } of edges) this.walls.setWall(x, y, type, { ...plainWood, material: 0, color: 1 });
+		return obstruction(this.map, { x, y: 15.3 }, { x, y: 16.7 }) ? 'The entrance is blocked.' : '';
+	}
+
+	barricade(side: 'west' | 'east'): string | undefined {
+		const refused = this.check(side);
+		if (refused) return refused;
+		const x = gates[side];
+		const edges = [15, 16].map(y => ({ x, y, type: TileType.WallV }));
+		for (const { y, type } of edges) this.walls.setWall(x, y, type, barricade);
 		this.blocks.add({ edges, hits: 5 });
 		this.revision++;
 		return undefined;

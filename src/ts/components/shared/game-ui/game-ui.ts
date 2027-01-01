@@ -15,7 +15,8 @@ export class GameUi implements OnChanges {
 	@Output() action = new EventEmitter<UiEvent>();
 	value = '';
 	ngOnChanges() { this.value = ''; }
-	trackAction(index: number) { return index; }
+	// Keep focus across timer ticks, but don't transfer a held key to a different action.
+	trackAction(_index: number, action: ModePanel['actions'][number]) { return action.label; }
 	press() {
 		if (this.panel?.enabled) this.action.emit({ generation: this.panel.generation, element: 'button', value: '' });
 	}

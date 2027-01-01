@@ -441,7 +441,17 @@ export const enum PonyStateFlags {
 	FaceForward = 2,
 }
 
+/** Local pose attachments. Draw within the current animation and facing transforms. */
+export interface PonyEquipment {
+	magic?: boolean;
+	mouth?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	head?(batch: PaletteSpriteBatch, magicColor: number): void;
+	back?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	side?(batch: PaletteSpriteBatch, x: number, y: number): void;
+}
+
 export interface PonyState {
+	equipment?: PonyEquipment;
 	animation: BodyAnimation;
 	animationFrame: number;
 	headAnimation: HeadAnimation | undefined;

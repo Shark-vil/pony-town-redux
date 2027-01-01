@@ -1,11 +1,12 @@
 import { readSign } from '../../../server/mapActions';
 import { modeClientReady } from '../../../server/modeNetwork';
-import { createChannel } from '../../../server/sdk';
+import { createChannel, mapLogic } from '../../../server/sdk';
 import type { IClient } from '../../../server/serverInterfaces';
 import type { World } from '../../../server/world';
 import { ready, roster, schema } from '../shared/messages';
 import { startRun } from './run';
 import { makeLobby } from './layout';
+import { installPractice } from './practice';
 
 function revision(client: IClient) {
 	const party = client.party;
@@ -20,6 +21,7 @@ export const survival = {
 		const lobby = makeLobby(world);
 		world.maps.push(lobby);
 		const net = createChannel(world, lobby, schema);
+		installPractice(mapLogic(world, lobby));
 		const votes = new WeakMap<IClient, string>();
 		let next = 0;
 		const present = (c: IClient) => c.map === lobby && modeClientReady(world, c);

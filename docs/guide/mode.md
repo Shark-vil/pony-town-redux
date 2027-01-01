@@ -28,10 +28,10 @@ In [src/ts/modes/server.ts](/source/src/ts/modes/server.ts.txt), add this import
 import { meadow } from './meadow/server';
 ```
 
-Replace the existing `const modes = [town, expedition];` line with this one.
+Append Meadow to the existing list.
 
 ```ts
-const modes = [town, expedition, meadow];
+const modes = [town, expedition, survival, meadow];
 ```
 
 The server uses this list to check configuration and select a mode at startup. No client or shared registration is needed for an existing sign.

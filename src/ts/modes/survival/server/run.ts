@@ -1,16 +1,17 @@
+import { EntityState } from '../../../common/interfaces';
 import { obstruction } from '../../../common/trace';
-import { randomPoint } from '../../../common/utils';
+import { randomPoint, setFlag } from '../../../common/utils';
 import { Combat } from '../../../server/combat';
-import { canUseObject } from '../../../server/entityUtils';
+import { canUseObject, updateEntityState } from '../../../server/entityUtils';
 import { modeClientReady } from '../../../server/modeNetwork';
 import { createChannel } from '../../../server/sdk';
 import type { IClient, ServerMap } from '../../../server/serverInterfaces';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
-import { fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { equipment, fire, kit, pack, prices, schema, shop, shot, wave } from '../shared/messages';
 import { Horde } from './horde';
 import { makeArena } from './layout';
-import { rules, seats } from './rules';
+import { rules, seats, waves } from './rules';
 
 interface Defender {
 	character: string;
@@ -31,20 +32,32 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	let until = world.now + 30000;
 	let penaltyUntil = 0;
 	let horde: Horde | undefined;
-	const round = 1;
+	let round = 1;
 	map.admit = c => phase === 'Joining' && roster.get(c)?.character === c.characterId && c.map === lobby &&
 		c.isConnected && !c.offline && !c.shadowed && world.clientsByAccount.get(c.accountId) === c;
 
 	net.state(wave, () => ({
-		phase, round, rounds: 1, players: roster.size, seconds: Math.max(0, Math.ceil((until - world.now) / 1000)),
+		phase, round, rounds: waves.length, players: roster.size, seconds: Math.max(0, Math.ceil((until - world.now) / 1000)),
 		left: horde?.left || 0, targets: horde?.targets || [], penalty: world.now < penaltyUntil ? 5 : 0,
 	}));
+	net.viewerState(equipment, viewer => {
+		const pistol: number[] = [], rifle: number[] = [];
+		for (const [c, p] of roster) {
+			const f = combat.get(p.ref);
+			if (f?.health && (c === viewer || net.nearby(c, viewer))) {
+				if (f.weapon === 'pistol') pistol.push(c.pony.id);
+				if (f.weapon === 'rifle') rifle.push(c.pony.id);
+			}
+		}
+		return { pistol, rifle };
+	});
 	net.viewerState(kit, client => {
 		const p = roster.get(client);
 		const f = p && combat.get(p.ref);
 		return {
 			hp: f?.health || 0, ammo: f?.ammo || 0, weapon: f?.weapon || '',
 			credits: p?.credits || 0, shopping: !!p?.shopping, reply: p?.reply || '',
+			west: p?.shopping ? defenses.check('west') : '', east: p?.shopping ? defenses.check('east') : '',
 		};
 	});
 
@@ -62,6 +75,14 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			return '';
 		}
 		if (!p.shopping) return 'Open the crate first.';
+		if (item === 'rifle') {
+			if (round < 2) return 'The rifle unlocks in wave 2.';
+			if (f.weapon === 'rifle') return 'Rifle already equipped.';
+			if (p.credits < prices.rifle) return 'Not enough credits.';
+			if (!combat.equip(p.ref, 'rifle')) return 'Cannot equip a rifle.';
+			p.credits -= prices.rifle;
+			return 'Rifle equipped with 12 rounds.';
+		}
 		if (item === 'ammo') {
 			if (p.credits < prices.ammo) return 'Not enough credits.';
 			if (!combat.refill(p.ref, pack)) return 'No room for more ammunition.';
@@ -87,10 +108,37 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 		const p = roster.get(c);
 		if (!p || phase !== 'Defend' || !horde || !combat.get(p.ref)?.health) return;
 		if (combat.shoot(p.ref, weapon, horde.target(target), [x, y])) {
+			const reversed = weapon === 'pistol' && !!(c.pony.state & EntityState.HeadTurned);
+			const facing = setFlag(c.pony.state, EntityState.FacingRight, (x > c.pony.x) !== reversed);
+			if (facing !== c.pony.state && !c.pony.vx) updateEntityState(c.pony, facing);
+			net.send(c, 'nearby', shot, { player: c.pony.id, target });
 			p.reply = '';
-			if (!horde.left) finish('Victory');
+			if (!horde.left) {
+				if (round === waves.length) finish('Victory');
+				else {
+					round++;
+					prepare();
+				}
+			}
 		} else p.reply = 'Wait for a clear shot in range.';
 	});
+
+	function prepare() {
+		phase = 'Prepare';
+		until = world.now + waves[round - 1].prepare;
+		horde = undefined;
+		for (const [c, p] of roster) {
+			if (round === 1) {
+				p.ref = combat.join(c, death);
+				combat.equip(p.ref, 'pistol');
+			} else {
+				p.credits += 40;
+				combat.respawn(p.ref, 'cabin');
+				combat.refill(p.ref, 4);
+				p.reply = 'Wave cleared · +40 credits, +4 rounds.';
+			}
+		}
+	}
 
 	function finish(result: 'Victory' | 'Defeat') {
 		phase = result;
@@ -120,12 +168,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 				}
 			}
 			if (phase === 'Joining' && arrived && arrived === roster.size) {
-				for (const [c, p] of roster) {
-					p.ref = combat.join(c, death);
-					combat.equip(p.ref, 'pistol');
-				}
-				phase = 'Prepare';
-				until = world.now + 20000;
+				prepare();
 			}
 			if (phase === 'Defend') {
 				if (!living() || world.now >= until) return finish('Defeat');
@@ -140,7 +183,8 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 				}
 				phase = 'Defend';
 				until = world.now + 90000;
-				horde = new Horde(map, defenses, combat, Math.min(12, 2 + roster.size));
+				const plan = waves[round - 1];
+				horde = new Horde(map, defenses, combat, Math.min(12, plan.count + roster.size - 1), plan.interval);
 				return;
 			}
 			phase = 'Return';

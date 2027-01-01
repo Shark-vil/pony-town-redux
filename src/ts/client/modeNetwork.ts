@@ -2,6 +2,9 @@ import { boundedFrame, Contract, frame, Message } from '../common/modeNetwork';
 import type { GameServer } from '../common/serverContracts';
 import { uiClientMode } from './logicUiMode';
 import type { PonyTownGame } from './game';
+import type { Pony, PonyEquipment } from './interfaces';
+import type { PaletteSpriteBatch } from '../graphics/interfaces';
+import type { Season } from '../common/interfaces';
 
 /** Local buttons for a typed channel. The server still authorizes each request. */
 export interface ModePanel {
@@ -28,6 +31,9 @@ function notify(run: () => void) {
 /** A single live map session. Old handles cannot send after travel. */
 export class ClientChannel {
 	panel?: ModePanel;
+	equipment?: (pony: Pony) => PonyEquipment | undefined;
+	interactPony?: (pony: Pony) => boolean;
+	preview?: (batch: PaletteSpriteBatch, season: Season) => void;
 	private listeners = new Map<string, Listener>();
 	private pending = new Set<() => void>();
 	private sent = 0;
@@ -122,6 +128,7 @@ export class ClientChannel {
 		this.listeners.clear();
 		this.received.clear();
 		this.panel = undefined;
+		this.equipment = this.interactPony = this.preview = undefined;
 	}
 }
 

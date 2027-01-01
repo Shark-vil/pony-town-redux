@@ -1127,7 +1127,8 @@ export class PonyTownGame implements Game {
 						}
 					} else if (pickedEntity && (!holdingTool || !editableMap || hasFlag(pickedEntity.flags, EntityFlags.IgnoreTool))) {
 						if (pickedEntity.type === PONY_TYPE) {
-							this.select(pickedEntity as Pony);
+							const pony = pickedEntity as Pony;
+							if (!this.socket?.client?.modes?.channel?.interactPony?.(pony)) this.select(pony);
 						} else if (entityInRange(pickedEntity, player)) {
 							server.interact(pickedEntity.id);
 						}
@@ -1638,6 +1639,13 @@ export class PonyTownGame implements Game {
 		}
 
 		if (!this.hideText) {
+			const preview = this.socket?.client?.modes?.channel?.preview;
+			if (preview) {
+				paletteBatch.save();
+				paletteBatch.translate(-camera.x, -camera.actualY);
+				preview(paletteBatch, drawOptions.season);
+				paletteBatch.restore();
+			}
 			drawPresence(paletteBatch, this.map.entitiesDrawable, this.player, this.camera, this.hover, palettes, this.settings.account);
 			drawNames(
 				paletteBatch, this.map.entitiesWithNames, this.player, this.party, this.camera, this.hover, this.mod, palettes);

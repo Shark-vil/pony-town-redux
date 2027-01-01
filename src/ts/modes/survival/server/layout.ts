@@ -6,6 +6,7 @@ import { createSignWithText } from '../../../server/sdk';
 import { createServerMap, setTile } from '../../../server/serverMap';
 import type { World } from '../../../server/world';
 import { Defenses } from './defenses';
+import { gates } from '../shared/messages';
 
 function island(world: World, id: string) {
 	const map = createServerMap(id, MapType.Island, 4, 4, TileType.Water);
@@ -40,7 +41,7 @@ export function makeLobby(world: World) {
 		art.bench1(11, 17), art.bench1(21, 17), art.flowerPatch3(12, 18), art.rock2(21, 19),
 		art.woodenFencePole1(14, 19), art.woodenFenceBeamH1(13.5, 19), art.woodenFencePole2(13, 19),
 		art.woodenFencePole1(18, 19), art.woodenFenceBeamH1(18.5, 19), art.woodenFencePole2(19, 19),
-		createSignWithText(16, 14, 'Zombie Survival', 'Invite friends or go solo. Choose Ready to defend the island cabin.'),
+		createSignWithText(16, 14, 'Zombie Survival', 'Try either practice sign. Invite friends or go solo. Ready starts three waves.'),
 	]) world.addEntity(prop, map);
 	return map;
 }
@@ -55,7 +56,7 @@ export function makeArena(world: World, instance: string) {
 		defenses.wall(x, 21, TileType.WallH);
 		for (let y = 11; y < 21; y++) setTile(map, x, y, TileType.Wood);
 	}
-	for (const x of [10, 22]) {
+	for (const x of Object.values(gates)) {
 		for (let y = 11; y < 21; y++) {
 			if (y === 15 || y === 16) {
 				setTile(map, x - 1, y, TileType.Stone);

@@ -315,6 +315,10 @@ Character positions use the server ID. An unavailable saved destination falls ba
 
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
+### Optional Zombie Survival server
+
+Keep town as the default. Use a separate server ID and `"mode": "survival"` for the cooperative [Zombie Survival demo](src/ts/modes/survival/README.md). Run `npm run build-sprites` once for the new artwork. Follow the [local configuration and Play steps](docs/guide/survival.md#start-a-local-server) to start both processes. Players can practice with either lobby sign and ready up solo or in a party. Each run has its own cabin and lasts up to three waves. Leaving forfeits the seat. Match credits, equipment and barricades reset on return.
+
 ### NOTE!
 
 You **MUST** provide **unique**, **random** values for the `secret` and `token` fields of your config. It is **extremely dangerous** to leave these as default, as these values serve as authentication tokens for internal APIs and session cookies.
@@ -516,7 +520,7 @@ Follow [Two players and one reward](docs/guide/index.md#two-players-and-one-rewa
 
 The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.
 
-The [graphics guide](plans/graphics-guide.md) explains the optional Enhanced lighting setting, seasonal surfaces and how to inspect rendering costs. Both modes use the same server settings and map format.
+The [graphics guide](plans/graphics-guide.md) explains the optional Enhanced lighting setting, seasonal surfaces and how to inspect rendering costs. The bundled modes use the same server settings and map format.
 
 For local testing only, set `servers[].flags.localDebug` to `true` on the intended server in `config.json` and restart it. The default is off. The server requires a loopback host, no proxy and an owner account. Keep the Compose loopback binding. Rebuild the client and server together for the appended `localDebug` socket method.
 

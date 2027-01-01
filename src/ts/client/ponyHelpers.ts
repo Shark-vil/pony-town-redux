@@ -53,6 +53,7 @@ export function isStateEqual(a: PonyState, b: PonyState) {
 		a.blinkFrame === b.blinkFrame &&
 		a.blushColor === b.blushColor &&
 		a.holding === b.holding &&
+		a.equipment === b.equipment &&
 		a.expression === b.expression &&
 		a.drawFaceExtra === b.drawFaceExtra &&
 		a.flags === b.flags;

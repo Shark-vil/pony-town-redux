@@ -522,7 +522,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 		updatePonyExpression(pony, pony.expr, safe);
 	}
 
-	if ((pony.state & EntityState.Magic) !== 0) {
+	if ((pony.state & EntityState.Magic) !== 0 || state.equipment?.magic) {
 		playAnimation(pony.magicEffect, magicAnimation);
 	} else {
 		playAnimation(pony.magicEffect, undefined);

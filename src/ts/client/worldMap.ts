@@ -520,6 +520,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
 	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
+	const equipment = game.socket?.client?.modes?.channel?.equipment;
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -533,6 +534,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if (entity.type === PONY_TYPE) {
 			const pony = entity as Pony;
+			pony.ponyState.equipment = equipment?.(pony);
 			const previousState = pony.animator.state;
 			// Startup randomizes the animator after publishing the first visible frame.
 			const audible = nearby || (sounds && pony === game.player);
