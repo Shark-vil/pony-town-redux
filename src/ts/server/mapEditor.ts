@@ -208,7 +208,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			else {
 				const action = resolveBinding(world.mode, request.object);
 				if (typeof action === 'string') return { error: action };
-				if (!validObject(request.object, layout)) return { error: 'Check the sprite, position, label, collision and use range.' };
+				if (!validObject(request.object, layout, world.mode.operations)) return { error: 'Check the sprite, position, label, collision and use range.' };
 				const logicKey = request.object.logic?.key;
 				if (logicKey !== undefined && objects.some((o, i) => i !== index && o.logic?.key === logicKey))
 					return { error: 'Logic key ' + logicKey + ' is already used in this map.' };

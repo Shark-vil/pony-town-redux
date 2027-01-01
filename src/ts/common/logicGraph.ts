@@ -7,12 +7,15 @@ import {
 	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
-import type { ObjectLogic } from './mapEditor';
+import { validDialogue, validStock } from './trader';
+import { validArgument } from './blueprint';
+import type { MapOperation, ObjectLogic, UseValue } from './mapEditor';
 
 export interface LogicNode {
 	id: string;
 	op: string;
 	version: number;
+	moduleVersion?: number;
 	/** Variable, message or timer name for nodes that need one. */
 	name?: string;
 	/** Literal values for data inputs without a wire. */
@@ -34,7 +37,8 @@ export interface Port { name: string; type: PortType; }
 
 export interface NodeSpec {
 	op: string;
-	category: 'Event' | 'Flow' | 'Logic' | 'Math' | 'Text' | 'Vector' | 'List' | 'Variable' | 'Object' | 'Player';
+	category: 'Event' | 'Flow' | 'Logic' | 'Math' | 'Text' | 'Vector' | 'List' | 'Variable' | 'Object' | 'Player' | 'Use';
+	operation?: MapOperation;
 	title: string;
 	inputs: Port[];
 	outputs: Port[];
@@ -49,7 +53,8 @@ type Read = (input: string) => Value;
 type Pure = (read: Read, ctx: LogicContext, node: LogicNode, event: LogicEvent) => Record<string, Value>;
 type Act = (read: Read, ctx: LogicContext, node: LogicNode, event: LogicEvent) => { out?: string; values?: Record<string, Value> };
 
-const specs = new Map<string, NodeSpec & { pure?: Pure; act?: Act }>();
+type Definition = NodeSpec & { pure?: Pure; act?: Act };
+const specs = new Map<string, Definition>();
 
 function ports(list: string): Port[] {
 	return list ? list.split(' ').map(p => {
@@ -236,7 +241,24 @@ act('player.say', 'Player', 'Private message', 'player:player text:string', '', 
 /** Serialized size of one object's logic, bounded by the editor socket. */
 export const LOGIC_BYTES = 3000;
 export const nodeSpecs: readonly NodeSpec[] = [...specs.values()];
-export const getSpec = (op: string): NodeSpec | undefined => specs.get(op);
+export function operationSpec(operation: MapOperation): NodeSpec {
+	const inputs = operation.type === 'offer' ? 'dialogue:string stock:int' : operation.type === 'integer' ? 'value:int' : 'value:string';
+	return { op: 'use:' + operation.id, category: 'Use', title: operation.name, operation,
+		inputs: ports(inputs), outputs: [], exec: ['done', 'refused'], execIn: true };
+}
+
+export function operationArgument(op: MapOperation, args: Readonly<Record<string, Value>>): UseValue | undefined {
+	if (!plain(args)) return;
+	const value = op.type === 'offer' ? args : Object.keys(args).length === 1 && Object.hasOwn(args, 'value') ? args.value : undefined;
+	return validArgument(op, { [op.field]: value as UseValue }) ? value as UseValue : undefined;
+}
+
+export function getSpec(op: string, operations?: readonly MapOperation[]): NodeSpec | undefined {
+	const builtIn = specs.get(op);
+	if (builtIn || typeof op !== 'string' || !op.startsWith('use:')) return builtIn;
+	const operation = operations?.find(entry => entry.id === op.slice(4));
+	return operation && operationSpec(operation);
+}
 export const emptyGraph = (): LogicGraph => ({ schema: 2, variables: [], nodes: [], execution: [], values: [] });
 
 export interface GraphIssue {
@@ -253,14 +275,14 @@ const only = (v: unknown, keys: string[]) => plain(v) && Object.keys(v).every(k 
 const id = (v: unknown) => typeof v === 'string' && /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(v) && !(v in Object.prototype);
 
 /** The editor and server validate the complete binding, including its lookup key, area and wire budget. */
-export function objectLogicError(logic: ObjectLogic): GraphIssue | undefined {
+export function objectLogicError(logic: ObjectLogic, operations?: readonly MapOperation[]): GraphIssue | undefined {
 	if (!only(logic, ['graph', 'key', 'area'])) return { message: 'Invalid object logic.' };
 	const { key, area } = logic;
 	if (key !== undefined && (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(key))) return { message: 'Invalid logic key.' };
 	if (area !== undefined && (!only(area, ['w', 'h']) || ![area.w, area.h].every(n => Number.isFinite(n) && n > 0 && n <= 16)))
 		return { message: 'Area width and height must be greater than 0 and at most 16 tiles.' };
 	if (stringLengthInBytes(JSON.stringify(logic)) > LOGIC_BYTES) return { message: 'Logic is over ' + LOGIC_BYTES + ' bytes.' };
-	return logicError(logic.graph);
+	return logicError(logic.graph, operations);
 }
 
 export function validVariables(variables: readonly Variable[]) {
@@ -282,7 +304,7 @@ function portType(graph: LogicGraph, node: LogicNode, port: Port): PortType {
 }
 
 /** The first problem with its node and port. An unfinished graph can be edited but never compiled. */
-export function logicError(graph: LogicGraph): GraphIssue | undefined {
+export function logicError(graph: LogicGraph, operations?: readonly MapOperation[]): GraphIssue | undefined {
 	if (!only(graph, ['schema', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2) return { message: 'Unknown graph schema.' };
 	if (!validVariables(graph.variables)) return { message: 'Check variable names, types, scopes and initial values.' };
 	if (!Array.isArray(graph.nodes) || graph.nodes.length > 96 || !Array.isArray(graph.execution) || graph.execution.length > 160 ||
@@ -290,10 +312,12 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 	const nodes = new Map<string, LogicNode>();
 	const handlers = new Set<string>();
 	for (const node of graph.nodes) {
-		if (!only(node, ['id', 'op', 'version', 'name', 'values']) || !id(node.id) || nodes.has(node.id)) return { message: 'Duplicate or invalid node ID.' };
+		if (!only(node, ['id', 'op', 'version', 'moduleVersion', 'name', 'values']) || !id(node.id) || nodes.has(node.id)) return { message: 'Duplicate or invalid node ID.' };
 		nodes.set(node.id, node);
-		const spec = specs.get(node.op);
-		if (!spec || node.version !== 1) return { node: node.id, message: 'Unknown node or version: ' + String(node.op).slice(0, 48) + ' v' + node.version + '.' };
+		const spec = getSpec(node.op, operations);
+		const op = spec?.operation;
+		if (!spec || node.version !== (op?.version ?? 1) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
+			return { node: node.id, message: 'Unknown node or version: ' + (typeof node.op === 'string' ? node.op.slice(0, 80) : '?') + '.' };
 		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
 		if (spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
 		if (spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
@@ -323,7 +347,7 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 				return { message: 'Invalid wire.' };
 			const from = split(edge[0]), to = split(edge[1]);
 			if (!from.node || !to.node) return { message: 'Wire points to a missing node.' };
-			const a = specs.get(from.node.op)!, b = specs.get(to.node.op)!;
+			const a = getSpec(from.node.op, operations)!, b = getSpec(to.node.op, operations)!;
 			const bad = { node: to.node.id, port: to.port, message: 'Incompatible wire ' + edge[0] + ' → ' + edge[1] + '.' };
 			if (kind === 'exec') {
 				if (!a.exec.includes(from.port) || !b.execIn || to.port !== 'in' || used.has(edge[0])) return bad;
@@ -349,13 +373,21 @@ export function logicError(graph: LogicGraph): GraphIssue | undefined {
 	const cycle = graph.nodes.find(n => cyclic(n.id));
 	if (cycle) return { node: cycle.id, message: 'Wires form a cycle. Use For or For each to repeat.' };
 	for (const node of graph.nodes) {
-		for (const port of specs.get(node.op)!.inputs) {
+		const spec = getSpec(node.op, operations)!;
+		for (const port of spec.inputs) {
+			if (used.has('>' + node.id + '.' + port.name)) continue;
+			if (spec.operation) {
+				const value = node.values?.[port.name];
+				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
+					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);
+				if (!valid) return { node: node.id, port: port.name, message: 'Check ' + port.name + ' for ' + spec.title + '.' };
+			}
 			// An unwired player input on a variable node means "not a player variable".
 			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
 			// A message and a UI panel can carry no payload.
 			if ((node.op === 'object.send' && port.name === 'value') ||
 				(node.op === 'ui.show' && ['text', 'progress', 'button'].includes(port.name))) continue;
-			if (!used.has('>' + node.id + '.' + port.name) && node.values?.[port.name] === undefined)
+			if (node.values?.[port.name] === undefined)
 				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
 		}
 	}
@@ -386,11 +418,12 @@ interface Run {
 type Signal = 'break' | 'return' | undefined;
 
 /** Compile a valid graph to the same Behavior shape used by TypeScript authors. */
-export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void): Behavior {
-	const issue = logicError(graph);
+export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, operations?: readonly MapOperation[]): Behavior {
+	const issue = logicError(graph, operations);
 	if (issue) throw new Error((issue.node ? issue.node + ' · ' : '') + issue.message);
 	const source: LogicGraph = JSON.parse(JSON.stringify(graph));
 	const nodes = new Map(source.nodes.map(n => [n.id, n]));
+	const definitions = new Map<string, Definition>(source.nodes.map(n => [n.id, getSpec(n.op, operations)!]));
 	const inputs = new Map(source.values.map(([from, to]) => [to, from]));
 	const wires = new Map(source.execution.map(([from, to]) => [from, to.split('.')[0]]));
 
@@ -405,7 +438,7 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void):
 			if (from) {
 				const [id, port] = from.split('.');
 				const other = nodes.get(id)!;
-				const spec = specs.get(other.op)!;
+				const spec = definitions.get(other.id)!;
 				if (spec.pure) {
 					// Pure nodes are recomputed on every pull, so they always see current state.
 					spend(run);
@@ -420,7 +453,7 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void):
 				result = node.values?.[name] ?? null;
 			}
 			// Untyped sources are checked where they meet a typed input.
-			const type = specs.get(node.op)!.inputs.find(p => p.name === name)!.type;
+			const type = definitions.get(node.id)!.inputs.find(p => p.name === name)!.type;
 			if (type !== 'any' && result !== null && !(type.startsWith('list:') ? isValue(type as ValueType, result) : isScalar(type as any, result)))
 				throw new Error(name + ' expects ' + type);
 			return result;
@@ -467,7 +500,14 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void):
 					return;
 				}
 				default: {
-					const { out, values } = specs.get(node.op)!.act!(read, run.ctx, node, run.event);
+					const spec = definitions.get(node.id)!;
+					if (spec.operation) {
+						const args = Object.fromEntries(spec.inputs.map(p => [p.name, read(p.name)]));
+						// Only the outcome is graph data. The server delivers the private reply itself.
+						const reply = run.ctx.run(spec.operation.id, node.version, node.moduleVersion!, args);
+						return follow(run, node.id, reply === null ? 'refused' : 'done');
+					}
+					const { out, values } = spec.act!(read, run.ctx, node, run.event);
 					if (values) run.locals.set(node.id, values);
 					return out ? follow(run, node.id, out) : undefined;
 				}
@@ -484,7 +524,7 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void):
 	};
 	const behavior: any = { variables: source.variables };
 	for (const node of source.nodes) {
-		if (specs.get(node.op)!.category !== 'Event') continue;
+		if (definitions.get(node.id)!.category !== 'Event') continue;
 		const kind = node.op.slice('event.'.length);
 		if (node.name) (behavior[kind] ||= Object.create(null))[node.name] = handler(node);
 		else behavior[kind] = handler(node);

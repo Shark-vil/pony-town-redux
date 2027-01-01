@@ -4,7 +4,7 @@ import { PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constan
 import { cloud, createBaseEntity, createEntity, editorEntities, getEntityType, getEntityTypeName } from '../common/entities';
 import { EntityFlags, MapType, Point, Rect, ServerFlags, TileType } from '../common/interfaces';
 import { baseSceneryId, editorTiles } from '../common/mapEditor';
-import type { EditorBounds, EditorEdge, EditorImpact, EditorLayout, EditorScene, MapObject } from '../common/mapEditor';
+import type { EditorBounds, EditorEdge, EditorImpact, EditorLayout, EditorScene, MapObject, MapOperation } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
@@ -45,14 +45,14 @@ function inside(x: number, y: number, bounds: Pick<EditorBounds, 'width' | 'heig
 	return x >= 0 && x < bounds.width && y >= 0 && y < bounds.height;
 }
 
-export function validObject(item: MapObject, layout: EditorBounds) {
+export function validObject(item: MapObject, layout: EditorBounds, operations?: readonly MapOperation[]) {
 	return !!item && Object.getPrototypeOf(item) === Object.prototype && typeof item.id === 'string' && /^[\da-f-]{36}$/.test(item.id) &&
 		typeof item.sprite === 'string' && available.has(getEntityType(item.sprite)) &&
 		Number.isFinite(item.x) && Number.isFinite(item.y) && inside(item.x, item.y, layout) &&
 		typeof item.label === 'string' && item.label.length <= 48 && !/[\x00-\x1f\x7f]/.test(item.label) &&
 		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
 		(item.binding === undefined || validBinding(item.binding)) &&
-		(item.logic === undefined || item.binding === undefined && !objectLogicError(item.logic)) &&
+		(item.logic === undefined || item.binding === undefined && !objectLogicError(item.logic, operations)) &&
 		Object.keys(item).every(k => ['id', 'sprite', 'x', 'y', 'label', 'collision', 'range', 'binding', 'logic'].includes(k));
 }
 
@@ -61,7 +61,7 @@ function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
 		offsetX < width && offsetY < height;
 }
 
-export function validLayout(layout: EditorLayout) {
+export function validLayout(layout: EditorLayout, operations?: readonly MapOperation[]) {
 	if (!layout || !validBounds(layout) || !Array.isArray(layout.objects) || layout.objects.length > HOUSE_ENTITY_LIMIT ||
 		!Array.isArray(layout.tiles) || layout.tiles.length > EDITOR_PAINT_LIMIT ||
 		!Object.keys(layout).every(k => ['width', 'height', 'offsetX', 'offsetY', 'objects', 'tiles', 'removedScenery'].includes(k))) return false;
@@ -78,7 +78,7 @@ export function validLayout(layout: EditorLayout) {
 		if (!Number.isInteger(x) || !Number.isInteger(y) || !inside(x, y, layout) || !editorTiles.some(t => t.type === tile)) return false;
 		cells.add(x + y * layout.width);
 	}
-	return cells.size === layout.tiles.length && layout.objects.every(item => validObject(item, layout)) &&
+	return cells.size === layout.tiles.length && layout.objects.every(item => validObject(item, layout, operations)) &&
 		new Set(layout.objects.map(item => item.id)).size === layout.objects.length;
 }
 
@@ -247,7 +247,7 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 }
 
 export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout, revision: number, previous?: EditorLayout) {
-	if (!validLayout(layout)) return 'Invalid map bounds, tile or placed object.';
+	if (!validLayout(layout, world.mode.operations)) return 'Invalid map bounds, tile or placed object.';
 	if ([...layout.removedScenery || [], ...previous?.removedScenery || []].some(id => !map.editorScenery?.has(id)))
 		return 'Base scenery is unavailable on this map.';
 	for (const item of layout.objects) {
@@ -391,11 +391,11 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		const { regionsX, regionsY, regions, lockedTiles } = next;
 		Object.assign(map, { width, height, regionsX, regionsY, regions, lockedTiles, buildHistory: undefined });
 		// Only IDs in these two versions can return. A fresh map load starts a new session.
-		const claimed = map.editor?.claimed || new Set<string>();
+		const claimed = map.editor?.claimed || new Map<string, string>();
 		const exchanges = map.editor?.exchanges || new Map<string, number>();
 		if (claimed.size || exchanges.size) {
 			const ids = new Set(layout.objects.concat(previous?.objects || []).map(o => o.id));
-			for (const id of claimed) if (!ids.has(id)) claimed.delete(id);
+			for (const id of claimed.keys()) if (!ids.has(id)) claimed.delete(id);
 			for (const id of exchanges.keys()) if (!ids.has(id)) exchanges.delete(id);
 		}
 		map.editor = { layout, previous, revision, baseTiles, baseWidth, baseHeight, paint, claimed, exchanges };
@@ -404,7 +404,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 				const { id, sprite, label, collision, range } = item;
 				const { graph, key, area } = item.logic!;
 				const entity = copies.find(e => e.editorId === id)!;
-				return logic.add({ id, key, area, sprite, label, collision, range, x: entity.x, y: entity.y }, compileGraph(graph), true, entity);
+				return logic.add({ id, key, area, sprite, label, collision, range, x: entity.x, y: entity.y }, compileGraph(graph, undefined, world.mode.operations), true, entity);
 			}));
 		}
 	};

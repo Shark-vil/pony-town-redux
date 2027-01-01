@@ -538,15 +538,26 @@ describe('Map editor', () => {
 			rmSync(directory, { recursive: true, force: true });
 		});
 
-		for (const graph of [false, true]) {
-			it('keeps key, capacity and last reward atomic through ' + (graph ? 'Blueprint' : 'direct TypeScript'), async () => {
+		for (const path of ['direct TypeScript', 'Blueprint', 'Logic']) {
+			it('keeps key, capacity and last reward atomic through ' + path, async () => {
 				const inventory = createInventory();
 				installRewards(map, inventory);
+				if (path === 'Logic') operations.push({ ...openChest, id: 'fixture.other', onClaim: { ...openChest.onClaim!, label: 'Wrong' } });
 				operations.push(openChest);
 				const args = { wood: 3 };
 				await send({ action: 'open' });
-				const copy = await place(graph ? { event: coin.event, graph: useGraph('reward', openChest), args } :
+				const copy = await place(path === 'Blueprint' ? { event: coin.event, graph: useGraph('reward', openChest), args } :
 					{ event: coin.event, operation: openChest.id, args });
+				if (path === 'Logic') {
+					const logic: ObjectLogic = { graph: {
+						schema: 2, variables: [], values: [], execution: [['use.next', 'open.in']],
+						nodes: [{ id: 'use', op: 'event.use', version: 1 },
+							{ id: 'unused', op: 'use:fixture.other', version: 1, moduleVersion: 1, values: { value: 1 } },
+							{ id: 'open', op: 'use:' + openChest.id, version: 1, moduleVersion: 1, values: { value: 3 } }],
+					} };
+					const object = { ...copy, binding: undefined, logic };
+					expect((await send({ action: 'change', object })).error).undefined;
+				}
 				expect(await send(publish)).eql({});
 				ready();
 				const [chest] = copies();
@@ -565,12 +576,14 @@ describe('Map editor', () => {
 					expect(inventory.cutKey(actor.characterId)).true;
 				}
 				inventory.change(player.characterId, 99);
+				if (path === 'Logic') world.now += 250;
 				interactWith(player, chest);
 				expect(inventory.hasKey(player.characterId)).true;
 				expect(inventory.count(player.characterId)).equal(99);
 				expect(map.editor!.claimed.size).equal(0);
 				expect(effect.called).false;
 				inventory.change(player.characterId, -99);
+				if (path === 'Logic') world.now += 250;
 				await Promise.all([player, admin].map(actor => Promise.resolve().then(() => interactWith(actor, chest))));
 				expect(inventory.hasKey(player.characterId)).false;
 				expect(inventory.hasKey(admin.characterId)).true;
@@ -594,6 +607,25 @@ describe('Map editor', () => {
 				await send({ action: 'open' });
 				expect(await send(rollback)).eql({});
 				expect(copies()[0].name).equal('Open chest');
+				if (path === 'Logic') {
+					ready();
+					hidden.loading = false;
+					await send({ action: 'open' });
+					const logic: ObjectLogic = { graph: {
+						schema: 2, variables: [], values: [], execution: [['use.next', 'read.in']],
+						nodes: [{ id: 'use', op: 'event.use', version: 1 },
+							{ id: 'read', op: 'use:core.readSign', version: 1, moduleVersion: 1, values: { value: 'North' } }],
+					} };
+					const object = { ...map.editor!.layout.objects[0], label: 'Trail', logic };
+					expect((await send({ action: 'change', object })).error).undefined;
+					expect(await send(publish)).eql({});
+					expect(copies()[0].name).equal('Trail');
+					ready();
+					hidden.loading = false;
+					await send({ action: 'open' });
+					expect(await send(rollback)).eql({});
+					expect(copies()[0].name).equal('Open chest');
+				}
 			});
 		}
 

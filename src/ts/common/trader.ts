@@ -34,10 +34,13 @@ function line(value: string, limit: number) {
 		!/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(value);
 }
 
+export const validDialogue = (value: string) => line(value, 64);
+export const validStock = (value: number) => Number.isInteger(value) && value >= 1 && value <= 99;
+
 export function validOffer(value: unknown): value is Offer {
 	if (!plain(value, ['dialogue', 'stock'])) return false;
 	const { dialogue, stock } = value as Offer;
-	return line(dialogue, 64) && Number.isInteger(stock) && stock >= 1 && stock <= 99;
+	return validDialogue(dialogue) && validStock(stock);
 }
 
 /** A matching field type alone cannot distinguish two different exchanges. */

@@ -68,6 +68,31 @@ const lever = logic.add({ id: 'lever', sprite: 'barrel', x: 5, y: 6 }, {
 logic.start([door, lever]);
 ```
 
+## Registered Use operations
+
+Use the current mode's public operation descriptions. The server checks its own registry on edit, publication, restore and Use. Town offers **Read sign**. Expedition adds **Cut a key**, **Open locked chest** and **Key trader**. A node stores `use:` followed by the stable operation ID, its version and the module version. Both versions default to 1 in the registration and must be explicit on the node. Older builds reject unknown nodes. Keep backup copies of the map directory and matching code together.
+
+These two handlers perform the same operation in a TypeScript mode. Place either with `mapLogic(world, map).add` as in the lever example. Import `Behavior` and `compileGraph` from the server SDK.
+
+```ts
+const direct: Behavior = {
+    use(ctx) { ctx.run('core.readSign', 1, 1, { value: 'Trail ahead' }) },
+}
+const compiled = compileGraph({
+    schema: 2, variables: [], values: [],
+    nodes: [
+        { id: 'click', op: 'event.use', version: 1 },
+        { id: 'sign', op: 'use:core.readSign', version: 1, moduleVersion: 1,
+          values: { value: 'Trail ahead' } },
+    ],
+    execution: [['click.next', 'sign.in']],
+}, undefined, world.mode.operations)
+```
+
+The actor sees the sign. Use `value` for text or an integer in the registered range. Offers take `dialogue` (1–64 characters) and `stock` (1–99). Invalid data stops the handler. An operation can run once per actual Use, directly or after Delay. Messages, area events, timers and UI events cannot authorize it. A new Use, replacement, travel, a different character or walking out of range can invalidate a pending call. The normal Logic click cooldown is 250 ms. A successful operation sets a 500 ms cooldown.
+
+The operation runs synchronously. An SDK caller gets the private string or null. A graph receives only **done** or **refused**. The server sends any reply directly to the actor. A claim can also update a name and notify eligible observers. Claims and sales belong to the copy for this map load. They survive republication and rollback while the copy remains in either saved layout. A mode-created object's ledger lasts until removal. Keep the key, capacity check and reward in the registered operation. Separate variable nodes do not make a transaction.
+
 ## Execution
 
 - Events wait in one queue per map. A handler never runs inside another handler. At most 64 events run per pump and 256 can wait; extra events are dropped and logged.

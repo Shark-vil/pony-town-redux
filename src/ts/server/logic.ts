@@ -9,7 +9,8 @@ import { logicUiContract, UI_EVENT_ID, UI_PANEL_ID, UI_PANEL_NAME, uiPanelField,
 import { mapChannel, ModeChannel } from './modeNetwork';
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
-import { validVariables } from '../common/logicGraph';
+import { executeUse, markClaimed } from './mapActions';
+import { operationArgument, validVariables } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { filterBadWords } from '../common/swears';
 import { filterUrls } from './chat';
@@ -67,7 +68,8 @@ const logics = new WeakMap<ServerMap, MapLogic>();
 export class MapLogic {
 	private objects = new Map<string, Instance>();
 	private keys = new Map<string, string>();
-	private queue: { target: Instance; run: Handler; event: LogicEvent }[] = [];
+	private placed = { claimed: new Map<string, string>(), exchanges: new Map<string, number>() };
+	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: LogicContext['run'] }[] = [];
 	private memory = new Map<string, Value>();
 	private spawned = 0;
 	private pumping = false;
@@ -197,6 +199,9 @@ export class MapLogic {
 		this.flush();
 		this.queue.length = 0;
 		this.panels.clear();
+		for (const object of this.objects.values()) object.alive = false;
+		this.placed.claimed.clear();
+		this.placed.exchanges.clear();
 		this.objects.clear();
 		this.keys.clear();
 	}
@@ -261,12 +266,37 @@ export class MapLogic {
 		entity.serverFlags! |= ServerFlags.DoNotSave;
 		// Publication retires authored entities by this ID and keeps the ones a TypeScript mode placed.
 		if (object.authored) entity.editorId = object.place.id;
+		const claimedBy = (object.authored ? this.map.editor : this.placed)?.claimed.get(object.place.id);
+		if (claimedBy) {
+			const copy = this.map.editor?.layout.objects.find(o => o.id === object.place.id);
+			const effect = this.world.mode.operations?.find(op => op.id === claimedBy)?.onClaim;
+			if (effect && (!object.authored || copy?.logic?.graph.nodes.some(n => n.op === 'use:' + claimedBy)))
+				markClaimed(entity, object.place.label, effect);
+		}
 		if (!behavior.use) return;
 		entity.interact = (target, client) => {
 			if (target !== object.entity || !object.alive || !canUseObject(this.world, this.map, client, target) ||
 				(client.nextMapAction || 0) > this.world.now) return;
-			client.nextMapAction = this.world.now + 250;
-			this.emit(object, behavior.use, { actor: client.characterId });
+			const { pony, accountId, characterId, interactionRevision } = client;
+			const { world, map } = this;
+			const live = map.editor;
+			const ledger = object.authored ? live : this.placed;
+			const operations = world.mode.operations?.slice();
+			const cooldown = client.nextMapAction = world.now + 250;
+			let attempted = false;
+			// Only the original Use handler and its continuations inherit this one-shot authority.
+			this.emit(object, behavior.use, { actor: characterId }, (id, version, moduleVersion, args) => {
+				const op = operations?.find(entry => entry.id === id);
+				if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion)
+					throw new Error('Unavailable operation or version');
+				const value = operationArgument(op, args);
+				if (value === undefined) throw new Error('Invalid argument for ' + op.id);
+				if (attempted || !ledger || !object.alive || object.entity !== target || map.editor !== live ||
+					client.pony !== pony || client.accountId !== accountId || client.characterId !== characterId ||
+					client.interactionRevision !== interactionRevision || client.nextMapAction !== cooldown) return null;
+				attempted = true;
+				return executeUse(world, map, ledger, object.place, target, client, op, value);
+			});
 			this.pump();
 		};
 	}
@@ -296,13 +326,13 @@ export class MapLogic {
 		for (const actor of before) if (!now.has(actor)) this.emit(object, object.behavior.exit, { actor });
 	}
 
-	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}): void {
+	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: LogicContext['run']): void {
 		if (!run) return;
 		if (this.queue.length >= QUEUE_LIMIT) {
 			logger.warn('Logic event queue is full', this.map.id);
 			return;
 		}
-		this.queue.push({ target, run, event: { actor: null, source: null, value: null, ...event } });
+		this.queue.push({ target, run, use, event: { actor: null, source: null, value: null, ...event } });
 	}
 
 	// Events never run inside each other. Mutual messages continue on later ticks instead of recursing.
@@ -311,8 +341,8 @@ export class MapLogic {
 		this.pumping = true;
 		try {
 			for (let i = 0; i < EVENTS_PER_PUMP && this.queue.length; i++) {
-				const { target, run, event } = this.queue.shift()!;
-				if (target.alive) this.safely('o:' + target.place.id, () => run(this.context(target, event), event));
+				const { target, run, event, use } = this.queue.shift()!;
+				if (target.alive) this.safely('o:' + target.place.id, () => run(this.context(target, event, use), event));
 			}
 		} finally {
 			this.pumping = false;
@@ -344,6 +374,10 @@ export class MapLogic {
 		for (const [character, entry] of this.panels) if (entry.owner === object) this.panels.delete(character);
 		this.world.removeEntity(object.entity, this.map);
 		this.objects.delete(ref);
+		if (!object.authored) {
+			this.placed.claimed.delete(object.place.id);
+			this.placed.exchanges.delete(object.place.id);
+		}
 		if (object.place.key) this.keys.delete(object.place.key);
 		for (const key of this.memory.keys()) {
 			if (key.startsWith(ref + ':') || !object.authored && key.startsWith('!' + ref + ':')) {
@@ -353,7 +387,7 @@ export class MapLogic {
 		}
 	}
 
-	private context(owner: Instance, event: LogicEvent): LogicContext {
+	private context(owner: Instance, event: LogicEvent, use?: LogicContext['run']): LogicContext {
 		const self = 'o:' + owner.place.id;
 		const object = (ref: string | null) => ref && owner.alive ? this.objects.get(ref) : undefined;
 		const declared = (from: Instance, name: string) => from.behavior.variables?.find(v => v.name === name);
@@ -395,6 +429,7 @@ export class MapLogic {
 
 		return {
 			self,
+			run: use || (() => null),
 			find: key => this.keys.get(key) ?? null,
 			exists: ref => !!object(ref),
 			get, set,

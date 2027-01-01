@@ -56,10 +56,10 @@ export function restoreEditor(world: World, map: ServerMap) {
 		if (![1, 2, 3].includes(record.version) || record.key !== key || record.baseWidth !== map.width || record.baseHeight !== map.height ||
 			!Number.isSafeInteger(revision) || revision < 0 || !Number.isSafeInteger(grantRevision) || grantRevision < 0 ||
 			!Array.isArray(grants) || grants.length > EDITOR_GRANT_LIMIT || !grants.every(validGrant) ||
-			new Set(grants.map(g => g.id)).size !== grants.length || !validLayout(current) ||
+			new Set(grants.map(g => g.id)).size !== grants.length || !validLayout(current, world.mode.operations) ||
 			(record.version === 1 && (current.removedScenery !== undefined || previous?.removedScenery !== undefined)) ||
 			(record.version !== 3 && [current, previous].some(l => l?.objects.some(o => o.logic !== undefined))) ||
-			(revision ? !previous || !validLayout(previous) : previous || current.objects.length || current.tiles.length ||
+			(revision ? !previous || !validLayout(previous, world.mode.operations) : previous || current.objects.length || current.tiles.length ||
 				current.removedScenery?.length || current.width !== map.width || current.height !== map.height || current.offsetX || current.offsetY)) {
 			throw new Error('Invalid map revision');
 		}

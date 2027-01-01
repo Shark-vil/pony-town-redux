@@ -98,12 +98,71 @@ export function resolveBinding(mode: ServerMode, item: MapObject): RegisteredOpe
 	return op;
 }
 
+type UseLedger = Pick<NonNullable<ServerMap['editor']>, 'claimed' | 'exchanges'>;
+
+export function markClaimed(entity: ServerEntity, label: string | undefined, effect: NonNullable<RegisteredOperation['onClaim']>) {
+	setEntityName(entity, label ? label + ' · ' + effect.suffix : effect.label);
+}
+
+/** The caller pins the original session and placement before entering this synchronous commit. */
+export function executeUse(world: World, map: ServerMap, live: UseLedger, item: { id: string; label?: string },
+	target: ServerEntity, actor: IClient, op: RegisteredOperation, value: UseValue) {
+	if (!canUseObject(world, map, actor, target) || map.editorIssue || actor.pendingMapAction ||
+		!world.mode.operations?.includes(op) || !validArgument(op, { [op.field]: value })) return null;
+	if (op.once && live.claimed.has(item.id)) {
+		if (op.onClaim) sayTo(actor, target, op.onClaim.repeat, MessageType.System);
+		return null;
+	}
+	let reply: string | undefined;
+	try {
+		if (op.type === 'offer') {
+			const sold = live.exchanges.get(item.id) || 0;
+			const offer = value as Offer;
+			if (sold >= offer.stock) {
+				sayTo(actor, target, 'Sold out.', MessageType.System);
+				return null;
+			}
+			reply = op.run(actor, target, offer);
+			if (reply !== undefined) live.exchanges.set(item.id, sold + 1);
+		} else {
+			reply = op.type === 'integer' ? op.run(actor, target, value as number) : op.run(actor, target, value as string);
+		}
+	} catch (error) {
+		console.error('Use · action · ' + op.id, error);
+		return null;
+	}
+	if (reply === undefined) return null;
+	if (op.once) live.claimed.set(item.id, op.id);
+	actor.nextMapAction = world.now + 500;
+	// A delivery error cannot change a committed result into a refusal.
+	try {
+		if (op.onClaim) {
+			markClaimed(target, item.label, op.onClaim);
+			pushUpdateEntity({ entity: target, flags: UpdateFlags.Name });
+		}
+		sayTo(actor, target, reply, MessageType.System);
+		if (op.onClaim) {
+			for (const viewer of target.region!.clients) {
+				if (viewer.map !== map || viewer.offline || viewer.loading || viewer.isSwitchingMap || !viewer.isConnected ||
+					world.clientsByAccount.get(viewer.accountId) !== viewer || isHiddenBy(viewer, actor)) continue;
+				try {
+					viewer.buildSound(op.onClaim.sound);
+					if (viewer !== actor) sayTo(viewer, target, op.onClaim.notice, MessageType.System);
+				} catch (error) {
+					console.error('Use · observer · ' + op.id, error);
+				}
+			}
+		}
+	} catch (error) {
+		console.error('Use · delivery · ' + op.id, error);
+	}
+	return reply;
+}
+
 export function bindObject(world: World, map: ServerMap, layout: EditorLayout, item: MapObject, entity: ServerEntity) {
-	const markClaimed = (effect: NonNullable<RegisteredOperation['onClaim']>) =>
-		setEntityName(entity, item.label ? item.label + ' · ' + effect.suffix : effect.label);
 	if (map.editor?.claimed.has(item.id)) {
 		const op = resolveBinding(world.mode, item);
-		if (op && typeof op !== 'string' && op.onClaim) markClaimed(op.onClaim);
+		if (op && typeof op !== 'string' && map.editor.claimed.get(item.id) === op.id && op.onClaim) markClaimed(entity, item.label, op.onClaim);
 	}
 	entity.interact = (target, actor) => {
 		const live = map.editor;
@@ -115,47 +174,9 @@ export function bindObject(world: World, map: ServerMap, layout: EditorLayout, i
 		const binding = item.binding;
 		const op = resolveBinding(world.mode, item);
 		if (!binding || !op || typeof op === 'string') return;
-		const execute = (value: UseValue) => {
-			if (op.once && live.claimed.has(item.id)) {
-				if (op.onClaim) sayTo(actor, target, op.onClaim.repeat, MessageType.System);
-				return;
-			}
-			try {
-				let reply: string | undefined;
-				if (op.type === 'offer') {
-					const sold = live.exchanges.get(item.id) || 0;
-					const offer = value as Offer;
-					if (sold >= offer.stock) {
-						sayTo(actor, target, 'Sold out.', MessageType.System);
-						return;
-					}
-					reply = op.run(actor, target, offer);
-					if (reply !== undefined) live.exchanges.set(item.id, sold + 1);
-				} else {
-					reply = op.type === 'integer' ? op.run(actor, target, value as number) : op.run(actor, target, value as string);
-				}
-				if (reply === undefined) return;
-				if (op.once) live.claimed.add(item.id);
-				actor.nextMapAction = world.now + 500;
-				if (op.onClaim) {
-					markClaimed(op.onClaim);
-					pushUpdateEntity({ entity, flags: UpdateFlags.Name });
-				}
-				sayTo(actor, target, reply, MessageType.System);
-				if (op.onClaim) {
-					for (const viewer of target.region!.clients) {
-						if (viewer.map !== map || viewer.offline || viewer.loading || viewer.isSwitchingMap || !viewer.isConnected ||
-							world.clientsByAccount.get(viewer.accountId) !== viewer || isHiddenBy(viewer, actor)) continue;
-						viewer.buildSound(op.onClaim.sound);
-						if (viewer !== actor) sayTo(viewer, target, op.onClaim.notice, MessageType.System);
-					}
-				}
-			} catch (error) {
-				console.error('Use · action · ' + op.id, error);
-			}
-		};
+		const execute = (value: UseValue) => executeUse(world, map, live, item, target, actor, op, value);
 		const graph = binding.graph;
-		if (!graph) return execute(binding.args[op.field]);
+		if (!graph) return void execute(binding.args[op.field]);
 
 		const steps = useSteps(graph);
 		// Use is the current server event. Each later step can run at most once.

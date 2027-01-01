@@ -132,7 +132,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 		baseHeight: number;
 		baseTiles: Uint8Array;
 		paint: Set<number>;
-		claimed: Set<string>;
+		/** Copy ID to the operation that committed the claim. */
+		claimed: Map<string, string>;
 		exchanges: Map<string, number>;
 	};
 	editorIssue?: string;

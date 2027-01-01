@@ -8,6 +8,10 @@ import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
 import { compileGraph, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
 import { MapType, TileType } from '../../common/interfaces';
+import { openChest, keyTrader, installRewards } from '../../modes/expedition/server/rewards';
+import { createInventory } from '../../modes/expedition/server/inventory';
+import { createCoinAction } from './fixtures/coin';
+import { readSign } from '../../server/mapActions';
 import { MapLogic } from '../../server/logic';
 import { logger } from '../../server/consoleLogger';
 import { createChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
@@ -61,6 +65,105 @@ describe('Object logic', () => {
 		second = player(5.5, 5);
 	});
 	afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+	for (const graph of [false, true]) {
+		it('checks one registered call per Use through ' + (graph ? 'schema 2' : 'the SDK'), () => {
+			const coin = { ...createCoinAction(), version: 2, moduleVersion: 4 };
+			const operations = [coin, readSign];
+			Object.assign(world, { mode: { ...town, operations } });
+			const action = node('award', 'use:' + coin.id, { version: 2, moduleVersion: 4, values: { value: 1 } });
+			const source: LogicGraph = {
+				...emptyGraph(), nodes: [node('use', 'event.use'), action, node('sign', 'use:' + readSign.id,
+					{ moduleVersion: 1, values: { value: 'extra' } })],
+				execution: [['use.next', 'award.in'], ['award.done', 'sign.in']],
+			};
+			expect(logicError(source, [])).not.undefined;
+			const invalid: Partial<LogicNode>[] = [{ values: { value: 2 } }, { version: 3 }, { moduleVersion: 3 }, { values: { actor: 'x', value: 1 } }];
+			for (const patch of invalid) {
+				expect(logicError({ ...source, nodes: [source.nodes[0], { ...action, ...patch }, source.nodes[2]] }, operations)).not.undefined;
+			}
+			const replies: (string | null)[] = [];
+			const behavior: Behavior = graph ? compileGraph(source, undefined, operations) : {
+				use: ctx => {
+					replies.push(ctx.run(coin.id, 2, 4, { value: 1 }));
+					replies.push(ctx.run(readSign.id, 1, 1, { value: 'extra' }));
+				},
+			};
+			const ref = logic.add({ id: 'reward', sprite, x: 5, y: 5 }, behavior);
+			use(ref, first);
+			use(ref, second);
+			expect(said(first)).eql(['Coin +1 · Your balance is 1.']);
+			expect(said(second)).empty;
+			if (!graph) expect(replies).eql([said(first)[0], null, null, null]);
+		});
+	}
+
+	it('does not authorize an operation from an unrelated event or a stale Use continuation', () => {
+		const replies: (string | null)[] = [];
+		const read = (ctx: LogicContext) => { replies.push(ctx.run(readSign.id, 1, 1, { value: 'Hello' })); };
+		const ref = logic.add({ id: 'sign', sprite, x: 5, y: 5 }, {
+			init: read, use: ctx => ctx.after(1, () => read(ctx)),
+		});
+		logic.start([ref]);
+		use(ref, first);
+		first.interactionRevision = (first.interactionRevision || 0) + 1;
+		tick(1);
+		use(ref, first);
+		first.pony.x = 14;
+		tick(1);
+		expect(said(first)).empty;
+		first.pony.x = 5;
+		use(ref, first);
+		tick(1);
+		expect(replies).eql([null, null, null, 'Sign · Hello']);
+		expect(said(first)).eql(['Sign · Hello']);
+	});
+
+	it('checks each literal offer field when the other input comes from a wire', () => {
+		for (const [field, values] of [['stock', [0, 100, 99]], ['dialogue', ['', 'a'.repeat(65), 'Sale']]] as const) {
+			const stock = field === 'stock';
+			for (const value of values) {
+				const graph: LogicGraph = { ...emptyGraph(), nodes: [
+					node('input', stock ? 'const.string' : 'const.int', { values: { value: stock ? 'Sale' : 1 } }),
+					node('offer', 'use:' + keyTrader.id, { moduleVersion: 1, values: { [field]: value } }),
+				], values: [['input.value', stock ? 'offer.dialogue' : 'offer.stock']] };
+				const issue = logicError(graph, [keyTrader]);
+				if (value === 99 || value === 'Sale') expect(issue).undefined;
+				else expect(issue?.port).equal(field);
+			}
+		}
+	});
+
+	it('keeps done and the committed claim label through a viewer failure and entity recreation', () => {
+		const other = { ...openChest, id: 'fixture.other', onClaim: { ...openChest.onClaim!, suffix: 'Wrong' } };
+		const operations = [other, openChest];
+		Object.assign(world, { mode: { ...town, operations } });
+		const inventory = createInventory();
+		installRewards(map, inventory);
+		inventory.change(first.characterId, 1);
+		expect(inventory.cutKey(first.characterId)).true;
+		const graph: LogicGraph = { ...emptyGraph(), nodes: [
+			node('click', 'event.use'), node('claim', 'use:' + openChest.id, { moduleVersion: 1, values: { value: 3 } }),
+			node('other', 'use:' + other.id, { moduleVersion: 1, values: { value: 1 } }),
+			node('self', 'object.self'), node('move', 'object.setPosition', { values: { position: [5, 6] } }),
+			node('fail', 'player.say', { values: { text: 'Refused' } }),
+		], execution: [['click.next', 'claim.in'], ['claim.done', 'move.in'], ['claim.refused', 'fail.in']],
+		values: [['self.result', 'move.target'], ['click.actor', 'fail.player']] };
+		const ref = logic.add({ id: 'chest', sprite, label: 'Loot', x: 5, y: 5 }, compileGraph(graph, undefined, operations));
+		const log = sandbox.stub(console, 'error');
+		sandbox.stub(second, 'buildSound').throws('offline');
+		const sound = sandbox.spy(first, 'buildSound');
+		logic.entity(ref)!.region!.clients.push(second, first);
+		use(ref, first);
+		expect(inventory.count(first.characterId)).equal(3);
+		expect(log.calledOnce).true;
+		expect(sound.calledOnce).true;
+		expect(logic.entity(ref)!.y).equal(6);
+		expect(logic.entity(ref)!.name).equal('Loot · Open');
+		expect(said(first)).not.include('Refused');
+		use(ref, second);
+		expect(said(second)).include('Refused');
+	});
 
 	// A lever sends the door a message. The door toggles its own flag and collision.
 	const lever: LogicGraph = {
