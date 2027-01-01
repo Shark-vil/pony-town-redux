@@ -95,6 +95,8 @@ logic.start([door, lever]);
 
 ## Registered Use operations
 
+The [SDK and Blueprint catalog](./sdk-and-blueprint.md#node-reference) lists the versions, inputs, execution paths and code counterparts.
+
 Use the current mode's public operation descriptions. The server checks its own registry on edit, publication, restore and Use. Town offers **Read sign**. Expedition adds **Cut a key**, **Open locked chest** and **Key trader**. A node stores `use:` followed by the stable operation ID, its version and the module version. Both versions default to 1 in the registration and must be explicit on the node. Older builds reject unknown nodes. Keep backup copies of the map directory and matching code together.
 
 These two handlers perform the same operation in a TypeScript mode. Place either with `mapLogic(world, map).add` as in the lever example. Import `Behavior` and `compileGraph` from the server SDK.

@@ -7,7 +7,7 @@ import sdk from './typedoc.mjs'
 const game = sdk.basePath
 const output = resolve(import.meta.dirname, 'guide/public')
 const paths = engine.entryPoints.map(file => relative(game, file))
-paths.push('src/ts/server/sdk.ts', 'src/ts/server/start.ts', 'src/ts/server/maps/town.ts',
+paths.push('src/ts/server/sdk.ts', 'src/ts/common/logicCatalog.ts', 'src/ts/server/logic.ts', 'src/ts/client/logicUiMode.ts', 'src/ts/server/editorRecords.ts', 'src/ts/server/start.ts', 'src/ts/server/maps/town.ts',
 	'src/ts/server/scripts/host.ts', 'src/ts/server/scripts/compiler.ts', 'src/ts/server/scripts/worker.ts',
 	'src/ts/modes/expedition/shared/entities.ts', 'src/ts/modes/expedition/client/entities.ts')
 for (const name of ['index', 'gathering', 'inventory', 'rewards', 'chest', 'rules/index', 'rules/pine', 'ruleWorker']) {

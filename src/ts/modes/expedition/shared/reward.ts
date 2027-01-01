@@ -1,5 +1,10 @@
 import type { MapOperation } from '../../../common/mapEditor';
 
+export const cutKeyOperation = {
+	id: 'expedition.cutKey', name: 'Cut a key', field: 'wood', type: 'integer', min: 1, max: 1,
+	help: 'Trade one wood for a personal key. Carry one key at a time.',
+} as const satisfies MapOperation;
+
 export const lockedChest = {
 	id: 'expedition.tryOpenChest', version: 1, moduleVersion: 1, name: 'Open locked chest',
 	field: 'wood', type: 'integer', min: 1, max: 10, once: true,

@@ -1,8 +1,9 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
 import {
-	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, nodeVersion, objectLogicError, operationSpec, Port, portType, valueTypes,
+	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, objectLogicError, operationSpec, Port, portType, valueTypes,
 } from '../../../common/logicGraph';
+import { createLogicNode, describeNode } from '../../../common/logicCatalog';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
 import type { MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
@@ -81,18 +82,15 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	private matches?: CatalogEntry[];
 	private refreshCatalog() {
 		this.catalog = [...nodeSpecs, ...this.operations.map(operationSpec)].flatMap(spec => {
-			const op = spec.operation;
-			const detail = op ? ['Requires On Use', op.id, 'v' + (op.version ?? 1), op.field,
-				op.type === 'integer' ? op.min + '–' + op.max : op.type === 'text' ? '1–' + op.maxLength + ' characters' : '1–99 stock, 1–64 characters',
-				op.once ? 'Once per map load' : '', op.help].filter(Boolean).join(' · ') :
-				spec.inputs.map(p => p.name + ': ' + p.type).join(', ') || 'No inputs';
+			const info = describeNode(spec);
+			const detail = info.member + ' · ' + info.help;
 			const entry: CatalogEntry = { key: spec.op, spec, detail };
 			if (spec.name === 'variable' && this.graph.variables.length)
 				return this.graph.variables.filter(v => spec.op !== 'var.take' || v.type === 'int' || v.type === 'number').map(v => ({ ...entry, key: spec.op + ':' + v.name, variable: v.name }));
 			return [entry];
 		});
 	}
-	operationHelp(spec: NodeSpec) { return this.catalog.find(entry => entry.key === spec.op)?.detail; }
+	operationHelp(spec: NodeSpec) { return this.catalog.find(entry => entry.spec.op === spec.op)?.detail; }
 	icon(spec: NodeSpec) { return spec.category === 'Event' ? faFlag : spec.execIn ? faCog : faHashtag; }
 	filterCatalog(query: string) {
 		const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -105,7 +103,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			}
 		}
 		return (this.matches || this.catalog).filter(entry => {
-			const text = [entry.spec.category, entry.spec.title, entry.key, entry.spec.operation?.help,
+			const text = [entry.spec.category, entry.spec.title, entry.key, entry.detail,
 				entry.spec.category === 'List' ? 'array' : ''].join(' ').toLowerCase();
 			return words.every(word => text.includes(word));
 		});
@@ -379,25 +377,11 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (graph.nodes.length >= 96) return { message: 'Graph size limit reached.' };
 		const base = spec.op.split('.').pop()!.replace(/[^a-zA-Z0-9]/g, '');
 		const id = this.newId(graph, /^[a-zA-Z]/.test(base) ? base : 'node');
-		const op = spec.operation;
-		const node: LogicNode = { id, op: spec.op, version: nodeVersion(spec) };
+		const node = createLogicNode(id, spec.op, this.operations);
 		if (entry.variable && !graph.variables.some(v => v.name === entry.variable))
 			return { message: 'Variable no longer available.' };
-		if (op) {
-			node.moduleVersion = op.moduleVersion ?? 1;
-			node.values = op.type === 'offer' ? { stock: 1, dialogue: '' } : { value: op.type === 'integer' ? op.min : '' };
-		}
 		if (entry.variable) node.name = entry.variable;
-		if (entry.spec.name === 'element') node.name = this.link && this.pinType(this.link) !== 'exec' ? 'input' : 'button';
-		if (entry.spec.name === 'name') node.name = 'main';
-		if (spec.op.startsWith('const.list:')) node.values = { value: [] };
-		if (spec.op === 'const.vector') node.values = { value: [0, 0] };
-		if (entry.spec.op === 'flow.for') node.values = { count: 4 };
-		if (entry.spec.op === 'flow.delay') node.values = { seconds: 1 };
-		if (entry.spec.op === 'timer.start') node.values = { seconds: 1 };
-		if (entry.spec.op === 'var.take') node.values = { amount: 1 };
-		if (entry.spec.op === 'object.find') node.values = { key: '' };
-		if (entry.spec.op === 'ui.show') node.values = { title: 'Panel' };
+		if (spec.name === 'element' && this.link && this.pinType(this.link) !== 'exec') node.name = 'input';
 		if (spec.category === 'Event' && graph.nodes.some(n => n.op === spec.op && n.name === node.name)) {
 			if (!spec.name || entry.variable) return { message: 'This event already has a handler. Use Sequence.' };
 			if (spec.name === 'element') {

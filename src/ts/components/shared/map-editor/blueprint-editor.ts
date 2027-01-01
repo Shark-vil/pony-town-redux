@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
-import { Blueprint, graphError, initialValue, useGraph, usePorts, UseStep, useSteps, validArgument, validGraph } from '../../../common/blueprint';
+import { Blueprint, argumentRange, graphError, initialValue, operationHelp, useGraph, usePorts, UseStep, useSteps, validArgument, validGraph } from '../../../common/blueprint';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
 import { operationExamples } from '../../../modes/client';
 import type { Offer } from '../../../common/trader';
@@ -86,9 +86,9 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		const { op } = this;
 		if (op) entries.push({ key: op.type, name: this.nodeTitle('input'), category: 'Value', detail: 'Supplies ' + op.field + '.', node: 'input' });
 		for (const operation of this.operations) {
-			const { id, name, type, field, version = 1, help, once } = operation;
+			const { id, name } = operation;
 			const examples = operationExamples(operation, initialValue(operation)).length;
-			const detail = `${id} v${version} · ${field}: ${type}${once ? ' · Once per map load' : ''} · ${examples ? 'Local examples' : 'Input preview'}${help ? ' · ' + help : ''}`;
+			const detail = operationHelp(operation) + (examples ? ' · Local examples' : ' · Input preview');
 			entries.push(
 				{ key: id, name, category: 'Action', detail, node: 'action', operation },
 				{ key: 'recipe:' + id, name, category: 'Recipe', detail: 'Connects Use, input and action. ' + detail, operation },
@@ -130,7 +130,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (!this.hasNode('input')) return 'Add the ' + op.type + ' input for ' + op.field + '.';
 		if (!validArgument(op, binding.args)) {
 			if (op.type === 'integer') return 'Input · Enter ' + op.field + ' as a whole number (' + op.min + '–' + op.max + ').';
-			if (op.type === 'offer') return 'Input · Check stock (1–99) and dialogue (1–64 characters).';
+			if (op.type === 'offer') return 'Input · Check ' + argumentRange(op) + '.';
 			return 'Input · Enter ' + op.field + ' (1–' + op.maxLength + ' characters).';
 		}
 		for (const kind of ['execution', 'values'] as const) {

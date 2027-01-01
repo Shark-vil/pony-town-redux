@@ -30,6 +30,7 @@ export default defineConfig({
 			{ text: 'Prepare a sprite and trader', link: '/studio' },
 			{ text: 'Build a locked chest', link: '/blueprint' },
 			{ text: 'Object logic', link: '/logic' },
+			{ text: 'SDK and Blueprint', link: '/sdk-and-blueprint' },
 			{ text: 'Bind an action', link: '/actions' },
 			{ text: 'Add a server-only mode', link: '/mode' },
 			{ text: 'Install and update a mode', link: '/distribution' },

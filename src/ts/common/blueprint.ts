@@ -1,5 +1,9 @@
 import type { GraphBinding, MapOperation, UseBinding, UseValue } from './mapEditor';
-import { validOffer } from './trader';
+import { DIALOGUE_LIMIT, STOCK_LIMIT, validOffer } from './trader';
+
+export const signOperation = {
+	id: 'core.readSign', name: 'Read sign', field: 'text', type: 'text', maxLength: 96,
+} as const satisfies MapOperation;
 
 type Edge = [string, string];
 interface Node {
@@ -96,6 +100,16 @@ export function useSteps(graph: Blueprint): UseStep[] {
 		output = 'wait.next';
 	}
 	return [];
+}
+
+export function argumentRange(op: MapOperation) {
+	return op.type === 'offer' ? '1–' + STOCK_LIMIT + ' stock, 1–' + DIALOGUE_LIMIT + ' characters' :
+		op.type === 'integer' ? op.min + '–' + op.max : '1–' + op.maxLength + ' characters';
+}
+
+export function operationHelp(op: MapOperation) {
+	return [op.id + ' v' + (op.version ?? 1), 'Module v' + (op.moduleVersion ?? 1), 'Requires On Use',
+		op.field + ' (' + op.type + ') ' + argumentRange(op), op.once ? 'Once per map load' : '', op.help].filter(Boolean).join(' · ');
 }
 
 export function initialValue(op: MapOperation): UseValue {

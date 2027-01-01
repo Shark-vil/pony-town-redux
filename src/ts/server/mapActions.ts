@@ -2,7 +2,7 @@ import { BuildSound, MessageType, UpdateFlags } from '../common/interfaces';
 import { isHiddenBy } from './playerVisibility';
 import type { EditorLayout, GraphBinding, MapObject, MapOperation, UseBinding, UseValue } from '../common/mapEditor';
 import { Offer, validOffer } from '../common/trader';
-import { graphError, useSteps, validArgument, validGraph } from '../common/blueprint';
+import { graphError, signOperation, useSteps, validArgument, validGraph } from '../common/blueprint';
 import { filterBadWords } from '../common/swears';
 import type { ServerMode } from '../modes/server';
 import { filterUrls, sayTo } from './chat';
@@ -48,8 +48,8 @@ export function describeOperation(op: RegisteredOperation): MapOperation {
 }
 
 export const readSign: RegisteredOperation = {
-	id: 'core.readSign', name: 'Read sign', field: 'text', type: 'text', maxLength: 96,
-	run: (_actor, _target, text) => 'Sign · ' + filterBadWords(filterUrls(text.trim())),
+	...signOperation,
+	run: (_actor: IClient, _target: ServerEntity, text: string) => 'Sign · ' + filterBadWords(filterUrls(text.trim())),
 };
 
 export function validBinding(binding: UseBinding | GraphBinding) {

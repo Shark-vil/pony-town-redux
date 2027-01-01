@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
+import { createLogicNode } from '../../common/logicCatalog';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
 import type { LogicValue } from '../../components/shared/map-editor/logic-value';
@@ -27,6 +28,19 @@ describe('Map editor', () => {
 	} finally {
 		globals.KeyboardEvent = KeyboardEvent;
 	}
+
+	it('uses the public SDK draft defaults and shows the registered version and context method', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'copy' } as any;
+		board.operations = [{ ...lockedChest, version: 3, moduleVersion: 7 }];
+		board.ngOnInit();
+		const [entry] = board.filterCatalog('LogicContext.run chest');
+		expect(entry.detail).contain('v3').and.contain('Module v7');
+		board.selectEntry(entry);
+		const [node] = board.graph.nodes;
+		expect(node).eql(createLogicNode(node.id, 'use:' + lockedChest.id, board.operations));
+		expect(board.filterCatalog('compareAndSet')[0].spec.op).equal('var.compareAndSet');
+	});
 
 	it('builds a logic graph on the canvas: nodes, typed wires, variables, undo and errors', async () => {
 		const { LogicEditor } = require('../../components/shared/map-editor/logic-editor');

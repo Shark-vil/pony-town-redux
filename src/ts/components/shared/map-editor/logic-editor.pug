@@ -103,7 +103,7 @@
 			strong {{nodeTitle(node)}}
 			ng-container(*ngIf="nodeSpec(node) as spec")
 				small {{spec.category}}{{spec.execIn ? ' · Action' : spec.exec.length ? '' : ' · Pure value'}}
-				small(*ngIf="spec.operation") {{operationHelp(spec)}}
+				small {{operationHelp(spec)}}
 				label(*ngIf="spec.name")
 					| Name ({{spec.name}})
 					select.form-select.form-select-sm(*ngIf="spec.name === 'variable'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
@@ -116,7 +116,6 @@
 					select.form-select.form-select-sm([ngModel]="node.values?.key || ''", (ngModelChange)="setValue(node.id, 'key', $event)")
 						option(value="") Enter key on node
 						option(*ngFor="let target of targetsByKey", [value]="target.key") {{target.label}}
-				small(*ngIf="node.op === 'object.find'") Use Exists to handle a missing or removed target.
 				small(*ngIf="(node.op === 'event.enter' || node.op === 'event.exit') && !binding.area") Set a trigger area under Object key and area.
 				logic-value(*ngFor="let input of literalInputs(node); trackBy: trackRow", [label]="input.name", [type]="input.type", [value]="input.value", (edit)="setValue(node.id, input.name, $event)")
 			button.btn.btn-sm.btn-danger(type="button", (click)="removeNode(node.id)") Remove node

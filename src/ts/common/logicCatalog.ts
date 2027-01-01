@@ -1,0 +1,115 @@
+import { initialValue, operationHelp } from './blueprint';
+import { DELAY_LIMIT, DELAY_MIN, LIST_LIMIT, LOGIC_ITERATIONS, TEXT_LIMIT } from './logic';
+import { availablePort, emptyGraph, getSpec, LogicNode, NodeSpec, nodeSpecs, nodeVersion, operationSpec } from './logicGraph';
+import { panelLimits } from './logicUi';
+import type { MapOperation } from './mapEditor';
+
+/** Construct a draft from a registered ID. Supply missing arguments and names before compiling. */
+export function createLogicNode(id: string, op: string, operations?: readonly MapOperation[]): LogicNode {
+	const spec = getSpec(op, operations);
+	if (!spec) throw new Error('Unavailable node ' + op);
+	const node: LogicNode = { id, op, version: nodeVersion(spec) };
+	if (spec.name === 'element') node.name = 'button';
+	if (spec.name === 'name') node.name = 'main';
+	if (spec.operation) {
+		const value = initialValue(spec.operation);
+		node.moduleVersion = spec.operation.moduleVersion ?? 1;
+		node.values = typeof value === 'object' ? { ...value } : { value };
+	} else if (op.startsWith('const.list:')) node.values = { value: [] };
+	else if (op === 'const.vector') node.values = { value: [0, 0] };
+	else if (op === 'flow.for') node.values = { count: 4 };
+	else if (op === 'flow.delay' || op === 'timer.start') node.values = { seconds: 1 };
+	else if (op === 'var.take') node.values = { amount: 1 };
+	else if (op === 'object.find') node.values = { key: '' };
+	else if (op === 'ui.show') node.values = { title: 'Panel' };
+	return node;
+}
+
+const method: Record<string, string> = {
+	'flow.delay': 'after', 'timer.start': 'startTimer', 'timer.cancel': 'cancelTimer',
+	'ui.show': 'showUi', 'ui.hide': 'hideUi',
+};
+
+function counterpart({ op, category, operation }: NodeSpec) {
+	const [group, name] = op.split('.');
+	if (operation) return 'LogicContext.run';
+	if (category === 'Event') return 'Behavior.' + name;
+	if (group === 'var' || group === 'object' || group === 'player') return 'LogicContext.' + name;
+	return method[op] ? 'LogicContext.' + method[op] : 'compileGraph';
+}
+
+const delays = DELAY_MIN + ' to ' + DELAY_LIMIT + ' seconds.';
+const hints: Record<string, string> = {
+	'event.use': 'A connected player uses this copy in range. Only this event can call a registered Use action.',
+	'event.init': 'Runs after all placements in this load can be found.',
+	'event.destroy': 'Runs before explicit removal. Replacing a layout skips this event.',
+	'event.enter': 'Runs once on entry into the configured rectangle.',
+	'event.exit': 'Runs on departure. A disconnected player can no longer be addressed.',
+	'event.message': 'Receives a named message with an optional value and a sender.',
+	'event.changed': 'Runs after a variable actually changes. Player variables supply their owner.',
+	'event.ui': 'Only a live button or input on this viewer’s current panel may submit.',
+	'flow.branch': 'Run only the selected execution path.',
+	'flow.sequence': 'Run first, second and third in order.',
+	'flow.for': 'Start at zero. At most ' + LOGIC_ITERATIONS + ' iterations.',
+	'flow.forEach': 'Visit each item and index from a snapshot. Delay cannot resume a loop.',
+	'flow.break': 'Finish the closest loop and follow done.',
+	'flow.return': 'End the whole handler including enclosing loops.',
+	'flow.delay': 'Continue once after ' + delays + ' Requires the same live owner, sender and actor.',
+	'timer.start': 'Replace this owner’s named one-shot timer. ' + delays,
+	'timer.cancel': 'Cancel this owner’s named timer.',
+	'var.take': 'Subtract a positive amount only if enough remains. One atomic update.',
+	'var.compareAndSet': 'Replace only when the old value matches. One atomic update.',
+	'var.reset': 'Restore the initial value for this scope.',
+	'object.find': 'Find a live Logic object by key on this map. Use Exists to test for a missing target.',
+	'object.read': 'Read a public object variable by name. A missing or private value returns null.',
+	'object.spawn': 'Create an unsaved decoration with no behavior. Up to 16 per owner. It leaves with the owner.',
+	'object.send': 'Queue a named message for a live target. The message carries no Use authority.',
+	'object.remove': 'Retire a live Logic object and its owned copies, timers and delays.',
+	'object.setCollision': 'Refuses a solid shape that would cover a player.',
+	'object.setPosition': 'Move to valid map coordinates. A solid object cannot cover a player.',
+	'player.position': 'Current tile coordinates or null after travel or disconnect.',
+	'player.say': 'Send filtered text privately to a live player.',
+	'ui.show': 'One panel per viewer. Title and placeholder up to ' + panelLimits.title + ', button up to ' + panelLimits.button + '. Enabled by default.',
+	'ui.hide': 'Close this owner’s named panel for the chosen player.',
+	'list.get': 'Zero-based. A missing item returns null.',
+	'list.replace': 'Return a new list. An invalid index stops this handler.',
+	'list.remove': 'Return a new list without this index. A missing index leaves the items unchanged.',
+};
+
+function help(spec: NodeSpec) {
+	if (spec.operation) return operationHelp(spec.operation);
+	if (hints[spec.op]) return hints[spec.op];
+	switch (spec.category) {
+		case 'List': return 'Lists contain up to ' + LIST_LIMIT + ' items. Updates return a copy.';
+		case 'Text': return 'Text is limited to ' + TEXT_LIMIT + ' characters.';
+		case 'Variable': return 'Use the declared type and scope. Player state needs a live player.';
+		case 'Object': return 'A live object on this map is required. Missing targets return null or false.';
+		default: return spec.inputs.map(p => p.name + ' (' + p.type + ')').join(', ') || spec.title;
+	}
+}
+
+/** Copy only public metadata. Server handlers and private claim details stay out of the result. */
+export function describeNode(spec: NodeSpec) {
+	const ports = (items: NodeSpec['inputs']) => items.map(({ name, type }) => ({ name, type }));
+	const kind = spec.category === 'Event' ? 'Event' : spec.execIn ? 'Action' : 'Pure value';
+	return {
+		id: spec.op, version: nodeVersion(spec), moduleVersion: spec.operation ? spec.operation.moduleVersion ?? 1 : undefined,
+		title: spec.title, category: spec.category, kind, member: counterpart(spec), name: spec.name,
+		inputs: ports(spec.inputs), outputs: ports(spec.outputs), execution: spec.exec.slice(), help: help(spec),
+	};
+}
+
+/** Server-side schema 2 catalog for this mode, including behavior callbacks and typed value ports. */
+export function logicCatalog(operations: readonly MapOperation[] = []) {
+	const graph = emptyGraph();
+	return [...nodeSpecs, ...operations.map(operationSpec)].map(spec => {
+		const draft = createLogicNode('draft', spec.op, operations);
+		const entry = describeNode(spec);
+		if (entry.kind === 'Event') {
+			// Include the input event's value, even though a new UI handler starts on the button.
+			if (draft.op === 'event.ui') draft.name = 'input';
+			entry.outputs = entry.outputs.filter(port => availablePort(graph, draft, port.name));
+		}
+		return { ...entry, defaults: draft.values };
+	});
+}

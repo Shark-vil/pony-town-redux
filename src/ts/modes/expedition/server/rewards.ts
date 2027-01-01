@@ -4,7 +4,7 @@ import { filterBadWords } from '../../../common/swears';
 import { filterUrls, sayTo } from '../../../server/chat';
 import type { RegisteredOperation } from '../../../server/mapActions';
 import type { IClient, ServerEntity, ServerMap } from '../../../server/serverInterfaces';
-import { alreadyOpen, lockedChest } from '../shared/reward';
+import { cutKeyOperation, alreadyOpen, lockedChest } from '../shared/reward';
 import { keyTrade } from '../shared/trader';
 import type { Inventory } from './inventory';
 
@@ -25,8 +25,7 @@ function tradeKey(actor: IClient, target: ServerEntity) {
 }
 
 export const cutKey: RegisteredOperation = {
-	id: 'expedition.cutKey', name: 'Cut a key', field: 'wood', type: 'integer', min: 1, max: 1,
-	help: 'Trade one wood for a personal key. Carry one key at a time.',
+	...cutKeyOperation,
 	run: tradeKey,
 };
 

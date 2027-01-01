@@ -22,7 +22,7 @@ export default {
   },
   "excludeInternal": true,
   // The engine reference owns these types. The guide links both sides of a registered operation.
-  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Rect", "Contract", "Message", "BuildSound", "Offer"],
+  "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Rect", "Contract", "Message", "BuildSound", "Offer", "MapObject"],
   "disableGit": true,
   "sourceLinkTemplate": "/source/src/ts/server/{path}.txt",
   "basePath": game

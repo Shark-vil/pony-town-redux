@@ -16,9 +16,10 @@ export type { RegisteredOperation } from './mapActions';
 export { createChannel, ModeChannel } from './modeNetwork';
 export { mapLogic, MapLogic } from './logic';
 export type { LogicPlacement } from './logic';
-export type { Behavior, LogicContext, LogicEvent, Value, Variable, Vector } from '../common/logic';
+export type { Behavior, Handler, LogicContext, LogicEvent, ScalarType, Scope, UiPanel, Value, ValueType, Variable, Vector } from '../common/logic';
+export { createLogicNode, logicCatalog } from '../common/logicCatalog';
 export { compileGraph, logicError } from '../common/logicGraph';
-export type { LogicGraph } from '../common/logicGraph';
+export type { GraphIssue, LogicGraph, LogicNode, PortType, Trace } from '../common/logicGraph';
 export type { MapOperation } from '../common/mapEditor';
 
 const objects = { tree: tree3, pine: pine2, box, sign, ...modeEntities };

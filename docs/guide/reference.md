@@ -2,6 +2,8 @@
 
 Use the <a href="/api/index.html" target="_self">server SDK</a> for the supported mode helpers. For a source change in a fork, open the <a href="/engine/index.html" target="_self">engine reference</a>. Each reference has its own symbol search. Follow **Defined in** to read the source from the game checkout used for this build.
 
+See [SDK and Blueprint](./sdk-and-blueprint.md) to compare a code callback with a node, inspect the generated catalog and check which tools still require TypeScript.
+
 ## Write a mode
 
 | Task | Server SDK v1 | Working example |

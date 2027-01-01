@@ -25,3 +25,5 @@ After 1c6d7f28, added structured list, vector, key, trigger and initial value co
 After 0d2b4e4d, bound Logic references to live instances and personal input to one displayed panel. See the [reproductions, independent review and two-player checks](plans/framework-log.md#live-references-and-private-panel-actions).
 
 After 204ef1a1, kept invalid or concurrently edited Logic files intact and protected stored lists and object variable ownership. [Recovery tests and limits](plans/framework-log.md#logic-state-recovery) include old addresses and the independent review.
+
+After 8ef4e195, exposed the same node construction and descriptions to the SDK, inspector and generated guide. The [coverage checks and remaining code-only capabilities](plans/framework-log.md#sdk-and-node-coverage) include both public classes.
