@@ -1991,8 +1991,8 @@ export function createMainMap(world: World): ServerMap {
 	// addEntities(entities.tree5(74.25, 30.00, 0));
 	// addEntities(entities.tree5(78.53, 30.04, 0));
 	// addEntities(entities.tree5(76.34, 33.00, 1));
-	add(entities.tree5Stump(74.25, 30.00));
-	add(entities.tree5Stump(78.53, 30.04));
+	scenery('stump-north', entities.tree5Stump(74.25, 30.00));
+	scenery('stump-b2h', entities.tree5Stump(78.53, 30.04));
 
 	scenery('tree-q4k', entities.tree5(78.59, 36.63, 2));
 	scenery('tree-n2y', entities.tree4(80.97, 33.29, 1));
@@ -2572,18 +2572,18 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.boxLanterns(31.72, 134.50)).interact = giveLantern;
 	add(entities.boxLanterns(138.97, 27.33)).interact = giveLantern;
 	add(entities.boxLanterns(139.47, 10.83)).interact = giveLantern;
-	add(entities.treeStump1(23.09, 145.67));
-	add(entities.treeStump2(30.78, 132.92));
-	add(entities.treeStump1(35.31, 143.04));
-	add(entities.treeStump2(18.31, 124.13));
-	add(entities.treeStump1(7.50, 147.38));
-	add(entities.treeStump2(5.22, 128.71));
-	add(entities.treeStump1(22.22, 147.25));
-	add(entities.treeStump2(24.91, 149.33));
-	add(entities.treeStump1(9.63, 139.50));
-	add(entities.treeStump2(11.59, 141.79));
-	add(entities.treeStump1(12.16, 139.67));
-	add(entities.treeStump2(17.09, 125.88));
+	scenery('stump-y7g', entities.treeStump1(23.09, 145.67));
+	scenery('stump-j9h', entities.treeStump2(30.78, 132.92));
+	scenery('stump-y2r', entities.treeStump1(35.31, 143.04));
+	scenery('stump-k4k', entities.treeStump2(18.31, 124.13));
+	scenery('stump-r7j', entities.treeStump1(7.50, 147.38));
+	scenery('stump-t1r', entities.treeStump2(5.22, 128.71));
+	scenery('stump-c9z', entities.treeStump1(22.22, 147.25));
+	scenery('stump-w8r', entities.treeStump2(24.91, 149.33));
+	scenery('stump-q7x', entities.treeStump1(9.63, 139.50));
+	scenery('stump-h5z', entities.treeStump2(11.59, 141.79));
+	scenery('stump-g9v', entities.treeStump1(12.16, 139.67));
+	scenery('stump-k7d', entities.treeStump2(17.09, 125.88));
 	scenery('pine-k4g', entities.pine(12.81, 133.33, 0));
 	scenery('pine-q2w', entities.pine(9.38, 115.92, 0));
 	scenery('pine-y9j', entities.pine(11.63, 112.17, 0));
@@ -2596,13 +2596,13 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-g3v', entities.pine4(9.72, 133.50, 0));
 	scenery('pine-s2n', entities.pine4(23.88, 136.75, 0));
 	scenery('pine-r5c', entities.pine4(19.63, 158.33, 0));
-	add(entities.treeStump1(13.66, 104.42));
-	add(entities.treeStump1(29.03, 100.88));
-	add(entities.treeStump1(3.19, 110.88));
-	add(entities.treeStump1(35.56, 92.04));
-	add(entities.treeStump1(13.13, 88.33));
-	add(entities.treeStump1(34.81, 90.54));
-	add(entities.treeStump1(38.59, 115.58));
+	scenery('stump-q6b', entities.treeStump1(13.66, 104.42));
+	scenery('stump-v8t', entities.treeStump1(29.03, 100.88));
+	scenery('stump-k5c', entities.treeStump1(3.19, 110.88));
+	scenery('stump-x7w', entities.treeStump1(35.56, 92.04));
+	scenery('stump-h8k', entities.treeStump1(13.13, 88.33));
+	scenery('stump-f9g', entities.treeStump1(34.81, 90.54));
+	scenery('stump-v3c', entities.treeStump1(38.59, 115.58));
 	addWoodenFence(9, 95.5, 5);
 	addWoodenFence(13.5, 90, 1, false, false, true);
 	addWoodenFence(13.5, 91, 3);
@@ -2778,8 +2778,8 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.fence1(48.00, 75.00));
 
 	// pine trees
-	add(entities.pine1(48.50, 65.50));
-	add(entities.pine2(51.00, 65.00));
+	scenery('sapling-west', entities.pine1(48.50, 65.50));
+	scenery('sapling-d7d', entities.pine2(51.00, 65.00));
 
 	scenery('pine-j5b', entities.pine3(52.00, 63.00, 0));
 	scenery('pine-v8p', entities.pine4(53.00, 67.00, 0));
@@ -2798,19 +2798,19 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-c7h', entities.pine(63.00, 98.00, 0));
 
 	// small trees
-	add(entities.trees1[0](51.50, 69.00));
-	add(entities.trees1[1](75.30, 72.20));
-	add(entities.trees1[2](93.00, 67.00));
-	add(entities.trees1[0](87.60, 47.00));
-	add(entities.trees2[0](71.70, 78.70));
-	add(entities.trees2[1](94.80, 94.60));
-	add(entities.trees2[2](87.00, 52.70));
-	add(entities.trees3[2](87.50, 45.50));
-	add(entities.trees3[0](88.30, 82.50));
-	add(entities.trees3[2](95.50, 94.00));
-	add(entities.trees3[0](84.50, 97.50));
-	add(entities.trees3[1](74.00, 83.80));
-	add(entities.trees3[2](46.00, 77.50));
+	scenery('sapling-q4n', entities.trees1[0](51.50, 69.00));
+	scenery('sapling-f1t', entities.trees1[1](75.30, 72.20));
+	scenery('sapling-w4w', entities.trees1[2](93.00, 67.00));
+	scenery('sapling-h6w', entities.trees1[0](87.60, 47.00));
+	scenery('sapling-p4c', entities.trees2[0](71.70, 78.70));
+	scenery('sapling-y4w', entities.trees2[1](94.80, 94.60));
+	scenery('sapling-x5n', entities.trees2[2](87.00, 52.70));
+	scenery('sapling-t7z', entities.trees3[2](87.50, 45.50));
+	scenery('sapling-b5b', entities.trees3[0](88.30, 82.50));
+	scenery('sapling-k6k', entities.trees3[2](95.50, 94.00));
+	scenery('sapling-g5w', entities.trees3[0](84.50, 97.50));
+	scenery('sapling-d3f', entities.trees3[1](74.00, 83.80));
+	scenery('sapling-d3r', entities.trees3[2](46.00, 77.50));
 
 	scenery('tree-h7m', entities.tree4(61.70, 70.50, 0));
 	scenery('tree-f8r', entities.tree4(47.50, 74.50, 1));
@@ -2841,7 +2841,7 @@ export function createMainMap(world: World): ServerMap {
 
 	scenery('tree-z5v', entities.tree4(71.50, 47.00, 0));
 	scenery('tree-w4p', entities.tree5(70.00, 46.00, 1));
-	add(entities.trees2[2](68.50, 48.00));
+	scenery('sapling-x2v', entities.trees2[2](68.50, 48.00));
 
 	// trees - bottom right
 	addTree('tree-b2s', 83.00, 87.00, 1);
@@ -2857,9 +2857,9 @@ export function createMainMap(world: World): ServerMap {
 	addTree('tree-p2t', 97.00, 82.00, 1 + 4, false, 'halloween');
 
 	// tree stumps - right
-	add(entities.treeStump2(91.50, 68.50));
-	add(entities.treeStump1(92.50, 66.50));
-	add(entities.treeStump2(88.50, 64.50));
+	scenery('stump-r5f', entities.treeStump2(91.50, 68.50));
+	scenery('stump-g3x', entities.treeStump1(92.50, 66.50));
+	scenery('stump-h6b', entities.treeStump2(88.50, 64.50));
 
 	// trees - 80x80
 	addTree('tree-y7n', 102.71, 82.41, 0);
@@ -2906,23 +2906,23 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-f5s', entities.pine3(147.63, 53.96, 0));
 	scenery('pine-n6s', entities.pine3(143.47, 44.25, 0));
 	scenery('pine-v8g', entities.pine3(136.06, 53.88, 0));
-	add(entities.treeStump1(136.91, 45.67));
-	add(entities.treeStump2(132.69, 51.63));
-	add(entities.treeStump1(131.41, 48.08));
+	scenery('stump-q3y', entities.treeStump1(136.91, 45.67));
+	scenery('stump-k2k', entities.treeStump2(132.69, 51.63));
+	scenery('stump-d6z', entities.treeStump1(131.41, 48.08));
 	scenery('lantern-c3d', entities.lanternOn(136.09, 67.29));
 	scenery('lantern-d4j', entities.lanternOn(132.38, 68.38));
 	scenery('lantern-j2y', entities.lanternOn(138.53, 67.75));
 	scenery('rock-v6j', entities.rock(151.16, 63.21));
 	scenery('rock-b5z', entities.rock(148.66, 79.38));
-	add(entities.treeStump1(154.72, 54.83));
-	add(entities.treeStump2(152.22, 63.29));
-	add(entities.treeStump1(149.84, 67.58));
-	add(entities.treeStump2(152.81, 70.54));
-	add(entities.treeStump1(154.06, 64.63));
-	add(entities.treeStump2(156.50, 67.38));
-	add(entities.treeStump1(156.56, 61.29));
-	add(entities.treeStump2(155.44, 60.38));
-	add(entities.treeStump1(157.41, 56.67));
+	scenery('stump-k6w', entities.treeStump1(154.72, 54.83));
+	scenery('stump-r3r', entities.treeStump2(152.22, 63.29));
+	scenery('stump-r5c', entities.treeStump1(149.84, 67.58));
+	scenery('stump-p2y', entities.treeStump2(152.81, 70.54));
+	scenery('stump-p2h', entities.treeStump1(154.06, 64.63));
+	scenery('stump-m3c', entities.treeStump2(156.50, 67.38));
+	scenery('stump-j6m', entities.treeStump1(156.56, 61.29));
+	scenery('stump-y4r', entities.treeStump2(155.44, 60.38));
+	scenery('stump-j6j', entities.treeStump1(157.41, 56.67));
 
 	// forest
 	addTree('tree-g2g', 122.69, 106.50, 0);
@@ -2965,23 +2965,23 @@ export function createMainMap(world: World): ServerMap {
 	scenery('tree-t5x', entities.tree4(149.40, 129.33, 2));
 	scenery('tree-m7b', entities.tree4(141.81, 85.67, 0));
 	scenery('tree-t6p', entities.tree4(158.19, 108.67, 1));
-	add(entities.tree3(123.50, 122.50));
-	add(entities.tree3(139.63, 116.25));
-	add(entities.tree3(112.75, 130.83));
-	add(entities.tree3(156.63, 92.42));
-	add(entities.tree3(137.00, 138.08));
+	scenery('sapling-t8w', entities.tree3(123.50, 122.50));
+	scenery('sapling-n5f', entities.tree3(139.63, 116.25));
+	scenery('sapling-f5p', entities.tree3(112.75, 130.83));
+	scenery('sapling-t7d', entities.tree3(156.63, 92.42));
+	scenery('sapling-f6z', entities.tree3(137.00, 138.08));
 	scenery('rock-z5j', entities.rock(133.81, 137.54));
 	scenery('rock-c3m', entities.rock(122.97, 139.54));
 	scenery('rock-y5f', entities.rock(130.22, 121.79));
 	scenery('rock-j7c', entities.rock(126.25, 109.54));
 	scenery('rock-z2n', entities.rock(151.00, 129.83));
-	add(entities.treeStump1(141.53, 117.29));
-	add(entities.treeStump2(139.31, 132.38));
-	add(entities.treeStump1(117.78, 125.63));
-	add(entities.treeStump2(125.66, 111.50));
-	add(entities.treeStump1(123.06, 113.79));
-	add(entities.treeStump2(124.13, 117.71));
-	add(entities.treeStump1(129.25, 99.88));
+	scenery('stump-n9c', entities.treeStump1(141.53, 117.29));
+	scenery('stump-y3k', entities.treeStump2(139.31, 132.38));
+	scenery('stump-m1z', entities.treeStump1(117.78, 125.63));
+	scenery('stump-v3p', entities.treeStump2(125.66, 111.50));
+	scenery('stump-r1h', entities.treeStump1(123.06, 113.79));
+	scenery('stump-q3b', entities.treeStump2(124.13, 117.71));
+	scenery('stump-q9v', entities.treeStump1(129.25, 99.88));
 	scenery('lantern-v2c', entities.lanternOn(52.97, 134.75));
 	scenery('lantern-b4n', entities.lanternOn(49.19, 138.25));
 	scenery('lantern-z4y', entities.lanternOn(49.25, 142.08));
@@ -3122,9 +3122,9 @@ export function createMainMap(world: World): ServerMap {
 		add(entities.pumpkin(82.25, 122.17));
 	}
 
-	add(entities.treeStump1(91.25, 123.67));
-	add(entities.treeStump1(94.94, 126.33));
-	add(entities.treeStump1(92.56, 131.42));
+	scenery('stump-v8n', entities.treeStump1(91.25, 123.67));
+	scenery('stump-h2x', entities.treeStump1(94.94, 126.33));
+	scenery('stump-q5d', entities.treeStump1(92.56, 131.42));
 
 	// rock circle 2
 	scenery('rock-k3g', entities.rock(111.63, 152.33));
@@ -3155,7 +3155,7 @@ export function createMainMap(world: World): ServerMap {
 	scenery('tree-z7p', entities.tree4(110.78, 92.29, 1));
 	scenery('tree-q6n', entities.tree4(117.09, 69.66, 2));
 
-	add(entities.trees3[0](76.37, 118.08));
+	scenery('sapling-q4f', entities.trees3[0](76.37, 118.08));
 
 	scenery('pine-r8g', entities.pine(92.28, 104.58, 0));
 	scenery('pine-c6b', entities.pine(116.15, 105.75, 0));
@@ -3171,26 +3171,26 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-w5s', entities.pine3(47.78, 104.75, 0));
 	scenery('pine-r7c', entities.pine3(58.78, 110.04, 0));
 
-	add(entities.pine2(57.50, 109.00));
+	scenery('sapling-k2q', entities.pine2(57.50, 109.00));
 	add(entities.fence3(86.43, 100.58));
 	add(entities.fence3(93.96, 100.50));
 
-	add(entities.treeStump1(105.31, 89.12));
-	add(entities.treeStump2(108.25, 88.16));
-	add(entities.treeStump1(113.37, 91.54));
-	add(entities.treeStump2(114.12, 95.45));
-	add(entities.treeStump1(109.53, 100.58));
-	add(entities.treeStump2(107.46, 100.62));
-	add(entities.treeStump1(99.34, 101.04));
-	add(entities.treeStump2(101.12, 95.12));
-	add(entities.treeStump1(102.43, 91.79));
-	add(entities.treeStump2(80.18, 113.66));
-	add(entities.treeStump1(81.81, 114.95));
-	add(entities.treeStump2(77.62, 118.58));
-	add(entities.treeStump1(46.93, 106.70));
-	add(entities.treeStump2(51.81, 117.41));
-	add(entities.treeStump1(53.50, 115.58));
-	add(entities.treeStump2(117.03, 48.66));
+	scenery('stump-b7c', entities.treeStump1(105.31, 89.12));
+	scenery('stump-k2f', entities.treeStump2(108.25, 88.16));
+	scenery('stump-q2w', entities.treeStump1(113.37, 91.54));
+	scenery('stump-q7h', entities.treeStump2(114.12, 95.45));
+	scenery('stump-m2y', entities.treeStump1(109.53, 100.58));
+	scenery('stump-j3q', entities.treeStump2(107.46, 100.62));
+	scenery('stump-y1y', entities.treeStump1(99.34, 101.04));
+	scenery('stump-w4f', entities.treeStump2(101.12, 95.12));
+	scenery('stump-q9p', entities.treeStump1(102.43, 91.79));
+	scenery('stump-k5k', entities.treeStump2(80.18, 113.66));
+	scenery('stump-f5j', entities.treeStump1(81.81, 114.95));
+	scenery('stump-t6n', entities.treeStump2(77.62, 118.58));
+	scenery('stump-g6p', entities.treeStump1(46.93, 106.70));
+	scenery('stump-p6t', entities.treeStump2(51.81, 117.41));
+	scenery('stump-m9c', entities.treeStump1(53.50, 115.58));
+	scenery('stump-x7h', entities.treeStump2(117.03, 48.66));
 
 	scenery('rock-b8c', entities.rock(104.81, 88.83));
 	scenery('rock-d2t', entities.rock(114.53, 95.25));
@@ -3260,7 +3260,7 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.boxLanterns(67.6, 62.6)).interact = giveLantern;
 	add(entities.boxLanterns(66.5, 63.3)).interact = giveLantern;
 
-	add(entities.treeStump1(70, 62.5));
+	scenery('stump-m1t', entities.treeStump1(70, 62.5));
 
 	// top left
 	addTorch(50.00, 54.00);
@@ -3608,9 +3608,9 @@ export function createMainMap(world: World): ServerMap {
 	scenery('tree-y8m', entities.tree4(144.97, 96.25, 0));
 	scenery('tree-d4s', entities.tree(153.60, 99.54, 2));
 	scenery('pine-r3w', entities.pine(157.50, 96.79, 0));
-	add(entities.treeStump1(158.03, 110.12));
-	add(entities.treeStump1(158.75, 112.91));
-	add(entities.treeStump2(157.00, 111.50));
+	scenery('stump-t8h', entities.treeStump1(158.03, 110.12));
+	scenery('stump-x4k', entities.treeStump1(158.75, 112.91));
+	scenery('stump-n6z', entities.treeStump2(157.00, 111.50));
 
 	// center lakes
 	add(entities.waterRock1(77.66, 61.67));
@@ -3810,44 +3810,35 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.waterRock5(140.44, 122.71));
 	add(entities.waterRock4(140.13, 122.67));
 
-	add(entities.bench1(18.69, 88.50));
-	add(entities.bench1(27.94, 104.21));
-	add(entities.bench1(22.56, 70.50));
-	add(entities.bench1(25.28, 70.46));
-	add(entities.bench1(44.16, 31.46));
-	add(entities.bench1(46.84, 31.50));
-	add(entities.bench1(30.03, 29.46));
-	add(entities.bench1(87.00, 3.33));
-	add(entities.bench1(101.91, 8.25));
-	add(entities.bench1(142.13, 11.54));
-	add(entities.bench1(144.84, 11.58));
-	add(entities.benchSeat(142.00, 15.88));
-	add(entities.benchSeat(144.78, 15.83));
-	add(entities.benchBack(142.00, 16.7917));
-	add(entities.benchBack(144.78, 16.71));
-	add(entities.benchSeat(45.78, 36.42));
-	add(entities.benchBack(45.78, 37.33));
-	add(entities.bench1(93.59, 146.33));
-	add(entities.bench1(144.13, 138.75));
-	add(entities.bench1(146.66, 138.83));
-	add(entities.bench1(133.22, 150.71));
-	add(entities.benchSeat(133.13, 153.71));
-	add(entities.benchBack(133.13, 154.63));
-	add(entities.bench1(117.28, 62.13));
-	add(entities.benchSeat(117.25, 65.13));
-	add(entities.benchBack(117.25, 66.04));
-	add(entities.bench1(123.81, 53.08));
-	add(entities.bench1(127.09, 53.04));
+	scenery('bench-x5y', entities.bench1(18.69, 88.50));
+	scenery('bench-t6h', entities.bench1(27.94, 104.21));
+	scenery('bench-v2q', entities.bench1(22.56, 70.50));
+	scenery('bench-g4x', entities.bench1(25.28, 70.46));
+	scenery('bench-g5x', entities.bench1(44.16, 31.46));
+	scenery('bench-z8b', entities.bench1(46.84, 31.50));
+	scenery('bench-x1f', entities.bench1(30.03, 29.46));
+	scenery('bench-h8c', entities.bench1(87.00, 3.33));
+	scenery('bench-r8v', entities.bench1(101.91, 8.25));
+	scenery('bench-q1y', entities.bench1(142.13, 11.54));
+	scenery('bench-k1f', entities.bench1(144.84, 11.58));
+	scenery('bench-north-west', [entities.benchBack(142.00, 16.7917), entities.benchSeat(142.00, 15.88)]);
+	scenery('bench-north-east', [entities.benchBack(144.78, 16.71), entities.benchSeat(144.78, 15.83)]);
+	scenery('bench-hill', [entities.benchBack(45.78, 37.33), entities.benchSeat(45.78, 36.42)]);
+	scenery('bench-z4k', entities.bench1(93.59, 146.33));
+	scenery('bench-m3x', entities.bench1(144.13, 138.75));
+	scenery('bench-j1h', entities.bench1(146.66, 138.83));
+	scenery('bench-w5y', entities.bench1(133.22, 150.71));
+	scenery('bench-south', [entities.benchBack(133.13, 154.63), entities.benchSeat(133.13, 153.71)]);
+	scenery('bench-c8d', entities.bench1(117.28, 62.13));
+	scenery('bench-east', [entities.benchBack(117.25, 66.04), entities.benchSeat(117.25, 65.13)]);
+	scenery('bench-b9v', entities.bench1(123.81, 53.08));
+	scenery('bench-b1y', entities.bench1(127.09, 53.04));
 	scenery('lantern-m9s', entities.lanternOn(117.09, 64.08));
 	scenery('lantern-k9n', entities.lanternOn(20.34, 89.04));
-	add(entities.benchSeatH(147.14, 13.02));
-	add(entities.benchBackH2(147.66, 15.70));
-	add(entities.benchSeatH(27.44, 117.21));
-	add(entities.benchBackH(26.97, 119.92));
-	add(entities.benchSeatH(136.63, 151.29));
-	add(entities.benchSeatH(129.34, 151.25));
-	add(entities.benchBackH(128.85, 153.96));
-	add(entities.benchBackH2(137.16, 153.96));
+	scenery('bench-north-side', [entities.benchBackH2(147.66, 15.70), entities.benchSeatH(147.14, 13.02)]);
+	scenery('bench-west', [entities.benchBackH(26.97, 119.92), entities.benchSeatH(27.44, 117.21)]);
+	scenery('bench-south-east', [entities.benchBackH2(137.16, 153.96), entities.benchSeatH(136.63, 151.29)]);
+	scenery('bench-south-west', [entities.benchBackH(128.85, 153.96), entities.benchSeatH(129.34, 151.25)]);
 
 	updateMainMapSeason(world, map, world.season, world.holiday);
 

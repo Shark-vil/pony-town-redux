@@ -34,7 +34,11 @@ In **Inspect**, tap a registered object or choose it from **Inspect object**. La
 2. Select **Duplicate**. The new group has its own ID. Move it away from the original and check both in **Playtest**. Duplicates share the 150-copy limit with placed objects and cliffs. All duplicated scenery together can add at most 150 parts. This counts the largest seasonal group. The editor keeps returning webs and spiders within the map even in summer. Decorations without collision can hang over an older terrace.
 3. **Remove base scenery** hides the entire original in the draft. **Remove** on a duplicate removes only that copy. Try Undo and Redo. Publish to change the live instance and roll back to recover the previous groups. Before cropping, move or remove any group that crosses the new edge.
 
-The [map registrations](/source/src/ts/server/editorScenery.ts.txt) cover Town's named tree groups and selected barrels, rocks, lanterns and boxes, Expedition's three large pines, both rocks and torches, and the island pier barrel. The builder supplies the artwork and attachments for the current template. You can rename or move a group without changing the registered sprite. Use a separate placed copy for custom Blueprint behavior. Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, animals, fences, fixed cliffs and unregistered scripts remain under mode control.
+The [map registrations](/source/src/ts/server/editorScenery.ts.txt) cover Town's tree groups, loose stumps, saplings, benches and selected barrels, rocks, lanterns and boxes, Expedition's three large pines, both rocks and torches, and the island pier barrel. The builder supplies the artwork and attachments for the current template. You can rename or move a group without changing the registered sprite. Use a separate placed copy for custom Blueprint behavior.
+
+Try `bench-south-east`. Drag either the seat or the back to move both together. The back carries the collision. **Walk through** removes it for the group. A decorative sapling can grow on raised ground. Choose **Solid tile** to give it a solid footprint away from the cliff.
+
+Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, animals, fences, fixed cliffs and unregistered scripts remain under mode control.
 
 ## Edit a sign
 

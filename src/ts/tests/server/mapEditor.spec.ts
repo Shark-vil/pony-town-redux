@@ -1717,6 +1717,77 @@ describe('Map editor', () => {
 			expect(published(target)).eql(legacy);
 		});
 
+		it('keeps every Town bench together, including the two mirrored pairs at the south path', async () => {
+			visit(createMainMap(world));
+			const id = 'base:bench-south-east';
+			const west = 'base:bench-south-west';
+			const groups = [...map.editorScenery!].filter(([key]) => key.startsWith('base:bench-'));
+			expect(groups).length(27);
+			expect(groups.filter(([, group]) => group.parts.length === 2)).length(9);
+			const shape = (key: string, target = map) => partsOf(key, target)
+				.map(e => [getEntityKeys()[e.type], e.x, Math.round(e.y * tileHeight), !!e.colliders]).sort();
+			const original = shape(id), neighbour = shape(west);
+			const blocked = (x: number) => isStaticCollision({ ...admin.pony, x, y: 152.5 }, map, true);
+			expect(original).eql([['bench-back-h2', 137.15625, 3695, true], ['bench-seat-h', 136.625, 3630, false]]);
+			expect(neighbour).eql([['bench-back-h', 128.84375, 3695, true], ['bench-seat-h', 129.3125, 3630, false]]);
+			const opened = await send({ action: 'open' });
+			const item = visibleScenery(map, opened.layout!).get(id)!;
+			expect(opened.scene!.scenery.filter(e => e[4] === id)).length(2);
+			expect((await send({ action: 'change', object: { ...item, y: 1 } })).error).contain('inside');
+			const moved = { ...item, x: item.x - 2, label: 'Lookout' };
+			expect((await send({ action: 'change', object: moved })).layout!.scenery).eql([moved]);
+			const duplicate = await send({ action: 'duplicate', id });
+			const copy = duplicate.layout!.scenery!.find(e => e.id === duplicate.selected)!;
+			await send({ action: 'change', object: { ...copy, collision: 'pass' } });
+			expect(shape(id)).eql(original);
+			expect(await send(publish)).eql({});
+			const shifted = original.map(([key, x, y, solid]) => [key, Number(x) - 2, y, solid]);
+			expect(shape(id)).eql(shifted);
+			expect(blocked(moved.x)).true;
+			expect(blocked(copy.x)).false;
+			expect(shape(copy.id)).eql(original.map(([key, x, y]) => [key, x, y, false]));
+			expect(shape(west)).eql(neighbour);
+
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			await send({ action: 'remove', id });
+			expect(await send(publish)).eql({});
+			expect(partsOf(id)).empty;
+			expect(blocked(moved.x)).false;
+			world.season = Season.Winter;
+			const fresh = createMainMap(world);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(partsOf(id, fresh)).empty;
+			expect(shape(copy.id, fresh)).eql(shape(copy.id));
+			expect(shape(west, fresh)).eql(neighbour);
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(shape(id)).eql(shifted);
+			expect(blocked(moved.x)).true;
+		});
+
+		it('registers loose stumps and all sapling variants without changing old terrace clearances', async () => {
+			visit(createMainMap(world));
+			const loose = [...map.editorScenery!].filter(([id]) => /^base:(stump|sapling)-/.test(id));
+			expect(loose).length(89);
+			const opened = await send({ action: 'open' });
+			const sites = visibleScenery(map, opened.layout!);
+			const pine = sites.get('base:sapling-west')!;
+			const stump = sites.get('base:stump-north')!;
+			expect(pine.sprite).equal('pine1');
+			const raised = [110 + 14 * map.width];
+			const over = { ...pine, x: 110.5, y: 14.5 };
+			expect(checkElevation(world, map, { ...opened.layout!, raised, scenery: [over] }).error).empty;
+			expect(checkElevation(world, map, { ...opened.layout!, raised, scenery: [{ ...over, collision: 'block' }] }).error).not.empty;
+			await send({ action: 'remove', id: stump.id });
+			await send({ action: 'change', object: over });
+			expect(await send(publish)).eql({});
+			expect(partsOf(stump.id)).empty;
+			expect(partsOf(pine.id)[0]).include({ x: over.x, y: over.y });
+		});
+
 		it('moves a webbed tree, duplicates it independently and removes every owned part on publication', async () => {
 			const id = 'base:grove';
 			const parts = tree(5.5, 3.25, 0, true, true);

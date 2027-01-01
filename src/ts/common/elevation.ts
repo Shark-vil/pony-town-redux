@@ -1,5 +1,5 @@
 import { tileHeight, tileWidth } from './constants';
-import * as cliffs from './entities';
+import * as entities from './entities';
 import { Entity, MAX_FLOOR_AREA, Rect } from './interfaces';
 import { copyCount, EDITOR_COPY_LIMIT, EDITOR_PAINT_LIMIT, EditorBounds, EditorLayout, ElevationStroke } from './mapEditor';
 import { toScreenX, toScreenY, toWorldX, toWorldY } from './positionUtils';
@@ -77,11 +77,12 @@ export function placementFootprint(entity: Entity) {
 		toWorldX(bounds.w + pony.w + 1), toWorldY(bounds.h + pony.h + 1));
 }
 
-// Old terraces can pass underneath crowns, webs and spiders with no collision.
+// Old terraces can pass underneath decorative saplings, crowns, webs and spiders.
+const saplings = new Set([entities.pine1, ...entities.trees1, ...entities.trees2].map(e => e.type));
 export function sceneryFootprint(bounds: EditorBounds, parts: readonly Entity[], mark: (index: number) => void, native = false) {
 	for (const part of parts) {
 		if (native) cover(bounds, placementFootprint(part), mark);
-		if (native || part === parts[0] || part.colliders || part.triggerBounds) footprint(bounds, part, mark);
+		if (native || part.colliders || part.triggerBounds || part === parts[0] && !saplings.has(part.type)) footprint(bounds, part, mark);
 	}
 }
 
@@ -108,20 +109,20 @@ export function elevationPlan(layout: EditorLayout, reserved?: ArrayLike<number>
 		const turn = depth === 3 && at(x, y - 1) && ((west && right) || (east && left));
 		// The diagonal reaches into the adjacent cell. A straight corner keeps the step wide enough for a pony.
 		const byStep = x > 0 && steps.has(n - 1) || x + 1 < width && steps.has(n + 1);
-		if (north && !byStep && west !== east) add((west ? cliffs.cliffTopNW : cliffs.cliffTopNE)(cx, y));
+		if (north && !byStep && west !== east) add((west ? entities.cliffTopNW : entities.cliffTopNE)(cx, y));
 		else {
-			if (north) add(cliffs.cliffTopN(cx, y));
-			if (!turn && west) add(cliffs.cliffTopW(cx, y));
-			if (!turn && east) add(cliffs.cliffTopE(cx, y));
+			if (north) add(entities.cliffTopN(cx, y));
+			if (!turn && west) add(entities.cliffTopW(cx, y));
+			if (!turn && east) add(entities.cliffTopE(cx, y));
 		}
-		if (turn) add((west ? cliffs.cliffSW : cliffs.cliffSE)(cx, y));
+		if (turn) add((west ? entities.cliffSW : entities.cliffSE)(cx, y));
 		else if (depth === 3) {
-			const face = !left && !right ? cliffs.cliffSb : !left ? cliffs.cliffS1 : !right ? cliffs.cliffS3 : cliffs.cliffS2;
+			const face = !left && !right ? entities.cliffSb : !left ? entities.cliffS1 : !right ? entities.cliffS3 : entities.cliffS2;
 			add(face(cx, y + 1));
 		} else if (depth) {
 			// A hole or the map border truncates the wall before it could cover another high cell.
-			add(cliffs.cliffTopSb(cx, y + 1));
-			if (depth === 2) add(cliffs.cliffBotSb(cx, y + 2));
+			add(entities.cliffTopSb(cx, y + 1));
+			if (depth === 2) add(entities.cliffBotSb(cx, y + 2));
 		}
 		if (edges.length + copies > EDITOR_COPY_LIMIT) {
 			error = 'Cliff pieces and placed copies share the ' + EDITOR_COPY_LIMIT + ' object limit.';

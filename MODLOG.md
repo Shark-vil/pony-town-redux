@@ -79,3 +79,5 @@ After ba37142a, [added Duplicate for placed objects](plans/framework-log.md#dupl
 After 0adba70a, [exposed private mode text events to Use](plans/framework-log.md#send-a-private-mode-event). Verified actor-only feedback in a disposable Meadow through TypeScript, Logic, direct Use and Use v1.
 
 After 948a6d92, [corrected the HUD in both Meadow tutorials](plans/framework-log.md#read-and-use-the-meadow-counter). Rebuilt both disposable variants and tested the last token at desktop and phone widths.
+
+After 5a45fd58, [registered Town benches, stumps and saplings](plans/framework-log.md#move-a-town-bench). Checked the four seasonal templates, both sides of publication and the restored collision.

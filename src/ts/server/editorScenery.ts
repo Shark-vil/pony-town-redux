@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { createEntity, editorEntities, getEntityKeys, sign, spider } from '../common/entities';
+import {
+	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, createEntity, editorEntities, getEntityKeys, sign, spider, trees1, trees2, trees3
+} from '../common/entities';
 import { validUseMessage } from '../common/logic';
 import { filterBadWords } from '../common/swears';
 import { EntityFlags, ServerFlags } from '../common/interfaces';
@@ -43,14 +45,25 @@ export function addEditorScenery(world: World, map: ServerMap, name: string, val
 	register(world, map, name, value, dormant);
 }
 
+const singleProps = new Set([...editorEntities, bench1, ...trees1, ...trees2, ...trees3].map(e => e.type));
+
+function validGroup(parts: ServerEntity[], total: number) {
+	if (parts.some(p => (p.serverFlags || 0) & ServerFlags.TreeCrown)) return parts.length >= 2 && total <= 5;
+	if (parts.length !== total || !total) return false;
+	if (total === 1) return singleProps.has(parts[0].type);
+	if (total !== 2) return false;
+	const [back, seat] = parts;
+	return back.type === benchBack.type && seat.type === benchSeat.type ||
+		(back.type === benchBackH.type || back.type === benchBackH2.type) && seat.type === benchSeatH.type;
+}
+
 function register(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[], info?: SignInfo) {
 	const id = 'base:' + name;
 	const entries = map.editorScenery ||= new Map();
 	const parts = Array.isArray(value) ? value : [value];
 	const all = dormant.length ? parts.concat(dormant) : parts;
-	const tree = parts.some(p => (p.serverFlags || 0) & ServerFlags.TreeCrown);
 	if (!baseSceneryId.test(id) || new Set(all).size !== all.length || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT ||
-		!(tree ? parts.length >= 2 && all.length <= 5 : all.length === 1 && editorEntities.some(item => item.type === parts[0].type)) ||
+		!validGroup(parts, all.length) ||
 		all.some(e => !inside(e.x, e.y, map) || e.id || e.region || e.client || e.serverUpdate || (e.interact && !info) || e.interactAction !== undefined || e.trigger ||
 			e.triggerBounds || e.onCrop || e.options?.editor || e.islandSceneryKey || e.waypoints || e.boop ||
 			(e.flags & (EntityFlags.Movable | EntityFlags.Debug)) || (e.flags & EntityFlags.Critter) && e.type !== spider.type)) {
