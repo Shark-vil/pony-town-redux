@@ -1,5 +1,9 @@
 # VERIFY-LATER authoring and object logic review
 
+## January follow-up
+
+The [baseline comparison](../framework-log.md#january-authoring-baseline) separates the committed declaration from its working implementation. Follow the [two-client SDK and Native exercise](../framework-log.md#play-the-sdk-and-native-tutorials), [four reward paths](../framework-log.md#race-with-the-same-registered-reward) and [independent Edge sessions](../framework-log.md#two-traders-in-independent-edge-sessions) for later evidence. The single-session limitations below describe the first investigation. The original Use-creation exit still has no reproduction. The socket test hang and the input and graph failures below have separate reproductions.
+
 ## Scope and environment
 
 Reviewed the seven `[VERIFY-LATER]` commits from `d8511b04` through `d4ce839e` on `framework/foundation`, and the accompanying fixes. The working tree was clean before the review. Checks ran on Windows with Node 24.22.1 and the repository's installed TypeScript and Angular dependencies. Browser checks used Chrome through BrowserMCP and the local production build.

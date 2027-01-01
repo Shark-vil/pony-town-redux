@@ -392,6 +392,14 @@ See the [walkthrough](../docs/README.md#edit-a-map), [bounds and collision check
 
 **Acceptance.** Extend the [map](../src/ts/tests/server/serverMap.spec.ts) and [slot](../src/ts/tests/server/mapSlots.spec.ts) fixtures. In both builds use two BrowserMCP sessions through Play. As an admin, edit a public map, a private instance and a mode map. Grant a second user one map, try a different map, revoke access mid-edit and replay a stale request. Check keyboard, mouse, touch and focus. Cancel a crop, resolve a blocked spawn, publish a resize in each direction and verify movement, collisions and exits on both clients. Restart, reload an older save and roll back. Check that other instances stayed unchanged.
 
+#### Edit existing scenes
+
+The [in-game editor](../docs/guide/editor.md) uses stable, map-local sites. Builders register the parts and their behavior. The [server](../src/ts/server/editorLayout.ts) checks the projected scene, saves one revision and then installs the changed groups. [Scene adapters](../src/ts/server/editorScenery.ts) cover trees and props, benches, fences with lights and cats, a growing carrot field, signs, lantern boxes and carts. [Crossings](../src/ts/server/editorDocks.ts) include the bridge, the pier and the island boats. Expedition exposes [grouped native interactions](../src/ts/tests/server/interactionSites.spec.ts). A duplicate owns its own controllers, item returns and group state. Reset draft, Restore original, Restore map defaults and live rollback have [different scopes](../docs/guide/editor.md#restore-one-object-or-the-map).
+
+[Raise, Lower and Step](../docs/guide/editor.md#raise-a-terrace) work at one height. The generator owns the cliff faces. Hand-built cliffs and the private building tools keep their own rules. A site with no registered owner stays fixed. Remaining cases include scattered plants, separate seasonal events, roaming animals and other map scripts. Keep the 768-site limit and measure scene size before extending Town.
+
+**Acceptance for each new family.** Describe the stable key, attachments and dormant parts. Verify selection, movement, duplication, configuration, removal, reset and undo. On two clients check collision, interactions, blocked positions, permissions, restart across seasons and rollback. Remove the entire group and show that its callbacks and timers stop. Include controller cleanup, crop and partial publication failure cases. Keep physical touch and software keyboard checks open until tested on a device.
+
 ### FW05.2 Object actions
 
 Try [two barrels](../docs/README.md#bind-use-to-one-object) with **Read sign** or [register a one-use coin](../docs/README.md#try-the-one-use-coin) in a disposable checkout. The [server checks](../src/ts/tests/server/mapEditor.spec.ts) cover the [operation contract](#operation-contract-for-use) independently of the planned graph editor.
@@ -408,6 +416,14 @@ Try [two barrels](../docs/README.md#bind-use-to-one-object) with **Read sign** o
 **Deliverable.** Model a locked reward chest in Expedition as a graph. The editor connects typed value ports separately from execution order. The server interprets validated JSON using the same registered operations as TypeScript. A module supplies its node definitions, permissions, data types and descriptions once.
 
 Follow [Build a locked reward chest](../docs/guide/blueprint.md) and compare [the two implementations in Play](framework-log.md#blueprint-and-direct-use-in-play). See [publication and pending actions](framework-log.md#publication-and-pending-actions) for recovery tests.
+
+### Logic and SDK coverage
+
+The [Use v1 reward exercise](../docs/guide/blueprint.md) covers the original FW06 case. [Logic](../docs/guide/logic.md) extends Blueprint to multiple events, typed values, scoped variables, bounded loops, messages, live objects and personal panels. Both canvases use a compatible-pin search, history and isolated preview. Published changes need the same map permissions as direct Use. A graph may call a versioned operation for the current Use attempt. The [code and graph races](framework-log.md#race-with-the-same-registered-reward) exercise that common path.
+
+Keep the extension open. The [inventory](../docs/guide/sdk-and-blueprint.md#what-has-a-counterpart) identifies the remaining code-only functions and trusted host operations. Engine callbacks, custom channel registrations, native factories and reading private results need explicit decisions. A general TypeScript importer is outside the graph format. Compare edits to a complete SDK draft using the [catalog tests](../src/ts/tests/server/sdkCatalog.spec.ts).
+
+**Acceptance for another operation.** Give the same registered implementation a stable ID, version, side, typed ports, limits, lifecycle, authorization, errors, catalog entry and code counterpart. Verify accepted and refused calls, disposal, stale references and recipient visibility in a linked SDK and Blueprint example. Preserve old records or explain recovery on refusal. Recheck the rendered reference and both Play sessions.
 
 ### Operation contract for Use
 
@@ -466,7 +482,7 @@ The chest is shared within one map instance. Validate range, permission, key own
 }
 ```
 
-**Runtime.** Use v1 allows three steps or four with a wait. An event resolves one typed input for one action. Each client can have one pending delay of 1–10 seconds. No graph can start another graph, loop, allocate an entity, pass a socket or execute imported code. Import, publication and load check the schema, versions, operation, argument and ports. The [local debugger](../src/ts/components/shared/map-editor/blueprint-editor.ts) can pause and step through test values. It cannot pause the server.
+**Runtime.** Use v1 allows three steps or four with a wait. An event resolves one typed input for one action. Each client can have one pending delay of 1–10 seconds. A Use v1 graph cannot start another graph, loop or allocate an entity. Neither schema accepts a socket or imported code. Import, publication and load check the schema, versions, operation, argument and ports. The [local debugger](../src/ts/components/shared/map-editor/blueprint-editor.ts) can pause and step through test values. It cannot pause the server.
 
 **Acceptance.** Replay the same input sequence against TypeScript and Blueprint. Compare inventory, chest state, notifications and observers for success, missing key, full inventory, a race and a disconnect. Reject an oversized graph without delaying other maps. A creator must also build a door, teleport or NPC dialog without writing code.
 

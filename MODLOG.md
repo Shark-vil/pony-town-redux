@@ -107,3 +107,5 @@ After 91081415, [checked panel names against the SDK](plans/framework-log.md#che
 After b3730c31, [kept the Logic inspector selection through Undo](plans/framework-log.md#keep-the-inspector-open-through-undo). 890 focused tests and a two-player replay passed. Next check the combined production build.
 
 After b1467386, [updated the operator, author and Expedition entry points](plans/framework-log.md#publish-the-author-instructions-in-the-same-build) and both Experimental release notes. The parser, role checks and link checks passed. Next check both roles in About.
+
+After 2141e2b5, [checked both production bundles](plans/framework-log.md#combined-production-build-on-2141e2b5), [replayed the guide door](plans/framework-log.md#replay-the-guide-door-through-play) and recorded the two earlier Edge sessions. All 3,701 active tests and 52 tools checks passed. The plan separates the original reward from the remaining SDK and scene coverage. Next measure the workloads.
