@@ -97,3 +97,5 @@ After f1778c74, [made 16 lantern boxes editable](plans/framework-log.md#move-the
 After 5fbed500, [registered the ten mine carts](plans/framework-log.md#move-the-mine-carts) in Town and the Cave. 882 focused tests passed. Two players checked the crystal copy, restart and rollback. Next verify the combined build with archived saves.
 
 After d9f43ebb, [revoked Logic after interrupted activation](plans/framework-log.md#stop-logic-on-a-partially-installed-map). The old graph wrote 5 over a committed 2 on disk. Two publication controls and 882 other checks passed. Next reject server-only range fields in old save inputs.
+
+After c7275234, [rejected server-only range data before replacing furniture](plans/framework-log.md#replay-a-house-and-island-and-reject-malformed-item-options). 885 focused tests passed. Replayed both characters, a furnished house and the old island on two builds. Next check cold placement conflicts.

@@ -260,6 +260,22 @@ describe('Named map saves', () => {
 		expect(account.islandSlots.slots[0].data).equal(saved);
 	});
 
+	it('rejects a server range in a slot before removing island furniture', async () => {
+		await run('save');
+		const slot = account.islandSlots.slots[0];
+		const saved = JSON.parse(slot.data);
+		const pine = world.addEntity(modeEntities.branchPine(32, 22), client.map);
+		pine.state |= EntityState.Editable;
+		for (const nativeRange of [{ toString: null }, 0, 'oops', 2]) {
+			saved.entities = [{ type: 'box-lanterns', x: 32, y: 22, options: { nativeRange } }];
+			const invalid = slot.data = JSON.stringify(saved);
+			client.lastMapLoadOrSave = 0;
+			expect((await run('load', 0, '', 1)).message).contain('Invalid');
+			expect(world.getEntityById(pine.id)).equal(pine);
+			expect(slot.data).equal(invalid);
+		}
+	});
+
 	it('reports a missing key without changing a named slot or the live island', async () => {
 		await run('save');
 		const slot = account.islandSlots.slots[0];

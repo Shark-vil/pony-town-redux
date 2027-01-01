@@ -160,3 +160,7 @@ On 59be4037 place a fruit box at (16, 1) and a native lantern box at (18, 1). In
 ## Logic after interrupted publication
 
 On d9f43ebb, publish two On Created → Delay one second → Set score to 5 graphs. Declare score as a persistent map integer. Set it to 2 through the SDK. Publish defaults with a successful disk write and throw during the first old entity removal. Advance 1.5 seconds and read the state in a new runtime. The surviving graph wrote 5 after activation had stopped. The same test with the write itself refused must still run the graph. [Fix and verification](../framework-log.md#stop-logic-on-a-partially-installed-map)
+
+## Native range in older map slots
+
+On c7275234 save an island slot and then add editable furniture. Insert a box-lanterns entity with `options.nativeRange` set to `{ "toString": null }` into the saved copy. Loading it reaches `Math.min` after replacement starts and throws. The older house reader also accepted zero, disabling the normal range check. Neither value belongs to the building record. The regression checks reject every supplied range and retain both the slot bytes and existing furniture. [Results](../framework-log.md#replay-a-house-and-island-and-reject-malformed-item-options)

@@ -400,7 +400,7 @@ export function parseSavedMap(map: ServerMap, saved: string, onMissing?: (messag
 				return;
 			}
 			if (options !== undefined) {
-				if (!options || typeof options !== 'object' || Array.isArray(options) || options.editor !== undefined) return;
+				if (!options || typeof options !== 'object' || Array.isArray(options) || options.editor !== undefined || options.nativeRange !== undefined) return;
 				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
 				const item = placeableEntities.find(item => item.type === id);
 				if (!validFinish(item, buildColor, buildDirection)) return;

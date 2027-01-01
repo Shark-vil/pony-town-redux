@@ -65,6 +65,9 @@ describe('Saved data from 7d7ced4', () => {
 		load(edited);
 		expect(getTile(map, 6, 6)).equal(TileType.Grass);
 		expect(save()).equal(edited);
+		const copy = JSON.parse(saved);
+		copy.entities[0].options = { nativeRange: 0 };
+		expect(parseSavedMap(map, JSON.stringify(copy))).undefined;
 		expect(parseSavedMap(map, JSON.stringify({ ...JSON.parse(saved), walls: 'broken' }))).undefined;
 		expect(save()).equal(edited);
 	});
