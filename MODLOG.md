@@ -83,3 +83,5 @@ After 948a6d92, [corrected the HUD in both Meadow tutorials](plans/framework-log
 After 5a45fd58, [registered Town benches, stumps and saplings](plans/framework-log.md#move-a-town-bench). Checked the four seasonal templates, both sides of publication and the restored collision.
 
 After 7201c823, [grouped 42 Town fences and walls](plans/framework-log.md#move-a-generated-fence), kept random post finishes compatible across restarts and made copies searchable by the original site.
+
+After a96af947, [bound the two fence cats and 53 Christmas sprigs to their sites](plans/framework-log.md#move-a-fence-with-a-cat). Reproduced and fixed three review findings involving interrupted publication and winter reloads.

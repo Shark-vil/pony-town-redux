@@ -132,3 +132,11 @@ On the first proposal select a trader at (14.5, 18.5), set it to (25.5, 6.5), Ap
 ## Meadow counter and Take
 
 Use the SDK Meadow tutorial through step 3 and join in Play. At 1,397 × 629 the count and status on `bootstrap-dac83701cd.js` rendered in RGB 38, 36, 35 on RGB 34, 34, 34. Contrast measured 1.03 to 1. The compiled game CSS did not include `.text-light`. Both examples used the same classes. With only the color corrected, compare the counter with the game button rectangles. Five overlapped at 320 pixels and four at 390 and 430. Hit testing the center of Take missed the button at 320 and 430. Checked both corrected examples again in [two Play sessions](../framework-log.md#read-and-use-the-meadow-counter).
+
+## Fence attachments and interrupted publication
+
+In [the saved revision tests](../../src/ts/tests/server/mapEditor.spec.ts), let the central cat emerge, boop it, remove both fences and fail the next entity removal after retiring the first cat. On c443c0c4, advancing by 0.51 seconds still queued a Thinking reply under its retired ID. A failure before the durable write must preserve the reply. The corrected update list distinguishes these cases.
+
+Move the central fence to y 74 in summer, duplicate it and remove its western neighbour. Switch to Christmas. All 53 sprigs were still placed at fixed coordinates. The [Town builder](../../src/ts/server/maps/mainMap.ts) now owns them with their rail. Confirmed the corresponding 51 sprigs and both positions after a hot change, a repeated change and a cold load, then the original 53 after rollback.
+
+On d9304a0d move `fence-center-west` to (61, 25) with Solid tile and Christmas holly enabled. Publish in summer. Switching to Christmas gave five colliders instead of one. A cold load failed with “Keep the starting spawn clear” because the left sprig reached the spawn. The corrected server and preview leave the trim passable. [Verification](../framework-log.md#move-a-fence-with-a-cat)

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
-	lanternOnWall, sign, spider, trees1, trees2, trees3
+	bench1, benchBack, benchBackH, benchBackH2, benchSeat, benchSeatH, cat, createEntity, editorEntities, fence1, fence2, fence3, getEntityKeys,
+	holly, lanternOnWall, sign, spider, trees1, trees2, trees3
 } from '../common/entities';
 import { validUseMessage } from '../common/logic';
 import { filterBadWords } from '../common/swears';
@@ -45,6 +45,7 @@ export function addEditorSign(world: World, map: ServerMap, key: string, entity:
 /** Map builders give one permanent name to the anchor and all of its attachments. */
 export function addEditorScenery(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[] = []) {
 	register(world, map, name, value, dormant);
+	return map.editorScenery!.get('base:' + name)!;
 }
 
 const singleProps = new Set([...editorEntities, bench1, fence1, fence2, fence3, ...trees1, ...trees2, ...trees3].map(e => e.type));
@@ -56,7 +57,9 @@ function validGroup(parts: ServerEntity[], total: number) {
 	if (total > HOUSE_ENTITY_LIMIT) return false;
 	const keys = getEntityKeys(), root = keys[parts[0].type];
 	if (root.startsWith('wooden-fence-pole-')) return parts.every(p => keys[p.type].startsWith('wooden-fence-'));
-	if (root.startsWith('stone-wall-')) return parts.every(p => keys[p.type].startsWith('stone-wall-') || p.type === lanternOnWall.type);
+	if (root.startsWith('stone-wall-')) return parts.every((p, i) =>
+		keys[p.type].startsWith('stone-wall-') || p.type === lanternOnWall.type || i === total - 1 && p.type === cat.type);
+	if (parts[0].type === fence3.type) return total === 2 && parts[1].type === cat.type;
 	if (total !== 2) return false;
 	const [back, seat] = parts;
 	return back.type === benchBack.type && seat.type === benchSeat.type ||
@@ -89,8 +92,9 @@ function register(world: World, map: ServerMap, name: string, value: ServerEntit
 }
 
 function original(map: ServerMap, layout: EditorLayout, id: string) {
-	const anchor = map.editorScenery?.get(id)?.parts[0];
-	return anchor && sceneryRoot(id, getEntityKeys()[anchor.type], anchor.x + layout.offsetX, translateY(anchor.y, layout.offsetY), map.editorSigns?.get(id));
+	const site = map.editorScenery?.get(id);
+	const anchor = site?.parts[0];
+	return anchor && sceneryRoot(id, getEntityKeys()[anchor.type], anchor.x + layout.offsetX, translateY(anchor.y, layout.offsetY), map.editorSigns?.get(id), !!site?.holly);
 }
 
 export function visibleScenery(map: ServerMap, layout: EditorLayout) {
@@ -107,8 +111,8 @@ function validEdit(item: SceneryObject) {
 		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
 		(item.signKind === undefined || item.signKind === 'text' || item.signKind === 'item') &&
 		(item.signText === undefined || item.signKind === 'text' && validUseMessage(item.signText)) &&
-		(item.disabled === undefined || item.disabled === true) &&
-		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled', 'signText', 'signKind'].includes(k));
+		(item.disabled === undefined || item.disabled === true) && (item.holly === undefined || item.holly === true) &&
+		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled', 'holly', 'signText', 'signKind'].includes(k));
 }
 
 export function validScenery(layout: EditorLayout) {
@@ -127,12 +131,13 @@ export function validScenery(layout: EditorLayout) {
 }
 
 function fits(map: ServerMap, layout: EditorLayout, item: SceneryObject) {
-	const { parts, dormant } = map.editorScenery!.get(item.source)!;
-	const all = dormant.length ? parts.concat(dormant) : parts;
-	return inside(item.x, item.y, layout) && all.every(p => {
+	const { parts, dormant, holly } = map.editorScenery!.get(item.source)!;
+	const fitsPart = (p: ServerEntity) => {
 		const { x, y } = sceneryPosition(item, parts[0], p);
 		return inside(x, y, layout);
-	});
+	};
+	return inside(item.x, item.y, layout) && parts.every(fitsPart) && dormant.every(fitsPart) &&
+		(!item.holly || !!holly && holly.parts.every(fitsPart));
 }
 
 export function sceneryError(map: ServerMap, layout: EditorLayout) {
@@ -142,7 +147,8 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		const source = map.editorScenery?.get(item.source);
 		if (!source || sceneryAnchorKey(getEntityKeys()[source.parts[0].type]) !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
 		const dock = map.docks?.get(item.source);
-		const { parts, bindings, dormant } = source;
+		const { parts, bindings, dormant, holly } = source;
+		if (item.holly && !holly) return 'This site has no Christmas holly.';
 		const info = map.editorSigns?.get(item.source);
 		if (item.signKind !== info?.kind) return 'Sign type changed for ' + item.source + '.';
 		if (bindings || info) {
@@ -151,21 +157,23 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		if (item.disabled && !dock?.route || dock && item.collision !== 'sprite') return 'Check the dock route and fixed collision.';
 		if (parts.length > 1 && item.collision === 'block') return 'Use Sprite or Walk through for the whole group.';
 		if (!fits(map, layout, item)) return 'Keep all of ' + item.source + ' inside the map.';
-		if (item.id !== item.source) added += parts.length + dormant.length + Number(!!dock?.attachment);
+		if (item.id !== item.source) added += parts.length + dormant.length + Number(!!dock?.attachment) + (item.holly ? holly!.parts.length : 0);
 	}
 	if (added > HOUSE_ENTITY_LIMIT) return 'Too many duplicated scenery parts.';
 	return dockPlan(map, layout).error || undefined;
 }
 
 export function sceneryParts(world: World, map: ServerMap, item: SceneryObject): ServerEntity[] {
-	const { parts, bindings } = map.editorScenery!.get(item.source)!;
+	const { parts, bindings, holly: trim } = map.editorScenery!.get(item.source)!;
 	const dock = map.docks?.get(item.source);
-	const barrel = dock?.attachment && map.editorScenery!.get(dock.attachment);
-	return groupParts(item, parts, barrel ? barrel.parts : undefined).map(part => {
+	const barrel = dock?.attachment ? map.editorScenery!.get(dock.attachment) : undefined;
+	return groupParts(item, parts, barrel?.parts, trim?.active ? trim.parts : undefined).map(part => {
 		const { x, y } = sceneryPosition(item, parts[0], part);
-		const entity: ServerEntity = item.collision === 'sprite' ? { ...part, x, y } :
+		const decoration = item.holly && part.type === holly.type;
+		const entity: ServerEntity = item.collision === 'sprite' || decoration ? { ...part, x, y } :
 			createEntity(part.type, 0, x, y, { ...part.options, editor: { collision: item.collision, range: item.range } }, world);
 		entity.editorSceneryId = item.id;
+		if (decoration) entity.serverFlags! |= ServerFlags.Seasonal;
 		if (map.editorSigns?.has(item.source)) {
 			setNativeRange(entity, item.range);
 			bindSign(world, map, entity, item.signText);

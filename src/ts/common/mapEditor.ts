@@ -84,6 +84,8 @@ export interface SceneryObject extends MapObject {
 	version: 1;
 	/** Hide the registered dock sign and stop departures and arrivals. */
 	disabled?: true;
+	/** Reserve mounted decorations even out of season. Older overrides stay undecorated. */
+	holly?: true;
 	/** Optional single-line replacement for a registered information sign. */
 	signText?: string;
 	signKind?: SignInfo['kind'];
@@ -117,7 +119,8 @@ export function projectScenery(originals: Map<string, SceneryObject>, layout: Ed
 }
 
 // Registered travel groups put the trigger and sign last. A duplicate owns its own barrel.
-export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[]) {
+export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[], holly?: T[]) {
+	if (item.holly && holly?.length) return parts.concat(holly);
 	const shown = item.disabled ? parts.slice(0, -2) : parts;
 	return attachment && item.id !== item.source ? shown.concat(attachment) : shown;
 }
@@ -127,9 +130,10 @@ export function sceneryAnchorKey(sprite: string) {
 	return /^wooden-fence-pole-[1-5]$/.test(sprite) ? 'wooden-fence-pole-1' : sprite;
 }
 
-export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo): SceneryObject {
+export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo, holly = false): SceneryObject {
 	const root: SceneryObject = { id, source: id, version: 1, sprite: sceneryAnchorKey(sprite), x, y, label: '', collision: 'sprite', range: sign ? 5 : 4 };
 	if (sign) root.signKind = sign.kind;
+	if (holly) root.holly = true;
 	return root;
 }
 
@@ -206,6 +210,8 @@ export interface EditorScene {
 	/** Public labels of native groups. Callbacks and session state stay on the server. */
 	sites?: Record<string, string[]>;
 	signs?: Record<string, SignInfo>;
+	/** Registered sites are present year-round, with an empty list outside Christmas. */
+	holly?: Record<string, Scenery[]>;
 	x: number;
 	y: number;
 }

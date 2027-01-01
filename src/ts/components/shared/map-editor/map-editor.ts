@@ -11,7 +11,7 @@ import { getAnyBounds } from '../../../client/worldMap';
 import { compareEntities } from '../../../common/entityUtils';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
-import { editorEntities, getEntityKeys, lanternOnWall } from '../../../common/entities';
+import { cat, editorEntities, getEntityKeys, holly, lanternOnWall } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
 import { addRect, rect } from '../../../common/rect';
 import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
@@ -331,7 +331,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign);
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign || this.hasCat);
 	}
 	private signInfo(item: MapObject) {
 		return 'source' in item ? this.preview?.scene?.signs?.[(item as SceneryObject).source] : undefined;
@@ -355,6 +355,16 @@ export class MapEditor implements OnInit, OnDestroy {
 	get dock() {
 		return this.scenery && this.preview?.scene?.docks?.find(d => d.id === this.scenery!.source);
 	}
+	get canDecorate() {
+		return this.scenery && !!this.preview?.scene?.holly?.[this.scenery.source];
+	}
+	decorate(enabled: boolean) {
+		const item = this.scenery;
+		if (item && this.canDecorate && !this.locked && !this.busy) {
+			if (enabled) item.holly = true;
+			else delete item.holly;
+		}
+	}
 	travel(enabled: boolean) {
 		const item = this.scenery;
 		if (item && this.dock?.route && !this.locked && !this.busy) {
@@ -371,6 +381,12 @@ export class MapEditor implements OnInit, OnDestroy {
 	get parts() {
 		return this.selected && this.preview?.baseScenery.get(this.selected.id);
 	}
+	get allowSolidTile() {
+		return !this.parts?.some((part, i) => i > 0 && part.type !== holly.type);
+	}
+	private get hasCat() {
+		return this.parts?.some(part => part.type === cat.type);
+	}
 	get partNames() {
 		if (this.sign) return this.sign.name + (this.sign.kind === 'text' ? ' · Private message' : ' · Fixed item action');
 		if (this.site) return 'Native · ' + this.site.join(' · ');
@@ -379,7 +395,8 @@ export class MapEditor implements OnInit, OnDestroy {
 		if (parts && parts.length > 5 && (sprite?.startsWith('stone-wall-') || sprite?.startsWith('wooden-fence-'))) {
 			const lights = parts.filter(p => p.type === lanternOnWall.type).length;
 			const material = sprite.startsWith('stone-wall-') ? 'Stone wall' : 'Wooden fence';
-			return parts.length + ' parts · ' + material + (lights ? ' · ' + lights + (lights === 1 ? ' lantern' : ' lanterns') : '');
+			const lamps = lights ? ' · ' + lights + (lights === 1 ? ' lantern' : ' lanterns') : '';
+			return parts.length + ' parts · ' + material + lamps + (this.hasCat ? ' · Cat' : '');
 		}
 		return parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
 	}

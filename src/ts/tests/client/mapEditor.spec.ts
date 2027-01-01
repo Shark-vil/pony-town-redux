@@ -4,7 +4,7 @@ import { stub } from 'sinon';
 import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
 import { createLogicNode } from '../../common/logicCatalog';
-import { lanternOnWall, stoneWallPole1 } from '../../common/entities';
+import { cat, fence3, holly, lanternOnWall, stoneWallPole1 } from '../../common/entities';
 import { sceneryRoot } from '../../common/mapEditor';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
@@ -988,6 +988,37 @@ describe('Map editor', () => {
 		expect(send.firstCall.args[0]).eql({ action: 'change', object: { ...first, x: 13, y: 14 } });
 		editor.openBlueprint();
 		expect(editor.blueprint).undefined;
+	});
+
+	it('locks a moving cat with the whole fence and identifies the attachment', () => {
+		const access = { bind: false };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const wall = sceneryRoot('base:wall-graveyard', 'stone-wall-beam-v-1', 142, 98);
+		const parts = [...Array(8).fill(stoneWallPole1(142, 98)), cat(149, 108)];
+		editor.preview = { scene: { holly: { [wall.id]: [] } }, baseScenery: new Map([[wall.id, parts]]) } as any;
+		editor.select(wall);
+		expect(editor.locked).true;
+		expect(editor.partNames).contain('Cat');
+		expect(editor.allowSolidTile).false;
+		editor.decorate(true);
+		expect(editor.scenery?.holly).undefined;
+		access.bind = true;
+		expect(editor.locked).false;
+		editor.decorate(true);
+		expect(editor.scenery?.holly).true;
+		editor.decorate(false);
+		expect(editor.pendingObject).false;
+	});
+
+	it('offers Solid tile for the fence alone even when its seasonal trim is visible', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: false } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const fence = sceneryRoot('base:fence-center-west', 'fence-3', 61, 25, undefined, true);
+		const parts = [fence3(61, 25), holly(60, 25), holly(62, 25)];
+		editor.preview = { scene: {}, baseScenery: new Map([[fence.id, parts]]) } as any;
+		editor.select(fence);
+		expect(editor.allowSolidTile).true;
 	});
 
 	it('summarizes a long wall with lights and keeps duplicates searchable by the original site', () => {

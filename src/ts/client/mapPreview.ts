@@ -3,7 +3,7 @@ import { isStaticCollision } from '../common/collision';
 import { deserializeTiles } from '../common/compress';
 import { REGION_SIZE, tileWidth } from '../common/constants';
 import { elevationPlan, footprint, sceneryFootprint } from '../common/elevation';
-import { getEntityKeys, getEntityType } from '../common/entities';
+import { getEntityKeys, getEntityType, holly } from '../common/entities';
 import { MapFlags, Point, TileType, ToolsMapInfo } from '../common/interfaces';
 import { EditorLayout, EditorScene, groupParts, projectScenery, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
 import { roundPosition, toScreenYWithZ } from '../common/positionUtils';
@@ -62,7 +62,7 @@ export class MapPreview {
 				if (id) {
 					if (!this.templates.has(id)) {
 						this.templates.set(id, []);
-						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y, scene.signs?.[id]));
+						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y, scene.signs?.[id], !!scene.holly?.[id]));
 					}
 					this.templates.get(id)!.push(entry);
 				} else addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
@@ -88,7 +88,8 @@ export class MapPreview {
 			const visible = projectScenery(this.originals, layout, this.scene.docks);
 			for (const old of this.visibleScenery) {
 				const next = visible.get(old.id);
-				if (next && old.range === next.range && old.disabled === next.disabled && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
+				if (next && old.range === next.range && old.disabled === next.disabled && old.holly === next.holly &&
+					old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
 				for (const part of this.baseScenery.get(old.id)!) removeEntity(this.map, part);
 				this.baseScenery.delete(old.id);
 			}
@@ -97,10 +98,12 @@ export class MapPreview {
 				if (!this.baseScenery.has(item.id)) {
 					const anchor = this.originals.get(item.source)!;
 					const attachment = this.scene.docks?.find(d => d.id === item.source)?.attachment;
-					const members = groupParts(item, this.templates.get(item.source)!, attachment ? this.templates.get(attachment) : undefined);
+					const members = groupParts(item, this.templates.get(item.source)!,
+						attachment ? this.templates.get(attachment) : undefined, this.scene.holly?.[item.source]);
 					const parts = members.map(([type, x, y, finish]) => {
 						const pos = sceneryPosition(item, anchor, { x, y });
-						const editor = item.collision === 'sprite' ? undefined : { collision: item.collision, range: item.range };
+						const decoration = item.holly && type === holly.type;
+						const editor = item.collision === 'sprite' || decoration ? undefined : { collision: item.collision, range: item.range };
 						const nativeRange = item.signKind || this.scene.sites?.[item.source] ? item.range : undefined;
 						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor, nativeRange }, mockPaletteManager, this.scene);
 						addEntity(this.map, entity);

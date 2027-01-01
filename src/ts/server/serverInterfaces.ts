@@ -167,7 +167,12 @@ export interface ServerMap extends IMap<ServerRegion> {
 	/** Fixed shore and water before island owners load or paint their floors. */
 	dockGround?: Uint8Array;
 	editorSigns?: Map<string, SignInfo>;
-	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[]; bindings?: PlacementBinding[] }>;
+	editorScenery?: Map<string, {
+		parts: ServerEntity[];
+		dormant: ServerEntity[];
+		bindings?: PlacementBinding[];
+		holly?: { active: boolean; parts: ServerEntity[] };
+	}>;
 	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
 	placementStates?: Map<string, PlacementState>;
 	/** Dormant code placements without a visible entity to reserve their return spot. */

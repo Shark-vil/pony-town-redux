@@ -11,6 +11,7 @@ import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { compileGraph, objectLogicError } from '../common/logicGraph';
+import { UpdateController } from './controllers/updateController';
 import { dockObjects, dockPlan, dockSurface } from './editorDocks';
 import { inside, sceneryError, sceneryParts, validLabel, validScenery, visibleScenery } from './editorScenery';
 import { mapLogic } from './logic';
@@ -259,16 +260,18 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 			append(e, e.x + dx, translateY(e.y, dy));
 		}
 	}
+	const holly: EditorScene['holly'] = {};
 	const sites: EditorScene['sites'] = {};
-	for (const [id, { parts, bindings }] of map.editorScenery || []) {
+	for (const [id, { parts, bindings, holly: trim }] of map.editorScenery || []) {
 		if (bindings) sites[id] = parts.map(e => e.name!);
+		if (trim) holly[id] = trim.active ? trim.parts.map(e => [e.type, e.x + layout.offsetX, translateY(e.y, layout.offsetY)]) : [];
 		for (const e of parts) append(e, e.x + layout.offsetX, translateY(e.y, layout.offsetY), id);
 	}
 	const docks = dockPlan(map, layout);
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true), docks.tiles);
 	return {
 		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
-		sites: map.placementStates && sites,
+		sites: map.placementStates && sites, holly,
 		signs: map.editorSigns && Object.fromEntries(map.editorSigns),
 		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
@@ -426,7 +429,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	for (const [id, item] of after) {
 		const old = before.get(id);
 		before.delete(id);
-		if (old && old.signText === item.signText && old.disabled === item.disabled && old.source === item.source && old.label === item.label &&
+		if (old && old.signText === item.signText && old.disabled === item.disabled && old.holly === item.holly &&
+			old.source === item.source && old.label === item.label &&
 			old.collision === item.collision && old.range === item.range && old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
 		replaced.add(id);
 		const { bindings } = map.editorScenery!.get(item.source)!;
@@ -557,6 +561,10 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		const { regionsX, regionsY, regions, lockedTiles } = next;
 		Object.assign(map, { width, height, regionsX, regionsY, regions, lockedTiles, buildHistory: undefined });
+		// Refresh the tick list only after publication. Retained animals keep their own timers.
+		if (replaced.size) {
+			for (const controller of map.controllers) if (controller instanceof UpdateController) controller.initialize();
+		}
 		// Only IDs in these two versions can return. A fresh map load starts a new session.
 		const claimed = map.editor?.claimed || new Map<string, string>();
 		const exchanges = map.editor?.exchanges || new Map<string, number>();

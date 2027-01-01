@@ -40,7 +40,11 @@ Try `bench-south-east`. Drag either the seat or the back to move both together. 
 
 Try `fence-barrels` for a wooden enclosure or `wall-north-west` for a stone wall with four lamps. Drag a rail, post or mounted lamp to move the group. The barrels inside have their own names. **Duplicate** counts every part against the limit of 150 extra scenery parts. Move the copy clear of the original. Search by site name to find both. A reload can change the finish of a wooden post. Its shape stays the same.
 
-Private island scenery still belongs to the building tools. The carrot field, fences with cats, scattered plants, seasonal event decorations, animals, fixed cliffs and unregistered scripts remain under mode control.
+With Edit and Bind, choose `fence-cat` or `wall-graveyard`. Moving a fence also moves its cat. **Walk through** removes the fence collision and keeps the cat. Boop the cat in Play after publication. A duplicate has its own animation and reaction timer. Moving or restoring a group starts a new cat at that site. Removing the group cancels a pending reaction.
+
+On a decorated fence such as `fence-center-west`, use **Christmas holly** to include the mounted sprigs. They follow the fence and appear only during Christmas. **Solid tile** affects only the fence. The sprigs always let players through. Each sprig on a duplicate reserves one part all year. An earlier version 5 override without this option stays undecorated and keeps its original cost. Select the option and apply it to add the sprigs, or restore the original to use the template settings.
+
+Private island scenery still belongs to the building tools. The carrot field, scattered plants, seasonal event decorations, roaming animals, fixed cliffs and unregistered scripts remain under mode control.
 
 ## Edit a sign
 

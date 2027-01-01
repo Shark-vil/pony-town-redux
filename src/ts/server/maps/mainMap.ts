@@ -10,7 +10,8 @@ import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
 import { footprint } from '../../common/elevation';
 import { dockBuilder, dockSurface } from '../editorDocks';
-import { addEditorScenery, addEditorSign } from '../editorScenery';
+import { addEditorScenery, addEditorSign, sceneryParts, visibleScenery } from '../editorScenery';
+import { published } from '../editorLayout';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
 	pickCandy, checkBasket, pickEgg, pickClover, positionClover, createBunny
@@ -29,7 +30,7 @@ import { saySystem, sayToAll, sayTo } from '../chat';
 import { Account } from '../db';
 import { tileHeight, tileWidth } from '../../common/constants';
 import { setEntityAnimation } from '../entityUtils';
-import { toWorldX } from '../../common/positionUtils';
+import { roundPosition, toWorldX } from '../../common/positionUtils';
 import { deserializeTiles } from '../../common/compress';
 import * as ctrl from '../controllers';
 import { isNightTime, isDayTime } from '../../common/timeUtils';
@@ -191,23 +192,6 @@ function seasonalObjects(season: Season, holiday: Holiday, add: (e: ServerEntity
 	function addEntities(entities: ServerEntity[]) {
 		return entities.map(add);
 	}
-
-	function addHolly(x: number, y: number) {
-		add(entities.holly(x, y + (1 / tileHeight)));
-	}
-
-	function addHollyDecoration(x: number, y: number, a = true, b = true, c = true, d = true) {
-		if (isChristmas) {
-			a && addHolly(x - 2.8, y);
-			b && addHolly(x - 1, y);
-			c && addHolly(x + 1, y);
-			d && addHolly(x + 2.8, y);
-		}
-	}
-
-	addHollyDecoration(65.00, 71.00, true, false, true, false);
-	addHollyDecoration(64.00, 76.00);
-	addHollyDecoration(55.00, 76.50, true, false);
 
 	if (isSpring || isSummer) {
 		add(entities.flowerPatch1(70.00, 55.00));
@@ -1469,51 +1453,6 @@ function seasonalObjects(season: Season, holiday: Holiday, add: (e: ServerEntity
 		add(entities.giftPile1(33.19, 133.13));
 		add(entities.giftPile6(41.56, 122.17));
 
-		add(entities.holly(121.00, 145.17));
-		add(entities.holly(122.03, 145.17));
-		add(entities.holly(123.00, 145.13));
-		add(entities.holly(125.00, 145.13));
-		add(entities.holly(118.00, 140.17));
-		add(entities.holly(121.03, 140.13));
-		add(entities.holly(119.03, 140.21));
-		add(entities.holly(135.00, 144.17));
-		add(entities.holly(137.03, 144.17));
-		add(entities.holly(138.03, 144.17));
-		add(entities.holly(137.00, 140.13));
-		add(entities.holly(139.00, 140.13));
-		add(entities.holly(140.00, 140.04));
-		add(entities.holly(142.00, 140.13));
-		add(entities.holly(143.00, 144.58));
-		add(entities.holly(144.97, 144.63));
-		add(entities.holly(121.00, 100.13));
-		add(entities.holly(124.00, 100.13));
-		add(entities.holly(119.03, 100.13));
-		add(entities.holly(117.97, 100.13));
-		add(entities.holly(118.03, 105.21));
-		add(entities.holly(120.00, 105.17));
-		add(entities.holly(79.00, 147.21));
-		add(entities.holly(82.03, 147.17));
-		add(entities.holly(76.97, 147.21));
-		add(entities.holly(84.00, 147.17));
-		add(entities.holly(85.03, 147.17));
-		add(entities.holly(86.00, 147.08));
-		add(entities.holly(77.03, 136.17));
-		add(entities.holly(80.03, 136.13));
-		add(entities.holly(81.00, 136.17));
-		add(entities.holly(83.00, 137.17));
-		add(entities.holly(86.00, 137.17));
-		add(entities.holly(87.00, 137.08));
-		add(entities.holly(88.00, 137.17));
-		add(entities.holly(73.03, 100.88));
-		add(entities.holly(76.81, 100.88));
-		add(entities.holly(81.03, 97.04));
-		add(entities.holly(83.63, 100.67));
-		add(entities.holly(87.44, 100.71));
-		add(entities.holly(92.22, 96.08));
-		add(entities.holly(96.72, 100.58));
-		add(entities.holly(45.50, 53.13));
-		add(entities.holly(49.31, 53.13));
-
 		add(entities.giftPile3(120.69, 145.46));
 		add(entities.mistletoe(130.81, 149.46));
 		add(entities.mistletoe(125.56, 139.38));
@@ -1565,6 +1504,14 @@ export function updateMainMapSeason(world: World, map: ServerMap, season: Season
 		return world.addEntity(entity, map);
 	}
 	seasonalObjects(season, holiday, add, (x, y) => lockTile(map, x, y));
+	// Add only the seasonal overlay. The fence and its cat keep their identities.
+	for (const site of map.editorScenery?.values() || []) if (site.holly) site.holly.active = holiday === Holiday.Christmas;
+	if (holiday === Holiday.Christmas) {
+		for (const item of visibleScenery(map, published(map)).values()) {
+			if (!item.holly) continue;
+			for (const part of sceneryParts(world, map, item)) if (part.type === entities.holly.type) world.addEntity(part, map);
+		}
+	}
 
 	for (const { index, cold, warm } of seasonalTiles) {
 		const tx = index % mainMapData.width, ty = Math.floor(index / mainMapData.width);
@@ -1641,7 +1588,6 @@ export function createMainMap(world: World): ServerMap {
 	const isHalloween = world.holiday === Holiday.Halloween;
 
 	const addWoodenFence = createWoodenFenceMaker(world, map);
-	const addStoneWall = createStoneWallFenceMaker(world, map);
 
 	function add(entity: ServerEntity) {
 		if (entity.x < 0 || entity.x > map.width || entity.y < 0 || entity.y > map.height) {
@@ -1660,8 +1606,13 @@ export function createMainMap(world: World): ServerMap {
 	}
 
 	// The site keys are permanent, including when a tree or a prop moves in the template.
-	function scenery(name: string, parts: ServerEntity | ServerEntity[]) {
-		addEditorScenery(world, map, name, parts);
+	function scenery(name: string, parts: ServerEntity | ServerEntity[], ...trim: [number, number][]) {
+		const site = addEditorScenery(world, map, name, parts);
+		if (trim.length) {
+			const holly = trim.map(([x, y]) => entities.holly(x, y));
+			holly.forEach(roundPosition);
+			site.holly = { active: false, parts: holly };
+		}
 	}
 
 	function sections(make: typeof createWoodenFenceMaker) {
@@ -2726,8 +2677,9 @@ export function createMainMap(world: World): ServerMap {
 
 	scenery('pine-f3f', entities.pine3(72.78, 64.13, 0));
 
-	const addCat = (x: number, y: number) => {
-		const entity = add(entities.cat(x, y));
+	const bindCat = (entity: ServerEntity) => {
+		if (entity.type !== entities.cat.type) return;
+		let reaction = 0;
 		let delay = 5;
 		let boopDelay = 5;
 		let hideDelay = 5;
@@ -2736,7 +2688,7 @@ export function createMainMap(world: World): ServerMap {
 		entity.boopY = -0.1;
 		entity.boop = () => {
 			if (!hidden && boopDelay < 0) {
-				setTimeout(() => sayToAll(entity, '😠', '😠', MessageType.Thinking, {}), 500);
+				reaction = 0.5;
 				boopDelay = random(5, 10, true);
 			}
 		};
@@ -2745,6 +2697,10 @@ export function createMainMap(world: World): ServerMap {
 			delay -= delta;
 			boopDelay -= delta;
 			hideDelay -= delta;
+			if (reaction > 0) {
+				reaction -= delta;
+				if (reaction <= 0) sayToAll(entity, '😠', '😠', MessageType.Thinking, {});
+			}
 
 			if (hideDelay < 0 && delay < 0) {
 				if (hidden) {
@@ -2778,11 +2734,13 @@ export function createMainMap(world: World): ServerMap {
 
 	add(entities.mistletoe(43.00, 48.00));
 	add(entities.mistletoe(78.00, 85.70));
-	scenery('fence-path-north', entities.fence3(46.50, 53.00));
-	add(entities.fence3(65.00, 71.00));
-	scenery('fence-center-west', entities.fence3(64.00, 76.00));
-	scenery('fence-center-far', entities.fence3(55.00, 76.50));
-	scenery('fence-brook-east', entities.fence2(92.00, 96.00));
+	scenery('fence-path-north', entities.fence3(46.50, 53.00), [45.50, 53.13], [49.31, 53.13]);
+	scenery('fence-cat', [entities.fence3(65.00, 71.00), entities.cat(67.06, 71)], [62.2, 71 + 1 / tileHeight], [66, 71 + 1 / tileHeight]);
+	scenery('fence-center-west', entities.fence3(64.00, 76.00),
+		[61.2, 76 + 1 / tileHeight], [63, 76 + 1 / tileHeight], [65, 76 + 1 / tileHeight], [66.8, 76 + 1 / tileHeight]);
+	scenery('fence-center-far', entities.fence3(55.00, 76.50),
+		[52.2, 76.5 + 1 / tileHeight], [56, 76.5 + 1 / tileHeight], [57.8, 76.5 + 1 / tileHeight]);
+	scenery('fence-brook-east', entities.fence2(92.00, 96.00), [92.22, 96.08]);
 	scenery('fence-brook-west', entities.fence2(85.00, 97.00));
 	scenery('fence-orchard', entities.fence1(48.00, 75.00));
 
@@ -2998,16 +2956,19 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-p8m', entities.lanternOn(45.53, 146.04));
 
 	// graveyard
-	addStoneWall(142, 98, 2, false, true); // left (1)
-	addStoneWall(142, 104, 2, false, false, true); // left (2)
-	addStoneWall(142, 98, 5); // top
-	addStoneWall(152, 98, 5, false, true, true); // right
-	addStoneWall(142, 108, 5); // bottom
-
-	add(entities.lanternOnWall(148.00, 98.20));
-	add(entities.lanternOnWall(144.00, 108.20));
-	add(entities.lanternOnWall(152.00, 108.20));
-	addCat(149, 108.19);
+	scenery('wall-graveyard', [
+		...stone(
+			[142, 98, 2, false, true],
+			[142, 104, 2, false, false, true],
+			[142, 98, 5],
+			[152, 98, 5, false, true, true],
+			[142, 108, 5]
+		),
+		entities.lanternOnWall(148.00, 98.20),
+		entities.lanternOnWall(144.00, 108.20),
+		entities.lanternOnWall(152.00, 108.20),
+		entities.cat(149, 108.19),
+	]);
 
 	// forest path
 	add(entities.boxLanterns(52.50, 133.96)).interact = giveLantern;
@@ -3018,8 +2979,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('fence-forest-path', wood([125, 121, 4, false]));
 	scenery('fence-forest-bend', wood([131, 130, 3, false]));
 	scenery('fence-forest-grove', wood([125, 132, 4, false]));
-	scenery('fence-forest-north', wood([118, 100, 6]));
-	scenery('fence-forest-west', wood([117, 105, 3]));
+	scenery('fence-forest-north', wood([118, 100, 6]), [121.00, 100.13], [124.00, 100.13], [119.03, 100.13], [117.97, 100.13]);
+	scenery('fence-forest-west', wood([117, 105, 3]), [118.03, 105.21], [120.00, 105.17]);
 
 	scenery('lantern-r4q', entities.lanternOn(123.59, 112.67));
 	scenery('lantern-k4m', entities.lanternOn(124.03, 116.42));
@@ -3079,11 +3040,11 @@ export function createMainMap(world: World): ServerMap {
 	scenery('wall-south-east', stone([103, 146.5, 3]));
 
 	// bottom right
-	scenery('fence-south-west', wood([118, 140, 4]));
-	scenery('fence-south-lane', wood([121, 145, 4]));
-	scenery('fence-south-east', wood([136, 140, 6]));
-	scenery('fence-south-path', wood([134, 144, 6]));
-	scenery('fence-south-corner', wood([143, 144.5, 2]));
+	scenery('fence-south-west', wood([118, 140, 4]), [118.00, 140.17], [121.03, 140.13], [119.03, 140.21]);
+	scenery('fence-south-lane', wood([121, 145, 4]), [121.00, 145.17], [122.03, 145.17], [123.00, 145.13], [125.00, 145.13]);
+	scenery('fence-south-east', wood([136, 140, 6]), [137.00, 140.13], [139.00, 140.13], [140.00, 140.04], [142.00, 140.13]);
+	scenery('fence-south-path', wood([134, 144, 6]), [135.00, 144.17], [137.03, 144.17], [138.03, 144.17]);
+	scenery('fence-south-corner', wood([143, 144.5, 2]), [143.00, 144.58], [144.97, 144.63]);
 
 	// pumpkin field
 	scenery('pine-g6d', entities.pine5(100.38, 120.58, 0));
@@ -3100,7 +3061,7 @@ export function createMainMap(world: World): ServerMap {
 		[76, 136, 6],
 		[82, 136, 1, false, true, true],
 		[82, 137, 7]
-	));
+	), [77.03, 136.17], [80.03, 136.13], [81.00, 136.17], [83.00, 137.17], [86.00, 137.17], [87.00, 137.08], [88.00, 137.17]);
 
 	scenery('fence-pumpkins-south', wood(
 		[82, 147, 6],
@@ -3108,7 +3069,7 @@ export function createMainMap(world: World): ServerMap {
 		[88, 147, 10, false, true],
 		[75, 157, 13, true, false, true],
 		[75, 147, 10, false, true, true]
-	));
+	), [79.00, 147.21], [82.03, 147.17], [76.97, 147.21], [84.00, 147.17], [85.03, 147.17], [86.00, 147.08]);
 
 	if (true) {
 		add(entities.pumpkin(77.44, 124.67));
@@ -3185,8 +3146,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('pine-r7c', entities.pine3(58.78, 110.04, 0));
 
 	scenery('sapling-k2q', entities.pine2(57.50, 109.00));
-	scenery('fence-bend-west', entities.fence3(86.43, 100.58));
-	scenery('fence-bend-east', entities.fence3(93.96, 100.50));
+	scenery('fence-bend-west', entities.fence3(86.43, 100.58), [83.63, 100.67], [87.44, 100.71]);
+	scenery('fence-bend-east', entities.fence3(93.96, 100.50), [96.72, 100.58]);
 
 	scenery('stump-b7c', entities.treeStump1(105.31, 89.12));
 	scenery('stump-k2f', entities.treeStump2(108.25, 88.16));
@@ -3221,8 +3182,8 @@ export function createMainMap(world: World): ServerMap {
 	scenery('lantern-v3v', entities.lanternOn(106.81, 100.67));
 	scenery('lantern-f7r', entities.lanternOn(102.94, 92.25));
 
-	scenery('fence-crossing', entities.fence1(80.03, 97.00));
-	scenery('fence-lane', entities.fence2(74.81, 100.79));
+	scenery('fence-crossing', entities.fence1(80.03, 97.00), [81.03, 97.04]);
+	scenery('fence-lane', entities.fence2(74.81, 100.79), [73.03, 100.88], [76.81, 100.88]);
 
 	// rocks
 	scenery('rock-b6h', entities.rock(46.00, 50.00));
@@ -3255,8 +3216,6 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.pumpkin(69.00, 93.00));
 	add(entities.pumpkin(68.00, 95.00));
 	add(entities.pumpkin(69.70, 61.80));
-
-	addCat(67.06, 71);
 
 	// lights
 
@@ -4718,7 +4677,7 @@ export function createMainMap(world: World): ServerMap {
 
 	const ctrls = map.controllers;
 
-	ctrls.push(new ctrl.UpdateController(map));
+	ctrls.push(new ctrl.UpdateController(map, bindCat));
 	ctrls.push(new ctrl.TorchController(world, map));
 	ctrls.push(new ctrl.CloudController(world, map, 5));
 	ctrls.push(new ctrl.CollectableController(world, map, apples, 8, pickEntity, checkNotCollecting));

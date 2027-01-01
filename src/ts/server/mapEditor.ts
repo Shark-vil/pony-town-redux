@@ -2,6 +2,7 @@ import { cloneDeep, isEqual } from 'lodash';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
 import { elevate } from '../common/elevation';
+import { cat } from '../common/entities';
 import { MAX_FLOOR_AREA } from '../common/interfaces';
 import { copyCount, editorTiles } from '../common/mapEditor';
 import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
@@ -79,9 +80,10 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 // A plain origin shift keeps every bound copy in the same place relative to the template.
 function sameBindings(map: ServerMap, source: EditorLayout, target: EditorLayout) {
 	const bindings = (layout: EditorLayout) => layout.objects.filter(o => o.binding || o.logic)
-		.concat(dockObjects(map, layout).filter(o => map.docks?.get(o.source)?.route))
-		.concat(map.placementStates || map.editorSigns ? [...visibleScenery(map, layout).values()]
-			.filter(o => map.editorScenery?.get(o.source)?.bindings || map.editorSigns?.has(o.source)) : []);
+		.concat([...visibleScenery(map, layout).values()].filter(o => {
+			const site = map.editorScenery?.get(o.source);
+			return site?.bindings || site?.parts.some(p => p.type === cat.type) || map.editorSigns?.has(o.source) || map.docks?.get(o.source)?.route;
+		}));
 	const bound = new Map(bindings(source).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
 	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);
