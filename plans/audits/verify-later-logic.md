@@ -102,3 +102,7 @@ On 90f61160 start importing a valid trader on an unbound copy. Delay the file pr
 At eca27c19 write a boolean map variable and observe the handlers of seven objects with the same change name. All seven fire, including one player variable, one private variable, a persistent map declaration, a different type and a listener without a declaration. Only two share the written address.
 
 Try two Takes from number stock 1e16 at a cost of 1, or from integer stock 1 at 1e-20. Both attempts follow taken as the subtraction rounds to the same value. Taking 0.5 from the integer throws before either output. [Live and preview replay](../framework-log.md#notify-the-declared-variable-and-debit-it-once) covers both refusals and valid fractional number amounts.
+
+## Rollback after mode registration
+
+Publish a Logic copy with key door and replace its binding with decoration. On restart let the mode place an object with the same key. Repeat with the same ID and an overlapping persistent list address. The decoration loads. Rollback fails but changing a grant is possible. On f20997c2 a subsequent paint-only publish still rotated away the conflicting Logic layout. The [regression](../framework-log.md#retain-a-rollback-after-a-mode-change) checks the stored layouts, the new grant and the live revision and draft.

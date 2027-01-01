@@ -6,7 +6,7 @@ import { objectLogicError } from '../common/logicGraph';
 import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import { EDITOR_GRANT_LIMIT, EDITOR_RECORD_BYTES } from './constants';
 import { resolveBinding } from './mapActions';
-import { prepareLayout, published, validLayout } from './editorLayout';
+import { logicConflict, prepareLayout, published, validLayout } from './editorLayout';
 import type { ServerMap } from './serverInterfaces';
 import type { World } from './world';
 
@@ -78,7 +78,10 @@ export function saveEditor(world: World, map: ServerMap, key: string, layout?: E
 	// A compatible live layout can still have an unavailable rollback. Never rotate that last copy away.
 	if (layout) {
 		for (const saved of [current, map.editor?.previous]) {
-			for (const item of saved?.objects || []) {
+			if (!saved) continue;
+			const clash = logicConflict(world, map, saved);
+			if (clash) return 'Cannot replace saved revision. ' + clash;
+			for (const item of saved.objects) {
 				const action = resolveBinding(world.mode, item);
 				const error = typeof action === 'string' ? action : item.logic && objectLogicError(item.logic, world.mode.operations)?.message;
 				if (error) return 'Cannot replace saved revision. ' + error;

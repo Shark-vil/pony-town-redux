@@ -2206,6 +2206,48 @@ describe('Map editor', () => {
 			expect(await send(publish)).eql({});
 		});
 
+		for (const collision of ['key', 'ID', 'address']) {
+			it('preserves an incompatible rollback across a mode ' + collision + ' conflict and grant update', async () => {
+				await send({ action: 'open' });
+				const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+				const logic: ObjectLogic = { key: 'door', graph: {
+					schema: 2, variables: [{ name: 'door', type: 'list:int', scope: 'object', initial: [], persist: true }],
+					nodes: [], execution: [], values: [],
+				} };
+				expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+				expect(await send(publish)).eql({});
+				admin.loading = player.loading = false;
+				await send({ action: 'open' });
+				expect((await send({ action: 'change', object: item })).error).undefined;
+				expect(await send(publish)).eql({});
+
+				visit(createServerMap('main', MapType.None, 2, 1, TileType.Grass));
+				const runtime = mapLogic(world, map);
+				const owned = runtime.add({
+					id: collision === 'ID' ? item.id : item.id + ':door', key: collision === 'key' ? 'door' : undefined,
+					sprite, x: 6, y: 6,
+				}, collision === 'address' ? { variables: [{ name: 'list', type: 'int', scope: 'object', initial: 1, persist: true }] } : {});
+				restoreEditor(world, map);
+				expect(map.editorIssue).undefined;
+				expect(map.editor!.layout.objects).eql([item]);
+				await send({ action: 'open' });
+				expect((await send({ action: 'rollback', confirm: true })).error).contain(collision);
+				const [{ id }] = (await send({ action: 'people' })).people!;
+				expect((await send({ action: 'grant', id, rights: { edit: true, bind: false, publish: false } })).error).undefined;
+				const before = readFileSync(file, 'utf8');
+				expect(JSON.parse(before).grants[0].id).equal(id);
+				expect(JSON.parse(before).previous.objects[0].logic).eql(logic);
+				const draft = await send(paint);
+				expect((await send(publish)).error).contain(collision);
+				expect(readFileSync(file, 'utf8')).equal(before);
+				expect(admin.editorDraft!.token).equal(draft.token);
+				expect(map.editor!.revision).equal(2);
+				runtime.remove(owned);
+				expect(await send(publish)).eql({});
+				expect(map.editor!.revision).equal(3);
+			});
+		}
+
 		it('keeps the file, live region objects and draft intact on lock, conflicting write or malformed load', async () => {
 			await send({ action: 'open' });
 			await send(paint);

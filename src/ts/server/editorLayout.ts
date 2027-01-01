@@ -350,6 +350,11 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 	return '';
 }
 
+export function logicConflict(world: World, map: ServerMap, layout: EditorLayout) {
+	const scripted = layout.objects.filter(o => o.logic);
+	return scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key), scripted) : undefined;
+}
+
 export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout, revision: number, previous?: EditorLayout) {
 	if (!validLayout(layout, world.mode.operations)) return 'Invalid map bounds, tile or placed object.';
 	const previousError = previous && sceneryError(map, previous);
@@ -363,8 +368,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		const action = resolveBinding(world.mode, item);
 		if (typeof action === 'string') return action;
 	}
-	const scripted = layout.objects.filter(o => o.logic);
-	const clash = scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key), scripted) : undefined;
+	const clash = logicConflict(world, map, layout);
 	if (clash) return clash;
 	const blocked = blockers(map, layout);
 	if (blocked.some(b => b.startsWith('Player'))) return 'A player is in the crop area. Ask them to move and retry.';

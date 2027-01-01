@@ -65,3 +65,5 @@ After 90b3dd9a, [fixed movement on focus transfer](plans/framework-log.md#releas
 After 90f61160, [kept a late Studio import from changing the open Blueprint](plans/framework-log.md#keep-the-board-opened-during-a-file-read). Browser and component replays now resume the same two nodes and wire.
 
 After eca27c19, [limited variable events to the right listeners](plans/framework-log.md#notify-the-declared-variable-and-debit-it-once) and refused a Take that cannot change the balance. Covered two users and two consecutive preview calls.
+
+After f20997c2, [protected the last rollback when a mode claims the same Logic placement](plans/framework-log.md#retain-a-rollback-after-a-mode-change). Three reproductions now preserve both versions through grants, refusal and retry.
