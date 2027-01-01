@@ -19,3 +19,5 @@ After e43e31a8, implemented the previously declared LogicContext.run and the sch
 After e02ae030, unified Blueprint entry, added contextual creation in both formats and kept older dynamic lists readable. See [browser and compatibility checks](plans/framework-log.md#one-blueprint-entry-and-contextual-wires).
 
 After 953b5e52, kept incomplete Blueprint edits local on Back and added multi-selection, group history, variable actions and copy/paste. See the [Play and test record](plans/framework-log.md#selection-and-a-recoverable-graph-draft).
+
+After 1c6d7f28, added structured list, vector, key, trigger and initial value controls. [Tests and exported draft checks](plans/framework-log.md#structured-values-and-object-references) used the isolated Expedition server.

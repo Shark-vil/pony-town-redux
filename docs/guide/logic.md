@@ -22,6 +22,13 @@ Focus the graph and hold B, D, S or F while clicking empty space to add Branch, 
 
 **Back** leaves the inspector fields intact. Reopen **Blueprint** to resume even an unfinished graph, or choose **Discard Blueprint edits**. This local copy lasts only while Map editor stays open. It keeps graph data. Node positions, search and clipboard reset on return. Save a complete draft to a file before leaving the game.
 
+## Enter values and find another object
+
+1. Place a barrel, open **Blueprint**, expand **Object key and area** in the inspector and enter `gate`. Enable **Trigger area** to set width and height in tiles, each above zero and at most 16. **On Enter area** and **On Exit area** use that footprint. Choose **Use logic → Apply**.
+2. On another copy add **Find by key**. Choose the gate in **Choose object** or enter a key on the node. Feed the result to **Exists** and branch before reading a property or changing a missing target. A key is unique on this map. The server resolves it at execution. Use **Self** for the current copy and the actor pin for a player.
+3. Search for `list vector` and choose **Constant list:vector**. In the inspector use **Add item** and enter X and Y. Add a second point. Connect the output to the list input on **For each** and its item to **Split vector**. The first index is 0. Use **For** with a count when you only need an index.
+4. Add a variable and choose its scope and type. **Set Initial** supplies an initial value when missing. **Clear Initial** restores the missing value. The same fields edit typed constants and generic inputs. A list has up to 32 entries. **Append**, **Replace item** and **Remove item** return new values. Use **Set variable** to store one. Lists of references use wired values from the server.
+
 ## Build a lever and door
 
 1. In **Map editor**, place two barrels. You need **Edit**, **Bind** and **Publish**.
@@ -162,6 +169,6 @@ One object's logic file is limited to 3,000 bytes so it fits the editor connecti
 
 ## Not available yet
 
-Preview for schema 2, records, object reference assignment in Inspect, UI lists, input fields from a graph, and migration from Use v1. A vector or list constant is entered in the JSON file, not on the canvas. Use v1 and direct bindings keep working unchanged.
+Preview for schema 2, records, UI lists, input fields from a graph and automatic migration from Use v1 remain open. Use v1 and direct bindings keep working unchanged.
 
 Tests: [runtime](/source/src/ts/tests/server/logic.spec.ts.txt) and [publication](/source/src/ts/tests/server/mapEditor.spec.ts.txt).

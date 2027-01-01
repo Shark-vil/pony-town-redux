@@ -119,9 +119,12 @@ act('timer.cancel', 'Flow', 'Cancel timer', '', '', 'next', (_, ctx, node) => {
 	return { out: 'next' };
 }, 'name');
 
-const value = (type: ValueType) => pure('const.' + type, type === 'vector' ? 'Vector' : type === 'string' ? 'Text' : type === 'boolean' ? 'Logic' : 'Math',
+const value = (type: ValueType) => pure('const.' + type, type.startsWith('list:') ? 'List' : type === 'vector' ? 'Vector' : type === 'string' ? 'Text' : type === 'boolean' ? 'Logic' : 'Math',
 	'Constant ' + type, 'value:' + type, 'value:' + type, read => ({ value: read('value') }));
-value('boolean'); value('int'); value('number'); value('string'); value('vector');
+for (const type of ['boolean', 'int', 'number', 'string', 'vector'] as const) {
+	value(type);
+	value(`list:${type}`);
+}
 
 pure('logic.and', 'Logic', 'AND', 'a:boolean b:boolean', 'result:boolean', read => ({ result: bool(read('a')) && bool(read('b')) }));
 pure('logic.or', 'Logic', 'OR', 'a:boolean b:boolean', 'result:boolean', read => ({ result: bool(read('a')) || bool(read('b')) }));

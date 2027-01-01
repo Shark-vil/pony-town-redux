@@ -605,6 +605,23 @@ describe('Object logic', () => {
 		expect(() => compileGraph(many).use!({} as LogicContext, { actor: 'a', source: null, value: null })).throw('Nested list limit');
 	});
 
+	it('runs a typed vector list literal through For each and split with a private result', () => {
+		const graph: LogicGraph = {
+			...emptyGraph(), nodes: [
+				node('use', 'event.use'), node('points', 'const.list:vector', { values: { value: [[1, 2], [3, 4]] } }),
+				node('each', 'flow.forEach'), node('split', 'vector.split'), node('print', 'text.format'), node('say', 'player.say'),
+			],
+			execution: [['use.next', 'each.in'], ['each.body', 'say.in']],
+			values: [['points.value', 'each.list'], ['each.item', 'split.value'], ['split.y', 'print.value'],
+				['print.result', 'say.text'], ['use.actor', 'say.player']],
+		};
+		use(logic.add({ id: 'points', sprite, x: 5, y: 6 }, compileGraph(graph)), first);
+		expect(said(first)).eql(['2', '4']);
+		expect(said(second)).empty;
+		graph.nodes[1].values!.value = [[1, 2], 'bad'];
+		expect(logicError(graph)).include({ node: 'points', port: 'value' });
+	});
+
 	it('rejects port suffixes and names on unnamed events before compilation', () => {
 		const graph: LogicGraph = {
 			...emptyGraph(),

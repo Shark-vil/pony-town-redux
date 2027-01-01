@@ -5,7 +5,7 @@ import {
 } from '../../../common/logicGraph';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
-import type { MapOperation, ObjectLogic } from '../../../common/mapEditor';
+import type { MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 
 interface Point { x: number; y: number }
 interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
@@ -26,6 +26,8 @@ const FIELD = 48;
 export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	@Input() resume?: ObjectLogic;
 	@Input() item!: { id: string; logic?: ObjectLogic };
+	@Input() objects: readonly MapObject[] = [];
+	targetsByKey: { key: string; label: string }[] = [];
 	@Input() operations: readonly MapOperation[] = [];
 	@Output() legacy = new EventEmitter<void>();
 	@Output() bind = new EventEmitter<ObjectLogic>();
@@ -112,9 +114,11 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	trackNode(_i: number, node: ViewNode) { return node.id; }
 	trackPin(_i: number, pin: Pin) { return pin.port; }
 	trackWire(_i: number, edge: string[]) { return edge.join(); }
-	trackRow(_i: number, row: FieldRow) { return row.name; }
+	trackRow(_i: number, row: { name: string }) { return row.name; }
 	trackVariable(_i: number, v: Variable) { return v.name; }
 	ngOnInit() {
+		this.targetsByKey = this.objects.flatMap(o => o.logic?.key && o.id !== this.item.id
+			? [{ key: o.logic.key, label: (o.label || o.sprite) + ' · ' + o.logic.key }] : []);
 		const binding: ObjectLogic = this.item.logic ? JSON.parse(JSON.stringify(this.item.logic)) : { graph: emptyGraph() };
 		this.push(binding.graph, binding);
 		if (this.resume) this.push(this.resume.graph, this.resume);
@@ -160,6 +164,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.moved = { ...this.frames[index].at };
 		this.selection = new Set(this.frames[index].selected);
 		this.issue = objectLogicError(this.binding, this.operations);
+		if (!this.issue && this.targetsByKey.some(o => o.key === this.binding.key))
+			this.issue = { message: 'Another object already uses this key.' };
 		this.refreshCatalog();
 		this.error = '';
 		this.cancelLink();
@@ -196,9 +202,29 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			if (type === 'boolean') rows.push({ name: port.name, label: port.name, kind: 'boolean', value: !!value });
 			else if (type === 'int' || type === 'number') rows.push({ name: port.name, label: port.name, kind: 'number', value });
 			else if (type === 'string') rows.push({ name: port.name, label: port.name, kind: 'text', value: value ?? '' });
-			else if (port.type === 'any') rows.push({ name: port.name, label: port.name, kind: 'text', value: this.valueText(value) });
 		}
 		return rows;
+	}
+	literalInputs(node: LogicNode) {
+		const spec = this.nodeSpec(node);
+		return (spec?.inputs || []).flatMap(p => {
+			if (this.graph.values.some(([, to]) => to === node.id + '.' + p.name)) return [];
+			const type = portType(this.graph, node, p);
+			if (type !== 'any' && type !== 'vector' && !type.startsWith('list:')) return [];
+			return [{ name: p.name, type: p.name === 'list' ? 'list' as const : type, value: node.values?.[p.name] }];
+		});
+	}
+	setKey(key: string) {
+		const next = { ...this.binding };
+		if (key) next.key = key;
+		else delete next.key;
+		this.push(this.graph, next);
+	}
+	setArea(area?: ObjectLogic['area']) {
+		const next = { ...this.binding };
+		if (area) next.area = area;
+		else delete next.area;
+		this.push(this.graph, next);
 	}
 	setValue(id: string, name: string, value: Value) {
 		const graph = this.clone();
@@ -281,7 +307,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		Object.assign(variable, patch);
 		if (variable.scope !== 'object') delete variable.public;
 		if (/object|player/.test(variable.type)) delete variable.persist;
-		if (!isValue(variable.type, variable.initial)) variable.initial = null;
+		if (patch.type && !isValue(variable.type, variable.initial)) variable.initial = null;
 		this.push(graph);
 	}
 	removeVariable(name: string) {
@@ -364,6 +390,8 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (entry.variable) node.name = entry.variable;
 		if (entry.spec.name === 'element') node.name = this.link && this.pinType(this.link) !== 'exec' ? 'input' : 'button';
 		if (entry.spec.name === 'name') node.name = 'main';
+		if (spec.op.startsWith('const.list:')) node.values = { value: [] };
+		if (spec.op === 'const.vector') node.values = { value: [0, 0] };
 		if (entry.spec.op === 'flow.for') node.values = { count: 4 };
 		if (entry.spec.op === 'flow.delay') node.values = { seconds: 1 };
 		if (entry.spec.op === 'timer.start') node.values = { seconds: 1 };
@@ -410,6 +438,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.moved[id] = { x, y };
 		this.selected = id;
 		this.push(graph);
+		if (this.literalInputs(this.selectedNode!).length) this.inspectorOpen = true;
 	}
 	private newId(graph: LogicGraph, base: string) {
 		for (let i = 1; ; i++) {
@@ -428,18 +457,6 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	nodeTitle(node: Pick<LogicNode, 'op' | 'name'>) {
 		const spec = this.nodeSpec(node);
 		return (spec?.title || node.op) + (node.name ? ' · ' + node.name : '');
-	}
-	valueText(value: Value | undefined): string {
-		if (value === null || value === undefined) return '';
-		return typeof value === 'string' ? value : JSON.stringify(value);
-	}
-	parseValue(type: ValueType, raw: string): Value {
-		const text = raw.trim();
-		if (text === '' || text === 'null') return null;
-		if (type === 'boolean') return text === 'true' ? true : text === 'false' ? false : text as any;
-		if (type === 'int' || type === 'number') return Number.isFinite(+text) ? +text : text as any;
-		if (type === 'string') return raw;
-		try { return JSON.parse(text) as Value; } catch { return raw; }
 	}
 	isReference(type: ValueType) { return /object|player/.test(type); }
 	pinType(port: string): string {

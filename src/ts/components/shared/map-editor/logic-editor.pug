@@ -85,6 +85,20 @@
 	section.inspector(*ngIf="inspectorOpen" aria-label="Inspector")
 		strong Inspector
 		small {{issue ? (issue.node ? issue.node + (issue.port ? '.' + issue.port : '') + ' · ' : '') + issue.message : 'Graph is valid.'}}
+		details
+			summary Object key and area
+			label Object key
+				input.form-control.form-control-sm(type="text" maxlength="48", [ngModel]="binding.key", (ngModelChange)="setKey($event)")
+			small Optional unique key for Find by key. Use letters, digits, _ or -.
+			label.check
+				input(type="checkbox", [ngModel]="!!binding.area", (ngModelChange)="setArea($event ? { w: 1, h: 1 } : undefined)")
+				| Trigger area
+			.pair(*ngIf="binding.area as area")
+				label Width
+					input.form-control.form-control-sm(type="number" step="any" min="0" max="16", [ngModel]="area.w", (ngModelChange)="setArea({ w: $event, h: area.h })")
+				label Height
+					input.form-control.form-control-sm(type="number" step="any" min="0" max="16", [ngModel]="area.h", (ngModelChange)="setArea({ w: area.w, h: $event })")
+			small Use up to 16 tiles on each axis for Enter and Exit.
 		ng-container(*ngIf="selectedNode as node")
 			strong {{nodeTitle(node)}}
 			ng-container(*ngIf="nodeSpec(node) as spec")
@@ -98,6 +112,13 @@
 						option(value="button") button
 						option(value="input") input
 					input.form-control.form-control-sm(*ngIf="spec.name === 'name'", type="text", maxlength="48", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
+				label(*ngIf="node.op === 'object.find' && !pinConnected(node.id + '.key')") Choose object
+					select.form-select.form-select-sm([ngModel]="node.values?.key || ''", (ngModelChange)="setValue(node.id, 'key', $event)")
+						option(value="") Enter key on node
+						option(*ngFor="let target of targetsByKey", [value]="target.key") {{target.label}}
+				small(*ngIf="node.op === 'object.find'") Use Exists to handle a missing or removed target.
+				small(*ngIf="(node.op === 'event.enter' || node.op === 'event.exit') && !binding.area") Set a trigger area under Object key and area.
+				logic-value(*ngFor="let input of literalInputs(node); trackBy: trackRow", [label]="input.name", [type]="input.type", [value]="input.value", (edit)="setValue(node.id, input.name, $event)")
 			button.btn.btn-sm.btn-danger(type="button", (click)="removeNode(node.id)") Remove node
 		strong Variables
 		small Object, map or player state. Persistent values are saved to the map's state file.
@@ -120,8 +141,7 @@
 			label Type
 				select.form-select.form-select-sm([ngModel]="v.type", (ngModelChange)="setVariable(v.name, { type: $event, initial: null })")
 					option(*ngFor="let t of valueTypes", [value]="t") {{t}}
-			label Initial
-				input.form-control.form-control-sm(type="text", [ngModel]="valueText(v.initial)", (ngModelChange)="setVariable(v.name, { initial: parseValue(v.type, $event) })")
+			logic-value(label="Initial", [type]="v.type", [value]="v.initial", (edit)="setVariable(v.name, { initial: $event })")
 			label.check
 				input(type="checkbox", [ngModel]="!!v.persist", [disabled]="isReference(v.type)", (ngModelChange)="setVariable(v.name, { persist: $event || undefined })")
 				| Persist

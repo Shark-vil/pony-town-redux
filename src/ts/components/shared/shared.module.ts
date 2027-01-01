@@ -53,6 +53,7 @@ import { KbdKey } from './kbd-key/kbd-key';
 import { PlayBox } from './play-box/play-box';
 import { ChatBox } from './chat-box/chat-box';
 import { BlueprintEditor } from './map-editor/blueprint-editor';
+import { LogicValue } from './map-editor/logic-value';
 import { LogicEditor } from './map-editor/logic-editor';
 import { MapEditor } from './map-editor/map-editor';
 import { BuildBox, FurniturePreview } from './build-box/build-box';
@@ -157,6 +158,7 @@ const declarations = [
 	MapEditor,
 	BlueprintEditor,
 	LogicEditor,
+	LogicValue,
 	BuildBox,
 	FurniturePreview,
 	MinimapBox,

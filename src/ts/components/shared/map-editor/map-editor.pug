@@ -12,7 +12,7 @@
 
 .modal-body.p-2
 	blueprint-editor(#board [resume]="pausedUse", *ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="backToMap()")
-	logic-editor(#board [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
+	logic-editor(#board [objects]="layout.objects", [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
 	.controls.mb-2(*ngIf="!blueprint")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")

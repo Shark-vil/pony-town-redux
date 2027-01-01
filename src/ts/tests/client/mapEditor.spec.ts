@@ -5,6 +5,7 @@ import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
+import type { LogicValue } from '../../components/shared/map-editor/logic-value';
 import type { LogicEditor } from '../../components/shared/map-editor/logic-editor';
 import type { BlueprintEditor } from '../../components/shared/map-editor/blueprint-editor';
 import type { MapEditor } from '../../components/shared/map-editor/map-editor';
@@ -437,6 +438,69 @@ describe('Map editor', () => {
 		expect(editor.selected!.logic).eql(reopened.binding);
 		editor.resetFields();
 		expect(editor.pendingObject).false;
+	});
+
+	it('edits vectors and typed lists as values, preserving false, empty strings and missing values', () => {
+		const value: LogicValue = new (require('../../components/shared/map-editor/logic-value').LogicValue)();
+		value.type = 'list:vector';
+		value.ngOnChanges();
+		value.edit.subscribe(v => value.value = v);
+		value.start('list:vector');
+		value.add();
+		const before = value.value;
+		value.component(1.5, 0, 0);
+		value.component(-3, 1, 0);
+		expect(before).eql([[0, 0]]);
+		expect(value.value).eql([[1.5, -3]]);
+		value.remove(0);
+		expect(value.value).eql([]);
+		value.start('list:int');
+		for (let i = 0; i < 40; i++) value.add();
+		expect(value.items).length(32);
+		value.put(1.5, 0);
+		expect(value.items[0]).equal(1.5);
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'list' };
+		board.ngOnInit();
+		board.addVariable('items');
+		board.setVariable('items', { type: 'list:int', initial: [] });
+		board.setVariable('items', { initial: value.value });
+		expect(board.issue?.message).match(/initial values/);
+		value.put(1, 0);
+		board.setVariable('items', { initial: value.value });
+		expect(board.issue).undefined;
+		value.start('string');
+		expect(value.value).equal('');
+		value.put('null');
+		expect(value.value).equal('null');
+		value.start('boolean');
+		expect(value.value).false;
+		value.edit.emit(null);
+		expect(value.value).null;
+	});
+
+	it('edits keys and trigger areas, selects existing targets and exposes vector list literals', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a' };
+		board.objects = [{ id: 'b', x: 2, y: 1, label: 'Gate', range: 1, collision: 'pass', sprite: 'barrel',
+			logic: { graph: emptyGraph(), key: 'door' } }];
+		board.ngOnInit();
+		expect(board.targetsByKey).eql([{ key: 'door', label: 'Gate · door' }]);
+		board.setKey('door');
+		expect(board.issue?.message).match(/already uses/);
+		board.setKey('lever');
+		board.setArea({ w: 17, h: 2 });
+		expect(board.issue?.message).match(/Area/);
+		board.setArea({ w: 2, h: 3 });
+		board.selectEntry(board.catalog.find(e => e.key === 'const.list:vector')!);
+		expect(board.literalInputs(board.selectedNode!)).eql([{ name: 'value', type: 'list:vector', value: [] }]);
+		board.setValue(board.selected!, 'value', [[2, 1]]);
+		expect(board.issue).undefined;
+		board.setArea();
+		expect(board.binding.area).undefined;
+		board.go(board.index - 1);
+		expect(board.binding.area).eql({ w: 2, h: 3 });
+		expect(board.binding.key).equal('lever');
 	});
 
 	it('replaces logic with a trader without retaining a conflicting graph', () => {
