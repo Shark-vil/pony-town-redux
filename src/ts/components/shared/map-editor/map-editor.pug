@@ -78,6 +78,9 @@
 							small(*ngIf="site") The first part uses the label. Each copy keeps its own contents and return times until the map restarts.
 							label(*ngIf="sign?.kind === 'text'") Message
 								input.form-control.form-control-sm(type="text" maxlength="96", [ngModel]="group.signText || ''", (ngModelChange)="signText($event)" placeholder="Use the original message")
+							ng-container(*ngIf="crop as field")
+								custom-checkbox([checked]="!group.fallow", (checkedChange)="grow($event)", [disabled]="busy || locked") Grow {{field.name}}
+								small Turning growth off clears the crop on publish. Only plants moved onto Dirt survive. Copies start empty and share the limit.
 							custom-checkbox(*ngIf="canDecorate", [checked]="!!group.holly", (checkedChange)="decorate($event)", [disabled]="busy || locked") Christmas holly
 							custom-checkbox(*ngIf="dock?.route", [checked]="!group.disabled", (checkedChange)="travel($event)", [disabled]="busy || locked") Travel to {{dock?.route}}
 						small(*ngIf="item.logic?.key") A duplicate starts without this key. Find by key keeps its targets.

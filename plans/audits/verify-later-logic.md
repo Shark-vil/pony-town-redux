@@ -140,3 +140,9 @@ In [the saved revision tests](../../src/ts/tests/server/mapEditor.spec.ts), let 
 Move the central fence to y 74 in summer, duplicate it and remove its western neighbour. Switch to Christmas. All 53 sprigs were still placed at fixed coordinates. The [Town builder](../../src/ts/server/maps/mainMap.ts) now owns them with their rail. Confirmed the corresponding 51 sprigs and both positions after a hot change, a repeated change and a cold load, then the original 53 after rollback.
 
 On d9304a0d move `fence-center-west` to (61, 25) with Solid tile and Christmas holly enabled. Publish in summer. Switching to Christmas gave five colliders instead of one. A cold load failed with “Keep the starting spawn clear” because the left sprig reached the spawn. The corrected server and preview leave the trim passable. [Verification](../framework-log.md#move-a-fence-with-a-cat)
+
+## Carrot field rollback
+
+On tree 86131481, start the Town field with a sprout at (118.125, 16 + 14/24). Temporarily replace (120, 16) with Grass and publish a two-tile move east. The sprout survives. Set temporary Grass at (118, 16) and roll back. The sprout disappears although both permanent tiles are Dirt. The [installer](../../src/ts/server/editorLayout.ts) inspected the incoming region while temporary terrain was still being copied. Use the complete authored tile layer in both directions.
+
+Open Inspect with four plants in the plot. The old label showed 87 parts even though Duplicate charged only the 83 fence parts. The [inspector](../../src/ts/components/shared/map-editor/map-editor.ts) now lists the growing plants separately. [Verification](../framework-log.md#move-the-carrot-field)

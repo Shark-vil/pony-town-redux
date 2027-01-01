@@ -331,7 +331,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign || this.hasCat);
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign || this.crop || this.hasCat);
 	}
 	private signInfo(item: MapObject) {
 		return 'source' in item ? this.preview?.scene?.signs?.[(item as SceneryObject).source] : undefined;
@@ -354,6 +354,16 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	get dock() {
 		return this.scenery && this.preview?.scene?.docks?.find(d => d.id === this.scenery!.source);
+	}
+	get crop() {
+		return this.scenery && this.preview?.scene?.crops?.[this.scenery.source];
+	}
+	grow(enabled: boolean) {
+		const item = this.scenery;
+		if (item && this.crop && !this.locked && !this.busy) {
+			if (enabled) delete item.fallow;
+			else item.fallow = true;
+		}
 	}
 	get canDecorate() {
 		return this.scenery && !!this.preview?.scene?.holly?.[this.scenery.source];
@@ -396,7 +406,9 @@ export class MapEditor implements OnInit, OnDestroy {
 			const lights = parts.filter(p => p.type === lanternOnWall.type).length;
 			const material = sprite.startsWith('stone-wall-') ? 'Stone wall' : 'Wooden fence';
 			const lamps = lights ? ' · ' + lights + (lights === 1 ? ' lantern' : ' lanterns') : '';
-			return parts.length + ' parts · ' + material + lamps + (this.hasCat ? ' · Cat' : '');
+			const count = this.crop?.parts ?? parts.length;
+			const plants = this.crop ? ' · ' + (parts.length - count) + ' growing' : '';
+			return count + ' parts · ' + material + lamps + (this.hasCat ? ' · Cat' : '') + plants;
 		}
 		return parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
 	}

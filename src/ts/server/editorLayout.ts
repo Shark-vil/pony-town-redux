@@ -4,13 +4,14 @@ import { isStaticCollision } from '../common/collision';
 import { PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
 import { cloud, createBaseEntity, createEntity, editorEntities, getEntityType, getEntityTypeName, spider } from '../common/entities';
 import { EntityFlags, MapType, Point, Rect, ServerFlags, SpiderEntityOptions, TileType } from '../common/interfaces';
-import { editorTiles } from '../common/mapEditor';
+import { editorTiles, plantPosition } from '../common/mapEditor';
 import type { EditorBounds, EditorEdge, EditorImpact, EditorLayout, EditorScene, MapObject, MapOperation } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { generateRegionCollider, getRegionGlobal } from '../common/region';
 import { getTile } from '../common/worldMap';
 import { EDITOR_PAINT_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { compileGraph, objectLogicError } from '../common/logicGraph';
+import { PlantController } from './controllers/plantController';
 import { UpdateController } from './controllers/updateController';
 import { dockObjects, dockPlan, dockSurface } from './editorDocks';
 import { inside, sceneryError, sceneryParts, validLabel, validScenery, visibleScenery } from './editorScenery';
@@ -245,6 +246,7 @@ export function checkElevation(world: World, map: ServerMap, layout: EditorLayou
 
 export function scene(world: World, map: ServerMap, client: IClient, layout: EditorLayout): EditorScene {
 	const scenery: EditorScene['scenery'] = [];
+	const crops: EditorScene['crops'] = {}, plants: EditorScene['plants'] = {};
 	const { dx, dy } = translation(map, layout);
 	const append = (e: ServerEntity, x: number, y: number, id?: string) => {
 		// Send only appearance. Controller and player options stay on the server.
@@ -257,12 +259,16 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			if (e.editorId || e.editorSceneryId || e.client || e.type === PONY_TYPE || (e.flags & EntityFlags.Debug)) continue;
-			append(e, e.x + dx, translateY(e.y, dy));
+			if (e.plant) {
+				const { id, x, y } = e.plant;
+				(plants[id] ||= []).push({ type: e.type, offset: { x, y }, x: e.x + dx, y: translateY(e.y, dy) });
+			} else append(e, e.x + dx, translateY(e.y, dy));
 		}
 	}
 	const holly: EditorScene['holly'] = {};
 	const sites: EditorScene['sites'] = {};
-	for (const [id, { parts, bindings, holly: trim }] of map.editorScenery || []) {
+	for (const [id, { parts, bindings, holly: trim, crop }] of map.editorScenery || []) {
+		if (crop) crops[id] = { ...crop, parts: parts.length };
 		if (bindings) sites[id] = parts.map(e => e.name!);
 		if (trim) holly[id] = trim.active ? trim.parts.map(e => [e.type, e.x + layout.offsetX, translateY(e.y, layout.offsetY)]) : [];
 		for (const e of parts) append(e, e.x + layout.offsetX, translateY(e.y, layout.offsetY), id);
@@ -271,7 +277,7 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true), docks.tiles);
 	return {
 		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
-		sites: map.placementStates && sites, holly,
+		sites: map.placementStates && sites, holly, crops, plants,
 		signs: map.editorSigns && Object.fromEntries(map.editorSigns),
 		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
@@ -429,7 +435,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	for (const [id, item] of after) {
 		const old = before.get(id);
 		before.delete(id);
-		if (old && old.signText === item.signText && old.disabled === item.disabled && old.holly === item.holly &&
+		if (old && old.signText === item.signText && old.disabled === item.disabled && old.holly === item.holly && old.fallow === item.fallow &&
 			old.source === item.source && old.label === item.label &&
 			old.collision === item.collision && old.range === item.range && old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
 		replaced.add(id);
@@ -464,6 +470,9 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	if (map.regions[0].tilesSnapshot) snapshotTiles(next);
 
 	const originals = new Map<ServerEntity, ServerEntity>();
+	const plants = new Map<ServerEntity, Point>();
+	// Temporary terrain is copied one region at a time. Use the complete editor layer in both directions.
+	const soil = (x: number, y: number) => tiles[Math.floor(x) + Math.floor(y) * width];
 	const retired: ServerEntity[] = [];
 	for (const region of map.regions) {
 		if (region.tilesTimeouts) {
@@ -480,11 +489,23 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		for (const entity of region.entities) {
 			const x = entity.x + dx, y = translateY(entity.y, dy);
-			if (entity.editorId || (entity.editorSceneryId && replaced.has(entity.editorSceneryId)) || (entity.onCrop && !inside(x, y, layout))) {
+			if (entity.editorId || (entity.editorSceneryId && replaced.has(entity.editorSceneryId)) || (entity.onCrop && !entity.plant && !inside(x, y, layout))) {
 				retired.push(entity);
 				continue;
 			}
-			const projected = { ...entity, x, y };
+			let point = { x, y };
+			if (entity.plant) {
+				const site = after.get(entity.plant.id);
+				const crop = site && map.editorScenery?.get(site.source)?.crop;
+				const pos = crop && plantPosition(site, entity.plant, point, crop.soil, soil);
+				if (!pos || !inside(pos.x, pos.y, layout)) {
+					retired.push(entity);
+					continue;
+				}
+				point = pos;
+				plants.set(entity, pos);
+			}
+			const projected = { ...entity, ...point };
 			originals.set(projected, entity);
 			add(projected);
 		}
@@ -526,7 +547,8 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		}
 		for (const region of next.regions) {
 			for (const e of region.entities) {
-				if (!e.editorId && !(e.editorSceneryId && replaced.has(e.editorSceneryId))) move(e);
+				if (e.plant) Object.assign(e, plants.get(e));
+				else if (!e.editorId && !(e.editorSceneryId && replaced.has(e.editorSceneryId))) move(e);
 				e.region = region;
 			}
 		}
@@ -539,7 +561,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 			} else if (placement) {
 				shift(placement);
 				shift(placement.footprint);
-			}
+			} else if (controller instanceof PlantController) controller.setPlots(after);
 		}
 		if (map.placementStates) {
 			// Original sites can always be restored. Keep duplicate state only while its ID can return.

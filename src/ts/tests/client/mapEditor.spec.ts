@@ -990,6 +990,30 @@ describe('Map editor', () => {
 		expect(editor.blueprint).undefined;
 	});
 
+	it('keeps planting on the selected field behind Bind and can reset the draft', () => {
+		const access = { bind: false };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const field = sceneryRoot('base:carrot-field', 'wooden-fence-pole-1', 116, 13);
+		const parts = Array(87).fill(fence3(116, 13));
+		editor.preview = { scene: { crops: { [field.id]: { name: 'carrots', parts: 83 } } }, baseScenery: new Map([[field.id, parts]]) } as any;
+		editor.select(field);
+		expect(editor.crop?.name).equal('carrots');
+		expect(editor.partNames).equal('83 parts · Wooden fence · 4 growing');
+		expect(editor.locked).true;
+		editor.grow(false);
+		expect(editor.pendingObject).false;
+		access.bind = true;
+		editor.grow(false);
+		expect(editor.scenery?.fallow).true;
+		expect(field.fallow).undefined;
+		editor.resetFields();
+		expect(editor.pendingObject).false;
+		editor.grow(false);
+		editor.grow(true);
+		expect(editor.pendingObject).false;
+	});
+
 	it('locks a moving cat with the whole fence and identifies the attachment', () => {
 		const access = { bind: false };
 		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);

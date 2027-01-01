@@ -112,7 +112,8 @@ function validEdit(item: SceneryObject) {
 		(item.signKind === undefined || item.signKind === 'text' || item.signKind === 'item') &&
 		(item.signText === undefined || item.signKind === 'text' && validUseMessage(item.signText)) &&
 		(item.disabled === undefined || item.disabled === true) && (item.holly === undefined || item.holly === true) &&
-		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled', 'holly', 'signText', 'signKind'].includes(k));
+		(item.fallow === undefined || item.fallow === true) &&
+		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled', 'holly', 'fallow', 'signText', 'signKind'].includes(k));
 }
 
 export function validScenery(layout: EditorLayout) {
@@ -149,6 +150,7 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		const dock = map.docks?.get(item.source);
 		const { parts, bindings, dormant, holly } = source;
 		if (item.holly && !holly) return 'This site has no Christmas holly.';
+		if (item.fallow && !source.crop) return 'This site has no crop.';
 		const info = map.editorSigns?.get(item.source);
 		if (item.signKind !== info?.kind) return 'Sign type changed for ' + item.source + '.';
 		if (bindings || info) {

@@ -86,6 +86,8 @@ export interface SceneryObject extends MapObject {
 	disabled?: true;
 	/** Reserve mounted decorations even out of season. Older overrides stay undecorated. */
 	holly?: true;
+	/** Stop planting and clear this plot on publication. */
+	fallow?: true;
 	/** Optional single-line replacement for a registered information sign. */
 	signText?: string;
 	signKind?: SignInfo['kind'];
@@ -143,6 +145,19 @@ export function sceneryPosition(root: Point, anchor: Point, part: Point) {
 		x: (Math.floor(root.x * tileWidth) + Math.round((part.x - anchor.x) * tileWidth)) / tileWidth,
 		y: (Math.floor(root.y * tileHeight) + Math.round((part.y - anchor.y) * tileHeight)) / tileHeight,
 	};
+}
+
+export interface CropInfo {
+	name: string;
+	soil?: TileType;
+}
+
+/** Keep mature crops during ordinary editing. Only transplants need a new soil check. */
+export function plantPosition(field: SceneryObject | undefined, offset: Point, before: Point, soil: TileType | undefined,
+	tile: (x: number, y: number) => TileType) {
+	if (!field || field.fallow) return;
+	const pos = sceneryPosition(field, { x: 0, y: 0 }, offset);
+	return pos.x === before.x && pos.y === before.y || soil === undefined || tile(pos.x, pos.y) === soil ? pos : undefined;
 }
 
 export function copyCount(layout: EditorLayout) {
@@ -212,6 +227,8 @@ export interface EditorScene {
 	signs?: Record<string, SignInfo>;
 	/** Registered sites are present year-round, with an empty list outside Christmas. */
 	holly?: Record<string, Scenery[]>;
+	crops?: Record<string, CropInfo & { parts: number }>;
+	plants?: Record<string, (Point & { type: number; offset: Point })[]>;
 	x: number;
 	y: number;
 }

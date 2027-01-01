@@ -44,7 +44,11 @@ With Edit and Bind, choose `fence-cat` or `wall-graveyard`. Moving a fence also 
 
 On a decorated fence such as `fence-center-west`, use **Christmas holly** to include the mounted sprigs. They follow the fence and appear only during Christmas. **Solid tile** affects only the fence. The sprigs always let players through. Each sprig on a duplicate reserves one part all year. An earlier version 5 override without this option stays undecorated and keeps its original cost. Select the option and apply it to add the sprigs, or restore the original to use the template settings.
 
-Private island scenery still belongs to the building tools. The carrot field, scattered plants, seasonal event decorations, roaming animals, fixed cliffs and unregistered scripts remain under mode control.
+With Edit and Bind, choose `carrot-field` to move the fence and its growing area together. The preview takes a snapshot of the growing plants when you open the editor. Playtest and resizing refresh it. Only fence parts count toward the duplication limit. Paint **Dirt** at the destination before publishing. Plants moved onto another surface disappear. Repainting beneath a stationary plant leaves it in place. New carrots sprout only on Dirt outside winter.
+
+Clear **Grow carrots** to empty the field on publication. A duplicate starts empty. Both fields share the usual planting timer and a combined limit of 100 plants. Players can pick ripe carrots within reach. Restoring a field or rolling back restores its growth settings. Plants cleared or picked stay gone. After a server restart fields grow from seed again.
+
+Private island scenery still belongs to the building tools. Scattered plants, seasonal event decorations, roaming animals, fixed cliffs and unregistered scripts remain under mode control.
 
 ## Edit a sign
 

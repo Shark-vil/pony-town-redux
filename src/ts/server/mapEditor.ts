@@ -82,7 +82,7 @@ function sameBindings(map: ServerMap, source: EditorLayout, target: EditorLayout
 	const bindings = (layout: EditorLayout) => layout.objects.filter(o => o.binding || o.logic)
 		.concat([...visibleScenery(map, layout).values()].filter(o => {
 			const site = map.editorScenery?.get(o.source);
-			return site?.bindings || site?.parts.some(p => p.type === cat.type) || map.editorSigns?.has(o.source) || map.docks?.get(o.source)?.route;
+			return site?.bindings || site?.crop || site?.parts.some(p => p.type === cat.type) || map.editorSigns?.has(o.source) || map.docks?.get(o.source)?.route;
 		}));
 	const bound = new Map(bindings(source).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.

@@ -1587,8 +1587,6 @@ export function createMainMap(world: World): ServerMap {
 	const isWinter = world.season === Season.Winter;
 	const isHalloween = world.holiday === Holiday.Halloween;
 
-	const addWoodenFence = createWoodenFenceMaker(world, map);
-
 	function add(entity: ServerEntity) {
 		if (entity.x < 0 || entity.x > map.width || entity.y < 0 || entity.y > map.height) {
 			if (DEVELOPMENT) {
@@ -2376,13 +2374,15 @@ export function createMainMap(world: World): ServerMap {
 	scenery('fence-bridge-south', wood([105, 41, 3]));
 
 	// north-east fields
-	addWoodenFence(116, 13, 9);
-	addWoodenFence(116, 13, 11, false, true, true);
-	addWoodenFence(116, 24, 2);
-	addWoodenFence(118, 24, 2, false, true, true);
-	addWoodenFence(118, 26, 7);
-	addWoodenFence(125, 13, 6, false, true);
-	addWoodenFence(125, 22, 4, false, false, true);
+	scenery('carrot-field', wood(
+		[116, 13, 9],
+		[116, 13, 11, false, true, true],
+		[116, 24, 2],
+		[118, 24, 2, false, true, true],
+		[118, 26, 7],
+		[125, 13, 6, false, true],
+		[125, 22, 4, false, false, true]
+	));
 	scenery('fence-east-field', wood([140, 25, 12], [140, 25, 9, false, true, true], [152, 25, 9, false, true, true], [140, 34, 5], [148, 34, 4]));
 
 	// harbor
@@ -4700,6 +4700,7 @@ export function createMainMap(world: World): ServerMap {
 		() => world.season === Season.Spring || world.season === Season.Summer));
 
 	ctrls.push(new ctrl.PlantController(world, map, {
+		site: { id: 'base:carrot-field', name: 'carrots' },
 		area: rect(116.2, 14.2, 7.8, 9.6),
 		count: 100,
 		stages: [

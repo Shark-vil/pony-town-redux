@@ -1,6 +1,6 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
-import type { DockInfo, EditorGrant, EditorLayout, SignInfo } from '../common/mapEditor';
+import type { CropInfo, DockInfo, EditorGrant, EditorLayout, SignInfo } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
@@ -172,6 +172,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 		dormant: ServerEntity[];
 		bindings?: PlacementBinding[];
 		holly?: { active: boolean; parts: ServerEntity[] };
+		crop?: CropInfo;
 	}>;
 	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
 	placementStates?: Map<string, PlacementState>;
@@ -326,6 +327,8 @@ export type Interact = (target: ServerEntity, client: IClient) => void;
 export interface ServerEntity extends Entity {
 	editorId?: string;
 	editorSceneryId?: string;
+	/** A live crop's offset from its own plot. A duplicate starts empty. */
+	plant?: Point & { id: string };
 	onCrop?: () => void;
 	waypoints?: Point[];
 	islandSceneryKey?: string;

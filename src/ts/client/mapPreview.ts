@@ -5,11 +5,11 @@ import { REGION_SIZE, tileWidth } from '../common/constants';
 import { elevationPlan, footprint, sceneryFootprint } from '../common/elevation';
 import { getEntityKeys, getEntityType, holly } from '../common/entities';
 import { MapFlags, Point, TileType, ToolsMapInfo } from '../common/interfaces';
-import { EditorLayout, EditorScene, groupParts, projectScenery, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
+import { EditorLayout, EditorScene, groupParts, plantPosition, projectScenery, Scenery, SceneryObject, sceneryPosition, sceneryRoot } from '../common/mapEditor';
 import { roundPosition, toScreenYWithZ } from '../common/positionUtils';
 import { createRegion } from '../common/region';
 import { HOUR_LENGTH } from '../common/timeUtils';
-import { getMapHeightAt } from '../common/worldMap';
+import { getMapHeightAt, getTile } from '../common/worldMap';
 import { paletteSpriteSheet } from '../generated/sprites';
 import { drawBatch } from '../graphics/contextSpriteBatch';
 import { mockPaletteManager } from '../graphics/paletteManager';
@@ -88,7 +88,7 @@ export class MapPreview {
 			const visible = projectScenery(this.originals, layout, this.scene.docks);
 			for (const old of this.visibleScenery) {
 				const next = visible.get(old.id);
-				if (next && old.range === next.range && old.disabled === next.disabled && old.holly === next.holly &&
+				if (next && !this.scene.plants?.[old.id] && old.range === next.range && old.disabled === next.disabled && old.holly === next.holly &&
 					old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
 				for (const part of this.baseScenery.get(old.id)!) removeEntity(this.map, part);
 				this.baseScenery.delete(old.id);
@@ -109,6 +109,17 @@ export class MapPreview {
 						addEntity(this.map, entity);
 						return entity;
 					});
+					const crop = this.scene.crops?.[item.source];
+					if (crop) {
+						const soil = (x: number, y: number) => getTile(this.map, x, y);
+						for (const plant of this.scene.plants?.[item.id] || []) {
+							const pos = plantPosition(item, plant.offset, plant, crop.soil, soil);
+							if (!pos) continue;
+							const entity = createAnEntity(plant.type, 0, pos.x, pos.y, {}, mockPaletteManager, this.scene);
+							addEntity(this.map, entity);
+							parts.push(entity);
+						}
+					}
 					this.baseScenery.set(item.id, parts);
 				}
 				sceneryFootprint(layout, this.baseScenery.get(item.id)!, mark, !!this.scene.sites?.[item.source]);
