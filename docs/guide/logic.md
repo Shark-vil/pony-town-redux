@@ -130,6 +130,8 @@ The matching TypeScript handler calls `ctx.finishUse({ message: 'Taken', respawn
 
 An absent box keeps its reference, variables, messages, delays and timers. **Exists** remains true. Position and collision return null and cannot be changed until the box returns. The area starts empty on return. No Created or Removed event runs for temporary absence. Explicit removal or a new publication cancels the old copy's return. Reloading the map starts from the published placement. A mode-created box survives editor publication and moves with the map on resize.
 
+The server checks the placements present when the mode finishes building the map. Moving or removing one during play keeps its startup ID, lookup key and variable addresses reserved. Leave room for its original position, collision and Use site when cropping, raising terrain or moving a boat. The mode rebuilds those objects before loading the published layout on restart. A temporary object created later releases its site on removal.
+
 ## Preview one object
 
 Open **Blueprint** on a placed copy. Add **On Use**, **Delay** and a registered operation, then connect the execution pins in order. With Expedition's **Open locked chest**, set the value to 3. Choose **Preview**, start at On Use, set **Break at** to the chest and select **Run**. The inspector stops on that node after the simulated delay. Choose **Step** to see a bag with four wood in the first example. Choose **Reset** and try the example without a key. The refusal leaves the test bag unchanged.

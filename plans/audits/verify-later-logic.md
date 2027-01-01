@@ -164,3 +164,7 @@ On d9f43ebb, publish two On Created → Delay one second → Set score to 5 grap
 ## Native range in older map slots
 
 On c7275234 save an island slot and then add editable furniture. Insert a box-lanterns entity with `options.nativeRange` set to `{ "toString": null }` into the saved copy. Loading it reaches `Math.min` after replacement starts and throws. The older house reader also accepted zero, disabling the normal range check. Neither value belongs to the building record. The regression checks reject every supplied range and retain both the slot bytes and existing furniture. [Results](../framework-log.md#replay-a-house-and-island-and-reject-malformed-item-options)
+
+## Mode objects on a fresh instance
+
+In a 16 × 8 mode put a blocking Logic barrel at (10, 2) with key gate. Move it to (2, 6), raise the original cell, then repeat validation with the unchanged builder. On 0e42ac72 only the fresh map refused. After removing the barrel it was also possible to crop its region or to reuse its key. A removed blocker at (45.5, 14.8) let the island return boat move ten tiles north over a cold obstruction. On edd83171 a barrel at (4, 7.875) left its lower half unprotected when expanding south and raising (4, 8). [Resolution and checks](../framework-log.md#keep-the-mode-builders-placements-recoverable)

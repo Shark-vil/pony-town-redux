@@ -178,6 +178,11 @@ export interface ServerMap extends IMap<ServerRegion> {
 	}>;
 	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
 	placementStates?: Map<string, PlacementState>;
+	/** What the mode places before loading the editor record. Only projected coordinates change on resize. */
+	logicTemplate?: {
+		placements: { id: string; key?: string; body: ServerEntity; use: boolean }[];
+		owners: Map<string, string>;
+	};
 	/** Dormant code placements without a visible entity to reserve their return spot. */
 	logicReturns?: Set<ServerEntity>;
 	editorGrantRevision?: number;

@@ -7,7 +7,7 @@ import { isOutsideMap } from '../common/collision';
 import type { MapObject } from '../common/mapEditor';
 import { logicUiContract, logicUiMessages, UI_PANEL_NAME, panelState, PanelState } from '../common/logicUi';
 import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeNetwork';
-import { createEntity, editorEntities, getEntityType } from '../common/entities';
+import { createBaseEntity, createEntity, editorEntities, getEntityType } from '../common/entities';
 import {
 	Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, PANEL_LIMIT,
 	objectPrefix, PENDING_LIMIT, playerPrefix, referenceKind, sameValue, SPAWN_LIMIT, validReturnSeconds, validSignField, validUseMessage,
@@ -135,6 +135,20 @@ export class MapLogic {
 		this.load();
 	}
 
+	/** @internal */
+	static captureTemplate(map: ServerMap) {
+		const runtime = logics.get(map);
+		if (!runtime || map.logicTemplate || map.editor) return;
+		// The cold loader sees the builder's objects even if gameplay later moves or consumes them.
+		const placements = [...runtime.objects.values()].filter(o => !o.authored).map(({ place, entity }) => {
+			const { type, x, y, flags, colliders, collidersBounds } = entity;
+			const use = !!entity.interact || entity.interactAction !== undefined;
+			const body = { ...createBaseEntity(type, 0, x, y), flags, colliders, collidersBounds };
+			return { id: place.id, key: place.key, body, use };
+		});
+		map.logicTemplate = { placements, owners: new Map(runtime.owners) };
+	}
+
 	/** Place an object with behavior. Throws on an invalid placement or declaration. */
 	add(place: LogicPlacement, behavior: Behavior = {}, authored = false, existing?: ServerEntity): string {
 		if (this.disposed) throw new Error('Map logic is disposed');
@@ -236,8 +250,8 @@ export class MapLogic {
 		return variables.some(variable => {
 			if (variable.scope !== 'object') return false;
 			const key = variableKey('o:' + id, variable);
-			const owner = this.owners.get(key);
-			if (owner !== undefined && owner !== id) return true;
+			const owner = this.owners.get(key), original = this.map.logicTemplate?.owners.get(key);
+			if (owner !== undefined && owner !== id || original !== undefined && original !== id) return true;
 			const saved = this.memory.get(key);
 			return saved !== undefined && !isRuntimeValue(variable.type, saved);
 		});
@@ -245,12 +259,14 @@ export class MapLogic {
 
 	/** Why published objects cannot join the ones TypeScript already placed. */
 	conflict(keys: (string | undefined)[], copies: (string | MapObject)[] = []): string | undefined {
-		const fixed = [...this.objects.values()].filter(o => !o.authored);
-		if (fixed.length + keys.length > OBJECT_LIMIT) return 'Logic object limit reached.';
-		if (copies.some(c => fixed.some(o => o.place.id === (typeof c === 'string' ? c : c.id)))) return 'Logic object ID is used by the mode. Place another copy.';
+		const live = [...this.objects.values()].filter(o => !o.authored).map(o => o.place);
+		const original = this.map.logicTemplate?.placements || [];
+		if (Math.max(live.length, original.length) + keys.length > OBJECT_LIMIT) return 'Logic object limit reached.';
+		const fixed = [...live, ...original];
+		if (copies.some(c => fixed.some(o => o.id === (typeof c === 'string' ? c : c.id)))) return 'Logic object ID is used by the mode. Place another copy.';
 		if (copies.some(c => typeof c !== 'string' && c.logic && this.addressConflict(c.id, c.logic.graph.variables)))
 			return 'A Logic variable address conflicts with the mode or a stored value.';
-		const key = keys.find(k => k !== undefined && fixed.some(o => o.place.key === k));
+		const key = keys.find(k => k !== undefined && fixed.some(o => o.key === k));
 		return key === undefined ? undefined : 'Logic key ' + key + ' is used by the mode. Choose another.';
 	}
 

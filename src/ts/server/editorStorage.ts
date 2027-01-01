@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { objectLogicError } from '../common/logicGraph';
 import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import { EDITOR_GRANT_LIMIT, EDITOR_RECORD_BYTES } from './constants';
+import { MapLogic } from './logic';
 import { resolveBinding } from './mapActions';
 import { logicConflict, prepareLayout, published, validLayout } from './editorLayout';
 import type { ServerMap } from './serverInterfaces';
@@ -37,6 +38,7 @@ function validGrant(grant: EditorGrant) {
 }
 
 export function restoreEditor(world: World, map: ServerMap) {
+	MapLogic.captureTemplate(map);
 	const key = editorKey(world, map);
 	try {
 		const raw = map.partyLayouts ? map.partyLayouts.get(key) : world.editorDirectory && readRecord(join(world.editorDirectory, key + '.json'), EDITOR_RECORD_BYTES);

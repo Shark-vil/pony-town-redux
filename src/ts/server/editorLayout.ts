@@ -97,6 +97,7 @@ function blockers(map: ServerMap, bounds: EditorLayout) {
 	};
 	for (const { placement } of map.controllers) if (placement && !placement.site) checkReturn(placement);
 	map.logicReturns?.forEach(checkReturn);
+	for (const { body } of map.logicTemplate?.placements || []) checkReturn(body);
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			// Clouds and flying critters can already be outside the map. Their controllers follow the new bounds.
@@ -227,6 +228,10 @@ function fixedGround(map: ServerMap, layout: EditorLayout, docks = dockPlan(map,
 	};
 	for (const region of map.regions) region.entities.forEach(fixed);
 	map.logicReturns?.forEach(fixed);
+	// A resize can expose the part of a startup collider outside the original bounds.
+	for (const { body, use } of map.logicTemplate?.placements || []) {
+		if (body.colliders || use) footprint(layout, body, mark, body.x + dx, translateY(body.y, dy));
+	}
 	return cells;
 }
 
@@ -331,6 +336,7 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 			if (pending) retain(pending);
 		}
 		map.logicReturns?.forEach(retain);
+		for (const { body } of map.logicTemplate?.placements || []) retain(body);
 		// Slots can hide colliders until the next visitor loads the original island.
 		for (const group of map.islandScenery?.groups.values() || []) group.entities.forEach(retain);
 		const onDock = (r: Rect) => intersects({ ...r, x: r.x - dx, y: r.y - dy });
@@ -553,6 +559,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 			}
 		}
 		map.logicReturns?.forEach(move);
+		for (const { body } of map.logicTemplate?.placements || []) shift(body);
 		for (let i = map.controllers.length - 1; i >= 0; i--) {
 			const controller = map.controllers[i], placement = controller.placement;
 			if (placement?.site && replaced.has(placement.site)) {

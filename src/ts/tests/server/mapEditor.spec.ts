@@ -1248,6 +1248,75 @@ describe('Map editor', () => {
 			}
 		});
 
+		it('keeps startup Logic terrain, keys and crop bounds after movement, removal and resize', async () => {
+			const gate = { id: 'door', key: 'gate', sprite: 'barrel', x: 10, y: 2, collision: 'block' } as const;
+			const runtime = mapLogic(world, map);
+			let door!: LogicContext;
+			const ref = runtime.add(gate, { init: ctx => { door = ctx; } });
+			runtime.start([ref]);
+			restoreEditor(world, map);
+			const layout = defaults(map);
+			const raised = { ...layout, raised: [10 + 2 * map.width] };
+			const crop = { ...layout, width: 8 };
+			const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			mapLogic(world, fresh).add(gate);
+			restoreEditor(world, fresh);
+			expect(door.setPosition(ref, [2, 6])).true;
+			for (const target of [fresh, map]) {
+				expect(prepareLayout(world, target, raised, 1)).to.match(/clear of objects/);
+				expect(prepareLayout(world, target, crop, 1)).to.match(/Cannot crop/);
+			}
+			expect(door.remove(ref)).true;
+			expect(runtime.conflict(['gate'])).to.match(/key.*mode/);
+			expect(runtime.conflict([undefined], ['door'])).to.match(/ID.*mode/);
+			const temporary = runtime.add({ ...gate, id: 'extra', key: 'temporary', x: 4, y: 1 });
+			runtime.remove(temporary);
+			expect(runtime.conflict(['temporary'], ['extra'])).undefined;
+			expect(checkElevation(world, map, { ...layout, raised: [4 + map.width] }).error).empty;
+			await send({ action: 'open' });
+			await expand('west');
+			expect(await send(publish)).eql({});
+			const next = published(map);
+			expect(checkElevation(world, map, { ...next, raised: [18 + next.width * 2] }).error).contain('clear of objects');
+			expect(checkElevation(world, map, { ...next, raised: [10 + next.width * 2] }).error).empty;
+			const restored = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			mapLogic(world, restored).add(gate);
+			restoreEditor(world, restored);
+			expect(restored.editorIssue).undefined;
+			expect(published(restored)).eql(next);
+		});
+
+		it('keeps the unclipped startup collider on the other side of a south expansion', () => {
+			for (const remove of [false, true]) {
+				const target = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				const runtime = mapLogic(world, target);
+				const ref = runtime.add({ id: 'barrel', sprite: 'barrel', collision: 'block', x: 4, y: 7.875 });
+				const sign = runtime.add({ id: 'notice', sprite: 'sign', x: 9, y: 1 }, { use: () => {} });
+				restoreEditor(world, target);
+				if (remove) {
+					runtime.remove(ref);
+					runtime.remove(sign);
+				}
+				expect(checkElevation(world, target, { ...defaults(target), raised: [9 + target.width] }).error).contain('clear of objects');
+				const next = { ...defaults(target), height: 16, raised: [4 + 8 * target.width] };
+				expect(prepareLayout(world, target, next, 1)).to.match(/clear of objects/);
+			}
+		});
+
+		it('keeps a removed startup Logic collider clear of the return boat on a cold replay', () => {
+			for (const remove of [false, true]) {
+				const island = createIslandMap(world, true);
+				const runtime = mapLogic(world, island);
+				const ref = runtime.add({ id: 'crate', sprite: 'barrel', collision: 'block', x: 45.5, y: 14.8 });
+				restoreEditor(world, island);
+				if (remove) runtime.remove(ref);
+				const layout = defaults(island);
+				const pier = visibleScenery(island, layout).get('base:return-pier')!;
+				const moved = { ...layout, scenery: [{ ...pier, y: pier.y - 10 }] };
+				expect(prepareLayout(world, island, moved, 1)).equal('Keep the boat trigger clear.');
+			}
+		});
+
 		it('checks delayed solid moves against current dock arrivals, triggers and a hidden island door', async () => {
 			visit(createIslandMap(world, true));
 			loadMap(world, map, {
@@ -3260,6 +3329,13 @@ describe('Map editor', () => {
 				expect(admin.editorDraft!.token).equal(draft.token);
 				expect(map.editor!.revision).equal(2);
 				runtime.remove(owned);
+				expect((await send(publish)).error).contain(collision);
+				expect(readFileSync(file, 'utf8')).equal(before);
+				// Only a new mode template without the conflicting placement releases the old ID and key.
+				visit(createServerMap('main', MapType.None, 2, 1, TileType.Grass));
+				restoreEditor(world, map);
+				await send({ action: 'open' });
+				await send(paint);
 				expect(await send(publish)).eql({});
 				expect(map.editor!.revision).equal(3);
 			});
