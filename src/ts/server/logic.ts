@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { opaque, readRecord, writeRecord } from './editorRecords';
 import { join } from 'node:path';
 import { tileHeight, tileWidth } from '../common/constants';
 import { ponyCollidersBounds } from '../common/colliders';
@@ -10,7 +10,7 @@ import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeN
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
 import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
 import { executeUse, markClaimed } from './mapActions';
-import { operationArgument, validVariables } from '../common/logicGraph';
+import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
 import { filterBadWords } from '../common/swears';
 import { filterUrls } from './chat';
@@ -50,6 +50,7 @@ interface Instance {
 	ref: string;
 	place: LogicPlacement;
 	behavior: Behavior;
+	variables: Variable[];
 	entity: ServerEntity;
 	/** Set for runtime objects. They are removed with their owner. */
 	owner?: string;
@@ -66,9 +67,32 @@ interface Instance {
 const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, SPAWN_LIMIT = 16, OBJECT_LIMIT = 256, DELAY_QUEUE = 16;
 /** One panel per player per map. */
 const PANEL_LIMIT = 4;
-const STATE_BYTES = 256 * 1024;
+const STATE_BYTES = 256 * 1024, VARIABLE_LIMIT = 4096;
 const sprites = new Set(editorEntities.map(e => e.type));
 const logics = new WeakMap<ServerMap, MapLogic>();
+
+function variableKey(where: string, variable: Variable) {
+	return (variable.persist ? '!' : '') + where + ':' + variable.name + ':' + variable.type;
+}
+
+// Parse from the right because a mode's permanent placement ID may itself contain colons.
+function validEntry(key: string, initial: Value) {
+	return valueTypes.some(type => {
+		if (!key.endsWith(':' + type)) return false;
+		const end = key.length - type.length - 1;
+		const start = key.lastIndexOf(':', end - 1);
+		if (start < 1) return false;
+		const name = key.slice(start + 1, end);
+		const owner = key.slice(0, start);
+		const scope = owner === 'm' ? 'map' : /^p:[^:]+$/.test(owner) ? 'player' : owner.startsWith('o:') ? 'object' : undefined;
+		return !!scope && validVariables([{ name, type, scope, initial, persist: true }]);
+	});
+}
+
+// Values have at most two array levels after validation (a list of vectors).
+function snapshot(value: Value): Value {
+	return Array.isArray(value) ? Object.freeze(value.map(snapshot)) : value;
+}
 
 /**
  * One server-owned logic runtime per map. TypeScript modes call {@link MapLogic.add}; published
@@ -84,10 +108,12 @@ export class MapLogic {
 	private placed = { claimed: new Map<string, string>(), exchanges: new Map<string, number>() };
 	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: LogicContext['run'] }[] = [];
 	private memory = new Map<string, Value>();
+	private owners = new Map<string, string>();
 	private pumping = false;
 	private dirty = false;
 	private saved = 0;
 	private broken = false;
+	private stamp?: string;
 	private channel?: ModeChannel;
 	private offUi?: () => void;
 	private panels = new Map<string, { owner: Instance; name: string; panel: PanelState }>();
@@ -106,9 +132,15 @@ export class MapLogic {
 		if (this.objectIds.has(place.id) || (place.key && this.keys.has(place.key))) throw new Error('Duplicate object ID or key');
 		if (!sprites.has(getEntityType(place.sprite)) || !this.inside(place.x, place.y) || !validVariables(behavior.variables || []) ||
 			this.objects.size >= OBJECT_LIMIT) throw new Error('Invalid logic object ' + place.id);
+		const variables = (behavior.variables || []).map(v => ({ ...v, initial: snapshot(v.initial) }));
+		if (this.addressConflict(place.id, variables)) throw new Error('Conflicting variable address on ' + place.id);
 		const object: Instance = {
-			ref, place: { ...place }, solid: place.collision === 'sprite' ? 'sprite' : 'block', behavior, entity: undefined!, authored, alive: true, inside: new Set(), timers: new Map(), delays: [],
+			ref, place: { ...place }, solid: place.collision === 'sprite' ? 'sprite' : 'block', behavior, variables,
+			entity: undefined!, authored, alive: true, inside: new Set(), timers: new Map(), delays: [],
 		};
+		for (const variable of variables) {
+			if (variable.scope === 'object') this.owners.set(variableKey('o:' + place.id, variable), place.id);
+		}
 		this.objects.set(ref, object);
 		this.objectIds.set(place.id, ref);
 		if (place.key) this.keys.set(place.key, ref);
@@ -183,11 +215,25 @@ export class MapLogic {
 		this.pump();
 	}
 
+	// An ID ending in ":door" and a variable named "list" can alias a list named "door" on another ID.
+	private addressConflict(id: string, variables: readonly Variable[]) {
+		return variables.some(variable => {
+			if (variable.scope !== 'object') return false;
+			const key = variableKey('o:' + id, variable);
+			const owner = this.owners.get(key);
+			if (owner !== undefined && owner !== id) return true;
+			const saved = this.memory.get(key);
+			return saved !== undefined && !isRuntimeValue(variable.type, saved);
+		});
+	}
+
 	/** Why published objects cannot join the ones TypeScript already placed. */
-	conflict(keys: (string | undefined)[], ids: string[] = []): string | undefined {
+	conflict(keys: (string | undefined)[], copies: (string | MapObject)[] = []): string | undefined {
 		const fixed = [...this.objects.values()].filter(o => !o.authored);
 		if (fixed.length + keys.length > OBJECT_LIMIT) return 'Logic object limit reached.';
-		if (ids.some(id => fixed.some(o => o.place.id === id))) return 'Logic object ID is used by the mode. Place another copy.';
+		if (copies.some(c => fixed.some(o => o.place.id === (typeof c === 'string' ? c : c.id)))) return 'Logic object ID is used by the mode. Place another copy.';
+		if (copies.some(c => typeof c !== 'string' && c.logic && this.addressConflict(c.id, c.logic.graph.variables)))
+			return 'A Logic variable address conflicts with the mode or a stored value.';
 		const key = keys.find(k => k !== undefined && fixed.some(o => o.place.key === k));
 		return key === undefined ? undefined : 'Logic key ' + key + ' is used by the mode. Choose another.';
 	}
@@ -252,6 +298,7 @@ export class MapLogic {
 		}
 		this.viewers.clear();
 		this.memory.clear();
+		this.owners.clear();
 		this.objectIds.clear();
 		this.queue.length = 0;
 		this.panels.clear();
@@ -280,9 +327,12 @@ export class MapLogic {
 			return;
 		}
 		try {
-			mkdirSync(join(this.file, '..'), { recursive: true });
-			writeFileSync(this.file + '.tmp', raw);
-			renameSync(this.file + '.tmp', this.file);
+			if (!writeRecord(this.file, raw, this.stamp, STATE_BYTES)) {
+				this.broken = true;
+				logger.error('Logic state changed on disk. Reload before saving.', this.file);
+				return;
+			}
+			this.stamp = opaque(raw);
 			this.dirty = false;
 		} catch (e) {
 			logger.error('Failed to save logic state', e);
@@ -292,12 +342,16 @@ export class MapLogic {
 	private load() {
 		if (!this.file) return;
 		try {
-			const raw = readFileSync(this.file, 'utf8');
+			const raw = readRecord(this.file, STATE_BYTES);
+			if (raw === undefined) return;
 			const record = JSON.parse(raw);
-			if (raw.length > STATE_BYTES || record.schema !== 1 || !record.values) throw new Error('Unknown logic state');
-			for (const [key, value] of Object.entries(record.values)) this.memory.set('!' + key, value as Value);
+			if (record?.schema !== 1 || Object.keys(record).length !== 2 ||
+				!record.values || Object.getPrototypeOf(record.values) !== Object.prototype) throw new Error('Unknown logic state');
+			const entries = Object.entries<Value>(record.values);
+			if (entries.length > VARIABLE_LIMIT || entries.some(([key, value]) => !validEntry(key, value))) throw new Error('Invalid saved variable');
+			for (const [key, value] of entries) this.memory.set('!' + key, snapshot(value));
+			this.stamp = opaque(raw);
 		} catch (e) {
-			if (e.code === 'ENOENT') return;
 			this.broken = true;
 			logger.error('Cannot read logic state. The file is kept and saving is disabled.', this.file, e);
 		}
@@ -458,12 +512,12 @@ export class MapLogic {
 			this.placed.exchanges.delete(object.place.id);
 		}
 		if (object.place.key) this.keys.delete(object.place.key);
-		const prefix = 'o:' + object.place.id + ':';
-		for (const key of this.memory.keys()) {
-			if (key.startsWith(prefix) || !object.authored && key.startsWith('!' + prefix)) {
-				this.memory.delete(key);
-				if (key.startsWith('!')) this.dirty = true;
-			}
+		for (const variable of object.variables) {
+			if (variable.scope !== 'object') continue;
+			const key = variableKey('o:' + object.place.id, variable);
+			if (object.authored && variable.persist && this.memory.has(key)) continue;
+			this.owners.delete(key);
+			if (this.memory.delete(key) && variable.persist) this.dirty = true;
 		}
 	}
 
@@ -476,14 +530,14 @@ export class MapLogic {
 			return actor && actor.characterId === ref ? actor : this.client(ref);
 		};
 		const object = (ref: string | null) => ref && owner.alive ? this.objects.get(ref) : undefined;
-		const declared = (from: Instance, name: string) => from.behavior.variables?.find(v => v.name === name);
+		const declared = (from: Instance, name: string) => from.variables.find(v => v.name === name);
 		// Type is part of the address, so changing a declaration leaves the old stored value intact.
 		const address = (from: Instance, variable: Variable, player?: string | null) => {
-			const { scope, name, type, persist } = variable;
+			const { scope, name } = variable;
 			const character = scope === 'player' && viewer(player)?.characterId;
 			if (scope === 'player' && !character) throw new Error(name + ' needs a current player');
 			const where = scope === 'object' ? 'o:' + from.place.id : scope === 'map' ? 'm' : 'p:' + character;
-			return (persist ? '!' : '') + where + ':' + name + ':' + type;
+			return variableKey(where, variable);
 		};
 		const lookup = (name: string) => {
 			const variable = declared(owner, name);
@@ -501,7 +555,8 @@ export class MapLogic {
 			if (!isRuntimeValue(variable.type, value)) throw new Error(name + ' expects ' + variable.type);
 			if (sameValue(get(name, player), value)) return;
 			const key = address(owner, variable, player);
-			if (!this.memory.has(key) && this.memory.size >= 4096) throw new Error('Variable limit reached');
+			if (!this.memory.has(key) && this.memory.size >= VARIABLE_LIMIT) throw new Error('Variable limit reached');
+			value = snapshot(value);
 			this.memory.set(key, value);
 			if (variable.persist) this.dirty = true;
 			const listeners = variable.scope === 'map' ? [...this.objects.values()] : [owner];
@@ -637,7 +692,7 @@ export function mapLogic(world: World, map: ServerMap) {
 	let logic = logics.get(map);
 	if (!logic) {
 		const instance = map.instance || '';
-		const name = createHash('sha256').update(JSON.stringify([world.server.id, world.mode.id, map.id, instance])).digest('hex').slice(0, 32);
+		const name = opaque(world.server.id, world.mode.id, map.id, instance);
 		const file = world.editorDirectory && !instance.startsWith('party-') ? join(world.editorDirectory, name + '.state.json') : undefined;
 		logics.set(map, logic = new MapLogic(world, map, file));
 		map.controllers.push(logic);

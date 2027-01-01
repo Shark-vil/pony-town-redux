@@ -1,7 +1,7 @@
 import '../lib';
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { barrel, getEntityKeys } from '../../common/entities';
@@ -704,13 +704,184 @@ describe('Object logic', () => {
 		expect(logic.panelsSize()).equal(1);
 	});
 
+	const counter: Behavior = {
+		variables: [{ name: 'count', type: 'int', scope: 'object', initial: 0, persist: true }],
+		use: ctx => { ctx.set('count', 1); },
+	};
+	const saveCounter = () => {
+		const ref = logic.add({ id: 'authored', sprite, x: 5, y: 6 }, counter, true);
+		use(ref, first);
+		logic.flush();
+	};
+
+	for (const [label, raw] of [
+		['an array', '{"schema":1,"values":[]}'],
+		['a foreign version', '{"schema":2,"values":{}}'],
+		['unknown fields', '{"schema":1,"values":{},"backup":true}'],
+		['an empty player list address', '{"schema":1,"values":{"p::score:list:int":null}}'],
+		['an empty player address', '{"schema":1,"values":{"p::score:int":4}}'],
+		['a malformed address', '{"schema":1,"values":{"x:oops:int":4}}'],
+		['an invalid value', '{"schema":1,"values":{"m:score:int":"bad"}}'],
+		['a reference', '{"schema":1,"values":{"m:last:player":"old"}}'],
+		['too many addresses', JSON.stringify({ schema: 1, values: Object.fromEntries(Array.from({ length: 4097 }, (_, i) => ['m:n' + i + ':int', 1])) })],
+	]) {
+		it('preserves the original state file on ' + label, () => {
+			const file = join(directory, 'state.json');
+			writeFileSync(file, raw);
+			const log = sandbox.stub(logger, 'error');
+			logic = new MapLogic(world, map, file);
+			saveCounter();
+			expect(readFileSync(file, 'utf8')).equal(raw);
+			expect(log.calledOnce).true;
+		});
+	}
+
+	it('keeps old object keys, list values and changing variable types across a state save', () => {
+		const file = join(directory, 'state.json');
+		const values = { 'o:mod:door:raised:boolean': true, 'm:goals:list:vector': [[1, 2]], 'p:old:read:int': 1, 'o:authored:count:string': null };
+		writeFileSync(file, JSON.stringify({ schema: 1, values }));
+		logic = new MapLogic(world, map, file);
+		saveCounter();
+		expect(JSON.parse(readFileSync(file, 'utf8')).values).eql({ ...values, 'o:authored:count:int': 1 });
+	});
+
+	it('preserves a concurrently changed record and an unfinished staging file', () => {
+		const file = join(directory, 'state.json');
+		const other = '{"schema":1,"values":{"m:score:int":4}}';
+		sandbox.stub(logger, 'error');
+		writeFileSync(file, other);
+		saveCounter();
+		expect(readFileSync(file, 'utf8')).equal(other);
+		logic.clearAuthored();
+		logic = new MapLogic(world, map, file);
+		writeFileSync(file + '.tmp', 'unfinished');
+		saveCounter();
+		expect(readFileSync(file, 'utf8')).equal(other);
+		expect(readFileSync(file + '.tmp', 'utf8')).equal('unfinished');
+		rmSync(file + '.tmp');
+		logic.flush();
+		expect(JSON.parse(readFileSync(file, 'utf8')).values).eql({ 'm:score:int': 4, 'o:authored:count:int': 1 });
+	});
+
+	it('removes exact object addresses when another mode placement extends the same name', () => {
+		const short = logic.add({ id: 'mod', sprite, x: 5, y: 6 }, counter);
+		const child = logic.add({ id: 'mod:door', sprite, x: 5, y: 6 }, counter);
+		use(short, first);
+		use(child, first);
+		logic.remove(short);
+		logic.flush();
+		expect(JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8')).values).eql({ 'o:mod:door:count:int': 1 });
+	});
+
+	it('stores list and vector snapshots independent of a later SDK input edit', () => {
+		const points: [number, number][] = [[4, 2]];
+		const ref = logic.add({ id: 'path', sprite, x: 5, y: 6 }, {
+			variables: [{ name: 'points', type: 'list:vector', scope: 'object', initial: [], persist: true }],
+			use: ctx => {
+				ctx.set('points', points);
+				points[0][0] = 9;
+				points.push([1, 2]);
+			},
+		});
+		use(ref, first);
+		logic.flush();
+		expect(JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8')).values).eql({ 'o:path:points:list:vector': [[4, 2]] });
+	});
+
+	it('refuses sparse SDK arrays that could not be decoded after a save', () => {
+		const accepted: string[] = [];
+		const ref = logic.add({ id: 'sparse', sprite, x: 5, y: 6 }, {
+			variables: [{ name: 'points', type: 'list:int', scope: 'object', initial: [], persist: true },
+				{ name: 'pos', type: 'vector', scope: 'object', initial: [0, 0], persist: true }],
+			use: ctx => {
+				for (const name of ['points', 'pos']) {
+					try {
+						ctx.set(name, new Array(2));
+						accepted.push(name);
+					} catch { /* Invalid assignments are rejected. */ }
+				}
+			},
+		});
+		use(ref, first);
+		expect(accepted).empty;
+		saveCounter();
+		logic.dispose();
+		const log = sandbox.stub(logger, 'error');
+		logic = new MapLogic(world, map, join(directory, 'state.json'));
+		const seen: unknown[] = [];
+		use(logic.add({ id: 'authored', sprite, x: 5, y: 6 }, {
+			...counter, use: ctx => { seen.push(ctx.get('count')); },
+		}, true), first);
+		expect(seen).eql([1]);
+		expect(log.called).false;
+	});
+
+	it('preserves invalid UTF-8 and enforces the byte limit before decoding values', () => {
+		const file = join(directory, 'state.json');
+		const values = Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['m:n' + i + ':list:string', Array(32).fill('é'.repeat(82))]));
+		const large = JSON.stringify({ schema: 1, values });
+		expect(large.length).lessThan(256 * 1024);
+		expect(Buffer.byteLength(large)).greaterThan(256 * 1024);
+		const log = sandbox.stub(logger, 'error');
+		for (const bytes of [Buffer.from(large), Buffer.from('{"schema":1,"values":{"m:n:string":"\xff"}}', 'latin1')]) {
+			writeFileSync(file, bytes);
+			logic = new MapLogic(world, map, file);
+			saveCounter();
+			logic.clearAuthored();
+			expect(readFileSync(file).equals(bytes)).true;
+		}
+		expect(log.calledTwice).true;
+	});
+
+	it('preserves prototype callbacks when taking a snapshot of a class-based declaration', () => {
+		class Door implements Behavior {
+			variables = counter.variables;
+			use(ctx: LogicContext) { ctx.set('count', 1); }
+		}
+		const ref = logic.add({ id: 'class', sprite, x: 5, y: 6 }, new Door());
+		use(ref, first);
+		logic.flush();
+		expect(JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8')).values).eql({ 'o:class:count:int': 1 });
+	});
+
+	it('rejects ambiguous colon-delimited ownership before use, deletion or a restored value overwrite', () => {
+		const single: Behavior = { variables: [{ name: 'list', scope: 'object', type: 'int', initial: 0, persist: true }] };
+		const list: Behavior = { variables: [{ name: 'door', scope: 'object', type: 'list:int', initial: [], persist: true }],
+			use: ctx => { ctx.set('door', [7]); } };
+		const parent = { id: 'mod', sprite, x: 5, y: 6 }, child = { ...parent, id: 'mod:door' };
+		const file = join(directory, 'state.json');
+		use(logic.add(parent, list), first);
+		expect(logic.conflict([undefined], ['mod'])).to.match(/ID.*mode/);
+		expect(() => logic.add(child, single)).throw(/address/);
+		logic.flush();
+		expect(JSON.parse(readFileSync(file, 'utf8')).values).eql({ 'o:mod:door:list:int': [7] });
+		logic.dispose();
+		const original = '{"schema":1,"values":{"o:mod:door:list:int":7}}';
+		writeFileSync(file, original);
+		logic = new MapLogic(world, map, file);
+		expect(() => logic.add(parent, list)).throw(/address/);
+		logic.add(child, single);
+		logic.flush();
+		expect(readFileSync(file, 'utf8')).equal(original);
+	});
+
+	it('retains the declared owner of a published null across replacement and rollback', () => {
+		const seen: unknown[] = [];
+		const list: Behavior = { variables: [{ name: 'door', scope: 'object', type: 'list:int', initial: [], persist: true }],
+			use: ctx => { seen.push(ctx.get('door')); ctx.set('door', null); } };
+		const box = { id: 'mod', sprite, x: 5, y: 6 };
+		use(logic.add(box, list, true), first);
+		logic.clearAuthored();
+		expect(() => logic.add({ ...box, id: 'mod:door' }, {
+			variables: [{ name: 'list', scope: 'object', type: 'int', initial: 1, persist: true }],
+		})).throw(/address/);
+		use(logic.add(box, list, true), first);
+		expect(seen).eql([[], null]);
+	});
+
 	it('flushes removed runtime object values without discarding authored state', () => {
-		const behavior: Behavior = {
-			variables: [{ name: 'count', type: 'int', scope: 'object', initial: 0, persist: true }],
-			use: ctx => { ctx.set('count', 1); },
-		};
-		const runtime = logic.add({ id: 'runtime', sprite, x: 5, y: 6 }, behavior);
-		const authored = logic.add({ id: 'authored', sprite, x: 5, y: 6 }, behavior, true);
+		const runtime = logic.add({ id: 'runtime', sprite, x: 5, y: 6 }, counter);
+		const authored = logic.add({ id: 'authored', sprite, x: 5, y: 6 }, counter, true);
 		use(runtime, first);
 		use(authored, first);
 		logic.flush();

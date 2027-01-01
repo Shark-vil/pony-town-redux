@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { opaque, readRecord, writeRecord } from './editorRecords';
+export { opaque } from './editorRecords';
 import { join } from 'node:path';
 import type { EditorGrant, EditorLayout } from '../common/mapEditor';
 import { EDITOR_GRANT_LIMIT, EDITOR_RECORD_BYTES } from './constants';
@@ -20,23 +21,10 @@ interface MapRecord {
 }
 
 const partySession = randomUUID();
-export function opaque(...values: string[]) {
-	return createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 32);
-}
 
 export function editorKey(world: World, map: ServerMap) {
 	const instance = map.instance || '';
 	return opaque(world.server.id, world.mode.id, map.id, instance, instance.startsWith('party-') ? partySession : '');
-}
-
-function read(file: string) {
-	try {
-		if (statSync(file).size > EDITOR_RECORD_BYTES) throw new Error('Map record too large');
-		return readFileSync(file, 'utf8');
-	} catch (e) {
-		if (e.code === 'ENOENT') return undefined;
-		throw e;
-	}
 }
 
 function validGrant(grant: EditorGrant) {
@@ -49,7 +37,7 @@ function validGrant(grant: EditorGrant) {
 export function restoreEditor(world: World, map: ServerMap) {
 	const key = editorKey(world, map);
 	try {
-		const raw = map.partyLayouts ? map.partyLayouts.get(key) : world.editorDirectory && read(join(world.editorDirectory, key + '.json'));
+		const raw = map.partyLayouts ? map.partyLayouts.get(key) : world.editorDirectory && readRecord(join(world.editorDirectory, key + '.json'), EDITOR_RECORD_BYTES);
 		if (raw === undefined) return;
 		const record: MapRecord = JSON.parse(raw);
 		const { revision, grantRevision, current, previous, grants } = record;
@@ -101,26 +89,8 @@ export function saveEditor(world: World, map: ServerMap, key: string, layout?: E
 			// A party exists only for this process. Retain its edits across idle map disposal.
 			map.partyLayouts.set(key, raw);
 		} else if (world.editorDirectory) {
-			mkdirSync(world.editorDirectory, { recursive: true });
 			const file = join(world.editorDirectory, key + '.json');
-			const temp = file + '.tmp';
-			// Exclusive staging serializes writers. Check the exact loaded bytes before replacing the file.
-			const fd = openSync(temp, 'wx', 0o600);
-			let moved = false;
-			try {
-				try {
-					const last = read(file);
-					if ((last === undefined ? undefined : opaque(last)) !== map.editorStamp) return conflict;
-					writeFileSync(fd, raw);
-					fsyncSync(fd);
-				} finally {
-					closeSync(fd);
-				}
-				renameSync(temp, file);
-				moved = true;
-			} finally {
-				if (!moved) unlinkSync(temp);
-			}
+			if (!writeRecord(file, raw, map.editorStamp, EDITOR_RECORD_BYTES)) return conflict;
 		}
 		map.editorStamp = opaque(raw);
 		return undefined;

@@ -312,7 +312,7 @@ export function objectLogicError(logic: ObjectLogic, operations?: readonly MapOp
 
 export function validVariables(variables: readonly Variable[]) {
 	return Array.isArray(variables) && variables.length <= 24 && new Set(variables.map(v => v?.name)).size === variables.length &&
-		variables.every(v => only(v, ['name', 'type', 'scope', 'initial', 'persist', 'public']) && id(v.name) && valueTypes.includes(v.type) &&
+		Array.from(variables).every(v => only(v, ['name', 'type', 'scope', 'initial', 'persist', 'public']) && id(v.name) && valueTypes.includes(v.type) &&
 			['object', 'map', 'player'].includes(v.scope) && isValue(v.type, v.initial) &&
 			[v.persist, v.public].every(f => f === undefined || typeof f === 'boolean') &&
 			!(v.persist && /object|player/.test(v.type)) && !(v.public && v.scope !== 'object'));

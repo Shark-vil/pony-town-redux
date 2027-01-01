@@ -521,6 +521,21 @@ describe('Map editor', () => {
 			expect(published(map).objects).empty;
 		});
 
+		it('detects an ambiguous mode variable address before saving a publication', async () => {
+			await send({ action: 'open' });
+			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+			const logic: ObjectLogic = { graph: {
+				schema: 2, variables: [{ name: 'door', type: 'list:int', scope: 'object', initial: [], persist: true }],
+				nodes: [], execution: [], values: [],
+			} };
+			expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+			mapLogic(world, map).add({ id: item.id + ':door', sprite, x: 6, y: 6 }, {
+				variables: [{ name: 'list', type: 'int', scope: 'object', initial: 1, persist: true }],
+			});
+			expect((await send(publish)).error).to.match(/address/);
+			expect(published(map).objects).empty;
+		});
+
 		it('publishes schema 2 logic, runs it for two players and retires it on rollback', async () => {
 			const directory = world.editorDirectory = mkdtempSync(joinPath(tmpdir(), 'redux-logic-'));
 			await send({ action: 'open' });

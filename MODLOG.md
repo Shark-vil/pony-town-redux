@@ -23,3 +23,5 @@ After 953b5e52, kept incomplete Blueprint edits local on Back and added multi-se
 After 1c6d7f28, added structured list, vector, key, trigger and initial value controls. [Tests and exported draft checks](plans/framework-log.md#structured-values-and-object-references) used the isolated Expedition server.
 
 After 0d2b4e4d, bound Logic references to live instances and personal input to one displayed panel. See the [reproductions, independent review and two-player checks](plans/framework-log.md#live-references-and-private-panel-actions).
+
+After 204ef1a1, kept invalid or concurrently edited Logic files intact and protected stored lists and object variable ownership. [Recovery tests and limits](plans/framework-log.md#logic-state-recovery) include old addresses and the independent review.

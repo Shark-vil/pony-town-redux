@@ -255,7 +255,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 		if (typeof action === 'string') return action;
 	}
 	const scripted = layout.objects.filter(o => o.logic);
-	const clash = scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key), scripted.map(o => o.id)) : undefined;
+	const clash = scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key), scripted) : undefined;
 	if (clash) return clash;
 	const blocked = blockers(map, layout, layout.removedScenery);
 	if (blocked.some(b => b.startsWith('Player'))) return 'A player is in the crop area. Ask them to move and retry.';

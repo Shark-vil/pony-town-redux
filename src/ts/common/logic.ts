@@ -105,7 +105,7 @@ export function isScalar(type: ScalarType, value: unknown): boolean {
 		case 'int': return Number.isSafeInteger(value);
 		case 'number': return typeof value === 'number' && Number.isFinite(value);
 		case 'string': return typeof value === 'string' && value.length <= TEXT_LIMIT && !/[\x00-\x1f\x7f]/.test(value);
-		case 'vector': return Array.isArray(value) && value.length === 2 && value.every(n => typeof n === 'number' && Number.isFinite(n));
+		case 'vector': return Array.isArray(value) && value.length === 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
 		case 'object':
 		case 'player': return typeof value === 'string' && value.length <= 64;
 		default: return false;
@@ -116,7 +116,10 @@ export function isScalar(type: ScalarType, value: unknown): boolean {
 export function isValue(type: ValueType, value: unknown): value is Value {
 	if (value === null) return true;
 	if (!type.startsWith('list:')) return isScalar(type as ScalarType, value);
-	return Array.isArray(value) && value.length <= LIST_LIMIT && value.every(item => isScalar(type.slice(5) as ScalarType, item));
+	if (!Array.isArray(value) || value.length > LIST_LIMIT) return false;
+	// Array.every skips holes. JSON would write them as null and break the next load.
+	for (const item of value) if (!isScalar(type.slice(5) as ScalarType, item)) return false;
+	return true;
 }
 
 /** Keep legacy literals readable, but never let a live handle cross reference domains via untyped data. */
