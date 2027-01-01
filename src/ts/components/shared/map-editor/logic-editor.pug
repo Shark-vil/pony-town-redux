@@ -75,7 +75,7 @@
 							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event === null ? null : +$event)")
 						input.form-check-input(*ngIf="row.kind === 'boolean'", type="checkbox", [attr.aria-label]="row.name",
 							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event)")
-						input.form-control.form-control-sm(*ngIf="row.kind === 'text'", type="text", maxlength="96", [attr.aria-label]="row.name",
+						input.form-control.form-control-sm(*ngIf="row.kind === 'text'", type="text", [attr.maxlength]="row.max", [attr.aria-label]="row.name",
 							[ngModel]="row.value", (ngModelChange)="setValue(node.id, row.name, $event)")
 		.node-picker(*ngIf="picker as menu" role="group" aria-label="Add Logic node",
 			[style.left.px]="menu.x", [style.top.px]="menu.y", [style.width.px]="menu.width", [style.maxHeight.px]="menu.height",

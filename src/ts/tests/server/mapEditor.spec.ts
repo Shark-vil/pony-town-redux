@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
+import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
@@ -507,6 +508,19 @@ describe('Map editor', () => {
 			expect(player.pendingMapAction).not.undefined;
 		});
 
+		it('refuses a placement ID already owned by a mode before saving a publication', async () => {
+			await send({ action: 'open' });
+			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+			const logic: ObjectLogic = { graph: { schema: 2, variables: [], nodes: [], execution: [], values: [] } };
+			expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+			const runtime = mapLogic(world, map);
+			const owned = runtime.add({ id: item.id, sprite, x: 6, y: 6 });
+			expect(prepareLayout(world, map, { ...published(map), objects: [{ ...item, logic }] }, 1)).to.match(/ID.*mode/);
+			expect((await send(publish)).error).to.match(/ID.*mode/);
+			expect(runtime.entity(owned)).not.undefined;
+			expect(published(map).objects).empty;
+		});
+
 		it('publishes schema 2 logic, runs it for two players and retires it on rollback', async () => {
 			const directory = world.editorDirectory = mkdtempSync(joinPath(tmpdir(), 'redux-logic-'));
 			await send({ action: 'open' });
@@ -938,6 +952,29 @@ describe('Map editor', () => {
 			file = joinPath(directory, key + '.json');
 		});
 		afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+		it('keeps older panel literals behind connected pins in both saved revisions', async () => {
+			await send({ action: 'open' });
+			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+			const logic: ObjectLogic = { graph: {
+				schema: 2, variables: [], nodes: [
+					{ id: 'use', op: 'event.use', version: 1 }, { id: 'short', op: 'const.string', version: 1, values: { value: 'Short' } },
+					{ id: 'show', op: 'ui.show', version: 1, name: 'main', values: { title: 'a'.repeat(49), button: 'b'.repeat(25) } },
+				],
+				execution: [['use.next', 'show.in']], values: [['use.actor', 'show.player'], ['short.value', 'show.title'], ['short.value', 'show.button']],
+			} };
+			for (const label of ['First', 'Second']) {
+				expect((await send({ action: 'change', object: { ...item, logic, label } })).error).undefined;
+				expect(await send(publish)).eql({});
+				admin.loading = player.loading = false;
+				expect((await send({ action: 'open' })).error).undefined;
+			}
+			const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			expect(fresh.editor!.layout.objects[0].logic).eql(logic);
+			expect(fresh.editor!.previous!.objects[0].logic).eql(logic);
+		});
 
 		it('restores a dynamic schema 2 list in both revisions and retains the explicit new type version', async () => {
 			await send({ action: 'open' });

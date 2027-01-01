@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
 import {
-	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, LogicGraph, LogicNode, nodeSpecs, NodeSpec, objectLogicError, operationSpec, Port, portType, valueTypes,
+	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, literalLimit, LogicGraph, LogicNode, nodeSpecs, NodeSpec, nodeVersion, objectLogicError, operationSpec, Port, portType, valueTypes,
 } from '../../../common/logicGraph';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
@@ -10,7 +10,7 @@ import type { MapObject, MapOperation, ObjectLogic } from '../../../common/mapEd
 interface Point { x: number; y: number }
 interface Pin extends Omit<Port, 'type'> { port: string; type: string; label: string }
 interface ViewNode { id: string; op: string; version: number; name?: string; values?: Record<string, Value>; spec: NodeSpec; inputs: Pin[]; outputs: Pin[]; rows: number; fields: number }
-interface FieldRow { name: string; label: string; kind: 'number' | 'boolean' | 'text'; value: any }
+interface FieldRow { name: string; label: string; kind: 'number' | 'boolean' | 'text'; max?: number; value: any }
 interface CatalogEntry { key: string; spec: NodeSpec; detail: string; variable?: string; pin?: string }
 const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
 /** One input field with its label, measured in the browser at 43 to 46 px. */
@@ -199,9 +199,9 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			const value = node.values?.[port.name] ?? null;
 			const type = portType(this.graph, node, port);
 			if (port.name === 'player' && node.op.startsWith('var.')) continue;
-			if (type === 'boolean') rows.push({ name: port.name, label: port.name, kind: 'boolean', value: !!value });
+			if (type === 'boolean') rows.push({ name: port.name, label: port.name, kind: 'boolean', value: value ?? (node.op === 'ui.show' && port.name === 'enabled') });
 			else if (type === 'int' || type === 'number') rows.push({ name: port.name, label: port.name, kind: 'number', value });
-			else if (type === 'string') rows.push({ name: port.name, label: port.name, kind: 'text', value: value ?? '' });
+			else if (type === 'string') rows.push({ name: port.name, label: port.name, kind: 'text', max: literalLimit(node.op, port.name), value: value ?? '' });
 		}
 		return rows;
 	}
@@ -380,7 +380,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		const base = spec.op.split('.').pop()!.replace(/[^a-zA-Z0-9]/g, '');
 		const id = this.newId(graph, /^[a-zA-Z]/.test(base) ? base : 'node');
 		const op = spec.operation;
-		const node: LogicNode = { id, op: spec.op, version: op?.version ?? 1 };
+		const node: LogicNode = { id, op: spec.op, version: nodeVersion(spec) };
 		if (entry.variable && !graph.variables.some(v => v.name === entry.variable))
 			return { message: 'Variable no longer available.' };
 		if (op) {

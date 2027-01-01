@@ -12,13 +12,15 @@ import { openChest, keyTrader, installRewards } from '../../modes/expedition/ser
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { createCoinAction } from './fixtures/coin';
 import { readSign } from '../../server/mapActions';
-import { MapLogic } from '../../server/logic';
+import { mapLogic, MapLogic } from '../../server/logic';
 import { logger } from '../../server/consoleLogger';
-import { createChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
-import { logicUiContract } from '../../common/logicUi';
+import { createChannel, disposeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
+import { contract, message, text } from '../../common/modeNetwork';
+import { logicUiContract, uiPanelMessage, uiEventMessage } from '../../common/logicUi';
 import { createServerMap } from '../../server/serverMap';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { town } from '../../server/maps/town';
+import { cancelInteractions } from '../../server/playerUtils';
 import { World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -101,13 +103,17 @@ describe('Object logic', () => {
 	it('does not authorize an operation from an unrelated event or a stale Use continuation', () => {
 		const replies: (string | null)[] = [];
 		const read = (ctx: LogicContext) => { replies.push(ctx.run(readSign.id, 1, 1, { value: 'Hello' })); };
+		let saved!: LogicContext;
 		const ref = logic.add({ id: 'sign', sprite, x: 5, y: 5 }, {
-			init: read, use: ctx => ctx.after(1, () => read(ctx)),
+			init: read, use: ctx => { saved = ctx; ctx.after(1, () => read(ctx)); },
 		});
 		logic.start([ref]);
 		use(ref, first);
 		first.interactionRevision = (first.interactionRevision || 0) + 1;
 		tick(1);
+		// Travel cancels the callback. Even a retained SDK context must refuse the stale call.
+		expect(replies).eql([null]);
+		read(saved);
 		use(ref, first);
 		first.pony.x = 14;
 		tick(1);
@@ -336,32 +342,355 @@ describe('Object logic', () => {
 	it('shows a personal panel, checks events and drops it with its owner', () => {
 		const frames: any[] = [];
 		first.modeMessage = (...args) => frames.push(args);
-		second.modeMessage = (...args) => frames.push(args);
-		let presses = 0, actor = '';
+		const others: any[] = [];
+		second.modeMessage = (...args) => others.push(args);
+		let presses = 0;
 		const panel = { title: 'Counter', text: 'Zero', progress: 40, input: 'Name', button: 'Add' };
 		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
-			use: (ctx, event) => { actor = event.actor!; ctx.showUi(actor, 'main', panel); },
-			ui: { button: ctx => { presses++; ctx.showUi(actor, 'main', { ...panel, text: 'One', progress: 100 }); } },
+			use: (ctx, event) => { ctx.showUi(event.actor, 'main', panel); },
+			ui: { button: (ctx, event) => { presses++; ctx.showUi(event.actor, 'main', { ...panel, text: 'One', progress: 100 }); } },
 		});
 		use(ref, first);
 		syncChannel(world, first);
+		expect(others).empty;
+		use(ref, second);
+		syncChannel(world, second);
 		const open = frames.find(f => f[2] === 'town:uiPanel');
 		expect(JSON.parse(open![3])).include({ title: 'Counter', text: 'Zero', progress: 40, button: 'Add' });
 		const session = frames.find(f => f[1] === 0)!;
-		const send = (element: string, value: string) => receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 1, { element, value }]), 'command');
+		const { generation } = JSON.parse(open![3]);
+		const send = (element: string, value: string) => receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 2, { generation, element, value }]), 'command');
 		expect(send('button', '')).eql({ data: '' });
 		expect(presses).equal(1);
 		expect(send('other', '')).eql({ error: 'refused' });
 		frames.length = 0;
 		syncChannel(world, first);
 		expect(JSON.parse(frames.find(f => f[2] === 'town:uiPanel')![3])).include({ text: 'One', progress: 100 });
-		// The second player has no panel and cannot send events for the first one's.
-		expect(receiveMode(world, second, JSON.stringify([session[0], 2, 'town:uiEvent', 1, { element: 'button', value: '' }]), 'command')).eql({ error: 'refused' });
-		expect(frames.some(f => f[2] === 'town:uiPanel' && f[0] === second)).false;
+		syncChannel(world, second);
+		expect(others.filter(f => f[2] === 'town:uiPanel')).length(1);
+		expect(JSON.parse(others.find(f => f[2] === 'town:uiPanel')[3])).include({ text: 'Zero' });
+		// The second player cannot use the first player's session.
+		expect(receiveMode(world, second, JSON.stringify([session[0], 2, 'town:uiEvent', 2, { generation, element: 'button', value: '' }]), 'command')).eql({ error: 'refused' });
 		logic.remove(ref);
 		frames.length = 0;
 		syncChannel(world, first);
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
+	});
+
+	it('binds each submission to the delivered panel even if two owners show the same labels', () => {
+		const frames: any[] = [], seen: string[] = [];
+		first.modeMessage = (...args) => frames.push(args);
+		const show = (id: string) => logic.add({ id, sprite, x: 5, y: 6 }, {
+			use: (ctx, { actor }) => { ctx.showUi(actor, 'question', { title: 'Enter', input: 'Word' }); },
+			ui: { input: (_, e) => { seen.push(id + ' ' + e.value); } },
+		});
+		use(show('a'), first);
+		syncChannel(world, first);
+		const ticket = frames.find(f => f[1] === 0)[0];
+		const latest = () => JSON.parse(frames.filter(f => f[2] === 'town:uiPanel').at(-1)![3]).generation;
+		const submit = (sequence: number, generation: string) => receiveMode(world, first,
+			JSON.stringify([ticket, sequence, 'town:uiEvent', 2, { element: 'input', value: 'answer', generation }]), 'command');
+		const old = latest();
+		use(show('b'), first);
+		syncChannel(world, first);
+		submit(1, old);
+		expect(seen).empty;
+		expect(latest()).not.equal(old);
+		submit(2, latest());
+		expect(seen).eql(['b answer']);
+	});
+
+	it('does not expose new state through a retired context', () => {
+		const box = { id: 'box', key: 'box', sprite, x: 5, y: 6 };
+		const contexts: LogicContext[] = [];
+		const behavior: Behavior = {
+			variables: [{ name: 'stock', scope: 'object', type: 'int', initial: 1 }],
+			use: ctx => { contexts.push(ctx); },
+		};
+		const ref = logic.add(box, behavior);
+		use(ref, first);
+		logic.remove(ref);
+		use(logic.add(box, behavior), first);
+		const [old, current] = contexts;
+		current.set('stock', 3);
+		expect(old.get('stock')).null;
+		expect(old.take('stock', 1)).false;
+		expect(old.compareAndSet('stock', 3, 0)).false;
+		expect(old.find('box')).null;
+		expect(current.get('stock')).equal(3);
+	});
+
+	it('releases all cancelled delay slots at the next tick', () => {
+		let calls = 0;
+		const owner = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+			use: ctx => { for (let i = 0; i < 16; i++) ctx.after(3600, () => calls++); },
+			message: { wait: ctx => ctx.after(1, () => calls++) },
+		});
+		use(owner, first);
+		cancelInteractions(first);
+		tick();
+		const sender = logic.add({ id: 'send', sprite, x: 5, y: 6 }, { use: ctx => { ctx.send(owner, 'wait'); } });
+		use(sender, second);
+		tick(2);
+		expect(calls).equal(1);
+		use(owner, second);
+		tick(3601);
+		expect(calls).equal(17);
+	});
+
+	it('unregisters a disposed runtime on a live map', () => {
+		const before = map.controllers.slice();
+		for (let i = 0; i < 3; i++) mapLogic(world, map).dispose();
+		expect(map.controllers).eql(before);
+	});
+
+	for (const type of ['player', 'object']) {
+		it('rejects a wrong-kind dynamic ' + type + ' position input', () => {
+			const seen: unknown[] = [];
+			const graph = compileGraph({
+				...emptyGraph(), nodes: [
+					node('event', 'event.message', { name: 'see' }), node('pos', type + '.position'), node('fmt', 'text.format'), node('say', 'player.say'),
+				],
+				execution: [['event.next', 'say.in']],
+				values: [['event.value', 'pos.' + (type === 'player' ? 'player' : 'target')], ['pos.result', 'fmt.value'],
+					['fmt.result', 'say.text'], ['event.actor', 'say.player']],
+			}, step => { if (step.node === 'pos') seen.push(step.values.result); });
+			const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, { ...graph, use: (ctx, { actor }) => {
+				ctx.send(ctx.self, 'see', type === 'player' ? ctx.self : actor);
+			} });
+			const log = sandbox.stub(logger, 'warn');
+			use(ref, first);
+			expect(seen).empty;
+			expect(log.calledOnce).true;
+		});
+	}
+
+	for (const type of ['player', 'list:player', 'object', 'list:object'] as const) {
+		it('rejects wrong handles in ' + type + ' variable writes through messages and SDK', () => {
+			const seen: unknown[] = [];
+			const graph = compileGraph({
+				...emptyGraph(), variables: [{ name: 'ref', type, scope: 'object', initial: null }],
+				nodes: [node('event', 'event.message', { name: 'store' }), node('set', 'var.set', { name: 'ref' })],
+				execution: [['event.next', 'set.in']], values: [['event.value', 'set.value']],
+			});
+			let retained: LogicContext;
+			const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+				...graph, changed: { ref: (_, event) => { seen.push(event.value); } },
+				use: (ctx, { actor }) => {
+					retained = ctx;
+					const wrong = type.endsWith('player') ? ctx.self : actor;
+					const value = type.startsWith('list:') ? [wrong] : wrong;
+					ctx.send(ctx.self, 'store', value);
+					ctx.set('ref', value);
+				},
+			});
+			const log = sandbox.stub(logger, 'warn');
+			use(ref, first);
+			expect(seen).empty;
+			expect(retained!.get('ref')).null;
+			expect(log.calledTwice).true;
+		});
+	}
+
+	it('preserves legacy declarations while denying opposite-kind initial references on Get and Reset', () => {
+		const target = logic.add({ id: 'target', sprite, x: 7, y: 6 });
+		const seen: unknown[] = [];
+		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+			variables: [
+				{ name: 'ref', type: 'player', scope: 'object', initial: target },
+				{ name: 'refs', type: 'list:player', scope: 'object', initial: [target] },
+			],
+			use: (ctx, { actor }) => {
+				seen.push(ctx.get('ref'), ctx.get('refs'));
+				ctx.set('ref', actor);
+				ctx.set('refs', [actor]);
+				ctx.reset('ref');
+				ctx.reset('refs');
+				seen.push(ctx.get('ref'), ctx.get('refs'));
+			},
+		});
+		use(ref, first);
+		expect(seen).eql([null, null, null, null]);
+	});
+
+	it('checks panel literals before publication and refuses invalid dynamic fields without a partial panel', () => {
+		for (const [field, size] of [['input', 48], ['button', 24], ['title', 48]] as const) {
+			const graph = (n: number) => ({
+				...emptyGraph(), nodes: [node('use', 'event.use'), node('show', 'ui.show', { version: 2, name: 'main', values: { title: 'OK', [field]: 'x'.repeat(n) } })],
+				execution: [['use.next', 'show.in']], values: [['use.actor', 'show.player']],
+			} as LogicGraph);
+			expect(logicError(graph(size))).undefined;
+			expect(logicError(graph(size + 1))?.port).equal(field);
+			const legacy = graph(size + 1);
+			legacy.nodes[1].version = 1;
+			if (field !== 'input') expect(logicError(legacy)).undefined;
+		}
+		const shown: boolean[] = [];
+		const ref = logic.add({ id: 'question', sprite, x: 5, y: 6 }, {
+			use: (ctx, { actor }) => {
+				shown.push(ctx.showUi(actor, 'main', { title: 'Hello', input: 'x'.repeat(49) }));
+				shown.push(ctx.showUi(actor, 'main', { title: '\n'.repeat(48), text: '\0'.repeat(96), input: '\0'.repeat(48) }));
+			},
+		});
+		use(ref, first);
+		expect(shown).eql([false, false]);
+		expect(logic.panelsSize()).equal(0);
+	});
+
+	it('never retargets a stale or cross-instance reference to the same permanent object ID', () => {
+		const other = createServerMap('main', MapType.None, 2, 2, TileType.Grass);
+		other.instance = 'other';
+		world.maps.push(other);
+		const different = new MapLogic(world, other);
+		const target = { id: 'target', key: 'target', sprite, x: 8, y: 6 };
+		const foreign = different.add(target);
+		const old = logic.add(target, {}, true);
+		const seen: boolean[] = [];
+		const lever = logic.add({ id: 'lever', sprite, x: 5, y: 6 }, {
+			use: ctx => {
+				seen.push(ctx.exists(foreign), ctx.exists(old), ctx.exists(ctx.find('target')));
+				ctx.after(1, () => seen.push(ctx.setPosition(old, [9, 6])));
+			},
+		});
+		use(lever, first);
+		logic.clearAuthored();
+		const fresh = logic.add(target, {}, true);
+		tick(2);
+		expect(seen).eql([false, true, true, false]);
+		expect(logic.entity(old)).undefined;
+		expect(logic.entity(fresh)!.x).equal(8);
+	});
+
+	it('drops private panels and delayed callbacks across a same-character reconnect before the next tick', () => {
+		const frames: any[] = [];
+		let resumed = false;
+		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
+			use: (ctx, { actor }) => {
+				ctx.showUi(actor, 'main', { title: 'Private' });
+				ctx.after(1, () => { resumed = true; ctx.say(actor, 'Late'); });
+			},
+		});
+		use(ref, first);
+		first.isConnected = false;
+		const replacement = player(5, 5);
+		world.clientsByAccount.delete(replacement.accountId);
+		Object.assign(replacement, { accountId: first.accountId, characterId: first.characterId });
+		world.clientsByAccount.set(first.accountId, replacement);
+		replacement.modeMessage = (...args) => frames.push(args);
+		syncChannel(world, replacement);
+		tick(2);
+		expect(frames.filter(f => f[2] === 'town:uiPanel' && f[3])).empty;
+		expect(said(replacement)).empty;
+		expect(logic.panelsSize()).equal(0);
+		expect(resumed).false;
+	});
+
+	it('clears viewer state on travel back to the same map, channel replacement and disposal', () => {
+		const frames: any[] = [];
+		first.modeMessage = (...args) => frames.push(args);
+		const ref = logic.add({ id: 'panel', sprite, x: 5, y: 6 }, {
+			use: (ctx, { actor }) => { ctx.showUi(actor, 'main', { title: 'Visible' }); },
+		});
+		use(ref, first);
+		syncChannel(world, first);
+		cancelInteractions(first);
+		frames.length = 0;
+		syncChannel(world, first);
+		expect(frames.filter(f => f[2] === 'town:uiPanel' && f[3])).empty;
+		disposeChannel(map);
+		use(ref, first);
+		frames.length = 0;
+		syncChannel(world, first);
+		expect(frames.filter(f => f[2] === 'town:uiPanel' && f[3])).length(1);
+		logic.dispose();
+		syncChannel(world, first);
+		expect(frames.some(f => f[3] === '')).true;
+		expect(logic.panelsSize()).equal(0);
+	});
+
+	it('keeps player variables by character while typed references retire with the session', () => {
+		const seen: unknown[] = [];
+		let previous: string | null = null;
+		const ref = logic.add({ id: 'vault', sprite, x: 5, y: 6 }, {
+			variables: [{ name: 'access', scope: 'player', type: 'int', initial: 0, persist: true }],
+			use: (ctx, { actor }) => {
+				seen.push(ctx.get('access', actor), ctx.position(actor), ctx.position(previous));
+				ctx.set('access', 2, actor);
+				previous = actor;
+			},
+		});
+		use(ref, first);
+		expect(previous).not.equal(first.characterId);
+		cancelInteractions(first);
+		use(ref, first);
+		cancelInteractions(first);
+		use(ref, second);
+		expect(seen).eql([0, [5, 5], null, 2, [5, 5], null, 0, [5.5, 5], null]);
+		logic.flush();
+		const data = JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8'));
+		expect(data.values['p:' + first.characterId + ':access:int']).equal(2);
+	});
+
+	for (const graph of [false, true]) {
+		it('delivers enabled input and player coordinates only to the viewer through ' + (graph ? 'Logic' : 'SDK'), () => {
+			const frames: any[] = [], observers: any[] = [];
+			first.modeMessage = (...args) => frames.push(args);
+			second.modeMessage = (...args) => observers.push(args);
+			for (const enabled of [false, true]) {
+				const panel = { title: 'Input', button: 'OK', input: 'Text', enabled };
+				const behavior: Behavior = graph ? compileGraph({
+					...emptyGraph(), nodes: [
+						node('use', 'event.use'), node('show', 'ui.show', { version: 2, name: 'main', values: panel }),
+						node('pos', 'player.position'), node('text', 'text.format'), node('event', 'event.ui', { name: 'input' }), node('say', 'player.say'),
+					],
+					execution: [['use.next', 'show.in'], ['event.next', 'say.in']],
+					values: [['use.actor', 'show.player'], ['use.actor', 'pos.player'], ['pos.result', 'text.value'], ['text.result', 'show.text'],
+						['event.actor', 'say.player'], ['event.value', 'say.text']],
+				}) : {
+					use: (ctx, { actor }) => { ctx.showUi(actor, 'main', { ...panel, text: '[' + ctx.position(actor)!.join(', ') + ']' }); },
+					ui: { input: (ctx, { actor, value }) => ctx.say(actor, value as string) },
+				};
+				const ref = logic.add({ id: 'panel', sprite, x: 5, y: 6 }, behavior);
+				use(ref, first);
+				syncChannel(world, first);
+				syncChannel(world, second);
+				expect(JSON.parse(frames.filter(f => f[2] === 'town:uiPanel' && f[3]).at(-1)![3])).include({ ...panel, text: '[5, 5]' });
+				expect(observers.some(f => f[2] === 'town:uiPanel' && f[3])).false;
+				const ticket = frames.find(f => f[1] === 0)[0];
+				const { generation } = JSON.parse(frames.at(-1)[3]);
+				receiveMode(world, first, JSON.stringify([ticket, enabled ? 2 : 1, 'town:uiEvent', 2, { generation, element: 'input', value: 'Hello' }]), 'command');
+				expect(said(first)).eql(enabled ? ['Hello'] : []);
+				expect(said(second)).empty;
+				logic.remove(ref);
+				syncChannel(world, first);
+			}
+		});
+	}
+
+	it('adds only compatible owner panels to a custom channel and releases just its own handlers', () => {
+		const note = message('town:note', 1, 'instance', text(12));
+		const panel = uiPanelMessage('town'), event = uiEventMessage('town');
+		createChannel(world, map, contract('town', note, { ...panel, kind: 'instance' }, event));
+		const shown: boolean[] = [];
+		const ref = logic.add({ id: 'notice', sprite, x: 5, y: 6 }, {
+			use: (ctx, { actor }) => { shown.push(ctx.showUi(actor, 'main', { title: 'Private' })); },
+		});
+		use(ref, first);
+		disposeChannel(map);
+		const channel = createChannel(world, map, contract('town', note, panel, event));
+		let title = 'Before';
+		channel.state(note, () => title);
+		const frames: any[] = [];
+		first.modeMessage = (...args) => frames.push(args);
+		use(ref, first);
+		expect(shown).eql([false, true]);
+		syncChannel(world, first);
+		expect(frames.some(f => f[2] === panel.id && f[3])).true;
+		logic.dispose();
+		title = 'After';
+		syncChannel(world, first);
+		expect(frames.some(f => f[2] === panel.id && f[3] === '')).true;
+		expect(frames.some(f => f[2] === note.id && JSON.parse(f[3]) === title)).true;
 	});
 
 	it('uses a preinstalled compatible panel channel', () => {
@@ -393,16 +722,16 @@ describe('Object logic', () => {
 	});
 
 	it('drops a panel when the viewer disconnects or swaps character and when a runtime owner is removed', () => {
-		let actor = '';
+		const character = first.characterId;
 		const ref = logic.add({ id: 'box', sprite, x: 5, y: 6 }, {
-			use: (ctx, event) => { actor = event.actor!; ctx.showUi(actor, 'main', { title: 'T' }); },
+			use: (ctx, event) => { ctx.showUi(event.actor, 'main', { title: 'T' }); },
 		});
 		use(ref, first);
 		expect(logic.panelsSize()).equal(1);
 		first.characterId = 'other-character';
 		tick();
 		expect(logic.panelsSize()).equal(0);
-		first.characterId = actor;
+		first.characterId = character;
 		use(ref, first);
 		first.isConnected = false;
 		tick();
@@ -435,16 +764,14 @@ describe('Object logic', () => {
 		use(bareRef, first);
 		frames.length = 0;
 		syncChannel(world, first);
-		expect(JSON.parse(frames.find(f => f[2] === 'town:uiPanel' && f[3])![3])).eql({
+		expect(JSON.parse(frames.find(f => f[2] === 'town:uiPanel' && f[3])![3])).include({
 			title: 'Bare', text: '', input: '', button: '', progress: -1, enabled: true,
 		});
 		// A panel without a title is refused and leaves no panel.
 		const broken = logic.add({ id: 'broken', sprite, x: 7, y: 7 }, {
 			use: (ctx, event) => { ctx.showUi(event.actor, 'main', {} as any); },
 		});
-		const log = sandbox.stub(logger, 'warn');
 		use(broken, first);
-		expect(log.called).true;
 		expect(logic.panelsSize()).equal(1);
 		const graph: LogicGraph = {
 			...emptyGraph(),
@@ -460,8 +787,9 @@ describe('Object logic', () => {
 		syncChannel(world, first);
 		const session = frames.find(f => f[1] === 0)!;
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3])).true;
+		const { generation } = JSON.parse(frames.at(-1)[3]);
 		frames.length = 0;
-		receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 1, { element: 'button', value: '' }]), 'command');
+		receiveMode(world, first, JSON.stringify([session[0], 1, 'town:uiEvent', 2, { generation, element: 'button', value: '' }]), 'command');
 		syncChannel(world, first);
 		expect(frames.some(f => f[2] === 'town:uiPanel' && f[3] === '')).true;
 		expect(logicError({ ...emptyGraph(), nodes: [node('u', 'event.ui', { name: 'other' })] })?.message).match(/button or input/);

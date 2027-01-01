@@ -9,6 +9,7 @@ import { GameService } from '../services/gameService';
 import { Model, Friend } from '../services/model';
 import { version, host, contactEmail, twitterLink, discordLink, copyrightName, contactDiscord, telegramLink } from '../../client/data';
 import { PonyTownGame } from '../../client/game';
+import type { UiEvent } from '../../common/logicUi';
 import { currentUiPanel, sendUiEvent, watchUiPanel } from '../../client/logicUiMode';
 import { playerStatuses } from '../../client/status';
 import { faTwitter, faPatreon, faDiscord, faEnvelope, faCog, faHome, faInfoCircle, faHorseHead, faQuestionCircle } from '../../client/icons';
@@ -157,11 +158,11 @@ export class App implements OnInit, OnDestroy, DoCheck {
 		return this.model.supporter >= 4;
 	}
 	gameUi = currentUiPanel();
-	sendUiAction(event: { element: 'button' | 'input'; value: string }) {
+	sendUiAction(event: UiEvent) {
 		const channel = this.game.socket?.client?.modes.channel;
 		if (!channel || !this.gameUi) return;
 		try {
-			sendUiEvent(channel, event.element, event.value);
+			sendUiEvent(channel, event.element, event.value, event.generation);
 		} catch {
 			// Busy or closed channel: the next server snapshot restores the panel.
 		}

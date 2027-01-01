@@ -1,14 +1,14 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tileHeight, tileWidth } from '../common/constants';
 import { ponyCollidersBounds } from '../common/colliders';
 import { isOutsideMap } from '../common/collision';
 import type { MapObject } from '../common/mapEditor';
-import { logicUiContract, UI_EVENT_ID, UI_PANEL_ID, UI_PANEL_NAME, uiPanelField, UiPanel } from '../common/logicUi';
-import { mapChannel, ModeChannel } from './modeNetwork';
+import { logicUiContract, logicUiMessages, UI_PANEL_NAME, panelState, PanelState } from '../common/logicUi';
+import { activeChannel, mapChannel, ModeChannel, modeClientReady } from './modeNetwork';
 import { createEntity, editorEntities, getEntityType } from '../common/entities';
-import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
+import { Behavior, DELAY_LIMIT, DELAY_MIN, Handler, initialValue, isRuntimeValue, LogicContext, LogicEvent, sameValue, Value, Variable, Vector } from '../common/logic';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables } from '../common/logicGraph';
 import { toWorldX, toWorldY } from '../common/positionUtils';
@@ -38,7 +38,16 @@ export interface LogicPlacement {
 	area?: { w: number; h: number };
 }
 
+interface Viewer {
+	client: IClient;
+	character: string;
+	account: string;
+	pony: ServerEntity;
+	revision?: number;
+}
+
 interface Instance {
+	ref: string;
 	place: LogicPlacement;
 	behavior: Behavior;
 	entity: ServerEntity;
@@ -51,7 +60,7 @@ interface Instance {
 	solid: 'sprite' | 'block';
 	inside: Set<string>;
 	timers: Map<string, number>;
-	delays: { due: number; run(): void }[];
+	delays: { due: number; actor: string | null; source: string | null; run(): void }[];
 }
 
 const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, SPAWN_LIMIT = 16, OBJECT_LIMIT = 256, DELAY_QUEUE = 16;
@@ -67,17 +76,21 @@ const logics = new WeakMap<ServerMap, MapLogic>();
  */
 export class MapLogic {
 	private objects = new Map<string, Instance>();
+	private objectIds = new Map<string, string>();
+	private viewers = new Map<string, Viewer>();
+	private byClient = new WeakMap<IClient, string>();
+	private disposed = false;
 	private keys = new Map<string, string>();
 	private placed = { claimed: new Map<string, string>(), exchanges: new Map<string, number>() };
 	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: LogicContext['run'] }[] = [];
 	private memory = new Map<string, Value>();
-	private spawned = 0;
 	private pumping = false;
 	private dirty = false;
 	private saved = 0;
 	private broken = false;
 	private channel?: ModeChannel;
-	private panels = new Map<string, { owner: Instance; name: string; panel: UiPanel }>();
+	private offUi?: () => void;
+	private panels = new Map<string, { owner: Instance; name: string; panel: PanelState }>();
 	/** Panel names each owner has used. A removed owner starts again. */
 	private panelNames = new WeakMap<Instance, Set<string>>();
 
@@ -87,14 +100,17 @@ export class MapLogic {
 
 	/** Place an object with behavior. Throws on an invalid placement or declaration. */
 	add(place: LogicPlacement, behavior: Behavior = {}, authored = false, existing?: ServerEntity): string {
-		const ref = 'o:' + place.id;
-		if (this.objects.has(ref) || (place.key && this.keys.has(place.key))) throw new Error('Duplicate object ID or key');
+		if (this.disposed) throw new Error('Map logic is disposed');
+		// Storage keeps the authored ID. Live references identify this incarnation on this map only.
+		const ref = 'o@' + randomUUID();
+		if (this.objectIds.has(place.id) || (place.key && this.keys.has(place.key))) throw new Error('Duplicate object ID or key');
 		if (!sprites.has(getEntityType(place.sprite)) || !this.inside(place.x, place.y) || !validVariables(behavior.variables || []) ||
 			this.objects.size >= OBJECT_LIMIT) throw new Error('Invalid logic object ' + place.id);
 		const object: Instance = {
-			place: { ...place }, solid: place.collision === 'sprite' ? 'sprite' : 'block', behavior, entity: undefined!, authored, alive: true, inside: new Set(), timers: new Map(), delays: [],
+			ref, place: { ...place }, solid: place.collision === 'sprite' ? 'sprite' : 'block', behavior, entity: undefined!, authored, alive: true, inside: new Set(), timers: new Map(), delays: [],
 		};
 		this.objects.set(ref, object);
+		this.objectIds.set(place.id, ref);
 		if (place.key) this.keys.set(place.key, ref);
 		if (existing) this.attach(object, existing);
 		else this.createEntity(object);
@@ -104,7 +120,8 @@ export class MapLogic {
 	/** Run On Created after every object of a load exists, so references resolve. */
 	start(refs: string[]) {
 		for (const ref of refs) {
-			const object = this.objects.get(ref);
+			// Code written against the original start API may still name a placement as o:<id>.
+			const object = this.objects.get(ref.startsWith('o:') ? this.objectIds.get(ref.slice(2))! : ref);
 			if (object) this.emit(object, object.behavior.init);
 		}
 		this.pump();
@@ -120,25 +137,39 @@ export class MapLogic {
 
 	/** The built-in UI channel. Absent when the map already has an incompatible channel. */
 	private uiChannel() {
-		if (this.channel) return this.channel;
-		const mode = this.world.mode.id;
-		const schema = logicUiContract(mode);
-		const channel = mapChannel(this.world, this.map, schema);
-		if (!channel) return;
-		channel.state(channel.schema.find(mode + ':' + UI_PANEL_ID) as any, (character: string) => {
-			const entry = this.panels.get(character);
-			if (!entry?.owner.alive) throw new Error('No panel');
+		const current = activeChannel(this.map);
+		if (this.channel && this.channel === current) return this.channel;
+		this.offUi?.();
+		const channel = current || mapChannel(this.world, this.map, logicUiContract(this.world.mode.id));
+		const messages = channel && logicUiMessages(channel.schema);
+		if (!channel || !messages) return;
+		const offState = channel.viewerState(messages.panel, client => {
+			const ref = this.byClient.get(client);
+			const entry = ref && this.panels.get(ref);
+			if (!entry || !entry.owner.alive || this.client(ref) !== client) throw new Error('No panel');
 			return entry.panel;
 		});
-		channel.on(channel.schema.find(mode + ':' + UI_EVENT_ID) as any, (actor: IClient, data: { element: string; value: string }) => {
-			const entry = this.panels.get(actor.characterId);
-			const { owner, panel } = entry || {};
-			if (!owner || !owner.alive || panel!.enabled === false) return;
-			if (data.element === 'button' && !panel!.button || data.element === 'input' && !panel!.input) return;
-			if (data.element !== 'button' && data.element !== 'input') return;
-			this.emit(owner, owner.behavior.ui?.[data.element], { actor: actor.characterId, value: data.element === 'input' ? data.value : null });
-			this.pump();
-		});
+		let offEvent: () => void;
+		try {
+			offEvent = channel.on(messages.event, (actor, data) => {
+				const ref = this.byClient.get(actor);
+				const entry = ref && this.panels.get(ref);
+				if (!entry || entry.panel.generation !== data.generation || !entry.owner.alive || this.client(ref) !== actor || entry.panel.enabled === false) return;
+				if (data.element !== 'button' && data.element !== 'input' || !entry.panel[data.element]) return;
+				this.emit(entry.owner, entry.owner.behavior.ui?.[data.element], { actor: ref, value: data.element === 'input' ? data.value : null });
+				this.pump();
+			});
+		} catch (error) {
+			offState();
+			throw error;
+		}
+		this.offUi = () => {
+			offState();
+			offEvent();
+			this.panels.clear();
+			this.offUi = this.channel = undefined;
+			if (!current) channel.dispose();
+		};
 		return this.channel = channel;
 	}
 
@@ -153,9 +184,10 @@ export class MapLogic {
 	}
 
 	/** Why published objects cannot join the ones TypeScript already placed. */
-	conflict(keys: (string | undefined)[]): string | undefined {
+	conflict(keys: (string | undefined)[], ids: string[] = []): string | undefined {
 		const fixed = [...this.objects.values()].filter(o => !o.authored);
 		if (fixed.length + keys.length > OBJECT_LIMIT) return 'Logic object limit reached.';
+		if (ids.some(id => fixed.some(o => o.place.id === id))) return 'Logic object ID is used by the mode. Place another copy.';
 		const key = keys.find(k => k !== undefined && fixed.some(o => o.place.key === k));
 		return key === undefined ? undefined : 'Logic key ' + key + ' is used by the mode. Choose another.';
 	}
@@ -167,11 +199,15 @@ export class MapLogic {
 	initialize() { }
 
 	update(_delta: number, now: number) {
-		// A panel ends with its viewer's connection, map or character, and with its owner.
-		for (const [character, entry] of this.panels) {
-			if (!entry.owner.alive || !this.client(character)) this.panels.delete(character);
+		if (this.disposed) return;
+		if (this.channel && this.channel !== activeChannel(this.map)) this.offUi?.();
+		for (const ref of this.viewers.keys()) {
+			if (!this.client(ref)) {
+				this.panels.delete(ref);
+				this.viewers.delete(ref);
+			}
 		}
-		for (const [ref, object] of this.objects) {
+		for (const object of this.objects.values()) {
 			if (!object.alive) continue;
 			const { area } = object.place;
 			if (area) this.updateArea(object, area);
@@ -180,12 +216,16 @@ export class MapLogic {
 				object.timers.delete(name);
 				this.emit(object, object.behavior.timer?.[name]);
 			}
-			const ready = object.delays.filter(d => d.due <= now * 1000);
-			if (ready.length) {
-				object.delays = object.delays.filter(d => d.due > now * 1000);
-				for (const delay of ready) {
-					if (this.objects.get(ref) === object) this.safely(ref, delay.run);
-				}
+			if (!object.delays.length) continue;
+			const ready: typeof object.delays = [];
+			object.delays = object.delays.filter(delay => {
+				if (!this.pending(delay)) return false;
+				if (delay.due > now * 1000) return true;
+				ready.push(delay);
+				return false;
+			});
+			for (const delay of ready) {
+				if (object.alive && this.pending(delay)) this.safely(object.ref, delay.run);
 			}
 		}
 		this.pump();
@@ -195,11 +235,32 @@ export class MapLogic {
 		}
 	}
 
+	private pending({ actor, source }: Pick<LogicEvent, 'actor' | 'source'>) {
+		return (!actor || this.client(actor)) && (!source || this.objects.has(source));
+	}
+
 	dispose() {
+		if (this.disposed) return;
 		this.flush();
+		this.disposed = true;
+		this.offUi?.();
+		if (logics.get(this.map) === this) {
+			logics.delete(this.map);
+			// World iterates controllers after detaching a dead map.
+			const index = this.map.controllers.indexOf(this);
+			if (index >= 0 && this.world.maps.includes(this.map)) this.map.controllers.splice(index, 1);
+		}
+		this.viewers.clear();
+		this.memory.clear();
+		this.objectIds.clear();
 		this.queue.length = 0;
 		this.panels.clear();
-		for (const object of this.objects.values()) object.alive = false;
+		for (const object of this.objects.values()) {
+			object.alive = false;
+			object.delays.length = 0;
+			object.timers.clear();
+			if (this.world.maps.includes(this.map)) this.world.removeEntity(object.entity, this.map);
+		}
 		this.placed.claimed.clear();
 		this.placed.exchanges.clear();
 		this.objects.clear();
@@ -208,7 +269,7 @@ export class MapLogic {
 
 	/** Write persistent values atomically. A record that failed to load is never overwritten. */
 	flush(): void {
-		if (!this.dirty || !this.file || this.broken) return;
+		if (this.disposed || !this.dirty || !this.file || this.broken) return;
 		const values: Record<string, Value> = {};
 		for (const [key, value] of this.memory) {
 			if (key.startsWith('!')) values[key.slice(1)] = value;
@@ -246,9 +307,26 @@ export class MapLogic {
 		return Number.isFinite(x) && Number.isFinite(y) && !isOutsideMap(x, y, this.map);
 	}
 
-	private client(player: string | null | undefined): IClient | undefined {
-		return player ? this.world.clients.find(c => c.characterId === player && c.map === this.map && c.isConnected && !c.offline &&
-			!c.loading && !c.isSwitchingMap) : undefined;
+	private player(client: IClient) {
+		const old = this.byClient.get(client);
+		if (old && this.client(old) === client) return old;
+		if (old) {
+			this.viewers.delete(old);
+			this.panels.delete(old);
+		}
+		const ref = 'p@' + randomUUID();
+		this.viewers.set(ref, { client, character: client.characterId, account: client.accountId, pony: client.pony, revision: client.interactionRevision });
+		this.byClient.set(client, ref);
+		return ref;
+	}
+
+	private client(ref: string | null | undefined): IClient | undefined {
+		const viewer = ref && this.viewers.get(ref);
+		if (!viewer) return;
+		const { client, character, account, pony, revision } = viewer;
+		if (client.map === this.map && client.characterId === character && client.accountId === account && client.pony === pony &&
+			client.interactionRevision === revision && modeClientReady(this.world, client)) return client;
+		return undefined;
 	}
 
 	private createEntity(object: Instance) {
@@ -285,7 +363,7 @@ export class MapLogic {
 			const cooldown = client.nextMapAction = world.now + 250;
 			let attempted = false;
 			// Only the original Use handler and its continuations inherit this one-shot authority.
-			this.emit(object, behavior.use, { actor: characterId }, (id, version, moduleVersion, args) => {
+			this.emit(object, behavior.use, { actor: this.player(client) }, (id, version, moduleVersion, args) => {
 				const op = operations?.find(entry => entry.id === id);
 				if (!op || (op.version ?? 1) !== version || (op.moduleVersion ?? 1) !== moduleVersion)
 					throw new Error('Unavailable operation or version');
@@ -317,8 +395,8 @@ export class MapLogic {
 		const { x, y } = object.entity;
 		const now = new Set<string>();
 		for (const c of this.world.clients) {
-			if (c.map === this.map && c.isConnected && !c.offline && !c.loading && !c.isSwitchingMap && !c.shadowed &&
-				Math.abs(c.pony.x - x) <= w / 2 && Math.abs(c.pony.y - y) <= h / 2) now.add(c.characterId);
+			if (c.map === this.map && modeClientReady(this.world, c) &&
+				Math.abs(c.pony.x - x) <= w / 2 && Math.abs(c.pony.y - y) <= h / 2) now.add(this.player(c));
 		}
 		const before = object.inside;
 		object.inside = now;
@@ -374,13 +452,15 @@ export class MapLogic {
 		for (const [character, entry] of this.panels) if (entry.owner === object) this.panels.delete(character);
 		this.world.removeEntity(object.entity, this.map);
 		this.objects.delete(ref);
+		this.objectIds.delete(object.place.id);
 		if (!object.authored) {
 			this.placed.claimed.delete(object.place.id);
 			this.placed.exchanges.delete(object.place.id);
 		}
 		if (object.place.key) this.keys.delete(object.place.key);
+		const prefix = 'o:' + object.place.id + ':';
 		for (const key of this.memory.keys()) {
-			if (key.startsWith(ref + ':') || !object.authored && key.startsWith('!' + ref + ':')) {
+			if (key.startsWith(prefix) || !object.authored && key.startsWith('!' + prefix)) {
 				this.memory.delete(key);
 				if (key.startsWith('!')) this.dirty = true;
 			}
@@ -388,14 +468,21 @@ export class MapLogic {
 	}
 
 	private context(owner: Instance, event: LogicEvent, use?: LogicContext['run']): LogicContext {
-		const self = 'o:' + owner.place.id;
+		const self = owner.ref;
+		const viewer = (ref?: string | null) => {
+			if (!owner.alive || !ref) return;
+			// A TypeScript Use handler may also supply the current actor's character ID.
+			const actor = this.client(event.actor);
+			return actor && actor.characterId === ref ? actor : this.client(ref);
+		};
 		const object = (ref: string | null) => ref && owner.alive ? this.objects.get(ref) : undefined;
 		const declared = (from: Instance, name: string) => from.behavior.variables?.find(v => v.name === name);
 		// Type is part of the address, so changing a declaration leaves the old stored value intact.
 		const address = (from: Instance, variable: Variable, player?: string | null) => {
 			const { scope, name, type, persist } = variable;
-			if (scope === 'player' && !player) throw new Error(name + ' needs a player');
-			const where = scope === 'object' ? 'o:' + from.place.id : scope === 'map' ? 'm' : 'p:' + player;
+			const character = scope === 'player' && viewer(player)?.characterId;
+			if (scope === 'player' && !character) throw new Error(name + ' needs a current player');
+			const where = scope === 'object' ? 'o:' + from.place.id : scope === 'map' ? 'm' : 'p:' + character;
 			return (persist ? '!' : '') + where + ':' + name + ':' + type;
 		};
 		const lookup = (name: string) => {
@@ -405,21 +492,22 @@ export class MapLogic {
 		};
 		const stored = (from: Instance, variable: Variable, player?: string | null) => {
 			const value = this.memory.get(address(from, variable, player));
-			return value !== undefined && isValue(variable.type, value) ? value : variable.initial;
+			return value !== undefined && isRuntimeValue(variable.type, value) ? value : initialValue(variable);
 		};
-		const get = (name: string, player?: string | null) => stored(owner, lookup(name), player);
+		const get = (name: string, player?: string | null) => owner.alive ? stored(owner, lookup(name), player) : null;
 		const set = (name: string, value: Value, player?: string | null) => {
 			const variable = lookup(name);
 			if (!owner.alive) return;
-			if (!isValue(variable.type, value)) throw new Error(name + ' expects ' + variable.type);
+			if (!isRuntimeValue(variable.type, value)) throw new Error(name + ' expects ' + variable.type);
 			if (sameValue(get(name, player), value)) return;
 			const key = address(owner, variable, player);
 			if (!this.memory.has(key) && this.memory.size >= 4096) throw new Error('Variable limit reached');
 			this.memory.set(key, value);
 			if (variable.persist) this.dirty = true;
 			const listeners = variable.scope === 'map' ? [...this.objects.values()] : [owner];
+			const actor = variable.scope === 'player' ? this.player(viewer(player)!) : event.actor;
 			for (const listener of listeners) {
-				this.emit(listener, listener.behavior.changed?.[name], { actor: player ?? event.actor, source: self, value });
+				this.emit(listener, listener.behavior.changed?.[name], { actor, source: self, value });
 			}
 		};
 		const delayed = (seconds: number) => {
@@ -430,10 +518,10 @@ export class MapLogic {
 		return {
 			self,
 			run: use || (() => null),
-			find: key => this.keys.get(key) ?? null,
+			find: key => owner.alive ? this.keys.get(key) ?? null : null,
 			exists: ref => !!object(ref),
 			get, set,
-			reset: (name, player) => set(name, lookup(name).initial, player),
+			reset: (name, player) => set(name, initialValue(lookup(name)), player),
 			take: (name, amount, player) => {
 				const have = get(name, player);
 				if (!(amount > 0) || typeof have !== 'number' || have < amount) return false;
@@ -441,7 +529,7 @@ export class MapLogic {
 				return true;
 			},
 			compareAndSet: (name, expected, value, player) => {
-				if (!sameValue(get(name, player), expected)) return false;
+				if (!owner.alive || !sameValue(get(name, player), expected)) return false;
 				set(name, value, player);
 				return true;
 			},
@@ -461,7 +549,7 @@ export class MapLogic {
 			after: (seconds, run) => {
 				const due = delayed(seconds);
 				if (owner.delays.length >= DELAY_QUEUE) throw new Error('Too many pending delays');
-				if (owner.alive) owner.delays.push({ due, run });
+				if (owner.alive) owner.delays.push({ due, actor: event.actor, source: event.source, run });
 			},
 			startTimer: (name, seconds) => {
 				const due = delayed(seconds);
@@ -472,7 +560,7 @@ export class MapLogic {
 			position: ref => {
 				const target = object(ref);
 				if (target) return [target.entity.x, target.entity.y];
-				const client = this.client(ref);
+				const client = viewer(ref);
 				return client ? [client.pony.x, client.pony.y] : null;
 			},
 			// Players are not valid targets: only logic objects can be moved, changed or removed.
@@ -503,7 +591,7 @@ export class MapLogic {
 				const owned = [...this.objects.values()].filter(o => o.owner === self).length;
 				if (!owner.alive || owned >= SPAWN_LIMIT || this.objects.size >= OBJECT_LIMIT ||
 					!sprites.has(getEntityType(sprite)) || !this.inside(x, y)) return null;
-				const ref = this.add({ id: 'spawn-' + ++this.spawned, sprite, x, y }, {}, owner.authored);
+				const ref = this.add({ id: 'spawn-' + randomUUID(), sprite, x, y }, {}, owner.authored);
 				this.objects.get(ref)!.owner = self;
 				return ref;
 			},
@@ -514,35 +602,30 @@ export class MapLogic {
 				return true;
 			},
 			say: (player, text) => {
-				const client = this.client(player);
+				const client = viewer(player);
 				if (!client) return false;
 				saySystem(client, filterBadWords(filterUrls(text)));
 				return true;
 			},
 			showUi: (player, name, content) => {
-				const client = this.client(player);
+				const client = viewer(player);
 				if (!client || !owner.alive || !UI_PANEL_NAME.test(name) || !this.uiChannel()) return false;
-				// An omitted part takes its default. An explicit undefined must not erase it.
-				const clean = uiPanelField.read({
-					title: content.title,
-					text: content.text ?? '', input: content.input ?? '', button: content.button ?? '',
-					progress: content.progress ?? -1, enabled: content.enabled ?? true,
-				}) as UiPanel;
-				// -1 hides the bar.
-				if (clean.progress !== undefined && (clean.progress < -1 || clean.progress > 100)) return false;
+				const clean = panelState(content, randomUUID());
+				if (!clean) return false;
 				// An owner uses at most 4 panel names. Each player sees one panel.
 				const names = this.panelNames.get(owner) || new Set<string>();
 				if (!names.has(name) && names.size >= PANEL_LIMIT) return false;
 				names.add(name);
 				this.panelNames.set(owner, names);
-				this.panels.set(client.characterId, { owner, name, panel: clean });
+				this.panels.set(this.player(client), { owner, name, panel: clean });
 				return true;
 			},
 			hideUi: (player, name) => {
-				const client = this.client(player);
-				const entry = client && this.panels.get(client.characterId);
-				if (!client || !entry || entry.owner !== owner || entry.name !== name) return false;
-				this.panels.delete(client.characterId);
+				const client = viewer(player);
+				const ref = client && this.byClient.get(client);
+				const entry = ref && this.panels.get(ref);
+				if (!ref || !entry || entry.owner !== owner || entry.name !== name) return false;
+				this.panels.delete(ref);
 				return true;
 			},
 		};

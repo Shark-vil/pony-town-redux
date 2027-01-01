@@ -1,9 +1,10 @@
 import { ClientChannel, ClientMode } from './modeNetwork';
-import { logicUiContract, UiPanel } from '../common/logicUi';
+import type { Contract } from '../common/modeNetwork';
+import { logicUiContract, logicUiMessages, PanelState } from '../common/logicUi';
 
-type Listener = (panel: UiPanel | undefined) => void;
+type Listener = (panel: PanelState | undefined) => void;
 let listener: Listener | undefined;
-let shown: UiPanel | undefined;
+let shown: PanelState | undefined;
 let opened = 0;
 
 /** The panel shown to this player, or undefined. */
@@ -20,23 +21,26 @@ export function watchUiPanel(next: Listener) {
 }
 
 /** Send a button press or input to the server. The server checks the owner and enabled state again. */
-export function sendUiEvent(channel: ClientChannel, element: 'button' | 'input', value: string) {
-	channel.send(channel.schema.find(channel.schema.mode + ':uiEvent') as any, { element, value });
+export function sendUiEvent(channel: ClientChannel, element: 'button' | 'input', value: string, generation = shown?.generation) {
+	const messages = logicUiMessages(channel.schema);
+	if (messages && generation && generation === shown?.generation) channel.send(messages.event, { element, value, generation });
 }
 
-function set(panel: UiPanel | undefined) {
+function set(panel: PanelState | undefined) {
 	shown = panel;
 	listener?.(panel);
 }
 
-/** The built-in panel channel. The server sends it with the 'ui' contract for every mode. */
-export function uiClientMode(mode: string, extra?: (channel: ClientChannel) => () => void): ClientMode {
-	const schema = logicUiContract(mode);
+/** Use the built-in panel channel or opt in on a mode's registered contract. */
+export function uiClientMode(mode: string | Contract, extra?: (channel: ClientChannel) => () => void): ClientMode {
+	const schema = typeof mode === 'string' ? logicUiContract(mode) : mode;
+	const messages = logicUiMessages(schema);
+	if (!messages) throw new Error('Missing built-in panel messages');
 	return {
 		schema,
 		open(channel) {
 			const token = ++opened;
-			const off = channel.on(schema.find(mode + ':uiPanel') as any, (panel: UiPanel | undefined) => {
+			const off = channel.on(messages.panel, (panel: PanelState | undefined) => {
 				if (token === opened) set(panel);
 			});
 			const dispose = extra?.(channel);

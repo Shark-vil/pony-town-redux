@@ -21,3 +21,5 @@ After e02ae030, unified Blueprint entry, added contextual creation in both forma
 After 953b5e52, kept incomplete Blueprint edits local on Back and added multi-selection, group history, variable actions and copy/paste. See the [Play and test record](plans/framework-log.md#selection-and-a-recoverable-graph-draft).
 
 After 1c6d7f28, added structured list, vector, key, trigger and initial value controls. [Tests and exported draft checks](plans/framework-log.md#structured-values-and-object-references) used the isolated Expedition server.
+
+After 0d2b4e4d, bound Logic references to live instances and personal input to one displayed panel. See the [reproductions, independent review and two-player checks](plans/framework-log.md#live-references-and-private-panel-actions).

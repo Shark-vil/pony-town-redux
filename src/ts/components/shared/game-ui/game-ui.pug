@@ -3,6 +3,6 @@ section.game-ui(*ngIf="panel as p", [attr.aria-label]="p.title", (keydown)="$eve
 	span.text(*ngIf="p.text") {{p.text}}
 	.progress(*ngIf="(p.progress ?? -1) >= 0", role="progressbar", [attr.aria-label]="(p.title || 'Panel') + ' progress'", [attr.aria-valuenow]="p.progress", aria-valuemin="0", aria-valuemax="100")
 		.progress-bar([style.width.%]="p.progress")
-	input.form-control.form-control-sm(*ngIf="p.input", type="text", [attr.placeholder]="p.input", [attr.aria-label]="p.input || 'Input'",
+	input.form-control.form-control-sm(*ngIf="p.input", type="text" maxlength="96", [attr.placeholder]="p.input", [attr.aria-label]="p.input || 'Input'",
 		[disabled]="p.enabled === false", [ngModel]="value", (ngModelChange)="value = $event", (keydown.enter)="submit()")
 	button.btn.btn-sm.btn-primary(*ngIf="p.button", type="button", [disabled]="p.enabled === false", (click)="press()") {{p.button}}

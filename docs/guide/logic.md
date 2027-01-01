@@ -138,9 +138,15 @@ Scopes are `object`, `map` and `player` (the current character). `public` lets o
 
 ## Positions, collision and areas
 
+Use **Get position** for a logic object and **Player position** for a player. Both call `ctx.position(ref)`. **Self**, **Find by key**, **Spawn** and event pins supply runtime references. Keep them opaque. A reference expires when the object leaves, even if a replacement uses its permanent ID. Player references end with travel, a character change or a disconnect. Stale or foreign references cannot address a new occupant. A position lookup returns null. A write to a player variable needs a current player. Persistent object and player values keep their original placement and character addresses.
+
+Mode code should pass the reference returned by `add` to `start`. Its older `o:<placement ID>` form remains available for starting a placement. In graph literals replace hand-written IDs with **Find by key** or event pins. The reader retains old strings, but a raw ID does not grant access to an object or another player. Timers belong to the owner. **Delay** also rechecks the original event's player and sender and drops the continuation if either has left.
+
 Positions are map tiles. Runtime position and collision changes are not saved. Only logic objects can be moved, changed or removed; players and base scenery cannot. Enabling collision or moving a solid object onto a player is refused. Spawned objects are never saved, leave with their owner and are limited to 16 per owner.
 
 `area` is a rectangle in tiles centred on the object. Enter and exit fire once per change, including teleport and disconnect. After publication an area starts empty, so players inside enter again.
+
+Mode placements and published Logic objects must have distinct permanent IDs and keys. An object handle cannot fill a player variable or vice versa, including through a message or list. A default with the opposite kind reads and resets to `null`. Removing the owner invalidates retained contexts. Reads return `null`, atomic updates fail and pending delays lose their slots on the next tick if their sender or player has left.
 
 **On Removed** runs only for **Remove**, not when publication replaces an object. Delays and timers take 0.1 to 3,600 seconds.
 
@@ -148,20 +154,21 @@ Positions are map tiles. Runtime position and collision changes are not saved. O
 
 `showUi(player, name, panel)` and `hideUi(player, name)` show one panel to one connected player. The panel has a title and optional text, progress from 0 to 100, an input placeholder and a button label. Labels are plain text: the client renders them as text, never as HTML. A newer panel with the same name replaces the old one. An owner can use at most 4 panel names, and each player sees at most one panel.
 
-In a graph, add **Show panel** or **Hide panel** with a panel name, then **On UI button or input** with `button` or `input`. The handler receives the player as `actor`. The graph shows a title, text, progress and a button label; an input field and the submitted text are available to TypeScript handlers only.
+In a graph, add **Show panel** or **Hide panel** with a panel name, then **On UI button or input** with `button` or `input`. The handler receives the player as `actor`. **Show panel** accepts a title (48 characters), text (96), progress, a button label (24), an input placeholder (48) and **enabled**. Leave an optional label empty to hide that control. Enabled defaults to true. A disabled panel cannot submit an action. On input, the event's `value` supplies up to 96 characters. An unwired progress value hides the bar. The editor creates version 2 of Show panel and checks active label lengths before publication. Version 1 keeps its saved literals, including unused ones behind wires. Oversized dynamic values take the refused output.
 
 ```ts
 const panel = { title: 'Counter', text: 'Zero', progress: 40, input: 'Name', button: 'Add' };
-let viewer: string | null = null;
 logic.add({ id: 'box', sprite: 'barrel', x: 5, y: 6 }, {
-    use: (ctx, event) => { viewer = event.actor; ctx.showUi(viewer, 'main', panel); },
+    use: (ctx, event) => { ctx.showUi(event.actor, 'main', panel); },
     ui: {
-        button: ctx => { ctx.showUi(viewer, 'main', { ...panel, text: 'One', progress: 100 }); },
+        button: (ctx, event) => { ctx.showUi(event.actor, 'main', { ...panel, text: 'One', progress: 100 }); },
     },
 });
 ```
 
-The server sends the panel on the built-in `mode` channel as `uiPanel` state and receives `uiEvent` commands. A mode that installs no channel of its own gets this channel automatically; a mode with its own channel does not, and the panel calls return false there. Before running a handler the server checks that the panel still exists, belongs to a live owner, is enabled and has that element. The client sends only a button press or the typed input; the server decides what changes. Closing the map, removing the owner, changing character, changing map or disconnecting clears the panel on the next tick. The panel sits below the top-right buttons, hides with the hidden-UI setting and does not take keyboard focus until the player selects the field or button.
+The server sends the panel as owner state `uiPanel` and accepts `uiEvent` commands on the mode channel. Both messages use version 2. A submission must carry the generation of the panel that displayed its controls. An old input cannot answer a new question, even with identical labels. Upgrade the client and server together. A mismatched signature cannot open a channel. The built-in channel opens automatically when a mode has none. For a custom channel include both `uiPanelMessage(mode)` and `uiEventMessage(mode)` from [the shared contract](/source/src/ts/common/logicUi.ts.txt) alongside your messages on both sides. Register [uiClientMode](/source/src/ts/client/logicUiMode.ts.txt) with that schema and the callback that opens your other views. Leave the two panel subscriptions to the runtime. Incompatible channels decline panels. Disposal removes the runtime's subscriptions and keeps unrelated custom registrations.
+
+Before delivery and on a command the server checks the original viewer and the live panel owner. An invalid label, progress value or oversized encoded frame returns false and keeps the previous panel. Only an enabled element on the viewer's delivered panel can trigger a handler. Reconnecting with the same character or returning to the same map requires a new panel. The panel sits below the top-right controls and takes keyboard focus when the player selects it. Escape leaves its field.
 
 ## Limits
 
@@ -169,6 +176,6 @@ One object's logic file is limited to 3,000 bytes so it fits the editor connecti
 
 ## Not available yet
 
-Preview for schema 2, records, UI lists, input fields from a graph and automatic migration from Use v1 remain open. Use v1 and direct bindings keep working unchanged.
+Preview for schema 2, records, UI lists and automatic migration from Use v1 remain open. Use v1 and direct bindings keep working unchanged.
 
 Tests: [runtime](/source/src/ts/tests/server/logic.spec.ts.txt) and [publication](/source/src/ts/tests/server/mapEditor.spec.ts.txt).

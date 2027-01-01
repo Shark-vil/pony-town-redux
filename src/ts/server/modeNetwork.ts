@@ -32,7 +32,7 @@ interface Budget {
 const channels = new WeakMap<ServerMap, ModeChannel>();
 const sessions = new WeakMap<IClient, Session>();
 
-function ready(world: World, actor: IClient) {
+export function modeClientReady(world: World, actor: IClient) {
 	return !actor.map.editorInterrupted && actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
 		world.clientsByAccount.get(actor.accountId) === actor && actor.pony.client === actor && world.maps.includes(actor.map);
 }
@@ -74,6 +74,8 @@ export function mapChannel(world: World, map: ServerMap, schema: Contract) {
 	return channel;
 }
 
+export function activeChannel(map: ServerMap) { return channels.get(map); }
+
 export function disposeChannel(map: ServerMap) {
 	channels.get(map)?.dispose();
 }
@@ -84,7 +86,7 @@ export function disposeChannel(map: ServerMap) {
  */
 export class ModeChannel {
 	private handlers = new Map<string, Handler>();
-	private readers = new Map<string, Reader>();
+	private readers = new Map<string, (client: IClient) => unknown>();
 
 	/** @internal */
 	constructor(private world: World, private map: ServerMap, readonly schema: Contract) { }
@@ -113,7 +115,13 @@ export class ModeChannel {
 	state<T>(m: Message<'owner', T>, read: (characterId: string) => T): () => void;
 	state<T>(m: Message<'instance', T>, read: () => T): () => void;
 	state(m: Message, read: Reader) {
-		return this.register(this.readers, m, m.kind === 'owner' ? read : () => (read as () => unknown)());
+		return this.register(this.readers, m, m.kind === 'owner' ? client => read(client.characterId) : () => (read as () => unknown)());
+	}
+
+	/** @internal Personal panels must check the connection, even if a character reconnects within a tick. */
+	viewerState<T>(m: Message<'owner', T>, read: (client: IClient) => T) {
+		if (m.kind !== 'owner') throw new Error('Expected owner state');
+		return this.register(this.readers, m, read);
 	}
 
 	/**
@@ -123,14 +131,14 @@ export class ModeChannel {
 	 */
 	send<T>(actor: IClient, audience: Audience, m: Message<'event', T>, data: T) {
 		const { world, map } = this;
-		if (channels.get(map) !== this || actor.map !== map || !ready(world, actor) || this.schema.find(m.id) !== m) return;
+		if (channels.get(map) !== this || actor.map !== map || !modeClientReady(world, actor) || this.schema.find(m.id) !== m) return;
 		const recipients = audience === 'nearby' ? actor.pony.region?.clients || [] :
 			typeof audience === 'string' ? world.clients : Array.isArray(audience) ? new Set(audience) : [audience as IClient];
 		const json = frame(m.data.read(data));
 		for (const recipient of recipients) {
 			const session = sessions.get(recipient);
 			if (!session || session.channel.schema !== this.schema || session.channel !== channels.get(recipient.map) ||
-				session.character !== recipient.characterId || session.pony !== recipient.pony || !ready(world, recipient) ||
+				session.character !== recipient.characterId || session.pony !== recipient.pony || !modeClientReady(world, recipient) ||
 				recipient.map !== map && audience !== 'world' || isHiddenBy(recipient, actor) ||
 				audience === 'nearby' && (!actor.pony.region || !isSubscribedToRegion(recipient, actor.pony.region))) continue;
 			const traffic = budget(recipient, world.now);
@@ -159,7 +167,7 @@ export class ModeChannel {
 			const m = this.schema.find(id)!;
 			let json: string;
 			try {
-				json = frame(m.data.read(read(client.characterId)));
+				json = frame(m.data.read(read(client)));
 			} catch {
 				// A broken mode reader must not abort the world tick or leave stale private state visible.
 				if (!session.values.has(id)) continue;
@@ -209,11 +217,11 @@ export function syncChannel(world: World, client: IClient) {
 	let session = sessions.get(client);
 	if (!channel && !session) return;
 	if (session && (session.channel !== channel || session.character !== client.characterId ||
-		session.pony !== client.pony || !ready(world, client))) {
+		session.pony !== client.pony || !modeClientReady(world, client))) {
 		closeChannel(client);
 		session = undefined;
 	}
-	if (!channel || !ready(world, client)) return;
+	if (!channel || !modeClientReady(world, client)) return;
 	if (!session) {
 		session = { channel, character: client.characterId, pony: client.pony, ticket: randomUUID(),
 			last: 0, next: 0, cursor: 0, values: new Map() };
@@ -227,7 +235,7 @@ export function receiveMode(world: World, actor: IClient, data: string, kind: 'c
 	const session = sessions.get(actor);
 	const refused = { error: 'refused' } as const;
 	if (!session || session.character !== actor.characterId || session.pony !== actor.pony ||
-		!ready(world, actor) || channels.get(actor.map) !== session.channel) return refused;
+		!modeClientReady(world, actor) || channels.get(actor.map) !== session.channel) return refused;
 	const traffic = budget(actor, world.now);
 	if (++traffic.received > 8 || !boundedFrame(data)) return refused;
 	try {

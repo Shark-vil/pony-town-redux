@@ -30,9 +30,9 @@ export interface Variable {
 }
 
 export interface LogicEvent {
-	/** Player who started the chain, when there is one. */
+	/** Map-local reference to the player who started this chain. Expires on travel, disconnect or character change. */
 	actor: string | null;
-	/** Object that sent the message. */
+	/** Reference to the sending object. A replacement with the same permanent ID has a different reference. */
 	source: string | null;
 	value: Value;
 }
@@ -72,11 +72,11 @@ export interface LogicContext {
 	/** Read a public object variable from another object. Absent or private reads return null. */
 	read(ref: string | null, name: string): Value;
 	send(target: string | null, message: string, value?: Value): boolean;
-	/** Run later unless the owner is removed or republished first. */
+	/** Run later while the owner, source and original player session remain on this map. */
 	after(seconds: number, run: () => void): void;
 	startTimer(name: string, seconds: number): void;
 	cancelTimer(name: string): void;
-	/** Tile coordinates. */
+	/** Tile coordinates of a current logic object or player. */
 	position(ref: string | null): Vector | null;
 	setPosition(ref: string | null, at: Vector): boolean;
 	collision(ref: string | null): boolean | null;
@@ -117,6 +117,19 @@ export function isValue(type: ValueType, value: unknown): value is Value {
 	if (value === null) return true;
 	if (!type.startsWith('list:')) return isScalar(type as ScalarType, value);
 	return Array.isArray(value) && value.length <= LIST_LIMIT && value.every(item => isScalar(type.slice(5) as ScalarType, item));
+}
+
+/** Keep legacy literals readable, but never let a live handle cross reference domains via untyped data. */
+export function isRuntimeValue(type: ValueType, value: Value) {
+	if (!isValue(type, value)) return false;
+	const wrong = type.endsWith('player') ? 'o@' : type.endsWith('object') ? 'p@' : '';
+	if (!wrong) return true;
+	const matches = (item: Value) => typeof item !== 'string' || !item.startsWith(wrong);
+	return Array.isArray(value) ? value.every(matches) : matches(value);
+}
+
+export function initialValue({ type, initial }: Variable) {
+	return isRuntimeValue(type, initial) ? initial : null;
 }
 
 export function sameValue(a: Value, b: Value): boolean {

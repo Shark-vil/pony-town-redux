@@ -3,13 +3,22 @@
  * Data is pulled when a node needs it, execution follows one wire per output, and wires cannot form cycles.
  */
 import {
-	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
-	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, Value, ValueType, Variable, vectorLength, Vector,
+	addVector, Behavior, DELAY_LIMIT, DELAY_MIN, Handler, isRuntimeValue, isScalar, isValue, lerpVector, LogicContext, LogicEvent, LOGIC_ITERATIONS,
+	LOGIC_STEPS, LIST_LIMIT, normalizeVector, sameValue, scaleVector, subtractVector, TEXT_LIMIT, Value, ValueType, Variable, vectorLength, Vector,
 } from './logic';
 import { stringLengthInBytes } from 'ag-sockets/dist/utf8';
 import { validDialogue, validStock } from './trader';
+import { panelLimits } from './logicUi';
 import { validArgument } from './blueprint';
 import type { MapOperation, ObjectLogic, UseValue } from './mapEditor';
+
+export function nodeVersion(spec: NodeSpec) {
+	return spec.operation?.version ?? (spec.op === 'ui.show' ? 2 : 1);
+}
+
+export function literalLimit(op: string, name: string) {
+	return op === 'ui.show' && Object.hasOwn(panelLimits, name) ? panelLimits[name as keyof typeof panelLimits] : TEXT_LIMIT;
+}
 
 export interface LogicNode {
 	id: string;
@@ -237,12 +246,15 @@ act('object.spawn', 'Object', 'Spawn', 'sprite:string position:vector', 'created
 	const created = ctx.spawn(str(read('sprite')), vec(read('position')));
 	return { ...result(created !== null), values: { created } };
 });
-act('ui.show', 'Player', 'Show panel', 'player:player title:string text:string progress:number button:string', '', 'done refused', (read, ctx, node) => {
+pure('player.position', 'Player', 'Player position', 'player:player', 'result:vector', (read, ctx) => ({ result: ctx.position(ref(read('player'))) }));
+act('ui.show', 'Player', 'Show panel', 'player:player title:string text:string progress:number button:string input:string enabled:boolean', '', 'done refused', (read, ctx, node) => {
 	// Only the title and the player are required. An unwired optional input leaves its part out.
 	const progress = read('progress'), text = read('text'), button = read('button');
+	const input = read('input'), enabled = read('enabled');
 	return result(ctx.showUi(ref(read('player')), node.name!, {
 		title: str(read('title')), text: text === null ? undefined : str(text),
 		progress: progress === null ? undefined : num(progress), button: button ? str(button) : undefined,
+		input: input ? str(input) : undefined, enabled: enabled === null ? true : bool(enabled),
 	}));
 }, 'name');
 act('ui.hide', 'Player', 'Hide panel', 'player:player', '', 'done refused', (read, ctx, node) =>
@@ -422,7 +434,8 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 		nodes.set(node.id, node);
 		const spec = getSpec(node.op, operations);
 		const op = spec?.operation;
-		if (!spec || node.version !== (op?.version ?? 1) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
+		const oldPanel = node.op === 'ui.show' && node.version === 1;
+		if (!spec || !oldPanel && node.version !== nodeVersion(spec) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
 			return { node: node.id, message: 'Unknown node or version: ' + (typeof node.op === 'string' ? node.op.slice(0, 80) : '?') + '.' };
 		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
 		if (!editing && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
@@ -533,6 +546,11 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 					return { node: node.id, port: port.name, message: 'Check the list item type.' };
 			}
 			if (editing) continue;
+			// Version 1 allowed long saved labels, including inactive literals behind a wire.
+			if (node.op === 'ui.show' && (node.version >= 2 || port.name === 'input') && typeof value === 'string') {
+				const limit = literalLimit(node.op, port.name);
+				if (value.length > limit) return { node: node.id, port: port.name, message: port.name + ' accepts at most ' + limit + ' characters.' };
+			}
 			if (spec.operation) {
 				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
 					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);
@@ -542,7 +560,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
 			// A message and a UI panel can carry no payload.
 			if ((node.op === 'object.send' && port.name === 'value') ||
-				(node.op === 'ui.show' && ['text', 'progress', 'button'].includes(port.name))) continue;
+				(node.op === 'ui.show' && ['text', 'progress', 'button', 'input', 'enabled'].includes(port.name))) continue;
 			if (node.values?.[port.name] === undefined)
 				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
 		}
@@ -600,9 +618,8 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 			if (source.types && name === 'item' && Array.isArray(result) && !isScalar('vector', result))
 				throw new Error('Expected a scalar or vector');
 			// Untyped sources are checked where they meet a typed input.
-			const type = definitions.get(node.id)!.inputs.find(p => p.name === name)!.type;
-			if (type !== 'any' && result !== null && !(type.startsWith('list:') ? isValue(type as ValueType, result) : isScalar(type as any, result)))
-				throw new Error(name + ' expects ' + type);
+			const type = portType(source, node, definitions.get(node.id)!.inputs.find(p => p.name === name)!);
+			if (type !== 'any' && !isRuntimeValue(type, result)) throw new Error(name + ' expects ' + type);
 			return result;
 		};
 	}
