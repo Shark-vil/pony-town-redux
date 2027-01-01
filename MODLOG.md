@@ -49,3 +49,5 @@ After b8f1c358, [separated live Logic references from text](plans/framework-log.
 After 7e4e80ed, [added signs to Objects and Blueprint](plans/framework-log.md#leave-a-readable-sign). Verified private replies for a fixed copy and a temporary sign. Owners can remove their spawned signs and reuse the capacity.
 
 After a8627ee4, [shared placement replies and returns](plans/framework-log.md#wait-for-a-clear-return) with SDK callbacks and Finish Use. A hidden copy retains its data, area and timer ownership. Compared three entry points, a blocked return and rollback.
+
+After 15d1c470, [made existing signs editable](plans/framework-log.md#move-existing-signs-and-check-the-use-distance). Preserved the native item and text actions. Reproduced and fixed a mismatch between client and server Use distances for signs and grouped interactions.

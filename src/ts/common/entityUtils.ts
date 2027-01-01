@@ -43,6 +43,15 @@ export function isMoving(entity: Entity) {
 	return entity.vx !== 0 || entity.vy !== 0;
 }
 
+export function setNativeRange(entity: Entity, range: number) {
+	const original = entity.interactRange || 4;
+	entity.interactRange = Math.min(range, original);
+	if (entity.interactRange < original) {
+		entity.flags |= EntityFlags.Interactive;
+		entity.options = { ...entity.options, nativeRange: entity.interactRange };
+	}
+}
+
 export function entityInRange(entity: Entity, player: Entity) {
 	return (!entity.interactRange || distance(player, entity) < entity.interactRange);
 }

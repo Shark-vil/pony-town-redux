@@ -80,7 +80,8 @@ function grant(world: World, map: ServerMap, key: string, client: IClient, reque
 function sameBindings(map: ServerMap, source: EditorLayout, target: EditorLayout) {
 	const bindings = (layout: EditorLayout) => layout.objects.filter(o => o.binding || o.logic)
 		.concat(dockObjects(map, layout).filter(o => map.docks?.get(o.source)?.route))
-		.concat(map.placementStates ? [...visibleScenery(map, layout).values()].filter(o => map.editorScenery?.get(o.source)?.bindings) : []);
+		.concat(map.placementStates || map.editorSigns ? [...visibleScenery(map, layout).values()]
+			.filter(o => map.editorScenery?.get(o.source)?.bindings || map.editorSigns?.has(o.source)) : []);
 	const bound = new Map(bindings(source).map(o => [o.id, o]));
 	// Match roundPosition at installation. A shift and its inverse can introduce rounding errors in tile coordinates.
 	const dx = toScreenX(target.offsetX - source.offsetX), dy = toScreenY(target.offsetY - source.offsetY);

@@ -9,6 +9,7 @@ import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { rect } from '../common/rect';
 import type { UseResult } from '../common/logic';
 import { completeUse, waitForReturn } from './placement';
+import { setNativeRange } from '../common/entityUtils';
 import { canUseObject, setEntityName } from './entityUtils';
 import { createServerMap, setTile } from './serverMap';
 import { Controller, PlacementBinding, PlacementState, ServerEntity, ServerMap } from './serverInterfaces';
@@ -110,7 +111,7 @@ export function createInteractions(world: World, map: ServerMap): Interactions {
 			},
 		};
 		function attach(entity: ServerEntity) {
-			entity.interactRange = Math.min(range, entity.interactRange || 4);
+			setNativeRange(entity, range);
 			entity.interact = (target, client) => {
 				const { accountId, characterId, pony, interactionRevision } = client;
 				const revision = map.editor;

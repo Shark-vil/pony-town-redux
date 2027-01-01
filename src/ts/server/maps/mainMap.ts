@@ -10,7 +10,7 @@ import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
 import { footprint } from '../../common/elevation';
 import { dockBuilder, dockSurface } from '../editorDocks';
-import { addEditorScenery } from '../editorScenery';
+import { addEditorScenery, addEditorSign } from '../editorScenery';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
 	pickCandy, checkBasket, pickEgg, pickClover, positionClover, createBunny
@@ -2711,7 +2711,7 @@ export function createMainMap(world: World): ServerMap {
 	scenery('rock-t9p', entities.rock(98.63, 38.04));
 	scenery('rock-c2d', entities.rock(117.22, 24.63));
 
-	add(createSignWithText(70.5, 70.5, 'The 🍏 Server', formatAppleServerMessage(), entities.sign));
+	addEditorSign(world, map, 'town-info', createSignWithText(70.5, 70.5, 'The 🍏 Server', formatAppleServerMessage(), entities.sign), 'text');
 
 	addEntities(createToyStash(47.00, 55.00));
 
@@ -2765,7 +2765,7 @@ export function createMainMap(world: World): ServerMap {
 		};
 	};
 
-	add(createSign(70, 61.5, 'Letter Sign', give(entities.letter.type, `Here's your letter!`), entities.sign));
+	addEditorSign(world, map, 'letter-sign', createSign(70, 61.5, 'Letter Sign', give(entities.letter.type, `Here's your letter!`), entities.sign), 'item');
 
 	add(entities.mistletoe(43.00, 48.00));
 	add(entities.mistletoe(78.00, 85.70));
@@ -3580,7 +3580,7 @@ export function createMainMap(world: World): ServerMap {
 	addTorch(17.16, 90.21);
 	addTorch(22.25, 92.71);
 
-	add(createSign(77.06, 60.16, 'Rose sign', give(entities.rose.type, `Here's your rose!`), entities.sign));
+	addEditorSign(world, map, 'rose-sign', createSign(77.06, 60.16, 'Rose sign', give(entities.rose.type, `Here's your rose!`), entities.sign), 'item');
 
 	if (world.featureFlags.test) {
 		add(createSign(14.5, 70, 'Public Island', (_, client) => goToMap(world, client, 'public-island'), entities.signDebug));

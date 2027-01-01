@@ -62,7 +62,7 @@ export class MapPreview {
 				if (id) {
 					if (!this.templates.has(id)) {
 						this.templates.set(id, []);
-						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y));
+						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y, scene.signs?.[id]));
 					}
 					this.templates.get(id)!.push(entry);
 				} else addEntity(this.map, createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene));
@@ -88,7 +88,7 @@ export class MapPreview {
 			const visible = projectScenery(this.originals, layout, this.scene.docks);
 			for (const old of this.visibleScenery) {
 				const next = visible.get(old.id);
-				if (next && old.disabled === next.disabled && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
+				if (next && old.range === next.range && old.disabled === next.disabled && old.x === next.x && old.y === next.y && old.source === next.source && old.collision === next.collision) continue;
 				for (const part of this.baseScenery.get(old.id)!) removeEntity(this.map, part);
 				this.baseScenery.delete(old.id);
 			}
@@ -101,7 +101,8 @@ export class MapPreview {
 					const parts = members.map(([type, x, y, finish]) => {
 						const pos = sceneryPosition(item, anchor, { x, y });
 						const editor = item.collision === 'sprite' ? undefined : { collision: item.collision, range: item.range };
-						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor }, mockPaletteManager, this.scene);
+						const nativeRange = item.signKind || this.scene.sites?.[item.source] ? item.range : undefined;
+						const entity = createAnEntity(type, 0, pos.x, pos.y, { ...finish, editor, nativeRange }, mockPaletteManager, this.scene);
 						addEntity(this.map, entity);
 						return entity;
 					});

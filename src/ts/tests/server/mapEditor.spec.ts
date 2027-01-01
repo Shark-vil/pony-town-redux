@@ -35,7 +35,8 @@ import { createMainMap, updateMainMapSeason } from '../../server/maps/mainMap';
 import { createHouseMap, defaultHouseSave } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
 import { findTrees, updateTreehidingEntities } from '../../server/controllers/flyingCritterController';
-import { addEditorScenery, visibleScenery } from '../../server/editorScenery';
+import { createSignWithText } from '../../server/controllerUtils';
+import { addEditorScenery, addEditorSign, visibleScenery } from '../../server/editorScenery';
 import { checkElevation, defaults, prepareLayout, published } from '../../server/editorLayout';
 import { createServerMap, getMapInfo, loadMap, saveMap } from '../../server/serverMap';
 import { findOrCreateMapForClient, World } from '../../server/world';
@@ -1389,6 +1390,62 @@ describe('Map editor', () => {
 			const moved = { ...defaults(island), scenery: [{ ...pier, x: pier.x - 40, y: 15 }] };
 			for (const target of [createIslandMap(world, true), island])
 				expect(prepareLayout(world, target, moved, 1)).equal('Keep the boat trigger clear.');
+		});
+
+		it('keeps sign messages private and protects their action across edits, publication and reload', async () => {
+			const register = (target: ServerMap) => addEditorSign(world, target, 'guide',
+				createSignWithText(6, 2, 'Guide', 'Original'), 'text');
+			const id = 'base:guide';
+			register(map);
+			const opened = await send({ action: 'open' });
+			const before = partsOf(id)[0];
+			expect(opened.scene?.signs).eql({ [id]: { name: 'Guide', kind: 'text' } });
+			const [guest] = (await send({ action: 'people' })).people!;
+			await send({ action: 'grant', id: guest.id, rights: { edit: true, publish: true, bind: false } });
+			await send({ action: 'open' }, player);
+			const original = visibleScenery(map, defaults(map)).get(id)!;
+			expect(original).include({ signKind: 'text', range: 5 });
+			const item = { ...original, x: 8, range: 2, signText: 'See 127.0.0.1' };
+			const change = { action: 'change', object: item } as const;
+			for (const bad of [{ signKind: 'item' as const }, { range: 6 }, { signText: ' ' }, { signText: 'x'.repeat(97) },
+				{ collision: 'pass' as const }]) expect((await send({ action: 'change', object: { ...item, ...bad } })).error).a('string');
+			expect((await send(change, player)).error).contain('Bind');
+			expect((await send({ action: 'remove', id }, player)).error).contain('Bind');
+			expect((await send({ action: 'duplicate', id }, player)).error).contain('Bind');
+			expect((await send(change)).error).undefined;
+			Object.assign(player.pony, { x: 7, y: 2 });
+			interactWith(player, before);
+			expect(player.saysQueue.pop()!.slice(0, 2)).eql([before.id, 'Original']);
+			expect(await send(publish)).eql({});
+			admin.loading = player.loading = false;
+			const live = partsOf(id)[0];
+			expect(live).include({ x: 8, y: 2, interactRange: 2, name: 'Guide' });
+			before.interact!(before, player);
+			player.pony.x = 6;
+			interactWith(player, live);
+			expect(player.saysQueue).empty;
+			player.pony.x = 7;
+			interactWith(player, live);
+			expect(player.saysQueue.pop()!.slice(0, 2)).eql([live.id, 'See [LINK]']);
+			expect(admin.saysQueue).empty;
+			await send({ action: 'open' }, player);
+			expect((await send(rollback, player)).error).contain('Bind');
+			expect((await send({ action: 'defaults', confirm: true }, player)).error).contain('Bind');
+			const record = readFileSync(file, 'utf8');
+			const changed = createServerMap('main', 0, 2, 1);
+			addEditorSign(world, changed, 'guide', createSignWithText(6, 2, 'Guide', 'New'), 'item');
+			restoreEditor(world, changed);
+			expect(changed.editorIssue).to.exist;
+			expect(readFileSync(file, 'utf8')).equal(record);
+			const fresh = createServerMap('main', 0, 2, 1);
+			register(fresh);
+			world.maps.push(fresh);
+			restoreEditor(world, fresh);
+			expect(fresh.editorIssue).undefined;
+			const restored = partsOf(id, fresh)[0];
+			player.map = fresh;
+			interactWith(player, restored);
+			expect(player.saysQueue.pop()!.slice(0, 2)).eql([restored.id, 'See [LINK]']);
 		});
 
 		it('protects native groups with Bind through edits, rollback and defaults and round-trips the site', async () => {

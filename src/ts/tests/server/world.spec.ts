@@ -732,6 +732,12 @@ describe('World', () => {
 			const sign = map.regions.flatMap(r => r.entities).find(e => e.name === 'Trailhead')!;
 			world.setSeason(Season.Winter, Holiday.None);
 			interactWith(client, sign);
+			expect(client.saysQueue).empty;
+			client.isConnected = client.loading = true;
+			interactWith(client, sign);
+			expect(client.saysQueue).empty;
+			client.loading = false;
+			interactWith(client, sign);
 			expect(client.saysQueue).deep.equal([[sign.id, 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take', MessageType.System]]);
 			client.pony.y = sign.y + 5;
 			interactWith(client, sign);

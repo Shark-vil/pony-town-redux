@@ -269,6 +269,7 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	return {
 		baseWidth: map.editor?.baseWidth || map.width, baseHeight: map.editor?.baseHeight || map.height,
 		sites: map.placementStates && sites,
+		signs: map.editorSigns && Object.fromEntries(map.editorSigns),
 		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
@@ -421,7 +422,7 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	for (const [id, item] of after) {
 		const old = before.get(id);
 		before.delete(id);
-		if (old && old.disabled === item.disabled && old.source === item.source && old.label === item.label &&
+		if (old && old.signText === item.signText && old.disabled === item.disabled && old.source === item.source && old.label === item.label &&
 			old.collision === item.collision && old.range === item.range && old.x + dx === item.x && translateY(old.y, dy) === item.y) continue;
 		replaced.add(id);
 		const { bindings } = map.editorScenery!.get(item.source)!;

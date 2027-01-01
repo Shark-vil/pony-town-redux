@@ -1358,6 +1358,8 @@ export interface WallStyle {
 
 export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
 	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number; use?: boolean };
+	/** A shorter reach for a native interaction. Keep its original pick bounds. */
+	nativeRange?: number;
 	buildSeason?: Season;
 	buildColor?: number;
 	buildDirection?: number;

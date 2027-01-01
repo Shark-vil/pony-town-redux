@@ -1,6 +1,6 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
-import type { DockInfo, EditorGrant, EditorLayout } from '../common/mapEditor';
+import type { DockInfo, EditorGrant, EditorLayout, SignInfo } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
 	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
@@ -166,6 +166,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 	docks?: Map<string, ServerDock>;
 	/** Fixed shore and water before island owners load or paint their floors. */
 	dockGround?: Uint8Array;
+	editorSigns?: Map<string, SignInfo>;
 	editorScenery?: Map<string, { parts: ServerEntity[]; dormant: ServerEntity[]; bindings?: PlacementBinding[] }>;
 	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
 	placementStates?: Map<string, PlacementState>;

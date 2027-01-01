@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { createEntity, editorEntities, getEntityKeys, spider } from '../common/entities';
+import { createEntity, editorEntities, getEntityKeys, sign, spider } from '../common/entities';
+import { validUseMessage } from '../common/logic';
+import { filterBadWords } from '../common/swears';
 import { EntityFlags, ServerFlags } from '../common/interfaces';
 import {
-	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryPosition, sceneryRoot, SceneryObject
+	baseSceneryId, copyCount, EditorBounds, EditorLayout, groupParts, MapObject, projectScenery, sceneryPosition, sceneryRoot, SceneryObject, SignInfo
 } from '../common/mapEditor';
 import { roundPosition } from '../common/positionUtils';
 import { EDITOR_SCENERY_LIMIT, HOUSE_ENTITY_LIMIT } from './constants';
 import { dockPlan } from './editorDocks';
-import { setEntityName } from './entityUtils';
+import { filterUrls } from './chat';
+import { signReader } from './controllerUtils';
+import { setNativeRange } from '../common/entityUtils';
+import { canUseObject, setEntityName } from './entityUtils';
 import { ServerEntity, ServerMap } from './serverInterfaces';
 import { translateY } from './serverMap';
 import type { World } from './world';
@@ -20,8 +25,25 @@ export function validLabel(label: string) {
 	return typeof label === 'string' && label.length <= 48 && !/[\x00-\x1f\x7f]/.test(label);
 }
 
+function bindSign(world: World, map: ServerMap, entity: ServerEntity, text?: string) {
+	const read = text ? signReader(filterBadWords(filterUrls(text.trim()))) : entity.interact!;
+	entity.interact = (target, client) => {
+		if (target === entity && canUseObject(world, map, client, entity)) read(entity, client);
+	};
+}
+
+/** Only fixed, stateless sign callbacks can be copied. Author overrides are confined to text signs. */
+export function addEditorSign(world: World, map: ServerMap, key: string, entity: ServerEntity, kind: SignInfo['kind']) {
+	if (entity.type !== sign.type || !entity.interact || !entity.name || entity.interactRange !== 5) throw new Error('Invalid editor sign');
+	register(world, map, key, entity, [], { name: entity.name, kind });
+}
+
 /** Map builders give one permanent name to the anchor and all of its attachments. */
 export function addEditorScenery(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[] = []) {
+	register(world, map, name, value, dormant);
+}
+
+function register(world: World, map: ServerMap, name: string, value: ServerEntity | ServerEntity[], dormant: ServerEntity[], info?: SignInfo) {
 	const id = 'base:' + name;
 	const entries = map.editorScenery ||= new Map();
 	const parts = Array.isArray(value) ? value : [value];
@@ -29,7 +51,7 @@ export function addEditorScenery(world: World, map: ServerMap, name: string, val
 	const tree = parts.some(p => (p.serverFlags || 0) & ServerFlags.TreeCrown);
 	if (!baseSceneryId.test(id) || new Set(all).size !== all.length || entries.has(id) || entries.size >= EDITOR_SCENERY_LIMIT ||
 		!(tree ? parts.length >= 2 && all.length <= 5 : all.length === 1 && editorEntities.some(item => item.type === parts[0].type)) ||
-		all.some(e => !inside(e.x, e.y, map) || e.id || e.region || e.client || e.serverUpdate || e.interact || e.interactAction !== undefined || e.trigger ||
+		all.some(e => !inside(e.x, e.y, map) || e.id || e.region || e.client || e.serverUpdate || (e.interact && !info) || e.interactAction !== undefined || e.trigger ||
 			e.triggerBounds || e.onCrop || e.options?.editor || e.islandSceneryKey || e.waypoints || e.boop ||
 			(e.flags & (EntityFlags.Movable | EntityFlags.Debug)) || (e.flags & EntityFlags.Critter) && e.type !== spider.type)) {
 		throw new Error('Invalid removable scenery: ' + id);
@@ -41,11 +63,15 @@ export function addEditorScenery(world: World, map: ServerMap, name: string, val
 	// The originals can move or disappear on publication. Their template never follows the live region.
 	dormant.forEach(roundPosition);
 	entries.set(id, { parts: parts.map(e => ({ ...e, id: 0, region: undefined })), dormant });
+	if (info) {
+		(map.editorSigns ||= new Map()).set(id, info);
+		bindSign(world, map, parts[0]);
+	}
 }
 
 function original(map: ServerMap, layout: EditorLayout, id: string) {
 	const anchor = map.editorScenery?.get(id)?.parts[0];
-	return anchor && sceneryRoot(id, getEntityKeys()[anchor.type], anchor.x + layout.offsetX, translateY(anchor.y, layout.offsetY));
+	return anchor && sceneryRoot(id, getEntityKeys()[anchor.type], anchor.x + layout.offsetX, translateY(anchor.y, layout.offsetY), map.editorSigns?.get(id));
 }
 
 export function visibleScenery(map: ServerMap, layout: EditorLayout) {
@@ -59,9 +85,11 @@ function validEdit(item: SceneryObject) {
 		typeof item.source === 'string' && baseSceneryId.test(item.source) &&
 		typeof item.id === 'string' && (item.id === item.source || /^[a-f0-9-]{36}$/.test(item.id)) &&
 		typeof item.sprite === 'string' && Number.isFinite(item.x) && Number.isFinite(item.y) && validLabel(item.label) &&
-		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 4 &&
+		['sprite', 'pass', 'block'].includes(item.collision) && Number.isInteger(item.range) && item.range >= 1 && item.range <= 5 &&
+		(item.signKind === undefined || item.signKind === 'text' || item.signKind === 'item') &&
+		(item.signText === undefined || item.signKind === 'text' && validUseMessage(item.signText)) &&
 		(item.disabled === undefined || item.disabled === true) &&
-		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled'].includes(k));
+		Object.keys(item).every(k => ['id', 'source', 'version', 'sprite', 'x', 'y', 'collision', 'label', 'range', 'disabled', 'signText', 'signKind'].includes(k));
 }
 
 export function validScenery(layout: EditorLayout) {
@@ -96,7 +124,11 @@ export function sceneryError(map: ServerMap, layout: EditorLayout) {
 		if (!source || getEntityKeys()[source.parts[0].type] !== item.sprite) return 'Scenery template unavailable for ' + item.source + '.';
 		const dock = map.docks?.get(item.source);
 		const { parts, bindings, dormant } = source;
-		if (bindings ? item.collision !== 'sprite' : item.range !== 4) return 'Check the native collision and Use range.';
+		const info = map.editorSigns?.get(item.source);
+		if (item.signKind !== info?.kind) return 'Sign type changed for ' + item.source + '.';
+		if (bindings || info) {
+			if (item.collision !== 'sprite' || item.range > (info ? 5 : 4)) return 'Check the native collision and Use range.';
+		} else if (item.range !== 4) return 'Check the scenery range.';
 		if (item.disabled && !dock?.route || dock && item.collision !== 'sprite') return 'Check the dock route and fixed collision.';
 		if (parts.length > 1 && item.collision === 'block') return 'Use Sprite or Walk through for the whole group.';
 		if (!fits(map, layout, item)) return 'Keep all of ' + item.source + ' inside the map.';
@@ -115,6 +147,10 @@ export function sceneryParts(world: World, map: ServerMap, item: SceneryObject):
 		const entity: ServerEntity = item.collision === 'sprite' ? { ...part, x, y } :
 			createEntity(part.type, 0, x, y, { ...part.options, editor: { collision: item.collision, range: item.range } }, world);
 		entity.editorSceneryId = item.id;
+		if (map.editorSigns?.has(item.source)) {
+			setNativeRange(entity, item.range);
+			bindSign(world, map, entity, item.signText);
+		}
 		if (item.label && (!dock && !bindings || part === parts[0])) setEntityName(entity, item.label);
 		return entity;
 	});

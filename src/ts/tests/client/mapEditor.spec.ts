@@ -907,6 +907,31 @@ describe('Map editor', () => {
 		expect(editor.blueprint).undefined;
 	});
 
+	it('searches the template name and resets only the registered sign override', () => {
+		const access = { bind: false };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const sign = { name: 'Welcome', kind: 'text' as const };
+		const item = sceneryRoot('base:trail', 'sign', 6, 2, sign);
+		editor.preview = { scene: { signs: { [item.id]: sign } } } as any;
+		editor.inspectable = [item];
+		editor.find = 'welcome';
+		editor.findObjects();
+		expect(editor.matches).eql([item]);
+		editor.select(item);
+		expect(editor.locked).true;
+		editor.signText('Private');
+		expect(editor.scenery?.signText).undefined;
+		access.bind = true;
+		editor.signText('Visitor');
+		expect(editor.pendingObject).true;
+		expect(editor.scenery?.signText).equal('Visitor');
+		expect(item.signText).undefined;
+		editor.signText('');
+		expect(editor.pendingObject).false;
+		expect(editor.scenery?.range).equal(5);
+	});
+
 	it('names the template and losses before changing a draft and cancels without sending', () => {
 		const access = { map: 'main', instance: 'private', revision: 3 };
 		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);

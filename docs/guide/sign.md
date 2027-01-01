@@ -6,7 +6,7 @@
 
    ```ts
    const sign = createSignWithText(16, 15, 'Trailhead', 'Welcome to Expedition!\nTree: gather • Box: store • Sign by box: take');
-   world.addEntity(sign, map);
+   addEditorSign(world, map, 'trailhead', sign, 'text');
    ```
 
 2. Add this second sign just below those lines. The file already imports the helper from `../../../server/sdk`.
@@ -20,6 +20,8 @@
 4. Follow the dirt path down from Trailhead. Click **Orchard** three tiles south of spawn, five tiles south of Trailhead. Only you should see **Welcome to the orchard!** above it.
 
 If you see no bubble, walk closer than five tiles. A returning character can start away from spawn. To undo, remove the two new lines and repeat step 3.
+
+For an editable sign, use `addEditorSign(world, map, 'orchard', orchard, 'text')` instead of `world.addEntity(orchard, map)`. The [map builder](/source/src/ts/server/editorScenery.ts.txt) keeps the template and its permanent key. Use the standard sign and a stateless private reply. Keep the key and registration while either saved revision depends on it. [Edit a sign](./editor.md#edit-a-sign) describes the map controls.
 
 ## Follow the click
 

@@ -13,6 +13,7 @@ import {
 } from './colliders';
 import { times, hasFlag } from './utils';
 import { rect } from './rect';
+import { setNativeRange } from './entityUtils';
 import { entityBounds } from '../generated/gameplay';
 import { fabric, cabinet, seating, storageBox, upholstery } from './furniture';
 
@@ -47,6 +48,8 @@ export function createEntity(
 			base.flags &= ~EntityFlags.CanCollideWith;
 			base.colliders = base.collidersBounds = undefined;
 		}
+	} else if (options?.nativeRange !== undefined) {
+		setNativeRange(base, options.nativeRange);
 	}
 	return base;
 }

@@ -84,6 +84,14 @@ export interface SceneryObject extends MapObject {
 	version: 1;
 	/** Hide the registered dock sign and stop departures and arrivals. */
 	disabled?: true;
+	/** Optional single-line replacement for a registered information sign. */
+	signText?: string;
+	signKind?: SignInfo['kind'];
+}
+
+export interface SignInfo {
+	name: string;
+	kind: 'text' | 'item';
 }
 
 export interface DockInfo {
@@ -114,8 +122,10 @@ export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[])
 	return attachment && item.id !== item.source ? shown.concat(attachment) : shown;
 }
 
-export function sceneryRoot(id: string, sprite: string, x: number, y: number): SceneryObject {
-	return { id, source: id, version: 1, sprite, x, y, label: '', collision: 'sprite', range: 4 };
+export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo): SceneryObject {
+	const root: SceneryObject = { id, source: id, version: 1, sprite, x, y, label: '', collision: 'sprite', range: sign ? 5 : 4 };
+	if (sign) root.signKind = sign.kind;
+	return root;
 }
 
 // Derive positions from the original anchors in pixels so repeated moves never separate attachments.
@@ -190,6 +200,7 @@ export interface EditorScene {
 	docks?: DockInfo[];
 	/** Public labels of native groups. Callbacks and session state stay on the server. */
 	sites?: Record<string, string[]>;
+	signs?: Record<string, SignInfo>;
 	x: number;
 	y: number;
 }

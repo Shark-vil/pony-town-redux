@@ -67,7 +67,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	findObjects() {
 		const query = this.find.trim().toLowerCase();
 		this.matches = query ? this.inspectable.filter(item =>
-			[item.id, item.sprite, item.label, item.logic?.key, ...this.siteNames(item) || []]
+			[item.id, item.sprite, item.label, item.logic?.key, this.signInfo(item)?.name, ...this.siteNames(item) || []]
 				.some(text => text?.toLowerCase().includes(query))) : this.inspectable;
 	}
 	blueprint?: 'use' | 'logic';
@@ -321,7 +321,20 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site);
+		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign);
+	}
+	private signInfo(item: MapObject) {
+		return 'source' in item ? this.preview?.scene?.signs?.[(item as SceneryObject).source] : undefined;
+	}
+	get sign() {
+		return this.selected && this.signInfo(this.selected);
+	}
+	signText(value: string) {
+		const item = this.scenery;
+		if (item && this.sign?.kind === 'text' && !this.locked && !this.busy) {
+			if (value) item.signText = value;
+			else delete item.signText;
+		}
 	}
 	private siteNames(item: MapObject) {
 		return 'source' in item ? this.preview?.scene?.sites?.[(item as SceneryObject).source] : undefined;
@@ -349,6 +362,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return this.selected && this.preview?.baseScenery.get(this.selected.id);
 	}
 	get partNames() {
+		if (this.sign) return this.sign.name + (this.sign.kind === 'text' ? ' · Private message' : ' · Fixed item action');
 		if (this.site) return 'Native · ' + this.site.join(' · ');
 		if (this.dock) return this.parts?.length + ' parts · boat, planks, lights and collision. Move in whole tiles over water.';
 		return this.parts?.map(p => getEntityKeys()[p.type].replace(/-/g, ' ')).join(' · ');
@@ -652,7 +666,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		for (const item of this.inspectable) {
 			const selected = item.id === this.selected?.id;
 			if ('source' in item && (!selected || this.tool !== 'Inspect')) continue;
-			if (selected && this.tool === 'Inspect' && !this.scenery) {
+			if (selected && this.tool === 'Inspect' && (!this.scenery || this.sign)) {
 				ctx.beginPath();
 				ctx.ellipse(item.x * tileWidth, item.y * tileHeight, item.range * tileWidth, item.range * tileHeight, 0, 0, 2 * Math.PI);
 				ctx.strokeStyle = 'rgba(255,255,255,.8)';

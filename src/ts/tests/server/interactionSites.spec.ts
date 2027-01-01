@@ -1,15 +1,20 @@
 import '../lib';
 import { expect } from 'chai';
 import { randomUUID } from 'node:crypto';
+import { createEntity, letter, rose } from '../../common/entities';
+import { entityInRange } from '../../common/entityUtils';
+import { decodeUpdate } from '../../common/encoders/updateDecoder';
+import { encodeRegionSimple } from '../updatePackets';
 import { TileType } from '../../common/interfaces';
 import { emptyGraph, LogicGraph } from '../../common/logicGraph';
 import { SceneryObject } from '../../common/mapEditor';
 import { placeChest } from '../../modes/expedition/server/chest';
 import { placeGatheringSpots } from '../../modes/expedition/server/gathering';
 import { createInventory } from '../../modes/expedition/server/inventory';
-import { expedition } from '../../modes/expedition/server';
+import { createExpedition, expedition } from '../../modes/expedition/server';
 import { checkElevation, defaults, prepareLayout, published, resize, scene } from '../../server/editorLayout';
 import { visibleScenery } from '../../server/editorScenery';
+import { createMainMap } from '../../server/maps/mainMap';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { interactWith } from '../../server/playerUtils';
 import { createInteractions, mapLogic } from '../../server/sdk';
@@ -56,6 +61,78 @@ describe('Native interaction sites', () => {
 		world.maps.push(map = createServerMap('expedition', 0, 4, 4, TileType.Grass));
 		owner = join();
 		other = join();
+	});
+
+	for (const source of ['trailhead', 'wood-chest', 'branch-pine']) {
+		it('keeps the published ' + source + ' range and pick bounds on the client', () => {
+			world.maps.push(map = createExpedition(world));
+			owner = join();
+			const id = 'base:' + source;
+			const sign = source === 'trailhead' ? { signText: 'Private reply' } : {};
+			apply(edit([{ ...site(id), ...sign, range: 1 }]));
+			const parts = live(id);
+			expect(parts).not.empty;
+			for (const part of parts) {
+				const packet = decodeUpdate(encodeRegionSimple(part.region!, owner));
+				const update = packet.updates.find(e => e.id === part.id)!;
+				expect(JSON.stringify(packet)).not.contain('Private reply');
+				const copy = createEntity(update.type!, part.id, update.x!, update.y!, update.options || {}, world);
+				expect(copy.interactBounds).eql(part.interactBounds);
+				for (const d of [1.25, 0.75]) {
+					Object.assign(owner.pony, { x: part.x - d, y: part.y });
+					expect(entityInRange(part, owner.pony)).equal(d < 1);
+					expect(entityInRange(copy, owner.pony)).equal(d < 1);
+				}
+			}
+		});
+	}
+
+	it('registers all Expedition templates and keeps independent sign messages through move, copy and restore', () => {
+		world.maps.push(map = createExpedition(world));
+		owner = join();
+		other = join();
+		expect(map.regions.flatMap(r => r.entities).every(e => e.editorSceneryId && map.editorScenery?.has(e.editorSceneryId))).true;
+		expect(site('base:trail-small-rock').sprite).equal('rock-2');
+		const id = 'base:trailhead';
+		const copy = { ...site(id), id: randomUUID(), x: 12, signText: 'Copy' };
+		apply(edit([copy]));
+		act(owner, copy.id);
+		const sign = live(id)[0];
+		apply(edit([copy, { ...site(id), signText: 'East' }]));
+		expect(live(id)[0]).not.equal(sign);
+		act(owner, id);
+		apply(edit([{ ...copy, x: 25 }], [id]));
+		expect(live(id)).empty;
+		act(other, copy.id);
+		expect(owner.saysQueue.map(s => s[1])).eql(['Copy', 'East']);
+		expect(other.saysQueue.map(s => s[1])).eql(['Copy']);
+		apply();
+		expect(live(copy.id)).empty;
+		act(owner, id);
+		expect(owner.saysQueue.at(-1)![1]).contain('Welcome to Expedition!');
+	});
+
+	it('preserves the fixed item sign action on a duplicate and retires the original', () => {
+		world.maps.push(map = createMainMap(world));
+		owner = join();
+		other = join();
+		const id = 'base:letter-sign', original = live(id)[0];
+		const copy = { ...site(id), id: randomUUID(), x: 60 };
+		expect(prepareLayout(world, map, edit([{ ...copy, signText: 'Something else' }]), 1)).a('string');
+		expect(prepareLayout(world, map, edit([{ ...copy, signKind: 'text', signText: 'Something else' }]), 1)).a('string');
+		apply(edit([copy], [id]));
+		expect(live(id)).empty;
+		Object.assign(owner.pony, { x: 69, y: 61 });
+		interactWith(owner, original);
+		expect(owner.pony.options?.hold).undefined;
+		act(owner, copy.id);
+		expect(owner.pony.options?.hold).equal(letter.type);
+		act(owner, copy.id);
+		expect(owner.pony.options?.hold).undefined;
+		act(other, 'base:rose-sign');
+		expect(other.pony.options?.hold).equal(rose.type);
+		expect(owner.saysQueue.map(s => s[1])).eql(["Here's your letter!"]);
+		expect(other.saysQueue.map(s => s[1])).eql(["Here's your rose!"]);
 	});
 
 	it('preserves both chest controls and contents on a move while duplicates have independent state', () => {
