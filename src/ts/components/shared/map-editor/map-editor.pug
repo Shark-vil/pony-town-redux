@@ -11,9 +11,9 @@
 		fa-icon([icon]="icons.faTimes")
 
 .modal-body.p-2
-	blueprint-editor(*ngIf="graphOpen && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="finishGraph()")
-	logic-editor(*ngIf="logicOpen && selected as copy", [item]="copy", (bind)="finishLogic($event)", (back)="finishLogic()")
-	.controls.mb-2(*ngIf="!graphOpen && !logicOpen")
+	blueprint-editor(*ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="finishGraph()")
+	logic-editor(*ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="finishLogic()")
+	.controls.mb-2(*ngIf="!blueprint")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")
 				fa-icon([icon]="icons.faUndo")
@@ -28,7 +28,7 @@
 			button.btn.btn-sm.btn-default((click)="pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
 			button.btn.btn-sm.btn-default((click)="grid = !grid; draw()", [attr.aria-pressed]="grid", [class.active]="grid") Grid
 		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
-	.workspace([class.test]="playing", [class.d-none]="graphOpen || logicOpen")
+	.workspace([class.test]="playing", [class.d-none]="blueprint")
 		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
 			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
 			(pointerup)="up($event)", (lostpointercapture)="lost()", (contextmenu)="$event.preventDefault()",
@@ -90,12 +90,11 @@
 							label(*ngIf="item.binding as use") Operation
 								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
-						.pair(*ngIf="access.bind && operations.length && !item.logic")
-							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="graphOpen = true") {{item.binding?.graph ? 'Edit Blueprint' : 'Blueprint'}}
-							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
 						.pair(*ngIf="access.bind")
-							button.btn.btn-sm.btn-default(#logicOpener type="button", (click)="logicOpen = true") {{item.logic ? 'Edit logic' : 'Object logic'}}
+							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="openBlueprint()") Blueprint
+							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
 							button.btn.btn-sm.btn-default(*ngIf="item.logic", (click)="removeLogic()") Remove logic
+						small(*ngIf="item.binding") {{item.binding.graph ? 'Use v1 graph' : 'Direct Use'}} · Open Blueprint for Use v1 recipes and stepping.
 						small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
 						ng-container(*ngIf="operation as op")
 							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
@@ -151,7 +150,7 @@
 							custom-checkbox([(checked)]="person.publish", [disabled]="!person.edit") Publish
 						button.btn.btn-sm.btn-default((click)="grant(person)", [disabled]="busy") Save access
 
-.modal-footer.py-2(*ngIf="!graphOpen && !logicOpen")
+.modal-footer.py-2(*ngIf="!blueprint")
 	ng-container(*ngIf="publishAction as action; else closing")
 		span.me-auto(role="alert") {{action === 'publish' ? 'Publish this draft' : 'Restore the previous map'}} and refresh this map for all players? Other drafts will close.
 		button.btn.btn-default((click)="publishAction = undefined", [disabled]="busy") Keep editing

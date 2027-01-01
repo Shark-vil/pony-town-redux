@@ -939,6 +939,36 @@ describe('Map editor', () => {
 		});
 		afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
+		it('restores a dynamic schema 2 list in both revisions and retains the explicit new type version', async () => {
+			await send({ action: 'open' });
+			const item = (await send({ action: 'place', sprite, x: 3, y: 4 })).layout!.objects[0];
+			const old: ObjectLogic = { graph: {
+				schema: 2, variables: [{ name: 'bag', type: 'list:number', scope: 'object', initial: [] }],
+				nodes: [{ id: 'use', op: 'event.use', version: 1 }, { id: 'set', op: 'var.set', version: 1, name: 'bag' },
+					{ id: 'pick', op: 'logic.select', version: 1, values: { condition: true, then: [1, 2], else: [3, 4] } }],
+				execution: [['use.next', 'set.in']], values: [['pick.result', 'set.value']],
+			} };
+			for (const logic of [old, { graph: { ...old.graph, types: 1 as const } }]) {
+				expect((await send({ action: 'change', object: { ...item, logic } })).error).undefined;
+				expect(await send(publish)).eql({});
+				const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				restoreEditor(world, fresh);
+				expect(fresh.editorIssue).undefined;
+				expect(fresh.editor!.layout.objects[0].logic).eql(logic);
+				if (logic !== old) expect(fresh.editor!.previous!.objects[0].logic).eql(old);
+				admin.loading = player.loading = false;
+				expect((await send({ action: 'open' })).error).undefined;
+			}
+			const record = JSON.parse(readFileSync(file, 'utf8'));
+			record.previous.objects[0].logic.graph.types = 999;
+			const raw = JSON.stringify(record);
+			writeFileSync(file, raw);
+			const invalid = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			restoreEditor(world, invalid);
+			expect(invalid.editorIssue).not.undefined;
+			expect(readFileSync(file, 'utf8')).equal(raw);
+		});
+
 		it('round-trips base scenery overrides by permanent identity and rolls them back', async () => {
 			const eligible = barrel(9.5, 5.5);
 			const other = barrel(9.5, 5.5);

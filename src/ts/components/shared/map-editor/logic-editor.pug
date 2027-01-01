@@ -1,7 +1,9 @@
 .toolbar.mb-2
 	strong.me-2 Blueprint · Logic
+	button.btn.btn-sm.btn-default(*ngIf="operations.length && !item.logic && !index" type="button", (click)="legacy.emit()", title="Open the compatibility editor for Use, Wait and one registered action") Use v1 recipes
 	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
-	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") Add node
+	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") {{link ? 'Add connected node' : 'Add node'}}
+	button.btn.btn-sm.btn-default(*ngIf="link as pin" type="button", (click)="breakPin(pin)") Disconnect pin
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
 	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!issue") Save draft
@@ -15,7 +17,7 @@
 .board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
 	section.library(*ngIf="panelOpen" aria-label="Graph and nodes")
 		strong Graph
-		small Several events, variables, typed wires and loops. Schema 2.
+		small Schema 2 · Events, actions and pure values. Select a pin to filter compatible nodes.
 		label Node catalog
 			input.form-control.form-control-sm(type="search" placeholder="Find a node", [(ngModel)]="search")
 		ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(search) }")
@@ -43,7 +45,7 @@
 				.pins.in
 					button.pin(type="button", *ngFor="let pin of node.inputs; trackBy: trackPin", [class]="'pin ' + pin.type",
 						[class.connected]="pinConnected(pin.port)", [class.linkable]="linkable(pin.port)", [class.error]="issue?.node === node.id && issue?.port === pin.name",
-						[attr.aria-pressed]="link === pin.port", [attr.data-port]="pin.port", [attr.aria-label]="'Input ' + pin.port",
+						[attr.aria-pressed]="link === pin.port", [attr.data-port]="pin.port", [attr.aria-label]="'Input ' + endpoint(pin.port)",
 						(pointerdown)="pinDown($event, pin.port)", (click)="pinClick($event, pin.port)")
 						i
 						span {{pin.label}}
@@ -74,6 +76,8 @@
 		ng-container(*ngIf="selectedNode as node")
 			strong {{nodeTitle(node)}}
 			ng-container(*ngIf="nodeSpec(node) as spec")
+				small {{spec.category}} · {{spec.execIn ? 'Action' : spec.exec.length ? 'Event' : 'Pure value'}}
+				small(*ngIf="spec.operation") {{operationHelp(spec)}}
 				label(*ngIf="spec.name")
 					| Name ({{spec.name}})
 					select.form-select.form-select-sm(*ngIf="spec.name === 'variable'", [ngModel]="node.name", (ngModelChange)="setName(node.id, $event)")
@@ -109,12 +113,13 @@
 			input.form-control.form-control-sm(#name type="text", maxlength="32", placeholder="New variable", aria-label="New variable name")
 			button.btn.btn-sm.btn-default(type="submit") Add variable
 .toolbar.mt-2
-	small.me-auto(role="status") {{error || (link ? 'Choose the matching pin, or press Escape.' : 'Drag between pins, or select two, to connect. Select a wire to disconnect it.')}}
+	small.me-auto(role="status") {{error || (link ? 'Choose a pin or Add connected node. Escape cancels.' : 'Drag between pins, or select two, to connect. Select a wire to disconnect it.')}}
 	button.btn.btn-default((click)="back.emit()") Back
 	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!issue") Use logic
 
 ng-template(#catalogList let-entries)
 	small(*ngIf="!entries.length") No matching nodes.
-	button.btn.btn-sm.btn-default.catalog-entry(type="button", *ngFor="let entry of entries; trackBy: trackEntry", (click)="selectEntry(entry)")
-		strong {{entry.spec.category}} · {{entry.spec.title}}
-		small {{entry.spec.op}}
+	button.btn.btn-sm.btn-default.catalog-entry(type="button", *ngFor="let entry of entries; trackBy: trackEntry", [title]="entry.detail", (click)="selectEntry(entry)")
+		fa-icon([icon]="icon(entry.spec)", aria-hidden="true")
+		span {{entry.spec.title}}{{entry.variable ? ' · ' + entry.variable : ''}}
+		small {{entry.pin || entry.spec.category}}

@@ -17,11 +17,15 @@ section > * { flex-shrink: 0; }
 label { margin: 0; }
 small { font-size: 13px; }
 .catalog-entry {
-	display: block;
+	display: flex;
+	align-items: center;
+	gap: 5px;
 	width: 100%;
 	text-align: left;
 	white-space: normal;
-	small { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+	overflow-wrap: anywhere;
+	span { flex: 1; line-height: 1.15; }
+	small { font-size: 11px; }
 }
 output { overflow-wrap: anywhere; }
 

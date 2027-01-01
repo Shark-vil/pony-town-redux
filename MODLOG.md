@@ -15,3 +15,5 @@ See the [revision matrix and reproduction](plans/framework-log.md#january-author
 After c5821158, closed the server end of the frame test connections. [Reproduction and retry](plans/audits/verify-later-logic.md#socket-teardown-replay) cover 50 clean exits and the MongoDB-enabled tools suite.
 
 After e43e31a8, implemented the previously declared LogicContext.run and the schema 2 operation adapter. See [server checks, parity gaps and next step](plans/framework-log.md#one-registered-use-path).
+
+After e02ae030, unified Blueprint entry, added contextual creation in both formats and kept older dynamic lists readable. See [browser and compatibility checks](plans/framework-log.md#one-blueprint-entry-and-contextual-wires).

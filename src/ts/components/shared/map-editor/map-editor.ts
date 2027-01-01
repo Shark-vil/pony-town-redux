@@ -27,7 +27,6 @@ type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 export class MapEditor implements OnInit, OnDestroy {
 	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
 	@ViewChild('graphOpener') graphOpener?: ElementRef<HTMLButtonElement>;
-	@ViewChild('logicOpener') logicOpener?: ElementRef<HTMLButtonElement>;
 	@Output() close = new EventEmitter<void>();
 	readonly icons = icons;
 	readonly tiles = editorTiles;
@@ -49,7 +48,11 @@ export class MapEditor implements OnInit, OnDestroy {
 	publishAction?: 'publish' | 'rollback';
 	selected?: MapObject;
 	inspectable: MapObject[] = [];
-	graphOpen = false;
+	blueprint?: 'use' | 'logic';
+	openBlueprint() {
+		if (!this.selected || !this.access.bind) return;
+		this.blueprint = this.selected.binding ? 'use' : 'logic';
+	}
 	trader?: TraderPrefab;
 	operations: MapOperation[] = [];
 	private original?: MapObject;
@@ -69,7 +72,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	private origin = { x: 0, y: 0 };
 	private drag?: { id: number; start: Point; center: Point; pointer: Point; pan: boolean; object?: MapObject };
 	private frame = 0;
-	private focusAfterGraph?: 'graph' | 'logic';
+	private focusAfterGraph = false;
 	private resize?: ResizeObserver;
 	private changes?: Subscription;
 	private token?: string;
@@ -172,11 +175,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	cancel() {
 		if (this.busy) return;
-		if (this.logicOpen) {
-			this.finishLogic();
-			return;
-		}
-		if (this.graphOpen) {
+		if (this.blueprint) {
 			this.finishGraph();
 			return;
 		}
@@ -279,7 +278,6 @@ export class MapEditor implements OnInit, OnDestroy {
 		selected.binding = directUse(trade, { ...offer });
 		this.error = '';
 	}
-	logicOpen = false;
 	removeLogic() {
 		delete this.selected?.logic;
 	}
@@ -288,8 +286,8 @@ export class MapEditor implements OnInit, OnDestroy {
 			delete this.selected.logic;
 			this.selected.binding = binding;
 		}
-		this.graphOpen = false;
-		this.focusAfterGraph = 'graph';
+		this.blueprint = undefined;
+		this.focusAfterGraph = true;
 		this.draw();
 	}
 	finishLogic(logic?: ObjectLogic) {
@@ -297,9 +295,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			delete this.selected.binding;
 			this.selected.logic = logic;
 		}
-		this.logicOpen = false;
-		this.focusAfterGraph = 'logic';
-		this.draw();
+		this.finishGraph();
 	}
 	setOperation(id: string) {
 		if (!this.selected || !this.access.bind) return;
@@ -414,7 +410,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.graphOpen || this.logicOpen || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.blueprint || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;
@@ -445,9 +441,8 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.frame = requestAnimationFrame(() => {
 			this.frame = 0;
 			if (this.focusAfterGraph) {
-				const opener = this.focusAfterGraph === 'logic' ? this.logicOpener : this.graphOpener;
-				this.focusAfterGraph = undefined;
-				opener?.nativeElement.focus({ preventScroll: true });
+				this.focusAfterGraph = false;
+				this.graphOpener?.nativeElement.focus({ preventScroll: true });
 			}
 			if (this.preview) this.render(this.preview);
 		});

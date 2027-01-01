@@ -2,12 +2,20 @@
 
 Object logic gives a placed object variables and event handlers. You write it as a TypeScript [Behavior](/source/src/ts/common/logic.ts.txt) or as a schema 2 [Blueprint graph](/source/src/ts/common/logicGraph.ts.txt). A graph compiles to a `Behavior`, and both act through the same `LogicContext` on the server.
 
-Select an object in **Map editor** and choose **Object logic** to open the Logic canvas. It adds events, actions, variables and typed wires with the same catalog, names and limits as the TypeScript SDK. **Save draft** downloads `logic.json`; **Load draft** checks a file and keeps your work on error. Both preserve the binding's `key` and `area`, including through Undo and Redo. The complete binding must fit the 3,000-byte limit before it can be applied or exported. **Use logic → Apply → Publish** keeps the existing draft and live map boundaries. The separate [Blueprint](./blueprint.md) canvas edits Use v1; one object carries either a Use binding or object logic.
+In **Map editor**, select a decorative copy and choose **Blueprint**. The Logic canvas edits schema 2. A copy with direct Use or a schema 1 graph opens the [Use v1 editor](./blueprint.md) instead. You can also choose **Use v1 recipes** on a new, empty canvas. Opening either editor leaves the binding alone.
+
+Drag a pin to empty canvas or select a pin and choose **Add connected node**. The picker offers matching nodes from this mode, with the first compatible pin in declaration order shown on the right. Search by name or operation ID. Use Up, Down and Enter or tap a result. The picker supports both directions on execution and value wires. **Undo** removes the new node and wire together. Escape cancels the picker or connection. A failed drop leaves the old connection intact.
+
+A data input takes one wire and an execution output has one destination. Use **Sequence** for several actions. **Disconnect pin** or Alt+click breaks the wires on one pin. Right-click empty space for the picker or right-drag to pan. A white execution wire links events and actions. Pure values run when read. The picker uses variable and list declarations, allows an integer where a number is needed and checks for cycles. A dynamic message payload still needs a runtime type check. Use **Is missing** and **Branch** before using a nullable result. These controls adapt the [UE 5.6 connection gestures](https://dev.epicgames.com/documentation/en-us/unreal-engine/connecting-nodes-in-unreal-engine?application_version=5.6) to the browser.
+
+New Logic graphs declare `types: 1` for inferred wire types. Original schema 2 files keep their dynamic generic pins and runtime type checks when opened and saved. Old graphs can still construct temporary nested lists. Append and Replace stop at 512 expanded entries across all levels. New graphs accept scalars and vectors as list elements. Neither version permits an unregistered operation. The picker excludes paths known to start only at an event other than **On Use** for a registered action. The server independently checks authority. Before downgrading, restore the previous map and matching state backup because older servers cannot load the new type marker.
+
+**Save draft** downloads `logic.json`. **Load draft** checks the file and keeps your work on error. Both preserve the binding's key and area through Undo and Redo. A complete binding must fit 3,000 bytes. **Use logic** returns it to Inspect. **Apply** updates the private map draft. **Publish** changes the live map.
 
 ## Build a lever and door
 
 1. In **Map editor**, place two barrels. You need **Edit**, **Bind** and **Publish**.
-2. Select the door, choose **Object logic**, load `door.json` with **Load draft**, check it on the canvas and choose **Use logic → Apply**.
+2. Select the door, choose **Blueprint**, load `door.json` with **Load draft**, check it on the canvas and choose **Use logic → Apply**.
 3. Select the lever, load `lever.json` the same way and choose **Apply**. Then **Publish**. The two files below are the same graphs the canvas saves.
 
 `door.json`:

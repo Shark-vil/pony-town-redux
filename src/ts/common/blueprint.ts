@@ -19,6 +19,12 @@ export interface Blueprint {
 	delay: number;
 }
 
+export function usePorts(op?: MapOperation, delay = 0): Pick<Blueprint, 'execution' | 'values'> {
+	const values: Edge[] = [['use.actor', 'action.actor'], ['use.target', 'action.target']];
+	if (op) values.push(['input.value', 'action.' + op.field]);
+	return { execution: delay ? [['use.next', 'wait.exec'], ['wait.next', 'action.exec']] : [['use.next', 'action.exec']], values };
+}
+
 /** Describes the same ports for the inspector, validator and server interpreter. */
 export function useGraph(id: string, op: MapOperation, delay = 0): Blueprint {
 	const nodes: Node[] = [
@@ -30,8 +36,7 @@ export function useGraph(id: string, op: MapOperation, delay = 0): Blueprint {
 	return {
 		schema: 1, id, nodes, delay,
 		requires: { module: op.id.split('.')[0], version: op.moduleVersion || 1 },
-		execution: delay ? [['use.next', 'wait.exec'], ['wait.next', 'action.exec']] : [['use.next', 'action.exec']],
-		values: [['use.actor', 'action.actor'], ['use.target', 'action.target'], ['input.value', 'action.' + op.field]],
+		...usePorts(op, delay),
 	};
 }
 

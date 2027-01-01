@@ -24,6 +24,8 @@ export interface LogicNode {
 
 export interface LogicGraph {
 	schema: 2;
+	/** Absent in original schema 2 files, where generic pins are checked only at runtime. */
+	types?: 1;
 	variables: Variable[];
 	nodes: LogicNode[];
 	/** `[node.output, node.in]` */
@@ -174,6 +176,14 @@ pure('vector.lerp', 'Vector', 'Interpolate', 'a:vector b:vector t:number', 'resu
 // Lists are values: an operation returns a new list and a running For each keeps its original items.
 const grow = (list: readonly Value[]) => {
 	if (list.length > LIST_LIMIT) throw new Error('List limit reached');
+	// Original schema 2 graphs may build nested temporary lists. Bound expanded work, including repeated references.
+	let remaining = LOGIC_STEPS;
+	function check(values: readonly Value[]) {
+		remaining -= values.length;
+		if (remaining < 0) throw new Error('Nested list limit reached');
+		for (const value of values) if (Array.isArray(value)) check(value);
+	}
+	if (list.some(Array.isArray)) check(list);
 	return list;
 };
 pure('list.length', 'List', 'Length', 'list:any', 'result:int', read => ({ result: items(read('list')).length }));
@@ -187,7 +197,7 @@ pure('list.replace', 'List', 'Replace item', 'list:any index:int item:any', 'res
 	const list = [...items(read('list'))], index = num(read('index'));
 	if (index < 0 || index >= list.length) throw new Error('List index out of range');
 	list[index] = need(read('item'));
-	return { result: list };
+	return { result: grow(list) };
 });
 pure('list.remove', 'List', 'Remove item', 'list:any index:int', 'result:any', read => ({ result: items(read('list')).filter((_, i) => i !== num(read('index'))) }));
 pure('list.empty', 'List', 'Empty list', '', 'result:any', () => ({ result: [] }));
@@ -259,7 +269,7 @@ export function getSpec(op: string, operations?: readonly MapOperation[]): NodeS
 	const operation = operations?.find(entry => entry.id === op.slice(4));
 	return operation && operationSpec(operation);
 }
-export const emptyGraph = (): LogicGraph => ({ schema: 2, variables: [], nodes: [], execution: [], values: [] });
+export const emptyGraph = (): LogicGraph => ({ schema: 2, types: 1, variables: [], nodes: [], execution: [], values: [] });
 
 export interface GraphIssue {
 	node?: string;
@@ -293,19 +303,107 @@ export function validVariables(variables: readonly Variable[]) {
 			!(v.persist && /object|player/.test(v.type)) && !(v.public && v.scope !== 'object'));
 }
 
-function compatible(from: PortType, to: PortType) {
-	return from === 'any' || to === 'any' || from === to || (from === 'int' && to === 'number');
+type Inferred = PortType | 'list:any' | 'mixed' | 'intPair' | 'numberPair';
+
+function asList(type: Inferred) {
+	return type === 'intPair' ? 'list:int' : type === 'numberPair' ? 'list:number' : type;
+}
+
+function compatible(from: Inferred, to: Inferred) {
+	if (from === 'intPair' || from === 'numberPair') {
+		if (to === 'vector' || to === 'numberPair' || to === from) return true;
+		from = asList(from);
+	}
+	return from === 'any' || to === 'any' || from === to || (from === 'int' && to === 'number') || (from === 'list:int' && to === 'list:number') ||
+		(from === 'list:any' && to.startsWith('list:')) || (to === 'list:any' && from.startsWith('list:'));
 }
 
 /** Type of one port after variable and constant declarations are applied. */
-function portType(graph: LogicGraph, node: LogicNode, port: Port): PortType {
-	if (port.type !== 'any' || !node.op.startsWith('var.')) return port.type;
+export function portType(graph: LogicGraph, node: LogicNode, port: Port): PortType {
+	if (port.type !== 'any') return port.type;
+	if (!graph.types && !node.op.startsWith('var.')) return port.type;
+	if (node.op === 'event.ui' && node.name === 'input') return 'string';
+	if (!node.op.startsWith('var.') && node.op !== 'event.changed') return port.type;
 	return graph.variables.find(v => v.name === node.name)?.type ?? 'any';
+}
+
+// Old graphs may still read the empty fields of a generic event. Keep them readable on import.
+export function availablePort(graph: LogicGraph, node: LogicNode, name: string) {
+	if (node.op.startsWith('var.') && name === 'player')
+		return graph.variables.some(v => v.name === node.name && v.scope === 'player');
+	if (!node.op.startsWith('event.')) return true;
+	if (name === 'actor') return !['event.init', 'event.destroy', 'event.timer'].includes(node.op);
+	if (name === 'value' && node.op === 'event.ui') return node.name === 'input';
+	return node.op === 'event.message' || node.op === 'event.changed';
+}
+
+// Resolve a chain of list operations only after rejecting cycles and malformed endpoints.
+function inferredTypes(graph: LogicGraph, nodes: Map<string, LogicNode>) {
+	const sources = new Map(graph.values.map(([from, to]) => [to, from]));
+	const cache = new Map<string, Inferred>();
+	const source = (node: LogicNode, name: string): Inferred => {
+		const end = sources.get(node.id + '.' + name);
+		if (!end) {
+			const value = node.values?.[name];
+			if (value == null) return 'any';
+			// A two-number literal is a list on a list port, but can also be a vector elsewhere.
+			if (name === 'list' && Array.isArray(value)) {
+				if (!value.length) return 'list:any';
+				return valueTypes.find(t => t.startsWith('list:') && isValue(t, value)) || 'list:any';
+			}
+			if (node.op === 'logic.select' && isScalar('vector', value)) return isValue('list:int', value) ? 'intPair' : 'numberPair';
+			return valueTypes.find(t => isValue(t, value)) || 'any';
+		}
+		const cached = cache.get(end);
+		if (cached) return cached;
+		const [id, pin] = end.split('.');
+		const other = nodes.get(id)!;
+		const output = getSpec(other.op)!.outputs.find(p => p.name === pin)!;
+		const type = resolve(other, output, true);
+		cache.set(end, type);
+		return type;
+	};
+	function resolve(node: LogicNode, port: Port, output: boolean): Inferred {
+		const type = portType(graph, node, port);
+		if (type !== 'any') return type;
+		if (output && node.op === 'logic.select') {
+			const a = source(node, 'then'), b = source(node, 'else');
+			if (a === 'any' || b === 'any') return 'any';
+			return compatible(a, b) ? b : compatible(b, a) ? a : 'mixed';
+		}
+		if (!(node.op.startsWith('list.') || node.op === 'flow.forEach')) return type;
+		if (port.name === 'list') return 'list:any';
+		let list = asList(source(node, 'list'));
+		// Append and Replace produce a new value. The original integer list remains unchanged.
+		if (list === 'list:int' && source(node, 'item') === 'number') list = 'list:number';
+		if (port.name === 'item' || node.op === 'list.get') return list.startsWith('list:') ? list.slice(5) as PortType : 'any';
+		if (output && (list === 'any' || list === 'list:any')) {
+			const item = source(node, 'item');
+			if (item === 'intPair' || item === 'numberPair') return 'list:vector';
+			return item === 'any' || item === 'mixed' || item.startsWith('list:') ? 'list:any' : 'list:' + item as Inferred;
+		}
+		return list;
+	}
+	return resolve;
+}
+
+/** Try a replacement on a copy. Unfinished fields can be completed after wiring. */
+export function connectLogic(graph: LogicGraph, output: string, input: string, operations?: readonly MapOperation[]): LogicGraph | GraphIssue {
+	const wire: [string, string] = [output, input];
+	const candidate: LogicGraph = input.endsWith('.in') ?
+		{ ...graph, execution: [...graph.execution.filter(([from]) => from !== output), wire] } :
+		{ ...graph, values: [...graph.values.filter(([, to]) => to !== input), wire] };
+	return checkGraph(candidate, operations, wire) || candidate;
 }
 
 /** The first problem with its node and port. An unfinished graph can be edited but never compiled. */
 export function logicError(graph: LogicGraph, operations?: readonly MapOperation[]): GraphIssue | undefined {
-	if (!only(graph, ['schema', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2) return { message: 'Unknown graph schema.' };
+	return checkGraph(graph, operations);
+}
+
+function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | undefined, wiring?: [string, string]): GraphIssue | undefined {
+	if (!only(graph, ['schema', 'types', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2 ||
+		(graph.types !== undefined && graph.types !== 1)) return { message: 'Unknown graph schema or type version.' };
 	if (!validVariables(graph.variables)) return { message: 'Check variable names, types, scopes and initial values.' };
 	if (!Array.isArray(graph.nodes) || graph.nodes.length > 96 || !Array.isArray(graph.execution) || graph.execution.length > 160 ||
 		!Array.isArray(graph.values) || graph.values.length > 192) return { message: 'Graph size limit exceeded.' };
@@ -319,14 +417,15 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 		if (!spec || node.version !== (op?.version ?? 1) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
 			return { node: node.id, message: 'Unknown node or version: ' + (typeof node.op === 'string' ? node.op.slice(0, 80) : '?') + '.' };
 		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
-		if (spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
-		if (spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
-		if (spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
+		if (!wiring && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
+		if (!wiring && spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
+		if (!wiring && spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
 		if (spec.category === 'Event') {
 			const key = node.op + ':' + (node.name || '');
 			if (handlers.has(key)) return { node: node.id, message: 'This event already has a handler. Use Sequence.' };
 			handlers.add(key);
 		}
+		if (wiring) continue;
 		if (node.values !== undefined && !plain(node.values)) return { node: node.id, message: 'Invalid values.' };
 		for (const [key, v] of Object.entries(node.values || {})) {
 			const port = spec.inputs.find(p => p.name === key);
@@ -340,6 +439,7 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 		return { node: nodes.get(node), port };
 	};
 	const links = new Map<string, string[]>();
+	const data: { from: LogicNode; output: Port; to: LogicNode; input: Port; bad: GraphIssue }[] = [];
 	const used = new Set<string>();
 	for (const [kind, edges] of [['exec', graph.execution], ['data', graph.values]] as const) {
 		for (const edge of edges) {
@@ -354,7 +454,11 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 				used.add(edge[0]);
 			} else {
 				const output = a.outputs.find(p => p.name === from.port), input = b.inputs.find(p => p.name === to.port);
-				if (!output || !input || used.has('>' + edge[1]) || !compatible(portType(graph, from.node, output), portType(graph, to.node, input))) return bad;
+				if (!output || !input || used.has('>' + edge[1])) return bad;
+				if (wiring === edge && (!availablePort(graph, from.node, output.name) || !availablePort(graph, to.node, input.name)))
+					return { ...bad, message: 'This pin has no value in the selected event or variable scope.' };
+				if (graph.types || wiring === edge) data.push({ from: from.node, output, to: to.node, input, bad });
+				else if (!compatible(portType(graph, from.node, output), portType(graph, to.node, input))) return bad;
 				used.add('>' + edge[1]);
 			}
 			const list = links.get(from.node.id) || [];
@@ -372,24 +476,28 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 	};
 	const cycle = graph.nodes.find(n => cyclic(n.id));
 	if (cycle) return { node: cycle.id, message: 'Wires form a cycle. Use For or For each to repeat.' };
-	for (const node of graph.nodes) {
-		const spec = getSpec(node.op, operations)!;
-		for (const port of spec.inputs) {
-			if (used.has('>' + node.id + '.' + port.name)) continue;
-			if (spec.operation) {
-				const value = node.values?.[port.name];
-				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
-					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);
-				if (!valid) return { node: node.id, port: port.name, message: 'Check ' + port.name + ' for ' + spec.title + '.' };
+	if (wiring?.[1].endsWith('.in') && graph.nodes.some(n => n.op.startsWith('use:'))) {
+		const reachable = (roots: string[]) => {
+			const seen = new Set(roots);
+			for (const id of seen) {
+				for (const [from, to] of graph.execution) if (from.startsWith(id + '.')) seen.add(to.split('.')[0]);
 			}
-			// An unwired player input on a variable node means "not a player variable".
-			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
-			// A message and a UI panel can carry no payload.
-			if ((node.op === 'object.send' && port.name === 'value') ||
-				(node.op === 'ui.show' && ['text', 'progress', 'button'].includes(port.name))) continue;
-			if (node.values?.[port.name] === undefined)
-				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
+			return seen;
+		};
+		const downstream = reachable([wiring[1].split('.')[0]]);
+		const use = reachable(graph.nodes.filter(n => n.op === 'event.use').map(n => n.id));
+		const other = reachable(graph.nodes.filter(n => n.op.startsWith('event.') && n.op !== 'event.use').map(n => n.id));
+		for (const id of downstream) {
+			if (nodes.get(id)!.op.startsWith('use:') && other.has(id) && !use.has(id))
+				return { node: id, message: 'Only On Use can authorize this action.' };
 		}
+	}
+	const resolve = inferredTypes(graph, nodes);
+	for (const { from, output, to, input, bad } of data) {
+		const type = resolve(from, output, true);
+		const expected = resolve(to, input, false);
+		if (!compatible(type, expected) || (input.name === 'item' && to.op.startsWith('list.') && type.startsWith('list:')))
+			return { ...bad, message: bad.message + ' Expected ' + expected + ', got ' + type + '.' };
 	}
 	// A delayed continuation cannot resume a loop, so reject Delay anywhere under a loop body.
 	const after = (from: string): string[] => graph.execution.filter(([a]) => a.startsWith(from + '.')).map(([, b]) => b.split('.')[0]);
@@ -402,6 +510,34 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 	for (const [from, to] of graph.execution) {
 		const [node, port] = from.split('.');
 		if (port === 'body' && delays(to.split('.')[0])) return { node, port, message: 'Delay is not supported inside a loop. Use a timer.' };
+	}
+	for (const node of graph.nodes) {
+		const spec = getSpec(node.op, operations)!;
+		for (const port of spec.inputs) {
+			if (used.has('>' + node.id + '.' + port.name)) continue;
+			const value = node.values?.[port.name];
+			const infer = graph.types || wiring?.[1].startsWith(node.id + '.');
+			if (infer && port.name === 'list' && value != null && !Array.isArray(value))
+				return { node: node.id, port: port.name, message: 'Expected a list.' };
+			if (infer && port.name === 'item' && node.op.startsWith('list.') && value != null) {
+				const type = asList(resolve(node, port, false));
+				if (Array.isArray(value) && !isScalar('vector', value) || type !== 'any' && type !== 'list:any' && type !== 'mixed' && !isValue(type, value))
+					return { node: node.id, port: port.name, message: 'Check the list item type.' };
+			}
+			if (wiring) continue;
+			if (spec.operation) {
+				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
+					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);
+				if (!valid) return { node: node.id, port: port.name, message: 'Check ' + port.name + ' for ' + spec.title + '.' };
+			}
+			// An unwired player input on a variable node means "not a player variable".
+			if (port.name === 'player' && node.op.startsWith('var.') && graph.variables.find(v => v.name === node.name)!.scope !== 'player') continue;
+			// A message and a UI panel can carry no payload.
+			if ((node.op === 'object.send' && port.name === 'value') ||
+				(node.op === 'ui.show' && ['text', 'progress', 'button'].includes(port.name))) continue;
+			if (node.values?.[port.name] === undefined)
+				return { node: node.id, port: port.name, message: 'Connect or enter ' + port.name + '.' };
+		}
 	}
 	return undefined;
 }
@@ -452,6 +588,9 @@ export function compileGraph(graph: LogicGraph, trace?: (entry: Trace) => void, 
 			} else {
 				result = node.values?.[name] ?? null;
 			}
+			// A dynamically supplied item can bypass the static single-level list check.
+			if (source.types && name === 'item' && Array.isArray(result) && !isScalar('vector', result))
+				throw new Error('Expected a scalar or vector');
 			// Untyped sources are checked where they meet a typed input.
 			const type = definitions.get(node.id)!.inputs.find(p => p.name === name)!.type;
 			if (type !== 'any' && result !== null && !(type.startsWith('list:') ? isValue(type as ValueType, result) : isScalar(type as any, result)))

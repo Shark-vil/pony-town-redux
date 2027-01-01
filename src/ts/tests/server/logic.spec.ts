@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { barrel, getEntityKeys } from '../../common/entities';
 import type { Behavior, LogicContext } from '../../common/logic';
-import { compileGraph, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
+import { compileGraph, connectLogic, emptyGraph, getSpec, LogicGraph, logicError, LogicNode, nodeSpecs, valueTypes } from '../../common/logicGraph';
 import { MapType, TileType } from '../../common/interfaces';
 import { openChest, keyTrader, installRewards } from '../../modes/expedition/server/rewards';
 import { createInventory } from '../../modes/expedition/server/inventory';
@@ -514,6 +514,95 @@ describe('Object logic', () => {
 		first.saysQueue.length = 0;
 		use(logic.add({ id: 'each', sprite, x: 5, y: 6 }, compileGraph(graph)), first);
 		expect(said(first)).eql(['a', 'b']);
+	});
+
+	it('checks list inputs, items and inferred output types along the entire wire chain', () => {
+		const chain: LogicGraph = {
+			...emptyGraph(), variables: [{ scope: 'player', name: 'bag', type: 'list:boolean', initial: [] }],
+			nodes: [node('use', 'event.use'), node('bag', 'var.get', { name: 'bag' }),
+				node('more', 'list.append', { values: { item: true } }), node('each', 'flow.forEach'),
+				node('branch', 'flow.branch'), node('ref', 'object.self')],
+			values: [['use.actor', 'bag.player'], ['bag.value', 'more.list'], ['more.result', 'each.list'], ['each.item', 'branch.condition']],
+		};
+		expect(logicError(chain)).undefined;
+		chain.nodes[2].values!.item = 5;
+		expect(logicError(chain)).include({ node: 'more', port: 'item' });
+		chain.nodes[2].values!.item = true;
+		chain.values[1][0] = 'ref.result';
+		expect(logicError(chain)?.message).match(/Expected list:any, got object/);
+		chain.values[1][0] = 'bag.value';
+		chain.values.push(['bag.value', 'more.item']);
+		expect(logicError(chain)?.message).match(/Expected boolean/);
+		expect(logicError({ ...emptyGraph(), nodes: [node('n', 'list.length', { values: { list: 1 } })] })?.port).equal('list');
+	});
+
+	it('keeps mixed numeric list saves executable and checks existing items before replacing a wire', () => {
+		const graph: LogicGraph = {
+			...emptyGraph(), variables: [{ name: 'bag', type: 'list:number', scope: 'object', initial: [] }],
+			nodes: [node('use', 'event.use'), node('n', 'const.number', { values: { value: 1.5 } }),
+				node('more', 'list.append', { values: { list: [1, 2] } }), node('set', 'var.set', { name: 'bag' }),
+				node('get', 'var.get', { name: 'bag' }), node('print', 'text.format'), node('say', 'player.say')],
+			execution: [['use.next', 'set.in'], ['set.next', 'say.in']],
+			values: [['n.value', 'more.item'], ['more.result', 'set.value'], ['get.value', 'print.value'],
+				['print.result', 'say.text'], ['use.actor', 'say.player']],
+		};
+		use(logic.add({ id: 'list', sprite, x: 5, y: 6 }, compileGraph(JSON.parse(JSON.stringify(graph)))), first);
+		expect(said(first)).eql(['[1, 2, 1.5]']);
+
+		const draft: LogicGraph = {
+			...emptyGraph(), variables: [{ name: 'flags', type: 'list:boolean', scope: 'object', initial: [] },
+				{ name: 'texts', type: 'list:string', scope: 'object', initial: [] }],
+			nodes: [node('flags', 'var.get', { name: 'flags' }), node('texts', 'var.get', { name: 'texts' }),
+				node('more', 'list.append', { values: { item: true } })],
+			values: [['flags.value', 'more.list']],
+		};
+		expect(logicError(draft)).undefined;
+		expect(connectLogic(draft, 'texts.value', 'more.list')).include({ node: 'more', port: 'item' });
+		expect(draft.values).eql([['flags.value', 'more.list']]);
+		delete draft.nodes[2].values;
+		expect(connectLogic(draft, 'texts.value', 'more.list')).include({ schema: 2 });
+	});
+
+	it('rejects incompatible Select arms without replacing a working wire', () => {
+		const graph: LogicGraph = { ...emptyGraph(), nodes: [
+			node('pick', 'logic.select', { values: { condition: true, then: 'yes', else: false } }),
+			node('n', 'const.int', { values: { value: 1 } }), node('add', 'math.add', { values: { b: 2 } }),
+		], values: [['n.value', 'add.a']] };
+		expect(connectLogic(graph, 'pick.result', 'add.a')).include({ node: 'add', port: 'a' });
+		graph.nodes[0].values = { condition: true, then: [1, 2], else: [3, 4] };
+		graph.nodes.push(node('split', 'vector.split'), node('each', 'flow.forEach'));
+		for (const types of [1, undefined] as const) {
+			graph.types = types;
+			expect(connectLogic(graph, 'pick.result', 'add.a')).include({ node: 'add', port: 'a' });
+			expect(connectLogic(graph, 'pick.result', 'split.value')).include({ schema: 2 });
+			expect(connectLogic(graph, 'pick.result', 'each.list')).include({ schema: 2 });
+		}
+		expect(graph.values).eql([['n.value', 'add.a']]);
+	});
+
+	it('reads original nested temporary lists with a bounded expansion before formatting', () => {
+		const graph: LogicGraph = {
+			schema: 2, variables: [{ name: 'bag', type: 'list:string', scope: 'object', initial: [] }],
+			nodes: [node('use', 'event.use'), node('add', 'list.append', { values: { list: [], item: ['one', 'two'] } }),
+				node('get', 'list.get', { values: { index: 0 } }), node('set', 'var.set', { name: 'bag' }),
+				node('bag', 'var.get', { name: 'bag' }), node('print', 'text.format'), node('say', 'player.say')],
+			execution: [['use.next', 'set.in'], ['set.next', 'say.in']],
+			values: [['add.result', 'get.list'], ['get.result', 'set.value'], ['bag.value', 'print.value'],
+				['print.result', 'say.text'], ['use.actor', 'say.player']],
+		};
+		use(logic.add({ id: 'legacy', sprite, x: 5, y: 6 }, compileGraph(graph)), first);
+		expect(said(first)).eql(['[one, two]']);
+		expect(logicError({ ...graph, types: 1 })).include({ node: 'add', port: 'item' });
+
+		const many: LogicGraph = {
+			schema: 2, variables: [], nodes: [node('use', 'event.use'), node('print', 'text.format'), node('say', 'player.say')],
+			execution: [['use.next', 'say.in']], values: [['print.result', 'say.text'], ['use.actor', 'say.player']],
+		};
+		for (let i = 0; i < 16; i++) {
+			many.nodes.push(node('n' + i, 'list.append', { values: { list: [], item: Array(32).fill('x') } }));
+			many.values.push(['n' + i + '.result', i === 15 ? 'print.value' : 'n' + (i + 1) + '.list']);
+		}
+		expect(() => compileGraph(many).use!({} as LogicContext, { actor: 'a', source: null, value: null })).throw('Nested list limit');
 	});
 
 	it('rejects port suffixes and names on unnamed events before compilation', () => {

@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
-import { Blueprint, graphError, initialValue, useGraph, UseStep, useSteps, validArgument, validGraph } from '../../../common/blueprint';
+import { Blueprint, graphError, initialValue, useGraph, usePorts, UseStep, useSteps, validArgument, validGraph } from '../../../common/blueprint';
+import { faFlag, faCog, faHashtag } from '../../../client/icons';
 import { operationExamples } from '../../../modes/client';
 import type { Offer } from '../../../common/trader';
 import type { GraphBinding, MapObject, MapOperation, UseValue } from '../../../common/mapEditor';
@@ -42,7 +43,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 	constructor(private cd: ChangeDetectorRef, private host: ElementRef) {}
 	search = '';
 	pickerQuery = '';
-	picker?: { x: number; y: number; width: number; height: number; at: Point; opener: HTMLElement | null };
+	picker?: { x: number; y: number; width: number; height: number; at?: Point; opener: HTMLElement | null };
 	replacement?: CatalogEntry;
 	error = '';
 	history: GraphBinding[] = [];
@@ -97,9 +98,17 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 	filterCatalog(query: string) {
 		const words = query.toLowerCase().trim().split(/\s+/);
 		return this.catalog.filter(entry => {
+			if (this.link && !this.newEdge(entry)) return false;
 			const text = `${entry.category} ${entry.name} ${entry.key} ${entry.detail}`.toLowerCase();
 			return words.every(word => text.includes(word));
 		});
+	}
+	icon(entry: CatalogEntry) { return entry.category === 'Event' ? faFlag : entry.category === 'Value' ? faHashtag : faCog; }
+	private newEdge({ node, operation }: CatalogEntry) {
+		if (!node || this.hasNode(node)) return;
+		const ports = usePorts(operation || this.op, node === 'wait' ? 1 : this.binding.graph.delay);
+		return [...ports.execution, ...ports.values].find(([a, b]) =>
+			a === this.link && b.startsWith(node + '.') || b === this.link && a.startsWith(node + '.'));
 	}
 	entryState(entry: CatalogEntry) {
 		if (!entry.node) return this.nodes.length ? 'Replace graph' : '';
@@ -142,6 +151,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (!viewport || typeof ResizeObserver === 'undefined') return;
 		// Keeps the graph framed until the author pans, zooms or moves a node.
 		this.resize = new ResizeObserver(() => {
+			if (this.picker) this.closePicker(false);
 			if (this.adjusted) return;
 			this.fit();
 			this.cd.markForCheck();
@@ -149,8 +159,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.resize.observe(viewport);
 	}
 	ngOnDestroy() {
-		this.closePicker(false);
-		this.endGesture?.();
+		this.cancelPending();
 		this.resize?.disconnect();
 		this.disposed = true;
 		this.read++;
@@ -165,13 +174,11 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 	go(index: number) {
 		if (!this.history[index]) return;
 		this.read++;
+		this.cancelPending();
+		this.replacement = undefined;
 		this.index = index;
-		const { id, delay } = this.binding.graph;
 		const { op, value } = this;
-		this.ports = op ? useGraph(id, op, delay) : {
-			execution: delay ? [['use.next', 'wait.exec'], ['wait.next', 'action.exec']] : [['use.next', 'action.exec']],
-			values: [['use.actor', 'action.actor'], ['use.target', 'action.target']],
-		};
+		this.ports = usePorts(op, this.binding.graph.delay);
 		this.trace = useSteps(this.binding.graph);
 		this.examples = op && value !== undefined ? operationExamples(op, value) : [];
 		if (!this.examples[this.example]) this.example = 0;
@@ -192,6 +199,8 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (direct && !this.nodes.length) this.recipe(direct, this.item.binding!.args[direct.field]);
 	}
 	selectEntry(entry: CatalogEntry, confirm = false) {
+		const edge = this.link ? this.newEdge(entry) : undefined;
+		if (this.link && !edge) { this.error = 'No compatible pin. Your draft is unchanged.'; return; }
 		const state = this.entryState(entry);
 		if (state === 'Already added') return;
 		if (state && !confirm) {
@@ -204,6 +213,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.replacement = undefined;
 		const { node, operation } = entry;
 		if (!node) {
+			this.moved = {};
 			this.recipe(operation!);
 			if (at) {
 				for (const n of this.nodes) {
@@ -211,17 +221,20 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 					this.moved[n.id] = { x: at.x + position.x, y: at.y + position.y };
 				}
 			}
+			if (!this.adjusted) this.fit();
 			return;
 		}
 		const { graph, args } = this.binding;
 		if (at) this.moved[node] = at;
-		if (node === 'wait') return this.delay(1);
+		else delete this.moved[node];
+		if (node === 'wait') return this.delay(1, edge);
 		const keep = (port: string) => !operation || !port.startsWith('action.') && !port.startsWith('input.');
 		const next: Blueprint = {
 			...graph, nodes: graph.nodes.filter(n => n.id !== node && (!operation || n.id !== 'input')),
 			execution: graph.execution.filter(([from, to]) => keep(from) && keep(to)),
 			values: graph.values.filter(([from, to]) => keep(from) && keep(to)),
 		};
+		if (edge) (edge[1].endsWith('.exec') ? next.execution : next.values).push(edge);
 		next.nodes.push({ id: node, op: entry.key, version: operation?.version ?? 1 });
 		if (operation) next.requires = { module: operation.id.split('.')[0], version: operation.moduleVersion ?? 1 };
 		this.push({ ...this.binding, graph: next, args: operation ? { [operation.field]: initialValue(operation) } : args });
@@ -237,14 +250,14 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		const { op } = this;
 		if (op) this.push({ ...this.binding, args: { [op.field]: value } });
 	}
-	delay(value: number) {
+	delay(value: number, edge?: [string, string]) {
 		if (!Number.isInteger(value) || value < 0 || value > 10) return;
 		const { graph } = this.binding;
 		if (value === graph.delay) return;
 		const nodes = graph.nodes.filter(n => n.id !== 'wait');
 		if (value) nodes.push({ id: 'wait', op: 'core.delay', version: 1 });
-		const fromUse = graph.execution.some(([from]) => from === 'use.next');
-		const toAction = graph.execution.some(([, to]) => to === 'action.exec');
+		const fromUse = edge?.[0] === 'use.next' || graph.execution.some(([from]) => from === 'use.next');
+		const toAction = edge?.[1] === 'action.exec' || graph.execution.some(([, to]) => to === 'action.exec');
 		const execution: Blueprint['execution'] = [];
 		if (value) {
 			if (fromUse) execution.push(['use.next', 'wait.exec']);
@@ -273,6 +286,9 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 	advance(run: boolean) {
 		if (this.problem || this.step >= this.trace.length) return;
 		do { this.step++; } while (run && this.step < this.trace.length && this.trace[this.step] !== this.breakpoint);
+	}
+	saveOriginal() {
+		if (this.item.binding) saveAs(new Blob([JSON.stringify(this.item.binding, null, 2)], { type: 'application/json' }), 'original-use.json');
 	}
 	save() {
 		if (!this.problem) saveAs(new Blob([JSON.stringify(this.binding, null, 2)], { type: 'application/json' }), 'use.json');
@@ -377,6 +393,11 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.link = undefined;
 		this.cursor = undefined;
 	}
+	breakPin(port: string) {
+		const edge = this.wires.find(e => e.includes(port));
+		if (edge) this.disconnect(edge);
+		else this.cancelLink();
+	}
 	/** Toggle the allowed edge between two pins. Anything else leaves the draft alone. */
 	connect(from: string, to: string) {
 		const edge = this.allowed(from, to);
@@ -480,8 +501,17 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (event.button !== 0) return;
 		event.preventDefault();
 		(event.currentTarget as HTMLElement).focus({ preventScroll: true });
+		if (this.endGesture) return;
 		const first = this.link;
-		if (first && first !== port) return this.connect(first, port);
+		if (event.altKey || first && first !== port) {
+			this.gesture(event, () => {}, up => {
+				const hit = document.elementFromPoint(up.clientX, up.clientY);
+				if (!this.viewport()?.contains(hit) || hit?.closest('[data-port]')?.getAttribute('data-port') !== port) this.cancelLink();
+				else if (event.altKey) this.breakPin(port);
+				else this.connect(first!, port);
+			});
+			return;
+		}
 		this.link = port;
 		let dragging = false;
 		this.gesture(event, e => {
@@ -493,27 +523,30 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 				if (first === port) this.cancelLink();
 				return;
 			}
-			const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-port]')?.getAttribute('data-port');
+			const hit = document.elementFromPoint(e.clientX, e.clientY);
+			const target = hit?.closest('[data-port]')?.getAttribute('data-port');
 			if (target && target !== port) this.connect(port, target);
+			else if (hit && this.viewport()?.contains(hit) && !hit.closest('.node, .wire-hit, .node-picker')) this.openPicker(e);
 			else this.cancelLink();
 		});
 	}
-	/** Pointer input is handled on pointerdown. Keyboard activation reports no click count. */
-	pinClick(event: MouseEvent, port: string) {
-		if (!event.detail) this.pinActivate(port);
-	}
+	pinClick(event: MouseEvent, port: string) { if (!event.detail) this.pinActivate(port); }
 	panDown(event: PointerEvent) {
-		if (event.button !== 0 && event.button !== 1) return;
+		if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
 		if ((event.target as Element).closest('.node, .wire-hit, .node-picker')) return;
 		event.preventDefault();
 		this.viewport()?.focus({ preventScroll: true });
 		this.cancelLink();
 		const panX = this.panX, panY = this.panY;
+		let moved = false;
 		this.gesture(event, e => {
-			this.adjusted = true;
+			if (!moved && Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) < 5) return;
+			moved = this.adjusted = true;
 			this.panX = panX + e.clientX - event.clientX;
 			this.panY = panY + e.clientY - event.clientY;
-		}, undefined, () => { this.panX = panX; this.panY = panY; });
+		}, e => {
+			if (event.button === 2 && !moved) this.openPicker(e);
+		}, () => { this.panX = panX; this.panY = panY; });
 	}
 	panKey(event: KeyboardEvent) {
 		if (event.target !== event.currentTarget) return;
@@ -574,12 +607,12 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		const target = event.target as Element;
 		if (target.closest('input, select, textarea, [contenteditable], .node-picker')) return;
 		event.preventDefault();
-		if (!target.closest('.node, .wire-hit')) this.openPicker(event);
+		// Right pointer-up distinguishes a click from a pan on both Windows and Linux.
+		if (event.button !== 2 && !target.closest('.node, .wire-hit')) this.openPicker();
 	}
 	openPicker(event?: MouseEvent, opener?: HTMLElement) {
 		const view = this.viewport()!;
 		this.endGesture?.();
-		this.cancelLink();
 		this.closePicker(false);
 		if (opener) view.scrollIntoView({ block: 'nearest' });
 		const rect = view.getBoundingClientRect();
@@ -587,14 +620,15 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		const right = Math.min(rect.right, document.documentElement.clientWidth);
 		const bottom = Math.min(rect.bottom, document.documentElement.clientHeight);
 		const width = Math.min(320, right - left), height = Math.min(320, bottom - top);
-		if (width <= 0 || height <= 0) return;
+		if (width <= 0 || height <= 0) return this.cancelLink();
 		const clientX = event?.clientX ?? (left + right) / 2;
 		const clientY = event?.clientY ?? (top + bottom) / 2;
 		this.pickerQuery = '';
+		if (this.link) this.cursor = this.toWorld({ clientX, clientY });
 		this.picker = {
 			x: Math.max(left, Math.min(clientX, right - width)) - rect.left,
 			y: Math.max(top, Math.min(clientY, bottom - height)) - rect.top,
-			width, height, at: this.toWorld({ clientX, clientY }), opener: opener || view,
+			width, height, at: event || this.adjusted ? this.toWorld({ clientX, clientY }) : undefined, opener: opener || view,
 		};
 		document.addEventListener('pointerdown', this.outsidePicker, true);
 	}
@@ -610,6 +644,13 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 		if (focus) this.picker.opener?.focus({ preventScroll: true });
 		this.picker = undefined;
 		this.replacement = undefined;
+		this.cancelLink();
+	}
+	@HostListener('window:blur')
+	cancelPending() {
+		this.endGesture?.();
+		this.closePicker(false);
+		this.cancelLink();
 	}
 	pickerKey(event: KeyboardEvent) {
 		if (event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;

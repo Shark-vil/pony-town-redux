@@ -1,7 +1,9 @@
 .toolbar.mb-2
 	strong.me-2 Blueprint · Use
 	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
-	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") Add node
+	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") {{link ? 'Add connected node' : 'Add node'}}
+	button.btn.btn-sm.btn-default(*ngIf="link as pin" type="button", (click)="breakPin(pin)") Disconnect pin
+	button.btn.btn-sm.btn-default(*ngIf="item.binding" type="button", (click)="saveOriginal()") Export original
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
 	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!problem") Save draft
@@ -71,6 +73,7 @@
 				ng-container(*ngTemplateOutlet="catalogList; context: { $implicit: filterCatalog(pickerQuery) }")
 	section.inspector(*ngIf="inspectorOpen && !op" aria-label="Inspector")
 		strong Inspector
+		small(*ngIf="item.binding && !direct && (!item.binding.graph || binding.graph.nodes.length)") Original operation unavailable or incompatible. Export the original before replacing it.
 		small Add an action to see its inputs.
 		label(*ngIf="binding.graph.delay") Delay (seconds)
 			select.form-select.form-select-sm([ngModel]="binding.graph.delay", (ngModelChange)="delay($event)")
@@ -113,16 +116,17 @@
 .toolbar.mt-2(*ngIf="replacement && !picker")
 	ng-container(*ngTemplateOutlet="replace")
 .toolbar.mt-2
-	small.me-auto(role="status") {{error || problem || (link ? 'Choose the matching pin, or press Escape.' : '') || 'Drag between pins, or select two, to connect. Select a wire to disconnect it.'}}
+	small.me-auto(role="status") {{error || (link ? 'Choose a pin or Add connected node. Escape cancels.' : problem) || 'Drag between pins, or select two, to connect. Select a wire to disconnect it.'}}
 	button.btn.btn-default((click)="back.emit()") Back
 	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!problem") Use graph
 
 ng-template(#catalogList let-entries)
 	small(*ngIf="!entries.length") No matching nodes.
 	button.btn.btn-sm.btn-default.catalog-entry(type="button", *ngFor="let entry of entries; trackBy: trackEntry",
-		[disabled]="entryState(entry) === 'Already added'", (click)="selectEntry(entry)")
-		strong {{entry.category}} · {{entry.name}}
-		small {{entryState(entry) ? entryState(entry) + ' · ' : ''}}{{entry.detail}}
+		[disabled]="entryState(entry) === 'Already added'", (click)="selectEntry(entry)", [title]="entry.detail")
+		fa-icon([icon]="icon(entry)", aria-hidden="true")
+		span {{entry.name}}
+		small {{entry.category}}
 
 ng-template(#replace)
 	small(role="status") {{replacement?.node ? 'Replacing the action removes its typed input and connected wires.' : 'Starting this recipe replaces the current graph.'}}

@@ -5,6 +5,7 @@ import { lockedChest } from '../../modes/expedition/shared/reward';
 import { useGraph } from '../../common/blueprint';
 import { emptyGraph } from '../../common/logicGraph';
 import { selectedPack } from '../../generated/pack';
+import type { LogicEditor } from '../../components/shared/map-editor/logic-editor';
 import type { BlueprintEditor } from '../../components/shared/map-editor/blueprint-editor';
 import type { MapEditor } from '../../components/shared/map-editor/map-editor';
 
@@ -15,9 +16,11 @@ describe('Map editor', () => {
 	const hostStub = () => ({ nativeElement: { querySelector: () => undefined } }) as any;
 	let Editor: typeof MapEditor;
 	let Blueprint: typeof BlueprintEditor;
+	let Logic: typeof LogicEditor;
 	try {
 		// Angular emits the constructor of the keydown event in its decorator metadata.
 		globals.KeyboardEvent = Event;
+		Logic = require('../../components/shared/map-editor/logic-editor').LogicEditor;
 		Blueprint = require('../../components/shared/map-editor/blueprint-editor').BlueprintEditor;
 		Editor = require('../../components/shared/map-editor/map-editor').MapEditor;
 	} finally {
@@ -196,6 +199,162 @@ describe('Map editor', () => {
 		expect(board.fields(board.nodes.find((n: any) => n.id === 'boolean'))).length(1);
 		expect(board.issue).undefined;
 		expect(board.graph.execution).eql([['use.next', 'branch.in']]);
+	});
+
+	it('opens one Blueprint without converting the inspector or writing a map draft', () => {
+		const access = { bind: true };
+		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const item = { id: 'a', sprite: 'barrel', label: '', range: 2, collision: 'pass', x: 1, y: 1 } as const;
+		for (const extra of [{}, { logic: { graph: emptyGraph(), key: 'post', area: { w: 1, h: 2 } } },
+			{ binding: { event: 'entity.interact', operation: lockedChest.id, args: { wood: 3 } } } as const,
+			{ binding: { event: 'entity.interact', graph: useGraph('a', lockedChest), args: { wood: 3 } } } as const]) {
+			editor.select({ ...item, ...extra });
+			const selected = editor.selected!;
+			selected.label = 'Draft';
+			editor.openBlueprint();
+			expect(editor.blueprint).equal('binding' in extra ? 'use' : 'logic');
+			editor.cancel();
+			expect(editor.blueprint).undefined;
+			expect(editor.selected).equal(selected).and.eql({ ...item, ...extra, label: 'Draft' });
+			editor.resetFields();
+		}
+		access.bind = false;
+		editor.openBlueprint();
+		expect(editor.blueprint).undefined;
+	});
+
+	it('creates and connects in either direction as one edit and preserves wires on rejection and cancellation', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a' };
+		board.operations = [{ ...lockedChest, version: 3, moduleVersion: 4 }];
+		board.ngOnInit();
+		const add = (op: string) => board.selectEntry(board.filterCatalog('').find(e => e.key === op)!);
+		add('flow.branch');
+		board.pinActivate('branch.in');
+		add('event.use');
+		expect(board.graph.execution).eql([['use.next', 'branch.in']]);
+		board.pinActivate('branch.condition');
+		expect(board.filterCatalog('constant string')).empty;
+		add('const.boolean');
+		expect(board.graph.values).eql([['boolean.value', 'branch.condition']]);
+		expect(board.pinConnected('boolean.value')).true;
+		expect(board.pinConnected('<boolean.value')).false;
+		board.pinActivate('<boolean.value');
+		add('logic.not');
+		expect(board.graph.values[1]).eql(['not.result', 'boolean.value']);
+		board.pinActivate('use.actor');
+		expect(board.filterCatalog('object.exists')).empty;
+		add('player.say');
+		expect(board.graph.values[2]).eql(['use.actor', 'say.player']);
+		board.pinActivate('say.in');
+		expect(board.filterCatalog('event.use')).empty;
+		board.cancelPending();
+		expect(board.link).undefined;
+		const before = board.graph;
+		board.connect('use.next', 'branch.condition');
+		expect(board.error).match(/wire/i);
+		board.connect('boolean.value', 'not.a');
+		expect(board.error).match(/cycle/i);
+		expect(board.graph).equal(before);
+		board.pinActivate('use.next');
+		const key = 'use:' + lockedChest.id;
+		add(key);
+		expect(board.graph.nodes.at(-1)).include({ op: key, version: 3, moduleVersion: 4 });
+		expect(board.graph.execution).eql([['use.next', board.selected + '.in']]);
+		board.pinActivate('branch.condition');
+		board.go(board.index - 1);
+		expect(board.link).undefined;
+		expect(board.graph).equal(before);
+		board.go(board.index + 1);
+		board.breakPin('use.next');
+		expect(board.graph.execution).empty;
+		board.pinActivate('use.actor');
+		board.ngOnDestroy();
+		expect(board.link).undefined;
+	});
+
+	it('filters typed variable and collection connections and excludes Delay in a loop body', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a' };
+		board.ngOnInit();
+		board.addVariable('flags');
+		board.setVariable('flags', { type: 'list:boolean', initial: [] });
+		board.addVariable('other');
+		board.setVariable('other', { type: 'int', initial: 1 });
+		const add = (key: string) => board.selectEntry(board.filterCatalog('').find(e => e.key === key)!);
+		add('var.get:flags');
+		board.pinActivate('get.value');
+		expect(board.filterCatalog('var.set:other')).empty;
+		expect(board.filterCatalog('var.set:flags')).length(1);
+		add('flow.forEach');
+		board.pinActivate('forEach.item');
+		expect(board.filterCatalog('math.add')).empty;
+		add('flow.branch');
+		board.pinActivate('forEach.body');
+		expect(board.filterCatalog('flow.delay')).empty;
+		board.pinActivate('branch.in');
+		expect(board.issue).undefined;
+	});
+
+	it('uses the Use v1 port table for contextual creation, including insertion of Wait', () => {
+		const board = new Blueprint(cd, hostStub());
+		board.item = { id: 'a', sprite: 'barrel', label: '', range: 2, collision: 'pass', x: 1, y: 1 };
+		board.operations = [lockedChest];
+		board.ngOnInit();
+		board.selectEntry(board.filterCatalog('event use')[0]);
+		board.pinActivate('use.next');
+		expect(board.filterCatalog('recipe')).empty;
+		board.selectEntry(board.filterCatalog('action').find(e => e.category === 'Action')!);
+		const before = board.binding;
+		expect(before.graph.execution).eql([['use.next', 'action.exec']]);
+		board.pinActivate('action.exec');
+		board.selectEntry(board.filterCatalog('wait')[0]);
+		expect(board.binding.graph.execution).eql(useGraph('a', lockedChest, 1).execution);
+		board.go(board.index - 1);
+		expect(board.binding).equal(before);
+		board.pinActivate('action.' + lockedChest.field);
+		board.selectEntry(board.filterCatalog('')[0]);
+		expect(board.binding.graph.values).eql([['input.value', 'action.' + lockedChest.field]]);
+		board.pinActivate('use.actor');
+		expect(board.filterCatalog('')).empty;
+		board.cancelPending();
+		expect(board.link).undefined;
+	});
+
+	it('cancels the second tap before changing either graph and excludes non-Use calls', () => {
+		const item = { id: 'a', sprite: 'barrel', label: '', range: 2, collision: 'pass', x: 1, y: 1 } as const;
+		const logic = new Logic(cd, hostStub());
+		logic.item = item;
+		logic.operations = [lockedChest];
+		logic.ngOnInit();
+		for (const op of ['event.init', 'event.use', 'flow.branch', 'flow.return'])
+			logic.selectEntry(logic.catalog.find(e => e.key === op)!);
+		logic.pinActivate('init.next');
+		expect(logic.filterCatalog(lockedChest.id)).empty;
+		logic.cancelPending();
+		logic.connect('use.next', 'branch.in');
+		const use = new Blueprint(cd, hostStub());
+		use.item = item;
+		use.operations = [lockedChest];
+		use.ngOnInit();
+		use.selectEntry(use.catalog.find(e => e.category === 'Recipe')!);
+		const original = globals.window;
+		globals.window = new EventTarget();
+		try {
+			const down = { button: 0, pointerId: 7, stopPropagation() {}, preventDefault() {}, currentTarget: { focus() {} } } as any;
+			for (const board of [use, logic]) for (const reason of ['pointercancel', 'blur']) {
+				const before = board.binding;
+				board.pinActivate('use.next');
+				board.pinDown(down, board === use ? 'action.exec' : 'return.in');
+				globals.window.dispatchEvent(Object.assign(new Event(reason), { pointerId: 7 }));
+				expect(board.link).undefined;
+				expect(board.binding).equal(before);
+			}
+		} finally {
+			if (original === undefined) delete globals.window;
+			else globals.window = original;
+		}
 	});
 
 	it('replaces logic with a trader without retaining a conflicting graph', () => {
