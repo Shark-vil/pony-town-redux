@@ -7,3 +7,7 @@ The 16 original [Linden sources](assets-source/objects) use the same two layers,
 ## Private island editing
 
 [Reproduction and verification](plans/audits/island-builder-verification.md#private-island-placement-and-empty-layouts) cover the seating colliders, entrance bounds, removable scenery and Saved Maps confirmation.
+
+## January framework authoring
+
+See the [revision matrix and reproduction](plans/framework-log.md#january-authoring-baseline). The branch advanced to 7c5778cc. Reproduced the missing LogicContext implementation and intermittent socket test hang. Preserve direct Use, both graph schemas and the existing map and state files during the repair.
