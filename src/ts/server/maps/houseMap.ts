@@ -1,4 +1,5 @@
 import * as entities from '../../common/entities';
+import { footprint } from '../../common/elevation';
 import { rect } from '../../common/rect';
 import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
 import { World, goToMap } from '../world';
@@ -142,7 +143,10 @@ export function createHouseMap(world: World, instanced: boolean, _template = fal
 		addSpawnPointIndicators(world, map);
 	}
 
+	const ground = map.templateGround = new Set<number>();
 	for (const region of map.regions) {
+		// Restore runs on the furnished template before a private slot replaces its walls and furniture.
+		for (const e of region.entities) if (e.colliders) footprint(map, e, n => ground.add(n));
 		resetRegionUpdates(region);
 	}
 

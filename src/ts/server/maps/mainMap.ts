@@ -8,6 +8,7 @@ import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } f
 import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
+import { footprint } from '../../common/elevation';
 import { addEditorScenery } from '../editorLayout';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
@@ -177,7 +178,7 @@ function removeSeasonalObjects(world: World, map: ServerMap) {
 	}
 }
 
-function addSeasonalObjects(world: World, map: ServerMap, season: Season, holiday: Holiday) {
+function seasonalObjects(season: Season, holiday: Holiday, add: (e: ServerEntity) => ServerEntity, lock: (x: number, y: number) => void) {
 	const isWinter = season === Season.Winter;
 	const isAutumn = season === Season.Autumn;
 	const isSpring = season === Season.Spring;
@@ -185,14 +186,6 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 	const isHalloween = holiday === Holiday.Halloween;
 	const isChristmas = holiday === Holiday.Christmas;
 	const isEaster = holiday === Holiday.Easter;
-
-	function add(entity: ServerEntity) {
-		entity.x += map.editor?.layout.offsetX || 0;
-		entity.y += map.editor?.layout.offsetY || 0;
-		if (map.editor && (entity.x < 0 || entity.y < 0 || entity.x >= map.width || entity.y >= map.height)) return entity;
-		entity.serverFlags! |= ServerFlags.Seasonal;
-		return world.addEntity(entity, map);
-	}
 
 	function addEntities(entities: ServerEntity[]) {
 		return entities.map(add);
@@ -807,38 +800,38 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 	function addSnowpony(x: number, y: number, type: number) {
 		const snowpony = entities.snowponies[type - 1];
 		const entity = add(snowpony(x, y + 0.5));
-		lockTile(map, entity.x - 0.5, entity.y);
-		lockTile(map, entity.x + 0.5, entity.y);
+		lock(entity.x - 0.5, entity.y);
+		lock(entity.x + 0.5, entity.y);
 	}
 
 	function addSnowPile(entity: ServerEntity) {
 		add(entity);
-		lockTile(map, entity.x - 0.5, entity.y);
-		lockTile(map, entity.x + 0.5, entity.y);
+		lock(entity.x - 0.5, entity.y);
+		lock(entity.x + 0.5, entity.y);
 
 		if (
 			entity.type === entities.snowPileSmall.type ||
 			entity.type === entities.snowPileMedium.type ||
 			entity.type === entities.snowPileBig.type
 		) {
-			lockTile(map, entity.x - 0.5, entity.y - 1);
-			lockTile(map, entity.x + 0.5, entity.y - 1);
+			lock(entity.x - 0.5, entity.y - 1);
+			lock(entity.x + 0.5, entity.y - 1);
 		}
 
 		if (
 			entity.type === entities.snowPileMedium.type ||
 			entity.type === entities.snowPileBig.type
 		) {
-			lockTile(map, entity.x - 1, entity.y);
-			lockTile(map, entity.x - 0.5, entity.y + 1);
-			lockTile(map, entity.x + 0.5, entity.y + 1);
+			lock(entity.x - 1, entity.y);
+			lock(entity.x - 0.5, entity.y + 1);
+			lock(entity.x + 0.5, entity.y + 1);
 		}
 
 		if (entity.type === entities.snowPileBig.type) {
-			lockTile(map, entity.x + 1, entity.y);
-			lockTile(map, entity.x - 1.5, entity.y);
-			lockTile(map, entity.x - 1, entity.y + 1);
-			lockTile(map, entity.x + 1, entity.y + 1);
+			lock(entity.x + 1, entity.y);
+			lock(entity.x - 1.5, entity.y);
+			lock(entity.x - 1, entity.y + 1);
+			lock(entity.x + 1, entity.y + 1);
 		}
 	}
 
@@ -1561,7 +1554,14 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 
 export function updateMainMapSeason(world: World, map: ServerMap, season: Season, holiday: Holiday) {
 	removeSeasonalObjects(world, map);
-	addSeasonalObjects(world, map, season, holiday);
+	function add(entity: ServerEntity) {
+		entity.x += map.editor?.layout.offsetX || 0;
+		entity.y += map.editor?.layout.offsetY || 0;
+		if (map.editor && (entity.x < 0 || entity.y < 0 || entity.x >= map.width || entity.y >= map.height)) return entity;
+		entity.serverFlags! |= ServerFlags.Seasonal;
+		return world.addEntity(entity, map);
+	}
+	seasonalObjects(season, holiday, add, (x, y) => lockTile(map, x, y));
 
 	for (const { index, cold, warm } of seasonalTiles) {
 		const tx = index % mainMapData.width, ty = Math.floor(index / mainMapData.width);
@@ -1588,6 +1588,16 @@ export function createMainMap(world: World): ServerMap {
 	const map = createServerMap('main', MapType.None, mapSize, mapSize, TileType.Grass);
 
 	map.flags |= MapFlags.EdibleGrass;
+
+	// Each independent season and holiday contributes once. No live entities, timers or locks are installed here.
+	const ground = map.templateGround = new Set<number>();
+	for (const [season, holiday] of [[Season.Summer, Holiday.None], [Season.Autumn, Holiday.Halloween],
+		[Season.Winter, Holiday.Christmas], [Season.Spring, Holiday.Easter]] as const) {
+		seasonalObjects(season, holiday, entity => {
+			footprint(map, entity, n => ground.add(n));
+			return entity;
+		}, (x, y) => ground.add(Math.floor(x) + Math.floor(y) * map.width));
+	}
 
 	// spawns
 

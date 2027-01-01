@@ -142,6 +142,8 @@ export interface ServerMap extends IMap<ServerRegion> {
 	editorStamp?: string;
 	partyLayouts?: Map<string, string>;
 	editorGrants?: EditorGrant[];
+	/** Template cells used by default furnishings or seasonal objects and their locks. */
+	templateGround?: Set<number>;
 	editorScenery?: Map<string, { entity: ServerEntity; x: number; y: number }>;
 	editorGrantRevision?: number;
 	defaultTile: TileType;

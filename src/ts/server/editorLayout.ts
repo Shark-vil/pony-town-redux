@@ -1,4 +1,5 @@
 import { fromByteArray } from 'base64-js';
+import { cover, elevationPlan, footprint, validElevation } from '../common/elevation';
 import { isStaticCollision } from '../common/collision';
 import { PONY_TYPE, REGION_SIZE, tileHeight, tileWidth } from '../common/constants';
 import { cloud, createBaseEntity, createEntity, editorEntities, getEntityType, getEntityTypeName } from '../common/entities';
@@ -64,7 +65,8 @@ function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
 export function validLayout(layout: EditorLayout, operations?: readonly MapOperation[]) {
 	if (!layout || !validBounds(layout) || !Array.isArray(layout.objects) || layout.objects.length > HOUSE_ENTITY_LIMIT ||
 		!Array.isArray(layout.tiles) || layout.tiles.length > EDITOR_PAINT_LIMIT ||
-		!Object.keys(layout).every(k => ['width', 'height', 'offsetX', 'offsetY', 'objects', 'tiles', 'removedScenery'].includes(k))) return false;
+		!Object.keys(layout).every(k => ['width', 'height', 'offsetX', 'offsetY', 'objects', 'tiles', 'removedScenery', 'raised', 'steps'].includes(k)) ||
+		!validElevation(layout)) return false;
 	const { removedScenery } = layout;
 	if (removedScenery !== undefined && (!Array.isArray(removedScenery) || removedScenery.length > sceneryLimit ||
 		new Set(removedScenery).size !== removedScenery.length || removedScenery.some(id => typeof id !== 'string' || !baseSceneryId.test(id))))
@@ -78,7 +80,8 @@ export function validLayout(layout: EditorLayout, operations?: readonly MapOpera
 		if (!Number.isInteger(x) || !Number.isInteger(y) || !inside(x, y, layout) || !editorTiles.some(t => t.type === tile)) return false;
 		cells.add(x + y * layout.width);
 	}
-	return cells.size === layout.tiles.length && layout.objects.every(item => validObject(item, layout, operations)) &&
+	return cells.size === layout.tiles.length && (!layout.raised || !elevationPlan(layout).error) &&
+		layout.objects.every(item => validObject(item, layout, operations)) &&
 		new Set(layout.objects.map(item => item.id)).size === layout.objects.length;
 }
 
@@ -156,6 +159,19 @@ export function resize(map: ServerMap, layout: EditorLayout, edge: EditorEdge, r
 		if (inside(x + dx, y + dy, bounds)) next.tiles.push([x + dx, y + dy, tile]);
 		else impact.removedPaint++;
 	}
+	if (layout.raised) {
+		const translate = (n: number) => {
+			const x = n % layout.width + dx, y = Math.floor(n / layout.width) + dy;
+			return inside(x, y, bounds) ? x + y * bounds.width : -1;
+		};
+		next.raised = layout.raised.map(translate).filter(n => n >= 0);
+		impact.removedPaint += layout.raised.length - next.raised.length;
+		if (!next.raised.length) delete next.raised;
+		if (layout.steps) {
+			next.steps = layout.steps.map(translate).filter(n => n >= bounds.width);
+			if (!next.steps.length) delete next.steps;
+		}
+	}
 	for (const item of layout.objects) {
 		const y = translateY(item.y, dy);
 		if (inside(item.x + dx, y, bounds)) next.objects.push({ ...item, x: item.x + dx, y });
@@ -174,6 +190,64 @@ function terrain(map: ServerMap, bounds: EditorBounds, source: Uint8Array) {
 		result.set(source.subarray(y * w + start, y * w + end), (y + offsetY) * width + start + offsetX);
 	}
 	return result;
+}
+
+/** The client sees blocked cells, not player positions, controller state or trigger payloads. */
+function fixedGround(map: ServerMap, layout: EditorLayout) {
+	const { dx, dy } = translation(map, layout);
+	const cells = new Uint8Array(layout.width * layout.height);
+	const mark = (n: number) => { cells[n] = 1; };
+	const reserve = (r: Rect, ox = dx, oy = dy) => cover(layout, { ...r, x: r.x + ox, y: r.y + oy }, mark);
+	reserve(map.spawnArea);
+	for (const r of map.spawns.values()) reserve(r);
+	for (const deck of map.woodenDecks || []) reserve(deck, layout.offsetX, layout.offsetY);
+	for (const n of map.lockedTiles) {
+		const x = n % map.width + dx, y = Math.floor(n / map.width) + dy;
+		if (inside(x, y, layout)) mark(x + y * layout.width);
+	}
+	const baseWidth = map.editor?.baseWidth || map.width;
+	const base = map.editor?.baseTiles;
+	for (let y = Math.max(0, -layout.offsetY); y < Math.min(map.editor?.baseHeight || map.height, layout.height - layout.offsetY); y++) {
+		for (let x = Math.max(0, -layout.offsetX); x < Math.min(baseWidth, layout.width - layout.offsetX); x++) {
+			if ((base ? base[x + y * baseWidth] : getTile(map, x, y)) === TileType.None)
+				mark(x + layout.offsetX + (y + layout.offsetY) * layout.width);
+		}
+	}
+	for (const n of map.templateGround || []) {
+		const x = n % baseWidth + layout.offsetX, y = Math.floor(n / baseWidth) + layout.offsetY;
+		if (inside(x, y, layout)) mark(x + y * layout.width);
+	}
+	for (const c of map.controllers) if (c.placement) reserve(c.placement.footprint);
+	// A slot can hide an entire group that will be present on the next template load.
+	for (const group of map.islandScenery?.groups.values() || []) {
+		for (const e of group.entities) {
+			footprint(layout, e, mark, e.x + dx, translateY(e.y, dy));
+			if (e.triggerBounds) reserve(e.triggerBounds, e.x + dx, translateY(e.y, dy));
+		}
+	}
+	for (const region of map.regions) {
+		for (const e of region.entities) {
+			if (e.client || e.type === PONY_TYPE || e.editorId || e.editorSceneryId || e.islandSceneryKey || e.onCrop || (e.flags & EntityFlags.Debug)) continue;
+			if (e.triggerBounds) reserve(e.triggerBounds, e.x + dx, translateY(e.y, dy));
+			if (!(e.flags & EntityFlags.Movable) && (e.colliders || e.interact || e.interactAction !== undefined))
+				footprint(layout, e, mark, e.x + dx, translateY(e.y, dy));
+		}
+	}
+	return cells;
+}
+
+export function checkElevation(world: World, map: ServerMap, layout: EditorLayout) {
+	const cells = fixedGround(map, layout);
+	const mark = (n: number) => { cells[n] = 1; };
+	for (const [id, { x, y, entity }] of map.editorScenery || []) {
+		if (!layout.removedScenery?.includes(id)) footprint(layout, entity, mark, x + layout.offsetX, translateY(y, layout.offsetY));
+	}
+	for (const { sprite, x, y, collision, range } of layout.objects) {
+		const e = createEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, world);
+		roundPosition(e);
+		footprint(layout, e, mark);
+	}
+	return elevationPlan(layout, cells);
 }
 
 export function scene(world: World, map: ServerMap, client: IClient, layout: EditorLayout): EditorScene {
@@ -197,6 +271,7 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 	}
 	const tiles = terrain(map, layout, map.editor?.baseTiles || mapTiles(map, true));
 	return {
+		reserved: fromByteArray(encodeTiles(fixedGround(map, layout))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
 		type: map.type, season: map.state.environment?.season || world.season, scenery, x: client.pony.x + dx, y: client.pony.y + dy,
 	};
@@ -276,6 +351,20 @@ export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout
 	const hidden = new Set(layout.removedScenery);
 	const restored = new Map<ServerEntity, string>();
 	const add = (e: ServerEntity) => addEntityToRegion(getRegionGlobal(next, e.x, e.y), e, next);
+	if (layout.raised) {
+		const plan = checkElevation(world, map, layout);
+		if (plan.error) return plan.error;
+		for (const n of layout.raised) {
+			tiles[n] = TileType.ElevatedDirt;
+			paint.add(n);
+		}
+		for (const entity of plan.edges as ServerEntity[]) {
+			entity.editorId = 'cliff:' + entity.x + ',' + entity.y + ':' + entity.type;
+			entity.serverFlags! |= ServerFlags.DoNotSave;
+			copies.push(entity);
+			add(entity);
+		}
+	}
 	for (const item of layout.objects) {
 		const { collision, range } = item;
 		const use = !!item.binding || !!item.logic?.graph.nodes.some(n => n.op === 'event.use');

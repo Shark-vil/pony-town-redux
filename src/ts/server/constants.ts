@@ -23,12 +23,11 @@ export const MAX_REQUEST_LIMIT_KEYS = 65536; // per middleware instance
 export const SWAP_TIMEOUT = 1000;
 export const MAP_LOAD_SAVE_TIMEOUT = 5000;
 
-export const HOUSE_ENTITY_LIMIT = 150;
+export { EDITOR_COPY_LIMIT as HOUSE_ENTITY_LIMIT, EDITOR_PAINT_LIMIT } from '../common/mapEditor';
 export const BUILD_WALL_LIMIT = 500;
 export const MAP_REGION_LIMIT = 1024;
 export const EDITOR_RECORD_BYTES = 512 * 1024;
 export const EDITOR_HISTORY_LIMIT = 32;
-export const EDITOR_PAINT_LIMIT = 4096;
 export const EDITOR_GRANT_LIMIT = 32;
 
 export const REGION_BORDER = 1; // in tiles

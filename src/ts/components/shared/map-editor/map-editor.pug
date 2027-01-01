@@ -25,13 +25,13 @@
 			button.btn.btn-sm.btn-default(title="Zoom in" aria-label="Zoom in", (click)="changeZoom(1)", [disabled]="zoom >= 4")
 				fa-icon([icon]="icons.faPlus")
 		.btn-group(*ngIf="!playing")
-			button.btn.btn-sm.btn-default((click)="pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
+			button.btn.btn-sm.btn-default((click)="lost(); pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
 			button.btn.btn-sm.btn-default((click)="grid = !grid; draw()", [attr.aria-pressed]="grid", [class.active]="grid") Grid
 		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
 	.workspace([class.test]="playing", [class.d-none]="blueprint")
 		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
 			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
-			(pointerup)="up($event)", (lostpointercapture)="lost()", (contextmenu)="$event.preventDefault()",
+			(pointerup)="up($event)", (pointercancel)="lost($event)", (lostpointercapture)="lost($event)", (contextmenu)="$event.preventDefault()",
 			(wheel)="$event.preventDefault(); changeZoom(-$event.deltaY)")
 		fieldset.panel(*ngIf="!playing && preview as p", [disabled]="confirmClose || !!publishAction")
 			nav(aria-label="Editing tools")
@@ -44,8 +44,16 @@
 						span {{item.name}}
 					p(*ngIf="!items.length") No objects found.
 			ng-container(*ngIf="tool === 'Terrain'")
-				small Drag to paint up to 144 tiles at once.
-				.catalog
+				.btn-group(role="group" aria-label="Terrain tool")
+					button.btn.btn-sm.btn-default(*ngFor="let t of terrainTools", (click)="setTerrain(t)", [class.active]="terrain === t", [attr.aria-pressed]="terrain === t") {{t | titlecase}}
+				small(*ngIf="terrain === 'paint'") Drag to paint up to 144 tiles at once.
+				.fields(*ngIf="terrain !== 'paint'")
+					strong Elevation · {{layout.raised?.length || 0}} raised tiles · {{p.cliffs.length}} cliff pieces
+					span(*ngIf="terrain === 'raise'") Drag up to 144 tiles. South faces need up to three more rows. Shading shows the footprint and dark edges block walking.
+					span(*ngIf="terrain === 'lower'") Drag to remove raised tiles and restore the surface underneath. Edges join automatically.
+					span(*ngIf="terrain === 'step'") Tap a raised north edge to open or close a walking path. Leave room above it.
+					small(role="status", [class.text-danger]="stroke?.error") {{stroke?.label || 'One level · 0.5 high. Esc cancels a drag.'}}
+				.catalog(*ngIf="terrain === 'paint'")
 					button(*ngFor="let item of tiles", [attr.aria-pressed]="tile === item.type", (click)="tile = item.type; pan = false")
 						canvas([furniturePreview]="undefined", [floorPreview]="item.type", [mapSeason]="p.scene.season")
 						span {{item.name}}
@@ -138,7 +146,7 @@
 						.pair
 							button.btn.btn-sm.btn-default((click)="cancelResize()", [disabled]="busy") Cancel resize
 							button.btn.btn-sm([class.btn-danger]="i.removedTiles", [class.btn-primary]="!i.removedTiles", (click)="resizeDraft('resize')", [disabled]="busy || i.blocked.length") {{i.removedTiles ? 'Confirm crop' : 'Apply resize'}}
-					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="publishAction = 'rollback'", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
+					button.btn.btn-sm.btn-default.mt-auto(*ngIf="access.publish && access.rollback", (click)="lost(); publishAction = 'rollback'", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
 			ng-container(*ngIf="tool === 'Access'")
 				.fields
 					button.btn.btn-sm.btn-default((click)="send({action:'people'})", [disabled]="busy") Refresh players
@@ -171,4 +179,4 @@
 			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || pendingObject || !!impact")
 				fa-icon.me-1([icon]="icons.faPlay")
 				| Playtest
-			button.btn.btn-primary(*ngIf="access.publish", (click)="publishAction = 'publish'", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish
+			button.btn.btn-primary(*ngIf="access.publish", (click)="lost(); publishAction = 'publish'", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish

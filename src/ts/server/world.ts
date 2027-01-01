@@ -1188,11 +1188,6 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 		switch (id) {
 			case 'house':
 				map = createHouseMap(world, true);
-				const saved = owner.account.savedMap;
-				const data = saved && parseSavedMap(map, saved, reason => {
-					if (!owner.offline) owner.houseLoadWarning = reason;
-				});
-				if (data) loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 				break;
 			case 'island':
 				map = createIslandMap(world, true);
@@ -1207,6 +1202,16 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 		map.lastUsed = Date.now();
 		map.controllers.forEach(c => c.initialize(world.now / 1000));
 		world.restoreMap(map);
+		// Apply the owner's legacy house like a named slot. Its contents can change independently of the editor revision.
+		if (id === 'house' && owner.account.savedMap) {
+			const data = parseSavedMap(map, owner.account.savedMap, reason => {
+				if (!owner.offline) owner.houseLoadWarning = reason;
+			});
+			if (data) {
+				loadMap(world, map, data, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+				map.regions.forEach(resetRegionUpdates);
+			}
+		}
 		world.maps.push(map);
 	}
 

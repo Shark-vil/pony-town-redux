@@ -2,10 +2,11 @@ import { createCamera } from '../common/camera';
 import { isStaticCollision } from '../common/collision';
 import { deserializeTiles } from '../common/compress';
 import { REGION_SIZE, tileWidth } from '../common/constants';
+import { elevationPlan, footprint } from '../common/elevation';
 import { getEntityKeys, getEntityType } from '../common/entities';
-import { MapFlags, Point, ToolsMapInfo } from '../common/interfaces';
+import { MapFlags, Point, TileType, ToolsMapInfo } from '../common/interfaces';
 import { EditorLayout, EditorScene, MapObject, Scenery } from '../common/mapEditor';
-import { toScreenYWithZ } from '../common/positionUtils';
+import { roundPosition, toScreenYWithZ } from '../common/positionUtils';
 import { createRegion } from '../common/region';
 import { HOUR_LENGTH } from '../common/timeUtils';
 import { getMapHeightAt } from '../common/worldMap';
@@ -45,6 +46,9 @@ export class MapPreview {
 		shadowColor: getShadowColor(createLightData(this.scene.season), HOUR_LENGTH * 12),
 	};
 	private painted: EditorLayout['tiles'] = [];
+	private readonly fixed = new Uint8Array(deserializeTiles(this.scene.reserved));
+	readonly reserved = this.fixed.slice();
+	readonly cliffs: Entity[] = [];
 	readonly objects = new Map<string, Entity>();
 	private readonly scenery = new Map<string, Scenery>();
 	readonly baseScenery = new Map<string, Entity>();
@@ -62,7 +66,16 @@ export class MapPreview {
 	update(layout: EditorLayout) {
 		for (const [x, y] of this.painted) setTile(this.map, x, y, this.tiles[x + y * this.map.width]);
 		for (const [x, y, tile] of layout.tiles) setTile(this.map, x, y, tile);
-		this.painted = layout.tiles;
+		this.painted = layout.tiles.slice();
+		for (const n of layout.raised || []) {
+			const x = n % layout.width, y = Math.floor(n / layout.width);
+			setTile(this.map, x, y, TileType.ElevatedDirt);
+			this.painted.push([x, y, TileType.ElevatedDirt]);
+		}
+		for (const entity of this.cliffs) removeEntity(this.map, entity);
+		this.cliffs.length = 0;
+		this.reserved.set(this.fixed);
+		const mark = (n: number) => { this.reserved[n] = 1; };
 		for (const entity of this.objects.values()) removeEntity(this.map, entity);
 		this.objects.clear();
 		fakePaletteManager(() => {
@@ -79,12 +92,20 @@ export class MapPreview {
 						this.baseScenery.set(id, entity);
 						addEntity(this.map, entity);
 					}
+					footprint(layout, this.baseScenery.get(id)!, mark);
 					this.visibleScenery.push({ id, sprite: getEntityKeys()[type], x, y, label: '', collision: 'sprite', range: 4 });
 				}
 			}
 			for (const { id, x, y, sprite, collision, range } of layout.objects) {
 				const e = createAnEntity(getEntityType(sprite), 0, x, y, { editor: { collision, range } }, mockPaletteManager, this.scene);
+				roundPosition(e);
+				footprint(layout, e, mark);
 				this.objects.set(id, e);
+				addEntity(this.map, e);
+			}
+			for (const { type, x, y } of elevationPlan(layout).edges) {
+				const e = createAnEntity(type, 0, x, y, {}, mockPaletteManager, this.scene);
+				this.cliffs.push(e);
 				addEntity(this.map, e);
 			}
 		});

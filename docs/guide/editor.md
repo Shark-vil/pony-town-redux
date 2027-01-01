@@ -11,7 +11,7 @@ Edit allows private drafts. Add Publish to apply a revision or roll it back. Add
 ## Try a private draft
 
 1. Turn on **Pan** and drag the view, or move with the arrow keys. Hold Shift to jump eight tiles. Use the zoom buttons or scroll. Turn off Pan.
-2. Choose **Terrain → Brick** and drag across two tiles. In **Objects**, search for a table, select it and tap the grid. With keyboard focus on the grid, press Enter to use the tool at the white square.
+2. Choose **Terrain → Paint → Brick** and drag across two tiles. In **Objects**, search for a table, select it and tap the grid. With keyboard focus on the grid, press Enter to use the tool at the white square.
 3. In **Inspect**, name the copy, select **Solid tile** and set Use range to 2 tiles. Click **Apply**. Drag the copy, or type coordinates and click **Apply**. Choose **Reset fields** to cancel unapplied changes. Try Remove, Undo and Redo. The selector identifies each copy even if two overlap.
 4. Choose **Playtest** and walk up to the table with the arrow keys. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
 5. Choose **End playtest**, then **Cancel → Discard**. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
@@ -22,7 +22,20 @@ In **Inspect**, select an eligible object on the grid or from **Inspect object**
 
 Playtest checks the draft's collision. Publish to remove the original for everyone in the instance. Roll back to restore its original position, appearance and collision. Other map instances keep their own scenery. On islands, the existing construction tools still handle their own scenery and save slots.
 
-## Build a cliff edge
+## Raise a terrace
+
+1. On a disposable Expedition map, choose **Terrain → Raise**. Start five tiles east and one north of the spawn. Drag six tiles across and four down. The light area includes the south wall. Dark shapes show the cliff collision. The inspector explains a rejected rectangle. Release once to change the private draft. Esc, losing focus or cancelling a touch drops a drag.
+2. Open **Step** and tap the third tile of the raised north edge. Walk in from the north in **Playtest**. The other edges stop a walking pony. Tap the step again to close it. Leave a clear approach and at least two adjacent raised tiles along the edge. This is a single change of height, with no slope or portal.
+3. Choose **Lower** and drag inside the terrace to cut a hole. Undo and Redo change the whole rectangle. Raise the hole again or join another rectangle to the terrace. Shared walls disappear. Lower the whole area to restore the previous paint or the current seasonal surface. **Paint** can change that surface after lowering.
+4. Check the corners and south face in **Playtest**. Ask another player to stand well away before publishing. Release and publication each check the footprint. A player can move after you start a draft, so a publication can still be refused. Town reserves seasonal sites. Houses and islands reserve the furniture, walls and scenery that can return with the template.
+
+The [edge generator](/source/src/ts/common/elevation.ts.txt) uses the existing 0.5-high dirt tile and seasonal cliff pieces. A south face extends up to three rows beyond the top. Short faces fit smaller gaps and the map edge. A tiny hole may hold only the wall. Narrow tips may have too little walking space for a pony. The tool supports a single raised level. Further levels would need new terrain, traversal and collision rules and a compatible save format.
+
+Each rectangle covers at most 144 cells. Raised and painted cells count separately toward the same 4,096 limit. Each generated piece uses one of the 150 object slots. The editor saves the raised cells and north steps, then rebuilds all edges on load and resize. Map records with elevations in either publication require version 4 support. Older versions of the server reject those records. Back up the entire record before changing server versions.
+
+## Build a cliff edge by hand
+
+Use the manual controls for existing layouts and custom combinations. Automated edges belong to the raised cells. They leave older cliff copies and **Paint → Elevated dirt** independent.
 
 Search **Objects** for `cliff`. Choose a middle face, ends and the matching corners or side trim. At placement, the editor snaps cliff anchors to half-tile X and whole-tile Y, like the Town builder. Keep **Collision → Sprite** to use each piece's existing shape.
 
@@ -41,7 +54,7 @@ Keep spawns and doorways clear of solid objects. If a player moves into the crop
 
 Public and personal layouts and grants survive restarts in `settings/map-editor`. Back up this directory along with the database. The key covers server, mode, map and instance. A party layout lasts for the party’s lifetime, including an idle map unloading. A later party with the same number starts fresh.
 
-The server builds the mode map first. It then applies the published dimensions, paint, scenery removals and placed objects. Records without scenery removals still load in the original format. New removal records store the permanent names supplied by the map builder, so identical objects at the same coordinates remain distinct. Seasonal terrain changes underneath the paint. A temporary change such as missing grass keeps its remaining time across publication. Repainting that cell with a different tile replaces it immediately. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
+The server builds the mode map first. It then applies the published dimensions, paint, scenery removals and placed objects. Records without scenery removals still load in the original format. New removal records store the permanent names supplied by the map builder, so identical objects at the same coordinates remain distinct. Seasonal terrain changes underneath the paint. A temporary change such as missing grass keeps its remaining time across publication. Repainting that cell with a different tile replaces it immediately. A house or island slot still stores furniture, walls and floors in its original building area. Loading an old slot keeps the editor layer. A private house loads its legacy owner save after the publication, just like loading a named slot. If independently saved furniture overlaps a cliff, both remain visible. Move the furniture with the building tools or lower the elevation before publishing again. A character saved before a west or north resize follows the original position, or returns to a spawn if that position was cropped.
 
 If a save fails, check write access and free space. Stop the server before inspecting the revision and any leftover `.tmp` file. Copy both to a backup first. Restore a matching build and a valid record for that instance, then restart. A rejected record leaves the original file untouched and the base map playable. Resolve the load warning before publishing or changing grants.
 

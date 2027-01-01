@@ -828,6 +828,51 @@ describe('Map editor', () => {
 		expect(editor.pendingObject).false;
 	});
 
+	it('sends one elevation rectangle on release and drops interrupted gestures and blocked footprints', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const send = stub(editor, 'send');
+		const releasePointerCapture = stub();
+		const down = { pointerId: 5, button: 0, clientX: 2 * 64 + 2, clientY: 2 * 48 + 2, isTrusted: true } as PointerEvent;
+		const end = { ...down, clientX: 6 * 64 + 2, clientY: 4 * 48 + 2 };
+		editor.view = { nativeElement: {
+			focus() {}, width: 512, height: 384, setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture,
+			getBoundingClientRect: () => ({ left: 0, top: 0, width: 1024, height: 768 }),
+		} } as any;
+		const reserved = new Uint8Array(256);
+		editor.preview = { reserved } as any;
+		editor.layout = { width: 16, height: 16, offsetX: 0, offsetY: 0, objects: [], tiles: [] };
+		for (const stop of [() => editor.lost(down), () => editor.lost(), () => editor.cancel(), () => editor.changeZoom(1),
+			() => editor.setTerrain('lower'), () => editor.setTool('Inspect')]) {
+			editor.setTool('Terrain');
+			editor.setTerrain('raise');
+			editor.down(down);
+			editor.move(end);
+			expect(editor.stroke?.label).contain('5 × 3');
+			stop();
+			expect(editor.stroke).undefined;
+			editor.up(end);
+			expect(send.called).false;
+		}
+		expect(releasePointerCapture.callCount).equal(6);
+		editor.setTool('Terrain');
+		reserved[4 + 16 * 7] = 1;
+		editor.down(down);
+		editor.move(end);
+		expect(editor.stroke?.error).contain('clear');
+		editor.up(end);
+		expect(send.called).false;
+		reserved.fill(0);
+		editor.down(end);
+		editor.move(down);
+		editor.lost({ pointerId: 6 });
+		expect(send.called).false;
+		editor.up(down);
+		editor.up(end);
+		expect(send.calledOnce).true;
+		expect(send.firstCall.args[0]).eql({ action: 'elevate', version: 1, tool: 'raise', x: 2, y: 2, w: 5, h: 3 });
+	});
+
 	it('keeps the draft open on rate limit and waits for the acknowledged close before hiding', async () => {
 		const mapEditor = stub();
 		mapEditor.onFirstCall().resolves({ token: 'fresh' });

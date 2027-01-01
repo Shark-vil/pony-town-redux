@@ -9,13 +9,14 @@ import { logger } from '../../server/consoleLogger';
 import { createSandbox } from 'sinon';
 import { barrel, bat, boxFruits, cliffS2, getEntityKeys, placeableEntities, triggerBoat } from '../../common/entities';
 import { tileWidth } from '../../common/constants';
-import { EntityFlags, MapType, MessageType, SayData, TileType, UpdateFlags } from '../../common/interfaces';
+import { EntityFlags, Holiday, MapType, MessageType, SayData, Season, TileType, UpdateFlags } from '../../common/interfaces';
 import { directUse, useGraph } from '../../common/blueprint';
 import { contract, frame, integer, record, request } from '../../common/modeNetwork';
 import { createInventory } from '../../modes/expedition/server/inventory';
 import { installRewards, keyTrader, openChest } from '../../modes/expedition/server/rewards';
 import { EditorCommand, EditorEdge, EditorResult, GraphBinding, ObjectLogic, UseBinding } from '../../common/mapEditor';
-import { getTile } from '../../common/worldMap';
+import { getMapHeightAt, getTile } from '../../common/worldMap';
+import { isStaticCollision } from '../../common/collision';
 import { registerModes } from '../../modes/server';
 import { expedition } from '../../modes/expedition/server';
 import { RegisteredOperation, readSign } from '../../server/mapActions';
@@ -29,11 +30,12 @@ import * as db from '../../server/db';
 import { editorAccess, editorKey, manageEditor } from '../../server/mapEditor';
 import { town } from '../../server/maps/town';
 import { IClient, MapUsage, ServerMap } from '../../server/serverInterfaces';
-import { createHouseMap } from '../../server/maps/houseMap';
+import { createMainMap, updateMainMapSeason } from '../../server/maps/mainMap';
+import { createHouseMap, defaultHouseSave } from '../../server/maps/houseMap';
 import { createIslandMap, defaultIslandSave } from '../../server/maps/islandMap';
-import { addEditorScenery, prepareLayout, published } from '../../server/editorLayout';
+import { addEditorScenery, checkElevation, prepareLayout, published } from '../../server/editorLayout';
 import { createServerMap, getMapInfo, loadMap } from '../../server/serverMap';
-import { World } from '../../server/world';
+import { findOrCreateMapForClient, World } from '../../server/world';
 import { mockClient } from '../mocks';
 
 describe('Map editor', () => {
@@ -197,6 +199,7 @@ describe('Map editor', () => {
 		expect(map.regions.every(r => r.entities.length === 0)).true;
 		expect(player.editorDraft).undefined;
 	});
+	const raise = { action: 'elevate', version: 1, x: 9, y: 2, w: 1, h: 1, tool: 'raise' } as const;
 	const publish = { action: 'publish', confirm: true } as const;
 	const rollback = { action: 'rollback', confirm: true } as const;
 	function populate() {
@@ -327,6 +330,81 @@ describe('Map editor', () => {
 		}, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
 		check(island, 27.5, 22.5, 'trigger');
 		check(createIslandMap(world, true), 27.5, 22.5, 'trigger');
+	});
+
+	it('keeps dormant island scenery clear before a reload can restore it', () => {
+		const island = createIslandMap(world, true);
+		loadMap(world, island, {
+			...defaultIslandSave!, entities: [], removedIslandScenery: [...island.islandScenery!.groups.keys()],
+		}, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+		for (const target of [island, createIslandMap(world, true)]) {
+			const layout = { ...published(target), raised: [20 + 20 * target.width] };
+			expect(checkElevation(world, target, layout).error).contain('clear');
+		}
+	});
+
+	it('uses the winter base after a season change, reload and lowering', () => {
+		const summer = createMainMap(world);
+		updateMainMapSeason(world, summer, Season.Summer, Holiday.None);
+		const n = 110 + 14 * summer.width;
+		const location = { ...published(summer), raised: [n] };
+		expect(getTile(summer, 110, 14)).equal(TileType.Water);
+		const first = prepareLayout(world, summer, location, 1, published(summer));
+		if (typeof first === 'string') throw new Error(first);
+		expect(first()).undefined;
+		world.season = Season.Winter;
+		updateMainMapSeason(world, summer, Season.Winter, Holiday.Christmas);
+		expect(getTile(summer, 110, 14)).equal(TileType.ElevatedDirt);
+		expect(summer.editor!.baseTiles[n]).equal(TileType.Ice);
+		const winter = createMainMap(world);
+		updateMainMapSeason(world, winter, Season.Winter, Holiday.Christmas);
+		const reopen = prepareLayout(world, winter, location, 1);
+		if (typeof reopen === 'string') throw new Error(reopen);
+		expect(reopen()).undefined;
+		const lower = prepareLayout(world, winter, { ...location, raised: undefined }, 2, location);
+		if (typeof lower === 'string') throw new Error(lower);
+		expect(lower()).undefined;
+		expect(getTile(winter, 110, 14)).equal(TileType.Ice);
+	});
+
+	it('protects the default house furniture layer after an empty private slot is loaded', () => {
+		const house = createHouseMap(world, true);
+		loadMap(world, house, { ...defaultHouseSave!, entities: [], walls: undefined }, { loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
+		const layout = { ...published(house), raised: [8 + 10 * house.width] };
+		expect(checkElevation(world, house, layout).error).contain('clear');
+	});
+
+	for (const [width, step] of [[2, 0], [2, 1], [3, 1], [4, 1]]) {
+		it('keeps walking room beside the corner at ' + step + ' of ' + width, () => {
+			const layout = published(map);
+			const start = 6 + 2 * map.width;
+			const raised = Array.from({ length: 3 * width }, (_, i) => start + i % width + Math.floor(i / width) * map.width);
+			const install = prepareLayout(world, map, { ...layout, raised, steps: [start + step] }, 1);
+			if (typeof install === 'string') throw new Error(install);
+			expect(install()).undefined;
+			const corridor = Array.from({ length: 32 }, (_, x) => 6 + step + x / 32).filter(x => {
+				for (let pixel = 36; pixel <= 60; pixel++) {
+					if (isStaticCollision({ ...admin.pony, x, y: pixel / 24 }, map, true)) return false;
+				}
+				return true;
+			});
+			expect(corridor.length).at.least(3);
+		});
+	}
+
+	it('keeps a north step away from a void tile', () => {
+		const cave = createServerMap('cave', MapType.Cave, 1, 1, TileType.Stone);
+		cave.regions[0].tiles[11] = TileType.None;
+		const crossing = { ...published(cave), raised: [18, 19, 20], steps: [19] };
+		expect(checkElevation(world, cave, crossing).error).contain('clear');
+	});
+
+	it('preserves future snowpony and donation sites in the summer terrain plan', () => {
+		const main = createMainMap(world);
+		for (const [x, y] of [[43, 57], [64, 79]]) {
+			const layout = { ...published(main), raised: [x + y * main.width] };
+			expect(checkElevation(world, main, layout).error, x + ',' + y).contain('clear');
+		}
 	});
 
 	it('requires publish grants for both writes and rollback, closing concurrent drafts and rejecting their stale packets', async () => {
@@ -1061,6 +1139,135 @@ describe('Map editor', () => {
 			expect(world.getEntityById(restoredOriginal.id)).equal(restoredOriginal);
 			expect(restoredOriginal.colliders).eql(eligible.colliders);
 			expect(published(map).removedScenery).undefined;
+		});
+
+		it('keeps a legacy private house save and its separate published layer on recreation', () => {
+			const starter = createHouseMap(world, true);
+			starter.instance = admin.accountId;
+			const houseKey = editorKey(world, starter);
+			const high = { ...published(starter), raised: [5 + 9 * starter.width] };
+			const install = prepareLayout(world, starter, high, 1, published(starter));
+			if (typeof install === 'string') throw new Error(install);
+			expect(install(() => saveEditor(world, starter, houseKey, high))).undefined;
+			const original = admin.account.savedMap = JSON.stringify({
+				...defaultHouseSave!, entities: [{ type: 'barrel', x: 5.5, y: 10.5 }],
+			});
+			const restored = findOrCreateMapForClient(world, 'house', admin);
+			expect(restored.editorIssue).undefined;
+			expect(getTile(restored, 5, 9)).equal(TileType.ElevatedDirt);
+			expect(restored.regions.flatMap(r => r.entities).some(e => e.type === barrel.type && e.x === 5.5 && e.y === 10.5)).true;
+			expect(admin.account.savedMap).equal(original);
+			expect(checkElevation(world, restored, high).error).contain('clear');
+			expect(typeof prepareLayout(world, restored, restored.editor!.previous!, 2)).equal('function');
+		});
+
+		it('keeps a stroke private, then installs one connected layer with a walkable step and no internal seam', async () => {
+			await send({ action: 'open' });
+			const under = (await send({ ...paint, x: 8, y: 3 })).layout!;
+			const left = (await send({ ...raise, x: 6, y: 1, w: 3, h: 3 })).layout!;
+			const high = (await send({ ...raise, x: 9, y: 1, w: 4, h: 3 })).layout!;
+			expect(high.raised!).length(21);
+			expect((await send({ action: 'undo' })).layout).eql(left);
+			expect((await send({ action: 'undo' })).layout).eql(under);
+			await send({ action: 'redo' });
+			expect((await send({ action: 'redo' })).layout).eql(high);
+			expect((await send({ ...paint, x: 8, y: 3 })).error).contain('Lower');
+			expect((await send({ action: 'place', sprite: 'barrel', x: 8.5, y: 5.5 })).error).contain('clear');
+			expect((await send({ ...raise, x: 8, y: 1, tool: 'step' })).layout!.steps).eql([24]);
+			expect(getTile(map, 8, 3)).equal(TileType.Grass);
+			expect(map.regions.flatMap(r => r.entities).some(e => e.editorId)).false;
+			expect(await send(publish)).eql({});
+			const ground = (x: number, y: number) => isStaticCollision({ ...admin.pony, x, y }, map, true);
+			expect(getMapHeightAt(map, 8.5, 2.5, 0)).equal(.5);
+			for (let y = .5; y < 3; y += 1 / 24) expect(ground(8.5, y), 'step ' + y).false;
+			for (let x = 7; x < 12; x += 1 / 32) expect(ground(x, 2.5), 'seam ' + x).false;
+			expect(ground(10.5, 1.1)).true;
+			expect(ground(6, 2.5)).true;
+			expect(ground(13, 2.5)).true;
+			expect(ground(8.5, 6.5)).true;
+			const walls = (m: ServerMap) => m.regions.flatMap(r => r.entities).filter(e => e.editorId?.startsWith('cliff:'));
+			const old = walls(map);
+			expect(old).length(15);
+			const record = JSON.parse(readFileSync(file, 'utf8'));
+			expect(record.version).equal(4);
+			const reload = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+			world.season = Season.Winter;
+			restoreEditor(world, reload);
+			expect(reload.editorIssue).undefined;
+			expect(walls(reload).map(e => e.editorId)).eql(old.map(e => e.editorId));
+			expect(getMapHeightAt(reload, 8.5, 2.5, 0)).equal(.5);
+			admin.loading = player.loading = false;
+			const reopened = await send({ action: 'open' });
+			expect(reopened.scene!.scenery).empty;
+			await send({ ...raise, tool: 'lower', x: 6, y: 1, w: 7, h: 3 });
+			expect(await send(publish)).eql({});
+			expect(getTile(map, 8, 3)).equal(TileType.Wood);
+			expect(getTile(map, 8, 2)).equal(TileType.Grass);
+			expect(ground(8.5, 5)).false;
+			expect(walls(map)).empty;
+			for (const e of old) expect(world.getEntityById(e.id)).undefined;
+			expect(JSON.parse(readFileSync(file, 'utf8')).version).equal(4);
+			admin.loading = player.loading = false;
+			await send({ action: 'open' });
+			expect(await send(rollback)).eql({});
+			expect(walls(map)).length(15);
+		});
+
+		it('reprojects elevations across a north and west shift and crops only the requested cells', async () => {
+			await send({ action: 'open' });
+			await send({ ...raise, x: 6, y: 2, w: 5, h: 2 });
+			await send({ ...raise, x: 7, y: 2, tool: 'step' });
+			await expand('north');
+			const shifted = (await expand('west')).layout!;
+			expect(shifted.raised![0]).equal(14 + 10 * 24);
+			expect(shifted.steps).eql([15 + 10 * 24]);
+			const crop = await send({ action: 'previewResize', edge: 'east', regions: -1 });
+			expect(crop.impact!.removedPaint).equal(6);
+			const small = (await send({ action: 'resize', edge: 'east', regions: -1, confirm: true })).layout!;
+			expect(small.raised!).length(4);
+			expect((await send({ action: 'undo' })).layout).eql(shifted);
+			expect(await send(publish)).eql({});
+			expect(getTile(map, 14, 10)).equal(TileType.ElevatedDirt);
+			expect(map.regions.flatMap(r => r.entities).filter(e => e.editorId).every(e => e.x >= 14 && e.y >= 10)).true;
+		});
+
+		it('refuses occupied approaches and still checks moving players and new triggers at publication', async () => {
+			const sign = triggerBoat(12, 4);
+			world.addEntity(sign, map);
+			world.addEntity(barrel(5.5, 5.5), map);
+			map.spawns.set('landing', { x: 7.5, y: 5, w: 0, h: 0 });
+			map.lockedTiles.add(24);
+			await send({ action: 'open' });
+			for (const x of [5, 7, 8, 12]) expect((await send({ ...raise, x, y: 1, h: 2 })).error, 'at ' + x).contain('clear');
+			expect((await send({ ...raise, x: 2, y: 1, w: 3, h: 2 })).error).undefined;
+			expect((await send(publish)).error).contain('player');
+			expect(map.editor).undefined;
+			expect((await send({ action: 'undo' })).layout!.raised).undefined;
+			expect((await send({ ...raise, x: 9, y: 2, h: 1 })).error).undefined;
+			world.addEntity(triggerBoat(9, 4), map);
+			expect((await send(publish)).error).contain('clear');
+			expect(map.editor).undefined;
+		});
+
+		it('keeps incompatible and malformed height masks out of the active and rollback layout', async () => {
+			await send({ action: 'open' });
+			for (const patch of [{ x: -1 }, { y: 8 }, { tool: 'height' }, { version: 0 }, { h: 0 }, { h: NaN }, { w: 144 }]) {
+				expect((await send({ ...raise, ...patch } as EditorCommand)).error).to.be.a('string');
+			}
+			expect(admin.editorDraft!.cursor).equal(0);
+			expect((await send(raise)).error).undefined;
+			expect(await send(publish)).eql({});
+			const valid = JSON.parse(readFileSync(file, 'utf8'));
+			for (const patch of [{ version: 3 }, { version: 5 }, { current: { ...valid.current, steps: [4] } },
+				{ previous: { ...valid.previous, raised: [129] } }, { current: { ...valid.current, raised: [42, 42] } }]) {
+				const raw = JSON.stringify({ ...valid, ...patch });
+				writeFileSync(file, raw);
+				const fresh = createServerMap('main', MapType.None, 2, 1, TileType.Grass);
+				restoreEditor(world, fresh);
+				expect(fresh.editorIssue).to.be.a('string');
+				expect(fresh.editor).undefined;
+				expect(readFileSync(file, 'utf8')).equal(raw);
+			}
 		});
 
 		it('publishes elevated dirt and registered cliff colliders without changing the house palette', async () => {

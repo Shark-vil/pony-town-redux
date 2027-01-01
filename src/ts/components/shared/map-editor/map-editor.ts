@@ -7,9 +7,10 @@ import { PonyTownGame } from '../../../client/game';
 import * as icons from '../../../client/icons';
 import { MapPreview } from '../../../client/mapPreview';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
+import { elevate, elevationPlan } from '../../../common/elevation';
 import { editorEntities, getEntityKeys } from '../../../common/entities';
 import { Point } from '../../../common/interfaces';
-import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
+import { baseSceneryId, editorTiles, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
 import { clamp, cloneDeep } from '../../../common/utils';
 import { directUse } from '../../../common/blueprint';
 import { Offer, readTrader, TraderPrefab, TRADER_FILE_BYTES, traderOperation } from '../../../common/trader';
@@ -38,6 +39,9 @@ export class MapEditor implements OnInit, OnDestroy {
 	search = '';
 	sprite = '';
 	tile = this.tiles[0].type;
+	readonly terrainTools = ['paint', 'raise', 'lower', 'step'] as const;
+	terrain: 'paint' | ElevationStroke['tool'] = 'paint';
+	stroke?: { error: string; label: string; plan?: ReturnType<typeof elevationPlan> };
 	tool: Tool = 'Objects';
 	people: EditorGrant[] = [];
 	preview?: MapPreview;
@@ -103,12 +107,13 @@ export class MapEditor implements OnInit, OnDestroy {
 			if (!access || access !== this.access) this.close.emit();
 		});
 		if (!this.access) return;
-		this.resize = new ResizeObserver(() => this.draw());
+		this.resize = new ResizeObserver(() => { this.lost(); this.draw(); });
 		this.resize.observe(this.view.nativeElement);
 		this.send({ action: 'open' });
 	}
 	ngOnDestroy() {
 		this.disposed = true;
+		this.lost();
 		this.changes?.unsubscribe();
 		this.resize?.disconnect();
 		cancelAnimationFrame(this.frame);
@@ -124,6 +129,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		// Every layout reply replaces the inspected copy. Only Apply or closing may discard these fields.
 		if (this.paused && command.action !== 'close') return;
 		if (this.pendingObject && command.action !== 'close' && !(command.action === 'change' && command.object === this.selected)) return;
+		this.lost();
 		this.busy = true;
 		this.message = this.error = '';
 		const { key, revision } = this.access;
@@ -154,6 +160,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			if (this.edge === 'east' || this.edge === 'west') this.center.x = this.edge === 'east' ? width - d : d;
 			else this.center.y = this.edge === 'south' ? height - d : d;
 		}
+		if (command.action === 'elevate') this.message = 'Elevation updated. Use Playtest to check the edges.';
 		if (command.action === 'resize') this.message = 'Draft resized. Publish to update the live map.';
 		if (people) this.people = people;
 		if (command.action === 'grant') this.message = 'Access updated.';
@@ -189,6 +196,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.draw();
 	}
 	cancel() {
+		if (this.drag) return this.lost();
 		if (this.busy) return;
 		if (this.blueprint) {
 			this.backToMap();
@@ -212,6 +220,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	setTool(tool: Tool) {
 		if (this.pendingObject) return;
 		this.impact = undefined;
+		this.lost();
 		this.tool = tool;
 		this.pan = false;
 		if (tool === 'Access') this.send({ action: 'people' });
@@ -353,7 +362,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		return undefined;
 	}
 	down(event: PointerEvent) {
-		if (!this.preview || this.busy || this.drag || this.confirmClose || this.publishAction) return;
+		if (!this.preview || this.busy || this.drag || this.blueprint || this.confirmClose || this.publishAction) return;
 		const canvas = this.view.nativeElement;
 		canvas.focus({ preventScroll: true });
 		if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
@@ -362,6 +371,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		const pan = this.pan || event.button !== 0 || event.shiftKey || this.tool === 'Access' || this.tool === 'Resize';
 		const object = this.tool === 'Inspect' && !pan && !this.playing ? this.objectAt(start) : undefined;
 		this.drag = { id: event.pointerId, start, pointer: { x: event.clientX, y: event.clientY }, center: this.center, pan, object };
+		this.previewStroke();
 		this.draw();
 	}
 	move(event: PointerEvent) {
@@ -373,13 +383,18 @@ export class MapEditor implements OnInit, OnDestroy {
 				y: drag.center.y + (drag.pointer.y - event.clientY) / (this.zoom * tileHeight),
 			};
 		}
-		this.cursor = this.cell(this.point(event));
+		const next = this.cell(this.point(event));
+		if (next.x !== this.cursor.x || next.y !== this.cursor.y) {
+			this.cursor = next;
+			this.previewStroke();
+		}
 		this.draw();
 	}
 	up(event: PointerEvent) {
 		const drag = this.drag;
 		if (!drag || drag.id !== event.pointerId) return;
-		this.drag = undefined;
+		this.drag = this.stroke = undefined;
+		if (this.busy || this.confirmClose || this.publishAction || this.blueprint || this.disposed) return;
 		const end = this.point(event);
 		this.cursor = this.cell(end);
 		if (this.playing) this.walk(end);
@@ -391,17 +406,50 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 		this.draw();
 	}
-	lost() {
-		this.drag = undefined;
+	@HostListener('window:blur')
+	lost(event?: Pick<PointerEvent, 'pointerId'>) {
+		if (!this.drag || event && event.pointerId !== this.drag.id) return;
+		const { id } = this.drag;
+		this.drag = this.stroke = undefined;
+		const canvas = this.view.nativeElement;
+		if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
 		this.draw();
+	}
+	setTerrain(tool: MapEditor['terrain']) {
+		this.lost();
+		this.terrain = tool;
+		this.pan = false;
+		this.message = this.error = '';
+		this.draw();
+	}
+	private rectangle(start: Point) {
+		const { x, y } = this.cursor;
+		return {
+			x: Math.min(x, start.x), y: Math.min(y, start.y),
+			w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1,
+		};
+	}
+	private previewStroke() {
+		if (!this.drag || this.drag.pan || this.playing || this.tool !== 'Terrain' || this.terrain === 'paint') return;
+		const area = this.rectangle(this.cell(this.drag.start));
+		const next = elevate(this.layout, { ...area, action: 'elevate', version: 1, tool: this.terrain });
+		const plan = typeof next === 'string' ? undefined : elevationPlan(next, this.preview!.reserved);
+		const error = typeof next === 'string' ? next : plan!.error;
+		const label = error || area.w + ' × ' + area.h + ' · ' + plan!.edges.length + ' cliff pieces in draft';
+		this.stroke = { plan, error, label };
 	}
 	private place(start: Point) {
 		const { x, y } = this.cursor;
 		if (this.tool === 'Terrain') {
-			this.send({
-				action: 'paint', x: Math.min(x, start.x), y: Math.min(y, start.y),
-				w: Math.abs(start.x - x) + 1, h: Math.abs(start.y - y) + 1, tile: this.tile,
-			});
+			const area = this.rectangle(start);
+			if (this.terrain === 'paint') this.send({ action: 'paint', ...area, tile: this.tile });
+			else {
+				const command: ElevationStroke = { action: 'elevate', ...area, version: 1, tool: this.terrain };
+				const next = elevate(this.layout, command);
+				const error = typeof next === 'string' ? next : elevationPlan(next, this.preview!.reserved).error;
+				if (error) this.error = error;
+				else this.send(command);
+			}
 		} else if (this.tool === 'Objects' && this.sprite) {
 			this.send({ action: 'place', sprite: this.sprite, x: x + .5, y: y + (this.sprite.startsWith('cliff-') ? 0 : .5) });
 		} else if (this.tool === 'Inspect' && this.selected && !this.locked && !this.baseSelected) {
@@ -427,7 +475,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.cancel();
 			return;
 		}
-		if (this.blueprint || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
+		if (this.drag || this.blueprint || this.confirmClose || this.publishAction || this.busy || /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)) return;
 		const key = event.key.toLowerCase();
 		const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0;
 		const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0;
@@ -450,6 +498,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		event.preventDefault();
 	}
 	changeZoom(step: number) {
+		this.lost();
 		this.zoom = clamp(this.zoom * (step > 0 ? 2 : .5), .5, 4);
 		this.draw();
 	}
@@ -507,11 +556,23 @@ export class MapEditor implements OnInit, OnDestroy {
 			ctx.strokeRect(left, top, bounds.width * tileWidth, bounds.height * tileHeight);
 			return;
 		}
-		const { x, y } = this.cursor;
 		const start = this.tool === 'Terrain' && this.drag && !this.drag.pan ? this.cell(this.drag.start) : this.cursor;
+		const area = this.rectangle(start);
+		if (this.stroke) {
+			const { error, plan } = this.stroke;
+			ctx.fillStyle = error ? 'rgba(204,60,30,.45)' : 'rgba(127,220,105,.32)';
+			ctx.fillRect(area.x * tileWidth, area.y * tileHeight, area.w * tileWidth, area.h * tileHeight);
+			if (plan) {
+				for (const n of plan.occupied)
+					ctx.fillRect(n % width * tileWidth, Math.floor(n / width) * tileHeight, tileWidth, tileHeight);
+				ctx.fillStyle = 'rgba(50,27,17,.6)';
+				for (const e of plan.edges) {
+					for (const r of e.colliders || []) ctx.fillRect(e.x * tileWidth + r.x, e.y * tileHeight + r.y, r.w, r.h);
+				}
+			}
+		}
 		ctx.lineWidth = 2;
-		ctx.strokeStyle = '#fff';
-		ctx.strokeRect(Math.min(start.x, x) * tileWidth, Math.min(start.y, y) * tileHeight,
-			(1 + Math.abs(x - start.x)) * tileWidth, (1 + Math.abs(y - start.y)) * tileHeight);
+		ctx.strokeStyle = this.stroke?.error ? '#ff9572' : '#fff';
+		ctx.strokeRect(area.x * tileWidth, area.y * tileHeight, area.w * tileWidth, area.h * tileHeight);
 	}
 }

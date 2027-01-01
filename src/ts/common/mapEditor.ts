@@ -4,6 +4,8 @@ import type { Offer } from './trader';
 import type { Blueprint } from './blueprint';
 import type { LogicGraph } from './logicGraph';
 
+export const EDITOR_PAINT_LIMIT = 4096;
+export const EDITOR_COPY_LIMIT = 150;
 export const editorTiles = [...houseTiles, { type: TileType.ElevatedDirt, name: 'Elevated dirt' }];
 export const baseSceneryId = /^base:[a-z0-9][a-z0-9-]{0,58}$/;
 
@@ -105,6 +107,9 @@ export interface EditorLayout extends EditorBounds {
 	tiles: [x: number, y: number, tile: TileType][];
 	objects: MapObject[];
 	removedScenery?: string[];
+	/** Sorted row-major indices. The overlay leaves the material underneath intact. */
+	raised?: number[];
+	steps?: number[];
 }
 
 export type Scenery = [type: number, x: number, y: number, finish?: {
@@ -118,6 +123,7 @@ export interface EditorScene {
 	width: number;
 	height: number;
 	tiles: string;
+	reserved: string;
 	type: MapType;
 	defaultTile: TileType;
 	season: Season;
@@ -126,7 +132,18 @@ export interface EditorScene {
 	y: number;
 }
 
+export interface ElevationStroke {
+	action: 'elevate';
+	version: 1;
+	tool: 'raise' | 'lower' | 'step';
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
 export type EditorCommand =
+	| ElevationStroke
 	| { action: 'previewResize' | 'resize'; edge: EditorEdge; regions: number; confirm?: boolean }
 	| { action: 'publish' | 'rollback'; confirm: boolean }
 	| { action: 'open' | 'close' | 'undo' | 'redo' | 'playtest' | 'people' }

@@ -1,6 +1,7 @@
 import { isEqual } from 'lodash';
 import { randomUUID } from 'node:crypto';
 import { isAdmin } from '../common/accountUtils';
+import { elevate } from '../common/elevation';
 import { MAX_FLOOR_AREA } from '../common/interfaces';
 import { editorTiles } from '../common/mapEditor';
 import type { EditorAccess, EditorGrant, EditorLayout, EditorRequest, EditorResult, MapObject } from '../common/mapEditor';
@@ -9,7 +10,7 @@ import { EDITOR_GRANT_LIMIT, EDITOR_HISTORY_LIMIT, EDITOR_PAINT_LIMIT, HOUSE_ENT
 import { findAccount } from './db';
 import { logger } from './consoleLogger';
 import { IClient, ServerMap } from './serverInterfaces';
-import { prepareLayout, published, resize, scene, validObject } from './editorLayout';
+import { checkElevation, prepareLayout, published, resize, scene, validObject } from './editorLayout';
 import { describeOperation, resolveBinding } from './mapActions';
 import { editorKey, opaque, saveEditor } from './editorStorage';
 import type { World } from './world';
@@ -157,6 +158,10 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			const { edge, regions } = request;
 			const change = resize(map, layout, edge, regions);
 			if (!change) return { error: 'Choose a valid edge and size within the region limits.' };
+			if (change.next.raised) {
+				const { error } = checkElevation(world, map, change.next);
+				if (error) change.impact.blocked.push(error);
+			}
 			if (request.action === 'previewResize') {
 				draft.preview = { edge, regions };
 				result.impact = change.impact;
@@ -168,12 +173,21 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 			}
 			break;
 		}
+		case 'elevate': {
+			const change = elevate(layout, request);
+			if (typeof change === 'string') return { error: change };
+			next = change;
+			break;
+		}
 		case 'paint': {
 			const { x, y, w, h, tile } = request;
 			if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1 || w * h > MAX_FLOOR_AREA ||
 				x + w > layout.width || y + h > layout.height || !editorTiles.some(t => t.type === tile)) return invalid;
 			const tiles = layout.tiles.filter(([tx, ty]) => tx < x || ty < y || tx >= x + w || ty >= y + h);
-			if (tiles.length + w * h > EDITOR_PAINT_LIMIT) return { error: 'Painted tile limit reached.' };
+			if (layout.raised?.some(n => n % layout.width >= x && n % layout.width < x + w &&
+				Math.floor(n / layout.width) >= y && Math.floor(n / layout.width) < y + h))
+				return { error: 'Lower raised ground before painting it.' };
+			if (tiles.length + w * h + (layout.raised?.length || 0) > EDITOR_PAINT_LIMIT) return { error: 'Painted tile limit reached.' };
 			for (let ty = y; ty < y + h; ty++) {
 				for (let tx = x; tx < x + w; tx++) tiles.push([tx, ty, tile]);
 			}
@@ -232,6 +246,10 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 		default: return invalid;
 	}
 	if (!access.bind && (next || destination !== cursor) && !sameBindings(draft.initial, next || history[destination])) return bindRequired;
+	if (next?.raised && request.action !== 'resize' && request.action !== 'paint') {
+		const { error } = checkElevation(world, map, next);
+		if (error) return { error };
+	}
 	draft.cursor = destination;
 	if (next) {
 		history.length = cursor + 1;

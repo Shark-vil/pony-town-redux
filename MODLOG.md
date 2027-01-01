@@ -29,3 +29,5 @@ After 204ef1a1, kept invalid or concurrently edited Logic files intact and prote
 After 8ef4e195, exposed the same node construction and descriptions to the SDK, inspector and generated guide. The [coverage checks and remaining code-only capabilities](plans/framework-log.md#sdk-and-node-coverage) include both public classes.
 
 After 6a3a1f8c, added a [local Blueprint trace](plans/framework-log.md#preview-without-publication) for schema 2 with stepping, breakpoints, initial values, owner limits and registered chest examples. No server calls or live writes.
+
+After 65a79ef9, built [one-step elevation gestures](plans/framework-log.md#raised-terrain-with-one-undo-step) with real cliff collision, a walking entrance, seasonal ground and a compatible private house restore. Old cliff copies and paint keep their original meaning.
