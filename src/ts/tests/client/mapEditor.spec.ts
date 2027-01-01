@@ -357,6 +357,88 @@ describe('Map editor', () => {
 		}
 	});
 
+	it('copies only internal wires, remaps their ends, and undoes movement and deletion together', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a' };
+		board.ngOnInit();
+		for (const op of ['event.use', 'const.boolean', 'flow.branch', 'flow.sequence'])
+			board.selectEntry(board.catalog.find(e => e.key === op)!);
+		board.setValue('boolean', 'value', true);
+		board.connect('use.next', 'branch.in');
+		board.connect('boolean.value', 'branch.condition');
+		board.connect('branch.true', 'sequence.in');
+		const before = board.graph;
+		board.selected = 'boolean';
+		board.multi = true;
+		for (const id of ['branch', 'sequence']) board.headerClick({} as MouseEvent, id);
+		board.copy();
+		board.paste();
+		expect(board.issue).undefined;
+		expect(board.selection.size).equal(3);
+		expect(board.graph.execution).eql([...before.execution, ['branch2.true', 'sequence2.in']]);
+		expect(board.graph.values).eql([...before.values, ['boolean2.value', 'branch2.condition']]);
+		board.setValue('boolean2', 'value', false);
+		expect(board.graph.nodes[1].values).eql({ value: true });
+		const old = board.position('branch2').x;
+		board.nodeKey({ key: 'ArrowRight', preventDefault() {} } as KeyboardEvent, 'sequence2');
+		expect(board.position('branch2').x).equal(old + 8);
+		board.go(board.index - 1);
+		expect(board.position('branch2').x).equal(old);
+		board.removeSelection();
+		expect(board.graph).eql(before);
+		board.go(board.index - 1);
+		expect(board.graph.nodes).length(7);
+		expect(board.selection.size).equal(3);
+		board.selected = 'use';
+		board.duplicate();
+		expect(board.error).match(/already has a handler/);
+		expect(board.graph.nodes).length(7);
+	});
+
+	it('renames scoped Get, Set and Changed together without changing named messages', () => {
+		const board = new Logic(cd, hostStub());
+		board.item = { id: 'a' };
+		board.ngOnInit();
+		board.addVariable('gate');
+		board.addVariableNode('gate', true);
+		board.addVariableNode('gate', false);
+		board.selectEntry(board.catalog.find(e => e.key === 'event.changed:gate')!);
+		board.selectEntry(board.catalog.find(e => e.key === 'event.message')!);
+		board.setName('message', 'gate');
+		board.renameVariable('gate', 'isOpen');
+		expect(board.graph.nodes.map(n => n.name)).eql(['isOpen', 'isOpen', 'isOpen', 'gate']);
+		board.go(board.index - 1);
+		expect(board.graph.nodes.map(n => n.name)).eql(['gate', 'gate', 'gate', 'gate']);
+	});
+
+	it('keeps an incomplete Blueprint local on Back and resumes without applying or binding it', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		editor.select({ id: 'a', sprite: 'barrel', label: '', range: 2, collision: 'pass', x: 1, y: 1 });
+		editor.openBlueprint();
+		const board = new Logic(cd, hostStub());
+		board.item = editor.selected!;
+		board.ngOnInit();
+		board.selectEntry(board.catalog.find(e => e.key === 'flow.branch')!);
+		Object.assign(editor, { board });
+		editor.cancel();
+		expect(editor.selected!.logic).undefined;
+		expect(editor.paused).true;
+		expect(editor.pendingObject).true;
+		editor.openBlueprint();
+		const reopened = new Logic(cd, hostStub());
+		reopened.item = editor.selected!;
+		reopened.resume = editor.pausedLogic;
+		reopened.ngOnInit();
+		expect(reopened.issue?.port).equal('condition');
+		reopened.setValue('branch', 'condition', true);
+		editor.finishLogic(reopened.binding);
+		expect(editor.paused).false;
+		expect(editor.selected!.logic).eql(reopened.binding);
+		editor.resetFields();
+		expect(editor.pendingObject).false;
+	});
+
 	it('replaces logic with a trader without retaining a conflicting graph', () => {
 		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
 		stub(editor, 'draw');

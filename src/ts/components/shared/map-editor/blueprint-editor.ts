@@ -29,6 +29,7 @@ const NODE_WIDTH = 210, HEADER = 28, ROW = 26;
 	styleUrls: ['blueprint-editor.scss'],
 })
 export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
+	@Input() resume?: GraphBinding;
 	@Input() item!: MapObject;
 	@Input() operations!: MapOperation[];
 	@Output() bind = new EventEmitter<GraphBinding>();
@@ -144,6 +145,7 @@ export class BlueprintEditor implements OnInit, AfterViewInit, OnDestroy {
 			event: 'entity.interact', args: {},
 			graph: { schema: 1, id: this.item.id, requires: { module: '', version: 1 }, nodes: [], execution: [], values: [], delay: 0 },
 		});
+		if (this.resume) this.push(this.resume);
 	}
 	ngAfterViewInit() {
 		const viewport = this.viewport();

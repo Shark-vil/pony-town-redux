@@ -11,8 +11,8 @@
 		fa-icon([icon]="icons.faTimes")
 
 .modal-body.p-2
-	blueprint-editor(*ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="finishGraph()")
-	logic-editor(*ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="finishLogic()")
+	blueprint-editor(#board [resume]="pausedUse", *ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="backToMap()")
+	logic-editor(#board [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
 	.controls.mb-2(*ngIf="!blueprint")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!publishAction")
@@ -82,7 +82,7 @@
 									option(value="block") Solid tile
 							label Use range (tiles)
 								input.form-control.form-control-sm(type="number" min="1" max="5", [(ngModel)]="item.range")
-						.pair.binding(*ngIf="access.bind && operations.length && !item.binding?.graph && !item.logic")
+						.pair.binding(*ngIf="!paused && access.bind && operations.length && !item.binding?.graph && !item.logic")
 							label Event
 								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
 									option(value="") Decorative
@@ -92,11 +92,13 @@
 									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
 						.pair(*ngIf="access.bind")
 							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="openBlueprint()") Blueprint
-							button.btn.btn-sm.btn-default(*ngIf="item.binding?.graph", (click)="setOperation('')") Unbind graph
-							button.btn.btn-sm.btn-default(*ngIf="item.logic", (click)="removeLogic()") Remove logic
-						small(*ngIf="item.binding") {{item.binding.graph ? 'Use v1 graph' : 'Direct Use'}} · Open Blueprint for Use v1 recipes and stepping.
+							button.btn.btn-sm.btn-default(*ngIf="paused", (click)="dropPaused()") Discard Blueprint edits
+							button.btn.btn-sm.btn-default(*ngIf="!paused && item.binding?.graph", (click)="setOperation('')") Unbind graph
+							button.btn.btn-sm.btn-default(*ngIf="!paused && item.logic", (click)="removeLogic()") Remove logic
+						small(*ngIf="paused") Blueprint edits are on this device until you return and accept them, discard them or close this editor.
+						small(*ngIf="item.binding && !paused") {{item.binding.graph ? 'Use v1 graph' : 'Direct Use'}} · Open Blueprint for Use v1 recipes and stepping.
 						small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
-						ng-container(*ngIf="operation as op")
+						ng-container(*ngIf="!paused && operation as op")
 							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
 								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")
 								input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [maxlength]="op.maxLength", [(ngModel)]="use.args[op.field]")
@@ -108,8 +110,8 @@
 							small(*ngIf="op.help") {{op.help}}
 							small The player who uses this copy is the actor.{{op.once ? ' One use per map load.' : ''}}
 						.pair
-							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy") Apply
-							button.btn.btn-sm.btn-default(*ngIf="pendingObject", (click)="resetFields()") Reset fields
+							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy || paused") Apply
+							button.btn.btn-sm.btn-default(*ngIf="pendingObject && !paused", (click)="resetFields()") Reset fields
 							button.btn.btn-sm.btn-danger(*ngIf="!pendingObject", (click)="send({action:'remove', id:item.id})", [disabled]="busy") Remove
 			ng-container(*ngIf="tool === 'Resize'")
 				.fields
@@ -162,7 +164,7 @@
 			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
 	ng-template(#actions)
 		small.me-auto(role="status", [class.text-danger]="error")
-			| {{error || access.issue || (busy ? 'Updating…' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
+			| {{error || access.issue || (busy ? 'Updating…' : paused ? 'Reopen Blueprint or discard its edits.' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag a copy or tap to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
 		button.btn.btn-primary(*ngIf="playing", (click)="cancel()") End playtest
 		ng-container(*ngIf="!playing")
 			button.btn.btn-default((click)="cancel()", [disabled]="busy") Cancel

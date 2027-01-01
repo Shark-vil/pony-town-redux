@@ -401,7 +401,12 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 	return checkGraph(graph, operations);
 }
 
-function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | undefined, wiring?: [string, string]): GraphIssue | undefined {
+export function draftError(graph: LogicGraph, operations?: readonly MapOperation[]) {
+	return checkGraph(graph, operations, true);
+}
+
+function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | undefined, editing?: true | [string, string]): GraphIssue | undefined {
+	const wiring = editing === true ? undefined : editing;
 	if (!only(graph, ['schema', 'types', 'variables', 'nodes', 'execution', 'values']) || graph.schema !== 2 ||
 		(graph.types !== undefined && graph.types !== 1)) return { message: 'Unknown graph schema or type version.' };
 	if (!validVariables(graph.variables)) return { message: 'Check variable names, types, scopes and initial values.' };
@@ -417,15 +422,15 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 		if (!spec || node.version !== (op?.version ?? 1) || node.moduleVersion !== (op ? op.moduleVersion ?? 1 : undefined))
 			return { node: node.id, message: 'Unknown node or version: ' + (typeof node.op === 'string' ? node.op.slice(0, 80) : '?') + '.' };
 		if (!spec.name && node.name !== undefined) return { node: node.id, message: spec.title + ' does not take a name.' };
-		if (!wiring && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
-		if (!wiring && spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
-		if (!wiring && spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
+		if (!editing && spec.name && !id(node.name)) return { node: node.id, message: spec.title + ' needs a name.' };
+		if (!editing && spec.name === 'variable' && !graph.variables.some(v => v.name === node.name)) return { node: node.id, message: 'Unknown variable ' + node.name + '.' };
+		if (!editing && spec.name === 'element' && !['button', 'input'].includes(node.name!)) return { node: node.id, message: 'UI element must be button or input.' };
 		if (spec.category === 'Event') {
 			const key = node.op + ':' + (node.name || '');
 			if (handlers.has(key)) return { node: node.id, message: 'This event already has a handler. Use Sequence.' };
 			handlers.add(key);
 		}
-		if (wiring) continue;
+		if (editing) continue;
 		if (node.values !== undefined && !plain(node.values)) return { node: node.id, message: 'Invalid values.' };
 		for (const [key, v] of Object.entries(node.values || {})) {
 			const port = spec.inputs.find(p => p.name === key);
@@ -524,7 +529,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 				if (Array.isArray(value) && !isScalar('vector', value) || type !== 'any' && type !== 'list:any' && type !== 'mixed' && !isValue(type, value))
 					return { node: node.id, port: port.name, message: 'Check the list item type.' };
 			}
-			if (wiring) continue;
+			if (editing) continue;
 			if (spec.operation) {
 				const valid = spec.operation.type !== 'offer' ? operationArgument(spec.operation, node.values || {}) !== undefined :
 					port.name === 'stock' ? typeof value === 'number' && validStock(value) : typeof value === 'string' && validDialogue(value);

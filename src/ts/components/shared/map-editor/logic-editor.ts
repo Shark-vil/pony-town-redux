@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { saveAs } from 'file-saver';
 import {
-	availablePort, connectLogic, emptyGraph, getSpec, GraphIssue, LogicGraph, LogicNode, nodeSpecs, NodeSpec, objectLogicError, operationSpec, Port, portType, valueTypes,
+	availablePort, connectLogic, draftError, emptyGraph, getSpec, GraphIssue, LogicGraph, LogicNode, nodeSpecs, NodeSpec, objectLogicError, operationSpec, Port, portType, valueTypes,
 } from '../../../common/logicGraph';
 import { isValue, Value, ValueType, Variable } from '../../../common/logic';
 import { faFlag, faCog, faHashtag } from '../../../client/icons';
@@ -24,6 +24,7 @@ const FIELD = 48;
 	styleUrls: ['logic-editor.scss'],
 })
 export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
+	@Input() resume?: ObjectLogic;
 	@Input() item!: { id: string; logic?: ObjectLogic };
 	@Input() operations: readonly MapOperation[] = [];
 	@Output() legacy = new EventEmitter<void>();
@@ -53,7 +54,14 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	moved: Record<string, Point> = {};
 	link: string | undefined;
 	cursor: Point | undefined;
-	selected?: string;
+	selection = new Set<string>();
+	multi = false;
+	private frames: { at: Record<string, Point>; selected: string[] }[] = [];
+	clipboard?: { nodes: LogicNode[]; execution: LogicGraph['execution']; values: LogicGraph['values']; at: Record<string, Point> };
+	get selected() { return [...this.selection].pop(); }
+	set selected(id: string | undefined) { this.selection = new Set(id ? [id] : []); }
+	private shortcut?: string;
+	private draggingVariable?: string;
 	private adjusted = false;
 	private endGesture?: () => void;
 	private resize?: ResizeObserver;
@@ -62,7 +70,10 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	get graph() { return this.binding.graph; }
 	get wires() { return [...this.graph.execution, ...this.graph.values]; }
 	issue?: GraphIssue;
-	get selectedNode() { return this.graph.nodes.find(n => n.id === this.selected); }
+	get selectedNode() {
+		const id = this.selected;
+		return this.graph.nodes.find(n => n.id === id);
+	}
 	nodeSpec(node: Pick<LogicNode, 'op'>) { return getSpec(node.op, this.operations); }
 	catalog: CatalogEntry[] = [];
 	private matches?: CatalogEntry[];
@@ -106,6 +117,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	ngOnInit() {
 		const binding: ObjectLogic = this.item.logic ? JSON.parse(JSON.stringify(this.item.logic)) : { graph: emptyGraph() };
 		this.push(binding.graph, binding);
+		if (this.resume) this.push(this.resume.graph, this.resume);
 	}
 	ngAfterViewInit() {
 		const viewport = this.viewport();
@@ -131,7 +143,12 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	private push(graph: LogicGraph, binding: ObjectLogic = { ...this.binding, graph }) {
 		this.history.length = this.index + 1;
 		this.history.push(binding);
-		if (this.history.length > 32) this.history.splice(1, 1);
+		this.frames.length = this.index + 1;
+		this.frames.push({ at: { ...this.moved }, selected: [...this.selection] });
+		if (this.history.length > 32) {
+			this.history.splice(1, 1);
+			this.frames.splice(1, 1);
+		}
 		this.go(this.history.length - 1);
 	}
 	go(index: number) {
@@ -140,11 +157,13 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.endGesture?.();
 		this.closePicker(false);
 		this.index = index;
+		this.moved = { ...this.frames[index].at };
+		this.selection = new Set(this.frames[index].selected);
 		this.issue = objectLogicError(this.binding, this.operations);
 		this.refreshCatalog();
 		this.error = '';
 		this.cancelLink();
-		if (this.selected && !this.graph.nodes.some(n => n.id === this.selected)) this.selected = undefined;
+		for (const id of this.selection) if (!this.graph.nodes.some(n => n.id === id)) this.selection.delete(id);
 		this.buildNodes();
 	}
 	private buildNodes() {
@@ -200,16 +219,57 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		else delete node.name;
 		this.push(graph);
 	}
-	addVariable(raw: string) {
+	addVariableNode(name: string, set: boolean, at?: Point) {
+		const entry = this.catalog.find(e => e.key === (set ? 'var.set:' : 'var.get:') + name);
+		if (entry) {
+			this.cancelLink();
+			this.selectEntry(entry, at);
+		}
+	}
+	startVariable(event: DragEvent, name: string) {
+		if (!event.dataTransfer) return;
+		this.draggingVariable = name;
+		event.dataTransfer.effectAllowed = 'copy';
+		event.dataTransfer.setData('text/plain', name);
+	}
+	endVariable() { this.draggingVariable = undefined; }
+	overVariable(event: DragEvent) {
+		if (this.draggingVariable && (event.ctrlKey || event.altKey)) event.preventDefault();
+	}
+	dropVariable(event: DragEvent) {
+		if (!this.draggingVariable || !event.ctrlKey && !event.altKey) return;
+		event.preventDefault();
+		this.addVariableNode(this.draggingVariable, event.altKey, this.toWorld(event));
+		this.endVariable();
+	}
+	renameVariable(previous: string, raw: string) {
 		const name = raw.trim();
+		if (name === previous) return;
+		if (!this.validName(name)) return;
+		const graph = this.clone();
+		const variable = graph.variables.find(v => v.name === previous);
+		if (!variable) return;
+		variable.name = name;
+		for (const node of graph.nodes) {
+			if (node.name === previous && this.nodeSpec(node)?.name === 'variable') node.name = name;
+		}
+		this.push(graph);
+	}
+	private validName(name: string) {
 		if (!/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(name) || name in Object.prototype) {
 			this.error = 'Variable names start with a letter and use letters, digits or _.';
-			return;
+			return false;
 		}
-		if (this.graph.variables.some(v => v.name === name) || this.graph.variables.length >= 24) {
-			this.error = 'That variable exists or the list is full.';
-			return;
+		if (this.graph.variables.some(v => v.name === name)) {
+			this.error = 'That variable already exists.';
+			return false;
 		}
+		return true;
+	}
+	addVariable(raw: string) {
+		const name = raw.trim();
+		if (!this.validName(name)) return;
+		if (this.graph.variables.length >= 24) { this.error = 'The variable list is full.'; return; }
 		const graph = this.clone();
 		graph.variables.push({ name, type: 'boolean', scope: 'object', initial: false });
 		this.push(graph);
@@ -227,17 +287,65 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	removeVariable(name: string) {
 		const graph = this.clone();
 		graph.variables = graph.variables.filter(v => v.name !== name);
-		for (const node of graph.nodes) if (node.name === name && node.op.startsWith('var.')) delete node.name;
+		for (const node of graph.nodes) if (node.name === name && this.nodeSpec(node)?.name === 'variable') delete node.name;
 		this.push(graph);
 	}
-	removeNode(id: string) {
+	removeNode(id: string) { this.removeSelection(new Set([id])); }
+	removeSelection(ids = this.selection) {
+		if (!ids.size) return;
 		const graph = this.clone();
-		graph.nodes = graph.nodes.filter(n => n.id !== id);
-		const keep = (port: string) => !port.startsWith(id + '.');
-		graph.execution = graph.execution.filter(([from, to]) => keep(from) && keep(to));
-		graph.values = graph.values.filter(([from, to]) => keep(from) && keep(to));
-		if (this.selected === id) this.selected = undefined;
+		graph.nodes = graph.nodes.filter(n => !ids.has(n.id));
+		this.frames[this.index].selected = [...this.selection];
+		for (const id of ids) delete this.moved[id];
+		const keep = ([a, b]: string[]) => !ids.has(a.split('.')[0]) && !ids.has(b.split('.')[0]);
+		graph.execution = graph.execution.filter(keep);
+		graph.values = graph.values.filter(keep);
 		this.push(graph);
+	}
+	private snapshot() {
+		const internal = ([a, b]: string[]) => this.selection.has(a.split('.')[0]) && this.selection.has(b.split('.')[0]);
+		return {
+			nodes: this.graph.nodes.filter(n => this.selection.has(n.id)),
+			execution: this.graph.execution.filter(internal), values: this.graph.values.filter(internal),
+			at: Object.fromEntries([...this.selection].map(id => [id, this.position(id)])),
+		};
+	}
+	copy() {
+		if (this.selection.size) this.clipboard = this.snapshot();
+	}
+	duplicate() { this.paste(this.snapshot()); }
+	paste(source = this.clipboard) {
+		if (!source?.nodes.length) return;
+		const graph = this.clone();
+		const aliases = new Map<string, string>();
+		for (const node of source.nodes) {
+			if (this.nodeSpec(node)?.name === 'variable' && !graph.variables.some(v => v.name === node.name)) {
+				this.error = 'Recreate the variable before pasting ' + node.name + '.';
+				return;
+			}
+			const id = this.newId(graph, node.id);
+			aliases.set(node.id, id);
+			graph.nodes.push({ ...node, id });
+		}
+		const rename = (port: string) => {
+			const [id, name] = port.split('.');
+			return aliases.get(id)! + '.' + name;
+		};
+		for (const kind of ['execution', 'values'] as const) {
+			for (const [from, to] of source[kind]) graph[kind].push([rename(from), rename(to)]);
+		}
+		const issue = draftError(graph, this.operations);
+		if (issue) { this.error = issue.message; return; }
+		const bottom = Math.max(0, ...this.nodes.map(n => this.position(n.id).y + this.height(n)));
+		const offset = bottom + 24 - Math.min(...source.nodes.map(n => source.at[n.id].y));
+		for (const [old, id] of aliases) {
+			const { x, y } = source.at[old];
+			this.moved[id] = { x, y: y + offset };
+		}
+		this.frames[this.index].selected = [...this.selection];
+		this.selection = new Set(aliases.values());
+		this.push(graph);
+		if (this.adjusted) this.fit(true);
 	}
 	private candidate(entry: CatalogEntry): { graph: LogicGraph; id: string; pin?: string } | GraphIssue {
 		const { spec } = entry;
@@ -284,8 +392,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		}
 		return { message: 'No compatible pin on ' + spec.title + '.' };
 	}
-	selectEntry(entry: CatalogEntry) {
-		const at = this.picker?.at;
+	selectEntry(entry: CatalogEntry, at = this.picker?.at) {
 		const fromInput = this.link && !this.isOutput(this.link);
 		const next = this.candidate(entry);
 		if (!('graph' in next)) { this.error = next.message; return; }
@@ -449,33 +556,50 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		window.addEventListener('blur', abort);
 		this.endGesture = abort;
 	}
+	private moveSelection(dx: number, dy: number, before: Record<string, Point>) {
+		this.moved = { ...before };
+		for (const id of this.selection) {
+			const at = this.position(id);
+			this.moved[id] = { x: at.x + dx, y: at.y + dy };
+		}
+	}
 	headerDown(event: PointerEvent, id: string) {
 		event.stopPropagation();
-		if (event.button !== 0) return;
-		const at = this.position(id);
-		const previous = this.moved[id];
+		if (event.button !== 0 || this.endGesture) return;
+		const before = this.moved;
+		const selected = this.selection;
 		(event.currentTarget as HTMLElement).focus({ preventScroll: true });
 		this.dragged = false;
 		this.gesture(event, e => {
 			const dx = e.clientX - event.clientX, dy = e.clientY - event.clientY;
 			if (!this.dragged && Math.hypot(dx, dy) < 5) return;
+			if (!this.selection.has(id)) this.selected = id;
 			this.dragged = this.adjusted = true;
-			this.moved[id] = { x: at.x + dx / this.zoom, y: at.y + dy / this.zoom };
-		}, undefined, () => {
-			if (previous) this.moved[id] = previous;
-			else delete this.moved[id];
+			this.moveSelection(dx / this.zoom, dy / this.zoom, before);
+		}, () => {
+			if (this.dragged) this.push(this.graph);
+		}, () => {
+			this.moved = before;
+			this.selection = selected;
+			this.dragged = false;
 		});
 	}
 	headerClick(event: MouseEvent, id: string) {
-		if (!this.dragged || !event.detail) this.selected = id;
+		if (!this.dragged || !event.detail) {
+			if (event.ctrlKey || event.metaKey || event.shiftKey || this.multi) {
+				if (!this.selection.delete(id)) this.selection.add(id);
+			} else this.selected = id;
+		}
 		this.dragged = false;
 	}
 	nodeKey(event: KeyboardEvent, id: string) {
 		const move = this.arrow(event);
 		if (!move) return;
-		const at = this.position(id);
+		this.frames[this.index].selected = [...this.selection];
+		if (!this.selection.has(id)) this.selected = id;
 		this.adjusted = true;
-		this.moved[id] = { x: at.x + move.x, y: at.y + move.y };
+		this.moveSelection(move.x, move.y, this.moved);
+		this.push(this.graph);
 	}
 	private arrow(event: KeyboardEvent): Point | undefined {
 		const step = event.shiftKey ? 32 : 8;
@@ -527,6 +651,11 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		event.preventDefault();
 		this.viewport()?.focus({ preventScroll: true });
 		this.cancelLink();
+		if (!event.button && this.shortcut && !event.ctrlKey && !event.metaKey && !event.altKey) {
+			const entry = this.catalog.find(item => item.key === this.shortcut);
+			if (entry) this.selectEntry(entry, this.toWorld(event));
+			return;
+		}
 		const panX = this.panX, panY = this.panY;
 		let moved = false;
 		this.gesture(event, e => {
@@ -536,6 +665,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			this.panY = panY + e.clientY - event.clientY;
 		}, e => {
 			if (event.button === 2 && !moved) this.openPicker(e);
+			else if (!event.button && !moved && !this.multi) this.selected = undefined;
 		}, () => { this.panX = panX; this.panY = panY; });
 	}
 	panKey(event: KeyboardEvent) {
@@ -572,11 +702,12 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 		this.adjusted = true;
 	}
 	zoomBy(factor: number) { this.setZoom(this.zoom * factor); }
-	fit() {
+	fit(onlySelected = false) {
 		const viewport = this.viewport();
 		if (!viewport?.clientWidth) return;
 		if (!this.nodes.length) { this.zoom = 1; this.panX = 24; this.panY = 100; return; }
-		const boxes = this.nodes.map(node => ({ ...this.position(node.id), height: this.height(node) }));
+		const nodes = onlySelected && this.selection.size ? this.nodes.filter(n => this.selection.has(n.id)) : this.nodes;
+		const boxes = nodes.map(node => ({ ...this.position(node.id), height: this.height(node) }));
 		const minX = Math.min(...boxes.map(b => b.x)), minY = Math.min(...boxes.map(b => b.y));
 		const width = Math.max(...boxes.map(b => b.x)) + NODE_WIDTH - minX;
 		const height = Math.max(...boxes.map(b => b.y + b.height)) - minY;
@@ -629,6 +760,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	}
 	@HostListener('window:blur')
 	cancelPending() {
+		this.shortcut = this.draggingVariable = undefined;
 		this.endGesture?.();
 		this.closePicker(false);
 		this.cancelLink();
@@ -685,15 +817,32 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 			else if (this.endGesture) this.endGesture();
 			else if (this.link) this.cancelLink();
 			else this.back.emit();
-		} else if ((event.ctrlKey || event.metaKey) && !event.altKey && !(event.target as Element).closest('input, select, textarea, [contenteditable]') &&
-			['z', 'y'].includes(event.key.toLowerCase())) {
+			return;
+		}
+		const target = event.target as Element;
+		if (event.altKey || this.picker || target.closest('input, select, textarea, [contenteditable]')) return;
+		const key = event.key.toLowerCase();
+		const graph = !!target.closest('.viewport');
+		const command = event.ctrlKey || event.metaKey;
+		if (command && (key === 'z' || key === 'y')) {
 			event.preventDefault();
-			this.go(this.index + (event.shiftKey || event.key.toLowerCase() === 'y' ? 1 : -1));
-		} else if (['Delete', 'Backspace'].includes(event.key) && this.selected && !(event.target as Element).closest('input, select, textarea, [contenteditable]')) {
+			this.go(this.index + (event.shiftKey || key === 'y' ? 1 : -1));
+		} else if (command && graph && !event.shiftKey && !window.getSelection()?.toString()) {
+			if (key === 'c' && this.selection.size) this.copy();
+			else if (key === 'v' && this.clipboard) this.paste();
+			else return;
 			event.preventDefault();
-			this.removeNode(this.selected);
+		} else if (!command && graph && key === 'home') {
+			event.preventDefault();
+			this.fit(true);
+		} else if (!command && graph && !event.shiftKey && !event.repeat) {
+			this.shortcut = new Map([['b', 'flow.branch'], ['d', 'flow.delay'], ['s', 'flow.sequence'], ['f', 'flow.forEach']]).get(key);
+		}
+		if (!command && graph && ['Delete', 'Backspace'].includes(event.key) && this.selection.size && !event.defaultPrevented) {
+			event.preventDefault();
+			this.removeSelection();
 		}
 	}
 	@HostListener('keyup', ['$event'])
-	keyUp(event: KeyboardEvent) { event.stopPropagation(); }
+	keyUp(event: KeyboardEvent) { this.shortcut = undefined; event.stopPropagation(); }
 }

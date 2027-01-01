@@ -12,6 +12,16 @@ New Logic graphs declare `types: 1` for inferred wire types. Original schema 2 f
 
 **Save draft** downloads `logic.json`. **Load draft** checks the file and keeps your work on error. Both preserve the binding's key and area through Undo and Redo. A complete binding must fit 3,000 bytes. **Use logic** returns it to Inspect. **Apply** updates the private map draft. **Publish** changes the live map.
 
+## Edit a group
+
+Ctrl or Shift+click headers or enable **Select multiple** and tap the headers. Use **Frame** or Home to see the selection. Arrow keys move the group when a header has focus. Dragging a selected header moves the same group. **Fit** frames everything.
+
+Choose **Copy** and **Paste** or **Duplicate** to create new IDs. Only wires between selected nodes are copied. The graph clipboard lasts until you leave the canvas. Ctrl+C and Ctrl+V use it when the graph has focus. Fields keep native text selection and clipboard commands. A second handler for the same event is refused. **Delete selected**, Undo and Redo cover the group as a single edit. The inspector can still remove one node.
+
+Focus the graph and hold B, D, S or F while clicking empty space to add Branch, Delay, Sequence or **For each**. Choose **For** in the catalog for an indexed loop. Use **Get** or **Set** under a variable, or drag its name with Ctrl or Alt respectively. Renaming retargets this graph's variable nodes and Changed event. Update other graphs explicitly. Saved values stay under the old name. See the [versioned gesture reference](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-editor-cheat-sheet-in-unreal-engine?application_version=5.6).
+
+**Back** leaves the inspector fields intact. Reopen **Blueprint** to resume even an unfinished graph, or choose **Discard Blueprint edits**. This local copy lasts only while Map editor stays open. It keeps graph data. Node positions, search and clipboard reset on return. Save a complete draft to a file before leaving the game.
+
 ## Build a lever and door
 
 1. In **Map editor**, place two barrels. You need **Edit**, **Bind** and **Publish**.

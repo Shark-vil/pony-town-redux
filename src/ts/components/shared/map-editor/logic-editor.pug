@@ -17,6 +17,17 @@
 .board([class.no-panel]="!panelOpen", [class.no-inspector]="!inspectorOpen")
 	section.library(*ngIf="panelOpen" aria-label="Graph and nodes")
 		strong Graph
+		button.btn.btn-sm.btn-default(type="button", (click)="multi = !multi", [class.active]="multi", [attr.aria-pressed]="multi") Select multiple
+		.pair
+			button.btn.btn-sm.btn-default(type="button", (click)="copy()", [disabled]="!selection.size", title="Copy nodes (Ctrl+C)") Copy
+			button.btn.btn-sm.btn-default(type="button", (click)="paste()", [disabled]="!clipboard", title="Paste nodes (Ctrl+V)") Paste
+		.pair
+			button.btn.btn-sm.btn-default(type="button", (click)="duplicate()", [disabled]="!selection.size") Duplicate
+			button.btn.btn-sm.btn-default(type="button", (click)="fit(true)", [disabled]="!selection.size", title="Frame selection (Home)") Frame
+		button.btn.btn-sm.btn-danger(*ngIf="selection.size" type="button", (click)="removeSelection()") Delete selected ({{selection.size}})
+		details
+			summary Shortcuts
+			small Focus the graph. Ctrl or Shift+click selects several nodes. Home frames them. Arrows move nodes from a header. Delete removes them. Alt+click breaks a pin. Hold B, D, S or F and click empty space for Branch, Delay, Sequence or For each. Ctrl+drag or Alt+drag a variable to Get or Set. Ctrl+C and Ctrl+V use this graph’s clipboard. Ctrl+Z and Ctrl+Y undo and redo.
 		small Schema 2 · Events, actions and pure values. Select a pin to filter compatible nodes.
 		label Node catalog
 			input.form-control.form-control-sm(type="search" placeholder="Find a node", [(ngModel)]="search")
@@ -24,7 +35,7 @@
 		small Requires Edit and Bind. Publishing also requires Publish.
 	.viewport(#view tabindex="0" role="group" aria-label="Logic graph. Drag empty space or use arrow keys to pan. Scroll to zoom.",
 		[style.backgroundPosition]="panX + 'px ' + panY + 'px'", [style.backgroundSize]="24 * zoom + 'px ' + 24 * zoom + 'px'",
-		(pointerdown)="panDown($event)", (wheel)="wheel($event)", (scroll)="scrolled(view)", (keydown)="panKey($event)", (contextmenu)="contextMenu($event)")
+		(dragover)="overVariable($event)", (drop)="dropVariable($event)", (pointerdown)="panDown($event)", (wheel)="wheel($event)", (scroll)="scrolled(view)", (keydown)="panKey($event)", (contextmenu)="contextMenu($event)")
 		.title(aria-hidden="true") Logic
 		.empty(*ngIf="!nodes.length")
 			p.mb-1 Right-click the canvas or choose Add node to begin.
@@ -37,10 +48,11 @@
 						svg:title Disconnect {{edge[0]}} → {{edge[1]}}
 					svg:text(*ngIf="wireType(edge) !== 'exec'", [attr.x]="wireLabel(edge).x", [attr.y]="wireLabel(edge).y") {{wireLabel(edge).text}}
 				svg:path.wire.pending(*ngIf="linkPath() as path", [attr.d]="path")
-			.node(*ngFor="let node of nodes; trackBy: trackNode", [class.error]="issue?.node === node.id",
+			.node(*ngFor="let node of nodes; trackBy: trackNode", [class.event]="node.spec.category === 'Event'", [class.pure]="!node.spec.execIn && !node.spec.exec.length", [class.current]="selection.has(node.id)", [class.error]="issue?.node === node.id",
 				[style.left.px]="position(node.id).x", [style.top.px]="position(node.id).y", [style.height.px]="height(node)")
-				button.header(type="button", [title]="nodeTitle(node) + '. Drag or use arrow keys to move. Select to edit.'",
+				button.header(type="button", [attr.aria-pressed]="selection.has(node.id)", [title]="nodeTitle(node) + '. Drag or use arrow keys to move. Select to edit.'",
 					(pointerdown)="headerDown($event, node.id)", (click)="headerClick($event, node.id)", (keydown)="nodeKey($event, node.id)")
+					fa-icon([icon]="icon(node.spec)", aria-hidden="true")
 					span {{nodeTitle(node)}}
 				.pins.in
 					button.pin(type="button", *ngFor="let pin of node.inputs; trackBy: trackPin", [class]="'pin ' + pin.type",
@@ -76,7 +88,7 @@
 		ng-container(*ngIf="selectedNode as node")
 			strong {{nodeTitle(node)}}
 			ng-container(*ngIf="nodeSpec(node) as spec")
-				small {{spec.category}} · {{spec.execIn ? 'Action' : spec.exec.length ? 'Event' : 'Pure value'}}
+				small {{spec.category}}{{spec.execIn ? ' · Action' : spec.exec.length ? '' : ' · Pure value'}}
 				small(*ngIf="spec.operation") {{operationHelp(spec)}}
 				label(*ngIf="spec.name")
 					| Name ({{spec.name}})
@@ -91,8 +103,15 @@
 		small Object, map or player state. Persistent values are saved to the map's state file.
 		.variable(*ngFor="let v of graph.variables; trackBy: trackVariable")
 			.variable-head
-				strong {{v.name}}
+				strong(draggable="true", (dragstart)="startVariable($event, v.name)", (dragend)="endVariable()", title="Ctrl+drag to Get or Alt+drag to Set") {{v.name}}
 				button.btn.btn-sm.btn-default(type="button", [attr.aria-label]="'Remove variable ' + v.name", (click)="removeVariable(v.name)") Remove
+			.pair
+				button.btn.btn-sm.btn-default(type="button", (click)="addVariableNode(v.name, false)") Get
+				button.btn.btn-sm.btn-default(type="button", (click)="addVariableNode(v.name, true)") Set
+			.pair
+				input.form-control.form-control-sm(#rename type="text", maxlength="32", [value]="v.name", [attr.aria-label]="'Rename ' + v.name")
+				button.btn.btn-sm.btn-default(type="button", (click)="renameVariable(v.name, rename.value)") Rename
+			small(*ngIf="v.persist || v.public || v.scope === 'map'") Renaming starts a new value. Update other graphs that use this name.
 			label Scope
 				select.form-select.form-select-sm([ngModel]="v.scope", (ngModelChange)="setVariable(v.name, { scope: $event })")
 					option(value="object") Object

@@ -26,6 +26,7 @@ type Tool = 'Objects' | 'Terrain' | 'Inspect' | 'Resize' | 'Access';
 })
 export class MapEditor implements OnInit, OnDestroy {
 	@ViewChild('view', { static: true }) view!: ElementRef<HTMLCanvasElement>;
+	@ViewChild('board') private board?: { history: (ObjectLogic | GraphBinding)[]; binding: ObjectLogic | GraphBinding };
 	@ViewChild('graphOpener') graphOpener?: ElementRef<HTMLButtonElement>;
 	@Output() close = new EventEmitter<void>();
 	readonly icons = icons;
@@ -49,9 +50,22 @@ export class MapEditor implements OnInit, OnDestroy {
 	selected?: MapObject;
 	inspectable: MapObject[] = [];
 	blueprint?: 'use' | 'logic';
+	pausedUse?: GraphBinding;
+	pausedLogic?: ObjectLogic;
+	get paused() { return !!(this.pausedUse || this.pausedLogic); }
+	dropPaused() {
+		this.pausedUse = this.pausedLogic = undefined;
+	}
+	backToMap() {
+		const draft = this.board && !isEqual(this.board.binding, this.board.history[0]) ? this.board.binding : undefined;
+		this.finishGraph();
+		if (!draft) return;
+		if ('event' in draft) this.pausedUse = draft;
+		else this.pausedLogic = draft;
+	}
 	openBlueprint() {
 		if (!this.selected || !this.access.bind) return;
-		this.blueprint = this.selected.binding ? 'use' : 'logic';
+		this.blueprint = this.pausedUse || this.selected.binding ? 'use' : 'logic';
 	}
 	trader?: TraderPrefab;
 	operations: MapOperation[] = [];
@@ -108,6 +122,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	async send(command: EditorCommand) {
 		if (this.busy || this.disposed || this.game.mapEditorAccess.value !== this.access) return;
 		// Every layout reply replaces the inspected copy. Only Apply or closing may discard these fields.
+		if (this.paused && command.action !== 'close') return;
 		if (this.pendingObject && command.action !== 'close' && !(command.action === 'change' && command.object === this.selected)) return;
 		this.busy = true;
 		this.message = this.error = '';
@@ -176,7 +191,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	cancel() {
 		if (this.busy) return;
 		if (this.blueprint) {
-			this.finishGraph();
+			this.backToMap();
 			return;
 		}
 		if (this.publishAction) {
@@ -224,6 +239,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.message = this.error = '';
 	}
 	private inspect(item?: MapObject) {
+		this.dropPaused();
 		this.original = item;
 		this.selected = item && cloneDeep(item);
 	}
@@ -232,7 +248,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	}
 	get baseSelected() { return !!this.selected && baseSceneryId.test(this.selected.id); }
 	get pendingObject() {
-		return !isEqual(this.selected, this.original);
+		return this.paused || !isEqual(this.selected, this.original);
 	}
 	get operation() {
 		return this.operations.find(op => op.id === this.selected?.binding?.operation);
@@ -286,6 +302,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			delete this.selected.logic;
 			this.selected.binding = binding;
 		}
+		this.dropPaused();
 		this.blueprint = undefined;
 		this.focusAfterGraph = true;
 		this.draw();
