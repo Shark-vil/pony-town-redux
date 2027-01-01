@@ -117,7 +117,7 @@ export const meadow = createMode('meadow', 16, 17, (_place, world, map) => {
 });
 ```
 
-In [server/world.ts](/source/src/ts/server/world.ts.txt) import `{ syncMeadow }` from `'./meadow'`. Add `syncMeadow(this, client);` just after `syncChannel(this, client);`. In [server/playerUtils.ts](/source/src/ts/server/playerUtils.ts.txt) import `{ views }` from `'./meadow'`. In `cancelInteractions` add `views.delete(client);` just before `closeChannel(client);`. This clears the snapshot on travel, publication, departure and character swaps, even a switch away and back within one tick. This illustration checks one small record per player per tick. Larger modes need a measured budget.
+In [server/world.ts](/source/src/ts/server/world.ts.txt) import `{ syncMeadow }` from `'./meadow'`. Add `syncMeadow(this, client);` just after `syncChannel(this, client);`. In [server/playerUtils.ts](/source/src/ts/server/playerUtils.ts.txt) import `{ views }` from `'./meadow'`. In `cancelInteractions` add `views.delete(client);` just after `client.pendingMapAction = undefined;`. Keep the channel close and its publication check. This clears the snapshot on travel, publication, departure and character swaps, even a switch away and back within one tick. This illustration checks one small record per player per tick. Larger modes need a measured budget.
 
 In [server/serverActions.ts](/source/src/ts/server/serverActions.ts.txt) import `{ room, take }` from `'./meadow'`. Add these methods inside `ServerActions`. The connection supplies the actor. A capacity reply describes a moment in time and never reserves the token.
 
@@ -157,7 +157,10 @@ In [client/clientActions.ts](/source/src/ts/client/clientActions.ts.txt), add th
 		if (!ticket) return;
 		if (!this.counter) {
 			const bar = document.createElement('div');
-			bar.className = 'position-absolute top-0 start-50 translate-middle-x bg-dark text-light p-1';
+			bar.className = 'position-absolute start-50 translate-middle-x bg-dark text-white p-1';
+			Object.assign(bar.style, {
+				top: 'calc(48px + env(safe-area-inset-top))', width: 'max-content', maxWidth: '90%', overflowWrap: 'anywhere',
+			});
 			const totals = document.createElement('span');
 			const status = document.createElement('output');
 			const button = document.createElement('button');

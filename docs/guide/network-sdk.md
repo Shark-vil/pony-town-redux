@@ -68,7 +68,10 @@ export const meadowClient: ClientMode = {
 	schema,
 	open(net) {
 		const bar = document.createElement('div');
-		bar.className = 'position-absolute top-0 start-50 translate-middle-x bg-dark text-light p-1';
+		bar.className = 'position-absolute start-50 translate-middle-x bg-dark text-white p-1';
+		Object.assign(bar.style, {
+			top: 'calc(48px + env(safe-area-inset-top))', width: 'max-content', maxWidth: '90%', overflowWrap: 'anywhere',
+		});
 		const totals = document.createElement('span');
 		const status = document.createElement('output');
 		const button = document.createElement('button');
