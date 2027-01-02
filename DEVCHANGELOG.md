@@ -3,7 +3,8 @@
 ## Season 3 — Patch 1 | Experimental
 
 - Added the standard pistol, rifle and bat catalogue. Town admins can preview the kit on the main map. Survival adds an axe and a piercing rifle and uses directional attacks against a server-owned NPC list.
-- Rebuild sprites, client and server together for Night Mart. Survival uses kit v5, wave v3, fire and shot v3, equipment v2, strike v2 and built v1. The original targeted SDK and Blueprint shooting contracts remain available.
+- Rebuild sprites, client and server together for Night Mart. Survival uses kit v5, wave v3, fire and shot v3, equipment v3, aim v1, strike v2 and built v1. The original targeted SDK and Blueprint shooting contracts remain available.
+- Town and Survival use `shareWeapons` to send unicorn aim angles with visible equipment. Only a confirmed attack controls the muzzle and tracer during a shot.
 - Set `showBodies` in the combat definitions and call `Combat.update()` each tick to show fallen ponies. The server clears the pose on revival or travel and removes defeated NPCs after four seconds.
 - Four concealed approaches lead to the shop. Player-only colliders contain defenders while NPCs and projectiles can cross the perimeter. The editor's invisible wall blocks movement and shots. Ground art draws before shadows, marks and characters.
 - Tune the seven waves in the Survival rules. The controller derives the live limit, spawn interval and timeout from party size.

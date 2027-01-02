@@ -6,7 +6,8 @@
 - Buy a barricade kit and follow the markers to a doorway. Listen for hoofsteps, blows against the boards and the crack when they give way.
 - Watch ponies fall in battle. Weapon draws and melee hits have their own sounds.
 - Recover up to 25 HP between attacks. Keep a bat or axe ready if you run out of ammunition.
-- Aim with a click or tap, including on open ground. Switch to a bat or fire axe to save ammunition. Unicorns levitate weapons. Other ponies use a mouth grip or saddle mount.
+- Stock up for 40 seconds before the first and final waves and 30 seconds before each other wave.
+- Aim with a click or tap, including on open ground. Unicorns can point a floating weapon behind them without turning. Nearby players see where it points. Other ponies use a mouth grip or saddle mount.
 - Place invisible walls from the map editor's Objects tab. Stripes show the collision tiles while editing.
 
 - Map authors can open Blueprint from Inspect, drag a wire to find a matching node and try the graph in Preview. Use events, variables, branches and loops to show a personal panel or run an object action.
