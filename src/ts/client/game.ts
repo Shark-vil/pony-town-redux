@@ -1132,6 +1132,9 @@ export class PonyTownGame implements Game {
 						} else if (entityInRange(pickedEntity, player)) {
 							server.interact(pickedEntity.id);
 						}
+					} else if (!(holdingTool && editableMap) && this.socket?.client?.modes?.channel?.aim?.(hover)) {
+						// The active mode consumed this click or tap.
+						this.lastEyeClickTime = 0;
 					// Check if clicking on empty area to close profile
 					} else if (this.selected && distanceXY(player.x, player.y, hover.x, hover.y) >= TILE_CHANGE_RANGE) {
 						this.select(undefined);

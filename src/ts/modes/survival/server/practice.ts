@@ -1,6 +1,9 @@
 import { Behavior, LogicContext, MapLogic } from '../../../server/sdk';
 import { practiceBlueprint } from './practiceBlueprint';
-import { reportShot, rules } from './rules';
+import { activeChannel } from '../../../server/modeNetwork';
+import { reportAttack } from '../../../server/weapons';
+import { arms } from '../shared/messages';
+import { rules } from './rules';
 
 function stop(ctx: LogicContext, actor: string | null) {
 	ctx.hideUi(actor, 'practice');
@@ -39,7 +42,12 @@ const practice: Behavior = {
 export function installPractice(logic: MapLogic) {
 	const pistol = rules.weapons.pistol;
 	logic.registerCombat({
-		health: 100, spawns: {}, weapons: { pistol }, onShot: reportShot,
+		health: 100, spawns: {}, weapons: { pistol }, onShot(c, weapon, { id, x, y }, lethal) {
+			const net = activeChannel(c.map);
+			if (net) reportAttack(net, arms, c, {
+				player: c.pony.id, weapon, x, y, wall: false, hits: [{ target: id, x, y, lethal }],
+			}, true);
+		},
 		npcs: { target: { ...rules.npcs.zombie, name: 'Target', health: pistol.damage } },
 	});
 	logic.addGraph({ id: 'west', sprite: 'sign', label: 'Blueprint practice', x: 13.5, y: 15.5, range: 5 }, practiceBlueprint);

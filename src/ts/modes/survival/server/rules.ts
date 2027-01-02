@@ -1,12 +1,7 @@
-import { EntityState } from '../../../common/interfaces';
 import type { Vector } from '../../../common/logic';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
-import { setFlag } from '../../../common/utils';
-import { updateEntityState } from '../../../server/entityUtils';
-import { activeChannel } from '../../../server/modeNetwork';
 import type { CombatDefinitions } from '../../../server/sdk';
-import type { IClient } from '../../../server/serverInterfaces';
-import { shot } from '../shared/messages';
+import { weapons } from '../shared/weapons';
 
 const sick = createDefaultPony();
 sick.coatFill = '829a66';
@@ -35,20 +30,6 @@ export const waves = [
 export const rules: CombatDefinitions = {
 	health: 100,
 	spawns: { cabin: seats },
-	weapons: {
-		pistol: { damage: 20, range: 8, cooldownMs: 480, rounds: 12 },
-		rifle: { damage: 40, range: 11, cooldownMs: 640, rounds: 12 },
-	},
+	weapons,
 	npcs: { zombie: { name: 'Zombie', health: 40, speed: 1.1, swims: true, appearance: syncLockedPonyInfo(sick) } },
 };
-
-export function reportShot(client: IClient, weapon: string, { id, x, y }: { id: number; x: number; y: number }, lethal: boolean,
-	viewers?: IClient[]) {
-	const { pony } = client;
-	const reversed = weapon === 'pistol' && !!(pony.state & EntityState.HeadTurned);
-	const facing = setFlag(pony.state, EntityState.FacingRight, (x > pony.x) !== reversed);
-	if (facing !== pony.state && !pony.vx) updateEntityState(pony, facing);
-	const hit = { player: pony.id, target: id, x, y, rifle: weapon === 'rifle', lethal };
-	activeChannel(client.map)?.send(client, viewers || 'nearby', shot, hit);
-	return hit;
-}

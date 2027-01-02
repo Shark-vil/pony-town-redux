@@ -6,10 +6,13 @@ import { MapType, TileType } from '../../common/interfaces';
 import { createDefaultPony } from '../../common/ponyInfo';
 import { updateTileIndices } from '../../common/terrain';
 import { obstruction } from '../../common/trace';
+import { armory, arms, equip } from '../../common/townWeapons';
 import { standardWeapons } from '../../common/weapons';
 import { isInWaterAt } from '../../common/worldMap';
 import { Combat } from '../../server/combat';
 import { town } from '../../server/maps/town';
+import { installTownWeapons } from '../../server/maps/townWeapons';
+import { activeChannel, syncChannel } from '../../server/modeNetwork';
 import { cancelInteractions } from '../../server/playerUtils';
 import { CombatDefinitions, compileGraph, LogicContext, LogicGraph, mapLogic } from '../../server/sdk';
 import { createServerMap, setTile } from '../../server/serverMap';
@@ -88,6 +91,42 @@ describe('Map combat', () => {
 		expect(body.x).closeTo(x - .2, .001);
 		fence(6);
 		expect(combat.moveNpc(npc, [4, 3.5])).false;
+	});
+
+	it('only lets an active town admin preview base weapons and revokes them on role or character changes', () => {
+		installTownWeapons(world);
+		const net = activeChannel(map)!;
+		const shot = { weapon: 'pistol', x: 8, y: 3.5, target: 0 };
+		let state: ReturnType<typeof armory.data.read> | undefined;
+		client.modeMessage = (_ticket, _seq, id, data) => {
+			if (id === armory.id) state = armory.data.read(JSON.parse(data));
+		};
+		function read() {
+			syncChannel(world, client);
+			return state;
+		}
+		client.account.roles = ['mod'];
+		net.dispatch(client, equip, 'pistol');
+		expect(read()).eql({ weapon: '', ammo: 0, allowed: false });
+		expect(net.dispatch(client, arms.fire, shot)).eql({ error: 'refused' });
+		client.account.roles = ['admin'];
+		net.dispatch(client, equip, 'axe');
+		expect(read()).eql({ weapon: '', ammo: 0, allowed: true });
+		net.dispatch(client, equip, 'pistol');
+		expect(read()).include({ weapon: 'pistol', ammo: 12 });
+		expect(net.dispatch(client, arms.fire, { ...shot, target: join(7).pony.id })).eql({ error: 'refused' });
+		expect(net.dispatch(client, arms.fire, shot)).to.have.property('data');
+		expect(read()).include({ ammo: 11 });
+		client.playerView = true;
+		expect(read()).eql({ weapon: '', ammo: 0, allowed: false });
+		client.playerView = false;
+		net.dispatch(client, equip, 'rifle');
+		cancelInteractions(client);
+		expect(read()).include({ weapon: '' });
+		net.dispatch(client, equip, 'bat');
+		client.account.roles = [];
+		expect(net.dispatch(client, arms.fire, { ...shot, weapon: 'bat' })).eql({ error: 'refused' });
+		expect(read()).include({ weapon: '', allowed: false });
 	});
 
 	it('fires into space, stops at cover, and only hits live NPCs along the ray in order', () => {

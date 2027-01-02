@@ -9,15 +9,17 @@ import type { IClient, ServerMap } from '../../../server/serverInterfaces';
 import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
-import { equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { reportAttack, visibleWeapons } from '../../../server/weapons';
+import { arms, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
 import { Horde } from './horde';
 import { makeArena } from './layout';
-import { reportShot, rules, seats, waves } from './rules';
+import { rules, seats, waves } from './rules';
 
 interface Defender {
 	character: string;
 	ref: string | null;
 	credits: number;
+	melee: 'bat' | 'axe';
 	shopping: boolean;
 	reply: string;
 }
@@ -26,7 +28,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	const { map, defenses, crate } = makeArena(world, instance);
 	const combat = new Combat(world, map, rules);
 	const roster = new Map<IClient, Defender>(group.map(c => [c, {
-		character: c.characterId, ref: null, credits: 40, shopping: false, reply: '',
+		character: c.characterId, ref: null, credits: 40, melee: 'bat', shopping: false, reply: '',
 	}]));
 	const net = createChannel(world, map, schema);
 	let phase = 'Joining';
@@ -41,21 +43,15 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 		phase, round, rounds: waves.length, players: roster.size, seconds: Math.max(0, Math.ceil((until - world.now) / 1000)),
 		left: horde?.left || 0, targets: horde?.targets || [], penalty: world.now < penaltyUntil ? 5 : 0,
 	}));
-	net.viewerState(equipment, viewer => {
-		const pistol: number[] = [], rifle: number[] = [];
-		for (const [c, p] of roster) {
-			const f = combat.get(p.ref);
-			if (f?.health && (c === viewer || net.nearby(c, viewer))) {
-				if (f.weapon === 'pistol') pistol.push(c.pony.id);
-				if (f.weapon === 'rifle') rifle.push(c.pony.id);
-			}
-		}
-		return { pistol, rifle };
-	});
+	net.viewerState(equipment, viewer => visibleWeapons(net, viewer, roster.keys(), c => {
+		const f = combat.get(roster.get(c)!.ref);
+		return f?.health ? f.weapon : undefined;
+	}));
 	net.viewerState(kit, client => {
 		const p = roster.get(client);
 		const f = p && combat.get(p.ref);
 		return {
+			firearm: f?.firearm || '', melee: p?.melee || '',
 			hp: f?.health || 0, ammo: f?.ammo || 0, weapon: f?.weapon || '',
 			credits: p?.credits || 0, shopping: !!p?.shopping, reply: p?.reply || '',
 			west: p?.shopping ? defenses.check('west') : '', east: p?.shopping ? defenses.check('east') : '',
@@ -64,6 +60,10 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 
 	function supplies(c: IClient, p: Defender, item: string) {
 		const f = combat.get(p.ref);
+		if (item === 'switch' && (phase === 'Prepare' || phase === 'Defend') && f?.health && f.firearm) {
+			combat.equip(p.ref, f.weapon === f.firearm ? p.melee : f.firearm);
+			return '';
+		}
 		if (phase !== 'Prepare') return 'Supplies open during preparation.';
 		if (!f?.health) return 'Spectators cannot buy supplies.';
 		if (item === 'close') {
@@ -76,13 +76,19 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			return '';
 		}
 		if (!p.shopping) return 'Open the crate first.';
-		if (item === 'rifle') {
-			if (round < 2) return 'The rifle unlocks in wave 2.';
-			if (f.weapon === 'rifle') return 'Rifle already equipped.';
-			if (p.credits < prices.rifle) return 'Not enough credits.';
-			if (!combat.equip(p.ref, 'rifle')) return 'Cannot equip a rifle.';
-			p.credits -= prices.rifle;
-			return 'Rifle equipped with 12 rounds.';
+		if (item === 'rifle' || item === 'piercer' || item === 'axe') {
+			if (item === 'rifle' && round < 2) return 'The rifle unlocks in wave 2.';
+			if (item === 'piercer' && round < 3) return 'The Piercer unlocks in wave 3.';
+			if (f.firearm === item || p.melee === item) return 'Already in your loadout.';
+			if (item === 'rifle' && f.firearm !== 'pistol') return 'You already have a better rifle.';
+			if (p.credits < prices[item]) return 'Not enough credits.';
+			if (!combat.equip(p.ref, item)) return 'Cannot equip that weapon.';
+			p.credits -= prices[item];
+			if (item === 'axe') {
+				p.melee = item;
+				return 'Fire axe equipped · cleaves up to 3 zombies.';
+			}
+			return (item === 'rifle' ? 'Rifle' : 'Piercer') + ' equipped with ' + f.ammo + ' rounds.';
 		}
 		if (item === 'ammo') {
 			if (p.credits < prices.ammo) return 'Not enough credits.';
@@ -108,13 +114,11 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	net.on(fire, (c, { target, weapon, x, y }) => {
 		const p = roster.get(c);
 		if (!p || phase !== 'Defend' || !horde || !combat.get(p.ref)?.health) return;
-		const enemy = combat.get(horde.target(target));
-		if (enemy && combat.shoot(p.ref, weapon, enemy.ref, [x, y])) {
-			// Requests also serve read-only queries, so only a confirmed shot counts as activity.
+		if (target && !horde.target(target)) return;
+		const result = combat.attack(p.ref, weapon, [x, y], horde.targets.map(id => horde!.target(id)!));
+		if (result) {
 			c.lastPacket = world.now;
-			// The shooter receives the request result even when nearby effects have exhausted the event budget.
-			const viewers = [...roster.keys()].filter(v => v !== c && net.nearby(c, v));
-			const hit = reportShot(c, weapon, enemy.body, !enemy.health, viewers);
+			const hit = reportAttack(net, arms, c, result);
 			p.reply = '';
 			if (!horde.left) {
 				if (round === waves.length) finish('Victory');
@@ -125,7 +129,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			}
 			return hit;
 		}
-		p.reply = 'Wait for a clear shot in range.';
+		p.reply = 'Wait for the next attack or switch weapons.';
 		return;
 	});
 

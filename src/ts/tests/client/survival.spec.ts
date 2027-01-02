@@ -58,21 +58,27 @@ describe('Survival view', () => {
 			net.receive(1, wave.id, JSON.stringify({
 				phase: 'Defend', seconds: 61, players: 2, left: 2, targets: [3, 2], round: 1, rounds: 3, penalty: 0,
 			}));
-			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', shopping: false, reply: '', west: '', east: '' };
+			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: false, reply: '', west: '', east: '' };
 			net.receive(2, kit.id, JSON.stringify(myself));
 			expect(net.interactPony!({ id: 4 } as Pony)).false;
 			expect(net.interactPony!(far)).true;
 			net.panel!.actions[0].run();
 			expect(server.modeRequest.calledOnce).true;
-			expect(JSON.parse(server.modeRequest.firstCall.args[0])).eql(['run', 1, fire.id, 2, { weapon: 'pistol', target: 3, x: 6, y: 4 }]);
+			expect(JSON.parse(server.modeRequest.firstCall.args[0])).eql(['run', 1, fire.id, 3, { weapon: 'pistol', target: 3, x: 6, y: 4 }]);
 			clock.tick(500);
 			net.panel!.actions[0].run();
 			expect(JSON.parse(server.modeRequest.secondCall.args[0])[4].target).equal(2);
+			clock.tick(500);
+			expect(net.aim!({ x: 7, y: 1 })).true;
+			const click = JSON.parse(server.modeRequest.thirdCall.args[0])[4];
+			expect(click).include({ x: 7, target: 0 });
+			expect(click.y).closeTo(1 + 23 / 24, .001);
 			net.receive(3, kit.id, JSON.stringify({ ...myself, hp: 0 }));
+			expect(net.aim!({ x: 7, y: 1 })).false;
 			clock.tick(500);
 			expect(net.panel!.actions).empty;
 			net.interactPony!(near);
-			expect(server.modeRequest.callCount).equal(2);
+			expect(server.modeRequest.callCount).equal(3);
 		} finally {
 			clock.restore();
 			modes.close();
@@ -85,7 +91,7 @@ describe('Survival view', () => {
 			id, palettePonyInfo: { horn: { type: horn }, wings: { type: wings } },
 		} as Pony);
 		const earth = pony(2), unicorn = pony(4, 1), pegasus = pony(8, 0, 1);
-		net.receive(1, equipment.id, JSON.stringify({ pistol: [2, 4, 8], rifle: [] }));
+		net.receive(1, equipment.id, JSON.stringify([{ weapon: 'pistol', players: [2, 4, 8] }]));
 		const idle = net.equipment!(unicorn)!;
 		expect(idle.head).a('function');
 		expect(idle.magic).true;
@@ -93,13 +99,16 @@ describe('Survival view', () => {
 		expect(net.equipment!(earth)!.mouth).a('function');
 		expect(net.equipment!(pegasus)).equal(net.equipment!(earth));
 		expect(net.equipment!(pony(10))).undefined;
-		net.receive(2, shot.id, JSON.stringify({ player: 4, target: 10, x: 5, y: 8, rifle: false, lethal: false }));
+		net.receive(2, shot.id, JSON.stringify({
+			player: 4, weapon: 'pistol', x: 5, y: 8, wall: false, hits: [{ target: 10, x: 5, y: 8, lethal: false }],
+		}));
 		const batch = { drawSprite: stub() };
 		net.equipment!(unicorn)!.head!(batch as any, 0xffffffff);
 		expect(batch.drawSprite.callCount).equal(3);
 		expect(net.equipment!(pony(10))!.head).a('function');
-		net.receive(3, equipment.id, JSON.stringify({ pistol: [], rifle: [2, 4, 8] }));
-		for (const p of [earth, unicorn, pegasus]) {
+		net.receive(3, equipment.id, JSON.stringify([{ weapon: 'rifle', players: [2, 4, 8] }]));
+		expect(net.equipment!(unicorn)!.magic).true;
+		for (const p of [earth, pegasus]) {
 			const gun = net.equipment!(p)!;
 			expect(gun.back).a('function');
 			expect(gun.side).a('function');
@@ -119,7 +128,9 @@ describe('Survival view', () => {
 		const clock = useFakeTimers();
 		try {
 			const batch = { drawRect: stub(), drawImage: stub(), save() {}, restore() {}, rotate() {}, translate() {} };
-			net.receive(1, shot.id, JSON.stringify({ player: 1, target: 2, x: 10, y: 16, rifle: false, lethal: true }));
+			net.receive(1, shot.id, JSON.stringify({
+			player: 1, weapon: 'pistol', x: 10, y: 16, wall: false, hits: [{ target: 2, x: 10, y: 16, lethal: true }],
+		}));
 			expect(net.equipment!(player)!.mouth).a('function');
 			net.lights!(batch as any, performance.now());
 			net.effects!(batch as any, performance.now());
@@ -140,6 +151,33 @@ describe('Survival view', () => {
 			modes.close();
 		}
 		expect(net.ground || net.effects || net.lights).undefined;
+	});
+
+	it('swings from the jaw or by magic and leaves no blood on a miss', () => {
+		const player = { id: 1, type: PONY_TYPE, x: 15, y: 16, z: 0, ponyState: defaultPonyState() } as Pony;
+		const mage = { ...player, id: 2, palettePonyInfo: { horn: { type: 1 } } } as Pony;
+		const { modes, net } = open({ map: { entitiesById: new Map([[1, player], [2, mage]]) } });
+		const clock = useFakeTimers();
+		try {
+			net.receive(1, equipment.id, JSON.stringify([{ weapon: 'axe', players: [1, 2] }]));
+			const rest = net.equipment!(player);
+			for (const player of [1, 2]) net.receive(1 + player, shot.id, JSON.stringify({
+				player, weapon: 'axe', x: 13, y: 16, wall: false, hits: [],
+			}));
+			clock.tick(160);
+			expect(player.headAnimation?.name).equal('swing');
+			expect(mage.headAnimation).undefined;
+			expect(net.equipment!(mage)!.magic).true;
+			expect(net.equipment!(player)).not.equal(rest);
+			clock.tick(400);
+			expect(net.equipment!(player)).equal(rest);
+			const batch = { drawRect: stub() };
+			net.ground!(batch as any);
+			expect(batch.drawRect.called).false;
+		} finally {
+			clock.restore();
+			modes.close();
+		}
 	});
 
 	it('animates a zombie on impact and leaves no blood on a wooden wall', () => {
@@ -172,7 +210,7 @@ describe('Survival view', () => {
 				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
 			}));
 			net.receive(2, kit.id, JSON.stringify({
-				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', shopping: true, reply: '', west: '', east: '',
+				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', west: '', east: '',
 			}));
 			const buy = net.panel!.actions.find(a => a.label.includes('rounds'))!;
 			for (let i = 0; i < 40; i++) buy.run();
@@ -194,7 +232,7 @@ describe('Survival view', () => {
 			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
 		}));
 		net.receive(2, kit.id, JSON.stringify({
-			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', shopping: true, reply: '', west: '', east: 'Already barricaded.',
+			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', west: '', east: 'Already barricaded.',
 		}));
 		const action = (label: string) => net.panel!.actions.find(a => a.label.startsWith(label))!;
 		action('East').run();

@@ -9,6 +9,7 @@ import { createHouseMap } from './houseMap';
 import { createPaletteMap } from './paletteMap';
 import { createCaveMap } from './caveMap';
 import { createCustomMap } from './customMap';
+import { installTownWeapons } from './townWeapons';
 
 export const town = {
 	id: 'town',
@@ -20,6 +21,7 @@ export const town = {
 
 function installTown(world: World) {
 	world.maps.push(createMainMap(world));
+	installTownWeapons(world);
 	world.maps.push(createCaveMap(world));
 
 	// custom map

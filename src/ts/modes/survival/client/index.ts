@@ -2,12 +2,21 @@ import { drawWall } from '../../../client/buildPatterns';
 import { uiClientMode } from '../../../client/logicUiMode';
 import type { ModePanel } from '../../../client/modeNetwork';
 import { tileHeight, tileWidth } from '../../../common/constants';
+import type { Point } from '../../../common/interfaces';
 import type { Payload } from '../../../common/modeNetwork';
 import { obstruction } from '../../../common/trace';
 import { distance } from '../../../common/utils';
-import { barricade, fire, gates, kit, pack, prices, ready, roster, schema, shop, wave } from '../shared/messages';
-import { dress } from './equipment';
+import { attackInput, dress, standardViews, WeaponView } from '../../../client/weapons/equipment';
+import { siegeAxe_2, siegePiercer_2 } from '../../../generated/sprites';
+import { weapons } from '../shared/weapons';
+import { arms, barricade, gates, kit, pack, prices, ready, roster, schema, shop, strike, wave } from '../shared/messages';
 import { combatSound, offerSound } from './sound';
+
+const views = {
+	...standardViews,
+	axe: { kind: 'melee', art: siegeAxe_2 },
+	piercer: { kind: 'rifle', art: siegePiercer_2 },
+} satisfies Record<keyof typeof weapons, WeaponView>;
 
 export const survivalClient = uiClientMode(schema, net => {
 	// Match the channel's four commands per second. Never replay a refused purchase.
@@ -45,39 +54,38 @@ export const survivalClient = uiClientMode(schema, net => {
 	let mine: Payload<typeof kit.data> | undefined;
 	let preview: keyof typeof gates | undefined;
 	const sound = net.game?.audio && combatSound(net.game);
-	const gear = net.game && dress(net, sound);
+	const gear = net.game && dress(net, arms, views, sound);
+	if (gear) net.on(strike, gear.showStrike);
+	const attack = gear && attackInput(net, arms, gear.showShot);
 	let hint = '';
-	let nextShot = 0;
-	function shoot(picked?: number) {
+	function aim(at: Point, id = 0) {
+		if (!attack || !mine?.hp || state?.phase !== 'Defend') return false;
+		if (mine.ammo || mine.weapon === mine.melee) attack(mine.weapon, at, id);
+		return true;
+	}
+	net.aim = aim;
+	net.interactPony = pony => !!state?.targets.includes(pony.id) && aim(pony, pony.id);
+	function shoot() {
 		const game = net.game, player = game?.player;
-		if (!game || !player || state?.phase !== 'Defend' || !mine?.hp || !mine.ammo) return;
-		if (performance.now() < nextShot) return;
+		if (!game || !player || !mine?.hp || state?.phase !== 'Defend') return;
+		const weapon = weapons[mine.weapon as keyof typeof weapons];
+		if (!weapon || !mine.ammo && mine.weapon !== mine.melee) return;
 		let nearest = Infinity, target;
 		for (const id of state.targets) {
-			if (picked && id !== picked) continue;
 			const enemy = game.map.entitiesById.get(id);
 			if (!enemy || obstruction(game.map, player, enemy, false)) continue;
 			const d = distance(player, enemy);
-			if (d < nearest) {
+			if (d <= weapon.range && d < nearest) {
 				target = enemy;
 				nearest = d;
 			}
 		}
-		if (target) {
-			// Do not replay a refused or timed-out shot. The server owns ammo and damage.
-			nextShot = performance.now() + 250;
-			net.call(fire, { target: target.id, weapon: mine.weapon, x: target.x, y: target.y })
-				.then(hit => gear?.showShot(hit), () => { /* The next kit snapshot includes any refusal. */ });
-		} else {
-			hint = 'No clear shot. Watch the stone entrances.';
+		if (target) aim(target, target.id);
+		else {
+			hint = 'No clear target in range.';
 			draw();
 		}
 	}
-	net.interactPony = pony => {
-		if (!state?.targets.includes(pony.id)) return false;
-		shoot(pony.id);
-		return true;
-	};
 	function draw() {
 		net.preview = undefined;
 		if (!state || !mine) {
@@ -85,7 +93,7 @@ export const survivalClient = uiClientMode(schema, net => {
 			return;
 		}
 		const { phase, seconds, round, rounds, penalty, left } = state;
-		const { hp, weapon, ammo, credits, shopping, reply } = mine;
+		const { hp, weapon, firearm, melee, ammo, credits, shopping, reply } = mine;
 		const actions: ModePanel['actions'] = [];
 		const offer = (item: string, label: string) => actions.push({
 			label, run() { if (menuInput()) net.send(shop, { item, round }); },
@@ -119,7 +127,9 @@ export const survivalClient = uiClientMode(schema, net => {
 				actions.push({ label: 'Cancel', run() { preview = undefined; draw(); } });
 			} else if (shopping) {
 				offer('ammo', pack + ' rounds · ' + prices.ammo);
-				if (weapon !== 'rifle') {
+				if (melee !== 'axe') offer('axe', 'Fire axe · ' + prices.axe);
+				if (round > 2 && firearm !== 'piercer') offer('piercer', 'Piercer · ' + prices.piercer);
+				if (firearm === 'pistol') {
 					if (round > 1) offer('rifle', 'Rifle · ' + prices.rifle);
 					else text += '\nRifle unlocks in wave 2.';
 				}
@@ -127,15 +137,20 @@ export const survivalClient = uiClientMode(schema, net => {
 				actions.push({ label: 'East barricade · ' + prices.barricade, run() { preview = 'east'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
-				text += '\nDefend both stone entrances.';
+				text += '\nDefend both entrances.';
 				offer('open', 'Open supplies');
 			}
 		} else if (phase === 'Defend') {
 			text += '\nZombies left · ' + left;
 			if (hp) {
-				text += '\nTap a zombie or fire at the nearest.';
-				actions.push({ label: ammo ? 'Fire ' + weapon : 'Out of ammunition', disabled: !ammo, silent: true, run: () => shoot() });
+				const close = weapon === melee;
+				text += '\nAim with a click or tap. Use the button for the nearest zombie.';
+				actions.push({ label: close ? 'Swing ' + melee : ammo ? 'Fire ' + weapon : 'Out of ammunition',
+					disabled: !close && !ammo, silent: true, run: shoot });
 			} else text += round < rounds ? '\nSpectating · return next wave.' : '\nSpectating · final wave.';
+		}
+		if (hp && !shopping && (phase === 'Prepare' || phase === 'Defend')) {
+			offer('switch', 'Draw ' + (weapon === melee ? firearm : melee));
 		}
 		if (penalty) text += '\nDefender down · −' + penalty + ' credits each';
 		net.panel = {

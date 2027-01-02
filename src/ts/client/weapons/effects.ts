@@ -1,17 +1,17 @@
-import { DoAction, Pony } from '../../../client/interfaces';
-import type { ClientChannel } from '../../../client/modeNetwork';
-import { createHeadAnimation } from '../../../client/ponyAnimations';
-import { getPonyHeadPosition } from '../../../client/ponyDraw';
-import { doPonyAction, isPony, setHeadAnimation } from '../../../client/ponyHelpers';
-import { canMagic } from '../../../common/characterRules';
-import { multiplyColor } from '../../../common/color';
-import { isFacingRight, isHidden } from '../../../common/entityUtils';
-import { Eye, Muzzle, Point } from '../../../common/interfaces';
-import type { Payload } from '../../../common/modeNetwork';
-import { toScreenX, toScreenY, toScreenYWithZ } from '../../../common/positionUtils';
-import type { PaletteSpriteBatch } from '../../../graphics/interfaces';
-import { shot, strike } from '../shared/messages';
-import type { combatSound } from './sound';
+import { DoAction, Pony } from '../interfaces';
+import type { ClientChannel } from '../modeNetwork';
+import { createHeadAnimation } from '../ponyAnimations';
+import { getPonyHeadPosition } from '../ponyDraw';
+import { doPonyAction, isPony, setHeadAnimation } from '../ponyHelpers';
+import { canMagic } from '../../common/characterRules';
+import { multiplyColor } from '../../common/color';
+import { isFacingRight, isHidden } from '../../common/entityUtils';
+import { Eye, Muzzle, Point } from '../../common/interfaces';
+import type { Shot, WeaponMessages } from '../../common/weapons';
+import { toScreenX, toScreenY, toScreenYWithZ } from '../../common/positionUtils';
+import type { PaletteSpriteBatch } from '../../graphics/interfaces';
+import type { WeaponView } from './equipment';
+import type { weaponSound } from './sound';
 
 // Match the raised foreleg, snap the jaw closed at contact, then pull the head back.
 const bite = createHeadAnimation('bite', 18, false, [
@@ -27,6 +27,11 @@ const bite = createHeadAnimation('bite', 18, false, [
 	[1, -1, Eye.Angry, Eye.Angry, Muzzle.Frown],
 ]);
 
+const swing = createHeadAnimation('swing', 33, false, [
+	[0, 0], [1, -1], [2, -2], [3, -3], [3, -4], [0, -3], [-4, 0],
+	[-5, 3], [-4, 4], [-3, 3], [-2, 2], [-1, 1], [0, 1], [0, 0],
+]);
+
 interface Burst {
 	start: number;
 	x: number;
@@ -39,15 +44,15 @@ interface Burst {
 }
 
 function muzzle(pony: Pony, aim: number, rifle: boolean) {
-	const turned = !rifle && pony.ponyState.headTurned;
+	const magic = pony.palettePonyInfo && canMagic(pony.palettePonyInfo);
+	const turned = (!rifle || !!magic) && pony.ponyState.headTurned;
 	const right = pony.vx ? isFacingRight(pony) !== turned : aim > pony.x;
 	const x = toScreenX(pony.x), y = toScreenYWithZ(pony.y, pony.z);
-	if (rifle) return { x: x + (right ? 24 : -24), y: y - 17, rifle, player: pony.id };
+	if (rifle && !magic) return { x: x + (right ? 24 : -24), y: y - 17, rifle, player: pony.id };
 	const head = getPonyHeadPosition(pony.ponyState, 0, 0);
-	const magic = pony.palettePonyInfo && canMagic(pony.palettePonyInfo);
 	const center = head.x + 35.5;
-	const offset = (turned ? center : -center) + (magic ? 30 : 20);
-	return { x: Math.round(x + (right ? offset : -offset)), y: y + head.y + (magic ? 43 : 41), rifle, player: pony.id };
+	const offset = (turned ? center : -center) + (magic ? rifle ? 50 : 30 : 28);
+	return { x: Math.round(x + (right ? offset : -offset)), y: y + head.y + (magic ? 43 : 42), rifle, player: pony.id };
 }
 
 function tracer(batch: PaletteSpriteBatch, burst: Burst, age: number) {
@@ -85,25 +90,36 @@ function scatter(batch: PaletteSpriteBatch, burst: Burst, age: number) {
 	}
 }
 
-export function combatEffects(net: ClientChannel, sound: ReturnType<typeof combatSound> | undefined,
-	fire: (data: Payload<typeof shot.data>) => void) {
+export function combatEffects(net: ClientChannel, messages: WeaponMessages, views: Record<string, WeaponView>,
+	sound: Pick<ReturnType<typeof weaponSound>, 'play'> | undefined, fire: (data: Shot) => void) {
 	const game = net.game!;
 	const bursts: Burst[] = [];
 	function add(burst: Burst) {
 		if (bursts.length === 24) bursts.shift();
 		bursts.push(burst);
 	}
-	function showShot(data: Payload<typeof shot.data>) {
+	function showShot(data: Shot) {
+		const { player, weapon, x, y, hits, wall } = data;
+		const view = views[weapon];
+		if (!view) return;
 		fire(data);
-		const { player, x, y, rifle, lethal } = data;
 		const from = game.map.entitiesById.get(player);
 		if (!from || !isPony(from) || isHidden(from)) return;
-		add({ start: performance.now(), x: toScreenX(x), y: toScreenY(y), direction: x > from.x ? 1 : -1,
-			lethal, wood: false, gun: muzzle(from, x, rifle) });
-		sound?.play(rifle ? 'rifle' : 'pistol', from);
+		const start = performance.now(), direction = x > from.x ? 1 : -1;
+		const melee = view.kind === 'melee';
+		if (melee) {
+			if (!from.palettePonyInfo || !canMagic(from.palettePonyInfo)) setHeadAnimation(from, swing);
+		} else {
+			add({ start, x: toScreenX(x), y: toScreenY(y), direction, lethal: false, wood: wall,
+				gun: muzzle(from, x, view.kind === 'rifle') });
+		}
+		sound?.play(view.kind === 'melee' ? 'swing' : view.kind, from);
+		for (const hit of hits) add({
+			start: start + (melee ? 180 : 0), x: toScreenX(hit.x), y: toScreenY(hit.y), direction, lethal: hit.lethal, wood: false,
+		});
 	}
-	net.on(shot, showShot);
-	net.on(strike, ({ zombie, x, y, wall }) => {
+	net.on(messages.shot, showShot);
+	function showStrike({ zombie, x, y, wall }: Point & { zombie: number; wall: boolean }) {
 		const from = game.map.entitiesById.get(zombie);
 		if (from && isPony(from)) {
 			doPonyAction(from, DoAction.Boop);
@@ -111,7 +127,7 @@ export function combatEffects(net: ClientChannel, sound: ReturnType<typeof comba
 		}
 		add({ start: performance.now() + 4000 / bite.fps, x: toScreenX(x), y: toScreenY(y), contact: { x, y },
 			direction: from && from.x > x ? -1 : 1, lethal: false, wood: wall });
-	});
+	}
 	net.lights = (batch, now, lighting) => {
 		for (const { gun, start } of bursts) {
 			if (!gun || now - start >= 180) continue;
@@ -126,9 +142,9 @@ export function combatEffects(net: ClientChannel, sound: ReturnType<typeof comba
 	};
 	net.ground = batch => {
 		const now = performance.now();
-		for (const { start, x, y, direction, wood, lethal } of bursts) {
+		for (const { start, x, y, direction, wood, lethal, gun } of bursts) {
 			const age = now - start;
-			if (wood || age < 325 || age >= 4600) continue;
+			if (gun || wood || age < 325 || age >= 4600) continue;
 			const w = lethal ? 9 : 5;
 			batch.save();
 			batch.globalAlpha = Math.min(1, (age - 325) / 150, (4600 - age) / 1200);
@@ -146,15 +162,15 @@ export function combatEffects(net: ClientChannel, sound: ReturnType<typeof comba
 	net.effects = (batch, now) => {
 		for (let i = bursts.length - 1; i >= 0; i--) {
 			const burst = bursts[i], age = now - burst.start;
-			if (age >= (burst.wood ? 520 : 4600)) bursts.splice(i, 1);
+			if (age >= (burst.wood || burst.gun ? 520 : 4600)) bursts.splice(i, 1);
 			if (age < 0 || age > 520) continue;
 			if (burst.contact) {
 				if (age < 150) sound?.play(burst.wood ? 'boards' : 'bite', burst.contact);
 				burst.contact = undefined;
 			}
 			if (burst.gun && age < 160) tracer(batch, burst, age);
-			scatter(batch, burst, age);
+			if (!burst.gun || burst.wood) scatter(batch, burst, age);
 		}
 	};
-	return showShot;
+	return { showShot, showStrike };
 }

@@ -107,6 +107,7 @@ ng-template(#ownerPanel)
 							button.dropdown-item(type="button", (click)="openSettings()") Settings
 					.settings-section
 						.dropdown-header Visibility & tools
+						button.dropdown-item(*ngIf="armory" type="button", (click)="openArmory()") Admin · Armory
 						button.dropdown-item(type="button", (click)="unhideAllHiddenPlayers()") Unhide players (temporary)
 						button.dropdown-item(type="button", (click)="toggleSeeThrough()") {{seeThroughButtonText}}
 						button.dropdown-item(type="button", (click)="toggleDisableUI()") {{disableUIButtonText}}

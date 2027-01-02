@@ -22,6 +22,8 @@ export { createChannel, ModeChannel } from './modeNetwork';
 export { mapLogic, MapLogic } from './logic';
 export type { LogicPlacement } from './logic';
 export type { CombatDefinitions } from './combat';
+export { standardWeapons } from '../common/weapons';
+export type { Weapon } from '../common/weapons';
 export type { Behavior, Handler, LogicContext, LogicEvent, ScalarType, Scope, UiPanel, UseResult, Value, ValueType, Variable, Vector } from '../common/logic';
 export { createLogicNode, logicCatalog } from '../common/logicCatalog';
 export { compileGraph, logicError } from '../common/logicGraph';

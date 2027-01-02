@@ -6,6 +6,7 @@ import { logicUiMessages } from '../../common/logicUi';
 import { frame, Message } from '../../common/modeNetwork';
 import { EntityFlags } from '../../common/interfaces';
 import { obstruction } from '../../common/trace';
+import { distance } from '../../common/utils';
 import { selectMode } from '../../modes/server';
 import { makeArena } from '../../modes/survival/server/layout';
 import { search } from '../../modes/survival/server/path';
@@ -112,7 +113,8 @@ describe('Zombie Survival', () => {
 			for (let i = 0; i < 11; i++) tick();
 			expect(named('Target')).undefined;
 			expect(shot.data.read(JSON.parse(a.values.get(shot.id)!))).eql({
-				player: a.c.pony.id, target: dummy.id, x: dummy.x, y: dummy.y, rifle: false, lethal: true,
+				player: a.c.pony.id, weapon: 'pistol', x: dummy.x, y: dummy.y, wall: false,
+				hits: [{ target: dummy.id, x: dummy.x, y: dummy.y, lethal: true }],
 			});
 			expect(replies).eql(['Target down!']);
 			a.read(roster);
@@ -299,8 +301,9 @@ describe('Zombie Survival', () => {
 		for (let i = 0; i < 500 && a.read(wave).phase === 'Defend'; i++) {
 			tick();
 			if (i % 7) continue;
+			const { range } = rules.weapons[a.read(kit).weapon];
 			const target = a.read(wave).targets.map(id => world.getEntityById(id)).find(t =>
-				t && !obstruction(a.c.map, a.c.pony, t, false));
+				t && distance(a.c.pony, t) <= range && !obstruction(a.c.map, a.c.pony, t, false));
 			if (target) {
 				const result = a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
 				if ('data' in result) hit = shot.data.read(JSON.parse(result.data));
@@ -333,7 +336,7 @@ describe('Zombie Survival', () => {
 		expect(a.values.has(shot.id)).false;
 		expect(a.c.map.state.environment!.pausedAt).greaterThan(20);
 		expect(lobby.state.environment).undefined;
-		expect(defend(a)).include({ rifle: false, lethal: true });
+		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.c.map.state.environment!.pausedAt).lessThan(20);
 		expect(a.read(kit)).include({ credits: 80, ammo: 10 });
@@ -344,9 +347,9 @@ describe('Zombie Survival', () => {
 		expect(a.read(kit).credits).equal(80);
 		a.send(shop, { item: 'rifle', round: 2 });
 		expect(a.read(kit)).include({ credits: 40, weapon: 'rifle', ammo: 12 });
-		expect(a.read(equipment).rifle).eql([a.c.pony.id]);
+		expect(a.read(equipment).find(g => g.weapon === 'rifle')!.players).eql([a.c.pony.id]);
 		tick(18000);
-		expect(defend(a)).include({ rifle: true, lethal: true });
+		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
 		tick(18000);
 		defend(a);
@@ -385,22 +388,23 @@ describe('Zombie Survival', () => {
 		tick();
 		tick();
 		tick();
-		expect(b.read(equipment).pistol).members([a.c.pony.id, b.c.pony.id]);
+		expect(b.read(equipment).find(g => g.weapon === 'pistol')!.players).members([a.c.pony.id, b.c.pony.id]);
 		// Stagger the two attacks so a survivor can finish the wave after the west side falls.
 		for (const item of ['open', 'west', 'east']) b.send(shop, { item, round: 1 });
 		expect(b.read(kit).credits).equal(0);
 		a.c.hides.add(b.c.accountId);
-		expect(b.read(equipment).pistol).eql([b.c.pony.id]);
+		expect(b.read(equipment).find(g => g.weapon === 'pistol')!.players).eql([b.c.pony.id]);
 		tick(20000);
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
-		const enemy = world.getEntityById(b.read(wave).targets[0])!;
+		const enemy = b.read(wave).targets.map(id => world.getEntityById(id)!)
+			.sort((left, right) => distance(b.c.pony, left) - distance(b.c.pony, right))[0];
 		const channel = activeChannel(b.c.map)!;
 		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 15, y: 16, wall: false });
 		expect(b.c.lastPacket).lessThan(world.now);
 		const result = b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
 		expect(b.c.lastPacket).equal(world.now);
-		expect('data' in result && shot.data.read(JSON.parse(result.data))).include({ player: b.c.pony.id, target: enemy.id });
+		expect('data' in result && shot.data.read(JSON.parse(result.data)).hits[0].target).equal(enemy.id);
 		expect(b.values.has(shot.id)).false;
 		expect(a.values.has(shot.id)).false;
 		a.c.hides.clear();
@@ -409,7 +413,7 @@ describe('Zombie Survival', () => {
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.read(kit)).include({ hp: 100, credits: 75, ammo: 16, reply: 'Wave cleared · +40 credits, +4 rounds.' });
 		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).undefined;
-		expect(a.read(equipment).pistol).members([a.c.pony.id, b.c.pony.id]);
+		expect(a.read(equipment).find(g => g.weapon === 'pistol')!.players).members([a.c.pony.id, b.c.pony.id]);
 	});
 
 	it('can reach the southern edge of the cabin past the rubble when both gates are boarded', () => {

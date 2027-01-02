@@ -5,7 +5,7 @@ import type { PonyTownGame } from './game';
 import type { Lighting } from './lighting';
 import type { Pony, PonyEquipment } from './interfaces';
 import type { PaletteSpriteBatch, SpriteBatch } from '../graphics/interfaces';
-import type { Season } from '../common/interfaces';
+import type { Point, Season } from '../common/interfaces';
 
 /** Local buttons for a typed channel. The server still authorizes each request. */
 export interface ModePanel {
@@ -34,6 +34,8 @@ export class ClientChannel {
 	panel?: ModePanel;
 	equipment?: (pony: Pony) => PonyEquipment | undefined;
 	interactPony?: (pony: Pony) => boolean;
+	aim?: (at: Point) => boolean;
+	armory?: () => void;
 	preview?: (batch: PaletteSpriteBatch, season: Season) => void;
 	/** World-space drawing passes. Effects remain visible with the HUD hidden. */
 	ground?: (batch: PaletteSpriteBatch) => void;
@@ -134,6 +136,7 @@ export class ClientChannel {
 		this.received.clear();
 		this.panel = undefined;
 		this.equipment = this.interactPony = this.preview = undefined;
+		this.aim = this.armory = undefined;
 		this.ground = this.lights = this.effects = undefined;
 	}
 }
@@ -152,7 +155,7 @@ export class ModeConnection {
 		if (!sequence) {
 			this.close();
 			// A mode with its own channel opens it; otherwise the built-in UI channel of that mode opens.
-			let mode = this.modes.find(entry => entry.schema.mode === id);
+			let mode = this.modes.find(entry => entry.schema.mode === id && entry.schema.signature === data);
 			if (!mode) {
 				try { mode = uiClientMode(id); } catch { return false; }
 			}

@@ -256,6 +256,13 @@ export class SettingsBox implements OnInit, OnDestroy {
 	get canEditMap() {
 		return this.game.mapEditorAccess.value?.edit;
 	}
+	get armory() {
+		return this.game.socket?.client?.modes?.channel?.armory;
+	}
+	openArmory() {
+		this.armory?.();
+		this.dropdown.close();
+	}
 	openMapEditor() {
 		if (!this.canEditMap) return;
 		this.openModal(this.mapEditorModal);

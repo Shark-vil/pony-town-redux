@@ -119,3 +119,7 @@ After 7a0975a4, [checked both Blueprint canvases](plans/framework-log.md#disting
 ## City defense artwork
 
 The 32 × 24 grid and the existing 17 × 11 pistol, 36 × 11 rifle and 19 × 14 saddle set the scale. These are individual PNGs in `assets-source/sprites-palette/` with binary alpha, 9–11 opaque colors and a dark one-pixel outline. Art faces left. The renderer mirrors the head and body separately. The saddle uses a back offset, the muzzle anchors near (30, 43) in head coordinates. Check new art in both directions beside the original supply box, lamps and walls.
+
+### Town armory and Survival loadout
+
+Added left-facing palette sprites for the horizontal bite pistol (26 × 8), bat (27 × 7), fire axe (26 × 13) and Piercer (37 × 13). The pistol with a downward grip is reserved for levitation. A short air swish accompanies the 14-frame swing. The melee pivot is at (31, 43) in head coordinates or (20, 42) in the magic pose. The two Survival additions use the same poses and attack protocol as the standard weapons.
