@@ -129,8 +129,8 @@ describe('Survival view', () => {
 		try {
 			const batch = { drawRect: stub(), drawImage: stub(), save() {}, restore() {}, rotate() {}, translate() {} };
 			net.receive(1, shot.id, JSON.stringify({
-			player: 1, weapon: 'pistol', x: 10, y: 16, wall: false, hits: [{ target: 2, x: 10, y: 16, lethal: true }],
-		}));
+				player: 1, weapon: 'pistol', x: 10, y: 16, wall: false, hits: [{ target: 2, x: 10, y: 16, lethal: true }],
+			}));
 			expect(net.equipment!(player)!.mouth).a('function');
 			expect(net.equipment!(player)!.facingRight).false;
 			net.lights!(batch as any, performance.now());

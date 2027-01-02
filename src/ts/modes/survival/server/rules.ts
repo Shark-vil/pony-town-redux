@@ -26,8 +26,8 @@ for (const row of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
 
 export const waves = [
 	{ count: 4, interval: 1650, prepare: 20000 },
-	{ count: 8, interval: 1250, prepare: 18000 },
-	{ count: 14, interval: 900, prepare: 18000 },
+	{ count: 8, interval: 1050, prepare: 18000 },
+	{ count: 18, interval: 600, prepare: 18000 },
 ];
 
 export const rules: CombatDefinitions = {
@@ -36,7 +36,7 @@ export const rules: CombatDefinitions = {
 	weapons,
 	npcs: {
 		zombie: { name: 'Zombie', health: 40, speed: 1.1, appearance: infected('829a66', '3b5352', 7) },
-		runner: { name: 'Runner', health: 30, speed: 1.9, appearance: infected('bab066', '953e32', 11) },
-		brute: { name: 'Brute', health: 65, speed: 1, appearance: infected('8e7788', '3c354a', 14) },
+		runner: { name: 'Runner', health: 30, speed: 2.35, appearance: infected('bab066', '953e32', 11) },
+		brute: { name: 'Brute', health: 85, speed: 1.45, appearance: infected('8e7788', '3c354a', 14) },
 	},
 };

@@ -137,7 +137,8 @@ export const survivalClient = uiClientMode(schema, net => {
 				actions.push({ label: 'East barricade · ' + prices.barricade, run() { preview = 'east'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
-				text += '\nDefend both entrances.';
+				text += round === 1 ? '\nWatch both subway exits.' :
+					round === 2 ? '\nRunners incoming. Rifle unlocked.' : '\nBrutes incoming. Stock up on rounds.';
 				offer('open', 'Open supplies');
 			}
 		} else if (phase === 'Defend') {
