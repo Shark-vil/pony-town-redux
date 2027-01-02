@@ -230,7 +230,8 @@ describe('Zombie Survival', () => {
 				if (round > 1) expect(count).greaterThan(wavePlan(round - 1, players).count);
 				expect(limit).at.most(maxAttackers);
 				expect(count).at.most(255);
-				expect(duration).within(count * (interval + 100) + Math.ceil(count / limit) * 15000, 255000);
+				expect(duration).within(count * (interval + 100) + 30000, 120000);
+				expect(duration).greaterThan(Math.ceil(count / limit) * 15000);
 			}
 		}
 	});
@@ -259,6 +260,15 @@ describe('Zombie Survival', () => {
 			const occupied = spots.filter(p => Math.abs(p.x - at.x) <= 1.6 && Math.abs(p.y - at.y) <= .8);
 			expect(occupied).eql([at]);
 		}
+	});
+
+	it('keeps flying defenders reachable on the same ground as the horde', () => {
+		const { map } = makeArena(world, 'hover');
+		const reachable = map.regions.flatMap(r => r.entities).filter(e =>
+			e.x >= cordon.left && e.x < cordon.right && e.y >= cordon.top && e.y < cordon.bottom);
+		expect(reachable.filter(e => e.colliders?.some(c => !c.tall))).empty;
+		const lamp = { x: 30.55, y: 29.45 };
+		expect(obstruction(map, lamp, lamp)).undefined;
 	});
 
 	it('charges the buyer only after both sections are clear and keeps the other instance untouched', () => {
@@ -573,6 +583,10 @@ describe('Zombie Survival', () => {
 		for (let i = 0; i < 25; i++) tick();
 		expect(zombie.y).greaterThan(14);
 		expect(a.read(wave).targets).include(zombie.id);
+		world.removeEntity(zombie, map);
+		tick();
+		expect(a.read(wave).targets).not.include(zombie.id);
+		expect(a.read(wave).left).equal(4);
 	});
 
 	it('breaches the first reachable barricade and charges the entire party once per death', () => {

@@ -50,6 +50,9 @@ export function makeLobby(world: World) {
 }
 
 const city = art.modeEntities;
+// Low scenery inside the cordon must never let a flyer hover where ground attacks cannot reach.
+const decoration = { editor: { collision: 'pass', range: 1 } } as const;
+const solidProp = { editor: { collision: 'sprite', range: 1 } } as const;
 
 function district(world: World, map: ServerMap) {
 	const pavement = floorId(TileType.Stone2, 0), road = TileType.Stone;
@@ -82,9 +85,9 @@ function district(world: World, map: ServerMap) {
 	for (const x of [cordon.left - .5, cordon.right + .5]) {
 		for (let y = cordon.top; y < cordon.bottom; y++) world.addEntity(city.cordon(x, y + .5), map);
 	}
-	for (const [[x, y]] of Object.values(approaches)) {
-		world.addEntity(city.passage(x, y + 2), map);
-		world.addEntity((x < store.x ? city.tunnelWest : city.tunnelEast)(x, y + 2), map);
+	for (const [, [x, y]] of Object.values(approaches)) {
+		world.addEntity(city.passage(x, y), map);
+		world.addEntity((x < store.x ? city.tunnelWest : city.tunnelEast)(x, y), map);
 	}
 
 	// Leave the two track breaks open. The old tram and its replacement cart were abandoned here.
@@ -123,13 +126,13 @@ function district(world: World, map: ServerMap) {
 		city.parapet(14.1, 20.25), city.parapet(14.1, 21), city.parapet(23.3, 16.75),
 		city.parapet(36.8, 15.45), city.parapet(42.4, 20.35), city.parapet(23.65, 32.2),
 		city.parapet(24.5, 36.8), city.parapet(43.65, 30), city.parapet(41.65, 30),
-		art.tree3(21.15, 17.45), art.largeLeafedBush1(22.3, 18.2), art.largeLeafedBush4(41.25, 16.75),
+		art.tree3(21.15, 17.45), art.largeLeafedBush1(22.3, 18.2, decoration), art.largeLeafedBush4(41.25, 16.75, decoration),
 		art.largeLeafedBush3(14.1, 27.25), art.tree3(19.15, 31.8), art.largeLeafedBush2(41.55, 37.3),
 		art.tree3(36, 10.6), art.largeLeafedBush1(44, 28.5), art.flowerPatch3(21.6, 18.45),
 		art.flowerPatch5(20, 32.4), art.leaves3(23, 20.25), art.leaves2(43, 26.1), art.leaves1(40, 17.5),
-		art.bench1(26, 15.9), art.rock(19, 31.8), art.rock2(21.6, 19.7),
+		art.bench1(26, 15.9), art.rock(19, 31.8), art.rock2(21.6, 19.7, decoration),
 		art.plank1(28.1, 34.65), art.plankShort2(27.5, 35.4), art.plankShort3(41.2, 35.6),
-		art.crate1A(41.9, 19.8), art.crate3A(42.8, 18.9), art.barrel(20.35, 27.2),
+		art.crate1A(41.9, 19.8), art.crate3A(42.8, 18.9), art.barrel(20.35, 27.2, solidProp),
 	]) world.addEntity(prop, map);
 	for (const [x, y] of [[17, 15], [25, 13], [19, 26], [42, 22], [28, 16], [25, 31.5],
 		[38.5, 34.6], [48, 23], [35, 16], [23, 32], [26, 36], [45, 30], [20, 22.8], [41, 27.9]]) {
@@ -169,15 +172,15 @@ function shop(world: World, map: ServerMap, defenses: Defenses) {
 	for (const prop of [
 		art.window1(29.7, top + .17), art.window1(37.9, top + .17),
 		art.lanternOnWall(27.8, top + .2), art.lanternOnWall(34.1, top + .2), city.shopSign(35.9, top + .23),
-		art.bookshelf(25.55, 19.55), art.barrel(24.6, 21.45), art.broom(26.65, 20.5),
+		art.bookshelf(25.55, 19.55), art.barrel(24.6, 21.45, solidProp), art.broom(26.65, 20.5),
 		city.shelf(29.4, 19.35), city.shelf(35.5, 19.35), art.crate1A(39.1, 19.6),
 		art.crate3A(38, 19.85), art.crate3A(39.3, 20.25), art.leaves2(37.35, 20.4),
 		city.shelf(29.35, 21.9), city.shelf(36.55, 21.9), city.till(38.45, 22.1),
-		city.rug(33.75, 22.15), art.lanternOn(34.52, 22.25),
+		city.rug(33.75, 22.15), art.lanternOn(34.52, 22.25, decoration),
 		city.bin(28, 27.3), city.bin(30.05, 27.3), city.bin(34.2, 27.3), city.bin(36.25, 27.3),
 		art.table3(25.8, 27.1), art.lanternOnTable(25.8, 27.15), art.crate1B(25.15, 28.75),
-		art.barrel(26.35, 28.7), city.till(38.6, 27.65), art.toolboxFull(38.8, 29.4),
-		art.lanternOn(37.7, 28.6), art.lanternOn(30.55, 29.45), art.lanternOn(25, 22.6),
+		art.barrel(26.35, 28.7, solidProp), city.till(38.6, 27.65), art.toolboxFull(38.8, 29.4, solidProp),
+		art.lanternOn(37.7, 28.6, decoration), art.lanternOn(30.55, 29.45, decoration), art.lanternOn(25, 22.6, decoration),
 		art.plank3(34.6, 29.15), art.plankShort2(35.4, 28.55), art.leaves3(27.65, 25.7), art.leaves2(38.45, 25.4),
 		art.leaves2(31.3, 19.4), art.leaves1(30.5, 28.35), art.plankShort2(38.8, 25.45),
 		city.crack(25.15, 23.85), city.crack(36.4, 28.85), city.crack(37.15, 19.6),

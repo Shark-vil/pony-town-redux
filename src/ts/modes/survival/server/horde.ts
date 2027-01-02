@@ -78,6 +78,8 @@ export class Horde {
 			if (!body) {
 				this.combat.remove(zombie.ref);
 				this.zombies.delete(zombie.id);
+				// Only the death callback counts as a kill. Replace an NPC removed by another controller.
+				this.remaining++;
 				continue;
 			}
 			const lane = approaches[zombie.side];

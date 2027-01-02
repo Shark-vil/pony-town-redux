@@ -42,8 +42,10 @@ export function wavePlan(round: number, players: number) {
 	const count = base.count + extra + Math.round((base.count - waves[0].count) * .82 * Math.log2(extra + 1));
 	const interval = Math.max(200, Math.round(base.interval * base.count / count));
 	const limit = Math.min(maxAttackers, 12 + extra * 3 + Math.max(0, round - 4) * 2);
-	// Allow for tick rounding and a full street crossing each time the live limit fills up.
-	const duration = Math.max(90000, 60000 + count * (interval + 100) + Math.ceil(count / limit) * 15000);
+	// Spawning and travel overlap. Leave time to clear the last group before the two-minute NPC expiry.
+	const releases = count * (interval + 100);
+	const crossings = Math.ceil(count / limit) * 15000;
+	const duration = Math.max(90000, releases + 30000, crossings + 10000);
 	return { count, interval, limit, duration, round };
 }
 
