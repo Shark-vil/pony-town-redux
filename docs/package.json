@@ -2,9 +2,9 @@
   "name": "redux-guides",
   "private": true,
   "scripts": {
-    "dev": "node build.mjs && vitepress dev guide",
+    "dev": "node build.mjs && vitepress dev guide --host 127.0.0.1",
     "build": "node build.mjs && vitepress build guide",
-    "preview": "vitepress preview guide"
+    "preview": "vitepress preview guide --host 127.0.0.1"
   },
   "devDependencies": {
     "typedoc": "^0.28.20",

@@ -12,7 +12,7 @@ Use this guide to change the current game directly. Start from the repository ro
 
 Use Node.js 24.15 or later in the 24.x series. Complete the game's [first build](../README.md#your-first-build) once to generate the TypeScript inputs. From the repository root, install the documentation tools with `npm ci --prefix docs` on first use and after changes to [their lockfile](package-lock.json).
 
-- Run `npm run docs:dev` to generate both API references and edit the Markdown in [docs/guide](guide/index.md) with live preview. Restart this command after TypeScript changes to refresh the references and source listings.
+- Run `npm run docs:dev` to generate both API references and edit the Markdown in [docs/guide](guide/index.md) with live preview. Wait for VitePress to print the local URL and open it. The default is `http://127.0.0.1:5173/`. Keep the terminal running while you browse. Restart this command after TypeScript changes to refresh the references and source listings.
 - Run `npm run docs:build` followed by `npm run docs:preview` to check the production site. Open the local address printed by VitePress. Press Ctrl+C to stop the preview.
 
 Keep changes to guides, TSDoc and the corresponding code together. [TypeDoc](typedoc.mjs) reads the server SDK from this checkout. Add selected engine modules to [the engine index](typedoc-engine.mjs) and link their tasks in [Find an API](guide/reference.md). The [generator](build.mjs) publishes their source alongside the reference. List example mode files only in the generator and link them from walkthroughs. Check each new listing before publishing.
