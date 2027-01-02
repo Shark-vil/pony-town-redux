@@ -123,7 +123,7 @@ describe('Survival view', () => {
 	});
 
 	it('keeps a lethal hit visible after removal, then clears the flash, stain and practice weapon', () => {
-		const player = { id: 1, type: PONY_TYPE, x: 15, y: 16, z: 0, ponyState: defaultPonyState() } as Pony;
+		const player = { id: 1, type: PONY_TYPE, x: 15, y: 16, z: 0, vx: 1, ponyState: defaultPonyState() } as Pony;
 		const { modes, net } = open({ map: { entitiesById: new Map([[1, player]]) } });
 		const clock = useFakeTimers();
 		try {
@@ -132,6 +132,7 @@ describe('Survival view', () => {
 			player: 1, weapon: 'pistol', x: 10, y: 16, wall: false, hits: [{ target: 2, x: 10, y: 16, lethal: true }],
 		}));
 			expect(net.equipment!(player)!.mouth).a('function');
+			expect(net.equipment!(player)!.facingRight).false;
 			net.lights!(batch as any, performance.now());
 			net.effects!(batch as any, performance.now());
 			expect(batch.drawImage.calledOnce && batch.drawRect.called).true;

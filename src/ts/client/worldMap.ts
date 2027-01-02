@@ -7,7 +7,7 @@ import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, 
 import { isBoundsVisible } from '../common/camera';
 import {
 	getRegionTile, setRegionTile, getRegionElevation, setRegionElevation,
-	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider
+	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider, playerBarrier
 } from '../common/region';
 import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
@@ -22,7 +22,7 @@ import { toScreenX, toScreenY, toScreenYWithZ, rectToScreen, toWorldZ } from '..
 import { hasDrawLight, hasLightSprite } from './draw';
 import { PonyTownGame } from './game';
 import { WATER_FPS, PONY_TYPE, REGION_SIZE } from '../common/constants';
-import { updatePosition, canCollideWith } from '../common/collision';
+import { updatePosition, canCollideWith, isColliding } from '../common/collision';
 import { PaletteManager } from '../graphics/paletteManager';
 import { timeEnd, timeStart } from './timing';
 import { playEffect } from './handlers';
@@ -46,6 +46,7 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 		tileTime: 0,
 		entities: [],
 		entitiesDrawable: [],
+		entitiesGround: [],
 		entitiesWithNames: [],
 		entitiesWithChat: [],
 		entitiesMoving: [],
@@ -131,8 +132,12 @@ export function pickAnyEntities(map: WorldMap, point: Point) {
 	return map.entities.filter(e => pickAnyEvenLights(e, point)).reverse();
 }
 
+function behindBarrier(map: WorldMap, e: Entity) {
+	return e.type === PONY_TYPE && isColliding(toScreenX(e.x), toScreenY(e.y), playerBarrier, map);
+}
+
 export function pickEntities(map: WorldMap, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable = false) {
-	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable)).reverse();
+	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable) && !behindBarrier(map, e)).reverse();
 }
 
 export function pickEntitiesByRect(map: WorldMap, rect: Rect, ignorePonies: boolean, pickHidden: boolean) {
@@ -343,7 +348,11 @@ export function addEntityToMapRegion(map: WorldMap, region: Region, entity: Enti
 
 	map.entities.push(entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		const at = map.entitiesGround.findIndex(e => e.order > entity.order);
+		if (at === -1) map.entitiesGround.push(entity);
+		else map.entitiesGround.splice(at, 0, entity);
+	} else if (isDrawable(entity)) {
 		map.entitiesDrawable.push(entity);
 	}
 
@@ -370,7 +379,9 @@ function removeEntityFromEntities(map: WorldMap, entity: Entity) {
 	removeItem(map.entitiesWithChat, entity);
 	removeItem(map.entitiesWithNames, entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		removeItem(map.entitiesGround, entity);
+	} else if (isDrawable(entity)) {
 		removeItem(map.entitiesDrawable, entity);
 	}
 
@@ -400,6 +411,7 @@ function removeEntitiesFromEntities(map: WorldMap, set: Set<Entity>) {
 		const filter = (entity: Entity) => !set.has(entity);
 		map.entities = map.entities.filter(filter);
 		map.entitiesDrawable = map.entitiesDrawable.filter(filter);
+		map.entitiesGround = map.entitiesGround.filter(filter);
 		map.entitiesWithChat = map.entitiesWithChat.filter(filter);
 		map.entitiesWithNames = map.entitiesWithNames.filter(filter);
 		map.entitiesMoving = map.entitiesMoving.filter(filter);
@@ -418,7 +430,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 	for (let i = map.entitiesWithNames.length - 1; i >= 0; i--) {
 		const entity = map.entitiesWithNames[i];
 
-		if (!pickAny(entity, hover)) {
+		if (!pickAny(entity, hover) || behindBarrier(map, entity)) {
 			map.entitiesWithNames.splice(i, 1);
 		}
 	}
@@ -437,7 +449,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 
 			if (region !== undefined) {
 				for (const e of region.entities) {
-					if (e.name !== undefined && e !== player && pickAny(e, hover)) {
+					if (e.name !== undefined && e !== player && pickAny(e, hover) && !behindBarrier(map, e)) {
 						pushUniq(map.entitiesWithNames, e);
 					}
 				}

@@ -287,7 +287,7 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 		}
 
 		const createBatch = pony.vx === 0 && pony.vy === 0 && !swimming;
-		const right = isFacingRight(pony);
+		const right = drawFacingRight(pony);
 
 		if (createBatch) {
 			batch.startBatch();
@@ -316,7 +316,7 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 			isAnimationPlaying(pony.magicEffect)
 		) {
 			const { x, y } = getPonyHeadPosition(pony.ponyState, 0, 0);
-			const right = isFacingRight(pony);
+			const right = drawFacingRight(pony);
 			const flip = right ? !ponyState.headTurned : ponyState.headTurned;
 			batch.multiplyTransform(createHeadTransform(undefined, x, y, ponyState));
 			drawAnimation(batch, pony.zzzEffect, 0, 0, WHITE, flip);
@@ -540,7 +540,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	// update state
 	const blinkFrame = Math.floor((pony.blinkTime - pony.nextBlink) * blinkFps);
 	state.blinkFrame = blinkFrame < BLINK_FRAMES.length ? BLINK_FRAMES[blinkFrame] : 1;
-	state.headTurned = (pony.state & EntityState.HeadTurned) !== 0;
+	state.headTurned = state.equipment?.facingRight === undefined && (pony.state & EntityState.HeadTurned) !== 0;
 	state.animation = getAnimation(pony.animator) || stand;
 	state.animationFrame = getAnimationFrame(pony.animator);
 
@@ -553,7 +553,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	// discard batch if outdated
 	if (pony.batch !== undefined) {
 		const options = pony.drawingOptions;
-		const right = isFacingRight(pony);
+		const right = drawFacingRight(pony);
 		const flipInfo = (pony.palettePonyInfo as any) && (pony.palettePonyInfo as any).flip;
 		options.flipped = right ? !flipInfo : !!flipInfo;
 
@@ -690,9 +690,13 @@ function updatePonyExpression(pony: Pony, expr: number, safe: boolean) {
 	}
 }
 
-function transformBatch(batch: SpriteBatch | PaletteSpriteBatch, entity: Entity) {
+function drawFacingRight(pony: Pony) {
+	return pony.ponyState.equipment?.facingRight ?? isFacingRight(pony);
+}
+
+function transformBatch(batch: SpriteBatch | PaletteSpriteBatch, entity: Pony) {
 	batch.translate(toScreenX(entity.x), toScreenYWithZ(entity.y, entity.z));
-	batch.scale(isFacingRight(entity) ? -1 : 1, 1);
+	batch.scale(drawFacingRight(entity) ? -1 : 1, 1);
 }
 
 function releasePalettePonyInfo(pony: Pony) {
@@ -708,7 +712,7 @@ function makeLightBounds({ x, y, w, h }: Rect, lightExtentX = 100, lightExtentY 
 
 function drawFaceExtra(batch: PaletteSpriteBatch, pony: Pony) {
 	if (isAnimationPlaying(pony.cryEffect)) {
-		const flip = isFacingRight(pony) ? !pony.ponyState.headTurned : pony.ponyState.headTurned;
+		const flip = drawFacingRight(pony) ? !pony.ponyState.headTurned : pony.ponyState.headTurned;
 		const maxY = isPonyLying(pony) ? 62 : (isPonySitting(pony) ? 65 : 0);
 		drawAnimation(batch, pony.cryEffect, 0, 0, WHITE, flip, maxY);
 	}

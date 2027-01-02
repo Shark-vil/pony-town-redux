@@ -83,12 +83,14 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			if (f.firearm === item || p.melee === item) return 'Already in your loadout.';
 			if (item === 'rifle' && f.firearm !== 'pistol') return 'You already have a better rifle.';
 			if (p.credits < prices[item]) return 'Not enough credits.';
+			const reserve = f.ammo;
 			if (!combat.equip(p.ref, item)) return 'Cannot equip that weapon.';
 			p.credits -= prices[item];
 			if (item === 'axe') {
 				p.melee = item;
 				return 'Fire axe equipped · cleaves up to 3 zombies.';
 			}
+			if (reserve) combat.refill(p.ref, reserve);
 			return (item === 'rifle' ? 'Rifle' : 'Piercer') + ' equipped with ' + f.ammo + ' rounds.';
 		}
 		if (item === 'ammo') {

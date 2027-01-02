@@ -88,6 +88,7 @@ export interface Entity extends SharedEntity {
 
 	// draw
 	depth?: number;
+	groundLayer?: boolean;
 	ox?: number;
 	oy?: number;
 	oz?: number;
@@ -262,6 +263,7 @@ export interface WorldMap extends IMap<Region | undefined> {
 	tileTime: number;
 	entities: Entity[];
 	entitiesDrawable: Entity[];
+	entitiesGround: Entity[];
 	geometryRevision?: number;
 	entitiesWithNames: Entity[];
 	entitiesWithChat: Entity[];
@@ -444,6 +446,7 @@ export const enum PonyStateFlags {
 /** Local pose attachments. Draw within the current animation and facing transforms. */
 export interface PonyEquipment {
 	magic?: boolean;
+	facingRight?: boolean;
 	mouth?(batch: PaletteSpriteBatch, x: number, y: number): void;
 	head?(batch: PaletteSpriteBatch, magicColor: number): void;
 	back?(batch: PaletteSpriteBatch, x: number, y: number): void;

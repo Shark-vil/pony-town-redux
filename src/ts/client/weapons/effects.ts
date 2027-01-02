@@ -5,7 +5,7 @@ import { getPonyHeadPosition } from '../ponyDraw';
 import { doPonyAction, isPony, setHeadAnimation } from '../ponyHelpers';
 import { canMagic } from '../../common/characterRules';
 import { multiplyColor } from '../../common/color';
-import { isFacingRight, isHidden } from '../../common/entityUtils';
+import { isHidden } from '../../common/entityUtils';
 import { Eye, Muzzle, Point } from '../../common/interfaces';
 import type { Shot, WeaponMessages } from '../../common/weapons';
 import { toScreenX, toScreenY, toScreenYWithZ } from '../../common/positionUtils';
@@ -45,13 +45,12 @@ interface Burst {
 
 function muzzle(pony: Pony, aim: number, rifle: boolean) {
 	const magic = pony.palettePonyInfo && canMagic(pony.palettePonyInfo);
-	const turned = (!rifle || !!magic) && pony.ponyState.headTurned;
-	const right = pony.vx ? isFacingRight(pony) !== turned : aim > pony.x;
+	const right = aim > pony.x;
 	const x = toScreenX(pony.x), y = toScreenYWithZ(pony.y, pony.z);
 	if (rifle && !magic) return { x: x + (right ? 24 : -24), y: y - 17, rifle, player: pony.id };
-	const head = getPonyHeadPosition(pony.ponyState, 0, 0);
+	const head = getPonyHeadPosition({ ...pony.ponyState, headTurned: false }, 0, 0);
 	const center = head.x + 35.5;
-	const offset = (turned ? center : -center) + (magic ? rifle ? 50 : 30 : 28);
+	const offset = (magic ? rifle ? 50 : 30 : 28) - center;
 	return { x: Math.round(x + (right ? offset : -offset)), y: y + head.y + (magic ? 43 : 42), rifle, player: pony.id };
 }
 

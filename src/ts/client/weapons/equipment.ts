@@ -40,7 +40,7 @@ export function attackInput(net: ClientChannel, messages: WeaponMessages, show: 
 }
 
 export function dress(net: ClientChannel, messages: WeaponMessages, views: Record<string, WeaponView>,
-	sound?: Pick<ReturnType<typeof weaponSound>, 'play'>) {
+	sound?: Pick<ReturnType<typeof weaponSound>, 'play' | 'prepare'>) {
 	const palettes: Palette[] = [];
 	const sprite = (art: ColorExtra) => {
 		const palette = net.game!.paletteManager.addArray(art.palettes![0]);
@@ -94,7 +94,10 @@ export function dress(net: ClientChannel, messages: WeaponMessages, views: Recor
 				},
 			};
 		}
-		const frames = (magic: boolean) => Array.from({ length: melee ? angles.length : 2 }, (_, index) => pose(index, magic));
+		const frames = (magic: boolean) => Array.from({ length: melee ? angles.length : 2 }, (_, index) => {
+			const idle = pose(index, magic);
+			return { idle, left: { ...idle, facingRight: false }, right: { ...idle, facingRight: true } };
+		});
 		return { magic: frames(true), normal: frames(false), melee };
 	}
 
@@ -102,15 +105,17 @@ export function dress(net: ClientChannel, messages: WeaponMessages, views: Recor
 	const gear = new Map(Object.entries(views).map(([key, view]) => [key, poses(view)]));
 	const hit: PonyEquipment = { head: batch => spark(batch, 36, 27) };
 	const equipped = new Map<number, string>();
-	const effects = new Map<number, { start: number; end: number; weapon?: string }>();
+	const effects = new Map<number, { start: number; end: number; weapon?: string; right?: boolean }>();
 	net.on(messages.equipment, state => {
 		equipped.clear();
 		for (const { weapon, players } of state || []) for (const id of players) equipped.set(id, weapon);
+		if (equipped.size) sound?.prepare();
 	});
-	const effectsView = combatEffects(net, messages, views, sound, ({ player, weapon, hits }) => {
+	const effectsView = combatEffects(net, messages, views, sound, ({ player, weapon, hits, x }) => {
 		const now = performance.now(), melee = gear.get(weapon)?.melee;
 		for (const [id, effect] of effects) if (now >= effect.end) effects.delete(id);
-		effects.set(player, { start: now, end: now + (melee ? angles.length * frameMs : 155), weapon });
+		const right = x > (net.game!.map.entitiesById.get(player)?.x ?? x);
+		effects.set(player, { start: now, end: now + (melee ? angles.length * frameMs : 155), weapon, right });
 		const start = now + (melee ? 6 * frameMs : 0);
 		for (const hit of hits) if (!hit.lethal) effects.set(hit.target, { start, end: start + 180 });
 	});
@@ -122,8 +127,9 @@ export function dress(net: ClientChannel, messages: WeaponMessages, views: Recor
 		const pose = key && gear.get(key);
 		if (!pose) return active && !effect.weapon ? hit : undefined;
 		const frames = pony.palettePonyInfo && canMagic(pony.palettePonyInfo) ? pose.magic : pose.normal;
-		const frame = active && effect.weapon === key ? pose.melee ? Math.floor((now - effect.start) / frameMs) : 1 : 0;
-		return frames[frame];
+		if (!active || effect.weapon !== key) return frames[0].idle;
+		const frame = pose.melee ? Math.floor((now - effect.start) / frameMs) : 1;
+		return effect.right ? frames[frame].right : frames[frame].left;
 	};
 	return { ...effectsView, close: () => palettes.forEach(releasePalette) };
 }

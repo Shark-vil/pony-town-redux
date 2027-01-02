@@ -1,5 +1,5 @@
-import { mixDraw, mixLight } from '../../../client/mixins';
-import type { Rect } from '../../../common/interfaces';
+import { EntityView, mixDraw, mixLight } from '../../../client/mixins';
+import { EntityFlags, Rect } from '../../../common/interfaces';
 import * as art from '../../../generated/sprites';
 import type { PaletteRenderable } from '../../../graphics/interfaces';
 import type { registerCity } from '../shared/entities';
@@ -25,8 +25,9 @@ const city: Record<keyof ReturnType<typeof registerCity>, Fixture> = {
 	litter: [art.siegeLitter_2, 30, 16],
 };
 
+const layer: EntityView = e => { e.groundLayer = !!(e.flags & EntityFlags.Decal); };
 export const cityViews = Object.entries(city).map(([name, [sprite, x, y, light]]) => ({
-	key: 'survival:' + name, parts: [mixDraw(sprite, x, y), ...light ? [light] : []],
+	key: 'survival:' + name, parts: [mixDraw(sprite, x, y), layer, ...light ? [light] : []],
 }));
 
 export function checkCity(bounds: Record<string, Rect | undefined>) {

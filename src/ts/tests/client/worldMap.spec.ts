@@ -3,27 +3,58 @@ import { attachEntityView } from '../../client/entities';
 import { Subject } from 'rxjs';
 import { expect } from 'chai';
 import { spy, useFakeTimers, SinonFakeTimers } from 'sinon';
-import { addEntity, setRegion, createWorldMap, updateEntities, updateEntitiesTriggers } from '../../client/worldMap';
+import {
+	addEntity, setRegion, createWorldMap, pickEntities, removeEntity, updateEntities, updateEntitiesTriggers, updateEntitiesWithNames,
+} from '../../client/worldMap';
 import { getMapHeightAt } from '../../common/worldMap';
-import { getRegion, createRegion } from '../../common/region';
+import { getRegion, createRegion, generateRegionCollider } from '../../common/region';
 import { updateTileIndices } from '../../common/terrain';
 import { toWorldZ } from '../../common/positionUtils';
 import { WATER_FPS, WATER_HEIGHT } from '../../common/constants';
 import { PonyTownGame } from '../../client/game';
-import { MessageType, TileType, EntityState, DecodedUpdate } from '../../common/interfaces';
+import { MessageType, TileType, EntityState, DecodedUpdate, EntityFlags } from '../../common/interfaces';
 import { Entity, Pony } from '../../client/interfaces';
 import { defaultDrawOptions, defaultPonyState } from '../../client/ponyHelpers';
 import { ContextSpriteBatch } from '../../graphics/contextSpriteBatch';
 import { boat_wake } from '../../generated/sprites';
 import { entity, mock } from '../mocks';
 import { rect } from '../../common/rect';
-import { pony, apple, fullBoat, triggerDoor } from '../../common/entities';
+import { pony, apple, fullBoat, triggerDoor, modeEntities } from '../../common/entities';
 import { createAnimator } from '../../client/animator';
 import { createCamera } from '../../common/camera';
 import { chatAnimationDuration } from '../../graphics/graphicsUtils';
 import { handleUpdateEntity, handleSays } from '../../client/handlers';
 
 describe('worldMap', () => {
+	it('keeps street art under the actors and excludes a covered NPC from hover and selection', () => {
+		const map = createWorldMap({ type: 0, flags: 0, regionsX: 1, regionsY: 1, defaultTile: TileType.Dirt });
+		const region = createRegion(0, 0);
+		setRegion(map, 0, 0, region);
+		const roof = attachEntityView(modeEntities.tunnelWest(2, 6));
+		const street = attachEntityView(modeEntities.asphalt(4, 4));
+		const line = attachEntityView(modeEntities.line(4, 3));
+		const npc = pony(3, 4) as Pony;
+		npc.ponyState = defaultPonyState();
+		npc.flags |= EntityFlags.Interactive;
+		npc.name = 'Zombie';
+		npc.interactBounds = rect(-16, -24, 32, 25);
+		for (const e of [line, roof, street, npc]) addEntity(map, e);
+		expect(map.entitiesGround).eql([street, line]);
+		expect(map.entitiesDrawable).to.include(roof).and.not.include(street);
+		generateRegionCollider(region, map);
+		const hover = () => {
+			updateEntitiesWithNames(map, npc, roof);
+			return pickEntities(map, npc, false, false);
+		};
+		expect(hover()).not.to.include(npc);
+		expect(map.entitiesWithNames).empty;
+		npc.x = 5;
+		expect(hover()).to.include(npc);
+		expect(map.entitiesWithNames).to.include(npc);
+		removeEntity(map, line);
+		expect(map.entitiesGround).eql([street]);
+	});
+
 	it('sends a trigger interaction once on each entry', () => {
 		const map = createWorldMap({ type: 0, flags: 0, regionsX: 1, regionsY: 1, defaultTile: TileType.Dirt });
 		setRegion(map, 0, 0, createRegion(0, 0));
