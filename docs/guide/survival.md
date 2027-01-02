@@ -4,7 +4,7 @@ Defend an island cabin in a private match while other parties play on the same s
 
 ## Start a local server
 
-Use a disposable database and the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites). Stop the running game. Keep the existing town ID and its default mode. Use the root `config.json` with a loopback host, proxy off and `adminLocal` set to the town's `local` address. Append this object to the `servers` array after a comma. Change all three references to port 8093 if it is in use.
+Use a disposable database and the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites). Stop the running game. Keep the existing town ID and its default mode. Use the root `config.json` with a loopback host and proxy off. The configuration template already includes the `siege` entry. If you have an older configuration without it, add this object to the `servers` array. Use the same free port in all three fields.
 
 ```json
 {
@@ -12,15 +12,15 @@ Use a disposable database and the [game setup](https://github.com/Shark-vil/pony
   "mode": "survival",
   "name": "Zombie Survival",
   "desc": "Co-op · Defend an island cabin. Leaving ends your participation. Match progress resets on return.",
-  "port": 8093,
-  "host": "localhost:8093",
-  "local": "localhost:8093",
+  "port": 8094,
+  "host": "localhost:8094",
+  "local": "localhost:8094",
   "path": "/siege/ws",
   "flags": {}
 }
 ```
 
-From the game root, use the [local server manager](https://github.com/Shark-vil/pony-town-redux#manage-a-local-test-server) with the root test configuration. The manager builds missing assets and starts both entries.
+From the game root, use the [local server manager](https://github.com/Shark-vil/pony-town-redux#manage-a-local-test-server) with the root test configuration. The manager builds missing assets and starts all configured entries.
 
 ```sh
 ./server.sh start --db=local

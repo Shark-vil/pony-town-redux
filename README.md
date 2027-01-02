@@ -303,6 +303,8 @@ Add `config.json` file in root directory with following content. You can use `co
 }
 ```
 
+The [configuration template](config-template.json) includes Town, Expedition on port 8093 and Zombie Survival on port 8094. The [local manager](#manage-a-local-test-server) starts every configured entry. The default Docker Compose setup starts Town.
+
 ### Optional Expedition server
 
 Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Use the [local manager](#manage-a-local-test-server) to start both entries and restart after editing the configuration. Play lists both entries. An unknown mode stops startup.

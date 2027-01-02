@@ -61,7 +61,8 @@ async function configureDatabase(mode) {
 			host: `http://${host}/`,
 			port: 8092,
 			local: host,
-			servers: require('../config-template.json').servers.map(server => ({ ...server, port: 8092, local: host })),
+			servers: require('../config-template.json').servers.map((server, index) =>
+				index === 0 ? { ...server, port: 8092, local: host } : server),
 		});
 		console.log(`Created ${file}.`);
 	}
