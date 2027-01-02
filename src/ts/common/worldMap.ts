@@ -4,6 +4,7 @@ import { containsPoint } from './utils';
 import { getRegionGlobal, getRegionUnsafe, getRegionTile, getRegionTileIndex, setRegionTileDirty } from './region';
 import { getTileHeight, isInWater } from './terrain';
 
+/** Mark the region and neighbors sharing the edited tile edge for collision updates. */
 export function setColliderDirty(map: IMap<Region | undefined>, region: Region, x: number, y: number) {
 	region.colliderDirty = true;
 
@@ -24,6 +25,7 @@ export function setColliderDirty(map: IMap<Region | undefined>, region: Region, 
 	}
 }
 
+/** Invalidate cached tile variants in a world-space tile rectangle. */
 export function setTilesDirty(map: IMap<Region | undefined>, ox: number, oy: number, w: number, h: number) {
 	for (let y = 0; y < h; y++) {
 		for (let x = 0; x < w; x++) {
@@ -37,6 +39,7 @@ function getTileIndex(map: IMap<Region | undefined>, x: number, y: number) {
 	return region ? getRegionTileIndex(region, x - region.x * REGION_SIZE, y - region.y * REGION_SIZE) : 0;
 }
 
+/** Call the action with local tile indices when the region is loaded. */
 export function doRelativeToRegion(
 	map: IMap<Region | undefined>, x: number, y: number, action: (region: Region, x: number, y: number) => void
 ) {
@@ -49,6 +52,7 @@ export function doRelativeToRegion(
 	}
 }
 
+/** Read terrain at an in-map tile position. Missing regions yield TileType.None. */
 export function getTile(map: IMap<Region | undefined>, x: number, y: number): TileType {
 	const region = getRegionGlobal(map, x, y);
 
@@ -61,6 +65,7 @@ export function getTile(map: IMap<Region | undefined>, x: number, y: number): Ti
 	}
 }
 
+/** Sample terrain height at a tile position and game time. */
 export function getMapHeightAt(map: IMap<Region | undefined> & { type: MapType; }, x: number, y: number, gameTime: number) {
 	return getTileHeight(getTile(map, x, y), getTileIndex(map, x, y), x, y, gameTime, map.type);
 }
@@ -87,6 +92,7 @@ export function paintPlatforms<M extends IMap<Region | undefined>>(
 	}
 }
 
+/** Test both the water tile and the shoreline mask at this position. */
 export function isInWaterAt(map: IMap<Region | undefined>, x: number, y: number) {
 	return getTile(map, x, y) === TileType.Water && isInWater(getTileIndex(map, x, y), x, y);
 }

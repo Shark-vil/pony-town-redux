@@ -6,6 +6,7 @@ import { toScreenX, toScreenY, toWorldX, toWorldY } from './positionUtils';
 import { ponyCollidersBounds } from './colliders';
 import { rect } from './rect';
 
+/** Check sorted raised cells and steps against the map dimensions and terrain. */
 export function validElevation({ raised, steps, width, height, tiles }: EditorLayout) {
 	const cells = (a: number[]) => Array.isArray(a) && !!a.length && a.length <= EDITOR_PAINT_LIMIT &&
 		a.every((n, i) => Number.isInteger(n) && n >= 0 && n < width * height && (!i || n > a[i - 1]));
@@ -51,6 +52,7 @@ export function elevate(layout: EditorLayout, { x, y, w, h, tool, version }: Ele
 	return result;
 }
 
+/** Call mark for each covered tile index clipped to the map. A zero-size axis still covers its origin cell. */
 export function cover(bounds: Pick<EditorBounds, 'width' | 'height'>, { x, y, w, h }: Rect, mark: (index: number) => void) {
 	const right = Math.min(bounds.width, w ? Math.ceil(x + w) : Math.floor(x) + 1);
 	const bottom = Math.min(bounds.height, h ? Math.ceil(y + h) : Math.floor(y) + 1);
@@ -59,6 +61,7 @@ export function cover(bounds: Pick<EditorBounds, 'width' | 'height'>, { x, y, w,
 	}
 }
 
+/** Mark the entity origin and collision area in the tile grid. */
 export function footprint(bounds: Pick<EditorBounds, 'width' | 'height'>, e: Entity, mark: (index: number) => void, x = e.x, y = e.y) {
 	cover(bounds, { x, y, w: 0, h: 0 }, mark);
 	for (const c of e.colliders || []) {
@@ -69,6 +72,7 @@ export function footprint(bounds: Pick<EditorBounds, 'width' | 'height'>, e: Ent
 	}
 }
 
+/** Return the tile rectangle to keep clear for a placement and a pony. */
 export function placementFootprint(entity: Entity) {
 	const bounds = entity.collidersBounds || rect(0, 0, 0, 0);
 	const pony = ponyCollidersBounds;
@@ -79,6 +83,7 @@ export function placementFootprint(entity: Entity) {
 
 // Old terraces can pass underneath decorative saplings, crowns, webs and spiders.
 const saplings = new Set([entities.pine1, ...entities.trees1, ...entities.trees2].map(e => e.type));
+/** Mark occupied cells for a scenery group, including extra clearance for native placements. */
 export function sceneryFootprint(bounds: EditorBounds, parts: readonly Entity[], mark: (index: number) => void, native = false) {
 	for (const part of parts) {
 		if (native) cover(bounds, placementFootprint(part), mark);

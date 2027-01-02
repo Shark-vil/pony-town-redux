@@ -20,6 +20,7 @@ import { setEntityName } from './entityUtils';
 import { validFinish, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
 import { WallController, WallStyles } from './controllers/wallController';
 
+/** Saved entity placement used when reconstructing a map. */
 export interface EntityData {
 	type: string;
 	x: number;
@@ -28,6 +29,7 @@ export interface EntityData {
 	name?: string;
 }
 
+/** Map dimensions and encoded terrain with optional saved objects and environment. */
 export interface MapData {
 	width: number;
 	height: number;
@@ -39,6 +41,7 @@ export interface MapData {
 	removedIslandScenery?: string[];
 }
 
+/** Select which parts of a map to restore and where to place them. */
 export interface MapLoadOptions {
 	offsetX?: number;
 	offsetY?: number;
@@ -48,6 +51,7 @@ export interface MapLoadOptions {
 	loadWalls?: boolean;
 }
 
+/** Control which parts of a live map enter the saved record. */
 export interface MapSaveOptions {
 	saveTiles?: boolean;
 	saveEntities?: boolean;
@@ -56,6 +60,7 @@ export interface MapSaveOptions {
 }
 
 // Positions travel as signed 16-bit pixels. Bound total collider memory before allocating regions.
+/** Check positive tile dimensions against map, region and pixel limits. */
 export function validMapSize(width: number, height: number) {
 	return Number.isSafeInteger(width) && Number.isSafeInteger(height) && width > 0 && height > 0 &&
 		width <= POSITION_MAX && height <= POSITION_MAX && width * tileWidth <= 0x7fff && height * tileHeight <= 0x7fff &&
@@ -66,6 +71,11 @@ export function validMapSize(width: number, height: number) {
  * Construct a map in memory. Supply region counts on each axis. The resulting width
  * and height are in tiles. Invalid dimensions throw before regions are allocated.
  * The mode sets the spawn and adds the map to its world.
+ * @example
+ * ```ts
+ * const map = createServerMap('meadow', MapType.None, 4, 4, TileType.Grass);
+ * // Four regions per axis give a 32 × 32 tile map.
+ * ```
  */
 export function createServerMap(
 	id: string, type: MapType, regionsX: number, regionsY: number, defaultTile = TileType.None, usage = MapUsage.Public,
@@ -97,6 +107,7 @@ export function createServerMap(
 	};
 }
 
+/** Construct a separate map instance from a template's configuration. */
 export function serverMapInstanceFromTemplate(map: ServerMap): ServerMap {
 	const {
 		id, usage, type, flags, width, height, state, regionsX, regionsY, defaultTile, spawnArea, lockedTiles,
@@ -113,6 +124,7 @@ export function serverMapInstanceFromTemplate(map: ServerMap): ServerMap {
 	};
 }
 
+/** Copy region tile data from the second map into the first. */
 export function copyMapTiles(target: ServerMap, source: ServerMap) {
 	for (let i = 0; i < target.regions.length; i++) {
 		const srcRegion = source.regions[i];
@@ -124,18 +136,22 @@ export function copyMapTiles(target: ServerMap, source: ServerMap) {
 	}
 }
 
+/** Return the party ID unless the player is solo or using their own map. */
 export function privateInstance(client: IClient) {
 	return client.party && !client.useOwnMap ? client.party.id : client.accountId;
 }
 
+/** Identify non-leader party members using the party's map. */
 export function isMapGuest(client: IClient) {
 	return !!client.party && !client.useOwnMap && client.party.leader !== client;
 }
 
+/** Compare this party map's instance with the client's current private instance key. */
 export function ownsMapInstance(map: ServerMap, client: IClient) {
 	return map.usage === MapUsage.Party && map.instance === privateInstance(client);
 }
 
+/** Build the map description sent to a client on entry. */
 export function getMapInfo(map: ServerMap): MapInfo {
 	const info: MapInfo = {
 		type: map.type,
@@ -159,12 +175,14 @@ export function getMapInfo(map: ServerMap): MapInfo {
 	return info;
 }
 
+/** Aggregate region memory estimates and entity counts. */
 export function getSizeOfMap(map: ServerMap) {
 	const memory = map.regions.reduce((sum, r) => sum + getSizeOfRegion(r), 0);
 	const entities = map.regions.reduce((sum, r) => sum + r.entities.length, 0);
 	return { memory, entities };
 }
 
+/** Write terrain at tile coordinates, accounting for the editor overlay. */
 export function setTile(map: ServerMap, x: number, y: number, type: TileType) {
 	// Private saves keep their own terrain below the editor layer.
 	const layer = map.editor;
@@ -183,17 +201,20 @@ export function setTile(map: ServerMap, x: number, y: number, type: TileType) {
 	}
 }
 
+/** Save the current region tiles as the restoration baseline. */
 export function snapshotTiles(map: ServerMap) {
 	for (const region of map.regions) {
 		snapshotRegionTiles(region);
 	}
 }
 
+/** Add a single tile index to the map's locked set. */
 export function lockTile(map: ServerMap, x: number, y: number) {
 	const index = ((x | 0) + (y | 0) * map.width) | 0;
 	map.lockedTiles.add(index);
 }
 
+/** Lock a rectangle specified in tiles. */
 export function lockTiles(map: ServerMap, x: number, y: number, w: number, h: number) {
 	for (let iy = 0; iy < h; iy++) {
 		for (let ix = 0; ix < w; ix++) {
@@ -202,11 +223,13 @@ export function lockTiles(map: ServerMap, x: number, y: number, w: number, h: nu
 	}
 }
 
+/** Check membership in the locked tile set. */
 export function isTileLocked(map: ServerMap, x: number, y: number) {
 	const index = ((x | 0) + (y | 0) * map.width) | 0;
 	return map.lockedTiles.has(index);
 }
 
+/** Flatten live or snapshot terrain into one byte per tile. */
 export function mapTiles(map: ServerMap, snapshot = false) {
 	const tiles = new Uint8Array(map.width * map.height);
 	for (const region of map.regions) {
@@ -219,6 +242,7 @@ export function mapTiles(map: ServerMap, snapshot = false) {
 	return tiles;
 }
 
+/** Encode consecutive equal tiles as count and tile pairs. Runs stop at 255. */
 export function encodeTiles(tilesData: Uint8Array) {
 	const data: number[] = [];
 	for (let i = 0; i < tilesData.length; i++) {
@@ -236,16 +260,19 @@ export function encodeTiles(tilesData: Uint8Array) {
 	return new Uint8Array(data);
 }
 
+/** Flatten and run-length encode the map's current terrain. */
 export function serializeTiles(map: ServerMap) {
 	return encodeTiles(mapTiles(map));
 }
 
+/** Return width, height and base64 terrain. Use saveMap to include placed entities. */
 export function serializeMap(map: ServerMap): MapData {
 	const { width, height } = map;
 	const tiles = fromByteArray(serializeTiles(map));
 	return { width, height, tiles };
 }
 
+/** Decode terrain into an existing map at optional tile offsets. */
 export function deserializeMap(map: ServerMap, { tiles, width }: MapData, { offsetX = 0, offsetY = 0 }: MapLoadOptions = {}) {
 	const decodedTiles = deserializeTiles(tiles!);
 
@@ -257,10 +284,12 @@ export function deserializeMap(map: ServerMap, { tiles, width }: MapData, { offs
 }
 
 // At 24 px per tile, adding and subtracting a region in tile units can lose a pixel on the next floor().
+/** Apply a vertical tile offset through pixel space. */
 export function translateY(y: number, dy: number) {
 	return dy ? (y * tileHeight + dy * tileHeight) / tileHeight : y;
 }
 
+/** Build a map record using the requested save options without writing a file. */
 export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 	const layer = saveOptions.saveOnlyEditableEntities ? map.editor : undefined;
 	const { offsetX = 0, offsetY = 0 } = layer?.layout || {};
@@ -303,12 +332,14 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 	return data;
 }
 
+/** Write the selected map data to a UTF-8 JSON file. */
 export async function saveMapToFile(map: ServerMap, fileName: string, options: MapSaveOptions) {
 	const data = saveMap(map, options);
 	const json = JSON.stringify(data, null, 2);
 	await writeFileAsync(fileName, json, 'utf8');
 }
 
+/** Write little-endian dimensions followed by run-length encoded terrain. */
 export async function saveMapToFileBinary(map: ServerMap, fileName: string) {
 	const tiles = serializeTiles(map);
 	const buffer = new Uint8Array(4 + 4 + tiles.byteLength);
@@ -319,6 +350,7 @@ export async function saveMapToFileBinary(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength));
 }
 
+/** Write little-endian dimensions followed by uncompressed tile bytes. */
 export async function saveMapToFileBinaryAlt(map: ServerMap, fileName: string) {
 	const buffer = Buffer.alloc(4 + 4 + map.width * map.height);
 	buffer.writeUInt32LE(map.width, 0);
@@ -333,6 +365,7 @@ export async function saveMapToFileBinaryAlt(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, buffer);
 }
 
+/** Export entity type names and tile positions as text. */
 export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	const lines: string[] = [];
 
@@ -352,6 +385,7 @@ function missingObject(type: string) {
 }
 
 // Validate both encoded layers before replacing any live furniture.
+/** Validate saved JSON against the destination map. Keep the original record if this returns undefined. */
 export function parseSavedMap(map: ServerMap, saved: string, onMissing?: (message: string) => void): MapData | undefined {
 	try {
 		const data: MapData = JSON.parse(saved);
@@ -415,6 +449,7 @@ export function parseSavedMap(map: ServerMap, saved: string, onMissing?: (messag
 	}
 }
 
+/** Apply seasonal visibility and saved removals to island scenery groups. */
 export function refreshIslandScenery(world: World, map: ServerMap) {
 	const scenery = map.islandScenery;
 	if (!scenery) return;
@@ -430,6 +465,7 @@ export function refreshIslandScenery(world: World, map: ServerMap) {
 	}
 }
 
+/** Apply the selected parts of a map record to the running world. */
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
 	// Templates and file loads can bypass parseSavedMap.
 	if (!loadOptions.loadOnlyTiles && loadOptions.loadEntities && data.entities) {
@@ -494,12 +530,14 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	refreshBuilding(map);
 }
 
+/** Read a JSON map file and apply the requested load options. */
 export async function loadMapFromFile(world: World, map: ServerMap, fileName: string, options: MapLoadOptions) {
 	const json = await readFileAsync(fileName, 'utf8');
 	const data = JSON.parse(json);
 	loadMap(world, map, data, options);
 }
 
+/** Render the region collision grid for inspection. */
 export function saveRegionCollider(region: ServerRegion) {
 	const { createCanvas } = require('canvas') as typeof import('canvas');
 	const canvas = createCanvas(REGION_WIDTH, REGION_HEIGHT);
@@ -541,6 +579,7 @@ function distanceSquaredToRegion(x: number, y: number, region: ServerRegion) {
 	return dx * dx + dy * dy;
 }
 
+/** Search outward from a tile position for a matching entity. Returns undefined if none is found. */
 export function findClosestEntity(
 	map: ServerMap, originX: number, originY: number, predicate: (entity: ServerEntity) => boolean
 ): ServerEntity | undefined {
@@ -591,6 +630,7 @@ export function findClosestEntity(
 	return closest;
 }
 
+/** Collect matches across the entire map. For a local query use findEntitiesInBounds. */
 export function findEntities(map: ServerMap, predicate: (entity: ServerEntity) => boolean): ServerEntity[] {
 	const entities: ServerEntity[] = [];
 
@@ -606,6 +646,7 @@ export function findEntities(map: ServerMap, predicate: (entity: ServerEntity) =
 }
 
 // TODO: maybe only regions in bounds, instead of adding 1 region border ?
+/** Visit candidate regions around a tile rectangle, including a margin. Filter individual entities separately. */
 export function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (region: ServerRegion) => void) {
 	const minX = Math.max(0, Math.floor(bounds.x / REGION_SIZE) - 1) | 0;
 	const minY = Math.max(0, Math.floor(bounds.y / REGION_SIZE) - 1) | 0;
@@ -620,6 +661,7 @@ export function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (r
 	}
 }
 
+/** Return entities whose origin lies inside the tile rectangle. Sprite bounds do not count. */
 export function findEntitiesInBounds(map: ServerMap, bounds: Rect) {
 	const result: ServerEntity[] = [];
 
@@ -634,6 +676,7 @@ export function findEntitiesInBounds(map: ServerMap, bounds: Rect) {
 	return result;
 }
 
+/** Recount building objects for a map with editable entities. */
 export function refreshBuilding(map: ServerMap) {
 	if (!hasFlag(map.flags, MapFlags.EditableEntities)) return;
 	let objects = 0;
@@ -666,6 +709,7 @@ export function updateMapState(map: ServerMap, update: Partial<MapState>) {
 	}
 }
 
+/** Check whether any region has subscribed clients. */
 export function hasAnyClients(map: ServerMap) {
 	for (const region of map.regions) {
 		if (region.clients.length > 0) {
@@ -676,6 +720,7 @@ export function hasAnyClients(map: ServerMap) {
 	return false;
 }
 
+/** Build the terrain overview for the supplied world and map. */
 export function createMinimap(world: World, map: ServerMap) {
 	const { width, height } = map;
 	const buffer = new Uint32Array(width * height);

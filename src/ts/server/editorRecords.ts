@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+/** Produce a stable 32-character hexadecimal record key from an ordered list of strings. */
 export function opaque(...values: string[]) {
 	return createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 32);
 }

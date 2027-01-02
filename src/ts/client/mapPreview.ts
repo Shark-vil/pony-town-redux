@@ -24,6 +24,7 @@ import { defaultDrawOptions } from './ponyHelpers';
 import { createTileSets } from './tileUtils';
 import { addEntity, createWorldMap, removeEntity, setRegion, setTile, updateMap } from './worldMap';
 
+/** Construct a local map from tool data and decoded tiles. */
 export function createPreviewMap(source: Omit<ToolsMapInfo, 'info'>, tiles = deserializeTiles(source.tiles!)) {
 	const { width, height, defaultTile, type } = source;
 	const regionsX = width / REGION_SIZE;
@@ -37,6 +38,7 @@ export function createPreviewMap(source: Omit<ToolsMapInfo, 'info'>, tiles = des
 }
 
 // Keep the base scenery between edits. Only the draft layer changes during painting and placement.
+/** Client-side map draft used for drawing and collision playtests. */
 export class MapPreview {
 	private readonly tiles = deserializeTiles(this.scene.tiles);
 	readonly map = createPreviewMap(this.scene, this.tiles);
@@ -56,6 +58,7 @@ export class MapPreview {
 	readonly baseScenery = new Map<string, Entity[]>();
 	visibleScenery: SceneryObject[] = [];
 
+	/** Prepare local rendering and collision data for the editor scene. */
 	constructor(readonly scene: EditorScene) {
 		fakePaletteManager(() => {
 			for (const entry of scene.scenery) {
@@ -74,6 +77,7 @@ export class MapPreview {
 			}
 		});
 	}
+	/** Apply a draft layout to the preview. */
 	update(layout: EditorLayout) {
 		for (const [x, y] of this.painted) setTile(this.map, x, y, this.tiles[x + y * this.map.width]);
 		for (const [x, y, tile] of layout.tiles) setTile(this.map, x, y, tile);
@@ -144,6 +148,7 @@ export class MapPreview {
 		});
 		updateMap(this.map, 0);
 	}
+	/** Render the preview at the requested origin with an optional player. */
 	draw(canvas: HTMLCanvasElement, origin: Point, player?: Pony, position?: Point) {
 		const camera = createCamera();
 		camera.w = canvas.width;
@@ -161,6 +166,7 @@ export class MapPreview {
 			}
 		});
 	}
+	/** Test a movement segment against the draft's collision geometry. */
 	walk(player: Pony, start: Point, end: Point) {
 		const dx = end.x - start.x;
 		const dy = end.y - start.y;
@@ -173,6 +179,7 @@ export class MapPreview {
 		}
 		return result;
 	}
+	/** Release resources owned by the preview. */
 	dispose() {
 		this.map.entities.forEach(releaseEntity);
 	}

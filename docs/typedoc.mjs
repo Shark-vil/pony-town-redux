@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 const game = resolve(import.meta.dirname, '..')
 export default {
+  "plugin": [resolve(import.meta.dirname, "reference.mjs")],
   "name": "Redux server SDK",
   "entryPoints": [resolve(game, 'src/ts/server/sdk.ts').replaceAll('\\', '/')],
   "tsconfig": resolve(game, 'tsconfig.json'),

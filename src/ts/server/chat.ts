@@ -39,6 +39,7 @@ function replaceLink(value: string) {
 	return urlExceptionRegex.test(value) ? value : '[LINK]';
 }
 
+/** Apply the server's IP and link replacement rules to chat text. */
 export function filterUrls(message: string): string {
 	message = message.replace(ipRegex, replaceIP);
 
@@ -89,6 +90,7 @@ export type IsSuspiciousMessage = ReturnType<typeof createIsSuspiciousMessage>;
 
 export type Say = ReturnType<typeof createSay>;
 
+/** Bind command handling, filtering, logging and moderation checks to one world's chat handler. */
 export const createSay =
 	(
 		world: World, runCommand: RunCommand, log: LogChat, checkSpam: OnMessageSettings, reportSwears: OnMessageSettings,

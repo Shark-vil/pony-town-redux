@@ -8,18 +8,27 @@ import { town } from '../server/maps/town';
 import { expedition } from './expedition/server';
 import { survival } from './survival/server';
 
+/** Startup hooks and capabilities for one registered game mode. */
 export interface ServerMode {
+	/** Configuration key used by servers[].mode. Multiple servers can run the same mode. */
 	readonly id: string;
+	/** Build maps and their controllers for this world before players join. */
 	install(world: World): void;
+	/** Enable named interactions for this mode. */
 	readonly namedInteractions?: boolean;
+	/** Offer these registered actions to map authors. */
 	readonly operations?: readonly RegisteredOperation[];
+	/** Allow private town map destinations. */
 	readonly privateMaps?: boolean;
+	/** Apply season and holiday changes to a map owned by this mode. */
 	updateSeason?(world: World, map: ServerMap, season: Season, holiday: Holiday): void;
 }
 
 const modes = [town, expedition, survival];
+/** Union of the IDs in the static server registry. */
 export type ModeId = typeof modes[number]['id'];
 
+/** Index modes by ID. Throws on duplicates or malformed operation definitions. */
 export function registerModes(entries: readonly ServerMode[]) {
 	const byId = new Map<string, ServerMode>();
 	for (const entry of entries) {
@@ -54,6 +63,7 @@ export function registerModes(entries: readonly ServerMode[]) {
 const registered = registerModes(modes);
 type Selection = Pick<ServerConfig, 'id' | 'mode'>;
 
+/** Resolve a server configuration. An omitted mode selects town. An unknown name throws. */
 export function selectMode({ id, mode = town.id }: Selection): ServerMode {
 	const selected = registered.get(mode);
 	if (!selected) {
@@ -62,6 +72,7 @@ export function selectMode({ id, mode = town.id }: Selection): ServerMode {
 	return selected;
 }
 
+/** Check mode selection and reject unsafe or conflicting non-town server IDs before startup. */
 export function validateServerModes(servers: Selection[]) {
 	for (const [index, server] of servers.entries()) {
 		if (selectMode(server) === town) continue;

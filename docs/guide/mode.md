@@ -2,7 +2,7 @@
 
 Make a grass map called Meadow with a sign that greets each player privately. You need one new file, one registration and a local server entry.
 
-[Start town and Expedition](./index.md#start-expedition) in a disposable checkout first. Use a test database and two accounts in separate browser sessions. Leave both games and stop the processes with Ctrl+C. Run all commands below from the game root.
+[Start town and Expedition](./setup.md) in a disposable checkout first. Use a test database and two accounts in separate browser sessions. Leave both games and run `.\server.cmd stop` in PowerShell (Linux `./server.sh stop`). Run all commands below from the game root.
 
 ## 1. Create the map
 
@@ -46,36 +46,54 @@ Append this object to the `servers` array in your local `config.json`. Put a com
   "mode": "meadow",
   "name": "Meadow",
   "desc": "Click the sign for a private greeting.",
-  "port": 8093,
-  "local": "localhost:8093",
+  "port": 8095,
+  "local": "localhost:8095",
   "path": "/garden/ws",
-  "host": "localhost:8093",
+  "host": "localhost:8095",
   "flags": {}
 }
 ```
 
-Pick an unused server ID and socket path. The `mode` selects the code. The server `id` determines where each character's position is saved. If you change `garden`, also change the path and the last command below. Match the hostname you use for town. If port 8093 is busy, change the number in all three fields.
+Pick an unused server ID and socket path. The `mode` selects the code. The server `id` determines where each character's position is saved. If you change `garden`, also change the path and any standalone launch command. Match the hostname you use for town. If port 8095 is busy, change the number in all three fields.
 
 ## 4. Build and play
 
-Run `npm run build`. After it succeeds, run each command in its own terminal. Use your original town and Expedition IDs in the first two commands.
+Rebuild the changed source and start the group. On Linux use `./server.sh` for each command.
+
+```powershell
+.\server.cmd build
+.\server.cmd start
+.\server.cmd status
+```
+
+Expect a game on port 8095 alongside the original entries.
+
+::: details Standalone processes with a host-accessible MongoDB URI
+Skip the manager commands above. Run `npm run build`, then use separate terminals. This assumes town shares the login and admin port. Substitute your own server IDs. Only the manager translates Docker's internal MongoDB address for host processes.
 
 ```sh
 node pony-town.js --login --admin --game test --local
 node pony-town.js --game demo --local
 node pony-town.js --game garden --local
 ```
+:::
 
 1. Reload both browsers at the town website. Choose **Reload to update** if prompted. Pick **Meadow** beside **Play** and join with both characters.
 2. Hover over the sign to see **Meadow**. Click from less than four tiles away. Look in **Local** for **Welcome to the meadow!** Only the player who clicked should see it. Let the other player try.
 3. Walk several tiles east. Leave and rejoin Meadow with the same character. You should return to where you left. Walk back to the sign and click again.
 4. Switch one player to Expedition, then town. Find Trailhead and your usual town location. Send a Local message on each server. The player in Meadow should see neither the other character nor their messages.
 
-If startup reports an unknown mode, compare `mode` with the first argument of `createMode` and check the import and array. Rebuild before restarting. If Meadow is offline, check the last terminal and the port in `config.json`.
+If startup reports an unknown mode, compare `mode` with the first argument of `createMode` and check the import and array. Rebuild before restarting. If Meadow is offline, check the manager logs or standalone terminal and the port in `config.json`.
+
+### Keep building
+
+- [Add a shared chest](./network-sdk.md) to practice requests and private state.
+- [Show a counter](./panel.md) after installing the chest schema and server.
+- [Install a mode on another server](./distribution.md) to practice upgrades and rollback.
 
 ## 5. Undo the example
 
-Leave both games and stop all three processes. Remove the `garden` server entry and its preceding comma, the import and array entry, and the new `src/ts/modes/meadow/` directory. Run `npm run build` again. Restart just the first two processes and reload both browsers.
+Leave both games and stop the group (Ctrl+C in each standalone terminal). Remove the `garden` server entry and its preceding comma, the import and array entry, and the new `src/ts/modes/meadow/` directory. Repeat the build and start commands without Meadow and reload both browsers.
 
 If you last played on Meadow, look for **select server to play**. Choose town from the dropdown, join and then switch to Expedition. Meadow should be gone and your earlier positions should still be available. Removing a server entry leaves its stored positions in the database.
 

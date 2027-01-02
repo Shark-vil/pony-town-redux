@@ -4,7 +4,7 @@ Two players can take one branch each from the same pine. One player can also tak
 
 ## Try it with a friend
 
-[Start Expedition](./index.md#start-expedition) in two separate sessions with empty bags. Look two tiles right and three down from spawn. Hover over the small pine to find **Gather a branch**. Stand closer than four tiles.
+[Start Expedition](./setup.md) in two separate sessions with empty bags. Look two tiles right and three down from spawn. Hover over the small pine to find **Gather a branch**. Stand closer than four tiles.
 
 1. Click once. Only you see **Gathered 1 wood. Bag: 1. One branch left.** Both players can still see the pine and walk around its trunk.
 2. Have your friend click. They see **Gathered 1 wood. Bag: 1. The pine will regrow.** The pine disappears for both of you. If you both click for the last branch, only one bag gains wood.
@@ -20,7 +20,7 @@ In [rules/pine.ts](/source/src/ts/modes/expedition/server/rules/pine.ts.txt) und
 return { amount: 1, respawnSeconds: 5 };
 ```
 
-In [development](./reload.md) save and wait for **Success**. In production, stop both processes, run `npm run build` at the game root, restart and reload. Take both branches. With the spot clear, the pine should return after five seconds. The leafy tree still takes eight. Restore 8 and repeat to undo.
+In [development](./reload.md) save and wait for **Success**. In production, stop the server group, run `npm run build` at the game root, restart and reload. Take both branches. With the spot clear, the pine should return after five seconds. The leafy tree still takes eight. Restore 8 and repeat to undo.
 
 ## Change the spring and summer color
 

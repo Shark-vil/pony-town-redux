@@ -9,16 +9,23 @@ import type { Point, Season } from '../common/interfaces';
 
 /** Local buttons for a typed channel. The server still authorizes each request. */
 export interface ModePanel {
+	/** Visible panel heading and accessible name. */
 	title: string;
+	/** Body rendered as plain text below the title. */
 	text: string;
+	/** Percentage from 0 to 100. Omit the field to hide the bar. */
 	progress?: number;
+	/** Feedback displayed after the action buttons. */
 	status?: string;
+	/** Buttons in display order. Keep labels distinct and stable so the view can retain focus. */
 	actions: { label: string; disabled?: boolean; silent?: boolean; run(): void }[];
 }
 
 /** A static mode entry. Return a cleanup function for the view and any DOM listeners. */
 export interface ClientMode {
+	/** Shared contract matched by mode ID and ordered signature. */
 	schema: Contract;
+	/** Register listeners before the initial snapshots arrive. Return a cleanup callback for travel or disconnect. */
 	open(channel: ClientChannel): () => void;
 }
 
@@ -31,6 +38,13 @@ function notify(run: () => void) {
 
 /** A single live map session. Old handles cannot send after travel. */
 export class ClientChannel {
+	/**
+	 * Set the built-in panel while the game UI is visible. A server prompt takes priority.
+	 * @example
+	 * ```ts
+	 * net.panel = { title: 'Meadow', text: 'Ready', actions: [] };
+	 * ```
+	 */
 	panel?: ModePanel;
 	equipment?: (pony: Pony) => PonyEquipment | undefined;
 	npcSteps?: ReadonlySet<number>;
@@ -50,6 +64,7 @@ export class ClientChannel {
 	private received = new Map<string, number>();
 	private closed = false;
 
+	/** Bind one map ticket to the connection’s shared request and traffic limits. */
 	constructor(readonly schema: Contract, readonly ticket: string, private server: Pick<GameServer, 'modeCommand' | 'modeRequest'>,
 		private outstanding: Set<Promise<unknown>>, private traffic: { time: number; bytes: number }[],
 		readonly game?: PonyTownGame) { }
@@ -71,7 +86,20 @@ export class ClientChannel {
 		this.server.modeCommand(this.encode(m, data));
 	}
 
-	/** A timeout leaves the outcome unknown. Refresh state before attempting another mutation. */
+	/**
+	 * Send a request and validate the reply. A five-second timeout leaves the outcome unknown.
+	 * Refresh state before attempting another mutation.
+	 * @example
+	 * ```ts
+	 * try {
+	 *     const won = await net.call(take, { expected: stock });
+	 *     console.log(won ? 'You won' : 'Empty or bag full');
+	 * } catch {
+	 *     console.log('Check your bag before trying again.');
+	 * }
+	 * ```
+	 * @see [Handle a button](/button.html)
+	 */
 	async call<T, R>(m: Message<'request', T, R>, data: NoInfer<T>): Promise<R> {
 		if (this.outstanding.size >= 4) throw new Error('busy');
 		const response = this.server.modeRequest(this.encode(m, data));
@@ -108,6 +136,7 @@ export class ClientChannel {
 
 	/** Register during open. State observers receive undefined when visibility ends. */
 	on<T>(m: Message<'event', T>, listener: (value: T) => void): () => void;
+	/** Subscribe to snapshots. Clear stale values on undefined and call the returned function to unsubscribe. */
 	on<T>(m: Message<'instance' | 'owner', T>, listener: (value: T | undefined) => void): () => void;
 	on(m: Message, listener: Listener) {
 		if (this.closed || this.schema.find(m.id) !== m || this.listeners.has(m.id)) throw new Error('Invalid listener');
@@ -117,6 +146,7 @@ export class ClientChannel {
 		};
 	}
 
+	/** Deliver a newer frame to the registered listener. An empty state frame clears the value. */
 	receive(sequence: number, id: string, data: string) {
 		if (this.closed || !Number.isSafeInteger(sequence) || sequence <= (this.received.get(id) || 0) || !boundedFrame(data)) return;
 		const m = this.schema.find(id);
@@ -127,6 +157,7 @@ export class ClientChannel {
 		notify(() => listener(value));
 	}
 
+	/** Cancel pending calls, clear state listeners and release the panel and drawing hooks. */
 	close() {
 		if (this.closed) return;
 		this.closed = true;
@@ -151,8 +182,10 @@ export class ModeConnection {
 	channel?: ClientChannel;
 	private dispose?: () => void;
 
+	/** Use this registry to match server handshakes to local views. */
 	constructor(private modes: readonly ClientMode[], private game?: PonyTownGame) { }
 
+	/** Open a matching view on sequence zero, then route frames only to the active ticket. */
 	receive(server: GameServer, ticket: string, sequence: number, id: string, data: string) {
 		if (!sequence) {
 			this.close();
@@ -171,6 +204,7 @@ export class ModeConnection {
 		return true;
 	}
 
+	/** Close the channel and run the view cleanup once. */
 	close() {
 		const { channel, dispose } = this;
 		this.channel = undefined;

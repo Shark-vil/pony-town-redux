@@ -40,10 +40,12 @@ import { splitAccounts } from './api/merge';
 import { removeAuth, assignAuth } from './api/admin-auths';
 import { removeFriend, addFriend } from './accountUtils';
 
+/** Handle administrative requests for a single authenticated socket. */
 export class AdminServerActions implements AdminServer, SocketServer {
 	private account: IAccount;
 	private cache: AdminCache = {};
 	private subscriptions = new Map<string, Subscription>();
+	/** Bind an administrator and subscribe to account removals for cache cleanup. */
 	constructor(
 		private client: AdminClient & ClientExtensions,
 		private server: ServerConfig,
@@ -59,6 +61,7 @@ export class AdminServerActions implements AdminServer, SocketServer {
 			}
 		}));
 	}
+	/** Unsubscribe from model updates and cancel the pending notification timer. */
 	disconnected() {
 		this.subscriptions.forEach(subscription => subscription.unsubscribe());
 		clearTimeout(this.updatesTimeout);

@@ -34,6 +34,7 @@ export interface CombatDefinitions {
 	onShot?(client: IClient, weapon: string, target: Readonly<Point & { id: number }>, lethal: boolean): void;
 }
 
+/** Object and player references that own a combat session. */
 export interface CombatOwner { object: string; actor: string; }
 interface Fighter {
 	ref: string;
@@ -71,6 +72,7 @@ export class Combat {
 	private spawnTick = -1;
 	private spawned = 0;
 
+	/** Validate combat definitions before accepting participants on this map. */
 	constructor(private world: World, private map: ServerMap, private definitions: CombatDefinitions) {
 		if (!amount(definitions.health)) throw new Error('Invalid starting health');
 		this.spawns = entries(definitions.spawns, spots => spots.length > 0 && spots.length <= 128 &&
@@ -82,6 +84,7 @@ export class Combat {
 			(n.swims === undefined || typeof n.swims === 'boolean') && isScalar('string', n.name) && !!n.name.trim());
 	}
 
+	/** Register a connected player with a death handler for this map session. */
 	join(client: IClient, death: Fighter['death'], owner?: CombatOwner) {
 		const { pony: body, interactionRevision, characterId } = client;
 		const valid = () => client.map === this.map && modeClientReady(this.world, client) &&
@@ -97,6 +100,7 @@ export class Combat {
 		return ref;
 	}
 
+	/** Resolve a current fighter handle. Missing or expired handles return undefined. */
 	get(ref: string | null): Readonly<Fighter> | undefined {
 		return this.current(ref);
 	}
@@ -113,6 +117,7 @@ export class Combat {
 			{ x: at.x - .8, y: at.y - .4, w: 1.6, h: .8 }).some(e => e !== except && e.type === PONY_TYPE && !isPonyFallen(e));
 	}
 
+	/** Find an available position in the named spawn group. */
 	spawnPoint(key: string, except?: ServerEntity) {
 		if (this.disposed) return;
 		for (const v of this.spawns.get(key) || []) {
@@ -123,6 +128,7 @@ export class Combat {
 		return undefined;
 	}
 
+	/** Revive a defeated player at a free spawn point. Living fighters cannot respawn. */
 	respawn(ref: string | null, key: string) {
 		const f = this.current(ref);
 		if (!f?.body.client || f.health) return false;
@@ -137,6 +143,7 @@ export class Combat {
 		return true;
 	}
 
+	/** Place a registered NPC at a valid position and bind its death handler. */
 	spawnNpc(id: string, position: Vector, death: Fighter['death'], owner?: CombatOwner) {
 		const npc = this.npcs.get(id);
 		if (!npc || this.disposed || !this.world.maps.includes(this.map) || this.map.editorInterrupted ||
@@ -198,6 +205,7 @@ export class Combat {
 		return true;
 	}
 
+	/** Apply damage to a living fighter and process defeat when health reaches zero. */
 	damage(ref: string | null, value: number) {
 		const f = this.current(ref);
 		if (!f?.health || !amount(value)) return false;
@@ -215,6 +223,7 @@ export class Combat {
 		return true;
 	}
 
+	/** Restore health to a living player. Defeated players require respawn. */
 	heal(ref: string | null, value: number) {
 		const f = this.current(ref);
 		if (!f?.health || !f.body.client || !amount(value)) return false;
@@ -222,6 +231,7 @@ export class Combat {
 		return true;
 	}
 
+	/** Select a registered weapon for the fighter. */
 	equip(ref: string | null, key: string) {
 		const weapon = this.weapons.get(key);
 		const f = this.current(ref);
@@ -234,6 +244,7 @@ export class Combat {
 		return true;
 	}
 
+	/** Add ammunition to a living fighter's firearm. Refuse totals above 10,000. */
 	refill(ref: string | null, rounds: number) {
 		const f = this.current(ref);
 		if (!f?.health || !f.firearm || !amount(rounds) || f.ammo + rounds > 10000) return false;
@@ -294,6 +305,7 @@ export class Combat {
 		return { player: id, weapon, x: at.x, y: at.y, wall: !stop && !!wall, hits };
 	}
 
+	/** Retire a fighter reference and remove its combat state. */
 	remove(ref: string) {
 		const f = this.fighters.get(ref);
 		if (!f) return;
@@ -306,16 +318,19 @@ export class Combat {
 		}
 	}
 
+	/** Remove fighters owned by this logic object. */
 	release(object: string) {
 		for (const f of this.fighters.values()) if (f.owner?.object === object) this.remove(f.ref);
 	}
 
+	/** Advance combat and retire invalid or expired fighters. */
 	update() {
 		for (const f of this.fighters.values()) {
 			if (!this.get(f.ref) || f.removeAt !== undefined && this.world.now >= f.removeAt) this.remove(f.ref);
 		}
 	}
 
+	/** Close combat for this map and remove remaining fighters. */
 	dispose() {
 		this.disposed = true;
 		for (const ref of this.fighters.keys()) this.remove(ref);

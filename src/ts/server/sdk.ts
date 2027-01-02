@@ -41,6 +41,18 @@ type PlacementKind = keyof typeof objects;
  * after rechecking the player, target, distance and map revision. Travel or a character swap cancels the request,
  * even on a return to the original character and map. Keep all mutations
  * inside that function. Omit the call to accept when the rule fails.
+ * @example
+ * ```ts
+ * // Inside the map builder, stock is shared by visitors to this map.
+ * let stock = 1;
+ * place('box', 16, 15, 'Supply', () => accept => {
+ *     setTimeout(() => accept(() => {
+ *         if (!stock) return { message: 'Already taken.' };
+ *         stock--;
+ *         return { message: 'You took the last supply.' };
+ *     }), 500);
+ * });
+ * ```
  */
 export type PrepareUse = (accept: (commit: () => UseResult) => void) => void;
 

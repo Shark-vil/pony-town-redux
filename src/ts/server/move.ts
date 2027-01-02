@@ -21,6 +21,7 @@ const maxLagLimit = maxLagLimitSeconds * SECOND;
 
 export type Move = ReturnType<typeof createMove>;
 
+/** Build the movement handler that decodes incoming samples and checks them against the live player and map. */
 export const createMove =
 	(teleportCounter: CounterService<void>) =>
 		(client: IClient, now: number, a: number, b: number, c: number, d: number, e: number, settings: GameServerSettings) => {

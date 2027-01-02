@@ -14,7 +14,11 @@ const BinNotificationId = Bin.U16;
 const BinSayDatas = [BinEntityId, Bin.Str, Bin.U8];
 
 // ag-sockets assigns IDs in registration order. Append game callbacks after modeMessage below.
-/** Game callbacks sent to a single connection. The server chooses recipients before calling a method on each client. */
+/**
+ * Game callbacks sent to a single connection. The server chooses recipients before calling a method on each client.
+ * Use the connected client supplied by the server.
+ * @hideconstructor
+ */
 export class GameClient {
 	/** Update this connection’s place in the join queue. */
 	@Method({ binary: [Bin.U32] })
@@ -102,7 +106,11 @@ export interface ClientUpdate {
 	update: any;
 }
 
-/** Callbacks for admin subscriptions. ClientAdminActions routes each update to the matching model. */
+/**
+ * Callbacks for admin subscriptions. ClientAdminActions routes each update to the matching model.
+ * Use the connected client supplied by the server.
+ * @hideconstructor
+ */
 export class AdminClient {
 	@Method()
 	updates!: (updates: ClientUpdate[]) => void;

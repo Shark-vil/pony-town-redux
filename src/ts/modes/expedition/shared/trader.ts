@@ -6,6 +6,7 @@ export const keyTrade = {
 	help: 'One key for one wood. Each copy has its own stock for this map load.',
 } as const satisfies MapOperation;
 
+/** Build a version 1 barrel trader prefab for the supplied pack with two keys in stock. */
 export function createKeyTrader(pack: string): TraderPrefab {
 	return {
 		version: 1, kind: 'trader', pack, id: 'key-post', label: keyTrade.name,

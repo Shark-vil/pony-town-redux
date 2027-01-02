@@ -15,6 +15,7 @@ import { centerPoint } from '../common/rect';
 import { pointToWorld } from '../common/positionUtils';
 import { hammer, shovel } from '../common/entities';
 
+/** Try a local action command. Returns whether the client handled the message. */
 export function handleActionCommand(message: string, game: PonyTownGame): boolean {
 	if (isCommand(message)) {
 		const { command = '' } = processCommand(message);
@@ -73,6 +74,7 @@ export function handleActionCommand(message: string, game: PonyTownGame): boolea
 	return false;
 }
 
+/** Choose the next upward posture or flight action for the current player. */
 export function upAction(game: PonyTownGame) {
 	const player = game.player;
 
@@ -87,6 +89,7 @@ export function upAction(game: PonyTownGame) {
 	}
 }
 
+/** Choose a lower posture or landing action for the current player. */
 export function downAction(game: PonyTownGame) {
 	const player = game.player;
 
@@ -101,6 +104,7 @@ export function downAction(game: PonyTownGame) {
 	}
 }
 
+/** Request sitting and predict the pose locally on a successful send. */
 export function sitAction(player: Pony, game: PonyTownGame) {
 	if (canPonySit(player, game.map) && game.send(server => server.action(Action.Sit))) {
 		player.state = setPonyState(player.state, EntityState.PonySitting);
@@ -109,6 +113,7 @@ export function sitAction(player: Pony, game: PonyTownGame) {
 	}
 }
 
+/** Request standing and update the local pose when allowed. */
 export function standAction(player: Pony, game: PonyTownGame) {
 	if (canPonyStand(player, game.map) && game.send(server => server.action(Action.Stand))) {
 		player.state = setPonyState(player.state, EntityState.PonyStanding);
@@ -117,6 +122,7 @@ export function standAction(player: Pony, game: PonyTownGame) {
 	}
 }
 
+/** Request lying down when the current terrain permits it. */
 export function lieAction(player: Pony, game: PonyTownGame) {
 	if (canPonyLie(player, game.map) && game.send(server => server.action(Action.Lie))) {
 		player.state = setPonyState(player.state, EntityState.PonyLying);
@@ -125,6 +131,7 @@ export function lieAction(player: Pony, game: PonyTownGame) {
 	}
 }
 
+/** Request takeoff and begin the local flight delay. */
 export function flyAction(player: Pony, game: PonyTownGame) {
 	if (canPonyFlyUp(player) && game.send(server => server.action(Action.Fly))) {
 		player.state = setPonyState(player.state, EntityState.PonyFlying);
@@ -134,18 +141,21 @@ export function flyAction(player: Pony, game: PonyTownGame) {
 	}
 }
 
+/** Send a permitted boop and play the local animation. */
 export function boopAction(game: PonyTownGame) {
 	if (game.player && canBoop(game.player) && game.send(server => server.action(Action.Boop))) {
 		doBoopPonyAction(game, game.player);
 	}
 }
 
+/** Send the first dance action and animate it locally. */
 export function dance1Action(game: PonyTownGame) {
 	if (game.player && canBoop(game.player) && game.send(server => server.action(Action.Dance1))) {
 		doPonyAction(game.player, DoAction.Dance1);
 	}
 }
 
+/** Handle a head turn for the current player if present. */
 export function turnHeadAction(game: PonyTownGame) {
 	if (!game.player) {
 		return;
@@ -168,6 +178,7 @@ export function turnHeadAction(game: PonyTownGame) {
 	}
 }
 
+/** Try the nearest reachable object in front of the pony, then the held tool or usable item. */
 export function interact(game: PonyTownGame, shift: boolean) {
 	const player = game.player;
 
@@ -190,6 +201,7 @@ export function interact(game: PonyTownGame, shift: boolean) {
 	}
 }
 
+/** Snap the drag endpoints to a horizontal or vertical wall segment. */
 export function wallSection(start: Point, end: Point) {
 	const dx = Math.abs(end.x - start.x);
 	const dy = Math.abs(end.y - start.y);
@@ -205,6 +217,7 @@ export function wallSection(start: Point, end: Point) {
 	};
 }
 
+/** Pick entities at the cursor. Shift extends the selection. */
 export function editorSelectEntities(game: PonyTownGame, hover: Point, shift: boolean) {
 	game.apply(() => {
 		const entities = pickAnyEntities(game.map, hover);

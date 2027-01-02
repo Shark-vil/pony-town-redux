@@ -51,6 +51,7 @@ function sendState(client: IClient, session: Session, id: string, json: string) 
 	else session.values.delete(id);
 }
 
+/** Check that this connection still owns its character and is active on a live map. */
 export function modeClientReady(world: World, actor: IClient) {
 	return !actor.map.editorInterrupted && actor.isConnected && !actor.offline && !actor.loading && !actor.isSwitchingMap && !actor.shadowed &&
 		world.clientsByAccount.get(actor.accountId) === actor && actor.pony.client === actor && world.maps.includes(actor.map);
@@ -94,8 +95,10 @@ export function mapChannel(world: World, map: ServerMap, schema: Contract) {
 	return channel;
 }
 
+/** Look up an installed channel without creating one. */
 export function activeChannel(map: ServerMap) { return channels.get(map); }
 
+/** Close the channel for a map if present. */
 export function disposeChannel(map: ServerMap) {
 	channels.get(map)?.dispose();
 }
@@ -108,7 +111,7 @@ export class ModeChannel {
 	private handlers = new Map<string, Handler>();
 	private readers = new Map<string, (client: IClient) => unknown>();
 
-	/** @internal */
+	/** Bind the map and its schema. Use createChannel to register it. @internal */
 	constructor(private world: World, private map: ServerMap, readonly schema: Contract) { }
 
 	private register<T>(table: Map<string, T>, m: Message, handler: T) {
@@ -120,8 +123,22 @@ export class ModeChannel {
 		};
 	}
 
-	/** Synchronous command or request. With a target, the live object and a positive finite range are required before every call. */
+	/**
+	 * Handle a request synchronously. Return undefined to refuse it. A supplied target must be live and in range.
+	 * @example
+	 * ```ts
+	 * target.interactRange = 4;
+	 * net.on(take, (actor, { expected }) => {
+	 *     if (stock !== expected || stock === 0 || bags.get(actor.characterId)) return false;
+	 *     bags.set(actor.characterId, 1);
+	 *     stock--;
+	 *     return true;
+	 * }, target);
+	 * ```
+	 * @see [Complete Meadow example](/network-sdk.html)
+	 */
 	on<T, R>(m: Message<'request', T, R>, run: (actor: IClient, data: T) => R | undefined, target?: ServerEntity): () => void;
+	/** Register a one-way command handler. The returned function removes it. */
 	on<T>(m: Message<'command', T>, run: (actor: IClient, data: T) => undefined, target?: ServerEntity): () => void;
 	on(m: Message, run: Handler, target?: ServerEntity) {
 		return this.register(this.handlers, m, (actor, data) => {
@@ -131,8 +148,23 @@ export class ModeChannel {
 		});
 	}
 
-	/** Owner readers receive only the current character ID. Instance readers supply one public value. */
+	/**
+	 * Send each player the value for their current character. Call the returned function to unregister this reader.
+	 * @example
+	 * ```ts
+	 * const bags = new Map<string, number>();
+	 * const off = net.state(bag, id => bags.get(id) ?? 0);
+	 * ```
+	 */
 	state<T>(m: Message<'owner', T>, read: (characterId: string) => T): () => void;
+	/**
+	 * Publish one current value to every connected player in this instance. Avoid private data here.
+	 * @example
+	 * ```ts
+	 * let stock = 1;
+	 * net.state(chest, () => stock);
+	 * ```
+	 */
 	state<T>(m: Message<'instance', T>, read: () => T): () => void;
 	state(m: Message, read: Reader) {
 		return this.register(this.readers, m, m.kind === 'owner' ? client => read(client.characterId) : () => (read as () => unknown)());
@@ -185,7 +217,7 @@ export class ModeChannel {
 		}
 	}
 
-	/** @internal */
+	/** Send changed snapshots and clear state no longer visible to the client. @internal */
 	sync(client: IClient, session: Session) {
 		const traffic = budget(client, this.world.now);
 		for (const id of session.values.keys()) {
@@ -217,7 +249,7 @@ export class ModeChannel {
 		}
 	}
 
-	/** @internal */
+	/** Decode a validated session message, invoke the handler and encode its reply. @internal */
 	dispatch(actor: IClient, m: Message, data: unknown): ModeReply {
 		const handler = this.handlers.get(m.id);
 		if (!handler) return { error: 'refused' };
@@ -242,6 +274,7 @@ export class ModeChannel {
 	}
 }
 
+/** End one client's session. A disconnect needs no final close frame. */
 export function closeChannel(client: IClient, disconnecting = false) {
 	const session = sessions.get(client);
 	if (!session) return true;
@@ -273,6 +306,7 @@ export function syncChannel(world: World, client: IClient) {
 	channel.sync(client, session);
 }
 
+/** Check session, sequence, budget and payload before dispatching a client command or request. */
 export function receiveMode(world: World, actor: IClient, data: string, kind: 'command' | 'request'): ModeReply {
 	const session = sessions.get(actor);
 	const refused = { error: 'refused' } as const;

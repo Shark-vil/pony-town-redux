@@ -1,5 +1,11 @@
 # Developer guide
 
+| Learning path | Steps |
+| --- | --- |
+| First mode | [Run the local servers](guide/setup.md) → [Create Meadow](guide/mode.md) → [Share a token](guide/network-sdk.md) |
+| Interface | [Show a counter](guide/panel.md) → [Handle a button](guide/button.md) → [Build a custom view](guide/network-sdk.md#3-show-the-current-values) |
+| Reference | [Choose Client, Server or Shared](guide/reference.md) → [Build the searchable reference](#build-the-documentation) |
+
 Use this guide to change the current game directly. Start from the repository root with a [local test server](../README.md#manage-a-local-test-server) and disposable data. The [site sources](guide/index.md) live alongside the game. The town walkthrough works without [Expedition](../README.md#optional-expedition-server).
 
 ## Build the documentation
@@ -10,6 +16,8 @@ Use Node.js 24.15 or later in the 24.x series. Complete the game's [first build]
 - Run `npm run docs:build` followed by `npm run docs:preview` to check the production site. Open the local address printed by VitePress. Press Ctrl+C to stop the preview.
 
 Keep changes to guides, TSDoc and the corresponding code together. [TypeDoc](typedoc.mjs) reads the server SDK from this checkout. Add selected engine modules to [the engine index](typedoc-engine.mjs) and link their tasks in [Find an API](guide/reference.md). The [generator](build.mjs) publishes their source alongside the reference. List example mode files only in the generator and link them from walkthroughs. Check each new listing before publishing.
+
+[Reference generation](reference.mjs) labels each page by module. For a new environment, update the mapping there. Add a short TSDoc summary next to the declaration. The build checks functions, methods, classes and enums after resolving inherited descriptions. Inline object types are excluded. State units, side effects and refusal conditions when relevant. Use `@example` for multi-step calls. If there is no authored example, the generator can show a short call from a published source listing matched to the exact TypeScript overload.
 
 The [docs workflow](../.github/workflows/docs.yml) builds both the guides and API from the commit pushed to `master`. It uploads `docs/guide/.vitepress/dist` as the `redux-docs` artifact. Generated pages, source listings and caches stay outside Git.
 

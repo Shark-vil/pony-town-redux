@@ -24,6 +24,7 @@ const stale = { error: 'Map or draft changed. Reopen Map editor.' };
 const invalid = { error: 'Invalid map edit.' };
 export { editorKey };
 
+/** Resolve editing capabilities for the supplied client and map. No access returns null. */
 export function editorAccess(world: World, map: ServerMap, client: IClient): EditorAccess | null {
 	// A visitor can have an explicit grant without gaining the owner's island tools.
 	if (client.playerView || map.admit) return null;
@@ -41,6 +42,7 @@ export function editorAccess(world: World, map: ServerMap, client: IClient): Edi
 	};
 }
 
+/** Send the latest map editor permissions to this client. */
 export function refreshEditorAccess(world: World, client: IClient, map = client.map) {
 	client.editorDraft = undefined;
 	client.editorAccess(editorAccess(world, map, client));
@@ -337,6 +339,7 @@ function edit(world: World, map: ServerMap, client: IClient, access: EditorAcces
 	};
 }
 
+/** Validate and process a map editing request for the connected player's current map. */
 export async function manageEditor(world: World, client: IClient, request: EditorRequest): Promise<EditorResult> {
 	const { map, accountId, characterId, pony, party, interactionRevision } = client;
 	const current = () => client.isConnected && !client.offline && !client.loading && !client.isSwitchingMap &&

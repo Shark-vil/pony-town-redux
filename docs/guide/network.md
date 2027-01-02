@@ -1,6 +1,6 @@
 # Network messages
 
-Use an existing interaction to respond to a click, or follow a typed socket call when a fork needs new UI. The examples use the [local game setup](./index.md#start-expedition) and two separate Play sessions. The game process owns the world. Each browser sends requests to its server. The server selects the recipients.
+Use an existing interaction to respond to a click, or follow a typed socket call when a fork needs new UI. The examples use the [local game setup](./setup.md) and two separate Play sessions. The game process owns the world. Each browser sends requests to its server. The server selects the recipients.
 
 ## Network API tutorials
 

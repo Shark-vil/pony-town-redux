@@ -15,15 +15,18 @@ import type { MapOperation, ObjectLogic, UseValue } from './mapEditor';
 
 export const panelNameHint = 'Start a panel name with a lowercase letter. Use up to 32 letters, digits, _ or -.';
 
+/** Choose the version to write for a new node of this kind. */
 export function nodeVersion(spec: NodeSpec) {
 	return spec.operation?.version ?? (spec.op === 'ui.show' ? 3 : spec.op === 'ui.hide' ? 2 : 1);
 }
 
+/** Maximum text length for a literal input, including shorter panel and sign limits. */
 export function literalLimit(op: string, name: string) {
 	if (op === 'object.spawnSign' && name === 'label') return SIGN_LABEL_LIMIT;
 	return op === 'ui.show' && Object.hasOwn(panelLimits, name) ? panelLimits[name as keyof typeof panelLimits] : TEXT_LIMIT;
 }
 
+/** One versioned graph operation. The ID identifies this occurrence in wire endpoints. */
 export interface LogicNode {
 	id: string;
 	op: string;
@@ -35,6 +38,7 @@ export interface LogicNode {
 	values?: Record<string, Value>;
 }
 
+/** Schema 2 object behavior. Execution edges select the next step and value edges supply data. */
 export interface LogicGraph {
 	schema: 2;
 	/** Absent in original schema 2 files, where generic pins are checked only at runtime. */
@@ -47,9 +51,12 @@ export interface LogicGraph {
 	values: [string, string][];
 }
 
+/** Type carried by a data pin. Generic ports can accept several types. */
 export type PortType = ValueType | 'any';
+/** Named data pin with its declared type. */
 export interface Port { name: string; type: PortType; }
 
+/** Catalog entry describing available inputs, outputs and execution paths. */
 export interface NodeSpec {
 	op: string;
 	category: 'Event' | 'Flow' | 'Logic' | 'Math' | 'Text' | 'Vector' | 'List' | 'Variable' | 'Object' | 'Player' | 'Use';
@@ -307,6 +314,7 @@ act('player.say', 'Player', 'Private message', 'player:player text:string', '', 
 /** Serialized size of one object's logic, bounded by the editor socket. */
 export const LOGIC_BYTES = 3000;
 export const nodeSpecs: readonly NodeSpec[] = [...specs.values()];
+/** Turn a registered Use action into a node with Done and Refused branches. */
 export function operationSpec(operation: MapOperation): NodeSpec {
 	const inputs = operation.type === 'offer' ? 'dialogue:string stock:int' : operation.type === 'integer' ? 'value:int' : 'value:string';
 	return { op: 'use:' + operation.id, category: 'Use', title: operation.name, operation,
@@ -318,20 +326,24 @@ export function operationPinName(spec: NodeSpec, name: string) {
 	return name === 'value' && spec.operation ? spec.operation.field : name;
 }
 
+/** Extract the validated scalar or offer from graph inputs. Invalid arguments return undefined. */
 export function operationArgument(op: MapOperation, args: Readonly<Record<string, Value>>): UseValue | undefined {
 	if (!plain(args)) return;
 	const value = op.type === 'offer' ? args : Object.keys(args).length === 1 && Object.hasOwn(args, 'value') ? args.value : undefined;
 	return validArgument(op, { [op.field]: value as UseValue }) ? value as UseValue : undefined;
 }
 
+/** Look up a built-in node or an operation supplied by the current mode. */
 export function getSpec(op: string, operations?: readonly MapOperation[]): NodeSpec | undefined {
 	const builtIn = specs.get(op);
 	if (builtIn || typeof op !== 'string' || !op.startsWith('use:')) return builtIn;
 	const operation = operations?.find(entry => entry.id === op.slice(4));
 	return operation && operationSpec(operation);
 }
+/** Create an empty, typed schema 2 draft with separate execution and value wires. */
 export const emptyGraph = (): LogicGraph => ({ schema: 2, types: 1, variables: [], nodes: [], execution: [], values: [] });
 
+/** Validation failure with optional node and port coordinates for the inspector. */
 export interface GraphIssue {
 	node?: string;
 	port?: string;
@@ -356,6 +368,7 @@ export function objectLogicError(logic: ObjectLogic, operations?: readonly MapOp
 	return logicError(logic.graph, operations);
 }
 
+/** Check up to 24 uniquely named declarations, their initial values and storage constraints. */
 export function validVariables(variables: readonly Variable[]) {
 	return Array.isArray(variables) && variables.length <= 24 && new Set(variables.map(v => v?.name)).size === variables.length &&
 		Array.from(variables).every(v => only(v, ['name', 'type', 'scope', 'initial', 'persist', 'public']) && id(v.name) && valueTypes.includes(v.type) &&
@@ -389,6 +402,7 @@ export function portType(graph: LogicGraph, node: LogicNode, port: Port): PortTy
 }
 
 // Old graphs may still read the empty fields of a generic event. Keep them readable on import.
+/** Check conditional pins against the event kind and variable scope. */
 export function availablePort(graph: LogicGraph, node: LogicNode, name: string) {
 	if (node.op.startsWith('var.') && name === 'player')
 		return graph.variables.some(v => v.name === node.name && v.scope === 'player');
@@ -463,6 +477,7 @@ export function logicError(graph: LogicGraph, operations?: readonly MapOperation
 	return checkGraph(graph, operations);
 }
 
+/** Report structural problems while allowing unfinished wiring. Use logicError before compiling. */
 export function draftError(graph: LogicGraph, operations?: readonly MapOperation[]) {
 	return checkGraph(graph, operations, true);
 }
@@ -635,6 +650,7 @@ function checkGraph(graph: LogicGraph, operations: readonly MapOperation[] | und
 	return undefined;
 }
 
+/** One visited node and its values for the preview debugger. */
 export interface Trace { node: string; values: Record<string, Value>; }
 
 interface Run {

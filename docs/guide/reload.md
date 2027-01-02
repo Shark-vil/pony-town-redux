@@ -1,6 +1,6 @@
 # Reload a rule
 
-Use a working [Expedition configuration](./index.md#start-expedition) with town first, a local MongoDB database and disposable accounts. Stop the production processes. Use only reviewed server scripts. The worker runs with your OS permissions.
+Use a working [Expedition configuration](./setup.md) with town first, a local MongoDB database and disposable accounts. Stop the production processes. Use only reviewed server scripts. The worker runs with your OS permissions.
 
 ## Start development
 
@@ -42,4 +42,4 @@ The [compiler](/source/src/ts/server/scripts/compiler.ts.txt) checks helpers in 
 
 Use live edits only for trusted TypeScript rules and local helpers. Restart the extra game after changes to host code. For map construction, state shape, registration, protocol or shared definitions, stop all processes, run `npm run build` and restart on one build. Use `npm run build-sprites` for artwork and gameplay metadata. Production runs the clean build directly.
 
-When done, remove the temporary role with `node cli.js --removerole <account_id> dev` and rejoin. Stop the extra terminal with Ctrl+C. Stop the manager and rebuild before [returning to production commands](./index.md#start-expedition). For a direct TypeScript example outside the live rules, [add a second tree](./gather.md#add-another-one-click-tree).
+When done, remove the temporary role with `node cli.js --removerole <account_id> dev` and rejoin. Stop the extra terminal with Ctrl+C. Stop the manager and rebuild before [returning to production commands](./setup.md). For a direct TypeScript example outside the live rules, [add a second tree](./gather.md#add-another-one-click-tree).

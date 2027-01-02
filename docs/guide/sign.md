@@ -1,6 +1,6 @@
 # Place a sign
 
-[Start Expedition](./index.md#start-expedition) first. A tile is one square of ground. Coordinates increase to the right and down.
+[Start Expedition](./setup.md) first. A tile is one square of ground. Coordinates increase to the right and down.
 
 1. Edit `src/ts/modes/expedition/server/index.ts` in your game checkout. Search for `Trailhead` inside `createExpedition`. Compare the [source listing](/source/src/ts/modes/expedition/server/index.ts.txt) if you have trouble finding it.
 
@@ -16,7 +16,7 @@
    world.addEntity(orchard, map);
    ```
 
-3. Press Ctrl+C in both game terminals. Run `npm run build` at the game root, then repeat the [two start commands](./index.md#start-expedition). Reload the page and join **Expedition** through **Play**.
+3. From the game root run `.\server.cmd stop`, `.\server.cmd build` and `.\server.cmd start` in order. On Linux use `./server.sh` instead. Reload the page and join **Expedition** through **Play**.
 4. Follow the dirt path down from Trailhead. Click **Orchard** three tiles south of spawn, five tiles south of Trailhead. Only you should see **Welcome to the orchard!** above it.
 
 If you see no bubble, walk closer than five tiles. A returning character can start away from spawn. To undo, remove the two new lines and repeat step 3.

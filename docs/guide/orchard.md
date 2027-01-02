@@ -1,6 +1,6 @@
 # Replace a tree and sound
 
-[Start Expedition](./index.md#start-expedition) and [gather wood](./gather.md) once. In **Settings → Game**, enable **Sound effects** and **UI and other sounds**, then click **OK**. Click Settings again to hear the short button sound.
+[Start Expedition](./setup.md) and [gather wood](./gather.md) once. In **Settings → Game**, enable **Sound effects** and **UI and other sounds**, then click **OK**. Click Settings again to hear the short button sound.
 
 ## Select Orchard
 

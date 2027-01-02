@@ -73,6 +73,7 @@ export function privateNotice(id: string, name: string, event: Message<'event', 
 	};
 }
 
+/** Check the shape of a direct Use or graph binding before resolving its operation. */
 export function validBinding(binding: UseBinding | GraphBinding) {
 	if (!binding || typeof binding !== 'object' || Object.getPrototypeOf(binding) !== Object.prototype ||
 		!Object.hasOwn(binding, 'event') || binding.event !== 'entity.interact' || !Object.hasOwn(binding, 'args')) return false;
@@ -94,6 +95,7 @@ export function validBinding(binding: UseBinding | GraphBinding) {
 		Number.isSafeInteger(value) || validOffer(value);
 }
 
+/** Resolve a placed action against the mode registry. A string describes a validation failure. */
 export function resolveBinding(mode: ServerMode, item: MapObject): RegisteredOperation | string | undefined {
 	const { binding } = item;
 	if (binding === undefined) return;
@@ -121,6 +123,7 @@ export function resolveBinding(mode: ServerMode, item: MapObject): RegisteredOpe
 
 type UseLedger = Pick<NonNullable<ServerMap['editor']>, 'claimed' | 'exchanges'>;
 
+/** Apply the configured visual change to a claimed copy. */
 export function markClaimed(entity: ServerEntity, label: string | undefined, effect: NonNullable<RegisteredOperation['onClaim']>) {
 	setEntityName(entity, label ? label + ' · ' + effect.suffix : effect.label);
 }
@@ -184,6 +187,7 @@ export function executeUse(world: World, map: ServerMap, live: UseLedger, item: 
 	return reply;
 }
 
+/** Attach the published Use action to a live entity on this map. */
 export function bindObject(world: World, map: ServerMap, layout: EditorLayout, item: MapObject, entity: ServerEntity) {
 	if (map.editor?.claimed.has(item.id)) {
 		const op = resolveBinding(world.mode, item);

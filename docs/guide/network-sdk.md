@@ -2,7 +2,7 @@
 
 Give Meadow a chest with one token. Two players can ask how much the chest holds and compete for the token. The server sends everyone in the instance the current stock. Each player sees only their own bag.
 
-Use [a disposable Meadow server](./mode.md) through step 3. Stop all three servers. Work from the game root. Keep the server registration and change the `garden` description to `One shared token. Progress resets on restart.` Create the following files under `src/ts/modes/meadow/`. These examples replace the server-only greeting.
+Use [a disposable Meadow server](./mode.md) through step 3. Stop the server group. Work from the game root. Keep the server registration and change the `garden` description to `One shared token. Progress resets on restart.` Create the following files under `src/ts/modes/meadow/`. These examples replace the server-only greeting.
 
 ## 1. Share one schema
 
@@ -57,6 +57,8 @@ export const meadow = createMode('meadow', 16, 17, (_place, world, map) => {
 Try one line at a time inside the ready handler. Replace `actor` in the second argument with `[actor, actor]` for one deduplicated delivery, `'nearby'` for subscribers to the actor's region, `'instance'` for this map or `'world'` for ready sessions across maps in this world using the same contract object. To test a selected team, pass its server-owned client list. Lists stay on this instance. Hidden pairs and players in transit are excluded. Never take a sender or recipients from the payload.
 
 ## 3. Show the current values
+
+Prefer built-in controls? Follow [Show a counter](./panel.md) and [Handle a button](./button.md) for the same server. Choose one client implementation.
 
 Create `client/index.ts`. The <a href="/engine/classes/client_modeNetwork.ClientChannel.html" target="_self">client channel</a> opens after the map loads. Its [source](/source/src/ts/client/modeNetwork.ts.txt) shows how the socket matches replies. Register listeners immediately. They receive the initial state and later changes. The view stays inside the game's normal hidden-UI container.
 

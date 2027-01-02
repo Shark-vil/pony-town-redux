@@ -141,6 +141,7 @@ function getMovementFlag(x: number, y: number, walkKey: boolean) {
 
 export const actionButtons: { dirty: boolean; draw(): void; }[] = [];
 
+/** Redraw dirty action buttons, or all buttons when forced. */
 export function redrawActionButtons(force: boolean) {
 	for (const button of actionButtons) {
 		if (force || button.dirty) {
@@ -149,6 +150,7 @@ export function redrawActionButtons(force: boolean) {
 	}
 }
 
+/** Browser game session that connects input, local world state, rendering and the game socket. */
 @Injectable({ providedIn: 'root' })
 export class PonyTownGame implements Game {
 	fallbackPonies = new Map<number, Pony>();
@@ -164,6 +166,7 @@ export class PonyTownGame implements Game {
 	worldFlags = WorldStateFlags.None;
 	minimap: Minimap | undefined = undefined;
 	mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
+	/** Suspend game input and cancel unfinished wall and floor strokes when entering the editor. */
 	set editingMap(value: boolean) {
 		// Clearing a held pointer must not finish a live building stroke.
 		if (value) this.wallStart = this.floorStart = undefined;
@@ -187,6 +190,7 @@ export class PonyTownGame implements Game {
 	chatCommands = new BehaviorSubject<string[]>([]);
 	onOpenTestModal = new Subject<void>();
 	onOpenGameCharacter = new Subject<void>();
+	/** Return true when a local control consumes cancellation before the game handles Escape. */
 	onCancel = () => false;
 	onClock = new BehaviorSubject<string>('');
 	onJoined = new Subject<void>();
@@ -289,6 +293,7 @@ export class PonyTownGame implements Game {
 	private eraseStroke = false;
 	buildHintUntil = 0;
 	private requestedTool?: { type: number; until: number; };
+	/** Request a different tool and use it for subsequent clicks while waiting for the server echo. */
 	equipBuildTool(action: Action, type: number) {
 		if (!this.canBuild || this.heldBuildTool === type) return;
 		this.buildHintUntil = this.time + 5500;
@@ -296,6 +301,7 @@ export class PonyTownGame implements Game {
 		this.requestedTool = { type, until: this.time + 1000 };
 		this.send(server => server.equipBuildTool(action));
 	}
+	/** Return the pending tool for up to one second, then use the player's reported held item. */
 	get heldBuildTool() {
 		return this.requestedTool && this.time < this.requestedTool.until ? this.requestedTool.type : this.player && this.player.hold;
 	}
@@ -305,6 +311,7 @@ export class PonyTownGame implements Game {
 	floorColor = 0;
 	wall = { ...plainWood };
 	removeWalls = false;
+	/** Combine the selected floor tile and color into a floor ID. */
 	get floorType() { return floorId(houseTiles[this.placeTile].type, this.floorColor); }
 	buildMode: 'place' | 'move' | 'clone' | 'paint' | 'rotate' | 'season' = 'place';
 	placeSeason?: Season;
@@ -316,6 +323,7 @@ export class PonyTownGame implements Game {
 	moveId?: number;
 	floorArea = false;
 	floorStart?: { x: number; y: number; };
+	/** Connect browser services, restore local settings and initialize the audio preferences. */
 	constructor(
 		public audio: Audio,
 		private storage: StorageService,
@@ -349,21 +357,27 @@ export class PonyTownGame implements Game {
 			attachDebugMethod('game', this);
 		}
 	}
+	/** Read browser volume, defaulting to zero. */
 	get volume() {
 		return this.settings.browser.volume || 0;
 	}
+	/** Check whether sound effects are explicitly enabled. */
 	get soundEffectsEnabled() {
 		return this.settings.browser.soundEffects === true;
 	}
+	/** Require sound effects and allow UI sounds unless disabled separately. */
 	get uiSoundsEnabled() {
 		return this.soundEffectsEnabled && this.settings.browser.uiSounds !== false;
 	}
+	/** Require sound effects and allow player sounds unless disabled separately. */
 	get playerSoundsEnabled() {
 		return this.soundEffectsEnabled && this.settings.browser.playerSounds !== false;
 	}
+	/** Play the requested effect when UI sounds are enabled. */
 	playEffect(effect: SoundEffect) {
 		if (this.uiSoundsEnabled) this.audio.playEffect(effect);
 	}
+	/** Disable lighting on low quality or after a framebuffer failure. */
 	get disableLighting() {
 		if (this.settings.browser.graphicsQuality === GraphicsQuality.Low) {
 			return true;
@@ -373,6 +387,7 @@ export class PonyTownGame implements Game {
 		}
 		return false;
 	}
+	/** Disable mask correction below high quality or after a depth buffer failure. */
 	get disableLightMasksFixing() {
 		if (this.settings.browser.graphicsQuality !== GraphicsQuality.High) {
 			return true;
@@ -382,21 +397,26 @@ export class PonyTownGame implements Game {
 		}
 		return false;
 	}
+	/** Frame interval in milliseconds for power saving or editing actions. Zero means no added delay. */
 	get frameDelay() {
 		return (this.settings.browser.powerSaving || this.editingActions) ? (1000 / 45) : 0;
 	}
+	/** Select the default renderer. Only beta builds honor and store renderer overrides. */
 	get engine() {
 		return BETA ? (this.debug.engine || Engine.Default) : Engine.Default;
 	}
+	/** Save a renderer override in beta builds. Other builds ignore it. */
 	set engine(value: Engine) {
 		if (BETA) {
 			this.debug.engine = value;
 			this.saveDebug();
 		}
 	}
+	/** Run a callback inside Angular’s zone so bindings can update. */
 	apply = (func: () => void) => {
 		return this.zone.run(func);
 	}
+	/** Re-enter the Angular zone to refresh bindings after an external event. */
 	applyChanges = () => this.zone.run(() => { });
 	private getScale() {
 		const defaultScale = pixelRatio() > 1 ? 3 : 2;
@@ -425,11 +445,13 @@ export class PonyTownGame implements Game {
 			this.settings.saveBrowserSettings();
 		}
 	}
+	/** Toggle an available minimap while the game UI is enabled. */
 	toggleMinimap() {
 		if (this.minimap && !this.settings.account.disableUI) {
 			this.minimap.visible = !this.minimap.visible;
 		}
 	}
+	/** Exercise head directions on the current player in a beta build. */
 	debugRunHeadTurnTest(useShiftMode: boolean) {
 		if (!BETA || !this.player) return;
 
@@ -475,62 +497,74 @@ export class PonyTownGame implements Game {
 			}, 1000 / 24);
 		}
 	}
+	/** Toggle the saved diagnostic overlay in beta builds. */
 	debugToggleShowInfo() {
 		if (!BETA) return;
 		this.debug.showInfo = !this.debug.showInfo;
 		this.saveDebug();
 	}
+	/** Toggle the terrain height overlay in beta builds. */
 	debugToggleWaterBounds() {
 		if (BETA) {
 			this.drawOptions.showHeightmap = !this.drawOptions.showHeightmap;
 		}
 	}
+	/** Toggle the collision overlay in beta builds or active owner tools outside player view. Returns its current state. */
 	debugToggleCollisionMap() {
 		if (BETA || (this.ownerTools && !this.ownerTools.player)) {
 			this.drawOptions.showColliderMap = !this.drawOptions.showColliderMap;
 		}
 		return this.drawOptions.showColliderMap;
 	}
+	/** Toggle and save helper overlays in beta builds. */
 	debugToggleHelpers() {
 		if (!BETA) return;
 		this.debug.showHelpers = !this.debug.showHelpers;
 		this.saveDebug();
 	}
+	/** Show or hide tile indices in beta builds. */
 	debugToggleTileIndices() {
 		if (BETA) {
 			this.drawOptions.tileIndices = !this.drawOptions.tileIndices;
 		}
 	}
+	/** Show or hide the tile grid in beta builds. */
 	debugToggleTileGrid() {
 		if (BETA) {
 			this.drawOptions.tileGrid = !this.drawOptions.tileGrid;
 		}
 	}
+	/** Toggle the page grayscale filter in beta builds. */
 	debugToggleGrayscale() {
 		if (BETA) {
 			document.documentElement.style.filter = document.documentElement.style.filter ? '' : 'grayscale(100%)';
 		}
 	}
+	/** Toggle and save region visualization in beta builds. */
 	debugToggleRegions() {
 		if (!BETA) return;
 		this.debug.showRegions = !this.debug.showRegions;
 		this.saveDebug();
 	}
+	/** Toggle the chat range indicator in development. */
 	debugToggleChatlogRange() {
 		if (!DEVELOPMENT) return;
 		this.debugShowingRange = !this.debugShowingRange;
 		updateRangeIndicator(this.debugShowingRange ? this.settings.account.chatlogRange : undefined, this);
 	}
+	/** Test the vertical camera shift in development. */
 	debugToggleCameraShift() {
 		if (!DEVELOPMENT) return;
 		this.cameraShiftOn = !this.cameraShiftOn;
 		this.cameraShiftTarget = 400;
 	}
+	/** Toggle and save the palette overlay in development. */
 	debugTogglePalette() {
 		if (!DEVELOPMENT) return;
 		this.debug.showPalette = !this.debug.showPalette;
 		this.saveDebug();
 	}
+	/** Simulate WebGL context loss or restoration in development with the context-loss extension. */
 	debugToggleWebglContextLoss() {
 		if (!DEVELOPMENT || !this.webgl) return;
 
@@ -542,11 +576,13 @@ export class PonyTownGame implements Game {
 			this.loseContext.loseContext();
 		}
 	}
+	/** Toggle the local bright night setting in development. */
 	debugToggleBrightNight() {
 		if (DEVELOPMENT) {
 			this.settings.browser.brightNight = !this.settings.browser.brightNight;
 		}
 	}
+	/** Development placeholder. The inspection branch is inactive under normal clock values. */
 	debugRunActionR() {
 		if (!DEVELOPMENT) return;
 
@@ -566,25 +602,30 @@ export class PonyTownGame implements Game {
 			}
 		});
 	}
+	/** Add a tilt offset to the current player's head in development. */
 	debugAdjustHeadTilt(delta: number) {
 		if (!DEVELOPMENT || !this.player) return;
 		this.player.ponyState.headTilt = (this.player.ponyState.headTilt || 0) + delta;
 	}
+	/** Trigger the eating animation on the current player in development. */
 	debugSetNomAnimation() {
 		if (DEVELOPMENT && this.player) {
 			setHeadAnimation(this.player, nom);
 		}
 	}
+	/** Send a leave request in development. */
 	debugLeaveServer() {
 		if (DEVELOPMENT) {
 			this.send(server => server.leave());
 		}
 	}
+	/** Toggle local lighting in development. */
 	debugToggleDisableLighting() {
 		if (DEVELOPMENT) {
 			this.toggleDisableLighting();
 		}
 	}
+	/** Print tile and region coordinates for the current player in development. */
 	debugLogPlayerPosition() {
 		if (!DEVELOPMENT || !this.player) return;
 
@@ -592,32 +633,38 @@ export class PonyTownGame implements Game {
 			`position: ${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)} ` +
 			`region: ${Math.floor(this.player.x / REGION_SIZE)}, ${Math.floor(this.player.y / REGION_SIZE)}`);
 	}
+	/** Flip the local tail curl flag in development. */
 	debugToggleCurlTail() {
 		if (!DEVELOPMENT || !this.player) return;
 
 		const state = this.player.ponyState;
 		state.flags = setFlag(state.flags, PonyStateFlags.CurlTail, !hasFlag(state.flags, PonyStateFlags.CurlTail));
 	}
+	/** Request a random audio track in development. */
 	debugPlayRandomTrack() {
 		if (DEVELOPMENT) {
 			this.audio.playRandomTrack();
 		}
 	}
+	/** Toggle wall visualization in development. */
 	debugToggleWalls() {
 		if (DEVELOPMENT) {
 			toggleWalls();
 		}
 	}
+	/** Change the local frame time multiplier in development. */
 	debugSetDeltaMultiplier(value: number) {
 		if (DEVELOPMENT) {
 			this.deltaMultiplier = value;
 		}
 	}
+	/** Toggle the look controls overlay and save the browser setting. */
 	debugToggleLookClickZones() {
 		this.showLookClickZones = !this.showLookClickZones;
 		this.settings.browser.showLookClickZones = this.showLookClickZones;
 		this.settings.saveBrowserSettings();
 	}
+	/** Read the current visibility of look control zones. */
 	debugAreLookClickZonesEnabled() {
 		return this.showLookClickZones;
 	}
@@ -636,16 +683,20 @@ export class PonyTownGame implements Game {
 			return undefined;
 		}
 	}
+	/** Cycle the game view through the available zoom levels. */
 	changeScale() {
 		this.setScale((this.scale % MAX_SCALE) + 1);
 		this.changedScale = true;
 	}
+	/** Increase the game view scale within its limits. */
 	zoomIn() {
 		this.setScale(Math.min(MAX_SCALE, this.scale + 1));
 	}
+	/** Decrease the game view scale within its limits. */
 	zoomOut() {
 		this.setScale(Math.max(1, this.scale - 1));
 	}
+	/** Select a pony or pass undefined to clear the selection. */
 	select(pony: Pony | undefined) {
 		if (this.selected === pony)
 			return;
@@ -677,9 +728,11 @@ export class PonyTownGame implements Game {
 		const fetchEx = !!pony && !hasExtendedInfo(pony);
 		this.send(server => server.select(id, fetchEx ? SelectFlags.FetchEx : SelectFlags.None));
 	}, 300);
+	/** Load and initialize sprite sheets before loading terrain. */
 	load() {
 		return loadAndInitSpriteSheets().then(loadTerrain);
 	}
+	/** Bind the game canvas, tiles and input handlers. */
 	init() {
 		this.canvas = document.getElementById('canvas') as HTMLCanvasElement;
 		this.updateTileSets();
@@ -797,6 +850,7 @@ export class PonyTownGame implements Game {
 			this.initWebGL();
 		}
 	}
+	/** Request departure from the current socket session. */
 	leave() {
 		if (this.socket) {
 			if (this.socket.isConnected) {
@@ -806,10 +860,12 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
+	/** Record the connection time and notify join subscribers. */
 	joined() {
 		this.connectedTime = Math.round(performance.now());
 		this.onJoined.next();
 	}
+	/** Toggle device pixel ratio handling for the game view. */
 	togglePixelRatio() {
 		pixelRatioEnabled = !pixelRatioEnabled;
 	}
@@ -818,6 +874,7 @@ export class PonyTownGame implements Game {
 			this.select(undefined);
 		}
 	}
+	/** Send the dismiss marker when the player's speech bubble is active. */
 	backspace() {
 		if (this.player && this.player.says !== undefined) {
 			this.send(server => server.say(0, '.', ChatType.Dismiss));
@@ -883,6 +940,7 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
+	/** Release local game state and close owner tools when leaving play. */
 	release() {
 		this.lighting = undefined;
 		if (this.ownerTools) this.ownerTools.close();
@@ -909,6 +967,7 @@ export class PonyTownGame implements Game {
 		this.input.release();
 		this.releaseWebGL();
 	}
+	/** Restore action buttons and initialize the session with the supplied socket. */
 	startup(socket: ClientSocketService, mod: boolean) {
 		if (this.settings.account.actions) {
 			this.actions = deserializeActions(this.settings.account.actions);
@@ -948,6 +1007,7 @@ export class PonyTownGame implements Game {
 	private getPixelScale() {
 		return this.scale * (integerPixelRatio() / pixelRatio());
 	}
+	/** Advance input and local simulation for a frame. */
 	update(delta: number, now: number, last: number) {
 		TIMING && timeStart('update');
 		delta *= this.deltaMultiplier;
@@ -1288,6 +1348,7 @@ export class PonyTownGame implements Game {
 			this.timeSize = 0;
 		}
 	}
+	/** Toggle the player perspective and clear privileged diagnostics when entering it. */
 	setPlayerView(player: boolean) {
 		this.model.setPlayerView(player);
 		if (player) this.scriptReport = undefined;
@@ -1301,6 +1362,7 @@ export class PonyTownGame implements Game {
 		this.resetBuildMode();
 		if (this.player) this.player.vx = this.player.vy = 0;
 	}
+	/** Apply the initial server environment or a later world change. */
 	setWorldState(state: WorldState, initial: boolean) {
 		this.worldState = state;
 		this.holiday = state.holiday;
@@ -1323,6 +1385,7 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
+	/** Install the pony controlled by this client. */
 	setPlayer(player: Pony) {
 		this.player = player;
 		centerCameraOn(this.camera, player);
@@ -1330,6 +1393,7 @@ export class PonyTownGame implements Game {
 		updateCamera(this.camera, player, this.map);
 		this.send(server => server.loaded());
 	}
+	/** Read diagnostics for the current graphics backend. */
 	graphicsStats() {
 		const l = this.lighting;
 		return {
@@ -1339,9 +1403,11 @@ export class PonyTownGame implements Game {
 				spans: l.spans, rebuilds: l.rebuilds, hits: l.hits, direction: l.sky.x, strength: l.sky.strength },
 		};
 	}
+	/** Read the local environment clock for the active map. */
 	get mapTime() {
 		return this.environmentClock.read(performance.now());
 	}
+	/** Apply the map override or world season and refresh seasonal lighting. */
 	applyMapSeason() {
 		const env = this.map.state.environment;
 		this.season = env && env.season || (this.worldState ? this.worldState.season : Season.Summer);
@@ -1355,6 +1421,7 @@ export class PonyTownGame implements Game {
 		this.minimap = undefined;
 		this.updateTileSets();
 	}
+	/** Initialize local resources for the current map. */
 	setupMap() {
 		this.audio.hooves.stop();
 		this.lighting = undefined;
@@ -1366,12 +1433,14 @@ export class PonyTownGame implements Game {
 		this.audio.initTracks(this.season, this.holiday, this.map.type);
 		this.audio.playOrSwitchToRandomTrack();
 	}
+	/** Use spring for houses and caves and the current season elsewhere. */
 	get surfaceSeason() {
 		return this.map.type === MapType.House || this.map.type === MapType.Cave ? Season.Spring : this.season;
 	}
 	private updateTileSets() {
 		this.tileSets = updateTileSets(this.paletteManager, this.tileSets, this.surfaceSeason, this.map.type);
 	}
+	/** Render the current frame to the game canvas. */
 	draw() {
 		redrawActionButtons(this.actionsChanged);
 		this.actionsChanged = false;
@@ -2024,6 +2093,7 @@ export class PonyTownGame implements Game {
 	private announce(announcement: string) {
 		this.announcements.next(announcement);
 	}
+	/** Require a loaded player and the editable entities flag. Server restrictions still apply. */
 	get canBuild() {
 		return this.loaded && !!this.player && hasFlag(this.map.flags, MapFlags.EditableEntities);
 	}
@@ -2068,6 +2138,7 @@ export class PonyTownGame implements Game {
 		if (area.w === 1 && area.h === 1) this.send(server => server.changeTile(area.x, area.y, area.type));
 		else this.send(server => server.paintArea(area));
 	}
+	/** Reset the current building interaction. */
 	resetBuildMode() {
 		this.floorArea = false;
 		this.wallStart = undefined;
@@ -2076,12 +2147,14 @@ export class PonyTownGame implements Game {
 		this.moveId = undefined;
 		this.buildMode = 'place';
 	}
+	/** Read the seasonal variant under the build cursor. */
 	get hoveredBuildSeason() {
 		const target = this.highlightEntity;
 		if (target && placeableEntities.some(item => item.type === target.type && item.seasonal))
 			return target.options && target.options.buildSeason || 0;
 		return undefined;
 	}
+	/** Cycle the placement's seasonal variant. */
 	nextBuildSeason(season?: Season, autumn?: boolean) {
 		if (autumn && season === Season.Summer) return Season.Autumn;
 		return season === Season.Summer || season === Season.Autumn ? Season.Winter : season === Season.Winter ? undefined : Season.Summer;
@@ -2133,6 +2206,7 @@ export class PonyTownGame implements Game {
 			}
 		}
 	}
+	/** Advance the placement direction and wrap at the item's direction count. */
 	rotatePlaceEntity() {
 		const item = placeableEntities[this.placeEntity];
 		const count = directions(item);
@@ -2146,10 +2220,12 @@ export class PonyTownGame implements Game {
 		if (this.builder) this.builder.syncSelection();
 		this.playEffect('rotate');
 	}
+	/** Cycle the selected build object in either direction. */
 	changePlaceEntity(reverse: boolean) {
 		const count = placeableEntities.length;
 		this.selectPlaceEntity((this.placeEntity + (reverse ? count - 1 : 1)) % count);
 	}
+	/** Reset build mode and choose a catalog index, season, color and direction. */
 	selectPlaceEntity(index: number, season?: Season, color = 0, direction = 0) {
 		this.resetBuildMode();
 		this.placeEntity = index;
@@ -2161,6 +2237,7 @@ export class PonyTownGame implements Game {
 		const total = getSaysTime(name);
 		addChatBubble(this.map, this.player!, { message: name, type: MessageType.System, total, timer: total, created: Date.now() });
 	}
+	/** Cycle the selected floor tile forward or backward. */
 	changePlaceTile(reverse: boolean) {
 		this.floorColor = 0;
 		const index = floorMaterials.findIndex(f => f.type === houseTiles[this.placeTile].type);
@@ -2173,6 +2250,7 @@ export class PonyTownGame implements Game {
 		const total = getSaysTime(name);
 		addChatBubble(this.map, this.player!, { message: name, type: MessageType.System, total, timer: total, created: Date.now() });
 	}
+	/** Persist the current debug flags in browser storage. */
 	saveDebug() {
 		this.storage.setJSON('debug', this.debug);
 	}

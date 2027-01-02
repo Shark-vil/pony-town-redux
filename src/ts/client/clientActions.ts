@@ -32,6 +32,7 @@ function findPonyById(map: WorldMap, id: number) {
 	return entity && isPony(entity) ? entity : undefined;
 }
 
+/** Apply server callbacks to the current browser game session. */
 export class ClientActions implements SocketClient, GameClient {
 	readonly modes = new ModeConnection(clientModes, this.game);
 
@@ -48,9 +49,11 @@ export class ClientActions implements SocketClient, GameClient {
 			}
 		}
 	}
+	/** Bind callbacks to the game and its Angular session. */
 	constructor(private gameService: GameService, private game: PonyTownGame, private model: Model, private zone: NgZone) {
 	}
 	private apply: Apply = func => this.zone.run(func);
+	/** Reset local state, announce the join and report browser capabilities. */
 	connected() {
 		resetGameFields(this.game);
 		this.game.map = createWorldMap();
@@ -66,6 +69,7 @@ export class ClientActions implements SocketClient, GameClient {
 
 		this.game.send(server => server.actionParam2(Action.Info, info));
 	}
+	/** Close mode views and reset the game only if this is still the active socket. */
 	disconnected() {
 		this.modes.close();
 		// A previous WebSocket can finish closing after the next Play session has started.
@@ -74,6 +78,7 @@ export class ClientActions implements SocketClient, GameClient {
 		resetGameFields(this.game);
 		this.apply(() => this.gameService.disconnected());
 	}
+	/** Notify the game service that this client build is incompatible. */
 	invalidVersion() {
 		this.apply(() => this.gameService.invalidVersion());
 	}

@@ -12,6 +12,7 @@ const predefinedSteps = [
 	[14, 9, 5, 3, 2, 1, 1],
 ];
 
+/** Describe a local pixel rectangle. The default collider is tall. */
 export function collider(x: number, y: number, w: number, h: number, tall = true, exact = false): Collider {
 	return { x, y, w, h, tall, exact };
 }
@@ -51,14 +52,17 @@ function roundedColliderList(x: number, y: number, w: number, h: number, stepsCo
 	return list;
 }
 
+/** Attach one rectangular pixel collider to an entity definition. */
 export function mixColliderRect(x: number, y: number, w: number, h: number, tall = true, exact = false): MixinEntity {
 	return mixColliders(collider(x, y, w, h, tall, exact));
 }
 
+/** Approximate a rounded collision area with stepped rectangles. */
 export function mixColliderRounded(x: number, y: number, w: number, h: number, stepsCount: number, tall = true): MixinEntity {
 	return mixColliders(...roundedColliderList(x, y, w, h, stepsCount, tall));
 }
 
+/** Return a mixin that enables collision and installs the supplied rectangles and their combined bounds. */
 export function mixColliders(...list: Collider[]): MixinEntity {
 	const bounds = getColliderBounds(list);
 
@@ -69,6 +73,7 @@ export function mixColliders(...list: Collider[]): MixinEntity {
 	};
 }
 
+/** Build one-pixel rows widening downward with the right edge fixed. */
 export function taperColliderSE(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -79,6 +84,7 @@ export function taperColliderSE(x: number, y: number, w: number, h: number, tall
 	return colliders;
 }
 
+/** Build one-pixel rows widening downward with the left edge fixed. */
 export function taperColliderSW(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -89,6 +95,7 @@ export function taperColliderSW(x: number, y: number, w: number, h: number, tall
 	return colliders;
 }
 
+/** Build one-pixel rows narrowing downward with the left edge fixed. */
 export function taperColliderNW(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -99,6 +106,7 @@ export function taperColliderNW(x: number, y: number, w: number, h: number, tall
 	return colliders;
 }
 
+/** Build one-pixel rows narrowing downward with the right edge fixed. */
 export function taperColliderNE(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -109,6 +117,7 @@ export function taperColliderNE(x: number, y: number, w: number, h: number, tall
 	return colliders;
 }
 
+/** Shift successive rows left while preserving their width. */
 export function skewColliderNW(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -119,6 +128,7 @@ export function skewColliderNW(x: number, y: number, w: number, h: number, tall?
 	return colliders;
 }
 
+/** Shift successive rows right while preserving their width. */
 export function skewColliderNE(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -129,6 +139,7 @@ export function skewColliderNE(x: number, y: number, w: number, h: number, tall?
 	return colliders;
 }
 
+/** Extend each lower row farther left with a fixed right edge. */
 export function triangleColliderNW(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 
@@ -139,6 +150,7 @@ export function triangleColliderNW(x: number, y: number, w: number, h: number, t
 	return colliders;
 }
 
+/** Extend each lower row farther right with a fixed left edge. */
 export function triangleColliderNE(x: number, y: number, w: number, h: number, tall?: boolean) {
 	const colliders: Collider[] = [];
 

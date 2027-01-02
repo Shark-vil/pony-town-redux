@@ -23,6 +23,7 @@ export interface Blueprint {
 	delay: number;
 }
 
+/** Build the execution and value wires for a Use v1 recipe, optionally routing through a delay. */
 export function usePorts(op?: MapOperation, delay = 0): Pick<Blueprint, 'execution' | 'values'> {
 	const values: Edge[] = [['use.actor', 'action.actor'], ['use.target', 'action.target']];
 	if (op) values.push(['input.value', 'action.' + op.field]);
@@ -102,16 +103,19 @@ export function useSteps(graph: Blueprint): UseStep[] {
 	return [];
 }
 
+/** Format accepted stock, text length or integer bounds for the inspector. */
 export function argumentRange(op: MapOperation) {
 	return op.type === 'offer' ? '1–' + STOCK_LIMIT + ' stock, 1–' + DIALOGUE_LIMIT + ' characters' :
 		op.type === 'integer' ? op.min + '–' + op.max : '1–' + op.maxLength + ' characters';
 }
 
+/** Summarize the operation, versions, argument limits and claim policy for map authors. */
 export function operationHelp(op: MapOperation) {
 	return [op.id + ' v' + (op.version ?? 1), 'Module v' + (op.moduleVersion ?? 1), 'Requires On Use',
 		op.field + ' (' + op.type + ') ' + argumentRange(op), op.once ? 'Once per map load' : '', op.help].filter(Boolean).join(' · ');
 }
 
+/** Seed a draft with minimum stock or integer value and empty text. Complete required fields before binding. */
 export function initialValue(op: MapOperation): UseValue {
 	return op.type === 'offer' ? { stock: 1, dialogue: '' } : op.type === 'integer' ? op.min : '';
 }
@@ -124,6 +128,7 @@ export function directUse(op: MapOperation, value = initialValue(op)): UseBindin
 	};
 }
 
+/** Validate the operation's named argument against the registered type and limits. */
 export function validArgument(op: MapOperation, args: GraphBinding['args']) {
 	if (!args || typeof args !== 'object' || Object.getPrototypeOf(args) !== Object.prototype || Object.keys(args).length !== 1 || !Object.hasOwn(args, op.field))
 		return false;

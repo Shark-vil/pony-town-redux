@@ -9,6 +9,7 @@ import { defaultIslandSave } from './maps/islandMap';
 
 const changed = { message: 'Map saves changed. Reopen Manage maps.' };
 
+/** Handle a house or island slot request against the player's current map and permissions. */
 export async function manageMapSlot(world: World, client: IClient, request: MapSlotRequest): Promise<MapSlotResult> {
 	const { map, party, accountId } = client;
 	const { editor } = map;

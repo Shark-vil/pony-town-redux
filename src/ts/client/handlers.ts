@@ -84,6 +84,7 @@ function handleAddEntity(game: PonyTownGame, region: Region, update: DecodedUpda
 	}
 }
 
+/** Apply one decoded entity change to the client map. */
 export function handleUpdateEntity(game: PonyTownGame, update: DecodedUpdate) {
 	const {
 		id, x, y, vx, vy, state, playerState, expression, options, switchRegion,
@@ -183,6 +184,7 @@ export function handleUpdateEntity(game: PonyTownGame, update: DecodedUpdate) {
 	}
 }
 
+/** Process a batch of pony appearance records. */
 export function handleUpdatePonies(game: PonyTownGame, ponies: PonyData[]) {
 	for (const [id, options = {}, name, info, playerState, nameBad] of ponies) {
 		const decodedName = name && decodeString(name) || undefined;
@@ -303,6 +305,7 @@ function applyIfSelected(game: PonyTownGame, id: number) {
 	}
 }
 
+/** Decode successive region packets from one socket update. */
 export function handleUpdates(game: PonyTownGame, updates: Uint8Array) {
 	const reader = createBinaryReader(updates);
 
@@ -348,6 +351,7 @@ export function handleUpdates(game: PonyTownGame, updates: Uint8Array) {
 	}
 }
 
+/** Refresh a pony's appearance and play the change effect. */
 export function updatePonyInfoWithPoof(game: PonyTownGame, entity: Entity, info: string | Uint8Array, crc: number) {
 	const update = (pony: Pony) => {
 		pony.crc = crc;
@@ -365,6 +369,7 @@ export function updatePonyInfoWithPoof(game: PonyTownGame, entity: Entity, info:
 	}
 }
 
+/** Remove a server entity from the client view by ID. */
 export function handleRemoveEntity(game: PonyTownGame, id: number) {
 	const entity = findEntityById(game.map, id);
 
@@ -405,6 +410,7 @@ function findPonyById(map: WorldMap, id: number) {
 	return entity && isPony(entity) ? entity : undefined;
 }
 
+/** Play the received action for the identified entity. */
 export function handleAction(game: PonyTownGame, id: number, action: Action) {
 	const pony = findPonyById(game.map, id);
 
@@ -463,6 +469,7 @@ export function handleAction(game: PonyTownGame, id: number, action: Action) {
 	}
 }
 
+/** Trigger an effect on a local target. */
 export function playEffect(game: PonyTownGame, target: Entity, type: number) {
 	if (isHidden(target))
 		return;
@@ -476,6 +483,7 @@ export function playEffect(game: PonyTownGame, target: Entity, type: number) {
 	}
 }
 
+/** Resolve a known ID to a real or placeholder entity. Zero returns undefined. */
 export function findEntityOrMockByAnyMeans(game: PonyTownGame, id: number) {
 	if (!id) {
 		return undefined;
@@ -503,6 +511,7 @@ export function findEntityOrMockByAnyMeans(game: PonyTownGame, id: number) {
 	return entity;
 }
 
+/** Find a case-insensitive exact name match, checking friends first. */
 export function findBestEntityByName(game: PonyTownGame, name: string): Entity | FakeEntity | undefined {
 	const regex = new RegExp(`^${escapeRegExp(name)}$`, 'i');
 
@@ -533,6 +542,7 @@ export function findBestEntityByName(game: PonyTownGame, name: string): Entity |
 	return result;
 }
 
+/** Collect autocomplete candidates using a case-insensitive name prefix. */
 export function findMatchingEntityNames(game: PonyTownGame, match: string): string[] {
 	const result: string[] = [];
 	const ids = new Set<number>();
@@ -566,6 +576,7 @@ export function findMatchingEntityNames(game: PonyTownGame, match: string): stri
 let cachedFilter: string | undefined = undefined;
 let cachedRegex: RegExp | undefined = undefined;
 
+/** Test chat text against the configured word filter. */
 export function containsFilteredWords(message: string, filter: string | undefined) {
 	if (cachedFilter !== filter) {
 		if (filter) {
@@ -581,6 +592,7 @@ export function containsFilteredWords(message: string, filter: string | undefine
 	return cachedRegex && cachedRegex.test(message);
 }
 
+/** Resolve a received chat sender by ID before displaying the message. */
 export function handleSays(game: PonyTownGame, id: number, message: string, type: MessageType) {
 	const entity = findEntityOrMockByAnyMeans(game, id);
 
@@ -656,6 +668,7 @@ function shouldShowChatMessageInChatlog(game: PonyTownGame, entity: Entity | Fak
 	return true;
 }
 
+/** Process a typed chat message for a known or placeholder sender. */
 export function handleSay(game: PonyTownGame, entity: Entity | FakeEntity, message: string, type: MessageType) {
 	if (!shouldShowChatMessage(game, entity, message, type))
 		return;
@@ -697,6 +710,7 @@ export function handleSay(game: PonyTownGame, entity: Entity | FakeEntity, messa
 	}
 }
 
+/** Refresh a local entity's name and appearance metadata. */
 export function handleEntityInfo(game: PonyTownGame, id: number, name: string, crc: number, nameBad: boolean) {
 	name = filterEntityName(game, name, nameBad)!;
 
@@ -713,6 +727,7 @@ export function handleEntityInfo(game: PonyTownGame, id: number, name: string, c
 	}
 }
 
+/** Decode the initial contents of a newly subscribed map region. */
 export function subscribeRegion(game: PonyTownGame, data: Uint8Array) {
 	const { x, y, updates, tileData } = decodeUpdate(data);
 	const region = createRegion(x, y, tileData!);
@@ -724,6 +739,7 @@ export function subscribeRegion(game: PonyTownGame, data: Uint8Array) {
 	}
 }
 
+/** Apply personal and world name filtering rules before display. */
 export function filterEntityName({ settings, worldFlags }: PonyTownGame, name: string | undefined, nameBad: boolean) {
 	if (name && nameBad && (settings.account.filterSwearWords || hasFlag(worldFlags, WorldStateFlags.Safe))) {
 		return repeat('*', name.length);
@@ -786,6 +802,7 @@ function updateEntityOptionsInternal(entity: Entity, options: Partial<EntityOrPo
 	}
 }
 
+/** Apply friend presence changes. A full refresh can drop missing friends. */
 export function handleUpdateFriends(game: PonyTownGame, friends: FriendStatusData[], removeMissing: boolean) {
 	if (!game.model.friends)
 		return;

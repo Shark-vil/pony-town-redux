@@ -25,6 +25,7 @@ interface MapRecord {
 
 const partySession = randomUUID();
 
+/** Resolve the storage key for this server and map. */
 export function editorKey(world: World, map: ServerMap) {
 	const instance = map.instance || '';
 	return opaque(world.server.id, world.mode.id, map.id, instance, instance.startsWith('party-') ? partySession : '');
@@ -37,6 +38,7 @@ function validGrant(grant: EditorGrant) {
 		Object.keys(grant).every(k => ['id', 'name', 'edit', 'bind', 'publish'].includes(k));
 }
 
+/** Load saved map edits and grants during map initialization. */
 export function restoreEditor(world: World, map: ServerMap) {
 	MapLogic.captureTemplate(map);
 	const key = editorKey(world, map);
@@ -74,6 +76,7 @@ export function restoreEditor(world: World, map: ServerMap) {
 	}
 }
 
+/** Save a layout or grant update for the specified editor key. */
 export function saveEditor(world: World, map: ServerMap, key: string, layout?: EditorLayout, grants?: EditorGrant[]) {
 	if (map.editorIssue) return map.editorIssue;
 	const current = published(map);

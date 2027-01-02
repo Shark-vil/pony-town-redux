@@ -4,7 +4,7 @@ This exercise is for a fork that owns both ends of the game socket. Use the same
 
 ## 1. Extend the game contracts
 
-Start from a clean [game build](./index.md#start-expedition) in a disposable copy. Follow [Meadow setup](./mode.md) for its server registration, login entry and fresh server ID. Use the map below. Start with the shipped client registrations. You do not need Meadow's SDK messages or view for this version.
+Start from a clean [game build](./setup.md) in a disposable copy. Follow [Meadow setup](./mode.md) for its server registration, login entry and fresh server ID. Use the map below. Start with the shipped client registrations. You do not need Meadow's SDK messages or view for this version.
 
 Append inside `GameServer` in [common/serverContracts.ts](/source/src/ts/common/serverContracts.ts.txt), after `modeRequest`.
 

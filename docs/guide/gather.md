@@ -1,6 +1,6 @@
 # Gather and share wood
 
-[Start Expedition](./index.md#start-expedition) with two characters in separate sessions. Each bag belongs to one character. The chest belongs to everyone on this map. Rejoining restores your bag until the map closes or the game process restarts. Either event clears all bags and the chest.
+[Start Expedition](./setup.md) with two characters in separate sessions. Each bag belongs to one character. The chest belongs to everyone on this map. Rejoining restores your bag until the map closes or the game process restarts. Either event clears all bags and the chest.
 
 ## Try the loop
 

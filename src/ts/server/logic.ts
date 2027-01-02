@@ -32,11 +32,13 @@ import { canUseObject, setEntityName } from './entityUtils';
 import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import type { World } from './world';
 
+/** Map-local identity, sprite and coordinates for a scripted object. */
 export interface LogicPlacement {
 	/** Permanent identity. Persistent object variables use it. */
 	id: string;
 	/** Author-chosen name for {@link LogicContext.find}. */
 	key?: string;
+	/** Registered sprite key available to this map's editor. */
 	sprite: string;
 	x: number;
 	y: number;
@@ -136,6 +138,7 @@ export class MapLogic {
 	/** Panel names each owner has used. A removed owner starts again. */
 	private panelNames = new WeakMap<Instance, Set<string>>();
 
+	/** Load stored variables for one map. Use mapLogic to share the runtime across placements. */
 	constructor(private world: World, readonly map: ServerMap, private file?: string) {
 		this.load();
 	}
@@ -146,7 +149,7 @@ export class MapLogic {
 		this.combat = new Combat(this.world, this.map, definitions);
 	}
 
-	/** @internal */
+	/** Preserve the original placement geometry for later editor validation. @internal */
 	static captureTemplate(map: ServerMap) {
 		const runtime = logics.get(map);
 		if (!runtime || map.logicTemplate || map.editor) return;
@@ -303,13 +306,16 @@ export class MapLogic {
 		return key === undefined ? undefined : 'Logic key ' + key + ' is used by the mode. Choose another.';
 	}
 
+	/** Look up the entity associated with a live logic reference. */
 	entity(ref: string) {
 		const object = this.objects.get(ref);
 		return object?.alive && object.returnAt === undefined ? object.entity : undefined;
 	}
 
+	/** Controller hook. Object initialization is deferred until start receives the installed references. */
 	initialize() { }
 
+	/** Advance logic timers, delayed handlers and object returns on a server tick. */
 	update(_delta: number, now: number) {
 		if (this.disposed) return;
 		this.combat?.update();
@@ -364,6 +370,7 @@ export class MapLogic {
 			(!session || this.combat?.get(actor)?.owner === session);
 	}
 
+	/** Release the map runtime and its pending work. */
 	dispose() {
 		if (this.disposed) return;
 		this.flush();

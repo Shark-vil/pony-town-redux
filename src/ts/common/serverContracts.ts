@@ -18,7 +18,11 @@ import {
 const debugRate = DEVELOPMENT ? '1000/s' : '';
 
 // ag-sockets assigns IDs in declaration order. Append methods to the end of each class.
-/** Game requests from the browser. ServerActions resolves the sender from the connection and validates each action. */
+/**
+ * Game requests from the browser. ServerActions resolves the sender from the connection and validates each action.
+ * Use the server proxy supplied by the connected socket.
+ * @hideconstructor
+ */
 @Socket({
 	id: 'game',
 	debug: false,
@@ -138,7 +142,11 @@ export class GameServer {
 	modeRequest!: (data: string) => Promise<ModeReply>;
 }
 
-/** Requests on the separate admin socket. The admin page uses its own session and access checks. */
+/**
+ * Requests on the separate admin socket. The admin page uses its own session and access checks.
+ * Use the server proxy supplied by the connected socket.
+ * @hideconstructor
+ */
 @Socket({
 	id: 'admin',
 	path: '/ws-admin',
@@ -147,192 +155,277 @@ export class GameServer {
 	perMessageDeflate: false,
 })
 export class AdminServer {
+	/** Return the account attached to this admin session. */
 	@Method({ promise: true })
 	getSignedAccount!: () => Promise<AccountData>;
+	/** Read collection counts including the estimated number of characters. */
 	@Method({ promise: true })
 	getCounts!: () => Promise<ItemCounts>;
+	/** Read the supplemental statistics collected by the admin service. */
 	@Method({ promise: true })
 	getOtherStats!: () => Promise<OtherStats>;
 
 	// Subscriptions
+	/** Start receiving updates for the specified model and ID on this connection. */
 	@Method()
 	subscribe!: (model: ModelTypes, id: string) => void;
+	/** Stop updates for a previously subscribed model and ID. */
 	@Method()
 	unsubscribe!: (model: ModelTypes, id: string) => void;
+	/** Invalidate stored sessions for the given account. */
 	@Method({ promise: true })
 	clearSessions!: (accountId: string) => Promise<void>;
+	/** Read the current administration service state. */
 	@Method({ promise: true })
 	getState!: () => Promise<AdminState>;
+	/** Apply a partial change to the shared server settings. */
 	@Method({ promise: true })
 	updateSettings!: (update: Partial<Settings>) => Promise<void>;
+	/** Apply a partial change to one game server selected by ID. */
 	@Method({ promise: true })
 	updateGameServerSettings!: (serverId: string, update: Partial<GameServerSettings>) => Promise<void>;
+	/** Request a statistics snapshot from one game server. */
 	@Method({ promise: true })
 	fetchServerStats!: (serverId: string) => Promise<ServerStats>;
+	/** Request a country, support or map breakdown from one server. */
 	@Method({ promise: true })
 	fetchServerStatsTable!: (serverId: string, stats: Stats) => Promise<StatsTable>;
+	/** Record a report for the target account attributed to the signed-in administrator. */
 	@Method({ promise: true })
 	report!: (accountId: string) => Promise<void>;
+	/** Announce an impending update to players on the selected server. */
 	@Method({ promise: true })
 	notifyUpdate!: (serverId: string) => Promise<void>;
+	/** Request shutdown of the selected servers for an update. */
 	@Method({ promise: true })
 	shutdownServers!: (serverId: string) => Promise<void>;
+	/** Clear the update state on the selected servers. */
 	@Method({ promise: true })
 	resetUpdating!: (serverId: string) => Promise<void>;
+	/** Forward a named account action to all game servers. */
 	@Method({ promise: true })
 	action!: (action: string, accountId: string) => Promise<void>;
+	/** Disconnect the target account from all game servers. */
 	@Method({ promise: true })
 	kick!: (accountId: string) => Promise<void>;
+	/** Disconnect all players from one game server. */
 	@Method({ promise: true })
 	kickAll!: (serverId: string) => Promise<void>;
+	/** Search chat logs for the specified date with optional case folding. */
 	@Method({ promise: true })
 	getChat!: (search: string, date: string, caseInsensitive: boolean) => Promise<string>;
+	/** Read chat entries for selected accounts on the given date. */
 	@Method({ promise: true })
 	getChatForAccounts!: (accountIds: string[], date: string) => Promise<string>;
+	/** Ask the login process for request statistics. */
 	@Method({ promise: true })
 	getRequestStats!: () => Promise<LoginStats>;
 
 	// Live collections
+	/** Read one record from a named admin endpoint. */
 	@Method({ promise: true })
 	get!: (endPoint: 'events', id: string) => Promise<any>;
+	/** Read a collection from the selected endpoint with an optional timestamp. */
 	@Method({ promise: true })
 	getAll!: (endPoint: 'events', timestamp?: string) => Promise<LiveResponse>;
+	/** Associate a record at the selected endpoint with an account. */
 	@Method({ promise: true })
 	assignAccount!: (endPoint: 'events', id: string, account: string) => Promise<void>;
+	/** Delete an item through the selected endpoint. */
 	@Method({ promise: true })
 	removeItem!: (endPoint: 'events', id: string) => Promise<void>;
+	/** Remove an event and notify the events endpoint of the deletion. */
 	@Method({ promise: true })
 	removeEvent!: (id: string) => Promise<void>;
 
 	// Origins
+	/** Apply an administrative change to an origin record. */
 	@Method({ promise: true })
 	updateOrigin!: (origin: UpdateOrigin) => Promise<void>;
+	/** Aggregate origin statistics across loaded accounts. */
 	@Method({ promise: true })
 	getOriginStats!: () => Promise<OriginStats>;
+	/** Clear origins matching the count threshold and filter options. Requires the account cache to be loaded. */
 	@Method({ promise: true })
 	clearOrigins!: (count: number, andHigher: boolean, options: ClearOrignsOptions) => Promise<void>;
+	/** Clear matching origins for the selected accounts after the cache loads. */
 	@Method({ promise: true })
 	clearOriginsForAccounts!: (accounts: string[], options: ClearOrignsOptions) => Promise<void>;
 
 	// Characters
+	/** Read a stored character by ID. Missing records return undefined. */
 	@Method({ promise: true })
 	getPony!: (id: string) => Promise<Character | undefined>;
+	/** Convert a character to the admin pony representation. */
 	@Method({ promise: true })
 	getPonyInfo!: (id: string) => Promise<PonyObject | null>;
+	/** List character IDs, names and creator labels for an account. */
 	@Method({ promise: true })
 	getPoniesCreators!: (accountId: string) => Promise<PonyCreator[]>;
+	/** List the account's characters for the admin view. */
 	@Method({ promise: true })
 	getPoniesForAccount!: (accountId: string) => Promise<Character[]>;
+	/** Fetch details for the selected account. */
 	@Method({ promise: true })
 	getDetailsForAccount!: (accountId: string) => Promise<AccountDetails>;
+	/** Search characters by query and page. The current handler ignores the skip-count argument. */
 	@Method({ promise: true })
 	findPonies!: (query: FindPonyQuery, page: number, skipTotalCount: boolean) => Promise<{ items: string[]; totalCount: number; }>;
+	/** Create a character from a name and encoded appearance under the specified account. */
 	@Method({ promise: true })
 	createPony!: (account: string, name: string, info: string) => Promise<void>;
+	/** Transfer a character to another account. */
 	@Method({ promise: true })
 	assignPony!: (ponyId: string, accountId: string) => Promise<void>;
+	/** Remove one character by ID. */
 	@Method({ promise: true })
 	removePony!: (id: string) => Promise<void>;
+	/** Remove characters exceeding the account's allowed count. */
 	@Method({ promise: true })
 	removePoniesAboveLimit!: (accountId: string) => Promise<void>;
+	/** Remove every character belonging to the account. */
 	@Method({ promise: true })
 	removeAllPonies!: (accountId: string) => Promise<void>;
 
 	// Authentication
+	/** Look up a single linked authentication record. */
 	@Method({ promise: true })
 	getAuth!: (id: string) => Promise<Auth | undefined>;
+	/** List authentication records linked to an account. */
 	@Method({ promise: true })
 	getAuthsForAccount!: (accountId: string) => Promise<Auth[]>;
+	/** Fetch last-use information for selected authentication records. */
 	@Method({ promise: true })
 	fetchAuthDetails!: (auths: string[]) => Promise<AuthDetails[]>;
+	/** Edit an authentication record after checking the linked account's admin status. */
 	@Method({ promise: true })
 	updateAuth!: (id: string, update: AuthUpdate) => Promise<void>;
+	/** Move an authentication record to another account. */
 	@Method({ promise: true })
 	assignAuth!: (authId: string, accountId: string) => Promise<void>;
+	/** Remove the specified sign-in link. */
 	@Method({ promise: true })
 	removeAuth!: (id: string) => Promise<void>;
 
 	// Accounts
+	/** Look up an account by ID. */
 	@Method({ promise: true })
 	getAccount!: (id: string) => Promise<Account | undefined>;
+	/** Search accounts using the current connection's query cache. */
 	@Method({ promise: true })
 	findAccounts!: (query: FindAccountQuery) => Promise<FindAccountResult>;
+	/** Create a named account and return its ID. */
 	@Method({ promise: true })
 	createAccount!: (name: string) => Promise<string>;
+	/** Find accounts matching any supplied email address. */
 	@Method({ promise: true })
 	getAccountsByEmails!: (emails: string[]) => Promise<Dict<string[]>>;
+	/** Look up accounts associated with an IP address. */
 	@Method({ promise: true })
 	getAccountsByOrigin!: (ip: string) => Promise<string[]>;
+	/** Set the account display name and record the change. */
 	@Method({ promise: true })
 	setName!: (accountId: string, name: string) => Promise<void>;
+	/** Update the stored birth year from the age. Pass -1 to clear it. */
 	@Method({ promise: true })
 	setAge!: (accountId: string, age: number) => Promise<void>;
+	/** Grant or revoke a role. The server checks whether the acting account is an owner. */
 	@Method({ promise: true })
 	setRole!: (accountId: string, role: string, set: boolean) => Promise<void>;
+	/** Apply an account patch with an optional log message. */
 	@Method({ promise: true })
 	updateAccount!: (accountId: string, update: AccountUpdate, message?: string) => Promise<void>;
+	/** Set a timed mute in milliseconds. Zero removes the mute. */
 	@Method({ promise: true })
 	timeoutAccount!: (accountId: string, timeout: number) => Promise<void>;
+	/** Change a named account counter. */
 	@Method({ promise: true })
 	updateAccountCounter!: (accountId: string, name: keyof AccountCounters, value: number) => Promise<void>;
+	/** Ask the login process to merge two accounts under the current administrator's authority. */
 	@Method({ promise: true })
 	mergeAccounts!: (accountId: string, withId: string) => Promise<void>;
+	/** Split a merged account using explicit sets of data to move and retain. */
 	@Method({ promise: true })
 	unmergeAccounts!: (
 		accountId: string, mergeId: string | undefined, split: MergeAccountData, keep: MergeAccountData
 	) => Promise<void>;
+	/** Query the target account's current server status. */
 	@Method({ promise: true })
 	getAccountStatus!: (accountId: string) => Promise<AccountStatus[]>;
+	/** Find players near the target account. */
 	@Method({ promise: true })
 	getAccountAround!: (accountId: string) => Promise<AroundEntry[]>;
+	/** Query hide information for the target account. */
 	@Method({ promise: true })
 	getAccountHidden!: (accountId: string) => Promise<HidingStats>;
+	/** List friend account IDs for the selected account. */
 	@Method({ promise: true })
 	getAccountFriends!: (accountId: string) => Promise<string[]>;
+	/** Delete the selected account through the admin service. */
 	@Method({ promise: true })
 	removeAccount!: (accountId: string) => Promise<void>;
+	/** Set an account alert for a duration in milliseconds. Zero clears it. */
 	@Method({ promise: true })
 	setAlert!: (accountId: string, message: string, expiresIn: number) => Promise<void>;
+	/** Remove the account's complete origin history. */
 	@Method({ promise: true })
 	removeAllOrigins!: (accountId: string) => Promise<void>;
+	/** Remove selected IP addresses from one account's origins. */
 	@Method({ promise: true })
 	removeOriginsForAccount!: (accountId: string, ips: string[]) => Promise<void>;
+	/** Remove selected origins in one batch across accounts. */
 	@Method({ promise: true })
 	removeOriginsForAccounts!: (origins: AccountOrigins[]) => Promise<void>;
+	/** Attach an origin record to the account. */
 	@Method({ promise: true })
 	addOriginToAccount!: (accountId: string, origin: OriginInfo) => Promise<void>;
+	/** Associate an additional email address with an account. */
 	@Method({ promise: true })
 	addEmail!: (accountId: string, email: string) => Promise<void>;
+	/** Remove an email address from the account. */
 	@Method({ promise: true })
 	removeEmail!: (accountId: string, email: string) => Promise<void>;
+	/** Remove one account from the target's ignore list. */
 	@Method({ promise: true })
 	removeIgnore!: (accountId: string, ignore: string) => Promise<void>;
+	/** Add multiple account IDs to the target's ignore list. */
 	@Method({ promise: true })
 	addIgnores!: (accountId: string, ignores: string[]) => Promise<void>;
+	/** Write the supplied account state. */
 	@Method({ promise: true })
 	setAccountState!: (accountId: string, state: AccountState) => Promise<void>;
+	/** Return both outgoing and incoming ignore relationships. */
 	@Method({ promise: true })
 	getIgnoresAndIgnoredBy!: (accountId: string) => Promise<{ ignores: string[]; ignoredBy: string[]; }>;
+	/** Remove a friendship between two accounts. */
 	@Method({ promise: true })
 	removeFriend!: (accountId: string, friendId: string) => Promise<void>;
+	/** Create a friendship between two accounts. */
 	@Method({ promise: true })
 	addFriend!: (accountId: string, friendId: string) => Promise<void>;
 
 	// Duplicate records
+	/** Read a summary of potential duplicate accounts. */
 	@Method({ promise: true })
 	getAllDuplicatesQuickInfo!: (accountId: string) => Promise<DuplicatesInfo>;
+	/** Load potential duplicate accounts with supporting details. */
 	@Method({ promise: true })
 	getAllDuplicates!: (accountId: string) => Promise<DuplicateResult[]>;
+	/** Return duplicate entries with an optional forced refresh. */
 	@Method({ promise: true })
 	getDuplicateEntries!: (force: boolean) => Promise<string[]>;
 
 	// Diagnostics
+	/** Fetch collected timing samples from the specified server. */
 	@Method({ promise: true })
 	getTimings!: (serverId: string) => Promise<any[]>;
+	/** Start or stop timing collection on the specified server. */
 	@Method({ promise: true })
 	setTimingEnabled!: (serverId: string, isEnabled: boolean) => Promise<void>;
+	/** Read the current world's performance counters from a game server. */
 	@Method({ promise: true })
 	getWorldPerfStats!: (serverId: string) => Promise<any>;
+	/** Ask game servers to move the signed-in administrator to the target account. */
 	@Method({ promise: true })
 	teleportTo!: (accountId: string) => Promise<void>;
 }

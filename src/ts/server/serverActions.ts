@@ -85,8 +85,10 @@ function typingMessageTypeToChatType(type: MessageType) {
 	}
 }
 
+/** Handle incoming game requests for one authenticated connection. */
 export class ServerActions implements GameServer, SocketServer {
 	private debug?: LocalDebug;
+	/** Bind request handlers to the connected player and the running world. */
 	constructor(
 		private readonly client: IClient,
 		private readonly world: World,
@@ -114,6 +116,7 @@ export class ServerActions implements GameServer, SocketServer {
 	private get map() {
 		return this.client.map;
 	}
+	/** Initialize connection timing for this session. */
 	connected() {
 		this.client.connectedTime = Date.now();
 		this.client.lastPacket = Date.now();
@@ -126,6 +129,7 @@ export class ServerActions implements GameServer, SocketServer {
 			this.world.joinClientToQueue(this.client);
 		}
 	}
+	/** Cancel outstanding session work and record the reason for leaving. */
 	async disconnected() {
 		if (this.debug) this.debug.cancel();
 		const duration = Date.now() - this.client.connectedTime;

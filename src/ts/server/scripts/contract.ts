@@ -35,11 +35,13 @@ export type WorkerReply =
 	| { error: Diagnostic }
 	| { id: number; proposal: Proposal };
 
+/** Check a relative TypeScript rule path against allowed segment characters and the 160-character limit. */
 export function isRuleFile(file: string) {
 	return file.length <= 160 && file.endsWith('.ts') &&
 		file.split('/').every(part => /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u.test(part));
 }
 
+/** Create a source diagnostic with one-based defaults. Unsafe file names fall back to index.ts. */
 export function diagnostic(message: string, file = 'index.ts', line = 1, column = 1): Diagnostic {
 	return { file: isRuleFile(file) ? file : 'index.ts', line, column, message };
 }

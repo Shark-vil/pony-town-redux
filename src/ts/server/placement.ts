@@ -25,6 +25,7 @@ export function completeUse(world: World, map: ServerMap, entity: ServerEntity, 
 
 // Subtracting the region origin before flooring can shift either Y edge by a pixel.
 // Keep this margin out of the saved elevation mask. Horizontal pixels are exact fractions of 32.
+/** Expand the vertical edges by one pixel each for runtime return checks. Keep saved footprints unchanged. */
 export function liveClearance(area: Rect) {
 	return { ...area, y: area.y - toWorldY(1), h: area.h + toWorldY(2) };
 }

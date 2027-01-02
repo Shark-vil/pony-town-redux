@@ -35,9 +35,12 @@ function line(value: string, limit: number) {
 }
 
 export const DIALOGUE_LIMIT = 64, STOCK_LIMIT = 99;
+/** Require a nonblank single line of up to 64 UTF-16 units. */
 export const validDialogue = (value: string) => line(value, DIALOGUE_LIMIT);
+/** Accept whole quantities from 1 to 99. */
 export const validStock = (value: number) => Number.isInteger(value) && value >= 1 && value <= STOCK_LIMIT;
 
+/** Check the offer shape, stock from 1 to 99 and a nonblank dialogue of at most 64 UTF-16 units. */
 export function validOffer(value: unknown): value is Offer {
 	if (!plain(value, ['dialogue', 'stock'])) return false;
 	const { dialogue, stock } = value as Offer;
@@ -50,6 +53,7 @@ export function traderOperation(data: TraderPrefab, operations: readonly MapOper
 		(op.version ?? 1) === data.operationVersion && (op.moduleVersion ?? 1) === data.moduleVersion);
 }
 
+/** Parse a trader export of at most 4 KiB. Throws on an incompatible pack, operation version, sprite or offer. */
 export function readTrader(text: string, fingerprint: string, available: (sprite: string) => boolean,
 	operations: readonly MapOperation[]): TraderPrefab {
 	if (text.length > TRADER_FILE_BYTES || stringLengthInBytes(text) > TRADER_FILE_BYTES)

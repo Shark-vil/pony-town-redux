@@ -28,17 +28,27 @@ export interface EntityUpdate {
 
 export type EntityUpdateBase = Partial<EntityUpdate> & { entity: ServerEntity; flags: UpdateFlags; };
 
+/** Record events associated with a connected player. */
 export interface Reporter {
+	/** Report an informational event with optional detail. */
 	info(message: string, desc?: string): void;
+	/** Report a warning associated with this session. */
 	warn(message: string, desc?: string): void;
+	/** Write a warning to the log. */
 	warnLog(message: string): void;
+	/** Flag a high-severity event for review. */
 	danger(message: string, desc?: string): void;
+	/** Record an exception with optional context. */
 	error(error: Error, desc?: string): void;
+	/** Record a system message with optional event logging. */
 	system(message: string, desc?: string, logEvent?: boolean): void;
+	/** Write a system message to the log. */
 	systemLog(message: string): void;
+	/** Associate subsequent reports with this pony. */
 	setPony(pony: any): void;
 }
 
+/** Server-side notification with optional response handlers. */
 export interface ServerNotification {
 	targetAccountId?: string;
 	id: number;
@@ -47,7 +57,9 @@ export interface ServerNotification {
 	note?: string;
 	flags?: NotificationFlags;
 	entityId?: number;
+	/** Handle a positive response to this notification. */
 	accept?(): void;
+	/** Handle a refusal or cancellation. */
 	reject?(): void;
 	sender?: IClient;
 }
@@ -73,9 +85,13 @@ export interface TokenData {
 	character: ICharacter;
 }
 
+/** Issue game connection tokens and invalidate pending tokens. */
 export interface TokenService {
+	/** Invalidate outstanding tokens for one account. */
 	clearTokensForAccount(accountId: string): void;
+	/** Invalidate outstanding tokens across accounts. */
 	clearTokensAll(): void;
+	/** Issue a token bound to the supplied connection data. */
 	createToken(token: TokenData): string;
 }
 
@@ -91,6 +107,7 @@ export interface QueuedSay {
 	message: string;
 }
 
+/** Region with connected subscribers and pending entity and terrain changes. */
 export interface ServerRegion extends Region {
 	tiles: Uint8Array;
 	entities: ServerEntity[];
@@ -111,6 +128,7 @@ export interface ServerRegion extends Region {
 	encodedTiles: Uint8Array | undefined;
 }
 
+/** Distinguish public maps from party or account instances. */
 export const enum MapUsage {
 	Public,
 	Party,
@@ -134,6 +152,7 @@ export interface ServerDock extends DockInfo {
 	arrival?: { key: string; area: Rect };
 }
 
+/** Live terrain, occupants and controllers for one server map instance. */
 export interface ServerMap extends IMap<ServerRegion> {
 	id: string;
 	usage: MapUsage;
@@ -212,6 +231,7 @@ export interface ServerMap extends IMap<ServerRegion> {
 	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
+/** Authenticated connection state and callbacks for one player on the server. */
 export interface IClient extends GameClient, ClientExtensions {
 	editorDraft?: {
 		map: ServerMap;
@@ -335,6 +355,7 @@ export interface IClient extends GameClient, ClientExtensions {
 
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
+/** Live object with server-side interaction hooks and region membership. */
 export interface ServerEntity extends Entity {
 	editorId?: string;
 	editorSceneryId?: string;
@@ -361,6 +382,7 @@ export interface ServerEntity extends Entity {
 	trigger?: Interact;
 
 	// boop
+	/** Run the object's response to a nearby boop. */
 	boop?(client: IClient): void;
 	boopX?: number;
 	boopY?: number;
@@ -391,25 +413,37 @@ export interface ServerEntityWithClient extends ServerEntity {
 	client: IClient;
 }
 
+/** Server lifecycle hooks for world or map simulation. */
 export interface Controller {
 	placement?: Point & { footprint: Rect; site?: string; readonly pending?: ServerEntity };
+	/** Initialize the controller with current time in seconds. */
 	initialize(now: number): void;
+	/** Run one server step. Both delta and current time are in seconds. */
 	update(delta: number, now: number): void;
+	/** Release controller resources when the owner is removed. */
 	dispose?(): void;
+	/** Perform work scheduled less frequently than the main simulation. */
 	sparseUpdate?(): void;
+	/** Apply a wall change at tile coordinates. */
 	toggleWall?(x: number, y: number, type: TileType): void;
+	/** Clear walls owned by this controller. */
 	removeWalls?(): void;
 }
 
 export interface AccountService {
+	/** Apply account changes to the record identified by ID. */
 	update(accountId: string, update: AccountUpdate): Promise<void>;
+	/** Save revised settings for the account. */
 	updateSettings(account: IAccount, settings: AccountSettings): Promise<void>;
+	/** Refresh settings for the selected account. */
 	refreshSettings(account: IAccount): Promise<void>;
 	updateAccount: UpdateAccount;
+	/** Store a character's position and pose. */
 	updateCharacterState(characterId: string, state: CharacterState): Promise<void>;
 }
 
 export interface SocketStats {
+	/** Return sent and received byte and packet counters. */
 	stats(): { sent: number; sentPackets: number; received: number; receivedPackets: number; };
 }
 

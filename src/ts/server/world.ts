@@ -94,6 +94,7 @@ function getClientAfkThresholds(client: IClient) {
 	};
 }
 
+/** Authoritative maps, entity index and client sessions for one running game server. */
 export class World {
 	editorDirectory?: string;
 	editorCheckAt?: number;
@@ -122,6 +123,7 @@ export class World {
 	private entityById = new Map<number, ServerEntity>();
 	private reservedIds = new Map<number, string>();
 	private reservedIdsByKey = new Map<string, ReservedID>();
+	/** Bind one configured server and mode to the services that manage player sessions. */
 	constructor(
 		public readonly server: ServerConfig,
 		public readonly mode: ServerMode,
@@ -142,10 +144,12 @@ export class World {
 				!ownsMapInstance(client.map, client)) refreshMap(this, client);
 		});
 	}
+	/** Read the flags configured for this server. */
 	get featureFlags() {
 		return this.server.flags;
 	}
 	// entities
+	/** Current world clock value. The frozen clock returns the stored base value. */
 	get time() {
 		if (this.timeFrozen) {
 			// Return baseTime which is set to maintain the frozen hour
@@ -153,6 +157,7 @@ export class World {
 		}
 		return this.baseTime + Date.now() * this.timeSpeed;
 	}
+	/** Set the game hour and resume the clock at normal speed. */
 	setTime(hour: number) {
 		let newBaseTime = hour * HOUR_LENGTH - (Date.now() % DAY_LENGTH);
 
@@ -166,22 +171,26 @@ export class World {
 		this.timeSpeed = 1.0;
 		this.updateWorldState();
 	}
+	/** Set the frozen flag without choosing a specific hour. */
 	freezeTime() {
 		this.timeFrozen = true;
 		this.frozenHour = undefined;
 		this.updateWorldState();
 	}
+	/** Resume the world clock and clear any fixed hour. */
 	unfreezeTime() {
 		this.timeFrozen = false;
 		this.frozenHour = undefined;
 		this.updateWorldState();
 	}
+	/** Resume the clock with a multiplier clamped to 0.1–10. */
 	setTimeSpeed(speed: number) {
 		this.timeSpeed = Math.max(0.1, Math.min(10, speed));
 		this.timeFrozen = false;
 		this.frozenHour = undefined;
 		this.updateWorldState();
 	}
+	/** Freeze the day cycle at a specified hour modulo 24. */
 	freezeTimeAtHour(hour: number) {
 		// Calculate the time value for the given hour within the current day cycle
 		const hourValue = hour % 24;
@@ -193,6 +202,7 @@ export class World {
 		this.frozenHour = hourValue;
 		this.updateWorldState();
 	}
+	/** Read the current hour, multiplier and freeze settings. */
 	getTimeStatus(): { isFrozen: boolean; isAtSpecificHour: boolean; speed: number; hour: number } {
 		return {
 			isFrozen: this.timeFrozen,
@@ -201,6 +211,7 @@ export class World {
 			hour: this.frozenHour !== undefined ? this.frozenHour : -1,
 		};
 	}
+	/** Apply a live terrain change and invalidate the main minimap when needed. */
 	setTile(map: ServerMap, x: number, y: number, type: TileType) {
 		if (!BETA && map.tilesLocked)
 			return;
@@ -210,6 +221,7 @@ export class World {
 			if (map === this.getMainMap()) this.mainMinimap = undefined;
 		}
 	}
+	/** Forward a wall edit to map controllers at the given tile. */
 	toggleWall(map: ServerMap, x: number, y: number, type: TileType) {
 		for (const controller of map.controllers) {
 			if (controller.toggleWall) {
@@ -217,6 +229,7 @@ export class World {
 			}
 		}
 	}
+	/** Ask map controllers to clear walls. */
 	removeWalls(map: ServerMap) {
 		for (const controller of map.controllers) {
 			if (controller.removeWalls) {
@@ -224,6 +237,7 @@ export class World {
 			}
 		}
 	}
+	/** Build the environment snapshot sent to clients. */
 	getState(): WorldState {
 		return {
 			time: this.time,
@@ -236,6 +250,7 @@ export class World {
 			frozenHour: this.frozenHour,
 		};
 	}
+	/** Apply the world season and holiday and refresh the main minimap. */
 	setSeason(season: Season, holiday: Holiday) {
 		this.season = season;
 		this.holiday = holiday;
@@ -253,9 +268,11 @@ export class World {
 			client.worldState(state, false);
 		}
 	}
+	/** Find a registered entity by runtime ID. A removed entity returns undefined. */
 	getEntityById(id: number) {
 		return this.entityById.get(id);
 	}
+	/** Allocate an unused runtime entity ID. */
 	getNewEntityId() {
 		do {
 			this.maxId = (this.maxId + 1) >>> 0;
@@ -263,6 +280,7 @@ export class World {
 
 		return this.maxId;
 	}
+	/** Index the entity by ID and snap its position to pixels. Region membership is separate. */
 	registerEntity(entity: ServerEntity) {
 		if (DEVELOPMENT) {
 			if (entity.update) {
@@ -279,12 +297,21 @@ export class World {
 		this.entityById.set(entity.id, entity);
 		roundPosition(entity);
 	}
+	/**
+	 * Register the entity and insert it into the region at its tile coordinates.
+	 * @example
+	 * ```ts
+	 * const sign = createSignWithText(16, 15, 'Trail', 'Walk east.');
+	 * world.addEntity(sign, map);
+	 * ```
+	 */
 	addEntity(entity: ServerEntity, map: ServerMap) {
 		this.registerEntity(entity);
 		const region = getRegionGlobal(map, entity.x, entity.y);
 		addToRegion(entity, region, map);
 		return entity;
 	}
+	/** Remove the entity from its region and ID index. Returns whether region removal succeeded. */
 	removeEntity(entity: ServerEntity, map: ServerMap) {
 		let removed = false;
 
@@ -295,6 +322,7 @@ export class World {
 		this.entityById.delete(entity.id);
 		return removed;
 	}
+	/** Search all map regions for an entity when its owning map is unknown. */
 	removeEntityFromSomeMap(entity: ServerEntity) {
 		const map = this.maps.find(m => m.regions.some(r => includes(r.entities, entity)));
 
@@ -309,6 +337,7 @@ export class World {
 		}
 	}
 	// map
+	/** Return the first map installed in this world. */
 	getMainMap() {
 		return this.maps[0];
 	}
@@ -329,6 +358,7 @@ export class World {
 		this.sendChatCommands(client, map);
 		if (map === this.getMainMap()) this.sendMinimap(client);
 	}
+	/** Queue travel to another map at a tile position. Returns false on failed admission, same-map travel or a second pending switch. */
 	switchToMap(client: IClient, map: ServerMap, x: number, y: number, options?: MapSwitchOptions) {
 		if (map.admit && (!this.maps.includes(map) || !map.admit(client))) return false;
 		if (client.map === map) {
@@ -351,6 +381,7 @@ export class World {
 		client.mapSwitching();
 		return true;
 	}
+	/** Apply queued travel and replace region subscriptions. Use switchToMap to request travel. */
 	actualSwitchToMap(client: IClient, map: ServerMap, x: number, y: number) {
 		unsubscribeFromAllRegions(client, false);
 		if (client.map.admit && !client.selected?.client) client.selected = undefined;
@@ -413,6 +444,7 @@ export class World {
 			}
 		}
 	}
+	/** Invalidate pending interactions on the specified map. */
 	cancelMapInteractions(map: ServerMap) {
 		this.forPublishedPlayers(map, client => {
 			client.editorDraft = undefined;
@@ -425,6 +457,7 @@ export class World {
 			if (line[2] === MessageType.System && !this.getEntityById(line[0])) line[0] = client.pony.id;
 		}
 	}
+	/** Refresh sessions after a map publication. */
 	refreshPublishedMap(map: ServerMap) {
 		if (map === this.getMainMap()) this.mainMinimap = undefined;
 		this.forPublishedPlayers(map, client => {
@@ -449,6 +482,7 @@ export class World {
 		});
 	}
 	// main
+	/** Start world and map controllers and restore published layouts. Pass the current time in milliseconds. */
 	initialize(now: number) {
 		this.start = now;
 		this.now = now;
@@ -465,11 +499,13 @@ export class World {
 			this.restoreMap(map);
 		}
 	}
+	/** Load the editor revision and clear pending region updates. */
 	restoreMap(map: ServerMap) {
 		restoreEditor(this, map);
 		if (map.editorIssue) logger.warn(`Map ${map.id}: ${map.editorIssue}`);
 		map.regions.forEach(resetRegionUpdates);
 	}
+	/** Advance the simulation and process queued changes for this tick. */
 	update(delta: number, now: number) {
 		const statsStart = counterNow();
 		let movingEntities = 0;
@@ -671,6 +707,7 @@ timingStart('updateCamera + updateSubscriptions');
 			controllersCount, clientsWithAdds, clientsWithUpdates, clientsWithSays, totalSays,
 			sent, received, sentPackets, receivedPackets);
 	}
+	/** Run less frequent world maintenance outside the main update path. */
 	sparseUpdate(now: number) {
 		timingStart('world.sparseUpdate()');
 
@@ -793,6 +830,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingEnd();
 	}
+	/** Refresh server activity statistics. */
 	updatesStats() {
 		timingStart('updatesStats()');
 
@@ -821,6 +859,7 @@ timingStart('updateCamera + updateSubscriptions');
 			remove(this.offlineClients, c => c.offline && !c.party && c.offlineAt && c.offlineAt.getTime() < removeFrom);
 		}
 	}
+	/** Enter the world admission queue. */
 	joinClientToQueue(client: IClient) {
 		if (client.offline) return;
 		if (this.liveSettings.shutdown) {
@@ -850,6 +889,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		this.joinQueue.push(client);
 	}
+	/** Attach an admitted client to the world. */
 	joinClientToWorld(client: IClient) {
 		timingStart('joinClientToWorld()');
 
@@ -960,6 +1000,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		timingEnd();
 	}
+	/** Look up the connection controlling a pony by its entity ID. */
 	getClientByEntityId(entityId: number) {
 		if (entityId === 0) {
 			return undefined;
@@ -982,6 +1023,7 @@ timingStart('updateCamera + updateSubscriptions');
 
 		return undefined;
 	}
+	/** Remove a departing client from the world. */
 	leaveClient(client: IClient) {
 		client.editorDraft = undefined;
 		removeItem(this.joinQueue, client);
@@ -1031,6 +1073,7 @@ timingStart('updateCamera + updateSubscriptions');
 			if (removed.playerTeleport) removed.playerTeleport.complete(false);
 		}
 	}
+	/** Refresh the relationship bits for two connected accounts after a visibility change. */
 	notifyHidden(by: string, who: string) {
 		const byClient = findClientByAccountId(this, by);
 		const whoClient = findClientByAccountId(this, who);
@@ -1040,9 +1083,11 @@ timingStart('updateCamera + updateSubscriptions');
 			updateEntityPlayerState(whoClient, byClient.pony);
 		}
 	}
+	/** Move the pony to a random point in the current map's spawn area. */
 	resetToSpawn(client: IClient) {
 		Object.assign(client.pony, randomPoint(client.map.spawnArea));
 	}
+	/** Remove the client and schedule disconnect. Force disconnects immediately. Returns false for a missing client. */
 	kick(client: IClient | undefined, leaveReason = 'kicked', reason = LeaveReason.None, force = false) {
 		if (client) {
 			this.notifications.rejectAll(client);
@@ -1063,17 +1108,21 @@ timingStart('updateCamera + updateSubscriptions');
 
 		return !!client;
 	}
+	/** Remove active players and disconnect everyone waiting to join. */
 	kickAll() {
 		this.clients.slice().forEach(c => this.kick(c, 'kickAll'));
 		this.joinQueue.slice().forEach(c => c.disconnect());
 		this.joinQueue = [];
 	}
+	/** Kick the connected player with this account ID. */
 	kickByAccount(accountId: string) {
 		return this.kick(findClientByAccountId(this, accountId), 'kickByAccount');
 	}
+	/** Kick the connected player with this character ID. */
 	kickByCharacter(characterId: string) {
 		return this.kick(findClientByCharacterId(this, characterId), 'kickByCharacter');
 	}
+	/** Refresh the connected client's account data after a database change. */
 	accountUpdated(account: IAccount) {
 		const accountId = account._id.toString();
 		const client = findClientByAccountId(this, accountId);
@@ -1144,11 +1193,13 @@ timingStart('updateCamera + updateSubscriptions');
 		}
 	}
 	// update notification
+	/** Send a restart warning to all active clients. */
 	notifyUpdate() {
 		for (const client of this.clients) {
 			this.notifications.addNotification(client, updateNotification());
 		}
 	}
+	/** Update each connected character's state for this server. */
 	saveClientStates() {
 		for (const client of this.clients) {
 			createAndUpdateCharacterState(client, this.server);
@@ -1177,6 +1228,7 @@ function translateInstance(from: ServerMap, to: ServerMap, x: number, y: number)
 	return isOutsideMap(x, y, to) ? randomPoint(to.spawnArea) : { x, y };
 }
 
+/** Resolve the player's current instance again and translate the position across layout offsets. */
 export function refreshMap(world: World, client: IClient) {
 	const map = findOrCreateMapForClient(world, client.map.id, client);
 
@@ -1188,6 +1240,7 @@ export function refreshMap(world: World, client: IClient) {
 	}
 }
 
+/** Request travel by map ID with an optional named spawn. */
 export function goToMap(world: World, client: IClient, id: string, spawn?: string) {
 	const map = resolveDestination(world, id, client);
 
@@ -1243,12 +1296,14 @@ function findOrCreateMapInstance(world: World, id: string, instance: string, own
 	return map;
 }
 
+/** Resolve the destination for this player. Throws if the ID cannot be resolved. */
 export function findOrCreateMapForClient(world: World, id: string, client: IClient) {
 	const map = resolveDestination(world, id, client);
 	if (!map) throw new Error('Invalid map id: ' + id);
 	return map;
 }
 
+/** Resolve a public or permitted private map instance for the client. */
 export function resolveDestination(world: World, id: string, client: IClient) {
 	const map = world.maps.find(m => !m.instance && m.id === id);
 
@@ -1280,6 +1335,7 @@ function updateClientCamera(client: IClient) {
 	}
 }
 
+/** Notify friends of a presence or character change. */
 export function publishFriendPresence(world: World, client: IClient, characterChanged = false) {
 	if (client.accountSettings.hidden || client.shadowed || !client.friends.size) return;
 	const data = characterChanged ? toFriendOnline(client) : friendPresence(client);
@@ -1288,19 +1344,23 @@ export function publishFriendPresence(world: World, client: IClient, characterCh
 	}
 }
 
+/** Find the player's friends currently connected to this world. */
 export function findAllOnlineFriends(world: World, client: IClient) {
 	return compact(Array.from(client.friends.keys())
 		.map(account => findClientByAccountId(world, account)));
 }
 
+/** Look up a connected session by account ID. */
 export function findClientByAccountId(world: World, accountId: string) {
 	return world.clientsByAccount.get(accountId);
 }
 
+/** Look up a connected session by character ID. */
 export function findClientByCharacterId(world: World, characterId: string) {
 	return world.clients.find(c => c.characterId === characterId);
 }
 
+/** Return up to twelve entries ordered by distance from the specified account. */
 export function findClientsAroundAccountId(world: World, accountId: string): AroundEntry[] {
 	const client = findClientByAccountId(world, accountId);
 

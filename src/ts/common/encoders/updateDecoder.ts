@@ -6,18 +6,22 @@ import { decodeString } from 'ag-sockets/dist/utf8';
 import { DecodedUpdate, DecodedRegionUpdate, TileUpdate, UpdateFlags } from '../interfaces';
 import { tileWidth, tileHeight, MAX_VELOCITY } from '../constants';
 
+/** Scale a signed 16-bit sample to game velocity. */
 export function readVelocity(reader: BinaryReader) {
 	return (readInt16(reader) * MAX_VELOCITY) / 0x8000;
 }
 
+/** Convert a signed horizontal pixel coordinate to tiles. */
 export function readCoordX(reader: BinaryReader) {
 	return readInt16(reader) / tileWidth;
 }
 
+/** Convert a signed vertical pixel coordinate to tiles. */
 export function readCoordY(reader: BinaryReader) {
 	return readInt16(reader) / tileHeight;
 }
 
+/** Initialize a decoded entity record before applying the fields present in a packet. */
 export function emptyUpdate(id: number): DecodedUpdate {
 	return {
 		id,
@@ -39,6 +43,7 @@ export function emptyUpdate(id: number): DecodedUpdate {
 	};
 }
 
+/** Read one region packet including entities, removals and tile data. */
 export function decodeUpdate(data: Uint8Array): DecodedRegionUpdate {
 	const reader = createBinaryReader(data);
 	const x = readUint16(reader);
@@ -73,6 +78,7 @@ export function decodeUpdate(data: Uint8Array): DecodedRegionUpdate {
 	return { x, y, updates, removes, tiles, tileData };
 }
 
+/** Decode one entity change. The end marker returns undefined. */
 export function readOneUpdate(reader: BinaryReader): DecodedUpdate | undefined {
 	if (reader.offset >= reader.view.byteLength)
 		return undefined;

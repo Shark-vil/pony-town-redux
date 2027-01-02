@@ -308,7 +308,7 @@ The [configuration template](config-template.json) includes Town, Expedition on 
 
 ### Optional Expedition server
 
-Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Use the [local manager](#manage-a-local-test-server) to start both entries and restart after editing the configuration. Play lists both entries. An unknown mode stops startup.
+Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the template’s `demo` entry. If it is missing, keep the town ID and add a server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Use the [local manager](#manage-a-local-test-server) to start both entries and restart after editing the configuration. Play lists both entries. An unknown mode stops startup.
 
 Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [reward rule](src/ts/modes/expedition/server/rules/index.ts). [Try a live edit](#try-an-expedition-rule) in development. For production, rebuild and restart.
 
@@ -542,7 +542,10 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 
 ## Customization
 
-Start with the [developer guide](docs/README.md) to change a sign or [find an API](docs/README.md#find-an-api). Follow [network messages](docs/README.md#network-messages) to trace a request, its reply and who sees the result. Follow [installing a mode](docs/guide/distribution.md) to upgrade or restore reviewed source. The [framework plan](plans/framework.md) tracks supported features and remaining trials.
+- **First mode** · [Start a local game](docs/guide/setup.md) → [Create Meadow](docs/guide/mode.md) → [Share a token](docs/guide/network-sdk.md)
+- **Interface** · [Show a counter](docs/guide/panel.md) → [Handle a button](docs/guide/button.md)
+- **API** · [Find a symbol](docs/README.md#find-an-api) or [trace a request and its recipients](docs/README.md#network-messages)
+- **Maintenance** · [Install or restore a mode](docs/guide/distribution.md) and [check framework support](plans/framework.md)
 
 After the first game build, run `npm ci --prefix docs` once and `npm run docs:dev` from the game root to [preview the guides and API](docs/README.md#build-the-documentation).
 

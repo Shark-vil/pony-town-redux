@@ -31,6 +31,7 @@ const SECE = 0x0000bc0e;
 const PI2 = Math.PI * 2;
 const DIRS_ANGLE = DIRS.length / PI2;
 
+/** Return the walking or trotting speed, or zero for other poses. */
 export function flagsToSpeed(flags: EntityState): number {
 	const state = flags & EntityState.PonyStateMask;
 
@@ -43,16 +44,19 @@ export function flagsToSpeed(flags: EntityState): number {
 	}
 }
 
+/** Look up one of 16 clockwise direction vectors starting at north. Diagonals have different lengths. */
 export function dirToVector(dir: number): Point {
 	const [x, y] = DIRS[(dir | 0) % DIRS.length];
 	return { x, y };
 }
 
+/** Round a heading to the nearest direction index. East is 4 and south is 8. */
 export function vectorToDir(x: number, y: number): number {
 	const angle = Math.atan2(x, -y);
 	return Math.round((angle < 0 ? angle + PI2 : angle) * DIRS_ANGLE) % DIRS.length;
 }
 
+/** Decoded movement sample with tile position and pixel viewport. */
 export interface Movement {
 	x: number;
 	y: number;
@@ -65,6 +69,7 @@ export interface Movement {
 export const POSITION_MIN = 0;
 export const POSITION_MAX = 100000;
 
+/** Pack one movement sample into five words. Tile positions are clamped and quantized to pixels. */
 export function encodeMovement(
 	x: number, y: number, dir: number, flags: EntityState, time: number, camera: Rect
 ): [number, number, number, number, number] {
@@ -90,6 +95,7 @@ export function encodeMovement(
 	];
 }
 
+/** Unpack a sample at pixel centers. Server movement checks still apply. */
 export function decodeMovement(a: number, b: number, c: number, d: number, e: number): Movement {
 	a = (a >>> 0) ^ SECA;
 	b = (b >>> 0) ^ SECB;
@@ -114,10 +120,12 @@ export function decodeMovement(a: number, b: number, c: number, d: number, e: nu
 	return { x, y, dir, flags, time, camera: rect(camX, camY, camW, camH) };
 }
 
+/** Use horizontal velocity to determine facing, keeping the previous direction at rest. */
 export function isMovingRight(vx: number, right: boolean): boolean {
 	return vx < 0 ? false : (vx > 0 ? true : right);
 }
 
+/** Use the entity's facing bit when horizontal velocity is zero. */
 export function shouldBeFacingRight(entity: Entity): boolean {
 	return isMovingRight(entity.vx, hasFlag(entity.state, EntityState.FacingRight));
 }

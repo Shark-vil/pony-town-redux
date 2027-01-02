@@ -22,6 +22,7 @@ function rights(client: IClient) {
 	return client.partyPermissions === undefined ? PartyPermission.Save : client.partyPermissions;
 }
 
+/** Require all requested permission bits on this player's current party membership. */
 export function hasPartyPermission(client: IClient, permission: PartyPermission) {
 	return (rights(client) & permission) === permission;
 }
@@ -51,19 +52,23 @@ function findClientInParties(parties: ServerParty[], accountId: string) {
 	return { party: undefined, index: 0 };
 }
 
+/** Manage parties, invitations and member updates for one world. */
 export class PartyService {
 	parties: ServerParty[] = [];
 	partyChanged = new Subject<IClient>();
 	private id = 0;
 	private limiter = new ActionLimiter(INVITE_REJECTED_TIMEOUT, INVITE_REJECTED_LIMIT);
+	/** Connect party events and invitations to the notification service. */
 	constructor(
 		private notificationService: NotificationService,
 		private reportInviteLimit: (client: IClient) => void,
 	) {
 	}
+	/** Release the party request limiter. */
 	dispose() {
 		this.limiter.dispose();
 	}
+	/** Dispatch a party request after checking the sender and current membership. */
 	manage(client: IClient, request: PartyRequest) {
 		if (!request || client.offline || client.shadowed) return;
 		if (request.action === 'join') return this.join(client, request.code);
@@ -120,6 +125,7 @@ export class PartyService {
 		}
 		this.sendPartyUpdateToAll(party);
 	}
+	/** Attempt to join using the supplied invitation code. */
 	join(client: IClient, code: string) {
 		if (typeof code !== 'string' || client.offline || client.party || client.shadowed) return;
 		const party = this.parties.find(p => p.invite && p.invite.code === code.trim() && p.invite.expires > Date.now());
@@ -133,6 +139,7 @@ export class PartyService {
 		}
 		this.addMember(party, client);
 	}
+	/** Reconcile existing party membership when a client connects. */
 	clientConnected(client: IClient) {
 		const { party, index } = findClientInParties(this.parties, client.accountId);
 
@@ -154,6 +161,7 @@ export class PartyService {
 			this.sendPartyUpdateToAll(party);
 		}
 	}
+	/** Update the member's connection status and pending invitations. */
 	clientDisconnected(client: IClient) {
 		// An unanswered invitation can belong to more than one party. Disconnect is not a rejection.
 		for (let i = this.parties.length - 1; i >= 0; i--) {
@@ -183,6 +191,7 @@ export class PartyService {
 			}, LEADER_TIMEOUT);
 		}
 	}
+	/** Request removal of another member from the party. */
 	remove(leader: IClient, client: IClient) {
 		const party = leader.party;
 
@@ -219,6 +228,7 @@ export class PartyService {
 
 		this.cleanupParty(party);
 	}
+	/** Send a party invitation subject to membership and invitation limits. */
 	invite(leader: IClient, client: IClient) {
 		let party = leader.party;
 
@@ -285,11 +295,13 @@ export class PartyService {
 			this.partyChanged.next(leader);
 		}
 	}
+	/** Withdraw the current member from the party. */
 	leave(client: IClient) {
 		if (client.party) {
 			this.remove(client.party.leader, client);
 		}
 	}
+	/** Transfer leadership to another eligible member. */
 	promoteLeader(leader: IClient, client: IClient) {
 		const party = leader.party;
 
@@ -311,6 +323,7 @@ export class PartyService {
 		party.leader = client;
 		this.sendPartyUpdateToAll(party);
 	}
+	/** Process offline members and expired party state. */
 	cleanupParties() {
 		const now = Date.now();
 

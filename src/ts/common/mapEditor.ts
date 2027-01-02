@@ -123,6 +123,7 @@ export function projectScenery(originals: Map<string, SceneryObject>, layout: Ed
 }
 
 // Registered travel groups put the trigger and sign last. A duplicate owns its own barrel.
+/** Choose visible group parts for seasonal, disabled and duplicated scenery. */
 export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[], holly?: T[]) {
 	if (item.holly && holly?.length) return parts.concat(holly);
 	const shown = item.disabled ? parts.slice(0, -2) : parts;
@@ -130,10 +131,12 @@ export function groupParts<T>(item: SceneryObject, parts: T[], attachment?: T[],
 }
 
 // The Town builder samples cosmetic variants on each load. Save the common post shape.
+/** Normalize wooden fence pole variants to the same anchor key. */
 export function sceneryAnchorKey(sprite: string) {
 	return /^wooden-fence-pole-[1-5]$/.test(sprite) ? 'wooden-fence-pole-1' : sprite;
 }
 
+/** Create a version 1 base scenery record. The original uses its own ID as the source. */
 export function sceneryRoot(id: string, sprite: string, x: number, y: number, sign?: SignInfo, holly = false): SceneryObject {
 	const root: SceneryObject = { id, source: id, version: 1, sprite: sceneryAnchorKey(sprite), x, y, label: '', collision: 'sprite', range: sign ? sign.maxRange ?? 5 : 4 };
 	if (sign) root.signKind = sign.kind;
@@ -142,6 +145,7 @@ export function sceneryRoot(id: string, sprite: string, x: number, y: number, si
 }
 
 // Derive positions from the original anchors in pixels so repeated moves never separate attachments.
+/** Translate a part relative to its anchor on the pixel grid. Returns tile coordinates. */
 export function sceneryPosition(root: Point, anchor: Point, part: Point) {
 	return {
 		x: (Math.floor(root.x * tileWidth) + Math.round((part.x - anchor.x) * tileWidth)) / tileWidth,
@@ -162,6 +166,7 @@ export function plantPosition(field: SceneryObject | undefined, offset: Point, b
 	return pos.x === before.x && pos.y === before.y || soil === undefined || tile(pos.x, pos.y) === soil ? pos : undefined;
 }
 
+/** Count placed objects and duplicate scenery, excluding original scenery. */
 export function copyCount(layout: EditorLayout) {
 	return layout.objects.length + (layout.scenery?.reduce((count, item) => count + Number(item.id !== item.source), 0) || 0);
 }

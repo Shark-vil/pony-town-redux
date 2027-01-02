@@ -27,11 +27,13 @@ function writeCoordY(writer: BinaryWriter, value: number) {
 	writeInt16(writer, (value * tileHeight) | 0);
 }
 
+/** Start the region packet with its column and row. */
 export function writeRegionHeader(writer: BinaryWriter, x: number, y: number) {
 	writeUint16(writer, x);
 	writeUint16(writer, y);
 }
 
+/** Write one entity change using the selected update fields. */
 export function writeOneUpdate(
 	writer: BinaryWriter, entity: UpdateSource, flags: UpdateFlags, x: number, y: number, vx: number, vy: number,
 	options: EntityOrPonyOptions | undefined, action: Action, playerState: EntityPlayerState
@@ -95,6 +97,7 @@ export function writeOneUpdate(
 	}
 }
 
+/** End the entity stream and write removals, tile changes and optional tile data. */
 export function writeRegionEnd(
 	writer: BinaryWriter, tileData: Uint8Array | null,
 	delta?: { entityRemoves: number[]; tileUpdates: TileUpdate[]; }

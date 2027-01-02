@@ -34,4 +34,4 @@ Check the original route before changing the running game. Stop the test process
 - With a moderator account on the original town map, use `/tp 122.5 74.5`. Bring the observer nearby. Close chat and hold D for about a second at a trot. Expect roughly two tiles east in the original build and three with the edit. Compare the motion and stopping point on both screens. Key timing and frame rate affect this distance. Use the fixed test for the exact numbers.
 - Repeat from `/tp 116 71` for about four tiles on dry ground in both builds. Start at `/tp 116 70.6` to hit the tree near x = 118. Move a little south, then east to pass it. Without moderator commands, choose a clear strip of water and a tree and use the same landmarks in both runs.
 
-Restore `0.5` and `10.7`, repeat the checks and rebuild, restart and reload. Rejoin town and [Expedition](./index.md#start-expedition).
+Restore `0.5` and `10.7`, repeat the checks and rebuild, restart and reload. Rejoin town and [Expedition](./setup.md).

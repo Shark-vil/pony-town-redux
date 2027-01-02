@@ -1,6 +1,6 @@
 # Choose recipients and sync state
 
-Use two independent [Expedition sessions](./index.md#start-expedition) to compare a private reply, a shared world change and a reconnect. Start with fresh characters, the default rules and an empty chest on a disposable server. Keep that process running through the test.
+Use two independent [Expedition sessions](./setup.md) to compare a private reply, a shared world change and a reconnect. Start with fresh characters, the default rules and an empty chest on a disposable server. Keep that process running through the test.
 
 ## Follow one harvest
 

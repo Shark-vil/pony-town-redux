@@ -27,6 +27,7 @@ import type { World } from './world';
 const available = new Set(editorEntities.map(item => item.type));
 
 // The mode builds the actual terrain and scenery. Removing the overlay reveals this instance's current template.
+/** Construct a base layout from this map's original dimensions. */
 export function defaults(map: ServerMap): EditorLayout {
 	return {
 		width: map.editor?.baseWidth || map.width, height: map.editor?.baseHeight || map.height,
@@ -34,10 +35,12 @@ export function defaults(map: ServerMap): EditorLayout {
 	};
 }
 
+/** Return the active layout or the base layout when no publication exists. */
 export function published(map: ServerMap): EditorLayout {
 	return map.editor?.layout || defaults(map);
 }
 
+/** Check a placed object's fields and binding against the permitted layout and operations. */
 export function validObject(item: MapObject, layout: EditorBounds, operations?: readonly MapOperation[]) {
 	return !!item && Object.getPrototypeOf(item) === Object.prototype && typeof item.id === 'string' && /^[\da-f-]{36}$/.test(item.id) &&
 		typeof item.sprite === 'string' && available.has(getEntityType(item.sprite)) &&
@@ -54,6 +57,7 @@ function validBounds({ width, height, offsetX, offsetY }: EditorBounds) {
 		offsetX < width && offsetY < height;
 }
 
+/** Validate map bounds, terrain and objects before applying a revision. */
 export function validLayout(layout: EditorLayout, operations?: readonly MapOperation[]) {
 	if (!layout || !validBounds(layout) || !Array.isArray(layout.objects) || layout.objects.length > HOUSE_ENTITY_LIMIT ||
 		!Array.isArray(layout.tiles) || layout.tiles.length > EDITOR_PAINT_LIMIT ||
@@ -129,6 +133,7 @@ function blockers(map: ServerMap, bounds: EditorLayout) {
 	return list;
 }
 
+/** Change one map edge by a signed number of eight-tile regions. */
 export function resize(map: ServerMap, layout: EditorLayout, edge: EditorEdge, regions: number) {
 	if (!['north', 'south', 'west', 'east'].includes(edge) || !Number.isSafeInteger(regions) || !regions) return;
 	const distance = regions * REGION_SIZE;
@@ -235,6 +240,7 @@ function fixedGround(map: ServerMap, layout: EditorLayout, docks = dockPlan(map,
 	return cells;
 }
 
+/** Check proposed terrain against reserved ground and scenery footprints. */
 export function checkElevation(world: World, map: ServerMap, layout: EditorLayout) {
 	const cells = fixedGround(map, layout);
 	const mark = (n: number) => { cells[n] = 1; };
@@ -249,6 +255,7 @@ export function checkElevation(world: World, map: ServerMap, layout: EditorLayou
 	return elevationPlan(layout, cells);
 }
 
+/** Build the map editor preview data for this viewer and draft. */
 export function scene(world: World, map: ServerMap, client: IClient, layout: EditorLayout): EditorScene {
 	const scenery: EditorScene['scenery'] = [];
 	const crops: EditorScene['crops'] = {}, plants: EditorScene['plants'] = {};
@@ -373,11 +380,13 @@ function obstruction(map: ServerMap, candidate: ServerMap, tiles: Uint8Array, dx
 	return '';
 }
 
+/** Check scripted copies for conflicts with installed objects and variable addresses. */
 export function logicConflict(world: World, map: ServerMap, layout: EditorLayout) {
 	const scripted = layout.objects.filter(o => o.logic);
 	return scripted.length ? mapLogic(world, map).conflict(scripted.map(o => o.logic!.key), scripted) : undefined;
 }
 
+/** Validate a candidate revision and prepare it for installation. A string describes a failure. */
 export function prepareLayout(world: World, map: ServerMap, layout: EditorLayout, revision: number, previous?: EditorLayout) {
 	if (!validLayout(layout, world.mode.operations)) return 'Invalid map bounds, tile or placed object.';
 	const previousError = previous && sceneryError(map, previous);
