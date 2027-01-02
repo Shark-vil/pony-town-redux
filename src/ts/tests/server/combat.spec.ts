@@ -6,6 +6,7 @@ import { MapType, TileType } from '../../common/interfaces';
 import { createDefaultPony } from '../../common/ponyInfo';
 import { updateTileIndices } from '../../common/terrain';
 import { obstruction } from '../../common/trace';
+import { standardWeapons } from '../../common/weapons';
 import { isInWaterAt } from '../../common/worldMap';
 import { Combat } from '../../server/combat';
 import { town } from '../../server/maps/town';
@@ -87,6 +88,49 @@ describe('Map combat', () => {
 		expect(body.x).closeTo(x - .2, .001);
 		fence(6);
 		expect(combat.moveNpc(npc, [4, 3.5])).false;
+	});
+
+	it('fires into space, stops at cover, and only hits live NPCs along the ray in order', () => {
+		const combat = new Combat(world, map, { ...defs, weapons: { beam: { ...standardWeapons.rifle, hits: 2 } } });
+		const player = combat.join(client, () => {})!;
+		const other = combat.join(join(6), () => {})!;
+		const enemies = [11, 9, 8].map(x => combat.spawnNpc('scout', [x, 3.5], () => {})!);
+		const fire = (x: number, y: number) => combat.attack(player, 'beam', [x, y], [other, ...enemies]);
+		expect(fire(7, 3.5)).undefined;
+		combat.equip(player, 'beam');
+		expect(fire(NaN, 0)).undefined;
+		expect(fire(5, 3.5)).undefined;
+		expect(fire(-500, 3.5)).include({ x: 0, wall: false });
+		expect(fire(7, 3.5)).undefined;
+		expect(combat.get(player)!.ammo).equal(11);
+		world.now += 640;
+		const wall = fence();
+		const blocked = fire(14, 3.5)!;
+		expect(blocked).include({ x: 7, wall: true });
+		expect(blocked.hits).empty;
+		world.removeEntity(wall, map);
+		world.now += 640;
+		expect(fire(6, 3.5)!.hits.map(h => h.x)).eql([8, 9]);
+		expect(combat.get(other)!.health).equal(100);
+		expect(combat.get(enemies[0])!.health).equal(40);
+		expect(combat.get(player)!.ammo).equal(9);
+	});
+
+	it('swings in a forward arc, sharing cooldown and preserving ammunition across switches', () => {
+		const combat = new Combat(world, map, { ...defs, weapons: standardWeapons });
+		const player = combat.join(client, () => {})!;
+		const enemies = [[4, 3.5], [6, 4], [7, 3.5]].map(([x, y]) => combat.spawnNpc('scout', [x, y], () => {})!);
+		combat.equip(player, 'pistol');
+		combat.attack(player, 'pistol', [5, 8], enemies);
+		combat.equip(player, 'bat');
+		const swing = () => combat.attack(player, 'bat', [10, 3.5], enemies);
+		expect(swing()).undefined;
+		world.now += 480;
+		expect(swing()!.hits.map(h => h.x)).eql([6]);
+		expect(combat.get(enemies[1])!.health).equal(15);
+		combat.equip(player, 'pistol');
+		expect(combat.get(player)!.ammo).equal(11);
+		expect(combat.attack(player, 'pistol', [10, 3.5], enemies)).undefined;
 	});
 
 	it('sweeps both directions across a one-pixel obstacle and debits precisely one round per accepted hit', () => {

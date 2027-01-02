@@ -77,3 +77,4 @@ Follow the [demo brief](zombie-survival-prompt.md) and the [plan index](README.m
 
 - 03:06–03:10 · Compared the supplied poses with the pistol, saddle and muzzle anchors. Read the editor, collision, mode channel, shooting and horde code. Checked the current arena at 1397 × 629 as a baseline for the shop and streets. Requested an independent review of Town permissions and compatibility.
 - 03:10–03:12 · Added an editor-only Invisible wall object. The collision tile is shared by server and client and works without a gameplay sprite. Stripes are drawn after the editor preview, outside Playtest. Verified placement, publication, blocking a shot, the solid footprint and rollback. All 170 focused editor and catalog tests passed.
+Added the shared pistol, rifle and bat, bounded weapon messages and authoritative directional shots and melee sweeps. Checked misses, a one-pixel wall, multi-hit order, player immunity, switch cooldown and ammo in 12 passing combat tests.

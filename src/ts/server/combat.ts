@@ -7,6 +7,7 @@ import { isScalar, objectPrefix, playerPrefix, SPAWN_LIMIT, Vector } from '../co
 import { roundPosition } from '../common/positionUtils';
 import { obstruction } from '../common/trace';
 import { distance } from '../common/utils';
+import type { Shot, Weapon } from '../common/weapons';
 import { isInWaterAt } from '../common/worldMap';
 import { encryptInfo } from './characterUtils';
 import { moveTowards, setEntityName, updateEntity, updateEntityVelocity } from './entityUtils';
@@ -17,8 +18,6 @@ import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { findEntitiesInBounds } from './serverMap';
 import type { World } from './world';
 
-/** @inline */
-interface Weapon { damage: number; range: number; cooldownMs: number; rounds: number; }
 /** @inline */
 interface Npc { name: string; appearance: PonyInfo; health: number; speed: number; swims?: boolean; }
 
@@ -41,6 +40,7 @@ interface Fighter {
 	death: (ref: string) => void;
 	valid: () => boolean;
 	weapon: string;
+	firearm?: string;
 	ammo: number;
 	nextShot: number;
 	speed: number;
@@ -71,7 +71,8 @@ export class Combat {
 		if (!amount(definitions.health)) throw new Error('Invalid starting health');
 		this.spawns = entries(definitions.spawns, spots => spots.length > 0 && spots.length <= 128 &&
 			spots.every(v => isScalar('vector', v) && v[0] >= 0 && v[1] >= 0 && v[0] < map.width && v[1] < map.height));
-		this.weapons = entries(definitions.weapons, w => amount(w.damage) && amount(w.rounds) && Number.isFinite(w.range) && w.range > 0 && w.range <= 32 &&
+		this.weapons = entries(definitions.weapons, w => amount(w.damage) && (w.melee ? w.melee === true && w.rounds === 0 : amount(w.rounds)) &&
+			(w.hits === undefined || amount(w.hits) && w.hits <= 3) && Number.isFinite(w.range) && w.range > 0 && w.range <= 32 &&
 			Number.isInteger(w.cooldownMs) && w.cooldownMs >= 100 && w.cooldownMs <= 60000);
 		this.npcs = entries(definitions.npcs, n => amount(n.health) && Number.isFinite(n.speed) && n.speed >= .1 && n.speed <= 6 &&
 			(n.swims === undefined || typeof n.swims === 'boolean') && isScalar('string', n.name) && !!n.name.trim());
@@ -208,13 +209,16 @@ export class Combat {
 		const f = this.current(ref);
 		if (!weapon || !f?.health || !f.body.client || f.weapon === key) return false;
 		f.weapon = key;
-		f.ammo = weapon.rounds;
+		if (!weapon.melee && f.firearm !== key) {
+			f.firearm = key;
+			f.ammo = weapon.rounds;
+		}
 		return true;
 	}
 
 	refill(ref: string | null, rounds: number) {
 		const f = this.current(ref);
-		if (!f?.health || !f.weapon || !amount(rounds) || f.ammo + rounds > 10000) return false;
+		if (!f?.health || !f.firearm || !amount(rounds) || f.ammo + rounds > 10000) return false;
 		f.ammo += rounds;
 		return true;
 	}
@@ -222,7 +226,7 @@ export class Combat {
 	/** A rejected shot spends nothing. No user callback runs between validation and the hit. */
 	shoot(player: string | null, weapon: string, target: string | null, aim: Vector) {
 		const from = this.current(player), to = this.get(target), w = this.weapons.get(weapon);
-		if (!from?.health || !from.body.client || !to?.health || to.body.client || !w || from.weapon !== weapon ||
+		if (!from?.health || !from.body.client || !to?.health || to.body.client || !w || w.melee || from.weapon !== weapon ||
 			!from.ammo || this.world.now < from.nextShot || !isScalar('vector', aim)) return false;
 		const end = point(aim);
 		if (distance(end, to.body) > .65 || distance(from.body, to.body) > w.range ||
@@ -233,6 +237,43 @@ export class Combat {
 		if (!this.damage(target, w.damage)) return false;
 		this.definitions.onShot?.(client, weapon, to.body, !to.health);
 		return true;
+	}
+
+	/** A direction costs a round even on a miss. Only NPCs selected by the map can take damage. */
+	attack(player: string | null, weapon: string, aim: Vector, targets: readonly string[]): Shot | undefined {
+		const f = this.current(player), w = this.weapons.get(weapon);
+		if (!f?.health || !f.body.client || !w || f.weapon !== weapon || !w.melee && !f.ammo ||
+			this.world.now < f.nextShot || !isScalar('vector', aim)) return;
+		const { x, y, id } = f.body;
+		const length = Math.hypot(aim[0] - x, aim[1] - y);
+		if (!Number.isFinite(length) || length < .001) return;
+		const dx = (aim[0] - x) / length, dy = (aim[1] - y) / length;
+		const edge = (at: number, dir: number, size: number) => dir > 0 ? (size - .001 - at) / dir : dir < 0 ? -at / dir : Infinity;
+		const reach = Math.min(w.range, edge(x, dx, this.map.width), edge(y, dy, this.map.height));
+		const end = { x: Math.max(0, x + dx * reach), y: Math.max(0, y + dy * reach) };
+		const wall = obstruction(this.map, f.body, end, false);
+		const limit = wall ? distance(f.body, wall) : reach;
+		const candidates = [];
+		for (const ref of new Set(targets)) {
+			const npc = this.get(ref);
+			if (!npc?.health || npc.body.client) continue;
+			const vx = npc.body.x - x, vy = npc.body.y - y, d = Math.hypot(vx, vy);
+			const along = vx * dx + vy * dy;
+			if (d > w.range || along < 0) continue;
+			if (w.melee ? along < d * .45 : along > limit || Math.abs(vx * dy - vy * dx) > .55) continue;
+			if (!obstruction(this.map, f.body, npc.body, false)) candidates.push({ npc, d });
+		}
+		if (!w.melee) f.ammo--;
+		f.nextShot = this.world.now + w.cooldownMs;
+		const hits: Shot['hits'] = [];
+		for (const { npc } of candidates.sort((a, b) => a.d - b.d)) {
+			const { id: target, x, y } = npc.body;
+			if (this.damage(npc.ref, w.damage)) hits.push({ target, x, y, lethal: !npc.health });
+			if (hits.length === (w.hits || 1)) break;
+		}
+		const stop = !w.melee && hits.length === (w.hits || 1) ? hits[hits.length - 1] : undefined;
+		const at = stop || wall || end;
+		return { player: id, weapon, x: at.x, y: at.y, wall: !stop && !!wall, hits };
 	}
 
 	remove(ref: string) {
