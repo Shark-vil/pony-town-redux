@@ -74,31 +74,6 @@ function getTracks(season: Season, holiday: Holiday, map: MapType) {
 	}
 }
 
-const FADE_TRACKS = true;
-
-function fadeOut(track: Track, id: number, volume: number) {
-	const howl = track && track.howl;
-
-	if (howl) {
-		if (FADE_TRACKS) {
-			howl
-				.fade(volume, 0, 1000, id)
-				.once('fade', () => howl.pause(id).stop(id), id);
-		} else {
-			howl
-				.volume(0, id)
-				.pause(id)
-				.stop(id);
-		}
-	}
-}
-
-function fadeIn(track: Track, id: number, volume: number) {
-	if (track && track.howl) {
-		track.howl.fade(0, volume, 1000, id);
-	}
-}
-
 interface Instance {
 	id: number;
 	track: Track;
@@ -113,7 +88,6 @@ export class Audio {
 	private volume = 0;
 	private loops = 0;
 	private playing = false;
-	private stopped: Instance[] = [];
 	private instance?: Instance;
 	private allTracks: Track[] = [];
 
@@ -210,7 +184,7 @@ export class Audio {
 
 				if (this.volume) {
 					if (this.instance) {
-						this.resumeInstance(this.instance);
+						this.instance = this.playTrack(this.instance.track, this.instance.id);
 					} else {
 						this.playRandomTrack();
 					}
@@ -221,15 +195,8 @@ export class Audio {
 		}
 	}
 	playOrSwitchToRandomTrack() {
-		if (FADE_TRACKS) {
-			if (this.playing && this.volume) {
-				this.playRandomTrack();
-			} else {
-				this.play();
-			}
-		} else {
-			this.play();
-		}
+		if (this.playing && this.volume) this.playRandomTrack();
+		else this.play();
 	}
 	pause() {
 		// A fade-out schedules a stop that can silence a rapid resume of the same Howler ID.
@@ -248,7 +215,6 @@ export class Audio {
 		}
 	}
 	touch() {
-		this.stopInstances();
 		if (this.playing) this.setInstanceVolume(this.instance, this.volume);
 	}
 	private switchToTrack(track: Track) {
@@ -290,26 +256,25 @@ export class Audio {
 			this.playRandomTrack();
 		}
 	}
-	private playTrack(track: Track): Instance {
+	private playTrack(track: Track, resume?: number): Instance {
 		this.prepareTrack(track);
-		const id = track.howl!.play();
-		fadeIn(track, id, this.volume);
+		const howl = track.howl!;
+		const id = howl.play(resume);
+		// A cached HTML5 track can still be waiting for its play promise when play() returns.
+		howl.once('play', () => {
+			if (this.instance?.id !== id) howl.stop(id);
+			else if (this.playing && this.volume) howl.fade(0, this.volume, 1000, id);
+			else howl.pause(id);
+		}, id);
 		return { id, track };
 	}
-	private resumeInstance({ track, id }: Instance) {
-		track.howl!.play(id);
-		fadeIn(track, id, this.volume);
-	}
 	private stopInstance(instance: Instance | undefined) {
-		if (instance) {
-			this.stopped.push(instance);
-		}
-
-		this.stopInstances();
-	}
-	private stopInstances() {
-		this.stopped.forEach(({ track, id }) => fadeOut(track, id, this.volume));
-		this.stopped = this.stopped.filter(({ track, id }) => track.howl!.playing(id));
+		if (!instance) return;
+		const { id, track } = instance;
+		const howl = track.howl!;
+		// Fade only once. Howler can recycle the same audio element for the next wave.
+		if (this.volume && howl.playing(id)) howl.fade(this.volume, 0, 1000, id).once('fade', () => howl.stop(id), id);
+		else howl.stop(id);
 	}
 	private setInstanceVolume(instance: Instance | undefined, volume: number) {
 		if (instance) {
@@ -329,6 +294,7 @@ export class Audio {
 				src: track.src,
 				loop: true,
 				html5: true,
+				volume: 0,
 			});
 
 			track.howl.on('end', id => this.onEnd(id));
