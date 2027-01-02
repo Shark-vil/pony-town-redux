@@ -21,6 +21,9 @@ export default {
     "Add a server-only mode": "/mode.html"
   },
   "excludeInternal": true,
+  "externalSymbolLinkMappings": {
+    "pony-town": { "PonyInfo": "/engine/interfaces/common_interfaces.PonyInfo.html" }
+  },
   // The engine reference owns these types. The guide links both sides of a registered operation.
   "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Rect", "Contract", "Message", "BuildSound", "Offer", "MapObject"],
   "disableGit": true,
