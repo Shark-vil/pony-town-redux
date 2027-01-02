@@ -1,6 +1,6 @@
 # Zombie Survival
 
-Defend an island cabin in a private match while other parties play on the same server. Use the lobby to compare a [Blueprint graph](#try-the-practice-signs) with its TypeScript implementation.
+Defend Night Mart in an abandoned city in a private match while other parties play on the same server. Use the lobby to compare a [Blueprint graph](#try-the-practice-signs) with its TypeScript implementation.
 
 ## Start a local server
 
@@ -11,7 +11,7 @@ Use a disposable database and the [game setup](https://github.com/Shark-vil/pony
   "id": "siege",
   "mode": "survival",
   "name": "Zombie Survival",
-  "desc": "Co-op · Defend an island cabin. Leaving ends your participation. Match progress resets on return.",
+  "desc": "Defend Night Mart against three waves. Match progress resets on return.",
   "port": 8094,
   "host": "localhost:8094",
   "local": "localhost:8094",
@@ -32,7 +32,7 @@ On Windows, run `.\server.cmd start` in PowerShell. Open the URL printed by the 
 
 Choose **Enable sound effects & music** in the lobby or during preparation. If one channel is already on, the button offers the other. This saves the game's sound preferences in this browser. The shortcut sets muted music to 40% and leaves a nonzero volume alone. To control the two separately, use **Settings → Music** and the **Sound effects → UI and other sounds** checkboxes in game settings.
 
-The cabin darkens during each attack. The instrumental track *Nightwatch* loops through **Defend** and the island playlist returns between waves. Pause and volume work during the attack. Previous and Next become available again when the playlist returns. Nearby growls come from the direction of the zombies. A bite sounds different from a strike against boards.
+The block darkens during each attack. The instrumental track *Nightwatch* loops through **Defend** and the island playlist returns between waves. Pause and volume work during the attack. Previous and Next become available again when the playlist returns. Nearby growls come from the direction of the zombies. A bite sounds different from a strike against boards.
 
 ## Try the practice signs
 
@@ -44,25 +44,50 @@ Both signs use [the same registration and SDK implementation](/source/src/ts/mod
 
 [Download the schema 2 binding](/source/practice.json) to inspect it in [Blueprint](./logic.md). Use a test copy with Edit and Bind access for import. The binding contains the graph. The sign's position, five-tile Use range and combat definitions belong to the map. The west example needs clear ground from (11, 15) to (11, 16), a `target` NPC and a `pistol` that defeats it in one hit. For live firing use the installed sign in Play. Studio preview has no live player session or combat definitions.
 
-## Defend the cabin
+## Defend Night Mart
 
-1. **Form a party.** Select another player and choose **Player options → Invite to party**. They accept in **Notifications**. Each member chooses **Ready**. Use **Cancel ready** to withdraw before launch. The lobby shows ready names. Pending invitations, missing teammates and a changed roster prevent an old vote from launching a match. Playing alone starts immediately.
-2. **Prepare.** Everyone starts with 100 HP, 12 pistol rounds and 40 credits. Use the central crate or **Open supplies** while nearby. Eight rounds cost 10 credits. Choose a stone entrance for a 20-credit barricade, inspect the preview, then build or cancel. An occupied, blocked or already barricaded entrance refuses the purchase. The rifle costs 40 credits from wave two and replaces the pistol with 12 rounds.
-3. **Defend.** Click or tap a zombie, or use **Fire** for the nearest clear target. Shots require a live target in range and line of sight. A pistol needs two hits at up to eight tiles. A rifle needs one at up to eleven. The server enforces cooldowns of 480 and 640 milliseconds respectively. Rejected shots cost nothing. Tab and Enter operate the panel. Escape releases keyboard focus.
-4. **Survive.** A bite costs 20 HP. At zero HP the player spectates inside the same cabin. Each death costs everyone five credits, down to zero. Survivors keep their health. On the next preparation, spectators return at a clear position with 100 HP. All remaining players get 40 credits and four rounds. Gear and surviving defenses carry over.
-5. **Return.** A wipe or 90 seconds without clearing a wave ends the run in defeat. Clearing wave three wins. After five seconds the party returns to the lobby unready. Leaving the server gives up your seat. Rejoin in the lobby and wait for the remaining players, or form a new party. The empty cabin and its resources are discarded. Match state is never loaded from a character save.
+1. **Form a party or play solo.** Select another player and choose **Player options → Invite to party**. They accept in **Notifications**. Everyone clicks **Ready**. A pending invitation, a missing teammate or a changed roster prevents an old vote from starting a match. Solo players start immediately.
+2. **Prepare.** Each player starts with 100 HP, a pistol, 12 rounds, a bat and 40 credits. Use the crate or **Open supplies** beside it. Eight rounds cost 10 credits. Choose a door, inspect the preview and confirm a 20-credit barricade. Occupied or already blocked doors cost nothing.
+3. **Aim.** During **Defend**, click or tap an enemy or aim at any open point. The server follows the direction up to the weapon's range or a wall. A miss costs ammunition. **Fire** and **Swing** aim at the closest visible enemy in range. Use **Draw** to switch between your firearm and melee weapon. Switching preserves ammunition and cooldown. Tab and Enter operate the panel. Escape releases focus.
+4. **Survive.** Each bite costs 20 HP. At zero HP, spectate until the next preparation. Each death costs everyone five credits, down to zero. Survivors keep their health. Spectators return at a clear position with 100 HP. All remaining players get 40 credits and four rounds. Gear and surviving defenses carry over.
+5. **Return.** Clear wave three to win. A wipe or 90 seconds without clearing a wave ends the run in defeat. After five seconds the party returns to the lobby unready. Leaving the server gives up your seat. Credits, weapons, defenses and the private arena expire with the match.
 
-| Wave | Preparation | Solo enemies | Time between spawns |
-| --- | --- | --- | --- |
-| 1 | 20 seconds | 3 | 1.8 seconds |
-| 2 | 18 seconds | 5 | 1.45 seconds |
-| 3 | 18 seconds | 7 | 1.15 seconds |
+| Wave | Preparation | Solo enemies | Added per teammate | Solo spawn interval | New threat |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 20 s | 4 | 1 | 1.65 s | Zombie, 40 HP |
+| 2 | 18 s | 8 | 2 | 1.05 s | Runner, 30 HP, 2.35 tiles per second |
+| 3 | 18 s | 18 | 3 | 0.6 s | Brute, 85 HP |
 
-Each extra member adds one enemy per wave, up to 12. Change the [wave table](/source/src/ts/modes/survival/server/rules.ts.txt) and [prices](/source/src/ts/modes/survival/shared/messages.ts.txt), run `npm run build` and restart both processes. [The controller](/source/src/ts/modes/survival/server/run.ts.txt) separates the shared phase from each defender's supplies. [The view](/source/src/ts/modes/survival/client/index.ts.txt) uses the channel's local panel for buttons and lets a private Logic prompt take priority. Nearby viewers see the [weapon and flash](/source/src/ts/modes/survival/client/equipment.ts.txt).
+At most 12 enemies are active at once. The [round controller](/source/src/ts/modes/survival/server/run.ts.txt) reduces spawn intervals for larger parties down to 420 ms. The two subway stations conceal arrivals until they walk out. Invisible walls contain the street fight around the store. A blocked zombie resumes [route finding](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick. An ordinary [wall](/source/src/ts/modes/survival/server/defenses.ts.txt) withstands three strikes and a barricade five.
 
-[The horde](/source/src/ts/modes/survival/server/horde.ts.txt) walks directly when clear and swims after players who leave the shore. When blocked, each enemy resumes [A*](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick, even as the target moves. An exhausted search switches to the first obstacle on the direct approach. Ordinary walls withstand three strikes and barricades five. [Removal](/source/src/ts/modes/survival/server/defenses.ts.txt) changes real collision and invalidates routes.
+| Weapon | Available | Damage | Range in tiles | Cooldown | Targets |
+| --- | --- | --- | --- | --- | --- |
+| Pistol | Start | 20 | 8 | 480 ms | First on the line |
+| Bat | Start | 25 | 1.75 | 520 ms | Nearest in the swing |
+| Rifle | Wave 2, 40 credits, adds 4 rounds | 40 | 11 | 640 ms | First on the line |
+| Fire axe | 30 credits | 45 | 2 | 760 ms | Up to three in the swing |
+| Piercer | Wave 3, 60 credits, adds 4 rounds | 65 | 14 | 820 ms | Up to three on the line |
 
-Rebuild the client and servers together after updating the [Survival channel](/source/src/ts/modes/survival/shared/messages.ts.txt). The arena uses a version 2 `survival:fire` request. Its result confirms a shot to the shooter even when other effects fill the event budget. Nearby teammates receive a version 2 `survival:shot` event. Both carry the actual impact position so a lethal hit still draws after the target disappears. The version 1 `survival:strike` event distinguishes bites from wall damage. The [effects](/source/src/ts/modes/survival/client/effects.ts.txt) and [sounds](/source/src/ts/modes/survival/client/sound.ts.txt) last only in the current map. A stale client must reload.
+Unicorns levitate weapons. Other ponies hold a horizontal mouth grip, swing the bat or axe with their head and carry long guns on a saddle. In standard Town the main map offers **Settings → Admin · Armory** to admins and owners. Choose a standard weapon, click open ground to test it and choose **Holster** to remove it. This preview has no damage targets. Changing character, leaving the map or switching to player view ends the preview.
+
+## Add a weapon to a mode
+
+Start with the [standard catalogue](/source/src/ts/common/weapons.ts.txt). A map chooses which entries to register and issue. Survival extends it in [shared/weapons.ts](/source/src/ts/modes/survival/shared/weapons.ts.txt). For example, a short melee attack can use the existing bat pose.
+
+```ts
+import { standardWeapons, Weapon } from '../../../common/weapons';
+
+export const weapons = {
+	...standardWeapons,
+	club: { damage: 30, range: 1.5, cooldownMs: 650, rounds: 0, melee: true, hits: 2 },
+} satisfies Record<string, Weapon>;
+```
+
+1. Install the catalogue in the map's [combat definitions](/source/src/ts/modes/survival/server/rules.ts.txt). Choose starting items or a purchase rule in the server controller. Keep prices and button labels consistent with the server.
+2. Register `weaponMessages(mode)` in the [channel contract](/source/src/ts/modes/survival/shared/messages.ts.txt). Use [visibleWeapons and reportAttack](/source/src/ts/server/weapons.ts.txt) for nearby equipment and attack events. Call `Combat.attack` with the actor's current handle, equipped key, aim point and eligible NPC handles. Validate the map, phase and eligibility on the server. Keep each equipment snapshot to eight weapon groups or fewer and within the channel's 1,024-byte limit.
+3. Map the same key in the [client view](/source/src/ts/modes/survival/client/index.ts.txt). Use `club: standardViews.bat` to reuse the art, or add a new left-facing palette sprite in `assets-source/sprites-palette` and run `npm run build-sprites`. The [poses](/source/src/ts/client/weapons/equipment.ts.txt) support melee, pistol and rifle shapes. The [effects](/source/src/ts/client/weapons/effects.ts.txt) and [sound cues](/source/src/ts/client/weapons/sound.ts.txt) live only for that map session.
+
+Rebuild the client and servers together. Version 3 of `survival:fire` replies directly to the shooter. Nearby teammates receive `survival:shot` v3. Both include the endpoint and a bounded list of confirmed impacts, including lethal hits. The equipment snapshot is version 2 and the personal kit is version 3. Reload stale clients.
 
 ## Register combat on a map
 
@@ -73,7 +98,7 @@ Call `mapLogic(world, map).registerCombat(definitions)` once per live map. The t
 | `health` | Starting and respawn health from 1 to 10,000 |
 | `spawns` | Named groups of 1–128 in-map tile vectors. Each attempt picks the first vacant, walkable point. |
 | `npcs` | Name, pony appearance, health and speed from 0.1 to 6 tiles per second. Set `swims: true` to allow movement through water at half speed. Spawning still requires dry ground. |
-| `weapons` | Damage and starting rounds from 1 to 10,000, range above zero through 32 tiles and cooldown from 100 to 60,000 milliseconds |
+| `weapons` | Damage from 1 to 10,000, range above zero through 32 tiles and cooldown from 100 to 60,000 ms. Firearms take 1 to 10,000 rounds. Melee uses zero rounds. Directional attacks accept one to three hits. |
 | `onShot` | Optional server callback after a successful shot. It receives the firing client, weapon key, target ID and position as one object, and the lethal flag. Both practice signs use this hook. |
 
 Each registry holds up to 64 definitions. Keys start with a lowercase ASCII letter and contain up to 32 lowercase letters, digits, hyphens or underscores. Use integers for health, damage, rounds and cooldown. Sessions and NPCs share a 128-entry limit. An object can own 16 live NPCs. A map accepts up to 16 spawns per tick. NPCs expire after two minutes.
@@ -86,6 +111,6 @@ Each registry holds up to 64 definitions. Keys start with a lowercase ASCII lett
 | `respawn(actor, key)` | `player.respawn` | Restore a dead player at a safe point in the registered group. Refuses an occupied group. |
 | `spawnNpc(kind, at)`, `moveNpc(ref, at)` | `object.spawnNpc`, `object.moveNpc` | Spawn on vacant ground and use the returned object reference. Start a clear straight leg of up to eight tiles. A later obstruction stops movement. |
 | `equip(actor, key)`, `ammo(actor)`, `refill(actor, rounds)` | `player.equip`, `player.ammo`, `player.refill` | Equip a different registered weapon or refill up to 10,000 rounds. Changing equipment keeps the cooldown. |
-| `shoot(actor, key, target, aim)` | `player.shoot` | Aim at an owned NPC using a tile vector within 0.65 tiles of its current position. Only a clear, in-range hit spends one round and applies damage. |
+| `shoot(actor, key, target, aim)` | `player.shoot` | Use an equipped firearm and aim at an owned NPC using a tile vector within 0.65 tiles of its current position. Only a clear, in-range hit spends one round and applies damage. |
 
 Use `done` and `refused` to handle actions. A refused spawn returns null. Other actions return false on refusal. Reads of missing or unauthorized combat references return null. NPCs use object pins. Check **Exists** before reading **Get position** after a delay. A reference grants no access to a different participant, owner object or map. Removing the owner, travelling, changing character or disconnecting retires the session. See the [failure cases](/source/src/ts/tests/server/combat.spec.ts.txt).

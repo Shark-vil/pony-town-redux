@@ -56,7 +56,7 @@
 			"id": "siege",
 			"mode": "survival",
 			"name": "Zombie Survival",
-			"desc": "Defend an island cabin together. Match progress resets on return.",
+			"desc": "Defend Night Mart against three waves. Match progress resets on return.",
 			"port": 8094,
 			"host": "localhost:8094",
 			"local": "localhost:8094",

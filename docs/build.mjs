@@ -18,8 +18,10 @@ paths.push('src/ts/modes/expedition/shared/trader.ts', 'src/ts/modes/expedition/
 for (const name of ['index', 'practice', 'practiceBlueprint', 'run', 'rules', 'horde', 'defenses', 'layout', 'path']) {
 	paths.push('src/ts/modes/survival/server/' + name + '.ts')
 }
-paths.push('src/ts/modes/survival/client/index.ts', 'src/ts/modes/survival/client/equipment.ts',
-	'src/ts/modes/survival/client/effects.ts', 'src/ts/modes/survival/client/sound.ts', 'src/ts/modes/survival/shared/messages.ts',
+paths.push('src/ts/modes/survival/client/index.ts', 'src/ts/client/weapons/equipment.ts', 'src/ts/client/weapons/effects.ts',
+	'src/ts/client/weapons/sound.ts', 'src/ts/modes/survival/client/sound.ts', 'src/ts/modes/survival/shared/messages.ts',
+	'src/ts/common/weapons.ts', 'src/ts/modes/survival/shared/weapons.ts', 'src/ts/server/weapons.ts',
+	'src/ts/modes/survival/shared/entities.ts', 'src/ts/modes/survival/client/entities.ts',
 	'src/ts/server/combat.ts', 'src/ts/common/trace.ts', 'src/ts/tests/server/survival.spec.ts', 'src/ts/tests/server/combat.spec.ts')
 paths.push('src/ts/components/tools/tools-studio/tools-studio.ts', 'src/ts/client/studioAtlas.ts',
 	'src/ts/server/controllers/torchController.ts', 'src/ts/client/logicPreview.ts', 'src/ts/client/studioPreview.ts', 'src/ts/client/studioDraft.ts', 'src/ts/client/spriteLayers.ts',

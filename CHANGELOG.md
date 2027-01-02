@@ -2,6 +2,10 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Defend Night Mart with friends in Zombie Survival. Runners and brutes emerge from two subway stations. Buy supplies and board the doors before each attack.
+- Aim with a click or tap, including on open ground. Switch to a bat or fire axe to save ammunition. Unicorns levitate weapons. Other ponies use a mouth grip or saddle mount.
+- Place invisible walls from the map editor's Objects tab. Stripes show the collision tiles while editing.
+
 - Map authors can open Blueprint from Inspect, drag a wire to find a matching node and try the graph in Preview. Use events, variables, branches and loops to show a personal panel or run an object action.
 - In both Blueprint editors, white arrows run actions and colored circles pass data. Select a pin to highlight compatible connections.
 - Move and duplicate scenery such as benches, bridges and boats. Restore one object or the original map in a private draft before publishing.

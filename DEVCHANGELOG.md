@@ -2,6 +2,10 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Added the standard pistol, rifle and bat catalogue. Town admins can preview the kit on the main map. Survival adds an axe and a piercing rifle and uses directional attacks against a server-owned NPC list.
+- Rebuild sprites, client and server together for Night Mart. Survival uses fire, shot and kit v3, equipment v2 and the existing strike v1. The original targeted SDK and Blueprint shooting contracts remain available.
+- The new collision tile blocks movement and shots. Station platforms use a separate player-only mask. Ground art now draws before shadows, marks and characters.
+
 - Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. The Logic canvas includes typed wires, variable and list editors, local Preview and breakpoints. Records as a variable type and lists of UI controls remain open.
 - Open direct Use, Use v1 and Logic from Blueprint. A registered action runs with one live Use attempt in the SDK or a graph. Personal panels use version 2 of `uiPanel` and `uiEvent`. Rebuild the game client and server together.
 - Added registered scenery groups for docks, signs, interactions and other map objects. Bind protects changes to their actions. Duplicate creates a separate copy. Restore map defaults keeps grants and saved variables.
