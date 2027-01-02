@@ -108,7 +108,13 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		}
 		assert.match(await command('status'), /Running at http:\/\/localhost:8092\/\n  login\/admin \+ town \(8092\)\n  demo \(8093\)/);
 		await assert.rejects(command('start'), /already active/);
-		const menu = exec(process.execPath, [script, 'cli'], { env, timeout: 10000 });
+		assert.match(await command(), /^Usage:/);
+		const terminal = path.join(root, 'terminal.cjs');
+		await fs.writeFile(terminal, `
+			process.stdin.isTTY = process.stdout.isTTY = true;
+			process.stdin.setRawMode = () => { throw new Error('Menu enabled raw terminal input'); };
+		`);
+		const menu = exec(process.execPath, ['--require', terminal, script], { env, timeout: 10000 });
 		menu.child.stdin.end('invalid\n1\n3\n5\n0\n');
 		const { stdout } = await menu;
 		assert.match(stdout, /Choose a number from 0 to 5/);

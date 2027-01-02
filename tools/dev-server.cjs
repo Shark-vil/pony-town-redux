@@ -350,8 +350,12 @@ async function stop() {
 
 async function menu(db) {
 	const commands = ['', 'status', 'start', 'restart', 'stop', 'logs'];
-	const prompt = '1 Status   2 Start all   3 Restart all   4 Stop all   5 Recent logs   0 Exit\n> ';
-	const input = createInterface({ input: process.stdin, output: process.stdout, prompt });
+	const prompt = '\nLocal server manager\n' +
+		'1 Status     2 Start all     3 Restart all\n' +
+		'4 Stop all   5 Recent logs   0 Exit\n' +
+		'Enter a number: ';
+	// Raw input can expose Win32 key reports when the previous app left terminal mode 9001 enabled.
+	const input = createInterface({ input: process.stdin, output: process.stdout, prompt, terminal: false });
 	let closed = false;
 	input.once('close', () => { closed = true; });
 	try {
@@ -373,7 +377,8 @@ async function menu(db) {
 }
 
 async function main() {
-	const { positionals: [command = 'help', ...extra], values } = parseArgs({
+	const defaultCommand = process.argv.length === 2 && process.stdin.isTTY && process.stdout.isTTY ? 'cli' : 'help';
+	const { positionals: [command = defaultCommand, ...extra], values } = parseArgs({
 		allowPositionals: true,
 		options: {
 			db: { type: 'string' }, sprites: { type: 'boolean' }, tests: { type: 'boolean' },
@@ -397,7 +402,7 @@ async function execute(command, values) {
 			console.log(`Usage: ${process.env.PONY_DEV_COMMAND || (windows ? 'server.cmd' : './server.sh')} <command> [options]
   start | restart [-w]     Start all configured game servers. Add --watch for output
   stop | status            Stop or check the managed processes
-  cli                      Open the optional server management menu
+  cli                      Open the server management menu (default in a terminal)
   console | c | watch      Follow output live. Ctrl+C detaches
   logs [-w]                Recent output, optionally followed live
   build [--sprites]        Build on the host
