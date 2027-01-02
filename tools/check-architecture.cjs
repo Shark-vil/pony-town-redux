@@ -20,6 +20,9 @@ function packageTarget(id) {
 }
 
 function owner(name) {
+	if (name === 'modes/runtime.ts') return 'browser';
+	const mode = /^modes\/(?:(server|shared|client)\.ts|[^/]+\/(server|shared|client)\/.+)$/.exec(name);
+	if (mode) return { server: 'server', shared: 'common', client: 'browser' }[mode[1] || mode[2]];
 	if (/^(client|graphics|components)\//.test(name) || /^bootstrap.*\.ts$/.test(name)) return 'browser';
 	if (/^generated\//.test(name)) {
 		if (name === 'generated/hash.ts' || name === 'generated/gameplay.ts') return 'common';
@@ -181,7 +184,9 @@ function scan(project, compiled = false) {
 
 function inventory(graph) {
 	const roots = Object.keys(graph).filter(name =>
-		name === 'server/server.ts' || /^bootstrap(-admin|-tools|-es)?\.ts$/.test(name) || name.startsWith('tools/'));
+		name === 'server/server.ts' || name === 'server/scripts/compiler.ts' ||
+		/^modes\/[^/]+\/server\/ruleWorker\.ts$/.test(name) ||
+		/^bootstrap(-admin|-tools|-es)?\.ts$/.test(name) || name.startsWith('tools/'));
 	const paths = new Map();
 	const entries = {};
 	for (const root of roots) {

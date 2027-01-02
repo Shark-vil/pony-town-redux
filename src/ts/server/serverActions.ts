@@ -1,15 +1,15 @@
 import { SocketServer } from 'ag-sockets';
 import {
-	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, TileType, Action, EditorAction, Entity,
+	PartyRequest, PartyPermission, PlayerAction, ModAction, ChatType, PonyData, TileType, Action, EditorAction,
 	EntityOrPonyOptions, LeaveReason, SupporterInvite, InfoFlags, AccountSettings, FriendStatusFlags, SelectFlags, UpdateFlags,
-	isValidModTile, isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA, typingIndicatorMessage, MessageType,
+	isValidTile, MapFlags, EntityState, houseTiles, MAX_FLOOR_AREA, typingIndicatorMessage, MessageType,
 	DebugRequest, DebugResult, MapType, WallStyle, WallStroke, Rect, MapSlotRequest, MapSlotResult, Season, autoEnvironment,
 	mapSeasons, mapTimes, BuildSound
 } from '../common/interfaces';
 import { GameServer } from '../common/serverContracts';
 import { CharacterState } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
-import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME, PONY_TYPE } from '../common/constants';
+import { PARTY_LIMIT, OFFLINE_PONY, TILE_CHANGE_RANGE, MIN_HIDE_TIME } from '../common/constants';
 import { MAX_HIDE_TIME, BUILD_WALL_LIMIT } from './constants';
 import { formatDuration, includes, clamp, hasFlag, distanceXY, computeFriendsCRC } from '../common/utils';
 import { banMessage } from '../common/adminUtils';
@@ -25,19 +25,21 @@ import {
 	updateEntityPlayerState, holdToy, getCollectedToysList, holdItem, unholdItem
 } from './playerUtils';
 import { isHiddenBy, getPlayerState } from './playerVisibility';
-import { allEntities } from './api/account';
+import { EditorRequest } from '../common/mapEditor';
+import { manageEditor } from './mapEditor';
+import { receiveMode } from './modeNetwork';
 import { CounterService } from './services/counter';
 import { decodeExpression, isCancellableExpression } from '../common/encoders/expressionEncoder';
-import { updateEntity, updateEntityOptions, pushUpdateEntityToClient, pushUpdateTileToClient } from './entityUtils';
+import { updateEntityOptions, pushUpdateEntityToClient, pushUpdateTileToClient } from './entityUtils';
 import { SupporterInvitesService } from './services/supporterInvites';
 import { Move } from './move';
 import { logger } from './logger';
 import { findFriends, updateAccount } from './db';
 import { Say, saySystem, sayToOthers } from './chat';
 import { getTile } from '../common/worldMap';
-import { updateRegion, getExpectedRegion } from './regionUtils';
+import { getRegionUnsafe } from '../common/region';
 import { WallController } from './controllers/wallController';
-import { findEntities, isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
+import { isMapGuest, isTileLocked, ownsMapInstance, refreshBuilding, refreshIslandScenery, setTile, updateMapState } from './serverMap';
 import { FriendsService, toFriendOnline, toFriendOffline } from './services/friends';
 import { setupCamera } from '../common/camera';
 import { swapCharacter } from './characterUtils';
@@ -48,11 +50,6 @@ import { getHour } from '../common/timeUtils';
 import { LocalDebug } from './localDebug';
 import { findTeleportTargets } from './commands';
 import { manageMapSlot } from './mapSlots';
-
-interface AddedEntity {
-	name: string;
-	entities: Entity[];
-}
 
 const modActionNames = ['None', 'Report', 'Mute', 'Shadow', 'Kick', 'Ban'];
 const playerActionNames = [
@@ -67,8 +64,6 @@ const playerActionNames = [
 	'AddFriend',
 	'RemoveFriend',
 ];
-
-const editorAdded = new Map<string, AddedEntity[]>();
 
 function typingMessageTypeToChatType(type: MessageType) {
 	switch (type) {
@@ -133,7 +128,6 @@ export class ServerActions implements GameServer, SocketServer {
 	}
 	async disconnected() {
 		if (this.debug) this.debug.cancel();
-		const state = createCharacterState(this.pony, this.client.map);
 		const duration = Date.now() - this.client.connectedTime;
 		const leaveReason = this.client.leaveReason || 'disconnected';
 
@@ -144,6 +138,10 @@ export class ServerActions implements GameServer, SocketServer {
 		this.client.offline = true;
 		this.client.offlineAt = new Date();
 		this.client.reporter.systemLog(`left [${this.server.id}] (${leaveReason}) (${formatDuration(duration)})`);
+		// Before admission the main map is a placeholder, even for a saved island position.
+		if (this.pony.id === 0) return this.world.leaveClient(this.client);
+
+		const state = createCharacterState(this.pony, this.client.map);
 		const visible = !this.client.accountSettings.hidden && !this.client.shadowed;
 		if (visible) {
 			this.account.lastOnline = this.client.offlineAt;
@@ -202,7 +200,9 @@ export class ServerActions implements GameServer, SocketServer {
 
 		const entity = entityId === 0 ? undefined : (this.world.getEntityById(entityId) || this.getEntityFromClients(entityId));
 		const mod = this.client.isMod;
-		this.client.selected = entity;
+		// Social selections can follow players. A prop must not keep another instance alive.
+		const region = entity?.region;
+		this.client.selected = region && !entity?.client && getRegionUnsafe(this.map, region.x, region.y) !== region ? undefined : entity;
 
 		if (entity && entity.client && entity !== this.client.pony) {
 			if (flags) {
@@ -228,10 +228,16 @@ export class ServerActions implements GameServer, SocketServer {
 		validateNumber(entityId, 'entityId');
 		this.updateLastAction();
 
-		if (this.client.isSwitchingMap)
+		const { client, world } = this;
+		if (!client.isConnected || client.offline || client.loading || client.isSwitchingMap ||
+			world.clientsByAccount.get(client.accountId) !== client)
 			return;
 
-		interactWith(this.client, this.world.getEntityById(entityId));
+		const target = world.getEntityById(entityId);
+		const region = target && target.region;
+		// Two private maps can have the same ID and tile coordinates.
+		if (region && getRegionUnsafe(client.map, region.x, region.y) === region)
+			interactWith(client, target);
 	}
 	use() {
 		this.updateLastAction();
@@ -378,8 +384,7 @@ export class ServerActions implements GameServer, SocketServer {
 			}
 			case Action.MapEnvironment: {
 				const { map, client } = this;
-				if (!param || !map.state.building || this.isHouseLocked() || client.loading ||
-					isMapGuest(client)) return;
+				if (!param || !map.state.building || this.isHouseLocked() || isMapGuest(client)) return;
 				const env = { ...(map.state.environment || autoEnvironment) };
 				const { key, value } = param;
 				if (key === 'season' && mapSeasons.includes(value)) env.season = value;
@@ -740,17 +745,21 @@ export class ServerActions implements GameServer, SocketServer {
 		const { map, world } = this;
 		const island = map.type === MapType.Island;
 		const area = island ? undefined : map.editableArea;
+		const layer = map.editor;
 		if (!hasFlag(map.flags, MapFlags.EditableTiles) || this.pony.options!.hold !== entities.shovel.type ||
 			this.isHouseLocked() || map.tilesLocked || !Number.isInteger(type) || (!floorFinishes[type] && !houseTiles.some(t => t.type === type)) ||
 			![x, y, w, h].every(Number.isInteger) || w < 1 || h < 1 || (!island && w * h > MAX_FLOOR_AREA) ||
 			x < 0 || y < 0 || x + w > map.width || y + h > map.height ||
+			(layer && (x < layer.layout.offsetX || y < layer.layout.offsetY ||
+				x + w > layer.layout.offsetX + layer.baseWidth || y + h > layer.layout.offsetY + layer.baseHeight)) ||
 			(area && (x < area.x || y < Math.floor(area.y) || x + w > area.x + area.w || y + h > area.y + area.h)))
 			return saySystem(this.client, 'Cannot paint this area');
 
 		const changes: { x: number; y: number; before: TileType; }[] = [];
 		for (let j = y; j < y + h; j++) {
 			for (let i = x; i < x + w; i++) {
-				if (!island && isTileLocked(map, i, j)) return saySystem(this.client, 'Cannot paint this area');
+				if ((!island && isTileLocked(map, i, j)) || layer?.paint.has(j * map.width + i))
+					return saySystem(this.client, 'Cannot paint this area');
 				const before = getTile(map, i, j);
 				if (before !== type) changes.push({ x: i, y: j, before });
 			}
@@ -785,7 +794,7 @@ export class ServerActions implements GameServer, SocketServer {
 		refreshBuilding(this.map);
 	}
 	private isHouseLocked() {
-		return this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
+		return this.client.loading || this.client.isSwitchingMap || !ownsMapInstance(this.map, this.client) ||
 			(this.map.editingLocked && isMapGuest(this.client) && !hasPartyPermission(this.client, PartyPermission.EditLocked));
 	}
 	changeTile(x: number, y: number, type: TileType) {
@@ -794,7 +803,7 @@ export class ServerActions implements GameServer, SocketServer {
 		validateNumber(type, 'type');
 		this.updateLastAction();
 
-		if (this.client.isSwitchingMap)
+		if (this.client.loading || this.client.isSwitchingMap)
 			return;
 
 		const wallTile = type === TileType.WallH || type === TileType.WallV;
@@ -822,111 +831,28 @@ export class ServerActions implements GameServer, SocketServer {
 				if (before && !sameWall(before, plainWood)) this.recordBuild(forward => walls.setWall(x, y, type, forward ? undefined : before));
 				else this.recordBuild(() => world.toggleWall(map, x, y, type));
 			}
-		} else if (BETA && this.client.isMod && wallTile) {
-			this.world.toggleWall(this.map, x, y, type);
 		} else if (hasFlag(this.map.flags, MapFlags.EditableTiles) && this.pony.options!.hold === entities.shovel.type) {
 			this.paintFloor(x, y, 1, 1, type);
-		} else if (map.id === 'island') {
-			return;
-		} else if (BETA && this.client.isMod && isValidModTile(type)) {
-			this.world.setTile(this.map, x, y, type);
-		} else if (isValidTile(type)) {
-			if ((BETA || distanceXY(x, y, this.pony.x, this.pony.y) < TILE_CHANGE_RANGE)) {
-				const tile = getTile(this.map, x, y);
-
-				if (tile === TileType.Dirt || tile === TileType.Grass) {
-					if (this.client.shadowed) {
-						pushUpdateTileToClient(this.client, x, y, type);
-					} else {
-						this.world.setTile(this.map, x, y, type);
-					}
-				}
-			}
+		} else if (hasFlag(map.flags, MapFlags.EdibleGrass) && isValidTile(type) && !isOutsideMap(x, y, map) &&
+			distanceXY(x, y, this.pony.x, this.pony.y) < TILE_CHANGE_RANGE && isValidTile(getTile(map, x, y))) {
+			if (this.client.shadowed) pushUpdateTileToClient(this.client, x, y, type);
+			else world.setTile(map, x, y, type);
 		}
 	}
 	leave() {
 		this.client.leaveReason = 'leave';
 		this.client.left(LeaveReason.None);
 	}
-	editorAction(action: EditorAction) {
-		if (this.server.flags.editor && this.client.isMod) {
-			const added = editorAdded.get(this.client.accountId) || [];
-			editorAdded.set(this.client.accountId, added);
-
-			switch (action.type) {
-				case 'place':
-					if (includes(allEntities, action.entity)) {
-						const name = action.entity;
-						const entity = (entities as any)[name](action.x, action.y);
-						const toAdd = Array.isArray(entity) ? entity : [entity];
-						toAdd.forEach(e => this.world.addEntity(e, this.map));
-						added.push({ name, entities: toAdd });
-					} else {
-						saySystem(this.client, 'Invalid entity');
-					}
-					break;
-				case 'move':
-					for (const { id, x, y } of action.entities) {
-						const entity = this.world.getEntityById(id);
-
-						if (entity && entity.type !== PONY_TYPE) {
-							entity.x = x;
-							entity.y = y;
-							updateEntity(entity, false);
-							updateRegion(entity, this.client.map);
-							getExpectedRegion(entity, this.client.map).colliderDirty = true;
-						}
-					}
-					break;
-				case 'undo':
-					const remove = added.pop();
-					remove && remove.entities.forEach(e => this.world.removeEntityFromSomeMap(e));
-					break;
-				case 'clear':
-					added.forEach(x => x.entities.forEach(e => this.world.removeEntityFromSomeMap(e)));
-					added.length = 0;
-					break;
-				case 'list':
-					const existingEntities = added
-						.filter(({ entities }) => entities.some(e => !!this.world.getEntityById(e.id)))
-						.map(({ name, entities: [{ x, y }] }) => ({ name, x, y }));
-					this.client.entityList(existingEntities);
-					break;
-				case 'remove':
-					for (const id of action.entities) {
-						const entity = this.world.getEntityById(id);
-
-						if (entity && entity.type !== PONY_TYPE) {
-							this.world.removeEntityFromSomeMap(entity);
-						}
-					}
-					break;
-				case 'tile': {
-					const { x, y, tile, size } = action;
-
-					if (isValidModTile(tile)) {
-						for (let iy = 0; iy < size; iy++) {
-							for (let ix = 0; ix < size; ix++) {
-								this.world.setTile(this.map, x + ix, y + iy, tile);
-							}
-						}
-					}
-
-					break;
-				}
-				case 'party': {
-					const entities = findEntities(this.map, e => !!e.client && /^debug/.test(e.name || ''));
-
-					for (const e of entities.slice(0, PARTY_LIMIT - 1)) {
-						this.partyService.invite(this.client, e.client!);
-					}
-
-					break;
-				}
-				default:
-					throw new Error(`Invalid editor action (${action})`);
-			}
-		}
+	// Reserve the old wire slot. Global entity IDs cannot identify an authorized draft.
+	editorAction(_action: EditorAction) { }
+	modeCommand(data: string) {
+		receiveMode(this.world, this.client, data, 'command');
+	}
+	async modeRequest(data: string) {
+		return receiveMode(this.world, this.client, data, 'request');
+	}
+	mapEditor(request: EditorRequest) {
+		return manageEditor(this.world, this.client, request);
 	}
 	localDebug(request: DebugRequest): Promise<DebugResult> {
 		if (!this.debug) this.debug = new LocalDebug(this.client, this.world);

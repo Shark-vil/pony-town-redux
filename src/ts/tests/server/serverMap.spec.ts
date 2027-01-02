@@ -16,6 +16,13 @@ describe('serverMap', () => {
 		expect(() => createServerMap('', 0, 1, 0)).throw('Invalid map parameters');
 	});
 
+	it('rejects fractional, non-finite, unencodable and excessive maps before creating any regions', () => {
+		for (const [x, y] of [[.5, 1], [1, NaN], [Infinity, 1], [128, 1], [1, 171], [33, 32], [-1, -1]]) {
+			expect(() => createServerMap('', 0, x, y, undefined, undefined, false)).throw('Invalid map parameters');
+		}
+		expect(createServerMap('', 0, 32, 32, undefined, undefined, false)).include({ width: 256, height: 256 });
+	});
+
 	it('gets total width of map', () => {
 		expect(map.width).equal(80);
 	});

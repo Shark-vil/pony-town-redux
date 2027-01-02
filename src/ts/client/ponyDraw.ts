@@ -537,9 +537,11 @@ function drawPonyImpl(batch: Batch, info: Info, state: State, ponyX: number, pon
 	const waistOffset = at(offsets.waistAccessoryOffsets, waistFrame)!;
 	drawSet(batch, waistAccessories[waistFrame], closeWaistSet, x + waistOffset.x, y + waistOffset.y, WHITE);
 	drawSet(batch, waistAccessories[waistFrame], info.waistAccessoryExtra, x + waistOffset.x, y + waistOffset.y, WHITE);
+	state.equipment?.back?.(batch, x + backOffset.x, y + backOffset.y);
 
 	// wings
 	drawSet(batch, wing, closeWingSet, x + wingOffset.x, y + wingOffset.y, WHITE);
+	state.equipment?.side?.(batch, x + backOffset.x, y + backOffset.y);
 
 	// head
 	const headTurned = state.headTurned;
@@ -563,6 +565,7 @@ function drawPonyImpl(batch: Batch, info: Info, state: State, ponyX: number, pon
 
 	drawHead(batch, info, 0, 0, headSprite, headFrame, headAnimationProperties, state, options, headFlip, maneOffsetY);
 	drawSet(batch, sprites.headAccessories, info.headAccessory, hatOffset.x, hatOffset.y + hatOffsetY, WHITE);
+	state.equipment?.head?.(batch, info.magicColorValue);
 
 	batch.restore();
 
@@ -573,7 +576,7 @@ function drawPonyImpl(batch: Batch, info: Info, state: State, ponyX: number, pon
 
 export function drawHead(
 	batch: Batch, info: Info, x: number, y: number, headSprites: ColorExtraSets, headFrame: HeadAnimationFrame,
-	animationProperties: HeadAnimationProperties, { blinkFrame, expression, holding, blushColor, drawFaceExtra }: State,
+	animationProperties: HeadAnimationProperties, { blinkFrame, expression, holding, equipment, blushColor, drawFaceExtra }: State,
 	options: Options, flip: boolean, maneOffsetY: number,
 ) {
 	const extraOffset = at(EXTRA_ACCESSORY_OFFSETS, info.mane && info.mane.type) || pointZero;
@@ -698,13 +701,15 @@ export function drawHead(
 	}
 
 	if (draw(options, NoDraw.Body) && draw(options, NoDraw.Nose)) {
-		const muzzle = getMouthFrame(!!holding, expression, headFrame.mouth, info.muzzle, animationProperties);
+		const muzzle = getMouthFrame(!!holding || !!equipment?.mouth, expression, headFrame.mouth, info.muzzle, animationProperties);
 		const noses = at(sprites.noses, muzzle);
 		const nose = att(noses, info.nose && info.nose.type)![0];
 
 		nose.mouth && batch.drawSprite(nose.mouth, WHITE, info.defaultPalette, x, y);
 
-		if (holding !== undefined && holding.draw !== undefined) {
+		if (equipment?.mouth) {
+			equipment.mouth(batch, x, y);
+		} else if (holding !== undefined && holding.draw !== undefined) {
 			holding.x = toWorldX(x + toInt(holding.pickableX));
 			holding.y = toWorldY(y + toInt(holding.pickableY));
 			holding.draw(batch, holdingDrawOptions);

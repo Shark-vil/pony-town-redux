@@ -42,17 +42,6 @@
 					button.btn.btn-outline-secondary.me-2(type="button", (click)="toggleGrayscale()") Grayscale (Numpad 7)
 					button.btn.btn-outline-secondary(type="button", (click)="toggleRegions()") Regions (Numpad 8)
 
-		tab(title="Editor", *ngIf="isBetaMode")
-			div(*tabContent)
-				.form-group
-					button.btn.btn-outline-secondary.me-2(type="button", (click)="editorUndo()") Undo (Backspace)
-					button.btn.btn-outline-secondary(type="button", (click)="editorRemoveSelected()") Remove selected (Delete)
-				.form-group
-					button.btn.btn-outline-secondary.me-2(type="button", (click)="editorMoveLeft()") Move left
-					button.btn.btn-outline-secondary.me-2(type="button", (click)="editorMoveRight()") Move right
-					button.btn.btn-outline-secondary.me-2(type="button", (click)="editorMoveUp()") Move up
-					button.btn.btn-outline-secondary(type="button", (click)="editorMoveDown()") Move down
-
 		tab(title="Development", *ngIf="isDevelopmentMode")
 			div(*tabContent)
 				.form-group

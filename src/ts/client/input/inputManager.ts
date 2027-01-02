@@ -12,7 +12,7 @@ const KEYS = Key.MAX_VALUE;
 
 export class InputManager {
 	disabledGamepad = false;
-	disabledKeyboard = false;
+	private paused = false;
 	disableArrows = false;
 	usingTouch = false;
 	dragToBuild = false;
@@ -23,6 +23,11 @@ export class InputManager {
 	constructor() {
 		this.state = array(KEYS, 0);
 		this.actions = times(KEYS, () => []);
+	}
+	get suspended() { return this.paused; }
+	set suspended(value: boolean) {
+		this.paused = value;
+		if (value) this.clear();
 	}
 	get axisX() {
 		const axisX = this.getRange(Key.GAMEPAD_AXIS1_X);
@@ -141,6 +146,7 @@ export class InputManager {
 		return this.state[input];
 	}
 	setValue(input: Key, value: number): boolean {
+		if (this.paused) return false;
 		if (input < 0 || input >= KEYS) {
 			console.warn(`Input out of range: ${input}`);
 		} else if (this.state[input] !== value) {
@@ -160,6 +166,7 @@ export class InputManager {
 		return false;
 	}
 	addValue(input: Key, value: number) {
+		if (this.paused) return;
 		if (input < 0 || input >= KEYS) {
 			console.warn(`Input out of range: ${input}`);
 		} else {

@@ -52,6 +52,10 @@ import { InstallButton } from './install-button/install-button';
 import { KbdKey } from './kbd-key/kbd-key';
 import { PlayBox } from './play-box/play-box';
 import { ChatBox } from './chat-box/chat-box';
+import { BlueprintEditor } from './map-editor/blueprint-editor';
+import { LogicValue } from './map-editor/logic-value';
+import { LogicEditor } from './map-editor/logic-editor';
+import { MapEditor } from './map-editor/map-editor';
 import { BuildBox, FurniturePreview } from './build-box/build-box';
 import { MinimapBox } from './minimap-box/minimap-box';
 import { ChatLog } from './chat-log/chat-log';
@@ -59,6 +63,7 @@ import { SwapBox } from './swap-box/swap-box';
 import { SiteLinks } from './site-links/site-links';
 import { NotificationItem } from './notification/notification-item';
 import { NotificationList } from './notification/notification-list';
+import { GameUi } from './game-ui/game-ui';
 import { tabsetComponents } from './tabset/tabset';
 import { PlayNotice } from './play-notice/play-notice';
 import { VersionNotice } from './version-notice/version-notice';
@@ -150,6 +155,10 @@ const declarations = [
 	VersionNotice,
 	PageLoader,
 	ChatBox,
+	MapEditor,
+	BlueprintEditor,
+	LogicEditor,
+	LogicValue,
 	BuildBox,
 	FurniturePreview,
 	MinimapBox,
@@ -157,6 +166,7 @@ const declarations = [
 	SiteLinks,
 	NotificationItem,
 	NotificationList,
+	GameUi,
 	...dropdownDirectives,
 	...tabsetComponents,
 	...draggableComponents,

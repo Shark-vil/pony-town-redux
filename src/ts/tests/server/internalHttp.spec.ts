@@ -6,6 +6,7 @@ import { AddressInfo } from 'net';
 import { createApi, createJoin, servers } from '../../server/internal';
 import { AdminServerActions } from '../../server/adminServerActions';
 import { InternalApi, InternalGameServerState } from '../../server/adminInterfaces';
+import { SERVER_VERSION_ERROR, VERSION_ERROR } from '../../common/errors';
 import { UserError } from '../../server/userError';
 import { genObjectId } from '../mocks';
 
@@ -57,6 +58,12 @@ describe('Internal HTTP', () => {
 			.rejectedWith(UserError, 'Server is restricted');
 		await expect(api.state()).rejectedWith('HTTP 500');
 		await expect(api.state()).rejectedWith('Invalid internal API response');
+	});
+
+	it('distinguishes a game restart during token creation from a stale browser', async () => {
+		server.on('request', (_, res) => res.writeHead(422).end(JSON.stringify({ userError: true, error: VERSION_ERROR })));
+		await expect(createJoin()({ api } as any, { _id: genObjectId() } as any, { _id: genObjectId() } as any))
+			.rejectedWith(UserError, SERVER_VERSION_ERROR);
 	});
 
 	it('rejects missing or invalid state and join responses even on HTTP 200', async () => {

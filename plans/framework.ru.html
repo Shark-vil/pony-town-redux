@@ -195,8 +195,11 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <a href="#asset-packs">Наборы ресурсов</a>
 <p>Этапы разработки</p><a href="#fw01"><small>FW01</small>Гид и SDK</a>
 <a href="#fw02"><small>FW02</small>Режимы игры</a>
+<a href="#fw02b"><small>FW02B</small>Изоляция режимов</a>
+<a href="#fw02c"><small>FW02C</small>Горячая загрузка</a>
 <a href="#fw03"><small>FW03</small>Контент и сохранения</a>
 <a href="#fw04"><small>FW04</small>Игровые модули</a>
+<a href="#fw04a"><small>FW04A</small>Сетевой API режимов</a>
 <a href="#fw05"><small>FW05</small>Редактор Studio</a>
 <a href="#fw06"><small>FW06</small>Blueprint</a>
 <a href="#fw07"><small>FW07</small>Физика и бой</a>
@@ -258,7 +261,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <use href="#star" x="108" y="51"/><path fill="#ffe0b9" d="M32 63h2v2h-2zm85 1h2v2h-2zm-42 9h2v2h-2zm29 0h2v2h-2z"/>
 </g>
 </svg></div>
-<p class="note">Проект требований по ветке <code>dev</code>, ревизия <code>665c22c</code> от 29 декабря 2026 года. <a href="../docs/README.md">Руководство разработчика</a> показывает, что можно менять уже сейчас. Переключатель режима, SDK, новые пути, Studio и Blueprint ниже пока существуют только в плане. Приоритеты и статус ведутся в общем плане.</p>
+<p class="note">Исходная ревизия <code>665c22c</code>. План FW02B учитывает реализацию в <code>3101651</code>. См. <a href="../docs/README.md">руководство разработчика</a>, <a href="framework-log.md">журнал проверок</a> и <a href="README.md#redux-framework">статус задач</a>.</p>
 <p class="goal"><strong>Проверка первой версии.</strong> Владелец обновляет сервер без изменения настроек и видит привычную игру. Новичок меняет награду в одном месте. Автор режима добавляет ресурс через документированный SDK. Разработчик находит правило движения в исходниках, меняет его в своём форке и видит, какими тестами проверить влияние на других игроков.</p>
 </section>
 <section id="baseline">
@@ -275,7 +278,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Область">Мир</td>
-<td data-label="Как работает сейчас"><a href="../src/ts/server/start.ts"><code>start</code></a> создаёт основную карту и пещеру. Пример <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> подключается при <code>DEVELOPMENT</code>.</td>
+<td data-label="Как работает сейчас"><a href="../src/ts/server/start.ts"><code>start</code></a> по умолчанию создаёт город и пещеру. Для Expedition создаётся отдельная карта. Пример <a href="../src/ts/server/maps/customMap.ts"><code>createCustomMap</code></a> подключается при <code>DEVELOPMENT</code>.</td>
 <td data-label="Ограничение для расширений"><a href="../src/ts/server/world.ts"><code>World.getMainMap</code></a> берёт первую карту. Для частных домов и островов действуют отдельные правила.</td>
 </tr>
 <tr>
@@ -301,7 +304,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tr>
 <td data-label="Область">Инструменты</td>
 <td data-label="Как работает сейчас">В <a href="../src/ts/components/tools/tools.module.ts">маршрутах Tools</a> есть сущности, коллизии, карты, палитры, анимация и атласы. Действуют <a href="../README.md#additional-tools">ограничения доступа</a>.</td>
-<td data-label="Ограничение для расширений">В игре <a href="../src/ts/server/serverActions.ts"><code>editorAction</code></a> требует прав модератора и серверного флага редактора. Часть операций рисования зависит от <code>BETA</code>.</td>
+<td data-label="Ограничение для расширений">Доступ к <a href="../docs/README.md#edit-a-map">редактору карт</a> определяют роли администратора и права на конкретную карту независимо от доступа к инструментам.</td>
 </tr>
 </tbody>
 </table></div>
@@ -313,7 +316,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <ul>
 <li><a href="../src/ts/components/shared/play-box/play-box.pug">PlayBox</a> уже выбирает сервер. <a href="../src/ts/server/config.ts">Конфигурация</a> определяет запись сервера, а <a href="../src/ts/server/serverActionsManager.ts"><code>createServerActionsFactory</code></a> создаёт его мир. Достаточно одного необязательного параметра режима у игрового сервера. Используем существующий выбор в Play.</li>
 <li><a href="../src/ts/server/characterUtils.ts"><code>getCharacterState</code></a> читает позицию по ID сервера. <a href="../src/ts/server/playerUtils.ts"><code>createCharacterState</code></a> сохраняет ID карты и имя типа предмета в руках. Слоты домов и островов принадлежат аккаунту. Отдельный ID сервера разделяет позиции, но не все данные.</li>
-<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> вызывает <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a> с индексами тайлов исходного города. <a href="../src/ts/server/maps/caveMap.ts">Пещера</a> и <a href="../src/ts/server/maps/islandMap.ts">остров</a> возвращают игрока к именованным точкам города. Простая замена первой карты оставила бы эти зависимости.</li>
+<li><a href="../src/ts/server/world.ts"><code>World.setSeason</code></a> в Expedition пропускает вызов <a href="../src/ts/server/maps/mainMap.ts"><code>updateMainMapSeason</code></a>. <a href="../src/ts/server/maps/caveMap.ts">Пещера</a> и <a href="../src/ts/server/maps/islandMap.ts">остров</a> возвращают игрока к именованным точкам города. Простая замена первой карты оставила бы эти зависимости.</li>
 </ul>
 </section>
 <section id="architecture">
@@ -349,25 +352,26 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </table></div>
 <p>Серверу только с Pony Town не нужны новые настройки, отдельный выбор режима, запуск SDK, интерпретатор графов или новый интерфейс. Общение, группы, редактор персонажа, строительство, острова, действующие события и модерация остаются частью базовой игры. Рабочий код остаётся на месте. Общую функцию выделяем при появлении второго конкретного применения.</p>
 <h3>Предлагаемая структура исходников</h3>
-<p>Сохраняем существующие каталоги клиента, общего кода, сервера и инструментов. Для примера добавляем одну папку. Новый автор начинает с предлагаемого файла <code>server/modes/expedition/index.ts</code>. Отдельный файл появляется вместе с конкретной обязанностью.</p>
-<pre><code class="language-text">src/ts/
-├── common/                 # сущности, контракты, движение
-├── client/                 # ввод, графика, локальное состояние
-├── components/tools/       # существующие редакторы
-└── server/
-    ├── start.ts
-    ├── maps/               # текущие карты Pony Town
-    ├── world.ts
-    └── modes/expedition/   # предлагаемый пример
-        ├── index.ts        # настройки и подключение модулей
-        ├── map.ts          # рельеф, старт и размещение объектов
-        ├── gathering.ts
-        ├── inventory.ts
-        └── chest.ts
+<p>В <a href="../src/ts/modes/expedition/README.md">папке Expedition</a> находятся <a href="../src/ts/modes/expedition/server/index.ts">серверные правила</a>, <a href="../src/ts/modes/expedition/shared/entities.ts">общие описания объектов</a> и <a href="../src/ts/modes/expedition/client/entities.ts">клиентская графика</a>. Сохраняем корень TypeScript <code>src/ts</code> и пути запуска движка.</p>
+<pre><code class="language-text">src/ts/modes/
+├── server.ts
+├── shared.ts
+├── client.ts
+└── expedition/
+    ├── README.md
+    ├── server/
+    │   ├── index.ts
+    │   ├── ruleWorker.ts
+    │   ├── rules/
+    │   ├── gathering.ts
+    │   ├── inventory.ts
+    │   └── chest.ts
+    ├── shared/entities.ts
+    └── client/entities.ts
 </code></pre>
 <h3>Порядок работ</h3>
-<figure class=""><figcaption>Первый рабочий пример и дальнейшие задачи</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Гид и SDK</a><a href="#fw02"><small>FW02</small>Режим</a><a href="#fw04"><small>FW04</small>Модули</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>Новые типы объектов</a><a href="#fw05"><small>FW05</small>Studio</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw07"><small>FW07</small>Испытания физики</a><a href="#fw08"><small>FW08</small>Аддоны при спросе</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Отдельная работа над наборами ресурсов</a></div></div></figure>
-<p>Сначала FW01 → FW02 → FW04 с существующей графикой. Номера задач сохранены для совместимости ссылок. Параллельно <a href="#asset-packs">FW03A и FW03B</a> отделяют выбор ресурсов от режима. FW03 нужен для новых игровых типов. Studio, Blueprint и физика развиваются отдельно. Распространение аддонов зависит от спроса владельцев серверов.</p>
+<figure class=""><figcaption>Первый рабочий пример и дальнейшие задачи</figcaption><div class="road"><div><a href="#fw01"><small>FW01</small>Гид и SDK</a><a href="#fw02"><small>FW02</small>Режим</a><a href="#fw04"><small>FW04</small>Модули</a></div><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03"><small>FW03</small>Новые типы объектов</a><a href="#fw02b"><small>FW02B</small>Одна папка на режим</a></div><div class="right"><span class="arrow" aria-hidden="true">↓</span><a href="#fw05"><small>FW05</small>Studio</a><span class="arrow" aria-hidden="true">↓</span><a href="#fw06"><small>FW06</small>Blueprint</a></div><br><div><a href="#fw02c"><small>FW02C</small>Горячая загрузка</a><a href="#fw04a"><small>FW04A</small>Сетевой API режимов</a><a href="#fw07"><small>FW07</small>Испытания физики</a><a href="#fw08"><small>FW08</small>Аддоны при спросе</a></div><br><div><a href="#asset-packs"><small>FW03A + FW03B</small>Отдельная работа над наборами ресурсов</a></div></div></figure>
+<p>Для <a href="https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md">проверки FW02B</a> сравните <a href="framework-log.md#two-player-baseline-before-fw02b">исходную проверку с двумя игроками</a> с <a href="framework-log.md#fw02b3-author-walkthrough">проверкой примера для автора</a>. Независимые ресурсы, горячая загрузка, Studio и дальнейшие задачи перечислены в <a href="README.md#redux-framework">плане</a>.</p>
 </section>
 <section id="asset-packs">
 <h2>Наборы ресурсов</h2>
@@ -375,9 +379,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <figure class=""><figcaption>Как сборка выбирает ресурсы</figcaption><div class="stack"><a href="#asset-packs"><b>Настройки сборки</b><span>assetPack</span></a><span class="arrow" aria-hidden="true">↓</span><div><a href="#fw03a-pack-selection"><b>По умолчанию</b><span>Прежние ресурсы</span></a><a href="#fw03a-pack-selection"><b>Частичная замена</b><span>Явная основа</span></a><a href="#fw03b-independent-release"><b>Самостоятельный</b><span>Без подстановок</span></a></div><span class="arrow" aria-hidden="true">↓</span><a href="#fw03a-pack-selection"><b>Итоговый список</b><span>Источники · Ключи · Правила игры · Лицензии</span></a><span class="arrow" aria-hidden="true">↓</span><a href="#fw03b-independent-release"><b>Проверка выпуска</b><span>Сайт · Docker-образ · ZIP с исходниками</span></a></div></figure>
 <h3 id="fw03a-pack-selection">FW03A Выбор набора</h3>
 <p>Сейчас <a href="../config-template.json"><code>assetsPath</code></a> задаёт исходники для <a href="../src/ts/tools/create-sprites.ts"><code>create-sprites.ts</code></a>. <a href="../gulpfile.js">Gulp</a> помещает атласы в <code>assets/images</code> и копирует <code>assets/**/*</code> вместе с музыкой и звуками. Смена папки графики не изолирует выпуск от прежних ресурсов.</p>
-<p><strong>Проект фрагмента конфигурации.</strong> Владелец выбирает локальный файл данных перед сборкой. Изменение настроек уже запущенного контейнера само по себе не заменит файлы, включённые в клиент.</p>
+<p><strong>Пример выбора набора Orchard.</strong> FW03A поддерживает текущую конфигурацию и частичную замену. Независимые наборы пока остаются в планах. Владелец выбирает локальный файл данных перед сборкой. Изменение настроек уже запущенного контейнера само по себе не заменит файлы, включённые в клиент.</p>
 <pre tabindex="0"><code class="language-json">{
-  &quot;assetPack&quot;: &quot;packs/orchard/pack.json&quot;
+  &quot;assetPack&quot;: &quot;assets-source/packs/orchard/pack.json&quot;
 }
 </code></pre>
 <div class="table"><table>
@@ -410,6 +414,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <p><strong>Отделить внешний вид от правил.</strong> Заменять дерево по прежнему ключу. Сохранять ID, размещение, зоны попадания, масштаб клеток, слоты анимаций и порядок вариантов персонажа. Приводить исходные кадры, точки привязки и палитры к <a href="../src/ts/client/sheets.ts">структуре атласов</a>. <a href="../src/ts/tools/game-data.ts"><code>generateGameData</code></a> получает границы, <a href="../src/ts/client/terrainData.ts">данные рельефа</a> и <a href="../src/ts/common/compressPony.ts">число цветов частей персонажа</a> из графики. Сверять значимые для игры параметры с тем же набором правил. Изменения движения или чтения сохранений требуют отдельной версии.</p>
 <p class="accept"><strong>Приёмка.</strong> Описать первую замену на собственном тестовом примере. В одной рабочей папке собрать стандартный вариант, сменить только набор, пересобрать и вернуться обратно. Проверить, что <a href="../tools/dev-server.cjs">локальный менеджер</a> не использует устаревшие результаты. Проверить два клиента, старых персонажей и карты. При ошибке выбора прервать сборку до замены рабочей версии.</p>
 <h3 id="fw03b-independent-release">FW03B Независимый выпуск</h3>
+<p>В <a href="audits/fw03b-assets.md#source-groups-and-credits">реестре ресурсов</a> отмечены недостающие разрешения и файлы. Текущие наборы годятся для локальных проверок. Для независимого выпуска нужны замены с подтверждёнными правами и повторная проверка сайта, Docker и ZIP.</p>
 <ol>
 <li><strong>Проверить весь состав выпуска.</strong> Учесть персонажей, местность, объекты, интерфейс, шрифты, эффекты, <a href="../src/ts/components/services/audio.ts">музыку и звуки интерфейса</a>, <a href="../src/ts/components/services/hoofAudio.ts">шаги</a>, <a href="../src/ts/server/routes/index.ts">заставки</a>, логотипы, иконки сайта, превью и офлайн-страницы. Проверить встроенные ресурсы, карты и сгенерированные файлы на заимствования. Не включать в выпуск референсы и тестовые образцы.</li>
 <li><strong>Зафиксировать происхождение.</strong> Для файла или описанной группы указать автора, источник, лицензию или разрешение, изменения и сведения для атрибуции. Связать результаты сборки с исходниками, включая атласы и рельеф. Даже самостоятельный набор может содержать материалы с ограничением NC. Для выпуска без ресурсов Pony Town и материалов NC блокировать неизвестные, исключённые и унаследованные источники. Вручную сверить права и обязательные уведомления по <a href="../README.md#licensing">условиям проекта</a> и <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Отчёт сборки сам по себе не даёт прав.</li>
@@ -432,7 +437,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Читатель">Новичок</td>
-<td data-label="Первая задача">Уже сейчас пройти <a href="../docs/README.md#first-change">пример с табличкой</a>. В Expedition изменить <code>woodPerHarvest</code> с 2 на 3, перезапустить и собрать древесину.</td>
+<td data-label="Первая задача">Уже сейчас пройти <a href="../docs/README.md#first-change">пример с табличкой</a>. В режиме разработки изменить <code>woodPerHarvest</code> с 2 на 3 в Expedition, сохранить файл и собрать древесину.</td>
 <td data-label="Что должно быть понятно">Где менять, как запускать, что увидеть и как отменить правку. Не требуется знание пакетов и сети.</td>
 </tr>
 <tr>
@@ -490,7 +495,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </section>
 <section id="fw02">
 <h2><span>FW02</span>Режимы и жизненный цикл</h2>
-<p><strong>Результат.</strong> Добавить одно необязательное поле в <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Без поля или с <code>town</code> остаётся нынешний запуск. Только <code>expedition</code> включает пример. Неизвестное значение отклоняется до входа игроков. Ниже проект фрагмента второй записи <a href="../config-template.json"><code>servers[]</code></a>. Для запуска также понадобятся обычные адрес, порт, путь и остальные параметры окружения.</p>
+<p><strong>Текущее поведение.</strong> Необязательное поле <code>mode</code> входит в <a href="../src/ts/server/adminInterfaces.ts"><code>ServerConfig</code></a>. Без поля или с <code>town</code> остаётся нынешний запуск. Только <code>expedition</code> включает пример. Неизвестное значение отклоняется до входа игроков. Ниже фрагмент второй записи <a href="../config-template.json"><code>servers[]</code></a>. Для запуска также понадобятся обычные адрес, порт, путь и остальные параметры окружения.</p>
 <pre tabindex="0"><code class="language-json">{
   &quot;id&quot;: &quot;demo&quot;,
   &quot;name&quot;: &quot;Expedition&quot;,
@@ -499,11 +504,27 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 </code></pre>
 <ol>
 <li>Сохранить действующую запись сервера и её ID. Запустить пример отдельно в рамках <a href="../README.md#starting-as-multiple-processes">текущей модели процессов</a>. Владелец выбирает режим. Игроки выбирают сервер через Play. На обычной установке без демо дополнительного пункта нет.</li>
-<li>В <a href="../src/ts/server/start.ts"><code>start</code></a> выбрать подготовку карт через явный импорт. Сохранить общими загрузку ландшафта, инициализацию, замеры и цикл обновления. Оставить порядок карт города, флаги и тестовые карты без изменений. Карту и контроллеры Expedition создавать только в демо. Не регистрировать обработчики и таймеры при импорте.</li>
+<li>Выбрать режим из <a href="../src/ts/modes/server.ts">списка явных импортов</a> и создать его карты в <a href="../src/ts/server/start.ts"><code>start</code></a>. Сохранить общими загрузку ландшафта, инициализацию, замеры и цикл обновления. Оставить порядок карт города, флаги и тестовые карты без изменений. Карту и контроллеры Expedition создавать только в демо. Не регистрировать обработчики и таймеры при импорте.</li>
 <li>Для Expedition выделить свою публичную карту, точку появления и мини-карту. Сезонные изменения тайлов города и его переходы ограничить городом. В <a href="../src/ts/server/world.ts"><code>joinClientToWorld</code></a> проверять доступность сохранённой карты до её поиска. Для недоступной карты выбрать безопасную точку демо. Не читать и не перезаписывать слоты домов и островов через действия демо.</li>
 <li>Использовать <a href="../src/ts/server/serverInterfaces.ts">жизненный цикл контроллеров</a>. Привязать таймеры и обработчики к карте, освобождать их при выгрузке, отклонять устаревшие ссылки после перехода. До каждого изменения и после ожидания проверять экземпляр карты, цель, игрока, разрешения, дистанцию и лимиты.</li>
 </ol>
 <p class="accept"><strong>Приёмка.</strong> Запустить обычную сборку со старой конфигурацией. Проверить чат, группы, доступ к редактору, сохранения островов, возврат из пещеры, смену сезона и возврат в игру. Добавить демо с отдельным ID. Одним персонажем посетить оба сервера, перезапустить и войти снова. Проверить независимость позиций и сохранность данных города. Отклонить опечатку в режиме. Удалить запись демо и проверить работу прежнего сервера.</p>
+</section>
+<section id="fw02b">
+<h2><span>FW02B</span>Изоляция режимов</h2>
+<ol>
+<li><strong>Сервер.</strong> Выбирать режим при запуске через явную регистрацию. Сохранить город по умолчанию, его карты и сохранения. Каждый экземпляр карты владеет своим инвентарём, сундуком и таймерами.</li>
+<li><strong>Объекты.</strong> Перенести описание сосны и её отрисовку в Expedition. Сохранить ID 0–712 и ключ <code>expedition:branch_pine</code> под номером 713 даже при отключённом сервере Expedition. Проверить границы импортов в исходниках и сборке.</li>
+<li><strong>Пример для автора.</strong> По инструкции добавить временный режим с точкой появления и табличкой. Войти через Play, проверить личный ответ, удалить пример и снова войти на оба исходных сервера.</li>
+</ol>
+<p class="accept"><strong>Приёмка.</strong> Для серверного примера достаточно своей папки, одной регистрации и локальной настройки сервера. <a href="framework.md#fw02b-mode-isolation">Подробные проверки FW02B</a>.</p>
+</section>
+<section id="fw02c">
+<h2><span>FW02C</span>Горячая загрузка скриптов при разработке</h2>
+<p>В <a href="../src/ts/modes/expedition/README.md#live-rules">Expedition</a> измените награду в <code>server/rules/index.ts</code> или задержку в <code>server/rules/pine.ts</code>. Если дерево уже срубили, оно вернётся в прежний срок. Верните награду 2 и задержку 8 секунд, затем снова сохраните файлы. Для изменения планировки, структуры данных или протокола пересоберите проект.</p>
+<p>Разработчик сохраняет скрипт режима и сразу проверяет изменение в игре. Сервер продолжает работать, карта не пересобирается, игроки остаются на месте. Компилятор обрабатывает только затронутые файлы. Последняя версия проходит проверку в отдельном процессе до замены обработчиков между тактами сервера.</p>
+<p>Войдите с ролью <code>dev</code>. Одно <a href="../src/ts/components/shared/notification/notification-list.pug">уведомление под колокольчиком</a> показывает ход компиляции, успех, предупреждения или ошибки и сообщает, какая версия действует. Подробности с именем файла, строкой и столбцом попадают в консоль браузера разработчика. Обычные игроки их не видят. В продакшене горячая загрузка и передача диагностики отключены.</p>
+<p class="accept"><strong>Проверка.</strong> По очереди изменить награду за древесину и время восстановления сосны. Допустить ошибку, вызвать зависание обработчика и сохранить исправление. До исправления работает предыдущая версия. Оба игрока остаются в игре. Содержимое сумок и сундука сохраняется, запущенные таймеры продолжают отсчёт. Проверить, что награда выдана один раз и выросла одна сосна. См. <a href="framework.md#fw02c-script-hot-reload-in-development">критерии горячей загрузки</a>.</p>
 </section>
 <section id="fw03">
 <h2><span>FW03</span>Контент и совместимость</h2>
@@ -521,12 +542,12 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin
 <tbody>
 <tr>
 <td data-label="Идентификатор">Ключ контента</td>
-<td data-label="Пример"><code>expedition:apple_tree</code></td>
+<td data-label="Пример"><code>expedition:branch_pine</code></td>
 <td data-label="Срок действия">Постоянный между сборками и сохранениями. Сохранить старые имена базовых объектов без префикса. При переименовании указать прежние ключи.</td>
 </tr>
 <tr>
 <td data-label="Идентификатор">Сетевой тип</td>
-<td data-label="Пример"><code>713</code> (пример)</td>
+<td data-label="Пример"><code>713</code></td>
 <td data-label="Срок действия">Короткое значение для согласованного каталога. Сохранить базовую часть, предсказуемо добавлять новые типы, отклонять переполнение.</td>
 </tr>
 <tr>
@@ -598,30 +619,49 @@ const woodPerHarvest = 2;
 </table></div>
 <p class="accept"><strong>Приёмка.</strong> Два игрока собирают, кладут и забирают известное количество предметов. Оба пробуют забрать последний. Он достаётся одному, общее количество сходится. Игрок с другой карты не может использовать сундук. После отключения и выгрузки карты проверить очистку. В основной игре не появляются инвентарь, боевые кнопки и новые сохраняемые поля.</p>
 </section>
+<section id="fw04a">
+<h2><span>FW04A</span>Сетевой API режимов</h2>
+<p>Соберите один и тот же сундук двумя способами. В <a href="../docs/guide/network-sdk.md">примере SDK</a> режим описывает схему и ограничения один раз. В <a href="../docs/guide/network-native.md">примере Native</a> автор меняет контракты движка. В обоих случаях клиент и сервер нужно пересобрать вместе.</p>
+<ol><li>Клиент → сервер. Определить игрока по соединению, проверить экземпляр карты, права и лимиты.</li><li>Сервер → игрок, список, наблюдатели, экземпляр карты или весь мир. Учесть видимость и исключить повторную отправку.</li><li>Получить типизированный ответ. Обработать отказ, тайм-аут, разрыв связи и устаревшие ответы. Синхронизировать личные и общие значения при входе, изменении и переподключении.</li></ol>
+<p>Событие сообщает о выигрыше один раз. Запрос возвращает вместимость. После переподключения игрок получает остаток в сундуке и содержимое своей сумки. Сравните <a href="framework-log.md#matched-channel-costs">размеры пакетов и задержку</a>.</p>
+<p class="accept"><strong>Проверка.</strong> Одновременно забрать последний предмет. Содержимое сумки видно только владельцу. Все в экземпляре карты видят одинаковый остаток в сундуке. Повторить <a href="framework.md#fw04a-mode-network-api">проверки SDK и Native</a> в обеих сборках.</p>
+</section>
 <section id="fw05">
 <h2><span>FW05</span>Редактор Redux Studio</h2>
 <p><strong>Результат.</strong> Создать шаблон объекта, разместить его дважды и проверить результат без редактирования внутреннего TypeScript. Для предпросмотра и экспорта использовать выбранный <a href="#asset-packs">набор ресурсов</a> и его сведения о лицензиях. За основу взять <a href="../src/ts/components/tools/tools-entity/tools-entity.ts">ToolsEntity</a>, инструменты <a href="../src/ts/components/tools/tools-collisions/">коллизий</a>, <a href="../src/ts/components/tools/tools-map/">карт</a>, <a href="../src/ts/components/tools/tools-animation/">анимации</a>, <a href="../src/ts/components/tools/tools-palette/">палитр</a> и <a href="../src/ts/components/tools/tools-sheet/">атласов</a>.</p>
-<figure class=""><figcaption>Схема рабочего пространства Studio</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Рынок</span><b>▷ Тест</b></div><div class="panes"><div><b>Иерархия</b><p>Expedition</p>↳ Карта<br>↳ Дерево<strong>↳ Торговец</strong>↳ Сундук</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Инспектор</b><p>Позиция</p>Спрайт<br>Коллайдер<br>Действие<br>Диалог</div></div><div class="bar">Ресурсы　 Консоль　 Blueprint　 Анимация　 Профайлер</div></div></figure>
+<figure class=""><figcaption>Первоначальный эскиз Studio</figcaption><div class="studio"><div class="bar">Redux Studio <span>Expedition / Рынок</span><b>▷ Тест</b></div><div class="panes"><div><b>Иерархия</b><p>Expedition</p>↳ Карта<br>↳ Дерево<strong>↳ Торговец</strong>↳ Сундук</div><div class="scene"><svg viewBox="0 0 162 118" aria-hidden="true" shape-rendering="crispEdges"><use href="#islet"/></svg></div><div><b>Инспектор</b><p>Позиция</p>Спрайт<br>Коллайдер<br>Действие<br>Диалог</div></div><div class="bar">Ресурсы　 Консоль　 Blueprint　 Анимация　 Профайлер</div></div></figure>
+<p>На локальном сервере с <code>--tools</code> откройте <strong>Tools → Redux Studio</strong>. <a href="../docs/guide/studio.md#use-a-trader-twice">Сохраните торговца</a> с одним ключом. В редакторе карты загрузите файл и разместите вторую копию. Измените реплику и запас только у второй копии. Для публикации нужны права на эту карту.</p>
 <ol>
 <li><strong>Импорт.</strong> Выбрать изображение или элемент атласа. Задать точку привязки, порядок отрисовки, палитру, положение в руках, сезонные варианты, свет и кадры анимации. Проверить размеры, происхождение и комплект файлов.</li>
 <li><strong>Геометрия.</strong> Нарисовать или подправить коллизии, препятствия для полёта, платформы, области взаимодействия и триггеры. Предусмотреть автоматическую подсказку с ручной правкой. Проверить ходьбу, полёт и предмет в руках в игровом масштабе.</li>
 <li><strong>Поведение.</strong> Прикрепить компоненты, диалоги и графы. Сохранить торговца со спрайтом, зоной взаимодействия, беседой и ассортиментом в шаблон с версией. Разделить локальные изменения экземпляра и шаблон. Поддержать отмену, повтор, восстановление черновика и явную публикацию.</li>
 <li><strong>Проверка.</strong> Запустить и остановить изолированный предпросмотр. Показать неверные ссылки в инспекторе, ошибки исполнения в консоли. Перед публикацией сравнить освещение, перекрытия и коллизии с игрой. Следовать требованиям <a href="../SPEC_UI.md">интерфейса</a> и <a href="../SPEC_GAME_DESIGN.md">игрового дизайна</a>.</li>
 </ol>
-<p><strong>Два уровня доступа.</strong> Авторы Studio управляют локальным проектом, ресурсами, кодом и отладкой. Игрокам доступны только разрешённые шаблоны, карты и операции графов. При правке, публикации и выполнении сервер проверяет права владельца, гостя и группы. Право строить на острове не открывает инструменты разработчика.</p>
-<h3>Интеграция редактора спрайтов</h3>
+<p><strong>Права.</strong> Строительство на острове, редактирование карт и <a href="#fw02c">диагностика для разработчиков</a> требуют отдельных разрешений. Авторы Studio управляют локальными скриптами и отладкой. Игроки видят только доступные им карты, шаблоны и операции.</p>
+<h3 id="fw053">FW05.3 · Интеграция редактора спрайтов</h3>
+<p><a href="../docs/guide/studio.md#copy-a-seasonal-object">Скопируйте дерево</a> и сравните его окраску в разные времена года в игре. Настройте <a href="../docs/guide/studio.md#switch-a-light-at-night">ночной фонарь</a>. Затем пройдите <a href="../docs/guide/index.md#two-players-and-one-reward">упражнение для двух игроков</a> до публикации и отката карты.</p>
+<p>По итогам <a href="audits/fw053-reference.md#studio-results">сравнения с отдельным редактором</a> выбран веб-инструмент с каталогом Redux. Импортируйте скамейку версии 3, проверьте точку привязки и столкновения. Для <a href="../docs/guide/studio.md#test-an-invisible-gate">невидимых ворот</a> скопируйте область у <code>trigger-door</code>. Для новой записи каталога проверьте оба файла TypeScript и пересоберите игру.</p>
 <p>Изучить <a href="https://github.com/zaxa651/pony-town-sprite-editor">редактор zaxa651</a> на ревизии <code>ac85517</code>. <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/scripts/build-engine-preview.cjs">Сборщик предпросмотра</a> рассчитан на другую структуру исходников и модифицирует <code>registerMix</code>. В Redux регистрация через <code>register</code> отделена от графики. Предпочтительный путь — независимый импорт <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/editor.js">данных проекта версии 3</a>.</p>
 <ul>
 <li>Переносить только поддержанные поля, включая <code>sprite</code>, <code>boxes</code>, <code>ox</code>, <code>oy</code>, <code>palette</code> и <code>fps</code>. Проверять координаты, размеры и ссылки. Показать неподдерживаемое поведение. Не исполнять <code>extraCode</code>, выражения примесей и импортированные скрипты. При ошибке сохранить черновик.</li>
 <li>Альтернативный путь — отдельный форк с соблюдением <a href="https://github.com/zaxa651/pony-town-sprite-editor/blob/ac85517bad60b73a0bb5ea4bb0a0f28f9ab56aae/LICENSE.md">лицензии редактора</a>. До заимствования проверить требования к авторству, доступности исходников, описанию изменений, сохранению лицензии и коммерческому использованию. Различать <a href="../README.md#licensing">условия на код и ресурсы Redux</a>. Указывать авторов и лицензию каждого набора. Предусмотреть замену встроенной графики и музыки.</li>
 </ul>
 <p class="accept"><strong>Приёмка.</strong> Импортировать, сохранить и повторно открыть пример. Сравнить точки привязки, области взаимодействия, маски коллизий и палитру на двух клиентах. Отклонить ошибочный файл без потери правок. Изменить одного торговца, не затронув другого. Остановить предпросмотр без изменений на рабочей карте. Проверить мышь, клавиатуру, касания, фокус и запрет чужих правок.</p>
+<h3 id="fw051">FW05.1 · Редактор карт в игре</h3>
+<p>Администратор и владелец сервера могут открыть <strong>Settings → Map editor</strong> на любой карте в обеих сборках. Во вкладке <strong>Access</strong> выберите игрока на этом экземпляре карты и выдайте права Edit, Bind и Publish по отдельности. Сохранение прав закрывает черновик игрока. <a href="../docs/README.md#edit-a-map">Проверьте черновик</a> через Playtest и закройте без сохранения через Cancel.</p>
+<p>Выберите край карты и нажмите <strong>Resize → Preview resize</strong>. Один шаг равен восьми клеткам. Изменение западной или северной границы сдвигает координаты. Попросите игроков уйти с обрезаемой полосы. Оставьте свободными точки появления, триггеры и выходы. Подтвердите обрезку в черновике и опубликуйте изменения для этого экземпляра. Чтобы вернуть прежнюю версию, откройте редактор заново и нажмите <strong>Resize → Roll back last publication</strong>. В <a href="../docs/README.md#resize-and-publish">руководстве</a> описаны права доступа, старые сохранения и резервные копии.</p>
+<h3 id="fw052">FW05.2 · Действия объектов</h3>
+<p>Поставьте <a href="../docs/README.md#bind-use-to-one-object">две одинаковые бочки</a>. Для одной из них в <strong>Inspect</strong> выберите <strong>Use → Read sign</strong> и введите <code>Trail ahead</code>. Вторую оставьте декорацией. Нажмите <strong>Apply</strong>, опубликуйте карту и щёлкните по каждой бочке. Только первая покажет сообщение, и увидите его только вы.</p>
+<p>На тестовом сервере <a href="../docs/README.md#try-the-one-use-coin">зарегистрируйте выдачу монеты</a>. Выберите <strong>Use → AddCoinToPlayer</strong> и укажите 1 в поле <strong>Amount</strong>. Опубликуйте карту и перезапустите сервер. Попробуйте забрать монету одновременно с другим игроком. Чтобы снять привязку, выберите <strong>Decorative</strong>, нажмите <strong>Apply</strong> и опубликуйте карту.</p>
 </section>
 <section id="fw06">
 <h2><span>FW06</span>Визуальные сценарии Blueprint</h2>
+<p>По <a href="framework.md#operation-contract-for-use">правилам Use</a> у копии одна привязка. Выберите прямой вызов или граф. В обоих случаях сервер определяет игрока и цель.</p>
 <p><strong>Результат.</strong> Собрать наградной сундук с замком в Expedition в виде графа. Редактор различает соединения типизированных значений и порядок исполнения. Сервер интерпретирует проверенный JSON через те же операции, что TypeScript. Модуль один раз объявляет узлы, их права, типы данных и описания.</p>
+<p>Откройте <a href="../docs/guide/blueprint.md#connect-the-reward">Blueprint в инспекторе</a>. Выберите <strong>Open locked chest</strong>, задайте награду в три единицы древесины и задержку в две секунды. Остановитесь перед узлом действия и выполните один шаг. Тестовый игрок с ключом и одной единицей древесины получит ещё три и потратит ключ. Другой игрок продолжает игру.</p>
 <figure class="demo"><figcaption>Общий сундук · интерактивный пример</figcaption><div class="controls" role="group" aria-label="Условия примера"><button type="button" aria-pressed="true" data-case="0">Есть ключ</button><button type="button" aria-pressed="false" data-case="1">Нет ключа</button><button type="button" aria-pressed="false" data-case="2">Рюкзак полон</button><button type="button" aria-pressed="false" data-case="3">Уже открыт</button></div><div class="graph" data-state="yes"><div class="event">Взаимодействие</div><span class="arrow" aria-hidden="true">↓</span><div class="decision">Можно открыть сундук?</div><div class="fork"></div><div class="pair"><div class="branch yes"><strong>Да · Одна операция</strong>Списать ключ + открыть + выдать награду</div><div class="branch no"><strong>Нет · Сохранить состояние</strong>Сообщить игроку причину</div></div></div><output aria-live="polite">Ключ списан. Оба игрока видят открытый сундук. Награда у одного.</output></figure>
 <p>Сундук общий в пределах экземпляра карты. Сервер одной операцией проверяет расстояние, права, наличие ключа, состояние крышки и место в инвентаре. Списание ключа, открытие и выдача награды фиксируются вместе. Звук и визуальные эффекты следуют за успехом. Два игрока не могут одновременно получить одну награду.</p>
+<p>В первой версии есть событие Use, необязательная задержка, вход заданного типа и одно зарегистрированное действие. В таблице также перечислены идеи для будущих версий.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -648,27 +688,38 @@ const woodPerHarvest = 2;
 </tr>
 </tbody>
 </table></div>
-<p><strong>Формат.</strong> Хранить версию схемы, требуемые версии модулей, постоянные ID узлов, ключи операций, типизированные константы и связи портов. Отделить расположение на холсте от исполнения. Фрагмент показывает событие и разрешённую операцию.</p>
+<p><strong>Формат.</strong> Ниже показана вся привязка к копии сундука без задержки. Порядок исполнения и передача значений заданы разными связями. Для обмена черновиками используйте <strong>Save draft</strong>.</p>
 <pre tabindex="0"><code class="language-json">{
-  &quot;schema&quot;: 1,
-  &quot;requires&quot;: { &quot;expedition&quot;: &quot;1.0.0&quot; },
-  &quot;nodes&quot;: [
-    { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot; },
-    { &quot;id&quot;: &quot;open&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot; }
-  ],
-  &quot;edges&quot;: [
-    [&quot;use.next&quot;, &quot;open.exec&quot;],
-    [&quot;use.actor&quot;, &quot;open.player&quot;],
-    [&quot;use.target&quot;, &quot;open.chest&quot;]
-  ]
+  &quot;event&quot;: &quot;entity.interact&quot;,
+  &quot;graph&quot;: {
+    &quot;schema&quot;: 1,
+    &quot;id&quot;: &quot;market-chest&quot;,
+    &quot;nodes&quot;: [
+      { &quot;id&quot;: &quot;use&quot;, &quot;op&quot;: &quot;entity.interact&quot;, &quot;version&quot;: 1 },
+      { &quot;id&quot;: &quot;input&quot;, &quot;op&quot;: &quot;integer&quot;, &quot;version&quot;: 1 },
+      { &quot;id&quot;: &quot;action&quot;, &quot;op&quot;: &quot;expedition.tryOpenChest&quot;, &quot;version&quot;: 1 }
+    ],
+    &quot;delay&quot;: 0,
+    &quot;requires&quot;: { &quot;module&quot;: &quot;expedition&quot;, &quot;version&quot;: 1 },
+    &quot;execution&quot;: [
+      [&quot;use.next&quot;, &quot;action.exec&quot;]
+    ],
+    &quot;values&quot;: [
+      [&quot;use.actor&quot;, &quot;action.actor&quot;],
+      [&quot;use.target&quot;, &quot;action.target&quot;],
+      [&quot;input.value&quot;, &quot;action.wood&quot;]
+    ]
+  },
+  &quot;args&quot;: { &quot;wood&quot;: 3 }
 }
 </code></pre>
-<p><strong>Исполнение.</strong> Проверять граф при импорте, публикации и загрузке. Отклонять неизвестные операции, неверные типы, бесконечные циклы и недоступные цели. Ограничивать размер, число шагов на событие, цепочки событий, таймеры и объекты владельца. Повторять проверки после задержек. Останавливать сбойный граф, освобождать ресурсы и показывать проблемный узел в трассировке. Добавить точки останова, пошаговую отладку, просмотр переменных и сброс теста. Не компилировать произвольный пользовательский текст в код.</p>
+<p><strong>Исполнение.</strong> На событие отводится до четырёх шагов, на игрока одна задержка до десяти секунд. Перед выдачей награды сервер снова проверяет игрока, копию, расстояние и версию карты. Циклы, каскадный запуск, создание сущностей и исполняемый код недоступны. <a href="framework-log.md#blueprint-and-direct-use-in-play">Проверка с двумя игроками</a>.</p>
 <p class="accept"><strong>Приёмка.</strong> Воспроизвести одинаковые действия в TypeScript и Blueprint. Сравнить инвентарь, состояние сундука, уведомления и видимость при успехе, отсутствии ключа, полном рюкзаке, конкуренции и отключении. Отклонить слишком большой граф без задержки других карт. Автор также создаёт дверь, телепорт или диалог NPC без кода.</p>
 </section>
 <section id="fw07">
 <h2><span>FW07</span>Физика, бой и транспорт</h2>
 <p><strong>Результат.</strong> Расширить перемещение на объекты со своей геометрией. Проверить тир и двухместную тележку до решения о полной физике твёрдых тел. Сохранить существующую <a href="../src/ts/server/move.ts">обработку движения</a> для ходьбы до подтверждения совместимости.</p>
+<p>В <a href="audits/fw07-range.md#matched-replay-with-separated-seats">испытаниях на полигоне</a> проверили снаряд у тонкой стены, борьбу за место и выход водителя. Интервал сервера остался равным 100 мс. Полигон и тележка доступны только в тестах.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -720,7 +771,7 @@ defineEntity({
 </section>
 <section id="fw08">
 <h2><span>FW08</span>Распространение и изоляция</h2>
-<p><strong>Решение до реализации.</strong> Первую версию выпускать без системы аддонов. Сначала описать копирование модуля, импорт и пересборку. Если двум независимым проектам понадобится общая логика, использовать обычную библиотеку TypeScript и действующие инструменты пакетов. Подключать графику через <a href="#asset-packs">набор ресурсов</a> без исполняемых расширений.</p>
+<p><strong>Решение.</strong> В <a href="../docs/guide/distribution.md#evaluation">проверенной установке</a> достаточно прямых импортов и общей сборки. Сохраните предыдущий выпуск, настройки и данные вместе. При неудачном обновлении восстановите их из копии. Загрузчик и выполнение недоверенного кода не включены.</p>
 <p><strong>Когда нужен загрузчик.</strong> Зафиксировать реальную задачу владельца сервера, которому нужно независимо устанавливать, сочетать, обновлять и откатывать сторонние функции без правки кода режима. Сравнить действия и возможные отказы с прямым импортом. Только затем определять манифест, версии API, порядок зависимостей, обработку конфликтов, разрешения, авторство и откат. Подгрузка кода в игре, каталог и недоверенные скрипты требуют отдельных решений.</p>
 <div class="table"><table>
 <thead>
@@ -778,6 +829,26 @@ defineEntity({
 <td data-label="Этап">FW03</td>
 <td data-label="Задача автора">Добавить новый тип дерева со своими правилами добычи.</td>
 <td data-label="Наблюдаемый результат">У обоих клиентов совпадают графика и коллизии. Сервер перезапускается с тем же каталогом.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW02B</td>
+<td data-label="Задача автора">Изменить правило в Expedition и добавить временный режим.</td>
+<td data-label="Наблюдаемый результат">Автор добавляет и удаляет серверный режим без правок движка.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW02C</td>
+<td data-label="Задача автора">Изменить правило при разработке, допустить ошибку и исправить её.</td>
+<td data-label="Наблюдаемый результат">Игроки остаются в игре. Разработчик видит активную версию и место ошибки.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW04A</td>
+<td data-label="Задача автора">Запросить вместимость и забрать последний жетон.</td>
+<td data-label="Наблюдаемый результат">Сумку видит только владелец. Оба игрока видят пустой сундук.</td>
+</tr>
+<tr>
+<td data-label="Этап">FW05</td>
+<td data-label="Задача автора">Изменить границы карты в черновике и назначить Use одному из двух одинаковых объектов.</td>
+<td data-label="Наблюдаемый результат">После публикации оба игрока видят новые границы. Действие срабатывает только на выбранном объекте.</td>
 </tr>
 <tr>
 <td data-label="Этап">FW05–FW06</td>

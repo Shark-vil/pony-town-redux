@@ -1,10 +1,10 @@
 import { PONY_WIDTH, PONY_HEIGHT, BLINK_FRAMES } from './ponyUtils';
 import { canFly } from '../common/characterRules';
-import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from './ponyAnimations';
+import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame, fallenFace } from './ponyAnimations';
 import {
 	EntityState, ExpressionExtra, Rect, EntityFlags, IMap, Muzzle, Expression, getEyeOpenness, Iris, EntityPlayerState
 } from '../common/interfaces';
-import { Pony, BodyAnimation, HeadAnimation, DrawOptions, Entity, DoAction } from './interfaces';
+import { Pony, BodyAnimation, DrawOptions, Entity, DoAction } from './interfaces';
 import { PaletteSpriteBatch, SpriteBatch, Palette, PaletteManager } from '../graphics/interfaces';
 import { hasFlag, setFlag } from '../common/utils';
 import { PONY_TYPE } from '../common/constants';
@@ -21,7 +21,7 @@ import { blushColor, MAGIC_ALPHA, HEARTS_COLOR } from './colors';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from '../common/positionUtils';
 import { getPonyAnimationFrame, getHeadY, drawPony, getPonyHeadPosition, createHeadTransform } from './ponyDraw';
-import { isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isFacingRight } from '../common/entityUtils';
+import { isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isFacingRight, isPonyFallen } from '../common/entityUtils';
 import { isPonyLandedOrCanLand } from '../common/collision';
 import { isIdle, isIdleAnimation, addOrRemoveFromEntityList } from './entityUtils';
 import {
@@ -30,9 +30,10 @@ import {
 } from './animator';
 import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
-	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,
+	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState, fallen,
 } from './ponyStates';
-import { defaultPonyState, defaultDrawPonyOptions, isStateEqual } from './ponyHelpers';
+import { defaultPonyState, defaultDrawPonyOptions, doPonyAction, isPony, isStateEqual } from './ponyHelpers';
+export { doPonyAction, isPony, setHeadAnimation } from './ponyHelpers';
 import {
 	sneezeAnimation, holdPoofAnimation, heartsAnimation, tearsAnimation, cryAnimation, zzzAnimations, magicAnimation
 } from './spriteAnimations';
@@ -49,6 +50,8 @@ const heldRadiusScale = 2;
 const emptyBounds = rect(0, 0, 0, 0);
 const bounds = rect(-PONY_WIDTH / 2, -PONY_HEIGHT, PONY_WIDTH, PONY_HEIGHT + 5);
 const boundsFly = rect(bounds.x, bounds.y - flyY, bounds.w, bounds.h + flyY);
+// Include the levitating rifle and flare beyond the body without enlarging the click target.
+const armedBounds = rect(-80, -112, 160, 164);
 const lightBounds = makeLightBounds(bounds);
 const lightBoundsFly = makeLightBounds(boundsFly);
 const interactBounds = rect(-20, -50, 40, 50);
@@ -126,10 +129,6 @@ export function createPony(
 	return pony;
 }
 
-export function isPony(entity: Entity): entity is Pony {
-	return entity.type === PONY_TYPE;
-}
-
 export function isPonyOnTheGround(pony: Pony) {
 	return !isPonyFlying(pony) && !isFlyingUpOrDown(pony.animator.state);
 }
@@ -175,7 +174,7 @@ export function canPonyStand<T>(pony: Pony, map: IMap<T>) {
 		isPonyLandedOrCanLand(pony, map);
 }
 export function canPonyFlyUp(pony: Pony) {
-	return !isPonyFlying(pony) && canPonyFly(pony) && !isFlyingUpOrDown(pony.animator.state);
+	return !isPonyFallen(pony) && !isPonyFlying(pony) && canPonyFly(pony) && !isFlyingUpOrDown(pony.animator.state);
 }
 
 export function getPonyChatHeight(pony: Pony) {
@@ -256,10 +255,6 @@ export function doBoopPonyAction(game: PonyTownGame, pony: Pony) {
 	}
 }
 
-export function doPonyAction(pony: Pony, action: DoAction) {
-	pony.doAction = action;
-}
-
 export function setPonyExpression(pony: Pony, expr: number) {
 	pony.expr = expr;
 }
@@ -270,13 +265,6 @@ export function hasExtendedInfo(pony: Pony) {
 
 export function hasHeadAnimation(pony: Pony) {
 	return pony.headAnimation !== undefined;
-}
-
-export function setHeadAnimation(pony: Pony, headAnimation: HeadAnimation | undefined) {
-	if (pony.headAnimation !== headAnimation) {
-		pony.headTime = 0;
-		pony.headAnimation = headAnimation;
-	}
 }
 
 export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOptions: DrawOptions) {
@@ -301,7 +289,7 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 		}
 
 		const createBatch = pony.vx === 0 && pony.vy === 0 && !swimming;
-		const right = isFacingRight(pony);
+		const right = drawFacingRight(pony);
 
 		if (createBatch) {
 			batch.startBatch();
@@ -330,7 +318,7 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 			isAnimationPlaying(pony.magicEffect)
 		) {
 			const { x, y } = getPonyHeadPosition(pony.ponyState, 0, 0);
-			const right = isFacingRight(pony);
+			const right = drawFacingRight(pony);
 			const flip = right ? !ponyState.headTurned : ponyState.headTurned;
 			batch.multiplyTransform(createHeadTransform(undefined, x, y, ponyState));
 			drawAnimation(batch, pony.zzzEffect, 0, 0, WHITE, flip);
@@ -361,6 +349,8 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 			Object.assign(pony.lastState, ponyState);
 		}
 	}
+	// Levitated items turn independently of the cached body and head.
+	if (pony.palettePonyInfo) pony.ponyState.equipment?.float?.(batch, pony);
 }
 
 const magickLightSizes = [
@@ -429,6 +419,7 @@ export function drawPonyEntityLightSprite(batch: SpriteBatch, pony: Pony, option
 export function flagsToState(state: EntityState, moving: boolean, isSwimming: boolean): AnimatorState<BodyAnimation> {
 	const ponyState = state & EntityState.PonyStateMask;
 
+	if (ponyState === EntityState.PonyFallen) return fallen;
 	if (isSwimming) {
 		return swimming;
 	} else if (moving) {
@@ -456,6 +447,19 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	const state = pony.ponyState;
 	const walking = pony.vx !== 0 || pony.vy !== 0;
 	const animationState = flagsToState(pony.state, walking, pony.swimming);
+	const down = animationState === fallen;
+	if (down !== (pony.animator.state === fallen)) {
+		// Interrupt any action. Ponies already down on region entry start in the resting pose.
+		resetAnimatorState(pony.animator);
+		pony.animator.time = down && !pony.initialized ? 1 : 0;
+		pony.doAction = DoAction.None;
+		pony.headAnimation = undefined;
+		state.headTilt = 0;
+	}
+	if (down) {
+		pony.doAction = DoAction.None;
+		state.equipment = undefined;
+	}
 
 	if (pony.inTheAirDelay > 0) {
 		pony.inTheAirDelay -= delta;
@@ -522,7 +526,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 		updatePonyExpression(pony, pony.expr, safe);
 	}
 
-	if ((pony.state & EntityState.Magic) !== 0) {
+	if ((pony.state & EntityState.Magic) !== 0 || state.equipment?.magic) {
 		playAnimation(pony.magicEffect, magicAnimation);
 	} else {
 		playAnimation(pony.magicEffect, undefined);
@@ -554,9 +558,18 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	// update state
 	const blinkFrame = Math.floor((pony.blinkTime - pony.nextBlink) * blinkFps);
 	state.blinkFrame = blinkFrame < BLINK_FRAMES.length ? BLINK_FRAMES[blinkFrame] : 1;
-	state.headTurned = (pony.state & EntityState.HeadTurned) !== 0;
+	state.headTurned = state.equipment?.facingRight === undefined && (pony.state & EntityState.HeadTurned) !== 0;
 	state.animation = getAnimation(pony.animator) || stand;
 	state.animationFrame = getAnimationFrame(pony.animator);
+	if (down) {
+		const { fps, frames } = state.animation;
+		state.animationFrame = Math.min(frames.length - 1, Math.floor(pony.animator.time * fps));
+		state.headAnimation = fallenFace;
+		state.headAnimationFrame = 0;
+		state.headTurned = false;
+		state.headTurn = 0;
+		state.headTilt = -Math.min(3, Math.floor(state.animationFrame / 2));
+	}
 
 	// randomize animator time at startup
 	if (!pony.initialized) {
@@ -567,7 +580,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	// discard batch if outdated
 	if (pony.batch !== undefined) {
 		const options = pony.drawingOptions;
-		const right = isFacingRight(pony);
+		const right = drawFacingRight(pony);
 		const flipInfo = (pony.palettePonyInfo as any) && (pony.palettePonyInfo as any).flip;
 		options.flipped = right ? !flipInfo : !!flipInfo;
 
@@ -590,7 +603,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	const flyingUpOrDown = isFlyingUpOrDown(pony.animator.state);
 	const flyingOrFlyingUpOrDown = flying || flyingUpOrDown;
 
-	pony.bounds = flyingOrFlyingUpOrDown ? boundsFly : bounds;
+	pony.bounds = state.equipment?.float ? armedBounds : flyingOrFlyingUpOrDown ? boundsFly : bounds;
 	pony.interactBounds = flying ? interactBoundsFly : interactBounds;
 	pony.lightSpriteBounds = flyingOrFlyingUpOrDown ? lightBoundsFly : lightBounds;
 }
@@ -704,9 +717,13 @@ function updatePonyExpression(pony: Pony, expr: number, safe: boolean) {
 	}
 }
 
-function transformBatch(batch: SpriteBatch | PaletteSpriteBatch, entity: Entity) {
+function drawFacingRight(pony: Pony) {
+	return pony.ponyState.equipment?.facingRight ?? isFacingRight(pony);
+}
+
+function transformBatch(batch: SpriteBatch | PaletteSpriteBatch, entity: Pony) {
 	batch.translate(toScreenX(entity.x), toScreenYWithZ(entity.y, entity.z));
-	batch.scale(isFacingRight(entity) ? -1 : 1, 1);
+	batch.scale(drawFacingRight(entity) ? -1 : 1, 1);
 }
 
 function releasePalettePonyInfo(pony: Pony) {
@@ -722,7 +739,7 @@ function makeLightBounds({ x, y, w, h }: Rect, lightExtentX = 100, lightExtentY 
 
 function drawFaceExtra(batch: PaletteSpriteBatch, pony: Pony) {
 	if (isAnimationPlaying(pony.cryEffect)) {
-		const flip = isFacingRight(pony) ? !pony.ponyState.headTurned : pony.ponyState.headTurned;
+		const flip = drawFacingRight(pony) ? !pony.ponyState.headTurned : pony.ponyState.headTurned;
 		const maxY = isPonyLying(pony) ? 62 : (isPonySitting(pony) ? 65 : 0);
 		drawAnimation(batch, pony.cryEffect, 0, 0, WHITE, flip, maxY);
 	}

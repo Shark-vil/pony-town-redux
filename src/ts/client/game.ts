@@ -2,8 +2,9 @@ import { Injectable, NgZone } from '@angular/core';
 import { OwnerTools } from './ownerTools';
 import { BuildBox } from '../components/shared/build-box/build-box';
 import { hasRole } from '../common/accountUtils';
+import { EditorAccess } from '../common/mapEditor';
 import { Subject, BehaviorSubject } from 'rxjs';
-import { debounce, once } from 'lodash';
+import { debounce } from 'lodash';
 import {
 	EntityState, TileType, Action, Season, WorldState, Holiday, ChatType, WorldStateFlags, MessageType, AccountSettings,
 	SelectFlags, Point, MapType, MapFlags, EntityFlags, houseTiles, MAX_FLOOR_AREA, isValidTile, Iris, Eye, Muzzle,
@@ -15,6 +16,7 @@ import {
 } from './interfaces';
 import { TileSets, Matrix4 } from '../graphics/interfaces';
 import { GameServer } from '../common/serverContracts';
+import type { ScriptReport } from '../common/scriptReport';
 import { defaultDrawOptions } from './ponyHelpers';
 import { encodeExpression } from '../common/encoders/expressionEncoder';
 import {
@@ -38,8 +40,8 @@ import { Lighting } from './lighting';
 import { EnvironmentClock, createLightData } from './environmentClock';
 import { directions, fabrics, hasFabric, floorId, plainWood, floorMaterials, floorFinishes, fitsBuildingArea, isTallWall } from '../common/buildMaterials';
 import { drawFloor, drawWall } from './buildPatterns';
-import { extractTerrainData } from './terrainData';
-import { TILE_MAP_MAP, initializeTileHeightmaps } from '../common/terrain';
+import { loadTerrain } from './terrainData';
+import { TILE_MAP_MAP } from '../common/terrain';
 import { toggleWalls } from './mixins';
 import { mockPaletteManager, PaletteManager } from '../graphics/paletteManager';
 import { getEntityTypeName, hammer, broom, saw, placeableEntities, shovel, tools } from '../common/entities';
@@ -61,7 +63,7 @@ import { roundPositionX, roundPositionY, toScreenX, toScreenY, toWorldX, toWorld
 import { StorageService } from '../components/services/storageService';
 import { SettingsService } from '../components/services/settingsService';
 import {
-	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight, isHidden
+	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight, isHidden, isPonyFallen
 } from '../common/entityUtils';
 import { updateEntityVelocity, addChatBubble } from './entityUtils';
 import { vectorToDir, dirToVector, flagsToSpeed, encodeMovement, isMovingRight } from '../common/movementUtils';
@@ -72,8 +74,7 @@ import { restorePlayerPosition, savePlayerPosition } from './sec';
 import { drawEntityLights, drawEntityLightSprites, drawMap, drawDebugRegions } from './draw';
 import { updateTileSets } from './tileUtils';
 import {
-	downAction, upAction, turnHeadAction, boopAction, interact, toggleWall, wallSection, editorMoveEntities,
-	editorSelectEntities, editorDragEntities
+	downAction, upAction, turnHeadAction, boopAction, interact, wallSection, editorSelectEntities
 } from './playerActions';
 import { fontPal, fontSmallPal, fontSmall, font, fontMono } from './fonts';
 import { drawText, drawOutlinedText, measureText } from '../graphics/spriteFont';
@@ -103,7 +104,6 @@ interface IncompleteSay {
 	time: number;
 }
 
-const loadTerrain = once(() => initializeTileHeightmaps(extractTerrainData(normalSpriteSheet.data!)));
 const LOG_POSITION = false;
 const CONNECTION_ISSUE_TIMEOUT = 10 * SECOND;
 const white = colorToFloatArray(WHITE);
@@ -163,14 +163,16 @@ export class PonyTownGame implements Game {
 	holiday = Holiday.None;
 	worldFlags = WorldStateFlags.None;
 	minimap: Minimap | undefined = undefined;
+	mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
+	set editingMap(value: boolean) {
+		// Clearing a held pointer must not finish a live building stroke.
+		if (value) this.wallStart = this.floorStart = undefined;
+		this.input.suspended = value;
+	}
 	editor = {
-		type: 'stoneWall',
-		brushSize: 1,
-		tile: -1,
+		type: '',
 		elevation: '',
 		special: '',
-		draggingEntities: false,
-		draggingStart: point(0, 0),
 		selectingEntities: false,
 		selectedEntities: [] as Entity[],
 		customLight: false,
@@ -209,6 +211,7 @@ export class PonyTownGame implements Game {
 	selected: Pony | undefined = undefined;
 	party: PartyInfo | undefined = undefined;
 	notifications: Notification[] = [];
+	scriptReport?: ScriptReport;
 	map = createWorldMap();
 	camera = createCamera();
 	paletteManager = new PaletteManager();
@@ -422,30 +425,6 @@ export class PonyTownGame implements Game {
 			this.settings.saveBrowserSettings();
 		}
 	}
-	debugEditorUndo() {
-		if (BETA && this.mod) {
-			this.send(server => server.editorAction({ type: 'undo' }));
-		}
-	}
-	debugEditorRemoveSelected() {
-		if (!BETA) return;
-
-		this.apply(() => {
-			const entities = this.editor.selectedEntities.map(e => e.id);
-			this.send(server => server.editorAction({ type: 'remove', entities }));
-			this.editor.selectedEntities.length = 0;
-		});
-	}
-	debugEditorMoveSelected(dx: number, dy: number) {
-		if (!BETA) return;
-
-		this.editor.selectedEntities.forEach(({ id, x, y }) => {
-			this.send(server => server.editorAction({
-				type: 'move',
-				entities: [{ id, x: x + dx, y: y + dy }],
-			}));
-		});
-	}
 	toggleMinimap() {
 		if (this.minimap && !this.settings.account.disableUI) {
 			this.minimap.visible = !this.minimap.visible;
@@ -642,6 +621,14 @@ export class PonyTownGame implements Game {
 	debugAreLookClickZonesEnabled() {
 		return this.showLookClickZones;
 	}
+	/**
+	 * Call a GameServer method on the current game socket. Returns the callback's
+	 * result, or undefined when disconnected. A one-way send also returns undefined.
+	 * @example
+	 * ```ts
+	 * game.send(server => server.interact(entity.id));
+	 * ```
+	 */
 	send<T>(action: (server: GameServer) => T) {
 		if (this.socket && this.socket.isConnected) {
 			return action(this.socket.server);
@@ -908,10 +895,12 @@ export class PonyTownGame implements Game {
 		this.headTurnedOverride = undefined;
 		this.stateOverride = undefined;
 		this.notifications = [];
+		this.scriptReport = undefined;
 		this.map = createWorldMap();
 		this.camera = createCamera();
 
 		const socket = this.socket;
+		socket?.client?.modes?.close();
 		this.socket = undefined;
 		socket?.disconnect();
 
@@ -1007,11 +996,6 @@ export class PonyTownGame implements Game {
 		let moved = false;
 
 		if (player && this.loaded) {
-			if (BETA && this.editor.selectedEntities.length) {
-				input.disableArrows = true;
-			}
-
-
 			if (this.highlightEntity) {
 				if (this.highlightEntity.id === 0) {
 					releaseEntity(this.highlightEntity);
@@ -1021,8 +1005,9 @@ export class PonyTownGame implements Game {
 			}
 
 			const shift = input.isPressed(Key.SHIFT);
-			const x = this.fullyLoaded ? input.axisX : 0;
-			const y = this.fullyLoaded ? input.axisY : 0;
+			const movable = this.fullyLoaded && !isPonyFallen(player);
+			const x = movable ? input.axisX : 0;
+			const y = movable ? input.axisY : 0;
 			const dir = vectorToDir(x, y);
 			const vec = (x || y) ? dirToVector(dir) : { x: 0, y: 0 };
 			const walk = input.isMovementFromButtons ? (this.settings.browser.walkByDefault ? !shift : shift) : false;
@@ -1079,6 +1064,8 @@ export class PonyTownGame implements Game {
 			}
 
 			this.hover = hover;
+			const pointing = input.pointerX >= 0 && !(hover.x === -1 && hover.y === -1);
+			this.socket?.client?.modes?.channel?.point?.(pointing ? hover : undefined);
 			if (this.requestedTool && (player.hold === this.requestedTool.type || this.time >= this.requestedTool.until))
 				this.requestedTool = undefined;
 			const held = this.heldBuildTool;
@@ -1098,10 +1085,6 @@ export class PonyTownGame implements Game {
 			}
 
 			if (this.fullyLoaded) {
-				if (BETA && this.editor.draggingEntities) {
-					editorDragEntities(this, hover, input.isPressed(Key.MOUSE_BUTTON2));
-				}
-
 				if (hasFlag(this.map.flags, MapFlags.EditableEntities)) {
 					if (held === removeEntitiesTool.type ||
 						(held === placeEntitiesTool.type && this.buildMode !== 'place' && !this.moveId)) {
@@ -1147,10 +1130,14 @@ export class PonyTownGame implements Game {
 						}
 					} else if (pickedEntity && (!holdingTool || !editableMap || hasFlag(pickedEntity.flags, EntityFlags.IgnoreTool))) {
 						if (pickedEntity.type === PONY_TYPE) {
-							this.select(pickedEntity as Pony);
+							const pony = pickedEntity as Pony;
+							if (!this.socket?.client?.modes?.channel?.interactPony?.(pony)) this.select(pony);
 						} else if (entityInRange(pickedEntity, player)) {
 							server.interact(pickedEntity.id);
 						}
+					} else if (!(holdingTool && editableMap) && this.socket?.client?.modes?.channel?.aim?.(hover)) {
+						// The active mode consumed this click or tap.
+						this.lastEyeClickTime = 0;
 					// Check if clicking on empty area to close profile
 					} else if (this.selected && distanceXY(player.x, player.y, hover.x, hover.y) >= TILE_CHANGE_RANGE) {
 						this.select(undefined);
@@ -1167,17 +1154,6 @@ export class PonyTownGame implements Game {
 							this.select(undefined);
 						}
 						this.lastEyeClickTime = nowClick;
-					} else if (BETA && this.editor.tile !== -1) {
-						if (this.editor.brushSize > 1) {
-							const x = Math.floor((hover.x - (this.editor.brushSize / 2)));
-							const y = Math.floor((hover.y - (this.editor.brushSize / 2)));
-							server.editorAction({ type: 'tile', x, y, tile: this.editor.tile, size: this.editor.brushSize });
-						} else {
-							const x = hover.x | 0;
-							const y = hover.y | 0;
-							const type = this.editor.tile === getTile(this.map, hover.x, hover.y) ? TileType.Dirt : this.editor.tile;
-							server.changeTile(x, y, type);
-						}
 					} else if (holdingRemoveTool && this.highlightEntity && editableMap) {
 						const id = this.highlightEntity.id;
 						this.send(server => server.actionParam(Action.RemoveEntity, id));
@@ -1197,21 +1173,6 @@ export class PonyTownGame implements Game {
 					} else if (DEVELOPMENT && this.engine === Engine.LayeredTiles && this.editor.elevation) {
 						const value = getElevation(this.map, hover.x, hover.y);
 						setElevation(this.map, hover.x, hover.y, clamp(this.editor.elevation === 'up' ? value + 1 : value - 1, 0, 10));
-					}
-				}
-
-				if (BETA && input.wasPressed(Key.MOUSE_BUTTON2)) {
-					if (this.editor.selectingEntities) {
-						editorMoveEntities(this, hover);
-					} else if (this.mod) {
-						toggleWall(this, hover);
-					}
-				}
-
-				if (BETA && input.wasPressed(Key.MOUSE_BUTTON3)) {
-					if (this.mod) {
-						server.editorAction({ type: 'place', entity: this.editor.type, x: hover.x, y: hover.y });
-						console.log(`${this.editor.type}(${hover.x.toFixed(2)}, ${hover.y.toFixed(2)})`);
 					}
 				}
 
@@ -1329,11 +1290,11 @@ export class PonyTownGame implements Game {
 	}
 	setPlayerView(player: boolean) {
 		this.model.setPlayerView(player);
+		if (player) this.scriptReport = undefined;
 		this.mod = this.model.isMod;
 		this.selected = undefined;
 		this.editor.selectedEntities.length = 0;
-		this.editor.selectingEntities = this.editor.draggingEntities = this.editor.customLight = false;
-		this.editor.tile = -1;
+		this.editor.selectingEntities = this.editor.customLight = false;
 		this.editor.elevation = this.editor.special = '';
 		this.drawOptions.showColliderMap = false;
 		this.debug.showRegions = false;
@@ -1365,6 +1326,8 @@ export class PonyTownGame implements Game {
 	setPlayer(player: Pony) {
 		this.player = player;
 		centerCameraOn(this.camera, player);
+		// Chat can arrive with the first snapshot, before a render frame updates the visible bounds.
+		updateCamera(this.camera, player, this.map);
 		this.send(server => server.loaded());
 	}
 	graphicsStats() {
@@ -1464,6 +1427,7 @@ export class PonyTownGame implements Game {
 		const camera = this.camera;
 		const width = camera.w;
 		const height = camera.h;
+		const channel = this.socket?.client?.modes?.channel;
 		const ratio = integerPixelRatio();
 		const actualScale = this.scale * ratio;
 		const bg = this.bg;
@@ -1603,6 +1567,7 @@ export class PonyTownGame implements Game {
 				spriteBatch.begin();
 				if (this.lighting) this.lighting.drawWindows(spriteBatch);
 				this.lightEntitiesDrawn = drawEntityLights(spriteBatch, this.map.entitiesLight, this.camera, drawOptions, this.lighting);
+				channel?.lights?.(spriteBatch, now, this.lighting);
 				spriteBatch.end();
 
 				if (useDepthBuffer) {
@@ -1681,7 +1646,20 @@ export class PonyTownGame implements Game {
 			gl.uniform4fv(paletteShader.uniforms.lighting, white);
 		}
 
+		if (channel?.effects) {
+			paletteBatch.save();
+			paletteBatch.translate(-camera.x, -camera.actualY);
+			channel.effects(paletteBatch, now);
+			paletteBatch.restore();
+		}
 		if (!this.hideText) {
+			const preview = channel?.preview;
+			if (preview) {
+				paletteBatch.save();
+				paletteBatch.translate(-camera.x, -camera.actualY);
+				preview(paletteBatch, drawOptions.season);
+				paletteBatch.restore();
+			}
 			drawPresence(paletteBatch, this.map.entitiesDrawable, this.player, this.camera, this.hover, palettes, this.settings.account);
 			drawNames(
 				paletteBatch, this.map.entitiesWithNames, this.player, this.party, this.camera, this.hover, this.mod, palettes);
@@ -1722,16 +1700,19 @@ export class PonyTownGame implements Game {
 				const left = toScreenX(x);
 				const top = toScreenY(y);
 				const width = w * tileWidth, height = h * tileHeight;
-				const area = this.map.editableArea;
 				const islandFloor = !sawHeld && this.map.type === MapType.Island;
+				const area = islandFloor ? this.map.floorBounds : this.map.editableArea;
 				let valid = x >= 0 && y >= 0 && x + w <= this.map.width && y + h <= this.map.height &&
-					(islandFloor || (!!area && x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w &&
-						y + h <= area.y + area.h && w * h <= MAX_FLOOR_AREA));
+					(islandFloor || w * h <= MAX_FLOOR_AREA) &&
+					(area ? x >= area.x && y >= Math.floor(area.y) && x + w <= area.x + area.w && y + h <= area.y + area.h : islandFloor);
 				if (sawHeld && this.map.type === MapType.House && area)
-					valid = valid && (horizontal ? y > Math.floor(area.y) : x > 0);
-				if (valid && !islandFloor && this.map.lockedTiles) {
-					for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
-						if (this.map.lockedTiles.has(i + j * this.map.width)) valid = false;
+					valid = valid && (horizontal ? y > Math.floor(area.y) : x > area.x);
+				const locked = !islandFloor && this.map.lockedTiles;
+				const floors = !sawHeld && this.map.protectedFloors;
+				if (valid && (locked || floors)) {
+					for (let j = y; valid && j < y + h; j++) for (let i = x; i < x + w; i++) {
+						const index = i + j * this.map.width;
+						if ((locked && locked.has(index)) || (floors && floors.has(index))) valid = false;
 					}
 				}
 				const remove = sawHeld && (this.wallStart ? this.eraseStroke : this.removeWalls || this.input.isPressed(Key.CTRL));
@@ -1952,7 +1933,8 @@ export class PonyTownGame implements Game {
 			bindTexture(gl, 1, this.paletteManager.texture);
 			paletteBatch.begin();
 			this.entitiesDrawn = drawMap(
-				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities, this.lighting);
+				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities, this.lighting,
+				this.socket?.client?.modes?.channel?.ground);
 			paletteBatch.end();
 		}
 		TIMING && timeEnd();

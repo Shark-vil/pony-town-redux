@@ -1,6 +1,8 @@
 import { Method, Socket, getMethods } from 'ag-sockets/dist/method';
 import { Bin } from 'ag-sockets/dist/interfaces';
 import { HOUR } from './constants';
+import type { ModeReply } from './modeNetwork';
+import type { EditorRequest, EditorResult } from './mapEditor';
 import {
 	ChatType, MessageType, SelectFlags, Action, SupporterInvite, PlayerAction, ModAction, AccountSettings, TileType,
 	EditorAction, DebugRequest, DebugResult, MapSlotRequest, MapSlotResult, WallStroke, Rect, PartyRequest, AccountData,
@@ -16,6 +18,7 @@ import {
 const debugRate = DEVELOPMENT ? '1000/s' : '';
 
 // ag-sockets assigns IDs in declaration order. Append methods to the end of each class.
+/** Game requests from the browser. ServerActions resolves the sender from the connection and validates each action. */
 @Socket({
 	id: 'game',
 	debug: false,
@@ -28,72 +31,114 @@ const debugRate = DEVELOPMENT ? '1000/s' : '';
 	keepOriginalRequest: true,
 })
 export class GameServer {
+	/** Submit chat through server filtering and channel rules. A whisper addresses a live entity ID. */
 	@Method({ rateLimit: '2/s', binary: [Bin.U32, Bin.Str, Bin.U8] })
 	say!: (entityId: number, text: string, type: ChatType) => void;
+	/** Start or stop a typing indicator for the selected channel and target. */
 	@Method({ rateLimit: '6/s', binary: [Bin.U32, Bin.U8, Bin.Bool] })
 	typing!: (entityId: number, type: MessageType, active: boolean) => void;
+	/** Select a live entity, or pass zero to clear selection. Flags request additional details for this viewer. */
 	@Method({ rateLimit: '3/s', binary: [Bin.U32, Bin.U8] })
 	select!: (entityId: number, flags: SelectFlags) => void;
+	/** Try the target on the active map instance. The server resolves the actor from the session. SDK replies arrive in the next update. */
 	@Method({ rateLimit: '10/s', serverRateLimit: '20/s', binary: [Bin.U32] })
 	interact!: (entityId: number) => void;
+	/** Use the item currently held by the player. For a placed object call interact instead. */
 	@Method({ rateLimit: '2/s', binary: [] })
 	use!: () => void;
+	/** Request a built-in action such as switching a tool or undoing a build edit. */
 	@Method({ rateLimit: '3/s', serverRateLimit: '8/s', binary: [Bin.U8] })
 	action!: (action: Action) => void;
+	/** Submit the payload for a built-in action such as changing character or placing furniture. The action determines the fields. */
 	@Method({ rateLimit: '2/s', serverRateLimit: '4/s', binary: [Bin.U8, Bin.Obj] })
 	actionParam!: (action: Action, param: any) => void;
+	/** Report browser capabilities or request entity information. Only the Info and RequestEntityInfo actions are accepted. */
 	@Method({ rateLimit: '10/s', serverRateLimit: '20/s', binary: [Bin.U8, Bin.Obj] })
 	actionParam2!: (action: Action, param: any) => void;
+	/** Return the current placeholder list of supporter invites. */
 	@Method({ promise: true, rateLimit: '1/s', binary: [] })
 	getInvites!: () => Promise<SupporterInvite[]>;
+	/** Submit the packed facial expression for the current character. */
 	@Method({ rateLimit: '2/s', serverRateLimit: '4/s', binary: [Bin.U32] })
 	expression!: (expression: number) => void;
+	/** Request a social action on a player, such as an invitation, hide or friend request. */
 	@Method({ rateLimit: '3/s', binary: [Bin.U32, Bin.U8, Bin.Obj] })
 	playerAction!: (entityId: number, action: PlayerAction, param: any) => void;
+	/** Leave the current party. The server ignores this during map travel. */
 	@Method({ rateLimit: '1/s', binary: [] })
 	leaveParty!: () => void;
+	/** Request a moderator action on a connected player. Positive mute and shadow durations use milliseconds. */
 	@Method({ promise: true, rateLimit: '10/s', binary: [Bin.U32, Bin.U8, Bin.I32] })
 	otherAction!: (entityId: number, action: ModAction, param: number) => Promise<void>;
+	/** Moderator only. Set the account note for the selected player. */
 	@Method({ promise: true, binary: [Bin.U32, Bin.Str] })
 	setNote!: (entityId: number, text: string) => Promise<void>;
+	/** Send account preferences. The server updates visibility for affected viewers. */
 	@Method({ rateLimit: '5/s', binary: [Bin.Obj] })
 	saveSettings!: (settings: AccountSettings) => void;
+	/** Accept a pending notification by its ID on this connection. */
 	@Method({ binary: [Bin.U16] })
 	acceptNotification!: (id: number) => void;
+	/** Decline a pending notification by its ID on this connection. */
 	@Method({ binary: [Bin.U16] })
 	rejectNotification!: (id: number) => void;
+	/** Request missing party member appearances, subject to party size and visibility checks. See updatePonies. */
 	@Method({ binary: [[Bin.U32]] })
 	getPonies!: (ids: number[]) => void;
+	/** Acknowledge the map load so the server can resume interactions and refresh building counts. */
 	@Method({ binary: [] })
 	loaded!: () => void;
+	/** Acknowledge the last server position correction. */
 	@Method({ binary: [] })
 	fixedPosition!: () => void;
+	/** Report the camera rectangle for region subscriptions. The server bounds it to the map. */
 	@Method({ binary: [Bin.U32, Bin.U32, Bin.U16, Bin.U16] })
 	updateCamera!: (x: number, y: number, w: number, h: number) => void;
+	/** Send the packed movement sample. Keep the client packing and the server createMove decoder in sync. */
 	@Method({ binary: [Bin.U32, Bin.U32, Bin.U32, Bin.U32, Bin.U16] })
 	move!: (a: number, b: number, c: number, d: number, e: number) => void;
+	/** Try a single tile change at tile coordinates. The server checks terrain, area and tool rules. */
 	@Method({ rateLimit: debugRate || '12/s', serverRateLimit: debugRate || '16/s', binary: [Bin.U16, Bin.U16, Bin.U8] })
 	changeTile!: (x: number, y: number, type: TileType) => void;
+	/** Request a normal departure. The server answers with the left callback. */
 	@Method({ rateLimit: '1/s', binary: [] })
 	leave!: () => void;
+	/** Retired method. Its ID is reserved for compatibility. Use mapEditor for drafts. */
 	@Method({ binary: [Bin.Obj] })
 	editorAction!: (action: EditorAction) => void;
+	/** Run a local diagnostic command under the local debug flag and owner checks. */
 	@Method({ promise: true, rateLimit: '10/s', serverRateLimit: '15/s', binary: [Bin.Obj] })
 	localDebug!: (request: DebugRequest) => Promise<DebugResult>;
+	/** Manage a saved house or island slot under the building permissions for this player. */
 	@Method({ promise: true, rateLimit: '3/s', serverRateLimit: '5/s', binary: [Bin.Obj] })
 	mapSlot!: (request: MapSlotRequest) => Promise<MapSlotResult>;
+	/** Apply a wall stroke in an editable area with the saw. The server validates the full stroke before applying it. */
 	@Method({ rateLimit: '10/s', serverRateLimit: '12/s', binary: [Bin.Obj] })
 	buildWall!: (stroke: WallStroke) => void;
+	/** Paint a tile rectangle with the shovel, subject to floor, area and access checks. */
 	@Method({ rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Obj] })
 	paintArea!: (area: Rect & { type: TileType; }) => void;
+	/** Switch to an allowed building tool or put it away. */
 	@Method({ rateLimit: '12/s', serverRateLimit: '16/s', binary: [Bin.U8] })
 	equipBuildTool!: (action: Action) => void;
+	/** Request a party change. The party service checks the current membership and permissions. */
 	@Method({ rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
 	manageParty!: (request: PartyRequest) => void;
+	/** Return up to 20 distinct account names matching a prefix for moderators. Other callers receive an empty list. */
 	@Method({ promise: true, rateLimit: '5/s', serverRateLimit: '8/s', binary: [Bin.Str] })
 	findTeleportTargets!: (prefix: string) => Promise<string[]>;
+	/** Submit a command for the current instance and revision. Use the draft token after opening. Check the returned error before using the layout. */
+	@Method({ promise: true, rateLimit: '6/s', serverRateLimit: '8/s', binary: [Bin.Obj] })
+	mapEditor!: (request: EditorRequest) => Promise<EditorResult>;
+	/** One-way, schema-checked mode command on this session. */
+	@Method({ rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Str] })
+	modeCommand!: (data: string) => void;
+	/** A mode request uses Native correlation and a bounded result. */
+	@Method({ promise: true, rateLimit: '8/s', serverRateLimit: '10/s', binary: [Bin.Str] })
+	modeRequest!: (data: string) => Promise<ModeReply>;
 }
 
+/** Requests on the separate admin socket. The admin page uses its own session and access checks. */
 @Socket({
 	id: 'admin',
 	path: '/ws-admin',

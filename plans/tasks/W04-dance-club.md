@@ -6,7 +6,7 @@
 
 The fork has an individual dance action. The main map and registered destinations have no dance club venue.
 
-[commands.ts#L456](../../src/ts/server/commands.ts#L456) · [start.ts#L35](../../src/ts/server/start.ts#L35) · [mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935)
+[commands.ts#L456](../../src/ts/server/commands.ts#L456) · [installTown](../../src/ts/server/maps/town.ts) · [mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935)
 
 ## Acceptance checks
 

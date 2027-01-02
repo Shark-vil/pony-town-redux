@@ -1,6 +1,9 @@
 h1.text-center.mb-4 Welcome to Tools
 
 .m-4.d-flex.justify-content-center.flex-wrap
+	button.btn.btn-outline-primary.btn-lg.me-2.mb-2([routerLink]="'/studio'")
+		fa-icon.me-1([icon]="faPaintBrush")
+		| Redux Studio
 	button.btn.btn-outline-primary.btn-lg.me-2.mb-2([routerLink]="'/variants'")
 		fa-icon.me-1([icon]="faPaintBrush")
 		| Variant explorer

@@ -2,7 +2,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { Animator } from './animator';
 import {
 	Action, Entity as SharedEntity, Expression, Eye, IMap, Iris, MapFlags, MapState, MapType, MessageType, ModInfo,
-	Muzzle, NotificationFlags, PartyDetails, Point, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
+	Muzzle, NotificationFlags, PartyDetails, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
 	TileType
 } from '../common/interfaces';
 import { Batch, ColorExtra, Palette, PaletteManager, PaletteSpriteBatch, Sprite, SpriteBatch } from '../graphics/interfaces';
@@ -88,10 +88,12 @@ export interface Entity extends SharedEntity {
 
 	// draw
 	depth?: number;
+	groundLayer?: boolean;
 	ox?: number;
 	oy?: number;
 	oz?: number;
 	draw?(batch: PaletteSpriteBatch, options: DrawOptions): void;
+	seekAnimation?(ms: number): { fps: number; frames: number };
 
 	// light
 	lightOn?: boolean;
@@ -119,7 +121,6 @@ export interface Entity extends SharedEntity {
 
 	// editor / debug
 	movedOnFrame?: number;
-	draggingStart?: Point;
 }
 
 export interface FakeEntity {
@@ -253,12 +254,16 @@ export interface Region extends SharedRegion {
 
 export interface WorldMap extends IMap<Region | undefined> {
 	lockedTiles?: Set<number>;
+	floorBounds?: Rect;
+	woodenDecks?: Rect[];
+	protectedFloors?: Set<number>;
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
 	tileTime: number;
 	entities: Entity[];
 	entitiesDrawable: Entity[];
+	entitiesGround: Entity[];
 	geometryRevision?: number;
 	entitiesWithNames: Entity[];
 	entitiesWithChat: Entity[];
@@ -438,7 +443,19 @@ export const enum PonyStateFlags {
 	FaceForward = 2,
 }
 
+/** Local pose attachments. Draw within the current animation and facing transforms. */
+export interface PonyEquipment {
+	magic?: boolean;
+	float?(batch: PaletteSpriteBatch, pony: Pony): void;
+	facingRight?: boolean;
+	mouth?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	head?(batch: PaletteSpriteBatch, magicColor: number): void;
+	back?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	side?(batch: PaletteSpriteBatch, x: number, y: number): void;
+}
+
 export interface PonyState {
+	equipment?: PonyEquipment;
 	animation: BodyAnimation;
 	animationFrame: number;
 	headAnimation: HeadAnimation | undefined;

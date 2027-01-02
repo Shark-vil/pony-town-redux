@@ -5,6 +5,7 @@ export const OFFLINE_ERROR = 'Server is offline';
 export const CONNECTION_ERROR = 'Could not connect to the server. Please try again.';
 export const PROTECTION_ERROR = 'DDOS protection error, reload the page to continue';
 export const VERSION_ERROR = 'Invalid version';
+export const SERVER_VERSION_ERROR = 'This game server needs an update. Choose another server or wait for it to restart.';
 export const NAME_ERROR = 'Invalid name';
 export const CHARACTER_SAVING_ERROR = 'Error saving character';
 export const CHARACTER_LIMIT_ERROR = 'Character limit reached';

@@ -7,11 +7,11 @@ import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, 
 import { isBoundsVisible } from '../common/camera';
 import {
 	getRegionTile, setRegionTile, getRegionElevation, setRegionElevation,
-	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider
+	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider, concealed
 } from '../common/region';
 import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
-import { isMoving, isHidden, isPonyFlying, compareEntities } from '../common/entityUtils';
+import { isMoving, isHidden, isPonyFlying, compareEntities, isPonyFallen } from '../common/entityUtils';
 import { isDrawable, getChatBubbles } from './entityUtils';
 import {
 	releaseEntity, updatePonyEntity, invalidatePalettesForPony, ensurePonyInfoDecoded, isPony, isPonyOnTheGround
@@ -22,7 +22,7 @@ import { toScreenX, toScreenY, toScreenYWithZ, rectToScreen, toWorldZ } from '..
 import { hasDrawLight, hasLightSprite } from './draw';
 import { PonyTownGame } from './game';
 import { WATER_FPS, PONY_TYPE, REGION_SIZE } from '../common/constants';
-import { updatePosition, canCollideWith } from '../common/collision';
+import { updatePosition, canCollideWith, isColliding } from '../common/collision';
 import { PaletteManager } from '../graphics/paletteManager';
 import { timeEnd, timeStart } from './timing';
 import { playEffect } from './handlers';
@@ -46,6 +46,7 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 		tileTime: 0,
 		entities: [],
 		entitiesDrawable: [],
+		entitiesGround: [],
 		entitiesWithNames: [],
 		entitiesWithChat: [],
 		entitiesMoving: [],
@@ -72,6 +73,9 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 
 	if (info.useOwnMap) map.useOwnMap = true;
 	if (info.lockedTiles) map.lockedTiles = new Set(info.lockedTiles);
+	if (info.floorBounds) map.floorBounds = info.floorBounds;
+	if (info.woodenDecks) map.woodenDecks = info.woodenDecks;
+	if (info.protectedFloors) map.protectedFloors = new Set(info.protectedFloors);
 	return map;
 }
 
@@ -108,7 +112,7 @@ function pick(entity: Entity, point: Point, pickHidden: boolean, pickEditable: b
 function pickEntity(
 	entity: Entity, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable: boolean
 ): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pick(entity, point, pickHidden, pickEditable);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pick(entity, point, pickHidden, pickEditable);
 }
 
 function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean {
@@ -121,15 +125,19 @@ function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean 
 }
 
 function pickEntityByBounds(entity: Entity, rect: Rect, ignorePonies: boolean, pickHidden: boolean): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pickByBounds(entity, rect, pickHidden);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pickByBounds(entity, rect, pickHidden);
 }
 
 export function pickAnyEntities(map: WorldMap, point: Point) {
 	return map.entities.filter(e => pickAnyEvenLights(e, point)).reverse();
 }
 
+function behindBarrier(map: WorldMap, e: Entity) {
+	return e.type === PONY_TYPE && isColliding(toScreenX(e.x), toScreenY(e.y), concealed, map);
+}
+
 export function pickEntities(map: WorldMap, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable = false) {
-	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable)).reverse();
+	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable) && !behindBarrier(map, e)).reverse();
 }
 
 export function pickEntitiesByRect(map: WorldMap, rect: Rect, ignorePonies: boolean, pickHidden: boolean) {
@@ -340,7 +348,11 @@ export function addEntityToMapRegion(map: WorldMap, region: Region, entity: Enti
 
 	map.entities.push(entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		const at = map.entitiesGround.findIndex(e => e.order > entity.order);
+		if (at === -1) map.entitiesGround.push(entity);
+		else map.entitiesGround.splice(at, 0, entity);
+	} else if (isDrawable(entity)) {
 		map.entitiesDrawable.push(entity);
 	}
 
@@ -367,7 +379,9 @@ function removeEntityFromEntities(map: WorldMap, entity: Entity) {
 	removeItem(map.entitiesWithChat, entity);
 	removeItem(map.entitiesWithNames, entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		removeItem(map.entitiesGround, entity);
+	} else if (isDrawable(entity)) {
 		removeItem(map.entitiesDrawable, entity);
 	}
 
@@ -397,6 +411,7 @@ function removeEntitiesFromEntities(map: WorldMap, set: Set<Entity>) {
 		const filter = (entity: Entity) => !set.has(entity);
 		map.entities = map.entities.filter(filter);
 		map.entitiesDrawable = map.entitiesDrawable.filter(filter);
+		map.entitiesGround = map.entitiesGround.filter(filter);
 		map.entitiesWithChat = map.entitiesWithChat.filter(filter);
 		map.entitiesWithNames = map.entitiesWithNames.filter(filter);
 		map.entitiesMoving = map.entitiesMoving.filter(filter);
@@ -415,7 +430,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 	for (let i = map.entitiesWithNames.length - 1; i >= 0; i--) {
 		const entity = map.entitiesWithNames[i];
 
-		if (!pickAny(entity, hover)) {
+		if (!pickAny(entity, hover) || behindBarrier(map, entity)) {
 			map.entitiesWithNames.splice(i, 1);
 		}
 	}
@@ -434,7 +449,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 
 			if (region !== undefined) {
 				for (const e of region.entities) {
-					if (e.name !== undefined && e !== player && pickAny(e, hover)) {
+					if (e.name !== undefined && e !== player && pickAny(e, hover) && !behindBarrier(map, e)) {
 						pushUniq(map.entitiesWithNames, e);
 					}
 				}
@@ -512,11 +527,12 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 	const map = game.map;
 
 	for (const entity of map.entitiesMoving) {
-		updatePosition(entity, delta, map);
+		updatePosition(entity, delta, map, entity === game.player);
 	}
 
 	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
 	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
+	const { equipment, npcSteps } = game.socket?.client?.modes?.channel || {};
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -530,9 +546,11 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if (entity.type === PONY_TYPE) {
 			const pony = entity as Pony;
+			pony.ponyState.equipment = equipment?.(pony);
 			const previousState = pony.animator.state;
 			// Startup randomizes the animator after publishing the first visible frame.
-			const audible = nearby || (sounds && pony === game.player);
+			const npc = !!npcSteps?.has(pony.id);
+			const audible = nearby || (sounds && (pony === game.player || npc));
 			const previousFrame = audible ? getAnimationFrame(pony.animator) : 0;
 			updatePonyEntity(pony, delta, gameTime, safe);
 
@@ -540,7 +558,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 			pony.swimming = !isPonyFlying(pony) && isInWaterAt(map, pony.x, pony.y);
 			if (audible) {
 				const contact = hoofContact(pony, previousState, previousFrame);
-				if (contact) playHoofContact(game, pony, contact);
+				if (contact) playHoofContact(game, pony, contact, npc);
 			}
 
 			if (wasSwimming !== pony.swimming) {

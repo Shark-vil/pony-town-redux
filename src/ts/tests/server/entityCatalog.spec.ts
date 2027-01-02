@@ -2,7 +2,7 @@ import '../lib';
 import { expect } from 'chai';
 import { createHash } from 'crypto';
 import { directions, fabrics, hasFabric } from '../../common/buildMaterials';
-import { createEntity, getEntityTypesAndNames, getEntityType, placeableEntities, tree4 } from '../../common/entities';
+import { createEntity, getEntityKeys, getEntityTypesAndNames, getEntityType, modeEntities, placeableEntities, tree4 } from '../../common/entities';
 import { Entity, EntityOptions, Season } from '../../common/interfaces';
 
 // Replayed from 7d7ced4 without depth and triggerOn. Client entity view tests check both defaults.
@@ -39,6 +39,13 @@ describe('server entity catalog from 7d7ced4', () => {
 			if (type) record(hash, 'base/' + type, type, {});
 		}
 		expect(hash.digest('hex')).equal('9da8ad691dffa79ac8eabbf75a34db71c211d57bb2ea964ae86bed7a1bba64ed');
+	});
+
+	it('appends the same saved mode object after the base catalog on every server', () => {
+		const key = 'expedition:branch_pine';
+		expect(getEntityKeys()[713]).equal(key);
+		expect(getEntityType(key)).equal(713);
+		expect(modeEntities.branchPine.type).equal(713);
 	});
 
 	it('uses a single collider for the tall stump and trunk of the same tree', () => {

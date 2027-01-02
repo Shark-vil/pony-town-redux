@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "src/scripts",
+    "noEmitOnError": true
+  },
+  "include": ["src/ts/**/*.ts", "src/typings/**/*.d.ts"],
+  "exclude": [
+    "src/ts/modes/*/server/rules",
+    "src/ts/modes/*/server/ruleWorker.ts"
+  ]
+}

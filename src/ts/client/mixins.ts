@@ -21,9 +21,19 @@ import { releasePalette, mockPaletteManager } from '../graphics/paletteManager';
 export interface EntityView {
 	(base: Entity, options: EntityOptions, world: EntityWorldState): void;
 	bounds?: Rect;
+	art?: {
+		sprite: PaletteRenderable | AnimatedRenderable;
+		dx: number;
+		dy: number;
+		palette: number;
+		fps?: number;
+		seasons?: Record<Season, MixDraw>;
+	};
 }
 
-export function withBounds(bounds: Rect, attach: EntityView) {
+export function withBounds(bounds: Rect, attach: EntityView, art?: EntityView['art']) {
+	// The bounds extractor also runs under Node, before a Tools build exists.
+	if (typeof TOOLS !== 'undefined' && TOOLS && art) attach.art = art;
 	return Object.assign(attach, { bounds });
 }
 
@@ -117,11 +127,26 @@ export function mixAnimation(
 		let animation = 0;
 		let lastFrame = 0;
 
-		const getFrame = (options: DrawOptions) => {
+		// Studio can scrub either way without running live updates or inheriting a random start.
+		if (typeof TOOLS !== 'undefined' && TOOLS) {
+			base.seekAnimation = function (ms) {
+				const state = getAnimationFromEntityState(this.state);
+				animation = animations?.[state] ? state : 0;
+				const frames = animations?.[animation].length ?? anim.frames.length;
+				time = (loopingFrame(ms, fps, frames) + .5) / fps;
+				return { fps, frames };
+			};
+		}
+
+		const getFrame = (options: DrawOptions, state: EntityState) => {
 			let frameNumber = Math.floor(time * fps);
 
 			if (useGameTime) {
-				if (repeat && !animations) return loopingFrame(options.gameTime, fps, anim.frames.length);
+				if (repeat) {
+					if (!animations) return loopingFrame(options.gameTime, fps, anim.frames.length);
+					const clip = animations[getAnimationFromEntityState(state)] || animations[0];
+					return clip[loopingFrame(options.gameTime, fps, clip.length)];
+				}
 				frameNumber = Math.floor((options.gameTime / 1000) * fps);
 			}
 
@@ -161,7 +186,7 @@ export function mixAnimation(
 		};
 
 		base.draw = function (batch: PaletteSpriteBatch, options: DrawOptions) {
-			const frame = getFrame(options);
+			const frame = getFrame(options, this.state);
 			const frameSprite = anim.frames[frame];
 			const x = toScreenX(this.x);
 			const y = toScreenYWithZ(this.y, this.z);
@@ -183,7 +208,7 @@ export function mixAnimation(
 			base.lightSpriteColor = WHITE;
 			base.lightSpriteBounds = lightSpriteBounds;
 			base.drawLightSprite = function (batch, options) {
-				const frame = getFrame(options);
+				const frame = getFrame(options, this.state);
 				const frameSprite = lightSprite.frames[frame];
 				const x = toScreenX(this.x);
 				const y = toScreenYWithZ(this.y, this.z);
@@ -201,7 +226,7 @@ export function mixAnimation(
 				batch.restore();
 			};
 		}
-	});
+	}, { sprite: anim, dx, dy, palette: 0, fps });
 }
 
 export function mixDrawWindow(
@@ -233,7 +258,7 @@ export function mixDrawWindow(
 				batch.drawSprite(sprite.color, WHITE, palette, x, y);
 			}
 		};
-	});
+	}, { sprite, dx, dy, palette: paletteIndex });
 }
 
 export function mixDraw(sprite: PaletteRenderable, dx: number, dy: number, paletteIndex = 0) {
@@ -263,7 +288,7 @@ export function mixDraw(sprite: PaletteRenderable, dx: number, dy: number, palet
 
 			batch.globalAlpha = 1;
 		};
-	});
+	}, { sprite, dx, dy, palette: paletteIndex });
 }
 
 export interface MixDraw {
@@ -296,7 +321,7 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): EntityView {
 	addBounds(bounds, winter);
 	addBounds(bounds, spring);
 
-	return withBounds(bounds, (base, _input, worldState) => {
+	const view = withBounds(bounds, (base, _input, worldState) => {
 		const manager = paletteManager;
 		let { sprite, dx, dy, palette: paletteIndex } = setup.summer;
 		let defaultPalette: Palette | undefined = undefined;
@@ -363,7 +388,13 @@ export function mixDrawSeasonal(setup: MixDrawSeasonal): EntityView {
 
 			batch.globalAlpha = 1;
 		};
-	});
+	}, summer);
+	if (view.art) {
+		view.art = { ...summer, seasons: {
+			[Season.Spring]: spring, [Season.Summer]: summer, [Season.Autumn]: autumn, [Season.Winter]: winter,
+		} };
+	}
+	return view;
 }
 
 function splitSprite(sprite: Sprite, x: number, w: number, h: number) {
@@ -561,7 +592,7 @@ export function mixDrawShadow(sprite: PaletteRenderable, dx: number, dy: number,
 			const color = shadowColor === undefined ? options.shadowColor : shadowColor;
 			sprite.shadow && batch.drawSprite(sprite.shadow, color, defaultPalette, x, y);
 		};
-	});
+	}, { sprite, dx, dy, palette: 0 });
 }
 
 export function mixBobbing(bobsFps: number, bobs: number[]): EntityView {

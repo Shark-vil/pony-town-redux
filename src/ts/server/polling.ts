@@ -137,14 +137,8 @@ async function mergePotentialDuplicates(service: AdminService) {
 }
 
 export async function poll(action: () => any, delayTime: number) {
-	try {
-		await delay(delayTime);
-		await action();
-	} catch (e) {
-		console.error(e);
-	} finally {
-		poll(action, delayTime);
-	}
+	await delay(delayTime);
+	return pollImmediate(action, delayTime);
 }
 
 export async function pollImmediate(action: () => any, delayTime: number) {
@@ -153,13 +147,12 @@ export async function pollImmediate(action: () => any, delayTime: number) {
 	} catch (e) {
 		console.error(e);
 	} finally {
-		await delay(delayTime);
 		poll(action, delayTime);
 	}
 }
 
 export function pollServers() {
-	return poll(() => Promise.all([...loginServers, ...servers].map(updateServerState)), 1 * SECOND);
+	return pollImmediate(() => Promise.all([...loginServers, ...servers].map(updateServerState)), SECOND);
 }
 
 export const pollDiskSpace = () => pollImmediate(() =>

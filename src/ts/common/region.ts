@@ -6,6 +6,8 @@ import { ponyColliders, ponyCollidersBounds } from './colliders';
 import { decompressTiles } from './compress';
 
 const { min, max, floor } = Math;
+export const playerBarrier = 4;
+export const concealed = 8;
 
 export function createRegion(x: number, y: number, tileData?: Uint8Array): Region {
 	const size = REGION_SIZE;
@@ -172,7 +174,7 @@ export function generateRegionCollider<T extends Region | undefined>(region: Reg
 				}
 
 				for (const c of entity.colliders!) {
-					const value = (c.tall ? 3 : 1) | 0;
+					const value = (c.playersOnly ? playerBarrier : c.tall ? 3 : 1) | (c.conceals ? concealed : 0);
 					const baseX0 = (entityX + c.x) | 0;
 					const baseY0 = (entityY + c.y) | 0;
 					const baseX1 = (baseX0 + c.w) | 0;

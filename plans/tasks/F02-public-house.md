@@ -2,7 +2,7 @@
 
 [Plan](../README.md#confirmed-defects) · [Reproduction](../audits/A12-public-house.md)
 
-At `c6a1077`, [createHouseMap](../../src/ts/server/maps/houseMap.ts) set all three editable flags even for the public instance. [start](../../src/ts/server/start.ts) renames it to `public-house`. [ServerActions](../../src/ts/server/serverActions.ts) checks instance ownership for IDs `house` and `island`. The public name skips that branch.
+At `c6a1077`, [createHouseMap](../../src/ts/server/maps/houseMap.ts) set all three editable flags even for the public instance. [town setup](../../src/ts/server/maps/town.ts) renames it to `public-house`. [ServerActions](../../src/ts/server/serverActions.ts) checks instance ownership for IDs `house` and `island`. The public name skips that branch.
 
 ## Acceptance checks
 

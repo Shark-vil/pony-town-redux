@@ -1,11 +1,13 @@
 import '../lib';
 import { expect } from 'chai';
 import { floorId } from '../../common/buildMaterials';
-import { EntityPlayerState, MapType, Season, TileType } from '../../common/interfaces';
+import { EntityPlayerState, MapFlags, MapType, Season, TileType } from '../../common/interfaces';
 import { BodyAnimationFrame, Pony } from '../../client/interfaces';
 import { backLegs, frontLegs } from '../../generated/sprites';
 import { stand, trot } from '../../client/ponyAnimations';
-import { hoofContact, hoofMix, hoofSurface } from '../../client/hoofSounds';
+import { hoofContact, hoofContactTile, hoofMix, hoofSurface } from '../../client/hoofSounds';
+import { createWorldMap, setRegion, setTile } from '../../client/worldMap';
+import { createRegion } from '../../common/region';
 import { createAnimator, getAnimationFrame, setAnimatorState, updateAnimator } from '../../client/animator';
 import { flyingDown, flyingToSwimming, flyingToTrotting, standing, swimming, trotting } from '../../client/ponyStates';
 
@@ -53,6 +55,15 @@ describe('Hoof sounds', () => {
 			pony.playerState = flag;
 			expect(hoofMix(player, pony, 'everyone')).undefined;
 		}
+	});
+
+	it('mixes nearby NPC steps quietly without enabling footsteps for other players', () => {
+		const player = { x: 1, y: 1 } as Pony;
+		const npc = { x: 3, y: 1 } as Pony;
+		expect(hoofMix(player, npc, 'self')).undefined;
+		expect(hoofMix(player, npc, 'self', undefined, true)).eql({ gain: .55 * .75 ** 2, pan: .25, remote: true });
+		npc.playerState = EntityPlayerState.Hidden;
+		expect(hoofMix(player, npc, 'self', undefined, true)).undefined;
 	});
 
 	it('attenuates from the local pony and cuts off at eight tiles in any direction', () => {
@@ -121,5 +132,25 @@ describe('Hoof sounds', () => {
 		expect(surface(TileType.Sand)).undefined;
 		expect(hoofSurface(TileType.Grass, MapType.None, Season.Spring)).equal('grass');
 		expect(hoofSurface(TileType.WalkableWater, MapType.None, Season.Spring)).equal('water');
+	});
+
+	it('uses wood only for grounded contacts on an explicit deck over walkable water or ice', () => {
+		const map = createWorldMap({
+			type: MapType.None, flags: MapFlags.None, regionsX: 1, regionsY: 1, defaultTile: TileType.Grass,
+			woodenDecks: [{ x: 1, y: 2, w: 3, h: 1 }],
+		});
+		setRegion(map, 0, 0, createRegion(0, 0));
+		setTile(map, 0, 2, TileType.WalkableWater);
+		setTile(map, 1, 2, TileType.WalkableWater);
+		setTile(map, 2, 2, TileType.WalkableIce);
+		setTile(map, 3, 2, TileType.Water);
+		setTile(map, 4, 2, TileType.WalkableWater);
+		expect(hoofContactTile(map, .5, 2.5, 'step')).equal(TileType.WalkableWater);
+		expect(hoofContactTile(map, 1, 2, 'step')).equal(TileType.Wood);
+		expect(hoofContactTile(map, 2.5, 2.5, 'land')).equal(TileType.Wood);
+		expect(hoofContactTile(map, 3.5, 2.5, 'step')).equal(TileType.Water);
+		expect(hoofContactTile(map, 4.5, 2.5, 'step')).equal(TileType.WalkableWater);
+		expect(hoofContactTile(map, 1.5, 2.5, 'splash')).equal(TileType.Water);
+		expect(hoofContactTile(map, 1.5, 2.5, 'swim')).equal(TileType.Water);
 	});
 });

@@ -133,6 +133,7 @@ export function hasLightSprite(entity: Entity) {
 export function drawMap(
 	batch: PaletteSpriteBatch, map: WorldMap, camera: Camera, player: Pony,
 	options: DrawOptions, tileSets: TileSets, selectedEntities: Entity[], lighting?: Lighting,
+	ground?: (batch: PaletteSpriteBatch) => void,
 ) {
 	TIMING && timeStart('forEachRegion');
 	batch.depth = 1.0;
@@ -145,6 +146,10 @@ export function drawMap(
 	}
 	TIMING && timeEnd();
 
+	// Broad floor sprites must sit below impact marks, shadows and every row of actors.
+	const floor = map.entitiesGround.length ? drawEntities(batch, map.entitiesGround, camera, options) : 0;
+	batch.depth = 1;
+	ground?.(batch);
 	if (lighting) lighting.shadows(batch, map, camera, options);
 	TIMING && timeStart('sortEntities');
 	sortEntities(map.entitiesDrawable);
@@ -185,7 +190,7 @@ export function drawMap(
 		drawDebugInWater(batch, map, camera);
 	}
 
-	return entitiesDrawn;
+	return entitiesDrawn + floor;
 }
 
 // debug

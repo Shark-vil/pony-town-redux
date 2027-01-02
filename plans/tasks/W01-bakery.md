@@ -6,7 +6,7 @@
 
 The main map provides individual food pickups. Its travel destinations and item interactions include no bakery service or plate for carrying baked goods.
 
-[mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935) · [start.ts#L35](../../src/ts/server/start.ts#L35) · [InteractAction](../../src/ts/common/interfaces.ts)
+[mainMap.ts#L1935](../../src/ts/server/maps/mainMap.ts#L1935) · [installTown](../../src/ts/server/maps/town.ts) · [InteractAction](../../src/ts/common/interfaces.ts)
 
 ## Acceptance checks
 

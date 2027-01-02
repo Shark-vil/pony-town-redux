@@ -11,6 +11,7 @@ import * as entities from '../../common/entities';
 import { WallController } from '../controllers/wallController';
 import { createBoxOfLanterns, give } from '../controllerUtils';
 import { holdItem } from '../playerUtils';
+import { addEditorCrystalCart, addEditorLanternBox, addEditorScenery } from '../editorScenery';
 
 const mapData = JSON.parse(fs.readFileSync(pathTo('src', 'maps', 'cave.json'), 'utf8'));
 
@@ -559,16 +560,18 @@ export function createCaveMap(world: World): ServerMap {
 
 	add(entities.box(32.03, 49.13));
 
-	add(createBoxOfLanterns(30.97, 49.63)).interact = (_, client) => {
+	const crystalBox = createBoxOfLanterns(30.97, 49.63);
+	crystalBox.interact = (_, client) => {
 		if (client.pony.options!.hold === entities.crystalHeld.type) {
 			holdItem(client.pony, entities.crystalLantern.type);
 		} else {
 			holdItem(client.pony, entities.lanternOn.type);
 		}
 	};
+	addEditorLanternBox(world, map, 'crystal-lanterns', crystalBox);
 
 	// top rooms
-	add(createBoxOfLanterns(9.34, 11.46));
+	addEditorLanternBox(world, map, 'upper-lanterns', createBoxOfLanterns(9.34, 11.46));
 	add(entities.crate1A(17.78, 11.21));
 	add(entities.crate1A(18.84, 11.29));
 	add(entities.crate1A(7.69, 4.13));
@@ -610,11 +613,8 @@ export function createCaveMap(world: World): ServerMap {
 	railsV(18, 43, 1);
 	add(entities.mineRailsSW(18.5, 42));
 
-	add(entities.mineCart(49, 40));
-	add(entities.crystalsCartPile(49, 40)).interact = give(entities.crystalHeld.type);
-
-	add(entities.mineCart(31.5, 46));
-	add(entities.crystalsCartPile(31.5, 46)).interact = give(entities.crystalHeld.type);
+	addEditorCrystalCart(world, map, 'crystal-cart-east', 49, 40);
+	addEditorCrystalCart(world, map, 'crystal-cart-west', 31.5, 46);
 
 	add(entities.mineRailsEndRight(50.5, 40.5));
 	railsH(38, 40, 9);
@@ -849,7 +849,9 @@ export function createCaveMap(world: World): ServerMap {
 	add(entities.toolboxFull(34.28, 22.96)).interact = give(entities.pickaxe.type);
 	add(entities.box(38.22, 29.96));
 	add(entities.ropeRack(34.31, 22.20)).interact = give(entities.rope.type);
-	add(entities.boxLanterns(35.63, 24.04)).interact = give(entities.lanternOn.type);
+	const supply = entities.boxLanterns(35.63, 24.04) as ServerEntity;
+	supply.interact = give(entities.lanternOn.type);
+	addEditorLanternBox(world, map, 'supply-lanterns', supply);
 	add(entities.crate1A(38.19, 28.79));
 	add(entities.crate1A(34.81, 28.58));
 	add(entities.crate1A(34.72, 29.88));
@@ -859,18 +861,19 @@ export function createCaveMap(world: World): ServerMap {
 	add(entities.crate1A(34.22, 43.38));
 	add(entities.crate1A(33.91, 44.50));
 
-	function placeMineCart(x: number, y: number) {
-		add(entities.mineCartBack(x + 0.22, y - 0.04));
-		add(entities.mineCartFront(x + 0.22, y + 0.83));
+	function placeMineCart(key: string, x: number, y: number) {
+		addEditorScenery(world, map, key, [
+			entities.mineCartFront(x + 0.22, y + 0.83), entities.mineCartBack(x + 0.22, y - 0.04),
+		]);
 	}
 
-	placeMineCart(41, 40);
-	placeMineCart(45, 40);
-	placeMineCart(16, 42);
-	placeMineCart(8, 46);
-	placeMineCart(12, 46);
-	placeMineCart(15, 46);
-	placeMineCart(28, 41);
+	placeMineCart('cart-east-inner', 41, 40);
+	placeMineCart('cart-east-outer', 45, 40);
+	placeMineCart('cart-west', 16, 42);
+	placeMineCart('cart-row-left', 8, 46);
+	placeMineCart('cart-row-middle', 12, 46);
+	placeMineCart('cart-row-right', 15, 46);
+	placeMineCart('cart-siding', 28, 41);
 
 	map.controllers.push(new TorchController(world, map));
 	map.controllers.push(new FlyingCritterController(world, map, entities.bat, 2, 10, () => true, true));

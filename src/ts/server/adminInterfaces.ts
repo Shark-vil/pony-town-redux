@@ -1,3 +1,4 @@
+import type { ModeId } from '../modes/server';
 import { ServerFeatureFlags } from '../common/interfaces';
 import {
 	Account, AccountStatus, AroundEntry, Auth, Character, DuplicateBase, Event, GameServerState, HidingStats, LoginServerStatus,
@@ -44,6 +45,7 @@ export interface InternalLoginApi extends InternalCommonApi {
 }
 
 export interface ServerConfig {
+	mode?: ModeId;
 	id: string;
 	port: number;
 	path: string;

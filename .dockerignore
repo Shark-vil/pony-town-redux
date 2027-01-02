@@ -5,6 +5,7 @@
 !tools/angular-resource.cjs
 !tools/styles.cjs
 !tools/build-assets.cjs
+!tools/asset-pack.cjs
 !config-template.json
 !LICENSE
 !licenses/
@@ -26,5 +27,7 @@ assets/images/pony.png
 assets/images/pony2.png
 assets/images/pony2a.png
 src/scripts/
+src/tests/
+src/ts/tests/
 src/ts/generated/*
 !src/ts/generated/gamepad-template.ts

@@ -77,9 +77,10 @@ export interface ChangelogResponse {
 }
 
 export interface ServerFeatureFlags {
+	namedInteractions?: boolean;
 	localDebug?: boolean;
 	test?: boolean; // test server
-	editor?: boolean; // editor
+	editor?: boolean; // legacy rendering preview
 	// more flags here ...
 }
 
@@ -132,6 +133,7 @@ export const enum EntityState {
 	PonySitting = 3 << 4,
 	PonyLying = 4 << 4,
 	PonyFlying = 5 << 4,
+	PonyFallen = 6 << 4,
 	PonyStateMask = 0xf << 4,
 
 	// animated entities
@@ -321,6 +323,10 @@ export interface Collider {
 	h: number;
 	tall: boolean;
 	exact: boolean;
+	/** Blocks ground and air movement by players, but lets scripted NPCs and traces through. */
+	playersOnly?: boolean;
+	/** The solid foreground also hides the actors below it from picking and name display. */
+	conceals?: boolean;
 }
 
 export const enum InteractAction {
@@ -714,10 +720,6 @@ export function isValidTile(tile: TileType): boolean {
 	return tile === TileType.Dirt || tile === TileType.Grass;
 }
 
-export function isValidModTile(tile: TileType): boolean {
-	return tile >= TileType.None && tile < TileType.WallH;
-}
-
 export interface ToolsMapOtherInfo {
 	season: Season;
 	entities: { type: number; x: number; y: number; order: number; id: number; }[];
@@ -734,6 +736,9 @@ export interface ToolsMapInfo {
 
 export interface MapInfo {
 	lockedTiles?: number[];
+	woodenDecks?: Rect[];
+	floorBounds?: Rect;
+	protectedFloors?: number[];
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
@@ -1093,6 +1098,7 @@ export interface GameStatus {
 
 export interface ServerInfoShort {
 	id: string;
+	incompatible?: boolean;
 	offline: boolean;
 	online: number;
 }
@@ -1356,6 +1362,9 @@ export interface WallStyle {
 }
 
 export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
+	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number; use?: boolean };
+	/** A shorter reach for a native interaction. Keep its original pick bounds. */
+	nativeRange?: number;
 	buildSeason?: Season;
 	buildColor?: number;
 	buildDirection?: number;

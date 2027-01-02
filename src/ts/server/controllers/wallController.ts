@@ -29,7 +29,9 @@ export class WallController implements Controller {
 	private lockedTiles = new Set<string>();
 	private hWalls: (Entity | undefined)[];
 	private vWalls: (Entity | undefined)[];
-	constructor(world: World, map: ServerMap, walls: Walls) {
+	private get offsetX() { return this.map.editor?.layout.offsetX || 0; }
+	private get offsetY() { return this.map.editor?.layout.offsetY || 0; }
+	constructor(world: World, private map: ServerMap, walls: Walls) {
 		const width = this.width = map.width + 1;
 		const height = map.height + 1;
 
@@ -57,7 +59,7 @@ export class WallController implements Controller {
 				return;
 
 			const top = this.top;
-			const isOutside = x === 0 || y <= top || x === map.width || this.isTall(x, y);
+			const isOutside = x === 0 || y <= top || x === width - 1 || this.isTall(x, y);
 			const corners = isOutside ? wallCorners : wallCornersShort;
 			const current = getAt(cWalls, x, y);
 			const calc = calcCorner(x, y);
@@ -75,17 +77,16 @@ export class WallController implements Controller {
 					world.removeEntity(current, map);
 				}
 
-				setAt(cWalls, x, y, calc ? world.addEntity(corners[calc](x, y + yOffset, style === plainWood ? {} : { wall: style }), map) : undefined);
+				setAt(cWalls, x, y, calc ? world.addEntity(corners[calc](x + this.offsetX, y + this.offsetY + yOffset, style === plainWood ? {} : { wall: style }), map) : undefined);
 			}
 		};
 
-		this.styleAt = (x, y, type) => styleOf(getAt(type === TileType.WallH ? hWalls : vWalls, x, y));
+		this.entityAt = (x, y, type) => getAt(type === TileType.WallH ? hWalls : vWalls, x - this.offsetX, y - this.offsetY);
+		this.styleAt = (x, y, type) => styleOf(this.entityAt(x, y, type));
 		this.setWall = (x, y, type, style) => {
-			if (x < 0 || y < 0 || x >= width || y >= height)
-				return;
-
-			if (!this.canEdit(x, y, type))
-				return;
+			if (!this.canEdit(x, y, type)) return;
+			x -= this.offsetX;
+			y -= this.offsetY;
 
 			const walls = type === TileType.WallH ? hWalls : vWalls;
 			const entity = getAt(walls, x, y);
@@ -106,10 +107,10 @@ export class WallController implements Controller {
 				if (type === TileType.WallH) {
 					const ctor = (y <= top || this.isTall(x, y)) ?
 						wallH : options ? wallHShort : (x === 0 ? wallCutL : (x === (width - 2) ? wallCutR : wallHShort));
-					setAt(walls, x, y, world.addEntity(ctor(x + 0.5, y + yOffset, options), map));
+					setAt(walls, x, y, world.addEntity(ctor(x + this.offsetX + 0.5, y + this.offsetY + yOffset, options), map));
 				} else {
 					const ctor = (x === 0 || x === (width - 1) || this.isTall(x, y)) ? wallV : wallVShort;
-					setAt(walls, x, y, world.addEntity(ctor(x, y + 0.5, options), map));
+					setAt(walls, x, y, world.addEntity(ctor(x + this.offsetX, y + this.offsetY + 0.5, options), map));
 				}
 			}
 
@@ -124,8 +125,12 @@ export class WallController implements Controller {
 	update() {
 	}
 	styleAt: (x: number, y: number, type: TileType) => WallStyle | undefined;
+	entityAt: (x: number, y: number, type: TileType) => Entity | undefined;
 	setWall: (x: number, y: number, type: TileType, style?: WallStyle) => void;
 	canEdit(x: number, y: number, type: TileType) {
+		x -= this.offsetX;
+		y -= this.offsetY;
+		if (x < 0 || y < 0 || x >= this.width || y >= this.hWalls.length / this.width) return false;
 		if (this.lockedTiles.has(`${x},${y}:${type}`)) return false;
 		return !this.lockOuterWalls || (type === TileType.WallH ? y > this.top && y < this.hWalls.length / this.width - 1 :
 			x > 0 && x < this.width - 1 && y >= this.top);
@@ -141,8 +146,8 @@ export class WallController implements Controller {
 	}
 	removeWalls() {
 		for (let i = 0; i < this.vWalls.length; i++) {
-			const x = i % this.width;
-			const y = Math.floor(i / this.width);
+			const x = i % this.width + this.offsetX;
+			const y = Math.floor(i / this.width) + this.offsetY;
 			if (this.vWalls[i]) this.toggleWall!(x, y, TileType.WallV);
 			if (this.hWalls[i]) this.toggleWall!(x, y, TileType.WallH);
 		}
@@ -197,7 +202,7 @@ export class WallController implements Controller {
 			for (let i = 0; i < size; i++) {
 				const exists = data[offset + (i >> 3)] & (1 << (i & 7));
 				const style = exists ? styles[i + (horizontal ? size : 0)] || plainWood : undefined;
-				this.setWall(i % (width + 1), Math.floor(i / (width + 1)), type, style);
+				this.setWall(i % (width + 1) + this.offsetX, Math.floor(i / (width + 1)) + this.offsetY, type, style);
 			}
 		}
 	}

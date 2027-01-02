@@ -15,6 +15,7 @@
 *.avif filter=lfs diff=lfs merge=lfs -text
 *.flac filter=lfs diff=lfs merge=lfs -text
 server.sh text eol=lf
+dev.sh text eol=lf
 src/ts/**/*.ts text eol=lf
 *.ogg filter=lfs diff=lfs merge=lfs -text
 *.mp4 filter=lfs diff=lfs merge=lfs -text

@@ -1,4 +1,5 @@
 import * as entities from '../../common/entities';
+import { footprint } from '../../common/elevation';
 import { rect } from '../../common/rect';
 import { ServerMap, MapUsage, ServerEntity } from '../serverInterfaces';
 import { World, goToMap } from '../world';
@@ -142,7 +143,10 @@ export function createHouseMap(world: World, instanced: boolean, _template = fal
 		addSpawnPointIndicators(world, map);
 	}
 
+	const ground = map.templateGround = new Set<number>();
 	for (const region of map.regions) {
+		// Restore runs on the furnished template before a private slot replaces its walls and furniture.
+		for (const e of region.entities) if (e.colliders) footprint(map, e, n => ground.add(n));
 		resetRegionUpdates(region);
 	}
 
@@ -167,7 +171,7 @@ export function resetHouseMap(map: ServerMap) {
 function findEntityByType(map: ServerMap, type: number) {
 	for (const region of map.regions) {
 		for (const entity of region.entities) {
-			if (entity.type === type) {
+			if (!entity.editorId && entity.type === type) {
 				return entity;
 			}
 		}
@@ -191,7 +195,7 @@ export function restoreToolbox(world: World, map: ServerMap) {
 
 	if (!toolbox) {
 		if (map.state.building && map.state.building.objects >= map.editableEntityLimit) return false;
-		const entity = entities.toolboxFull(toolboxX, toolboxY);
+		const entity = entities.toolboxFull(toolboxX + (map.editor?.layout.offsetX || 0), toolboxY + (map.editor?.layout.offsetY || 0));
 		entity.state |= EntityState.Editable;
 		world.addEntity(entity, map);
 		map.buildHistory = undefined;

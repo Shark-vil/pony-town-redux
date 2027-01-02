@@ -49,7 +49,8 @@
 		button.dropdown-item(*ngFor="let s of servers", (click)="server = s; playButton.focus()")
 			div
 				.float-end(style="position: relative;")
-					.text-unsafe(*ngIf="s.offline") #[span.visually-hidden server] offline
+					.text-unsafe(*ngIf="s.incompatible") update required
+					.text-unsafe(*ngIf="s.offline && !s.incompatible") #[span.visually-hidden server] offline
 					.text-muted(*ngIf="!s.offline") online #[span.visually-hidden players] ({{s.online}})
 				.flag.me-2(*ngFor="let f of s.countryFlags", [ngClass]="'flag-' + f")
 				fa-icon.text-muted.me-2(*ngIf="!hasFlag(s)", [icon]="getIcon(s)" size="lg")
@@ -66,7 +67,10 @@
 	| Supporter test server: Here you can try experimental and unfinished features that we're working on.
 	| Keep in mind everything is subject to change.
 
-.form-group(*ngIf="server?.offline")
+.form-group(*ngIf="server?.incompatible")
+	.alert.alert-info(role="alert") {{serverVersionError}}
+
+.form-group(*ngIf="server?.offline && !server?.incompatible")
 	.alert.alert-info(role="alert")
 		| Selected server is offline, try again later
 

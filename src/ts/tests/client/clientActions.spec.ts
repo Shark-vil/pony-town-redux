@@ -9,9 +9,12 @@ import {
 	InfoFlags
 } from '../../common/interfaces';
 import { Pony } from '../../client/interfaces';
+import { createPony } from '../../client/pony';
 import * as handlers from '../../client/handlers';
 import { pony } from '../../common/entities';
 import { ClientActions } from '../../client/clientActions';
+import { EditorAccess } from '../../common/mapEditor';
+import { ScriptReport } from '../../common/scriptReport';
 import { ClientSocketService, GameService } from '../../components/services/gameService';
 import { PonyTownGame } from '../../client/game';
 import { mock, entity, mockSubject, MockSubject } from '../mocks';
@@ -56,6 +59,7 @@ describe('ClientActions', () => {
 		game.onPonyAddOrUpdate = onPonyAddOrUpdate as any;
 		game.onPartyUpdate = new Subject();
 		game.chatCommands = new BehaviorSubject<string[]>([]);
+		game.mapEditorAccess = new BehaviorSubject<EditorAccess | null>(null);
 		game.paletteManager = new PaletteManager();
 		game.onActionsUpdate = new Subject();
 		game.webgl = { palettes: commonPalettes } as any;
@@ -65,6 +69,40 @@ describe('ClientActions', () => {
 		model.ponies = [];
 		clientActions = new ClientActions(gameService as any, game, model as any, zone as any);
 		game.socket = { client: clientActions } as ClientSocketService;
+	});
+
+	it('updates one script report and ignores feedback from a previous connection', () => {
+		const dev = DEVELOPMENT;
+		const info = stub(console, 'info');
+		const warn = stub(console, 'warn');
+		const error = stub(console, 'error');
+		try {
+			(global as any).DEVELOPMENT = true;
+			const report: ScriptReport = {
+				mode: 'expedition', revision: 2, active: 1, status: 'Compiling',
+				diagnostics: [{ file: 'pine.ts', line: 4, column: 5, message: 'Review this rule.' }],
+			};
+			clientActions.scriptReport(report);
+			expect(game.scriptReport).equal(report);
+			expect(info.firstCall.args[0]).include('expedition #2 Compiling (active #1) src/ts/modes/expedition/server/rules/pine.ts:4:5');
+			clientActions.scriptReport({ ...report, status: 'Warning', active: 2 });
+			expect(game.scriptReport).include({ status: 'Warning', active: 2 });
+			assert.calledOnce(warn);
+			clientActions.scriptReport({ ...report, status: 'Error' });
+			expect(game.scriptReport).include({ status: 'Error', active: 1 });
+			expect(game.notifications).empty;
+			clientActions.disconnected();
+			game.socket = undefined;
+			clientActions.scriptReport(report);
+			assert.calledOnce(error);
+			assert.calledOnce(info);
+			expect(game.scriptReport).undefined;
+		} finally {
+			info.restore();
+			warn.restore();
+			error.restore();
+			(global as any).DEVELOPMENT = dev;
+		}
 	});
 
 	it('clears command access on disconnect', () => {
@@ -155,6 +193,11 @@ describe('ClientActions', () => {
 			game.loaded = true;
 			game.playerId = 42;
 			current.chatCommands(['help']);
+			current.editorAccess({
+				server: 'demo', map: 'main', instance: 'public', key: 'target', revision: 2,
+				manage: false, edit: true, bind: false, publish: false, rollback: false,
+			});
+			clientActions.editorAccess(null);
 			const { width, height } = game.map;
 			current.mapTest(width, height, new Uint8Array(width * height * 4));
 
@@ -165,7 +208,9 @@ describe('ClientActions', () => {
 			expect(game.playerId).equal(42);
 			expect(game.minimap).not.undefined;
 			expect(game.chatCommands.value).eql(['help']);
+			expect(game.mapEditorAccess.value?.key).equal('target');
 			current.disconnected();
+			expect(game.mapEditorAccess.value).null;
 			assert.calledOnce(gameService.disconnected);
 			expect(game.minimap).undefined;
 		});
@@ -266,6 +311,17 @@ describe('ClientActions', () => {
 			expect(game.party.members[0].self).false;
 			expect(game.party.members[1].self).true;
 		});
+	});
+
+	it('uses the new camera for nearby chat before the first frame after a north crop', () => {
+		game.messageQueue = [];
+		Object.assign(game.camera, { w: 320, h: 220, y: 192, actualY: 192 });
+		const neighbor = createPony(456, 0, undefined, commonPalettes.defaultPalette, game.paletteManager);
+		Object.assign(neighbor, { x: 4, y: 5, name: 'Neighbor' });
+		addEntity(game.map, neighbor);
+		PonyTownGame.prototype.setPlayer.call(game, entity(123, 3, 5, pony.type) as Pony);
+		clientActions.update([], [], null, [], [[456, 'Hello', MessageType.Chat]]);
+		expect(game.messageQueue.map(m => m.message)).eql(['Hello']);
 	});
 
 	describe('updateRegions()', () => {

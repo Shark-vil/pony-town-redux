@@ -1,6 +1,9 @@
 import { NgZone } from '@angular/core';
 import { SocketClient } from 'ag-sockets/dist/browser';
 import { GameClient } from '../common/clientContracts';
+import { clientModes } from '../modes/runtime';
+import { ModeConnection } from './modeNetwork';
+import type { ScriptReport } from '../common/scriptReport';
 import {
 	PartyDetails, MapInfo, WorldState, PartyFlags, Action, NotificationFlags, LeaveReason, SayData, MapState,
 	defaultMapState, InfoFlags, PonyData, FriendStatusData, BuildSound
@@ -14,6 +17,7 @@ import { PonyTownGame } from './game';
 import { supportsLetAndConst, isInIncognitoMode } from './clientUtils';
 import { savePlayerPosition, setAclCookie } from './sec';
 import { updateParty } from './partyUtils';
+import { EditorAccess } from '../common/mapEditor';
 import { addNotification, removeNotification, markGameAsLoaded, resetGameFields, isSelected } from './gameUtils';
 import { Model } from '../components/services/model';
 import { decodeUpdate } from '../common/encoders/updateDecoder';
@@ -29,6 +33,21 @@ function findPonyById(map: WorldMap, id: number) {
 }
 
 export class ClientActions implements SocketClient, GameClient {
+	readonly modes = new ModeConnection(clientModes, this.game);
+
+	modeMessage(ticket: string, sequence: number, id: string, data: string) {
+		const socket = this.game.socket;
+		if (socket?.client === this && socket.isConnected) {
+			try {
+				this.apply(() => {
+					if (!this.modes.receive(socket.server, ticket, sequence, id, data)) this.invalidVersion();
+				});
+			} catch {
+				this.modes.close();
+				console.error('Could not open or update mode view');
+			}
+		}
+	}
 	constructor(private gameService: GameService, private game: PonyTownGame, private model: Model, private zone: NgZone) {
 	}
 	private apply: Apply = func => this.zone.run(func);
@@ -48,6 +67,7 @@ export class ClientActions implements SocketClient, GameClient {
 		this.game.send(server => server.actionParam2(Action.Info, info));
 	}
 	disconnected() {
+		this.modes.close();
 		// A previous WebSocket can finish closing after the next Play session has started.
 		if (this.game.socket?.client !== this) return;
 		if (this.game.ownerTools) this.game.ownerTools.close();
@@ -63,11 +83,32 @@ export class ClientActions implements SocketClient, GameClient {
 	chatCommands(names: string[]) {
 		this.apply(() => this.game.chatCommands.next(names));
 	}
+	editorAccess(access: EditorAccess | null) {
+		if (this.game.socket?.client !== this) return;
+		this.apply(() => this.game.mapEditorAccess.next(access));
+	}
+	scriptReport(report: ScriptReport) {
+		if (!DEVELOPMENT || this.game.socket?.client !== this) return;
+		const { mode, status, revision, active, diagnostics } = report;
+		for (const { file, line, column, message, stack } of diagnostics) {
+			const source = `src/ts/modes/${mode}/server/rules/${file}:${line}:${column}`;
+			const text = `[scripts] ${mode} #${revision} ${status} (active #${active}) ${source} ${message}` +
+				(report.watcherStopped ? ' Restart development to watch for edits.' : '') + (stack ? '\n' + stack : '');
+			if (status === 'Error') console.error(text);
+			else if (status === 'Warning') console.warn(text);
+			// eslint-disable-next-line no-restricted-syntax -- developers can filter informational build messages
+			else console.info(text);
+		}
+		this.apply(() => this.game.scriptReport = report);
+	}
 	worldState(state: WorldState, initial: boolean) {
 		this.game.placeInQueue = 0;
 		this.game.setWorldState(state, initial);
 	}
 	mapState(info: MapInfo, state: MapState) {
+		this.modes.close();
+		this.editorAccess(null);
+		this.game.scriptReport = undefined;
 		this.game.minimap = undefined;
 		this.game.map = createWorldMap(info, state);
 		this.game.player = undefined;
@@ -86,6 +127,7 @@ export class ClientActions implements SocketClient, GameClient {
 		updateMapState(this.game.map, prevState, this.game.map.state);
 	}
 	mapSwitching() {
+		this.modes.close();
 		this.apply(() => this.game.minimap = undefined);
 		this.game.loaded = false;
 		this.game.placeInQueue = 0;

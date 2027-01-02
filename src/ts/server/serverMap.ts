@@ -14,7 +14,7 @@ import { snapshotRegionTiles, setRegionTile, createServerRegion, getSizeOfRegion
 import { ServerEntity, ServerRegion, ServerMap, MapUsage, IClient } from './serverInterfaces';
 import { World } from './world';
 import { PONY_TYPE, REGION_SIZE, REGION_HEIGHT, REGION_WIDTH, tileWidth, tileHeight } from '../common/constants';
-import { BUILD_WALL_LIMIT } from './constants';
+import { BUILD_WALL_LIMIT, MAP_REGION_LIMIT } from './constants';
 import { pathTo } from './paths';
 import { setEntityName } from './entityUtils';
 import { validFinish, validWall, getFloorColor, floorFinishes } from '../common/buildMaterials';
@@ -55,6 +55,18 @@ export interface MapSaveOptions {
 	saveWalls?: boolean;
 }
 
+// Positions travel as signed 16-bit pixels. Bound total collider memory before allocating regions.
+export function validMapSize(width: number, height: number) {
+	return Number.isSafeInteger(width) && Number.isSafeInteger(height) && width > 0 && height > 0 &&
+		width <= POSITION_MAX && height <= POSITION_MAX && width * tileWidth <= 0x7fff && height * tileHeight <= 0x7fff &&
+		width % REGION_SIZE === 0 && height % REGION_SIZE === 0 && width * height <= MAP_REGION_LIMIT * REGION_SIZE ** 2;
+}
+
+/**
+ * Construct a map in memory. Supply region counts on each axis. The resulting width
+ * and height are in tiles. Invalid dimensions throw before regions are allocated.
+ * The mode sets the spawn and adds the map to its world.
+ */
 export function createServerMap(
 	id: string, type: MapType, regionsX: number, regionsY: number, defaultTile = TileType.None, usage = MapUsage.Public,
 	initRegions = true
@@ -66,7 +78,7 @@ export function createServerMap(
 	const spawnArea = rect(0, 0, 1, 1);
 	const lockedTiles = new Set<number>();
 
-	if (regionsX <= 0 || regionsY <= 0 || width > POSITION_MAX || height > POSITION_MAX) {
+	if (!Number.isInteger(regionsX) || !Number.isInteger(regionsY) || !validMapSize(width, height)) {
 		throw new Error('Invalid map parameters');
 	}
 
@@ -133,7 +145,17 @@ export function getMapInfo(map: ServerMap): MapInfo {
 		defaultTile: map.defaultTile,
 		editableArea: map.editableArea,
 	};
+	if (map.woodenDecks?.length) {
+		const { offsetX = 0, offsetY = 0 } = map.editor?.layout || {};
+		info.woodenDecks = map.editor?.decks || map.woodenDecks.map(deck => ({ ...deck, x: deck.x + offsetX, y: deck.y + offsetY }));
+	}
 	if (map.lockedTiles.size && map.editableArea) info.lockedTiles = Array.from(map.lockedTiles);
+	if (map.editor && map.editableArea) {
+		const { layout, baseWidth, baseHeight, paint } = map.editor;
+		const bounds = info.floorBounds = rect(layout.offsetX, layout.offsetY, baseWidth, baseHeight);
+		if (paint.size) info.protectedFloors = Array.from(paint).filter(i =>
+			containsPoint(0, 0, bounds, i % map.width + .5, Math.floor(i / map.width) + .5));
+	}
 	return info;
 }
 
@@ -144,6 +166,14 @@ export function getSizeOfMap(map: ServerMap) {
 }
 
 export function setTile(map: ServerMap, x: number, y: number, type: TileType) {
+	// Private saves keep their own terrain below the editor layer.
+	const layer = map.editor;
+	if (layer && map.editableArea) {
+		const tx = x - layer.layout.offsetX, ty = y - layer.layout.offsetY;
+		if (tx < 0 || tx >= layer.baseWidth || ty < 0 || ty >= layer.baseHeight) return;
+		layer.baseTiles[tx + ty * layer.baseWidth] = type;
+		if (layer.paint.has(x + y * map.width)) return;
+	}
 	const region = getRegionGlobal(map, x, y);
 
 	if (region) {
@@ -177,17 +207,20 @@ export function isTileLocked(map: ServerMap, x: number, y: number) {
 	return map.lockedTiles.has(index);
 }
 
-export function serializeTiles(map: ServerMap) {
-	const tilesData: number[] = [];
-	const data: number[] = [];
-	const { width, height } = map;
-
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			tilesData.push(getTile(map, x, y));
+export function mapTiles(map: ServerMap, snapshot = false) {
+	const tiles = new Uint8Array(map.width * map.height);
+	for (const region of map.regions) {
+		const source = snapshot && region.tilesSnapshot || region.tiles;
+		for (let y = 0; y < REGION_SIZE; y++) {
+			const start = y * REGION_SIZE;
+			tiles.set(source.subarray(start, start + REGION_SIZE), region.x * REGION_SIZE + (region.y * REGION_SIZE + y) * map.width);
 		}
 	}
+	return tiles;
+}
 
+export function encodeTiles(tilesData: Uint8Array) {
+	const data: number[] = [];
 	for (let i = 0; i < tilesData.length; i++) {
 		const tile = tilesData[i];
 		let count = 1;
@@ -201,6 +234,10 @@ export function serializeTiles(map: ServerMap) {
 	}
 
 	return new Uint8Array(data);
+}
+
+export function serializeTiles(map: ServerMap) {
+	return encodeTiles(mapTiles(map));
 }
 
 export function serializeMap(map: ServerMap): MapData {
@@ -219,11 +256,18 @@ export function deserializeMap(map: ServerMap, { tiles, width }: MapData, { offs
 	}
 }
 
+// At 24 px per tile, adding and subtracting a region in tile units can lose a pixel on the next floor().
+export function translateY(y: number, dy: number) {
+	return dy ? (y * tileHeight + dy * tileHeight) / tileHeight : y;
+}
+
 export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
-	const data: MapData = { width: map.width, height: map.height };
+	const layer = saveOptions.saveOnlyEditableEntities ? map.editor : undefined;
+	const { offsetX = 0, offsetY = 0 } = layer?.layout || {};
+	const data: MapData = { width: layer?.baseWidth || map.width, height: layer?.baseHeight || map.height };
 
 	if (saveOptions.saveTiles) {
-		data.tiles = serializeMap(map).tiles;
+		data.tiles = layer ? fromByteArray(encodeTiles(layer.baseTiles)) : serializeMap(map).tiles;
 	}
 
 	if (saveOptions.saveEntities) {
@@ -239,7 +283,7 @@ export function saveMap(map: ServerMap, saveOptions: MapSaveOptions): MapData {
 
 					const options = entity.options && Object.keys(entity.options).length > 0 ? entity.options : undefined;
 					const name = entity.name;
-					data.entities.push({ type: getEntityTypeName(entity.type), x: entity.x, y: entity.y, options, name });
+					data.entities.push({ type: getEntityTypeName(entity.type), x: entity.x - offsetX, y: translateY(entity.y, -offsetY), options, name });
 				}
 			}
 		}
@@ -301,26 +345,34 @@ export async function saveEntitiesToFile(map: ServerMap, fileName: string) {
 	await writeFileAsync(fileName, lines.join('\n'), 'utf8');
 }
 
+function missingObject(type: string) {
+	// Save data can be malformed. Echo only a bounded catalog key in chat.
+	const key = typeof type === 'string' && /^[-a-zA-Z0-9_:]{1,64}$/.test(type) ? ` "${type}"` : '';
+	return `Missing map object${key}. Restore the matching build and retry.`;
+}
+
 // Validate both encoded layers before replacing any live furniture.
-export function parseSavedMap(map: ServerMap, saved: string): MapData | undefined {
+export function parseSavedMap(map: ServerMap, saved: string, onMissing?: (message: string) => void): MapData | undefined {
 	try {
 		const data: MapData = JSON.parse(saved);
 		const env = data.environment;
 		if (env !== undefined && (!env || !mapSeasons.includes(env.season) ||
 			!Number.isInteger(env.time) || env.time < 0 || env.time >= mapTimes.length ||
 			typeof env.tall !== 'boolean' || !Number.isFinite(env.pausedAt) || env.pausedAt < 0 || env.pausedAt >= 24)) return;
-		if (data.width !== map.width || data.height !== map.height ||
+		const width = map.editor?.baseWidth || map.width, height = map.editor?.baseHeight || map.height;
+		if (!validMapSize(data.width, data.height) || data.width !== width || data.height !== height ||
 			!Array.isArray(data.entities) || data.entities.length > map.editableEntityLimit ||
-			!data.tiles || data.tiles.length > 4 * map.width * map.height ||
-			!data.walls || toByteArray(data.walls).length !== 2 * Math.ceil((map.width + 1) * (map.height + 1) / 8))
+			typeof data.tiles !== 'string' || !data.tiles || data.tiles.length > 4 * width * height ||
+			typeof data.walls !== 'string' || data.walls.length > 4 * width * height ||
+			toByteArray(data.walls).length !== 2 * Math.ceil((width + 1) * (height + 1) / 8))
 			return;
 		const removed = data.removedIslandScenery;
 		if (removed !== undefined && (!map.islandScenery || !Array.isArray(removed) ||
 			removed.length > map.islandScenery.groups.size || removed.some(key => !map.islandScenery!.groups.has(key)))) return;
 
-		const size = (map.width + 1) * (map.height + 1);
+		const size = (width + 1) * (height + 1);
 		const tiles = deserializeTiles(data.tiles);
-		if (tiles.length !== map.width * map.height || tiles.some(tile => !Number.isInteger(tile) ||
+		if (tiles.length !== width * height || tiles.some(tile => !Number.isInteger(tile) ||
 			(tile > TileType.ElevatedDirt && !floorFinishes[tile]))) return;
 		const walls = toByteArray(data.walls);
 		let count = 0;
@@ -343,16 +395,19 @@ export function parseSavedMap(map: ServerMap, saved: string): MapData | undefine
 		for (const { x, y, type, options, name } of data.entities) {
 			if (name !== undefined && typeof name !== 'string') return;
 			const id = getEntityType(type);
+			if (!id) {
+				if (onMissing) onMissing(missingObject(type));
+				return;
+			}
 			if (options !== undefined) {
-				if (!options || typeof options !== 'object' || Array.isArray(options)) return;
+				if (!options || typeof options !== 'object' || Array.isArray(options) || options.editor !== undefined || options.nativeRange !== undefined) return;
 				const { buildSeason, buildColor = 0, buildDirection = 0 } = options;
 				const item = placeableEntities.find(item => item.type === id);
 				if (!validFinish(item, buildColor, buildDirection)) return;
 				if (buildSeason !== undefined && (!item || !item.seasonal ||
 					(buildSeason !== Season.Summer && buildSeason !== Season.Winter && !(item.autumn && buildSeason === Season.Autumn)))) return;
 			}
-			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height ||
-				!id) return;
+			if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= width || y >= height) return;
 		}
 		return data;
 	} catch {
@@ -376,9 +431,15 @@ export function refreshIslandScenery(world: World, map: ServerMap) {
 }
 
 export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions: MapLoadOptions) {
+	// Templates and file loads can bypass parseSavedMap.
+	if (!loadOptions.loadOnlyTiles && loadOptions.loadEntities && data.entities) {
+		const missing = data.entities.find(entity => !getEntityType(entity.type));
+		if (missing) throw new Error(missingObject(missing.type));
+	}
 	map.buildHistory = undefined;
+	const layer = loadOptions.loadEntitiesAsEditable ? map.editor?.layout : undefined;
 	if (data.tiles) {
-		deserializeMap(map, data, loadOptions);
+		deserializeMap(map, data, layer || loadOptions);
 	}
 
 	if (loadOptions.loadOnlyTiles)
@@ -403,7 +464,7 @@ export function loadMap(world: World, map: ServerMap, data: MapData, loadOptions
 	if (loadOptions.loadEntities && data.entities) {
 		for (const { x, y, type, name, options } of data.entities) {
 			const typeNumber = getEntityType(type);
-			const entity = createEntity(typeNumber, 0, x, y, options, world);
+			const entity = createEntity(typeNumber, 0, x + (layer?.offsetX || 0), translateY(y, layer?.offsetY || 0), options, world);
 
 			if (name) {
 				setEntityName(entity, name);
@@ -545,7 +606,7 @@ export function findEntities(map: ServerMap, predicate: (entity: ServerEntity) =
 }
 
 // TODO: maybe only regions in bounds, instead of adding 1 region border ?
-function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (region: ServerRegion) => void) {
+export function forEachRegionInBounds(map: ServerMap, bounds: Rect, callback: (region: ServerRegion) => void) {
 	const minX = Math.max(0, Math.floor(bounds.x / REGION_SIZE) - 1) | 0;
 	const minY = Math.max(0, Math.floor(bounds.y / REGION_SIZE) - 1) | 0;
 	const maxX = Math.min(Math.floor((bounds.x + bounds.w) / REGION_SIZE) + 1, map.regionsX - 1) | 0;
@@ -591,6 +652,7 @@ export function refreshBuilding(map: ServerMap) {
 	}
 }
 
+/** Merge top-level settings and send the complete state once to each client subscribed to any region of this map instance. */
 export function updateMapState(map: ServerMap, update: Partial<MapState>) {
 	Object.assign(map.state, update);
 

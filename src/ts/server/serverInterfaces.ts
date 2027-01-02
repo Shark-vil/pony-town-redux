@@ -1,8 +1,9 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
+import type { CropInfo, DockInfo, EditorGrant, EditorLayout, SignInfo } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
-	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
+	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
 import { AccountUpdate, CharacterState, GameServerSettings } from '../common/adminInterfaces';
@@ -52,6 +53,9 @@ export interface ServerNotification {
 }
 
 export interface ServerParty {
+	/** Changes when an accepted member joins, leaves or replaces a session. */
+	rosterRevision?: number;
+	editorLayouts?: Map<string, string>;
 	name?: string;
 	invite?: { code: string; expires: number };
 	lastNotification?: number;
@@ -112,6 +116,24 @@ export const enum MapUsage {
 	Party,
 }
 
+export interface PlacementState {
+	source: string;
+	value?: object;
+	returns: (number | undefined)[];
+}
+
+export type PlacementBinding = (entity: ServerEntity, state: PlacementState, range: number) => Controller;
+
+export interface ServerDock extends DockInfo {
+	/** Template cells where a fixed obstruction would intrude into a walking row. */
+	bridgeObstacles?: ReadonlySet<number>;
+	area: Rect;
+	decks: Rect[];
+	tiles: EditorLayout['tiles'];
+	/** An empty key denotes the primary spawn. */
+	arrival?: { key: string; area: Rect };
+}
+
 export interface ServerMap extends IMap<ServerRegion> {
 	id: string;
 	usage: MapUsage;
@@ -122,12 +144,60 @@ export interface ServerMap extends IMap<ServerRegion> {
 	readonly regionsX: number;
 	readonly regionsY: number;
 	instance: string | undefined;
+	/** A temporary instance with a fixed admission policy. Never editable or retained while empty. */
+	admit?: (client: IClient) => boolean;
+	editor?: {
+		revision: number;
+		layout: EditorLayout;
+		previous?: EditorLayout;
+		baseWidth: number;
+		baseHeight: number;
+		baseTiles: Uint8Array;
+		paint: Set<number>;
+		dockTiles?: Map<number, TileType>;
+		decks?: Rect[];
+		/** Copy ID to the operation that committed the claim. */
+		claimed: Map<string, string>;
+		exchanges: Map<string, number>;
+	};
+	editorIssue?: string;
+	// Invalid files leave the base scene usable. A partially activated layout cannot safely serve new interactions.
+	editorInterrupted?: boolean;
+	editorStamp?: string;
+	partyLayouts?: Map<string, string>;
+	editorGrants?: EditorGrant[];
+	/** Template cells used by default furnishings or seasonal objects and their locks. */
+	templateGround?: Set<number>;
+	/** Original templates. The first member anchors all attachments. */
+	docks?: Map<string, ServerDock>;
+	/** Fixed shore and water before island owners load or paint their floors. */
+	dockGround?: Uint8Array;
+	editorSigns?: Map<string, SignInfo>;
+	editorScenery?: Map<string, {
+		parts: ServerEntity[];
+		dormant: ServerEntity[];
+		bindings?: PlacementBinding[];
+		holly?: { active: boolean; parts: ServerEntity[] };
+		crop?: CropInfo;
+	}>;
+	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
+	placementStates?: Map<string, PlacementState>;
+	/** What the mode places before loading the editor record. Only projected coordinates change on resize. */
+	logicTemplate?: {
+		placements: { id: string; key?: string; body: ServerEntity; use: boolean }[];
+		owners: Map<string, string>;
+	};
+	/** Dormant code placements without a visible entity to reserve their return spot. */
+	logicReturns?: Set<ServerEntity>;
+	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;
 	regions: ServerRegion[];
 	spawnArea: Rect;
 	spawns: Map<string, Rect>;
 	lockedTiles: Set<number>;
+	/** Wooden platforms in base-map tile coordinates, independent of water and ice depth. */
+	woodenDecks?: Rect[];
 	lastUsed: number;
 	controllers: Controller[];
 	dontUpdateTilesAndColliders: boolean;
@@ -143,6 +213,19 @@ export interface ServerMap extends IMap<ServerRegion> {
 }
 
 export interface IClient extends GameClient, ClientExtensions {
+	editorDraft?: {
+		map: ServerMap;
+		token: string;
+		cursor: number;
+		initial: EditorLayout;
+		history: EditorLayout[];
+		grantRevision?: number;
+		preview?: { edge: string; regions: number };
+	};
+	editorPending?: boolean;
+	interactionRevision?: number;
+	nextMapAction?: number;
+	pendingMapAction?: { due: number; run(): void };
 	// origin info
 	ip: string;
 	country: string;
@@ -238,6 +321,7 @@ export interface IClient extends GameClient, ClientExtensions {
 	updateQueue: BinaryWriter;
 	regionUpdates: Uint8Array[];
 	saysQueue: SayData[];
+	houseLoadWarning?: string;
 	unsubscribes: number[];
 	subscribes: Uint8Array[];
 
@@ -252,6 +336,14 @@ export interface IClient extends GameClient, ClientExtensions {
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
 export interface ServerEntity extends Entity {
+	editorId?: string;
+	editorSceneryId?: string;
+	/** A live crop's offset from its own plot. A duplicate starts empty. */
+	plant?: Point & { id: string };
+	onCrop?: () => void;
+	waypoints?: Point[];
+	/** Server-controlled motion with a specific stopping point. Velocity still drives client prediction. */
+	advance?: (seconds: number) => void;
 	islandSceneryKey?: string;
 	// flags
 	canFly?: boolean;
@@ -300,8 +392,10 @@ export interface ServerEntityWithClient extends ServerEntity {
 }
 
 export interface Controller {
+	placement?: Point & { footprint: Rect; site?: string; readonly pending?: ServerEntity };
 	initialize(now: number): void;
 	update(delta: number, now: number): void;
+	dispose?(): void;
 	sparseUpdate?(): void;
 	toggleWall?(x: number, y: number, type: TileType): void;
 	removeWalls?(): void;

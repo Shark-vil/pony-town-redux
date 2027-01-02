@@ -1,7 +1,27 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { Holiday, Season, TileType } from '../../common/interfaces';
+import { getTile } from '../../common/worldMap';
 import { Account } from '../../server/db';
-import { buildGiftsLeadersMessage } from '../../server/maps/mainMap';
+import { worldForTemplates } from '../../server/mapUtils';
+import { buildGiftsLeadersMessage, createMainMap } from '../../server/maps/mainMap';
+import { createIslandMap } from '../../server/maps/islandMap';
+import { getMapInfo } from '../../server/serverMap';
+
+describe('built-in wooden decks', () => {
+	it('keeps deck footprints on walkable bridge and pier tiles without covering adjacent water', () => {
+		const world = { ...worldForTemplates, season: Season.Spring, holiday: Holiday.None };
+		const town = createMainMap(world);
+		const island = createIslandMap(world, false);
+		expect(getTile(town, 111, 38)).equal(TileType.WalkableWater);
+		expect(getTile(town, 8, 73)).equal(TileType.WalkableWater);
+		expect(getTile(town, 8, 76)).equal(TileType.Water);
+		expect(getTile(island, 45, 21)).equal(TileType.WalkableWater);
+		expect(getTile(island, 45, 17)).equal(TileType.Water);
+		expect(getMapInfo(town).woodenDecks).deep.include({ x: 110, y: 37, w: 3, h: 3 });
+		expect(getMapInfo(island).woodenDecks).deep.include({ x: 40, y: 18, w: 8, h: 4 });
+	});
+});
 
 describe('mainMap seasonal leaderboard', () => {
 	const sandbox = sinon.createSandbox();

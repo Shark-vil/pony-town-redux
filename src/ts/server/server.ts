@@ -60,6 +60,7 @@ import { InternalAdminApi } from './api/internal-admin';
 import { AdminService } from './services/adminService';
 import { createEndPoints } from './api/admin';
 import { World } from './world';
+import { validateServerModes } from '../modes/server';
 
 function getServiceWorker() {
 	try {
@@ -69,6 +70,7 @@ function getServiceWorker() {
 	}
 }
 
+validateServerModes(config.servers);
 const database = mongoose.connect(config.db);
 const app = express();
 const production = app.get('env') === 'production';
@@ -400,10 +402,6 @@ database.then(async () => {
 		stats.startStatTracking();
 	}
 
-	if (args.login || args.admin) {
-		pollServers();
-	}
-
 	if (args.admin && !args.nocleanup) {
 		startStrayAuthsCleanup(removedDocument);
 		startClearOldIgnores();
@@ -424,6 +422,9 @@ database.then(async () => {
 	}
 
 	httpServer.listen({ port, host: process.env.PONY_DEV_BIND }, () => {
+		// A combined login and game process polls its own HTTP listener.
+		if (args.login || args.admin) pollServers();
+
 		const options = compact([
 			app.get('env'),
 			args.login && 'login',

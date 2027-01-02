@@ -2,6 +2,20 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Defend Night Mart in the ruins of Manehattan. Board any of four entrances and hold out for seven waves. Larger parties face bigger hordes.
+- Buy a barricade kit and follow the markers to a doorway. Listen for hoofsteps, blows against the boards and the crack when they give way.
+- Watch ponies fall in battle. Weapon draws and melee hits have their own sounds.
+- Recover up to 25 HP between attacks. Keep a bat or axe ready if you run out of ammunition.
+- Stock up for 40 seconds before the first and final waves and 30 seconds before each other wave.
+- Aim with a click or tap, including on open ground. Unicorns can point a floating weapon behind them without turning. Nearby players see where it points. Other ponies use a mouth grip or saddle mount.
+- Place invisible walls from the map editor's Objects tab. Stripes show the collision tiles while editing.
+
+- Map authors can open Blueprint from Inspect, drag a wire to find a matching node and try the graph in Preview. Use events, variables, branches and loops to show a personal panel or run an object action.
+- In both Blueprint editors, white arrows run actions and colored circles pass data. Select a pin to highlight compatible connections.
+- Move and duplicate scenery such as benches, bridges and boats. Restore one object or the original map in a private draft before publishing.
+- Drag to raise or lower a terrace. Add a step on its north edge and walk the route in Playtest.
+- Fixed movement while editing a map and accidental changes to numbers when scrolling the inspector.
+- Grounded hoofsteps on the Town bridge and wooden piers sound like wood. Water still splashes beside them.
 - Turn on Sound effects in Settings → Game to hear hoofsteps on dirt, grass, snow, wood and stone, plus splashes and landings. Steps echo in houses and caves.
 - Adjust Player volume and choose Only me, Friends and party or Everyone. Other ponies fade out eight tiles away. You can switch off UI and other sounds separately.
 - The About page has a simpler Contributors section with a link to the base project.

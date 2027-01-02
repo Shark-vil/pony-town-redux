@@ -22,7 +22,7 @@ import { multiplyColor, colorToCSS } from '../common/color';
 import { getTag, getTagPalette } from '../client/tags';
 import { rect } from '../common/rect';
 import { mockPaletteManager } from './paletteManager';
-import { sortEntities, isHidden, isFriend } from '../common/entityUtils';
+import { sortEntities, isHidden, isFriend, isPonyFallen } from '../common/entityUtils';
 import { getChatBubbles } from '../client/entityUtils';
 
 const baloonTaper = [
@@ -463,7 +463,7 @@ export function drawNames(
 	sortEntities(entities);
 
 	for (const e of entities) {
-		if ((!isHidden(e) || drawHidden) && e.name && e !== player) {
+		if ((!isHidden(e) || drawHidden) && e.name && e !== player && !(isPony(e) && isPonyFallen(e))) {
 			const nameOffsetBase = 12;
 			const bounds = e.interactBounds || e.bounds;
 			const chatBounds = e.chatBounds || bounds;

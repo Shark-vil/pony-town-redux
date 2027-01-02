@@ -7,7 +7,7 @@ import { supporterLevel } from '../common/adminUtils';
 import { isShadowed, isMuted } from './adminUtils';
 import { handlePromiseDefault } from './serverUtils';
 import {
-	removeItem, hasFlag, distance, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
+	removeItem, hasFlag, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
 } from '../common/utils';
 import { CharacterState, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
@@ -34,13 +34,14 @@ import {
 import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
+	canBoopOrKiss, entityInRange, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect, isPonyFallen
 } from '../common/entityUtils';
 import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
 import { isIgnored, getPlayerState } from './playerVisibility';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
+import { closeChannel } from './modeNetwork';
 
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);
@@ -69,7 +70,16 @@ export function createClientAndPony(
 	centerCameraOn(client.camera, pony);
 }
 
+// A round trip can finish before a deferred operation resumes, even with the same pony, map and IDs.
+export function cancelInteractions(client: IClient, reason?: 'publish' | 'disconnect') {
+	client.interactionRevision = (client.interactionRevision || 0) + 1;
+	client.pendingMapAction = undefined;
+	// Publication drops a failed recipient. Normal travel and removal must still finish cleanup.
+	if (!closeChannel(client, reason === 'disconnect') && reason === 'publish') throw new Error('Cannot close the previous mode channel');
+}
+
 export function updateClientCharacter(client: IClient, character: ICharacter) {
+	if (client.character) cancelInteractions(client);
 	client.character = character;
 	client.characterId = client.character._id.toString();
 	client.characterName = replaceEmojis(client.character.name);
@@ -179,12 +189,16 @@ export function resetClientUpdates(client: IClient) {
 
 export function createCharacterState(entity: ServerEntity, map: ServerMap): CharacterState {
 	const options = entity.options as PonyOptions;
-	const animation = getAnimationFromEntityState(entity.state || 0);
+	const animation = isPonyFallen(entity) ? 0 : getAnimationFromEntityState(entity.state || 0);
 	const flags: CharacterStateFlags =
 		(hasFlag(entity.state, EntityState.FacingRight) ? CharacterStateFlags.Right : 0) |
 		(options.extra ? CharacterStateFlags.Extra : 0) |
 		((animation & 0b111) << CharacterStateFlags.AnimationShift);
 	const state: CharacterState = { x: entity.x, y: entity.y };
+	if (map.editor) {
+		state.offsetX = map.editor.layout.offsetX;
+		state.offsetY = map.editor.layout.offsetY;
+	}
 
 	if (flags) {
 		state.flags = flags;
@@ -350,7 +364,9 @@ export function interactWith(client: IClient, target: ServerEntity | undefined) 
 	if (target) {
 		const pony = client.pony;
 
-		if (target.interact && (!target.interactRange || distance(pony, target) < target.interactRange)) {
+		// Native item boxes can have both a callback and a built-in fallback.
+		if (!entityInRange(target, pony)) return;
+		if (target.interact) {
 			target.interact(target, client);
 		} else if (target.triggerBounds && target.trigger) {
 			if (containsPointWitBorder(target.x, target.y, target.triggerBounds, pony.x, pony.y, 3)) {
@@ -419,7 +435,7 @@ export function canPerformAction(client: IClient, now?: number) {
 	if (!now) {
 		now = Date.now();
 	}
-	return client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
+	return !isPonyFallen(client.pony) && client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
 }
 
 export function updateEntityPlayerState(client: IClient, entity: ServerEntity) {

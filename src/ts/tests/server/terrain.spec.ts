@@ -1,9 +1,11 @@
 import { loadSprites } from '../lib';
 import { expect } from 'chai';
 import { createHash } from 'crypto';
-import { existsSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { createCanvas } from '../../client/canvasUtils';
+import { entityViews } from '../../client/entityViews';
 import { extractTerrainData } from '../../client/terrainData';
 import { REGION_SIZE, tileWidth, tileHeight } from '../../common/constants';
 import { MapType, TileType } from '../../common/interfaces';
@@ -14,6 +16,7 @@ import { normalSpriteSheet } from '../../generated/sprites';
 import { pathTo } from '../../server/paths';
 import { createServerMap, setTile } from '../../server/serverMap';
 import { loadTerrain } from '../../server/terrain';
+import { generateGameData } from '../../tools/game-data';
 
 describe('terrain data', () => {
 	const generated = pathTo('src', 'ts', 'generated', 'terrain.bin');
@@ -30,6 +33,23 @@ describe('terrain data', () => {
 		expect(await loadSprites()).true;
 		const data = extractTerrainData(normalSpriteSheet.data!);
 		expect(Buffer.from(data).equals(readFileSync(generated))).true;
+	});
+
+	it('leaves the running server terrain intact if a new catalog fails validation', async () => {
+		expect(await loadSprites()).true;
+		const { width, height } = normalSpriteSheet.data!;
+		const blank = createCanvas(width, height);
+		const directory = mkdtempSync(join(tmpdir(), 'terrain-'));
+		const file = join(directory, 'terrain.bin');
+		try {
+			writeFileSync(file, readFileSync(generated));
+			entityViews.set('test:unregistered', []);
+			expect(() => generateGameData(directory, blank)).to.throw('Unexpected entity view: test:unregistered');
+			loadTerrain(file);
+		} finally {
+			entityViews.delete('test:unregistered');
+			rmSync(directory, { recursive: true, force: true });
+		}
 	});
 
 	it('rejects missing, truncated, incompatible and changed data even after initialization', () => {

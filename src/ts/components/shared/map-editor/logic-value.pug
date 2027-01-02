@@ -1,0 +1,29 @@
+strong {{label}}
+select.form-select.form-select-sm(*ngIf="choices", [attr.aria-label]="label + ' type'", [ngModel]="kind", (ngModelChange)="start($event)")
+	option(*ngFor="let t of choices", [value]="t") {{t}}
+small(*ngIf="scalar === 'vector'") Coordinates in tiles · X and Y
+small(*ngIf="reference") Connect a reference from an event, Self or Find by key.
+ng-container(*ngIf="value != null; else missing")
+	ng-container(*ngIf="list; else single")
+		.item(*ngFor="let item of items; let i = index; trackBy: trackItem")
+			small {{i}}
+			ng-container(*ngTemplateOutlet="field; context: { $implicit: item, index: i }")
+			button.btn.btn-sm.btn-default(type="button", (click)="remove(i)", [attr.aria-label]="'Remove ' + label + ' item ' + i") −
+		button.btn.btn-sm.btn-default(*ngIf="!reference" type="button", [disabled]="items.length >= limit", (click)="add()") Add item ({{items.length}}/{{limit}})
+	ng-template(#single)
+		ng-container(*ngTemplateOutlet="field; context: { $implicit: value }")
+	button.btn.btn-sm.btn-default(type="button", (click)="edit.emit(null)") Clear {{label}}
+ng-template(#missing)
+	small {{value === null ? 'Missing' : 'No literal'}}
+	button.btn.btn-sm.btn-default(*ngIf="list || !reference" type="button", (click)="start(kind)") Set {{label}}
+ng-template(#field let-item let-i="index")
+	ng-container([ngSwitch]="scalar")
+		select.form-select.form-select-sm(*ngSwitchCase="'boolean'", [attr.aria-label]="label", [ngModel]="item", (ngModelChange)="put($event, i)")
+			option([ngValue]="true") True
+			option([ngValue]="false") False
+		input.form-control.form-control-sm(*ngSwitchCase="'string'" type="text" maxlength="96", [attr.aria-label]="label", [ngModel]="item", (ngModelChange)="put($event, i)")
+		ng-container(*ngSwitchCase="'vector'")
+			input.form-control.form-control-sm(*ngFor="let axis of [0,1]" type="number" step="any", [attr.aria-label]="label + (axis ? ' Y' : ' X')", [ngModel]="item?.[axis]", (ngModelChange)="component($event, axis, i)")
+		ng-container(*ngSwitchDefault)
+			small(*ngIf="reference") Saved reference
+			input.form-control.form-control-sm(*ngIf="!reference" type="number", [step]="scalar === 'int' ? 1 : 'any'", [attr.aria-label]="label", [ngModel]="item", (ngModelChange)="put($event, i)")

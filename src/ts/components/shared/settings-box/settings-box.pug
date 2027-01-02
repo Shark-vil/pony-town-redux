@@ -10,6 +10,9 @@ ng-template(#actionsModal)
 ng-template(#toyModal)
 	select-toy-modal((close)="modalRef?.hide()", [focusTrap]="true", (keydown)="$event.stopPropagation()")
 
+ng-template(#mapEditorModal)
+	map-editor((close)="modalRef?.hide()", [focusTrap]="true")
+
 ng-template(#testModal)
 	test-modal((close)="modalRef?.hide()", [focusTrap]="true", (keydown)="$event.stopPropagation()")
 
@@ -41,7 +44,7 @@ ng-template(#ownerPanel)
 
 .settings-box.unselectable
 	.dropdown(#dropdown="ag-dropdown" dropdown autoClose="outsideClick", [hookToCanvas]="true", [focusOnOpen]="false")
-		button.game-button.dropdown-toggle.no-arrow(dropdownToggle type="button" title="Settings", (keydown)="editorShortcut($event, true)",
+		button.game-button.dropdown-toggle.no-arrow(#settingsButton dropdownToggle type="button" title="Settings", (keydown)="editorShortcut($event, true)",
 			(keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()")
 			fa-icon([icon]="cogIcon", [fixedWidth]="true")
 		.dropdown-menu.dropdown-menu-end.settings-box-menu(*dropdownMenu)
@@ -86,12 +89,12 @@ ng-template(#ownerPanel)
 								span {{trackCurrentTime}}
 								span {{trackDuration}}
 							.btn-group
-								button.btn.btn-sm.btn-default(type="button", (click)="previousTrack()" title="Previous track" aria-label="Previous track")
+								button.btn.btn-sm.btn-default(type="button", (click)="previousTrack()", [disabled]="!canSkipTrack" title="Previous track" aria-label="Previous track")
 									fa-icon([icon]="backwardIcon", [fixedWidth]="true" style="transform: scaleX(-1);")
 								button.btn.btn-sm.btn-default(
 									type="button", (click)="togglePausePlay()", [title]="isPlaying ? 'Pause' : 'Play'", [attr.aria-label]="isPlaying ? 'Pause' : 'Play'")
 									fa-icon([icon]="isPlaying ? pauseIcon : playIcon", [fixedWidth]="true")
-								button.btn.btn-sm.btn-default(type="button", (click)="nextTrack()" title="Next track" aria-label="Next track")
+								button.btn.btn-sm.btn-default(type="button", (click)="nextTrack()", [disabled]="!canSkipTrack" title="Next track" aria-label="Next track")
 									fa-icon([icon]="forwardIcon", [fixedWidth]="true")
 					.settings-section
 						.dropdown-header Game
@@ -100,9 +103,11 @@ ng-template(#ownerPanel)
 								| Edit Character{{isMobile ? '' : ' (J)'}}
 							button.dropdown-item(type="button", (click)="openActions()") Actions
 							button.dropdown-item(type="button", (click)="openToys()") Select toys
+							button.dropdown-item(*ngIf="canEditMap" type="button", (click)="openMapEditor()") Map editor
 							button.dropdown-item(type="button", (click)="openSettings()") Settings
 					.settings-section
 						.dropdown-header Visibility & tools
+						button.dropdown-item(*ngIf="armory" type="button", (click)="openArmory()") Admin · Armory
 						button.dropdown-item(type="button", (click)="unhideAllHiddenPlayers()") Unhide players (temporary)
 						button.dropdown-item(type="button", (click)="toggleSeeThrough()") {{seeThroughButtonText}}
 						button.dropdown-item(type="button", (click)="toggleDisableUI()") {{disableUIButtonText}}

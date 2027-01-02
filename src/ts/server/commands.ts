@@ -167,7 +167,7 @@ function shouldNotBeCalled() {
 }
 
 function isValidMapForEditing(map: ServerMap, client: IClient, checkTimeout: boolean, permission: PartyPermission | true, island = false) {
-	if (client.isSwitchingMap || !ownsMapInstance(map, client))
+	if (client.loading || client.isSwitchingMap || !ownsMapInstance(map, client))
 		return false;
 
 	if (map.id !== 'house' && !(island && map.id === 'island')) {
@@ -513,8 +513,9 @@ export function createCommands(world: World): Command[] {
 
 			client.lastMapLoadOrSave = Date.now();
 
-			const data = parseSavedMap(client.map, saved);
-			if (!data) return saySystem(client, 'Invalid saved map');
+			let message = 'Invalid saved map';
+			const data = parseSavedMap(client.map, saved, reason => message = reason);
+			if (!data) return saySystem(client, message);
 
 			loadMap(world, client.map, data,
 				{ loadEntities: true, loadWalls: true, loadEntitiesAsEditable: true });
@@ -644,7 +645,7 @@ export function createCommands(world: World): Command[] {
 
 			if (map) {
 				const { x, y } = randomPoint(map.spawnArea);
-				world.switchToMap(client, map, x, y);
+				if (!world.switchToMap(client, map, x, y)) return saySystem(client, 'Map transfer refused.');
 				saySystem(client, `Teleported to ${id}${instance ? ` (${instance})` : ''}`);
 			} else {
 				throw new UserError(`Map "${id}" not found or instance mismatch`);

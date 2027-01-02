@@ -20,6 +20,8 @@ ng-template(#gameCharacterModal)
 				(sendMessage)="messageToPony(chatBox, $event)")
 	editor-box#editor(*hasFeature="'editor'; also playing && isMod")
 	party-list#party-list
+	game-ui(*ngIf="playing && !account?.settings?.disableUI && (gameUi || modePanel)", [panel]="gameUi", [mode]="gameUi ? undefined : modePanel",
+		[class.with-map]="minimap?.visible", (action)="sendUiAction($event)")
 	settings-box#settings-box(#settingsBox [class.local-tools]="game.ownerTools")
 	swap-box#swap-box
 	.world-zoom(*ngIf="playing && !editingActions && !account?.settings?.disableUI", [class.with-map]="minimap?.visible"
@@ -48,7 +50,7 @@ ng-template(#gameCharacterModal)
 			label.dropdown-item.padded.mb-0
 				input.me-2(type="checkbox", [(ngModel)]="game.settings.account.highlightRoleplay", (change)="game.settings.saveAccountSettings(game.settings.account, true)")
 				| Highlight looking for roleplay
-	notification-list#notifications([notifications]="notifications", [notificationsLength]="notifications.length")
+	notification-list#notifications([notifications]="notifications", [notificationsLength]="notifications.length", [scriptReport]="game.scriptReport")
 	chat-log#chat-log(
 		*ngIf="playing && !editingActions", (toggleType)="chatBox.setChatType($event)",
 		(whisperTargetChange)="chatBox.chooseWhisperTarget($event)", (nameClick)="chatLogNameClick(chatBox, $event)",

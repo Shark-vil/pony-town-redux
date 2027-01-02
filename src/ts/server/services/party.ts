@@ -139,6 +139,7 @@ export class PartyService {
 		if (party) {
 			const existing = party.clients[index];
 			party.clients[index] = client;
+			party.rosterRevision = (party.rosterRevision || 0) + 1;
 			client.party = party;
 			client.partyPermissions = existing.partyPermissions;
 
@@ -154,6 +155,16 @@ export class PartyService {
 		}
 	}
 	clientDisconnected(client: IClient) {
+		// An unanswered invitation can belong to more than one party. Disconnect is not a rejection.
+		for (let i = this.parties.length - 1; i >= 0; i--) {
+			const waiting = this.parties[i];
+			const invite = waiting.pending.find(p => p.client === client);
+			if (!invite) continue;
+			removeItem(waiting.pending, invite);
+			this.notificationService.removeNotification(client, invite.notificationId);
+			this.sendPartyUpdateToAll(waiting);
+			this.cleanupParty(waiting);
+		}
 		const party = client.party;
 
 		if (party) {
@@ -170,13 +181,6 @@ export class PartyService {
 					this.destroyParty(party);
 				}
 			}, LEADER_TIMEOUT);
-		} else {
-			const pendingParty = this.parties.find(p => p.pending.some(x => x.client === client));
-
-			if (pendingParty) {
-				remove(pendingParty.pending, x => x.client === client);
-				this.sendPartyUpdateToAll(pendingParty);
-			}
 		}
 	}
 	remove(leader: IClient, client: IClient) {
@@ -190,6 +194,7 @@ export class PartyService {
 		if (includes(party.clients, client)) {
 			this.cancelInvites(party, client);
 			removeItem(party.clients, client);
+			party.rosterRevision = (party.rosterRevision || 0) + 1;
 			client.party = undefined;
 			client.partyPermissions = undefined;
 
@@ -391,6 +396,7 @@ export class PartyService {
 	private addMember(party: ServerParty, client: IClient) {
 		party.leader.reporter.systemLog(`Invite accepted by [${client.accountId}]`);
 		party.clients.push(client);
+		party.rosterRevision = (party.rosterRevision || 0) + 1;
 		client.party = party;
 		this.sendPartyUpdateToAll(party);
 		this.parties.filter(p => p.pending.some(x => x.client === client))

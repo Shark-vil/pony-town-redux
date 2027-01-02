@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { mapValues } from 'lodash';
+import { modeViewChecks } from '../modes/client';
 import { Rect } from '../common/interfaces';
 import { ColorExtraSet } from '../graphics/interfaces';
 import { entityViews } from '../client/entityViews';
@@ -40,6 +41,16 @@ const sets = {
 	backLegs: sprites.backLegs[1]!,
 };
 
+export function checkEntityViews(keys: readonly string[]) {
+	// Ponies have a separate renderer. The other exceptions have no visual representation.
+	const logical = /^(null$|pony$|trigger-|collider-|direction-sign-.*-\d+$)/;
+	const missing = new Set(keys.filter(key => !logical.test(key)));
+	for (const key of entityViews.keys()) {
+		if (!missing.delete(key)) throw new Error('Unexpected entity view: ' + key);
+	}
+	if (missing.size) throw new Error('Missing entity view: ' + [...missing].join(', '));
+}
+
 export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 	const sheet = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
 	const terrain = extractTerrainData(sheet);
@@ -50,9 +61,9 @@ export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 			if (part.bounds) bounds[name] = part.bounds;
 		}
 	});
+	for (const check of modeViewChecks) check(bounds);
 	const counts = mapValues(sets, (types: ColorExtraSet[]) => types.map(patterns => patterns && patterns.map(getColorCount)));
 
-	writeFileSync(join(directory, 'terrain.bin'), terrain);
 	writeFileSync(join(directory, 'gameplay.ts'), [
 		'// generated file',
 		"import { Rect } from '../common/interfaces';",
@@ -62,4 +73,8 @@ export function generateGameData(directory: string, canvas: HTMLCanvasElement) {
 		'export const characterColors = ' + JSON.stringify(counts) + ';',
 		'',
 	].join('\n'));
+	// The shared catalog imports gameplay.ts, which does not exist before a clean generation.
+	checkEntityViews(require('../common/entities').getEntityKeys());
+	// The previous server reads this file on startup. Keep its copy until validation succeeds.
+	writeFileSync(join(directory, 'terrain.bin'), terrain);
 }

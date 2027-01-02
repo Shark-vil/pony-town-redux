@@ -1,4 +1,4 @@
-import { isCommand, processCommand, hasFlag, includes, point } from '../common/utils';
+import { isCommand, processCommand, hasFlag, includes } from '../common/utils';
 import { canPonyLie, canPonyFlyUp, canPonyStand, canPonySit, doBoopPonyAction, doPonyAction } from './pony';
 import { PonyTownGame } from './game';
 import {
@@ -12,7 +12,7 @@ import { FLY_DELAY } from '../common/constants';
 import { randomString } from '../common/stringUtils';
 import { pickEntitiesByRect, pickAnyEntities } from './worldMap';
 import { centerPoint } from '../common/rect';
-import { pointToWorld, roundPositionX, roundPositionY } from '../common/positionUtils';
+import { pointToWorld } from '../common/positionUtils';
 import { hammer, shovel } from '../common/entities';
 
 export function handleActionCommand(message: string, game: PonyTownGame): boolean {
@@ -205,16 +205,6 @@ export function wallSection(start: Point, end: Point) {
 	};
 }
 
-export function toggleWall(game: PonyTownGame, hover: Point) {
-	const { x, y, type } = wallSection(hover, hover);
-	if (game.canBuild) {
-		const style = game.removeWalls ? null : game.wall;
-		game.send(server => server.buildWall({ x, y, type, style }));
-	} else {
-		game.send(server => server.changeTile(x, y, type));
-	}
-}
-
 export function editorSelectEntities(game: PonyTownGame, hover: Point, shift: boolean) {
 	game.apply(() => {
 		const entities = pickAnyEntities(game.map, hover);
@@ -228,28 +218,4 @@ export function editorSelectEntities(game: PonyTownGame, hover: Point, shift: bo
 			game.editor.selectedEntities = entity ? [entity] : [];
 		}
 	});
-}
-
-export function editorDragEntities(game: PonyTownGame, hover: Point, buttonPressed: boolean) {
-	if (buttonPressed) {
-		const dx = hover.x - game.editor.draggingStart.x;
-		const dy = hover.y - game.editor.draggingStart.y;
-
-		game.editor.selectedEntities.forEach(e => {
-			e.x = roundPositionX(e.draggingStart!.x + dx);
-			e.y = roundPositionY(e.draggingStart!.y + dy);
-		});
-	} else {
-		game.apply(() => game.editor.draggingEntities = false);
-		game.send(server => server.editorAction({
-			type: 'move',
-			entities: game.editor.selectedEntities.map(({ id, x, y }) => ({ id, x, y })),
-		}));
-	}
-}
-
-export function editorMoveEntities(game: PonyTownGame, hover: Point) {
-	game.editor.draggingEntities = true;
-	game.editor.draggingStart = hover;
-	game.editor.selectedEntities.forEach(e => e.draggingStart = point(e.x, e.y));
 }

@@ -1,0 +1,42 @@
+@use './graph-layout';
+
+.pair { display: flex; gap: 4px; button { flex: 1; } }
+details small { display: block; }
+label { margin: 0; }
+small { font-size: 13px; }
+.catalog-entry {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	span { flex: 1; line-height: 1.15; }
+	small { font-size: 11px; }
+}
+output { overflow-wrap: anywhere; }
+
+.event .header { background: #991111; }
+.pure .header { background: #2d7d3b; }
+.node { width: 248px; }
+.pin-row {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	padding-right: 8px;
+	gap: 3px;
+	input { flex: 1; }
+	input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; }
+}
+.pin-row .pin { flex: none; max-width: calc(100% - 44px); }
+.pin-row .pin:only-child { max-width: 100%; }
+.pin.error span { color: #ff9a90; }
+
+.node.traced { outline: 3px dashed #ffd664; outline-offset: 3px; }
+.node.error { outline: 2px solid #ff7a6b; outline-offset: 2px; }
+.node.current.error { box-shadow: 0 0 0 2px white; }
+.variable { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; border-top: 1px solid #ffffff22; }
+.variable-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+label.check { display: flex; align-items: center; gap: 6px; input { min-height: 0; } }
+.add-variable { display: flex; gap: 4px; }

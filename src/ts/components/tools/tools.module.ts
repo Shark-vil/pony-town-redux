@@ -33,12 +33,14 @@ import { ToolsStates } from './tools-states/tools-states';
 import { ToolsUI } from './tools-ui/tools-ui';
 import { ToolsCollisions } from './tools-collisions/tools-collisions';
 import { ToolsMap } from './tools-map/tools-map';
+import { ToolsStudio } from './tools-studio/tools-studio';
 import { ToolsIndex } from './tools-index/tools-index';
 import { IconGallery } from './icon-gallery/icon-gallery';
 import { ToolsApp } from './tools';
 
 export const routes: Routes = [
 	{ path: '', component: ToolsIndex },
+	{ path: 'studio', component: ToolsStudio },
 	{ path: 'sheet', component: ToolsSheet },
 	{ path: 'states', component: ToolsStates },
 	{ path: 'variants', component: ToolsVariants },
@@ -93,6 +95,7 @@ export const routes: Routes = [
 		ToolsMap,
 		ToolsUI,
 		IconGallery,
+		ToolsStudio,
 		ToolsIndex,
 		ToolsApp,
 	],

@@ -4,4 +4,19 @@ button.game-button((keydown.enter)="$event.stopPropagation()", (keydown.space)="
 	span.badge.rounded-pill.badge-danger(*ngIf="count" aria-live="polite") {{count}}
 .dropdown-menu.show((keydown.enter)="$event.stopPropagation()", (keydown.space)="$event.stopPropagation()", *ngIf="open" role="region" aria-label="Notifications")
 	.px-3.py-2.text-muted(*ngIf="!count") No notifications
+	.script-report(*ngIf="script as r" role="status" aria-live="polite" aria-atomic="true")
+		.d-flex.justify-content-between
+			strong([class.text-warning]="r.status === 'Warning'", [class.text-danger]="r.status === 'Error'",
+				[class.text-success]="r.status === 'Success'") {{r.status}}
+			span {{r.mode}} {{'#' + r.revision}}
+		div(*ngIf="r.status === 'Compiling'") Checking saved changes…
+		div(*ngIf="r.status === 'Success' || r.status === 'Warning'") Changes applied.
+		div(*ngIf="r.status === 'Error' && !r.watcherStopped") Revision inactive. Fix the rule and save again.
+		div(*ngIf="r.watcherStopped") Restart development to watch for edits.
+		.small(*ngIf="r.diagnostics[0] as issue")
+			| {{issue.file}}:{{issue.line}}:{{issue.column}}
+			span(*ngIf="r.status === 'Error' || r.status === 'Warning'")  {{issue.message}}
+		.d-flex.align-items-center.justify-content-between.mt-2
+			.small.text-muted {{r.active ? 'Active #' + r.active : 'No active revision'}}
+			button.btn.btn-xs.btn-danger(type="button", (click)="dismissReport()") Dismiss
 	notification-item(*ngFor="let n of notifications", [notification]="n")

@@ -194,11 +194,6 @@
       "count": 3
     }
   },
-  "src/ts/components/tools/tools-map/tools-map.ts": {
-    "@stylistic/comma-spacing": {
-      "count": 2
-    }
-  },
   "src/ts/components/tools/tools-regions/tools-regions.ts": {
     "@stylistic/semi": {
       "count": 1

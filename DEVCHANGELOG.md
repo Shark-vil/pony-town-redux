@@ -2,6 +2,21 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- Added the standard pistol, rifle and bat catalogue. Town admins can preview the kit on the main map. Survival adds an axe and a piercing rifle and uses directional attacks against a server-owned NPC list.
+- Rebuild sprites, client and server together for Night Mart. Survival uses kit v5, wave v3, fire and shot v3, equipment v3, aim v1, strike v2 and built v1. The original targeted SDK and Blueprint shooting contracts remain available.
+- Town and Survival use `shareWeapons` to send unicorn aim angles with visible equipment. Only a confirmed attack controls the muzzle and tracer during a shot.
+- Set `showBodies` in the combat definitions and call `Combat.update()` each tick to show fallen ponies. The server clears the pose on revival or travel and removes defeated NPCs after four seconds.
+- Four concealed approaches lead to the shop. Player-only colliders contain defenders while NPCs and projectiles can cross the perimeter. The editor's invisible wall blocks movement and shots. Ground art draws before shadows, marks and characters.
+- Tune the seven waves in the Survival rules. The controller derives the live limit, spawn interval and timeout from party size.
+
+- Added Blueprint schema 2 and a shared `Behavior` runtime for TypeScript modes and graphs, exported from `server/sdk`. The Logic canvas includes typed wires, variable and list editors, local Preview and breakpoints. Records as a variable type and lists of UI controls remain open.
+- Open direct Use, Use v1 and Logic from Blueprint. A registered action runs with one live Use attempt in the SDK or a graph. Personal panels use version 2 of `uiPanel` and `uiEvent`. Rebuild the game client and server together.
+- Added registered scenery groups for docks, signs, interactions and other map objects. Bind protects changes to their actions. Duplicate creates a separate copy. Restore map defaults keeps grants and saved variables.
+- Added private text notices, temporary signs and timed returns to the SDK and Logic. Show panel v3 and Hide panel v2 check names before publication. Renaming a legacy panel upgrades that node.
+- Map records still read versions 1 and 2. Logic requires version 3, raised areas version 4 and scenery overrides version 5. The record covers the current and previous layouts. Persistent Logic variables stay in a separate state file. Back up both files before changing builds.
+- Login and admin start checking server status when their HTTP listener opens. This shortens the offline warning after a combined restart.
+- The local manager starts all visible game servers in the selected configuration. Use `status` to see their ports. Both launchers open the menu by default in a terminal. The menu reads whole lines so it works after Codex leaves Win32 key reporting enabled.
+- Replicated base-map wooden deck footprints with map metadata and resolved material at grounded audio contacts without changing terrain or water depth.
 - Synchronized hoofsteps, splashes and landings with the existing pony animations. Added distance attenuation, stereo panning and shared indoor reverb through Howler's Web Audio context. Idle resume preserves the first contact when audio resumes within one frame.
 - Added 254 Ogg hoofstep samples through Git LFS and documented their sources in `licenses/LICENSE_HOOFSTEPS.txt`. Added browser preferences for the player sound audience, volume and UI feedback.
 - Added GitLab mirroring, adopted MIT for the project code and included the separate asset notices in Docker images and source releases. The synthesized UI sounds and 16 Linden furniture and decor sprites use CC BY 4.0.

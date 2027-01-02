@@ -38,6 +38,108 @@ test('both applications can share a contract and tools can exercise both sides',
 	assert.deepEqual(result.source.entries['bootstrap.ts'], ['bootstrap.ts', 'common/value.ts']);
 });
 
+test('mode registrations reach server implementations but never cross into the browser', t => {
+	const files = {
+		'server/server.ts': "import '../modes/server';",
+		'modes/server.ts': "import './demo/server';",
+		'modes/demo/server/index.ts': "import '../../../server/sdk';",
+		'server/sdk.ts': 'export {};',
+		'bootstrap.ts': 'export {};',
+	};
+	const compiled = {
+		'server/server.js': "require('../modes/server');",
+		'modes/server.js': "require('./demo/server');",
+		'modes/demo/server/index.js': "require('../../../server/sdk');",
+		'server/sdk.js': '',
+		'bootstrap.js': '',
+	};
+	const result = check(fixture(t, files, { compiled }));
+	assert.deepEqual(result.errors, []);
+	assert.deepEqual(result.runtime.entries['server/server.ts'],
+		['modes/demo/server/index.ts', 'modes/server.ts', 'server/sdk.ts', 'server/server.ts']);
+	assert.deepEqual(result.runtime.entries['bootstrap.ts'], ['bootstrap.ts']);
+	const bad = check(fixture(t, { ...files,
+		'bootstrap.ts': "import './modes/server';",
+		'server/sdk.ts': "import '../client/render';",
+		'client/render.ts': 'export {};',
+	}));
+	assert.equal(bad.errors.length, 2);
+	assert.match(bad.errors.join('\n'), /bootstrap\.ts -> modes\/server\.ts/);
+	assert.match(bad.errors.join('\n'), /server\/server\.ts -> modes\/server\.ts -> modes\/demo\/server\/index\.ts -> server\/sdk\.ts -> client/);
+	assert.throws(() => fixture(t, files, { compiled: { ...compiled, 'modes/demo/server.js': '' } }), /compiled dependencies differ/);
+	assert.throws(() => fixture(t, { 'modes/demo/misc.ts': 'export {};' }), /Unclassified/);
+});
+
+test('the compiler and each worker have their own checked process entry', t => {
+	const files = {
+		'server/scripts/compiler.ts': "import 'node:fs';",
+		'server/scripts/worker.ts': 'export {};',
+		'modes/demo/server/ruleWorker.ts': "import '../../../server/scripts/worker'; import './rules';",
+		'modes/demo/server/rules/index.ts': 'export {};',
+		'bootstrap.ts': 'export {};',
+	};
+	const compiled = {
+		'server/scripts/compiler.js': "require('node:fs');",
+		'server/scripts/worker.js': '',
+		'modes/demo/server/ruleWorker.js': "require('../../../server/scripts/worker'); require('./rules');",
+		'modes/demo/server/rules/index.js': '',
+		'bootstrap.js': '',
+	};
+	const result = check(fixture(t, files, { compiled }));
+	assert.deepEqual(result.errors, []);
+	for (const { entries } of [result.source, result.runtime]) {
+		assert.deepEqual(entries['server/scripts/compiler.ts'], ['server/scripts/compiler.ts']);
+		assert.deepEqual(entries['modes/demo/server/ruleWorker.ts'],
+			['modes/demo/server/ruleWorker.ts', 'modes/demo/server/rules/index.ts', 'server/scripts/worker.ts']);
+		assert.deepEqual(entries['bootstrap.ts'], ['bootstrap.ts']);
+	}
+	const broken = check(fixture(t, { ...files, 'bootstrap.ts': "import './modes/demo/server/ruleWorker';" }));
+	assert.match(broken.errors.join('\n'), /bootstrap\.ts -> modes\/demo\/server\/ruleWorker\.ts/);
+});
+
+test('both entry points share mode data, with views confined to the browser', t => {
+	const files = {
+		'bootstrap.ts': "import './modes/client'; import './modes/runtime';",
+		'tools/game-data.ts': "import '../modes/client';",
+		'modes/runtime.ts': "import './sample/client';",
+		'modes/sample/client/index.ts': "import '../../../generated/rev';",
+		'generated/rev.ts': 'export {};',
+		'server/server.ts': "import '../modes/server';",
+		'modes/server.ts': "import './sample/server';",
+		'modes/sample/server/index.ts': "import '../../shared';",
+		'modes/shared.ts': "import './sample/shared/entities';",
+		'modes/sample/shared/entities.ts': "import '../../../common/types';",
+		'common/types.ts': 'export {};',
+		'modes/client.ts': "import './sample/client/entities';",
+		'modes/sample/client/entities.ts': "import '../../shared'; import '../../../client/render';",
+		'client/render.ts': 'export {};',
+	};
+	const result = check(fixture(t, files));
+	assert.deepEqual(result.errors, []);
+	for (const graph of [result.source, result.runtime]) {
+		assert.ok(graph.entries['bootstrap.ts'].includes('modes/sample/shared/entities.ts'));
+		assert.ok(graph.entries['bootstrap.ts'].includes('generated/rev.ts'));
+		assert.ok(graph.entries['tools/game-data.ts'].includes('modes/sample/client/entities.ts'));
+		assert.ok(!graph.entries['tools/game-data.ts'].includes('generated/rev.ts'));
+		assert.ok(graph.entries['server/server.ts'].includes('modes/sample/shared/entities.ts'));
+		assert.ok(!graph.entries['server/server.ts'].includes('modes/client.ts'));
+		assert.ok(!graph.entries['bootstrap.ts'].includes('modes/server.ts'));
+	}
+	const invalid = check(fixture(t, {
+		...files,
+		'modes/sample/shared/entities.ts': "import '../../server'; import type { View } from '../client/entities';",
+		'modes/sample/server/index.ts': "import '../../shared'; import '../../client';",
+		'modes/sample/client/entities.ts': "export type View = string; import '../../shared'; import '../server';",
+	}));
+	assert.deepEqual(Object.keys(invalid.violations).sort(), [
+		'runtime modes/sample/client/entities.ts -> modes/sample/server/index.ts',
+		'runtime modes/sample/server/index.ts -> modes/client.ts',
+		'runtime modes/sample/shared/entities.ts -> modes/server.ts',
+		'source modes/sample/shared/entities.ts -> modes/sample/client/entities.ts',
+	]);
+	assert.match(invalid.errors.join('\n'), /bootstrap\.ts -> modes\/client\.ts -> modes\/sample\/client\/entities\.ts -> modes\/shared\.ts/);
+});
+
 test('a re-export exposes the path into the other application, even in a cycle', t => {
 	const graphs = fixture(t, {
 		'server/server.ts': "import '../common/index';",
@@ -119,6 +221,7 @@ test('does not silently omit unresolved or computed application imports', t => {
 test('checks platform globals by declaration, including erased types and shadowed names', t => {
 	const options = { compilerOptions: { noLib: false, lib: ['es5', 'dom'] } };
 	const shared = code => fixture(t, { 'common/shared.ts': code }, options);
+	assert.throws(() => fixture(t, { 'modes/demo/shared/key.ts': 'const x = document.title;' }, options), /key\.ts.*document/);
 	assert.throws(() => shared('export type Batch = WebGLRenderingContext;'), /shared\.ts.*WebGLRenderingContext/);
 	assert.throws(() => shared('export const title = document.title;'), /shared\.ts.*document/);
 	assert.throws(() => fixture(t, {
@@ -146,6 +249,8 @@ test('browser and shared code cannot use Node globals instead of importing a pac
 	const scanNode = files => fixture(t, { '../../node_modules/@types/node/index.d.ts': globals, ...files },
 		{ compilerOptions: { types: ['node'] } });
 	assert.throws(() => scanNode({ 'common/shared.ts': 'const path = process.cwd();' }), /shared\.ts.*process/);
+	assert.throws(() => scanNode({ 'modes/shared.ts': 'const dir = process.cwd();' }), /shared\.ts.*process/);
+	assert.throws(() => scanNode({ 'modes/demo/client/view.ts': 'type Input = Buffer;' }), /view\.ts.*Buffer/);
 	assert.throws(() => scanNode({ 'client/codec.ts': 'type Input = Buffer;' }), /codec\.ts.*Buffer/);
 	assert.deepEqual(check(scanNode({ 'server/loader.ts': 'const path = process.cwd();' })).errors, []);
 });
