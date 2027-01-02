@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { createInterface } = require('node:readline');
 const { setTimeout: delay } = require('node:timers/promises');
 const { parseArgs } = require('node:util');
 const createConfig = require('../docker/init-config.cjs');
@@ -19,8 +20,10 @@ const project = 'pony-dev-' + createHash('sha256').update(root).digest('hex').sl
 const endpoint = windows ? `\\\\.\\pipe\\${project}` : `\0${project}`;
 const controlKey = path.join(state, 'control-key');
 const children = new Set();
+let stopping = false;
 
 function run(program, args, { onMessage, ...options } = {}) {
+	if (stopping) return Promise.reject(new Error('Server manager is stopping.'));
 	return new Promise((resolve, reject) => {
 		const stdio = onMessage ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit';
 		const child = spawn(program, args, { stdio, detached: !windows, ...options });
@@ -142,11 +145,10 @@ async function manage(status, work, mode = '') {
 			input += data;
 			if (input.length > 80) return socket.destroy();
 			if (!input.endsWith('\n')) return;
-			if (input === `${key} status\n`) socket.end(status());
+			if (input === `${key} status\n`) socket.end(stopping ? 'Stopping' : status());
 			else if (input === `${key} mode\n`) socket.end(mode);
 			else if (input === `${key} stop\n`) {
-				server.close(() => stop(0));
-				socket.end('Stopping');
+				socket.end('Stopping', () => stop(0));
 			} else socket.end();
 		});
 	});
@@ -156,29 +158,34 @@ async function manage(status, work, mode = '') {
 			throw error;
 		});
 
-	let stopping = false;
-	function stop(code) {
+	async function stop(code) {
 		if (stopping) return;
 		stopping = true;
-		for (const child of children) {
-			if (!child.pid) continue;
+		await Promise.all([...children].filter(child => child.pid).map(async child => {
+			const closed = new Promise(resolve => child.once('close', resolve));
 			if (windows) {
-				spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
+				const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+				spawnSync(taskkill, ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
 			} else {
 				try { process.kill(-child.pid, 'SIGTERM'); } catch (error) {
 					if (error.code !== 'ESRCH') throw error;
 				}
 			}
-		}
+			await closed;
+		}));
 		process.exit(code);
 	}
 	process.once('SIGINT', () => stop(0));
 	process.once('SIGTERM', () => stop(0));
 	try {
 		await work();
+	} catch (error) {
+		if (stopping) return;
+		if (!children.size) throw error;
+		console.error(error.message);
+		await stop(1);
 	} finally {
-		server.close();
-		if (children.size) stop(1);
+		if (!stopping) server.close();
 	}
 }
 
@@ -187,6 +194,32 @@ async function build(sprites) {
 		await npm('exec', '--no', '--', 'gulp', 'sprites', '--fast');
 	}
 	await npm('run', 'build', '--', '--fast');
+}
+
+function productionProcesses(config) {
+	const games = new Map();
+	const ids = new Set(['login', 'admin']);
+	for (const server of config.servers.filter(server => !server.hidden)) {
+		const { id } = server;
+		const port = server.port ?? config.port;
+		if (typeof id !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(id) || ids.has(id)) {
+			throw new Error(`Invalid or duplicate server ID "${id}".`);
+		}
+		if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid port for server "${id}".`);
+		if (games.has(port)) throw new Error(`Servers "${games.get(port)}" and "${id}" both use port ${port}.`);
+		ids.add(id);
+		games.set(port, id);
+	}
+	const primary = games.get(config.port);
+	games.delete(config.port);
+	return [
+		{
+			label: primary ? `login/admin + ${primary}` : 'login/admin',
+			port: config.port,
+			args: ['--login', '--admin', '--nocleanup', ...(primary ? ['--game', primary] : [])],
+		},
+		...[...games].map(([port, id]) => ({ label: id, port, args: ['--game', id] })),
+	];
 }
 
 async function launch(mode, sprites, tests, dev) {
@@ -201,6 +234,7 @@ async function launch(mode, sprites, tests, dev) {
 		process.env.PONY_DEV_BIND = '127.0.0.1';
 		delete process.env.PONY_DOCKER_LOOPBACK;
 		if (dev && config.port === 8091) throw new Error('Use a different game port. Webpack uses port 8091.');
+		const processes = dev ? [] : productionProcesses(config);
 		if (!hasBuild(resolveAssetPack(config)) || !fs.existsSync('src/scripts/server/server.js') ||
 			(!dev && !fs.existsSync('build/sw.min.js'))) await build(false);
 
@@ -224,14 +258,21 @@ async function launch(mode, sprites, tests, dev) {
 			throw new Error('A development watcher stopped.');
 		}
 
-		if (!process.connected) status = `Running at ${origin.href}`;
-		process.once('disconnect', () => {
-			status = `Running at ${origin.href}`;
+		const ready = processes.map(() => Promise.withResolvers());
+		const exited = processes.map(({ label, port, args }, index) => {
+			console.log(`Starting ${label} on port ${port}.`);
+			return run(process.execPath, ['pony-town.js', '--local', '--port', String(port), ...args], {
+				onMessage: ready[index].resolve,
+			}).then(
+				() => { throw new Error(`${label} stopped.`); },
+				error => { throw new Error(`${label}: ${error.message}`); },
+			);
 		});
-		process.argv = [process.execPath, path.join(root, 'pony-town.js'), '--login', '--admin', '--game',
-			'--local', '--nocleanup', '--port', String(config.port)];
-		require('../pony-town.js');
-		await new Promise(() => {});
+		const failure = Promise.race(exited);
+		await Promise.race([Promise.all(ready.map(({ promise }) => promise)), failure]);
+		status = `Running at ${origin.href}\n${processes.map(({ label, port }) => `  ${label} (${port})`).join('\n')}`;
+		if (process.connected) process.send(origin.href);
+		await failure;
 	}, mode);
 }
 
@@ -270,7 +311,7 @@ function showLog(follow, offset) {
 async function start(mode, watch) {
 	if (await request('status')) throw new Error('A server manager is already active. Use status or stop.');
 	ensureState();
-	console.log('Starting the host server.' + (watch ? '' : ' Run console for live output.'));
+	console.log('Starting all configured game servers.' + (watch ? '' : ' Run console for live output.'));
 	const fd = fs.openSync(log, 'a', 0o600);
 	const finish = watch && showLog(true, fs.fstatSync(fd).size);
 	const child = spawn(process.execPath, [__filename, 'start', `--db=${mode}`], {
@@ -307,6 +348,30 @@ async function stop() {
 	throw new Error('Server is still stopping. Check status.');
 }
 
+async function menu(db) {
+	const commands = ['', 'status', 'start', 'restart', 'stop', 'logs'];
+	const prompt = '1 Status   2 Start all   3 Restart all   4 Stop all   5 Recent logs   0 Exit\n> ';
+	const input = createInterface({ input: process.stdin, output: process.stdout, prompt });
+	let closed = false;
+	input.once('close', () => { closed = true; });
+	try {
+		input.prompt();
+		for await (const line of input) {
+			const choice = line.trim();
+			if (choice === '0') break;
+			try {
+				if (/^[1-5]$/.test(choice)) await execute(commands[Number(choice)], { db });
+				else console.log('Choose a number from 0 to 5.');
+			} catch (error) {
+				console.error(error.message);
+			}
+			if (!closed) input.prompt();
+		}
+	} finally {
+		input.close();
+	}
+}
+
 async function main() {
 	const { positionals: [command = 'help', ...extra], values } = parseArgs({
 		allowPositionals: true,
@@ -318,22 +383,31 @@ async function main() {
 	const mode = values.db ?? 'auto';
 	if (extra.length || !['auto', 'docker', 'local'].includes(mode) ||
 		(values.watch && !['start', 'restart', 'logs'].includes(command)) ||
-		(values.db && !['start', 'restart', 'dev', 'db'].includes(command)) ||
+		(values.db && !['start', 'restart', 'dev', 'db', 'cli'].includes(command)) ||
 		(values.sprites && !['build', 'dev'].includes(command)) || (values.tests && command !== 'dev')) {
 		throw new Error('Invalid arguments. Run help for usage.');
 	}
-	switch (values.help ? 'help' : command) {
+	await execute(values.help ? 'help' : command, values);
+}
+
+async function execute(command, values) {
+	const mode = values.db ?? 'auto';
+	switch (command) {
 		case 'help':
-			console.log(`Usage: ${windows ? 'server.cmd' : './server.sh'} <command> [options]
-  start | restart [-w]     Add --watch to stream output from startup
-  stop | status            Stop the server or check its state
+			console.log(`Usage: ${process.env.PONY_DEV_COMMAND || (windows ? 'server.cmd' : './server.sh')} <command> [options]
+  start | restart [-w]     Start all configured game servers. Add --watch for output
+  stop | status            Stop or check the managed processes
+  cli                      Open the optional server management menu
   console | c | watch      Follow output live. Ctrl+C detaches
   logs [-w]                Recent output, optionally followed live
   build [--sprites]        Build on the host
   dev [--sprites] [--tests]  Run development watchers in this terminal
   test                     Run the compiled test suite on the host
   db                       Ensure the selected database is ready
-  --db=auto|docker|local   Database mode for start, restart, dev and db`);
+  --db=auto|docker|local   Database mode for start, restart, dev, db and cli`);
+			break;
+		case 'cli':
+			await menu(values.db);
 			break;
 		case 'start':
 			if (process.send) await launch(mode, false, false, false);

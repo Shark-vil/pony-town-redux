@@ -305,13 +305,13 @@ Add `config.json` file in root directory with following content. You can use `co
 
 ### Optional Expedition server
 
-Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Run [separate processes](#starting-as-multiple-processes) and restart login and game servers after editing configuration. Play lists both entries. An unknown mode stops startup.
+Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the town ID and add a second server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Use the [local manager](#manage-a-local-test-server) to start both entries and restart after editing the configuration. Play lists both entries. An unknown mode stops startup.
 
 Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [reward rule](src/ts/modes/expedition/server/rules/index.ts). [Try a live edit](#try-an-expedition-rule) in development. For production, rebuild and restart.
 
 The [small pine](src/ts/modes/expedition/server/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
 
-Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, stop its process, remove its entry and restart the remaining processes. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [local guides](docs/guide/index.md) for setup and SDK examples.
+Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, remove its entry and restart the managed servers. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [local guides](docs/guide/index.md) for setup and SDK examples.
 
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
 
@@ -349,7 +349,9 @@ Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and
 ./server.sh stop
 ```
 
-`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
+`start` builds missing sprites and bundles on the host, then starts login, admin and all visible entries in `servers` in the selected configuration. Each game server needs its own port. The game entry on the top-level `port` shares its process with login and admin. For each additional game, set `local` to its loopback address and port so login can reach it. Open the top-level `host` to choose a server in Play. `status` lists the managed processes and their ports after all listeners are ready. If a process exits, the manager stops the group. Startup and server output go to `.pony-dev/server.log`.
+
+Later starts reuse the build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload runtime configuration for the whole group. Run `.\server.cmd cli` on Windows or `./server.sh cli` on Linux for an optional menu with status, start, restart, stop and recent logs.
 
 By default, the manager uses Docker when both the daemon and Compose are available. It creates `.pony-dev/config.json` on first use and starts or reuses a dedicated MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for this configuration. MongoDB keeps its data in a named volume and stays running when the game stops. Keep the generated config with that volume because it contains the database credentials. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start. Compose reuses the container's original port on subsequent starts.
 
@@ -360,7 +362,8 @@ When Docker or Compose is unavailable, the manager uses a running MongoDB instan
 | `start --watch` or `restart -w` | Stream output from startup. Press Ctrl+C to detach and leave the server running. |
 | `console`, `c` or `watch` | Show recent background output and follow new messages across restarts. The console is read-only. |
 | `logs` | Print the last 60 lines within the most recent 64 KiB. Add `-w` to follow live. |
-| `restart [--db=auto\|docker\|local]` | Restart the game using the current database mode unless overridden. |
+| `restart [--db=auto\|docker\|local]` | Restart all managed servers using the current database mode unless overridden. |
+| `cli [--db=auto\|docker\|local]` | Open the management menu. If supplied, use this database mode for Start and Restart. |
 | `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
 | `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |
 | `test` | Run the compiled test suite on the host. Run `build` first on a fresh checkout. |

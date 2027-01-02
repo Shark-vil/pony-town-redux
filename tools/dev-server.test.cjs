@@ -26,7 +26,7 @@ test('development checks the host without importing or emitting live rules', () 
 	assert.ok(clean.fileNames.some(f => f.endsWith('/expedition/server/ruleWorker.ts')));
 });
 
-test('host manager starts, restarts and stops with local MongoDB and no Docker on PATH', async () => {
+test('host manager controls all visible servers with local MongoDB and no Docker on PATH', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pony-server-test-'));
 	const script = path.join(root, 'tools', 'dev-server.cjs');
 	const env = { ...process.env, PATH: '', PONY_DEV_CONFIG: path.join(root, 'config.json') };
@@ -40,9 +40,15 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		await fs.copyFile(path.join(__dirname, 'dev-server.cjs'), script);
 		await fs.copyFile(path.join(__dirname, 'asset-pack.cjs'), path.join(root, 'tools/asset-pack.cjs'));
 		await fs.writeFile(path.join(root, 'docker/init-config.cjs'), "module.exports = () => { throw new Error('Docker selected'); };");
-		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify({
+		const config = {
 			host: 'http://localhost:8092/', port: 8092, db: 'mongodb://localhost/test',
-		}));
+			servers: [
+				{ id: 'demo', port: 8093 },
+				{ id: 'town', port: 8092 },
+				{ id: 'hidden', port: 8093, hidden: true },
+			],
+		};
+		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify(config));
 		await fs.writeFile(path.join(root, 'node_modules/mongodb/index.js'), `
 			exports.MongoClient = { async connect(uri, options) {
 				if (JSON.stringify(options) !== '{"serverSelectionTimeoutMS":5000}') throw new Error('Unexpected options');
@@ -66,11 +72,27 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		const { report } = resolveAssetPack({}, root);
 		await fs.writeFile(path.join(root, buildReport), JSON.stringify(report));
 		await fs.writeFile(path.join(root, spriteStamp), report.fingerprint);
-		await fs.writeFile(path.join(root, 'pony-town.js'), "process.send('http://localhost:8092/');");
+		await fs.writeFile(path.join(root, 'pony-town.js'), `
+			const fs = require('node:fs');
+			const args = process.argv.slice(2);
+			const port = args[args.indexOf('--port') + 1];
+			fs.writeFileSync(port + '.args', JSON.stringify({ pid: process.pid, args }));
+			setTimeout(() => {
+				if (port === '8093' && fs.existsSync('fail-demo')) process.exit(1);
+				process.send('ready');
+			}, port === '8093' ? 200 : 0);
+			setInterval(() => {}, 1000);
+		`);
+		const launch = async port => JSON.parse(await fs.readFile(path.join(root, `${port}.args`), 'utf8'));
+		const stoppedProcess = pid => assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 
 		assert.match(await command('db'), /ready \(local\)/);
 		await assert.rejects(command('db', '--db=docker'), /Start Docker with Compose/);
 		assert.match(await command('start', '--db=local'), /Server is ready/);
+		const town = await launch(8092);
+		const demo = await launch(8093);
+		assert.deepEqual(town.args, ['--local', '--port', '8092', '--login', '--admin', '--nocleanup', '--game', 'town']);
+		assert.deepEqual(demo.args, ['--local', '--port', '8093', '--game', 'demo']);
 		const viewer = spawn(process.execPath, [script, 'console'], { env, timeout: 5000 });
 		try {
 			await once(viewer.stdout, 'data');
@@ -84,11 +106,34 @@ test('host manager starts, restarts and stops with local MongoDB and no Docker o
 		} finally {
 			viewer.kill('SIGINT');
 		}
-		assert.match(await command('status'), /Running at http:\/\/localhost:8092/);
+		assert.match(await command('status'), /Running at http:\/\/localhost:8092\/\n  login\/admin \+ town \(8092\)\n  demo \(8093\)/);
 		await assert.rejects(command('start'), /already active/);
-		assert.match(await command('restart'), /Server is ready/);
+		const menu = exec(process.execPath, [script, 'cli'], { env, timeout: 10000 });
+		menu.child.stdin.end('invalid\n1\n3\n5\n0\n');
+		const { stdout } = await menu;
+		assert.match(stdout, /Choose a number from 0 to 5/);
+		assert.match(stdout, /Running at.*\n.*\n  demo \(8093\)/);
+		assert.match(stdout, /Server stopped[\s\S]*Server is ready[\s\S]*live message/);
+		stoppedProcess(town.pid);
+		stoppedProcess(demo.pid);
+		const restarted = await launch(8093);
+		assert.notEqual(restarted.pid, demo.pid);
 		assert.match(await command('stop'), /Server stopped/);
+		stoppedProcess(restarted.pid);
 		assert.match(await command('status'), /Server is stopped/);
+
+		await fs.writeFile(path.join(root, 'fail-demo'), '');
+		await assert.rejects(command('start', '--db=local'), /Server startup ended/);
+		assert.match(await command('logs'), /demo: .*exited with 1/);
+		assert.match(await command('status'), /Server is stopped/);
+		stoppedProcess((await launch(8092)).pid);
+
+		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify({
+			...config, servers: [...config.servers, { id: 'extra', port: 8093 }],
+		}));
+		await assert.rejects(command('start', '--db=local'), /Server startup ended/);
+		assert.match(await command('logs'), /Servers "demo" and "extra" both use port 8093/);
+		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify(config));
 
 		// The manager must wait for generation and clean its own temporary snapshots on forced stop.
 		const gulp = 'node_modules/gulp/bin/gulp.js';
