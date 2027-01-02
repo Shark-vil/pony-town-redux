@@ -16,7 +16,7 @@ import { combatSound, offerSound } from './sound';
 const views = {
 	...standardViews,
 	axe: { kind: 'melee', art: siegeAxe_2 },
-	piercer: { kind: 'rifle', art: siegePiercer_2 },
+	piercer: { kind: 'rifle', art: siegePiercer_2, bore: 6 },
 } satisfies Record<keyof typeof weapons, WeaponView>;
 
 const waveTips = [

@@ -36,6 +36,7 @@ export class ClientChannel {
 	npcSteps?: ReadonlySet<number>;
 	interactPony?: (pony: Pony) => boolean;
 	aim?: (at: Point) => boolean;
+	point?: (at?: Point) => void;
 	armory?: () => void;
 	preview?: (batch: PaletteSpriteBatch, season: Season) => void;
 	/** World-space drawing passes. Effects remain visible with the HUD hidden. */
@@ -137,7 +138,7 @@ export class ClientChannel {
 		this.received.clear();
 		this.panel = undefined;
 		this.equipment = this.interactPony = this.preview = undefined;
-		this.aim = this.armory = undefined;
+		this.aim = this.armory = this.point = undefined;
 		this.ground = this.lights = this.effects = undefined;
 	}
 }

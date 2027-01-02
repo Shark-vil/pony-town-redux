@@ -1064,6 +1064,8 @@ export class PonyTownGame implements Game {
 			}
 
 			this.hover = hover;
+			const pointing = input.pointerX >= 0 && !(hover.x === -1 && hover.y === -1);
+			this.socket?.client?.modes?.channel?.point?.(pointing ? hover : undefined);
 			if (this.requestedTool && (player.hold === this.requestedTool.type || this.time >= this.requestedTool.until))
 				this.requestedTool = undefined;
 			const held = this.heldBuildTool;

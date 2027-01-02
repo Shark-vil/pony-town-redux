@@ -50,6 +50,8 @@ const heldRadiusScale = 2;
 const emptyBounds = rect(0, 0, 0, 0);
 const bounds = rect(-PONY_WIDTH / 2, -PONY_HEIGHT, PONY_WIDTH, PONY_HEIGHT + 5);
 const boundsFly = rect(bounds.x, bounds.y - flyY, bounds.w, bounds.h + flyY);
+// Include the levitating rifle and flare beyond the body without enlarging the click target.
+const armedBounds = rect(-80, -112, 160, 164);
 const lightBounds = makeLightBounds(bounds);
 const lightBoundsFly = makeLightBounds(boundsFly);
 const interactBounds = rect(-20, -50, 40, 50);
@@ -347,6 +349,8 @@ export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOption
 			Object.assign(pony.lastState, ponyState);
 		}
 	}
+	// Levitated items turn independently of the cached body and head.
+	if (pony.palettePonyInfo) pony.ponyState.equipment?.float?.(batch, pony);
 }
 
 const magickLightSizes = [
@@ -599,7 +603,7 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	const flyingUpOrDown = isFlyingUpOrDown(pony.animator.state);
 	const flyingOrFlyingUpOrDown = flying || flyingUpOrDown;
 
-	pony.bounds = flyingOrFlyingUpOrDown ? boundsFly : bounds;
+	pony.bounds = state.equipment?.float ? armedBounds : flyingOrFlyingUpOrDown ? boundsFly : bounds;
 	pony.interactBounds = flying ? interactBoundsFly : interactBounds;
 	pony.lightSpriteBounds = flyingOrFlyingUpOrDown ? lightBoundsFly : lightBounds;
 }

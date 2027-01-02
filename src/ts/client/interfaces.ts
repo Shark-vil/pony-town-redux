@@ -446,6 +446,7 @@ export const enum PonyStateFlags {
 /** Local pose attachments. Draw within the current animation and facing transforms. */
 export interface PonyEquipment {
 	magic?: boolean;
+	float?(batch: PaletteSpriteBatch, pony: Pony): void;
 	facingRight?: boolean;
 	mouth?(batch: PaletteSpriteBatch, x: number, y: number): void;
 	head?(batch: PaletteSpriteBatch, magicColor: number): void;

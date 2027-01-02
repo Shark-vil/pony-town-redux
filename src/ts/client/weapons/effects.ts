@@ -11,6 +11,7 @@ import type { Shot, WeaponMessages } from '../../common/weapons';
 import { toScreenX, toScreenY, toScreenYWithZ } from '../../common/positionUtils';
 import type { PaletteSpriteBatch } from '../../graphics/interfaces';
 import type { WeaponView } from './equipment';
+import { bearing, chest, levitate } from './aim';
 import type { weaponSound } from './sound';
 
 // Match the raised foreleg, snap the jaw closed at contact, then pull the head back.
@@ -40,27 +41,31 @@ interface Burst {
 	lethal: boolean;
 	wood: boolean;
 	contact?: Point & { cue: 'knock' | 'boards' | 'bite' | 'impact' };
-	gun?: { x: number; y: number; rifle: boolean; player: number };
+	gun?: { x: number; y: number; angle?: number; rifle: boolean; player: number };
 }
 
-function muzzle(pony: Pony, aim: number, rifle: boolean) {
-	const magic = pony.palettePonyInfo && canMagic(pony.palettePonyInfo);
-	const right = aim > pony.x;
+function muzzle(pony: Pony, angle: number, view: WeaponView) {
+	const rifle = view.kind === 'rifle';
+	if (pony.palettePonyInfo && canMagic(pony.palettePonyInfo))
+		return { ...levitate(pony, angle, view.art.color.w, 3), rifle, player: pony.id };
+	const right = Math.abs(angle) < Math.PI / 2;
 	const x = toScreenX(pony.x), y = toScreenYWithZ(pony.y, pony.z);
-	if (rifle && !magic) return { x: x + (right ? 24 : -24), y: y - 17, rifle, player: pony.id };
+	if (rifle) return { x: x + (right ? 24 : -24), y: y - 17, rifle, player: pony.id };
 	const head = getPonyHeadPosition({ ...pony.ponyState, headTurned: false }, 0, 0);
 	const center = head.x + 35.5;
-	const offset = (magic ? rifle ? 50 : 30 : 28) - center;
-	return { x: Math.round(x + (right ? offset : -offset)), y: y + head.y + (magic ? 43 : 42), rifle, player: pony.id };
+	const offset = 28 - center;
+	return { x: Math.round(x + (right ? offset : -offset)), y: y + head.y + 42, rifle, player: pony.id };
 }
 
 function tracer(batch: PaletteSpriteBatch, burst: Burst, age: number) {
-	const { x, y, rifle } = burst.gun!;
-	const dx = burst.x - x, dy = burst.y - 23 - y;
-	const length = Math.hypot(dx, dy), t = age / 160;
+	const { x, y, rifle, angle } = burst.gun!;
+	const dx = burst.x - x, dy = burst.y - chest - y;
+	// A point-blank hit inside the barrel must not send a tracer back through the shooter.
+	const length = angle === undefined ? Math.hypot(dx, dy) : Math.max(0, dx * Math.cos(angle) + dy * Math.sin(angle));
+	const t = age / 160;
 	batch.save();
 	batch.translate(x, y);
-	batch.rotate(Math.atan2(dy, dx));
+	batch.rotate(angle ?? Math.atan2(dy, dx));
 	batch.globalAlpha = 1 - t;
 	const tail = Math.floor(length * t * t);
 	batch.drawRect(0xff933b77, tail, -1, length - tail, 3);
@@ -90,7 +95,7 @@ function scatter(batch: PaletteSpriteBatch, burst: Burst, age: number) {
 }
 
 export function combatEffects(net: ClientChannel, messages: WeaponMessages, views: Record<string, WeaponView>,
-	sound: Pick<ReturnType<typeof weaponSound>, 'play'> | undefined, fire: (data: Shot) => void) {
+	sound: Pick<ReturnType<typeof weaponSound>, 'play'> | undefined, fire: (data: Shot, angle: number) => void) {
 	const game = net.game!;
 	const bursts: Burst[] = [];
 	function add(burst: Burst) {
@@ -101,16 +106,17 @@ export function combatEffects(net: ClientChannel, messages: WeaponMessages, view
 		const { player, weapon, x, y, hits, wall } = data;
 		const view = views[weapon];
 		if (!view) return;
-		fire(data);
 		const from = game.map.entitiesById.get(player);
 		if (!from || !isPony(from) || isHidden(from)) return;
+		const angle = bearing(from, data);
+		fire(data, angle);
 		const start = performance.now(), direction = x > from.x ? 1 : -1;
 		const melee = view.kind === 'melee';
 		if (melee) {
 			if (!from.palettePonyInfo || !canMagic(from.palettePonyInfo)) setHeadAnimation(from, swing);
 		} else {
 			add({ start, x: toScreenX(x), y: toScreenY(y), direction, lethal: false, wood: wall,
-				gun: muzzle(from, x, view.kind === 'rifle') });
+				gun: muzzle(from, angle, view) });
 		}
 		sound?.play(view.kind === 'melee' ? 'swing' : view.kind, from);
 		for (const hit of hits) add({

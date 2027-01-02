@@ -205,6 +205,18 @@ describe('Zombie Survival', () => {
 		expect(world.switchToMap(c.c, first, 16, 16)).false;
 	});
 
+	it('fits a full party with all five weapons and maximum-width IDs and angles in one snapshot', () => {
+		const groups = ['bat', 'axe', 'pistol', 'rifle', 'piercer'].map(weapon => ({
+			weapon, players: [] as number[], angles: [] as number[],
+		}));
+		for (let i = 0; i < PARTY_LIMIT; i++) {
+			const group = groups[i % groups.length];
+			group.players.push(0xffffffff - i);
+			group.angles.push(255);
+		}
+		expect(frame(equipment.data.read(groups)).length).at.most(1024);
+	});
+
 	it('allocates distinct clear positions for a full roster and bounds concurrent spawns', () => {
 		const players = Array.from({ length: PARTY_LIMIT }, join);
 		startRun(world, lobby, players.map(p => p.c), 'full');

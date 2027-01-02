@@ -120,14 +120,16 @@ describe('Survival view', () => {
 	});
 
 	it('attaches gear by race and slot, reacts to nearby hits and releases its palettes on travel', () => {
-		const { modes, net, palettes } = open({ map: { entitiesById: new Map() } });
+		const entitiesById = new Map<number, Pony>();
+		const { modes, net, palettes } = open({ map: { entitiesById } });
 		const pony = (id: number, horn = 0, wings = 0) => ({
-			id, palettePonyInfo: { horn: { type: horn }, wings: { type: wings } },
+			id, x: 1, y: 1, z: 0, type: PONY_TYPE, palettePonyInfo: { magicColorValue: 0x72ffbcff, horn: { type: horn }, wings: { type: wings } },
 		} as Pony);
 		const earth = pony(2), unicorn = pony(4, 1), pegasus = pony(8, 0, 1);
-		net.receive(1, equipment.id, JSON.stringify([{ weapon: 'pistol', players: [2, 4, 8] }]));
+		entitiesById.set(4, unicorn);
+		net.receive(1, equipment.id, JSON.stringify([{ weapon: 'pistol', players: [2, 4, 8], angles: [0, 128, 0] }]));
 		const idle = net.equipment!(unicorn)!;
-		expect(idle.head).a('function');
+		expect(idle.float).a('function');
 		expect(idle.magic).true;
 		expect(idle.mouth).undefined;
 		expect(net.equipment!(earth)!.mouth).a('function');
@@ -136,14 +138,14 @@ describe('Survival view', () => {
 		net.receive(2, shot.id, JSON.stringify({
 			player: 4, weapon: 'pistol', x: 5, y: 8, wall: false, hits: [{ target: 10, x: 5, y: 8, lethal: false }],
 		}));
-		const batch = { drawSprite: stub() };
-		net.equipment!(unicorn)!.head!(batch as any, 0xffffffff);
+		const batch = { drawSprite: stub(), save: stub(), restore: stub(), translate: stub(), rotate: stub(), scale: stub() };
+		net.equipment!(unicorn)!.float!(batch as any, unicorn);
 		expect(batch.drawSprite.callCount).equal(3);
 		expect(net.equipment!(pony(10))!.head).a('function');
-		net.receive(3, equipment.id, JSON.stringify([{ weapon: 'rifle', players: [2, 4, 8] }]));
+		net.receive(3, equipment.id, JSON.stringify([{ weapon: 'rifle', players: [2, 4, 8], angles: [0, 128, 0] }]));
 		expect(net.equipment!(unicorn)!.magic).true;
 		batch.drawSprite.resetHistory();
-		net.equipment!(unicorn)!.head!(batch as any, 0x72ffbcff);
+		net.equipment!(unicorn)!.float!(batch as any, unicorn);
 		const [, tint, glow] = batch.drawSprite.firstCall.args;
 		expect(tint).equal(0x72ffbcff);
 		expect(new Set(glow.colors)).eql(new Set([0, 0xffffffff]));
@@ -160,6 +162,55 @@ describe('Survival view', () => {
 		expect(net.equipment).undefined;
 		expect(net.interactPony).undefined;
 		expect(palettes.every(p => p.refs === 0)).true;
+	});
+
+	it('mirrors across the pony, turns locally between packets and traces from the rotated muzzle', () => {
+		const player = { id: 1, type: PONY_TYPE, x: 10, y: 10, z: 0, palettePonyInfo: { horn: { type: 1 } } } as Pony;
+		const { modes, net, server } = open({ player, map: { entitiesById: new Map([[1, player]]) } });
+		const clock = useFakeTimers();
+		try {
+			const batch = { drawRect: stub(), drawSprite: stub(), save() {}, restore() {}, rotate: stub(), translate: stub(), scale: stub() };
+			net.receive(1, equipment.id, JSON.stringify([{ weapon: 'pistol', players: [1], angles: [128] }]));
+			const draw = () => net.equipment!(player)!.float!(batch as any, player);
+			draw();
+			expect(batch.translate.lastCall.args).eql([285, 217]);
+			expect(batch.scale.called).false;
+			net.point!({ x: 13, y: 10 - 23 / 24 });
+			draw();
+			expect(batch.translate.lastCall.args).eql([355, 217]);
+			expect(batch.scale.lastCall.args).eql([-1, 1]);
+			expect(JSON.parse(server.modeCommand.lastCall.args[0]).slice(2)).eql([arms.aim.id, 1, 0]);
+			net.point!({ x: 10, y: 3 });
+			draw();
+			expect(batch.rotate.lastCall.args[0]).closeTo(-Math.PI / 2, .0001);
+			expect(server.modeCommand.calledOnce).true;
+			clock.tick(350);
+			net.point!();
+			expect(JSON.parse(server.modeCommand.lastCall.args[0]).slice(2)).eql([arms.aim.id, 1, 192]);
+			const other = { ...player, id: 2 };
+			net.receive(2, equipment.id, JSON.stringify([{ weapon: 'pistol', players: [1, 2], angles: [192, 192] }]));
+			batch.scale.resetHistory();
+			net.equipment!(other)!.float!(batch as any, other);
+			expect(batch.scale.lastCall.args).eql([-1, 1]);
+			net.receive(2, shot.id, JSON.stringify({ player: 1, weapon: 'pistol', x: 13, y: 14, hits: [], wall: false }));
+			draw();
+			expect(net.equipment!(player)!.facingRight).undefined;
+			expect(batch.rotate.lastCall.args[0]).closeTo(Math.PI / 4, .0001);
+			const muzzle = batch.translate.lastCall.args;
+			expect(muzzle).eql([343, 240]);
+			net.effects!(batch as any, performance.now());
+			expect(batch.translate.lastCall.args).eql(muzzle);
+			expect(batch.rotate.lastCall.args[0]).closeTo(Math.PI / 4, .0001);
+			clock.tick(500);
+			net.receive(3, shot.id, JSON.stringify({ player: 1, weapon: 'pistol', x: 9.9, y: 10, hits: [], wall: true }));
+			batch.drawRect.resetHistory();
+			net.effects!(batch as any, performance.now());
+			expect(batch.drawRect.firstCall.args[3]).equal(0);
+		} finally {
+			clock.restore();
+			modes.close();
+		}
+		expect(net.point).undefined;
 	});
 
 	it('keeps a lethal hit visible after removal, then clears the flash, stain and practice weapon', () => {
@@ -200,7 +251,7 @@ describe('Survival view', () => {
 		const { modes, net } = open({ map: { entitiesById: new Map([[1, player], [2, mage]]) } });
 		const clock = useFakeTimers();
 		try {
-			net.receive(1, equipment.id, JSON.stringify([{ weapon: 'axe', players: [1, 2] }]));
+			net.receive(1, equipment.id, JSON.stringify([{ weapon: 'axe', players: [1, 2], angles: [0, 128] }]));
 			const rest = net.equipment!(player);
 			for (const player of [1, 2]) net.receive(1 + player, shot.id, JSON.stringify({
 				player, weapon: 'axe', x: 13, y: 16, wall: false, hits: [],
