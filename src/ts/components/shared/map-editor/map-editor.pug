@@ -41,7 +41,8 @@
 				input.form-control.form-control-sm(type="search" placeholder="Search objects" aria-label="Search objects", [(ngModel)]="search", (ngModelChange)="filter()")
 				.catalog
 					button(*ngFor="let item of items", [title]="item.name", [attr.aria-pressed]="sprite === item.key", (click)="sprite = item.key; pan = false")
-						canvas([furniturePreview]="item.type", [mapSeason]="p.scene.season")
+						.wall-marker(*ngIf="item.key === wallKey" aria-hidden="true")
+						canvas(*ngIf="item.key !== wallKey", [furniturePreview]="item.type", [mapSeason]="p.scene.season")
 						span {{item.name}}
 					p(*ngIf="!items.length") No objects found.
 			ng-container(*ngIf="tool === 'Terrain'")
@@ -102,6 +103,7 @@
 						label(*ngIf="!scenery") Sprite
 							select.form-select.form-select-sm([(ngModel)]="item.sprite")
 								option(*ngFor="let entry of palette", [value]="entry.key") {{entry.name}}
+						small(*ngIf="item.sprite === wallKey") One tile. Stripes only appear in the editor. Sprite collision blocks walking, flying and shots.
 						label Label
 							input.form-control.form-control-sm(type="text" maxlength="48", [(ngModel)]="item.label" placeholder="Optional hover text")
 						.pair

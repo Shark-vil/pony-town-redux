@@ -1670,10 +1670,12 @@ export const editorCliffs = [
 	{ type: cliffBotTrimLeft.type, name: 'Cliff bottom trim (left)' },
 	{ type: cliffBotTrimRight.type, name: 'Cliff bottom trim (right)' },
 ];
-export const editorEntities: PlaceableEntity[] = [...placeableEntities, ...editorCliffs, { type: sign.type, name: 'Sign' }];
-
 // The base catalog occupies slots 0–712. Append new types in modes/shared.ts to keep later IDs stable.
 export const modeEntities = registerModeObjects(register);
+export const editorEntities: PlaceableEntity[] = [
+	...placeableEntities, ...editorCliffs, { type: sign.type, name: 'Sign' },
+	{ type: modeEntities.invisibleWall.type, name: 'Invisible wall' },
+];
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,

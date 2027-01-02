@@ -20,6 +20,10 @@ Edit allows private drafts. Add Publish to apply a revision or roll it back. Add
 4. Choose **Playtest**. The map grid receives focus. Walk up to the table with the arrow keys. You can also tap the ground. You should stop at the solid tile. The second player should see no new table or movement. This preview checks collision locally. Live scripts and rewards stay outside the preview.
 5. Choose **End playtest** to return to the grid. Choose **Cancel → Discard** to return to the game. Reopening starts a fresh draft. Leaving the map, losing permission or disconnecting also drops the draft.
 
+## Add an invisible wall
+
+Search **Objects** for **Invisible wall**. Place one striped tile at a time. Adjacent tiles form a continuous barrier. **Collision → Sprite** blocks walkers, flying ponies and shots. The stripes disappear during **Playtest** and in the published map. Try walking across the line before publishing it. Use **Inspect** to move or remove a tile later. Only the map editor offers this object.
+
 ## Duplicate a placed object
 
 In **Inspect**, select a copy. Apply or reset any changes, then choose **Duplicate**. The editor selects the new copy two tiles to the right, or to the left near the edge. Drag it clear of any overlap or set **X** and **Y**. Applying coordinates moves the view and keyboard cursor to that copy. Undo removes just that duplicate. Redo brings it back with the same ID.

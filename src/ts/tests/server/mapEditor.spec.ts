@@ -20,6 +20,7 @@ import { installRewards, keyTrader, openChest } from '../../modes/expedition/ser
 import { EditorCommand, EditorEdge, EditorResult, GraphBinding, ObjectLogic, UseBinding } from '../../common/mapEditor';
 import { getMapHeightAt, getTile } from '../../common/worldMap';
 import { isStaticCollision } from '../../common/collision';
+import { obstruction } from '../../common/trace';
 import { registerModes } from '../../modes/server';
 import { expedition } from '../../modes/expedition/server';
 import { RegisteredOperation, readSign } from '../../server/mapActions';
@@ -235,6 +236,23 @@ describe('Map editor', () => {
 	const raise = { action: 'elevate', version: 1, x: 9, y: 2, w: 1, h: 1, tool: 'raise' } as const;
 	const publish = { action: 'publish', confirm: true } as const;
 	const rollback = { action: 'rollback', confirm: true } as const;
+	it('publishes an invisible wall as a solid editor tile and removes its collision on rollback', async () => {
+		populate();
+		await send({ action: 'open' });
+		const sprite = 'collider-invisible-wall';
+		const placed = await send({ action: 'place', sprite, x: 7.5, y: 3.5 });
+		expect(placed.layout!.objects[0]).include({ sprite, collision: 'sprite' });
+		const ray = () => obstruction(map, { x: 6, y: 3.5 }, { x: 9, y: 3.5 }, false);
+		expect(ray()).undefined;
+		expect(await send(publish)).eql({});
+		expect(ray()).eql({ x: 7, y: 3.5 });
+		expect(isStaticCollision({ ...admin.pony, x: 7.5, y: 3.5 }, map)).true;
+		expect(isStaticCollision({ ...admin.pony, x: 8.1, y: 3.5 }, map)).false;
+		admin.loading = player.loading = false;
+		await send({ action: 'open' });
+		expect(await send(rollback)).eql({});
+		expect(ray()).undefined;
+	});
 	it('retargets a flying critter after a crown disappears and retires it safely without trees', () => {
 		addEditorScenery(world, map, 'pine', pine(9, 3, 0));
 		expect(visibleScenery(map, published(map)).size).equal(1);

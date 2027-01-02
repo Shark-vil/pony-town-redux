@@ -13,6 +13,13 @@ import { checkEntityViews } from '../../tools/game-data';
 import { checkPine } from '../../modes/expedition/client/entities';
 
 describe('entity views', () => {
+	it('keeps the editor wall solid even in flight without drawing it in play', () => {
+		const wall = createAnEntity(modeEntities.invisibleWall.type, 1, 7.5, 3.5, {}, mockPaletteManager, defaultWorldState);
+		expect(wall.colliders).eql([{ x: -16, y: -12, w: 32, h: 24, tall: true, exact: true }]);
+		expect(wall.draw).undefined;
+		expect(wall.minimap).undefined;
+	});
+
 	it('pairs each visual type with one view and keeps generated bounds in sync', () => {
 		const keys = getEntityKeys();
 		checkEntityViews(keys);

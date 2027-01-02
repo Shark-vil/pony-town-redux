@@ -115,3 +115,7 @@ After a9657af3, [compared the two builds](plans/framework-log.md#matched-workloa
 After 85c8cce0, [built the complete revision](plans/framework-log.md#production-verification-on-85c8cce0), checked the production guide, replayed the offline upgrade and rollback, measured the two builds and [rebuilt the release archive](plans/framework-log.md#rebuild-the-source-archive). All 3,702 active tests and 52 tool tests passed. The [checkpoint](plans/framework-checkpoint.md#current-authoring-checkpoint) lists the commits, review results, upgrade precautions and open checks. Next verify the exact handoff revision with two separate Play sessions.
 
 After 7a0975a4, [checked both Blueprint canvases](plans/framework-log.md#distinguish-execution-from-data-in-blueprint) and the [wiring example](docs/guide/logic.md#connect-an-event-to-an-action). All nine events start with Run. The editor keeps saved port IDs and restores the literal when a wire is removed. All 3,704 active tests and 52 tool tests passed. Physical touch input still needs a device check.
+
+## City defense artwork
+
+The 32 × 24 grid and the existing 17 × 11 pistol, 36 × 11 rifle and 19 × 14 saddle set the scale. These are individual PNGs in `assets-source/sprites-palette/` with binary alpha, 9–11 opaque colors and a dark one-pixel outline. Art faces left. The renderer mirrors the head and body separately. The saddle uses a back offset, the muzzle anchors near (30, 43) in head coordinates. Check new art in both directions beside the original supply box, lamps and walls.

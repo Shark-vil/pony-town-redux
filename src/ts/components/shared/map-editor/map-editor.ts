@@ -11,7 +11,7 @@ import { getAnyBounds } from '../../../client/worldMap';
 import { compareEntities } from '../../../common/entityUtils';
 import { REGION_SIZE, tileHeight, tileWidth } from '../../../common/constants';
 import { elevate, elevationPlan } from '../../../common/elevation';
-import { cat, editorEntities, getEntityKeys, holly, lanternOnWall } from '../../../common/entities';
+import { cat, editorEntities, getEntityKeys, holly, lanternOnWall, modeEntities } from '../../../common/entities';
 import { Point, TileType } from '../../../common/interfaces';
 import { addRect, rect } from '../../../common/rect';
 import { editorTiles, SceneryObject, EditorAccess, EditorCommand, EditorEdge, EditorGrant, EditorImpact, EditorLayout, EditorResult, ElevationStroke, GraphBinding, MapObject, MapOperation, ObjectLogic } from '../../../common/mapEditor';
@@ -41,6 +41,7 @@ export class MapEditor implements OnInit, OnDestroy {
 	readonly icons = icons;
 	readonly tiles = editorTiles;
 	readonly palette = editorEntities.map(({ name, type }) => ({ type, name, key: getEntityKeys()[type] }));
+	readonly wallKey = getEntityKeys()[modeEntities.invisibleWall.type];
 	readonly access: EditorAccess;
 	readonly tools: Tool[] = ['Objects', 'Terrain', 'Inspect', 'Resize'];
 	items = this.palette;
@@ -729,6 +730,9 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 		for (const item of this.inspectable) {
 			const selected = item.id === this.selected?.id;
+			if (item.sprite === this.wallKey) {
+				this.wallMarker(ctx, item.x - .5, item.y - .5, item.collision === 'pass' ? .35 : .82);
+			}
 			if (('source' in item || preview.scriptEntities.has(item.id)) && (!selected || this.tool !== 'Inspect')) continue;
 			if (selected && this.tool === 'Inspect' && (!this.scenery || this.sign)) {
 				ctx.beginPath();
@@ -779,8 +783,28 @@ export class MapEditor implements OnInit, OnDestroy {
 				}
 			}
 		}
+		if (this.tool === 'Objects' && this.sprite === this.wallKey && !this.pan) this.wallMarker(ctx, area.x, area.y, .48);
 		ctx.lineWidth = 2;
 		ctx.strokeStyle = this.stroke?.error ? '#ff9572' : '#fff';
 		ctx.strokeRect(area.x * tileWidth, area.y * tileHeight, area.w * tileWidth, area.h * tileHeight);
+	}
+	private wallMarker(ctx: CanvasRenderingContext2D, x: number, y: number, opacity: number) {
+		ctx.save();
+		ctx.translate(x * tileWidth, y * tileHeight);
+		ctx.globalAlpha = opacity;
+		ctx.fillStyle = '#382939';
+		ctx.fillRect(0, 0, tileWidth, tileHeight);
+		ctx.beginPath();
+		ctx.rect(0, 0, tileWidth, tileHeight);
+		ctx.clip();
+		ctx.strokeStyle = '#ffcb68';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		for (let col = 2; col < tileWidth + tileHeight; col += 10) {
+			ctx.moveTo(col, 0);
+			ctx.lineTo(col - tileHeight, tileHeight);
+		}
+		ctx.stroke();
+		ctx.restore();
 	}
 }
