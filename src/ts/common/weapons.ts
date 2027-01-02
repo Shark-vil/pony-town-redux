@@ -22,9 +22,10 @@ export type Shot = Payload<typeof result>;
 
 export function weaponMessages(mode: string) {
 	return {
-		equipment: message(mode + ':equipment', 2, 'owner', list(record({
-			weapon: text(32), players: list(integer(32), PARTY_LIMIT),
+		equipment: message(mode + ':equipment', 3, 'owner', list(record({
+			weapon: text(32), players: list(integer(32), PARTY_LIMIT), angles: list(integer(8), PARTY_LIMIT),
 		}), 8)),
+		aim: message(mode + ':aim', 1, 'command', integer(8)),
 		shot: message(mode + ':shot', 3, 'event', result),
 		fire: request(mode + ':fire', 3, record({ target: integer(32), x: finite, y: finite, weapon: text(32) }), result),
 	};

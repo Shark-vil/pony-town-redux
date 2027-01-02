@@ -24,7 +24,8 @@ export const strike = message('survival:strike', 2, 'event', record({
 	zombie: integer(32), x: finite, y: finite, wall: boolean, broken: boolean,
 }));
 export const built = message('survival:built', 1, 'event', record({ x: finite, y: finite, buyer: integer(32) }));
-export const schema = contract('survival', uiPanelMessage('survival'), uiEventMessage('survival'), roster, ready, wave, kit, shop, fire, equipment, shot, strike, built);
+export const schema = contract('survival', uiPanelMessage('survival'), uiEventMessage('survival'),
+	roster, ready, wave, kit, shop, fire, equipment, shot, strike, built, arms.aim);
 
 export const prices = { ammo: 10, barricade: 20, rifle: 40, axe: 30, piercer: 60 };
 export const pack = 8;

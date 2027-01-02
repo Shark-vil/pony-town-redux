@@ -4,7 +4,7 @@ import { standardWeapons } from '../../common/weapons';
 import { Combat } from '../combat';
 import { createChannel, modeClientReady } from '../modeNetwork';
 import type { IClient } from '../serverInterfaces';
-import { reportAttack, visibleWeapons } from '../weapons';
+import { reportAttack, shareWeapons } from '../weapons';
 import type { World } from '../world';
 
 /** Main-map admin previews never register damage targets or modify an inventory. */
@@ -31,7 +31,7 @@ export function installTownWeapons(world: World) {
 		const f = current(c);
 		return { allowed: allowed(c), weapon: f?.weapon || '', ammo: f?.ammo || 0 };
 	});
-	net.viewerState(arms.equipment, viewer => visibleWeapons(net, viewer, armed.keys(), c => current(c)?.weapon));
+	shareWeapons(world, net, arms, armed, c => current(c)?.weapon);
 	net.on(equip, (c, key) => {
 		if (!allowed(c)) return;
 		if (!key) {

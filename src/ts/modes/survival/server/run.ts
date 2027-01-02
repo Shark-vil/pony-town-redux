@@ -10,8 +10,8 @@ import type { IClient, ServerMap } from '../../../server/serverInterfaces';
 import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
-import { reportAttack, visibleWeapons } from '../../../server/weapons';
-import { arms, built, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { reportAttack, shareWeapons } from '../../../server/weapons';
+import { arms, built, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
 import { cordon, gates, Side, sides } from '../shared/district';
 import { Horde } from './horde';
 import { makeArena } from './layout';
@@ -47,10 +47,10 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 		phase, round, rounds: waves.length, players: roster.size, seconds: Math.max(0, Math.ceil((until - world.now) / 1000)),
 		left: horde?.left || 0, targets: horde?.targets || [], penalty: world.now < penaltyUntil ? 5 : 0,
 	}));
-	net.viewerState(equipment, viewer => visibleWeapons(net, viewer, roster.keys(), c => {
+	shareWeapons(world, net, arms, roster, c => {
 		const f = combat.get(roster.get(c)!.ref);
 		return f?.health ? f.weapon : undefined;
-	}));
+	});
 	const nearbyDoor = (c: IClient) => sides.find(side => distance(c.pony, gates[side]) <= 3);
 	net.viewerState(kit, client => {
 		const p = roster.get(client);

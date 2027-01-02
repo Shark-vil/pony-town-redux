@@ -116,3 +116,4 @@ Follow the [demo brief](zombie-survival-prompt.md) and the [plan index](README.m
 ## 2027-01-02 · Preparation time and unicorn aiming (UTC)
 
 - 07:00–07:03 · Checked the supply window across all seven waves. Tested 20, 30, 35, 40 and 45 seconds in the paired revival fixture. The 45-second clock changed a near tie between approaching enemies in that simulation. Kept the original test positions, set both opening and final preparations to 40 seconds and the other five to 30. Checked the last second of preparation, all 22 server cases and the guide table.
+- 07:05–07:08 · Added a one-byte aim command and grouped bearings to Town and Survival equipment v3. Coalesced turns behind the existing visibility filter. Confirmed hidden players disappear and non-magic aim is ignored. Survival and combat specs passed (36).

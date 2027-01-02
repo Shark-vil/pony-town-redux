@@ -16,7 +16,7 @@ import { cordon, gates, sides } from '../../modes/survival/shared/district';
 import { search } from '../../modes/survival/server/path';
 import { rules, wavePlan, waves } from '../../modes/survival/server/rules';
 import { startRun } from '../../modes/survival/server/run';
-import { equipment, fire, kit, maxAttackers, ready, roster, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
+import { arms, equipment, fire, kit, maxAttackers, ready, roster, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 import { activeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { NotificationService } from '../../server/services/notification';
@@ -512,6 +512,31 @@ describe('Zombie Survival', () => {
 		expect(a.read(kit).hp).lessThan(100);
 		expect(strike.data.read(JSON.parse(a.values.get(strike.id)!))).include({ wall: false, x: a.c.pony.x, y: a.c.pony.y });
 		expect(b.values.has(strike.id)).false;
+	});
+
+	it('shares the latest armed unicorn bearing only with visible teammates', () => {
+		const a = join(), b = join();
+		a.c.pony.canMagic = true;
+		invite(a.c, b.c);
+		a.vote();
+		b.vote();
+		tick();
+		tick();
+		tick();
+		a.read(equipment);
+		a.send(arms.aim, 64);
+		const group = () => b.read(equipment).find(g => g.weapon === 'pistol')!;
+		const angle = (c: IClient) => group().angles[group().players.indexOf(c.pony.id)];
+		expect(angle(a.c)).equal(64);
+		a.send(arms.aim, 200);
+		a.send(arms.aim, 192);
+		b.send(arms.aim, 127);
+		tick(310);
+		expect(angle(a.c)).equal(192);
+		expect(angle(b.c)).equal(0);
+		a.c.hides.add(b.c.accountId);
+		expect(group().players).eql([b.c.pony.id]);
+		expect(group().angles).eql([0]);
 	});
 
 	it('respawns a spectator on clear ground and scopes equipment and flashes to visible teammates', () => {
