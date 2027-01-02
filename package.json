@@ -1,6 +1,6 @@
 {
   "name": "pony-town",
-  "version": "1.3.0",
+  "version": "2.0.0-rc.1",
   "description": "A game of ponies building a town",
   "license": "MIT",
   "main": "pony-town.js",
