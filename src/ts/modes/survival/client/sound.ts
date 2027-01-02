@@ -33,7 +33,7 @@ export function combatSound(game: PonyTownGame) {
 	let snarl = false;
 	function prepare() {
 		sounds.prepare();
-		sounds.prepare(['bite', 'boards', 'snarl', 'groan']);
+		sounds.prepare(['bite', 'knock', 'boards', 'snarl', 'groan', 'purchase', 'build']);
 	}
 	prepare();
 	return {

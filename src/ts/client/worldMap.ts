@@ -532,7 +532,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
 	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
-	const equipment = game.socket?.client?.modes?.channel?.equipment;
+	const { equipment, npcSteps } = game.socket?.client?.modes?.channel || {};
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -549,7 +549,8 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 			pony.ponyState.equipment = equipment?.(pony);
 			const previousState = pony.animator.state;
 			// Startup randomizes the animator after publishing the first visible frame.
-			const audible = nearby || (sounds && pony === game.player);
+			const npc = !!npcSteps?.has(pony.id);
+			const audible = nearby || (sounds && (pony === game.player || npc));
 			const previousFrame = audible ? getAnimationFrame(pony.animator) : 0;
 			updatePonyEntity(pony, delta, gameTime, safe);
 
@@ -557,7 +558,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 			pony.swimming = !isPonyFlying(pony) && isInWaterAt(map, pony.x, pony.y);
 			if (audible) {
 				const contact = hoofContact(pony, previousState, previousFrame);
-				if (contact) playHoofContact(game, pony, contact);
+				if (contact) playHoofContact(game, pony, contact, npc);
 			}
 
 			if (wasSwimming !== pony.swimming) {

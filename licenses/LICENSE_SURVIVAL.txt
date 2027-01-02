@@ -58,12 +58,18 @@ Original pixel art
 Original sound effects
   Generated with OpenAI Sound and edited for isolated in-game playback.
   The two reports are individual shots. The other clips are two creature
-  calls, a bite, wood breaking and the air rush of a swinging weapon.
+  calls, a bite, breaking wood, a weapon swing, a melee hit, a weapon
+  draw, coins, a hammer seating a plank and a blow against a wooden door.
 
   assets/sounds/survival/bite.wav
   assets/sounds/survival/boards.wav
+  assets/sounds/survival/build.wav
+  assets/sounds/survival/equip.wav
   assets/sounds/survival/groan.wav
+  assets/sounds/survival/impact.wav
+  assets/sounds/survival/knock.wav
   assets/sounds/survival/pistol.wav
+  assets/sounds/survival/purchase.wav
   assets/sounds/survival/rifle.wav
   assets/sounds/survival/snarl.wav
   assets/sounds/survival/swing.wav

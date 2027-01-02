@@ -4,12 +4,15 @@ import { distance } from '../../common/utils';
 import type { PonyTownGame } from '../game';
 import { getUrl } from '../rev';
 
-const levels = { pistol: .74, rifle: .78, swing: .58, bite: .62, boards: .55, snarl: .47, groan: .4 };
+const levels = {
+	pistol: .74, rifle: .78, swing: .58, impact: .8, equip: .52, bite: .62, snarl: .47, groan: .4,
+	purchase: .44, build: .72, knock: .66, boards: .76,
+};
 type Cue = keyof typeof levels;
 
 export function weaponSound(game: PonyTownGame) {
 	const sounds = new Map<Cue, Howl>();
-	function prepare(cues: Cue[] = ['pistol', 'rifle', 'swing']) {
+	function prepare(cues: Cue[] = ['pistol', 'rifle', 'swing', 'impact', 'equip']) {
 		if (!game.uiSoundsEnabled) return;
 		for (const cue of cues) {
 			if (!sounds.has(cue)) sounds.set(cue, new Howl({ src: [getUrl(`sounds/survival/${cue}.wav`)] }));

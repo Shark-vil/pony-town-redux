@@ -186,6 +186,7 @@ export const survivalClient = uiClientMode(schema, net => {
 	}
 	net.on(wave, data => {
 		state = data;
+		net.npcSteps = data?.phase === 'Defend' ? new Set(data.targets) : undefined;
 		hint = '';
 		draw();
 		if (data) sound?.wave(data.phase === 'Defend', data.targets);

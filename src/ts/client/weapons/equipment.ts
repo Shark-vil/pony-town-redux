@@ -109,6 +109,13 @@ export function dress(net: ClientChannel, messages: WeaponMessages, views: Recor
 	const equipped = new Map<number, string>();
 	const effects = new Map<number, { start: number; end: number; weapon?: string; right?: boolean }>();
 	net.on(messages.equipment, state => {
+		for (const { weapon, players } of state || []) for (const id of players) {
+			const previous = equipped.get(id);
+			if (previous && previous !== weapon) {
+				const at = net.game!.map.entitiesById.get(id);
+				if (at) sound?.play('equip', at);
+			}
+		}
 		equipped.clear();
 		for (const { weapon, players } of state || []) for (const id of players) equipped.set(id, weapon);
 		if (equipped.size) sound?.prepare();

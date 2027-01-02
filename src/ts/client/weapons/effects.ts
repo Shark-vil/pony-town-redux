@@ -39,7 +39,7 @@ interface Burst {
 	direction: number;
 	lethal: boolean;
 	wood: boolean;
-	contact?: Point;
+	contact?: Point & { cue: 'knock' | 'boards' | 'bite' | 'impact' };
 	gun?: { x: number; y: number; rifle: boolean; player: number };
 }
 
@@ -115,16 +115,18 @@ export function combatEffects(net: ClientChannel, messages: WeaponMessages, view
 		sound?.play(view.kind === 'melee' ? 'swing' : view.kind, from);
 		for (const hit of hits) add({
 			start: start + (melee ? 180 : 0), x: toScreenX(hit.x), y: toScreenY(hit.y), direction, lethal: hit.lethal, wood: false,
+			contact: melee && hit === hits[0] ? { x: hit.x, y: hit.y, cue: 'impact' } : undefined,
 		});
 	}
 	net.on(messages.shot, showShot);
-	function showStrike({ zombie, x, y, wall }: Point & { zombie: number; wall: boolean }) {
+	function showStrike({ zombie, x, y, wall, broken }: Point & { zombie: number; wall: boolean; broken: boolean }) {
 		const from = game.map.entitiesById.get(zombie);
 		if (from && isPony(from)) {
 			doPonyAction(from, DoAction.Boop);
 			setHeadAnimation(from, bite);
 		}
-		add({ start: performance.now() + 4000 / bite.fps, x: toScreenX(x), y: toScreenY(y), contact: { x, y },
+		add({ start: performance.now() + 4000 / bite.fps, x: toScreenX(x), y: toScreenY(y),
+			contact: { x, y, cue: broken ? 'boards' : wall ? 'knock' : 'bite' },
 			direction: from && from.x > x ? -1 : 1, lethal: false, wood: wall });
 	}
 	net.lights = (batch, now, lighting) => {
@@ -164,7 +166,7 @@ export function combatEffects(net: ClientChannel, messages: WeaponMessages, view
 			if (age >= (burst.wood || burst.gun ? 520 : 4600)) bursts.splice(i, 1);
 			if (age < 0 || age > 520) continue;
 			if (burst.contact) {
-				if (age < 150) sound?.play(burst.wood ? 'boards' : 'bite', burst.contact);
+				if (age < 150) sound?.play(burst.contact.cue, burst.contact);
 				burst.contact = undefined;
 			}
 			if (burst.gun && age < 160) tracer(batch, burst, age);

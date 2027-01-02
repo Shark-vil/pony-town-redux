@@ -2,8 +2,10 @@ import '../lib';
 import { expect } from 'chai';
 import { stub, useFakeTimers } from 'sinon';
 import { DoAction, Pony } from '../../client/interfaces';
-import { ModeConnection } from '../../client/modeNetwork';
+import { ClientChannel, ModeConnection } from '../../client/modeNetwork';
 import { defaultPonyState } from '../../client/ponyHelpers';
+import { combatEffects } from '../../client/weapons/effects';
+import { standardViews } from '../../client/weapons/equipment';
 import { PONY_TYPE } from '../../common/constants';
 import { Season } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
@@ -11,7 +13,7 @@ import { createPalette } from '../../graphics/paletteManager';
 import type { Palette } from '../../graphics/interfaces';
 import { survivalClient } from '../../modes/survival/client';
 import { offerSound } from '../../modes/survival/client/sound';
-import { equipment, fire, kit, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
+import { arms, equipment, fire, kit, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 
 describe('Survival view', () => {
 	it('prepares combat audio on explicit opt-in before the first practice shot', () => {
@@ -193,19 +195,42 @@ describe('Survival view', () => {
 		}
 	});
 
+	it('plays a thump at melee contact only on a hit and differentiates a broken door', () => {
+		const player = { id: 2, type: PONY_TYPE, x: 10, y: 16 } as Pony;
+		const net = { game: { map: { entitiesById: new Map([[2, player]]) } }, on: stub() } as unknown as ClientChannel;
+		const clock = useFakeTimers(), play = stub();
+		try {
+			const fx = combatEffects(net, arms, standardViews, { play }, stub());
+			const swing = { player: 2, weapon: 'bat', x: 11, y: 16, wall: false, hits: [] };
+			const hit = { target: 3, x: 11, y: 16, lethal: true };
+			fx.showShot(swing);
+			fx.showShot({ ...swing, hits: [hit] });
+			const frame = (ms: number) => net.effects!({ drawRect: stub() } as any, ms);
+			frame(170);
+			expect(play.args.map(a => a[0])).eql(['swing', 'swing']);
+			frame(180);
+			frame(190);
+			for (const broken of [true, false]) fx.showStrike({ zombie: 2, x: 10, y: 16, wall: true, broken });
+			frame(250);
+			expect(play.args.map(a => a[0])).eql(['swing', 'swing', 'impact', 'knock', 'boards']);
+		} finally {
+			clock.restore();
+		}
+	});
+
 	it('animates a zombie on impact and leaves no blood on a wooden wall', () => {
 		const zombie = { id: 2, type: PONY_TYPE, x: 10, y: 16 } as Pony;
 		const { modes, net } = open({ map: { entitiesById: new Map([[2, zombie]]) } });
 		const clock = useFakeTimers();
 		try {
 			const batch = { drawRect: stub(), save() {}, restore() {} };
-			net.receive(1, strike.id, JSON.stringify({ zombie: 2, x: 10.4, y: 16, wall: true }));
+			net.receive(1, strike.id, JSON.stringify({ zombie: 2, x: 10.4, y: 16, wall: true, broken: false }));
 			expect(zombie.doAction).equal(DoAction.Boop);
 			expect(zombie.headAnimation).include({ name: 'bite', loop: false });
 			clock.tick(700);
 			net.ground!(batch as any);
 			expect(batch.drawRect.called).false;
-			net.receive(2, strike.id, JSON.stringify({ zombie: 2, x: 10.6, y: 16, wall: false }));
+			net.receive(2, strike.id, JSON.stringify({ zombie: 2, x: 10.6, y: 16, wall: false, broken: false }));
 			clock.tick(700);
 			net.ground!(batch as any);
 			expect(batch.drawRect.called).true;

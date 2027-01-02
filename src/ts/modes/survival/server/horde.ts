@@ -106,10 +106,12 @@ export class Horde {
 	private chase(zombie: Chase, body: ServerEntity, target: string, range: number, now: number) {
 		const goal = this.combat.get(target)!.body;
 		const attack = (at: Point, wall: boolean) => {
+			const revision = this.defenses.revision;
+			if (wall && !this.defenses.strike(at)) return;
 			const facing = setFlag(body.state, EntityState.FacingRight, at.x > body.x);
 			if (body.region && facing !== body.state) updateEntityState(body, facing);
 			if (goal.client) activeChannel(this.map)?.send(goal.client, 'nearby', strike, {
-				zombie: zombie.id, x: at.x, y: at.y, wall,
+				zombie: zombie.id, x: at.x, y: at.y, wall, broken: revision !== this.defenses.revision,
 			});
 		};
 		const move = (at: Point) => this.combat.moveNpc(zombie.ref, [at.x, at.y]);
@@ -130,7 +132,7 @@ export class Horde {
 				if (wall) {
 					if (now >= zombie.attackAt) {
 						zombie.attackAt = now + 900;
-						if (this.defenses.strike(wall)) attack(wall, true);
+						attack(wall, true);
 					}
 					return;
 				}
@@ -178,7 +180,7 @@ export class Horde {
 			move(body);
 			if (now >= zombie.attackAt) {
 				zombie.attackAt = now + 900;
-				if (this.defenses.strike(hit)) attack(hit, true);
+				attack(hit, true);
 			}
 		}
 	}

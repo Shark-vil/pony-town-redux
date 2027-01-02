@@ -57,6 +57,15 @@ describe('Hoof sounds', () => {
 		}
 	});
 
+	it('mixes nearby NPC steps quietly without enabling footsteps for other players', () => {
+		const player = { x: 1, y: 1 } as Pony;
+		const npc = { x: 3, y: 1 } as Pony;
+		expect(hoofMix(player, npc, 'self')).undefined;
+		expect(hoofMix(player, npc, 'self', undefined, true)).eql({ gain: .55 * .75 ** 2, pan: .25, remote: true });
+		npc.playerState = EntityPlayerState.Hidden;
+		expect(hoofMix(player, npc, 'self', undefined, true)).undefined;
+	});
+
 	it('attenuates from the local pony and cuts off at eight tiles in any direction', () => {
 		const player = { x: 30, y: 20 } as Pony;
 		const pony = { x: 28, y: 20 } as Pony;

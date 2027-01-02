@@ -20,8 +20,8 @@ export const kit = message('survival:kit', 4, 'owner', record({
 export const shop = message('survival:shop', 1, 'command', record({ item: text(16), round: integer(8) }));
 export const arms = weaponMessages('survival');
 export const { equipment, shot, fire } = arms;
-export const strike = message('survival:strike', 1, 'event', record({
-	zombie: integer(32), x: finite, y: finite, wall: boolean,
+export const strike = message('survival:strike', 2, 'event', record({
+	zombie: integer(32), x: finite, y: finite, wall: boolean, broken: boolean,
 }));
 export const schema = contract('survival', uiPanelMessage('survival'), uiEventMessage('survival'), roster, ready, wave, kit, shop, fire, equipment, shot, strike);
 

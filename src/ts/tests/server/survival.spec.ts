@@ -472,8 +472,10 @@ describe('Zombie Survival', () => {
 		tick(20000);
 		for (let i = 0; i < 160 && !a.values.has(strike.id); i++) tick();
 		const wall = strike.data.read(JSON.parse(a.values.get(strike.id)!));
-		expect(wall.wall).true;
+		expect(wall).include({ wall: true, broken: false });
 		expect(a.read(wave).targets).include(wall.zombie);
+		for (let i = 0; i < 100 && !JSON.parse(a.values.get(strike.id)!).broken; i++) tick();
+		expect(JSON.parse(a.values.get(strike.id)!)).include({ wall: true, broken: true });
 		for (let i = 0; i < 250 && a.read(kit).hp === 100; i++) tick();
 		expect(a.read(kit).hp).lessThan(100);
 		expect(strike.data.read(JSON.parse(a.values.get(strike.id)!))).include({ wall: false, x: a.c.pony.x, y: a.c.pony.y });
@@ -502,7 +504,7 @@ describe('Zombie Survival', () => {
 		const enemy = b.read(wave).targets.map(id => world.getEntityById(id)!)
 			.sort((left, right) => distance(b.c.pony, left) - distance(b.c.pony, right))[0];
 		const channel = activeChannel(b.c.map)!;
-		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 31, y: 24, wall: false });
+		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 31, y: 24, wall: false, broken: false });
 		expect(b.c.lastPacket).lessThan(world.now);
 		const result = b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
 		expect(b.c.lastPacket).equal(world.now);

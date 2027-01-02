@@ -33,6 +33,7 @@ function notify(run: () => void) {
 export class ClientChannel {
 	panel?: ModePanel;
 	equipment?: (pony: Pony) => PonyEquipment | undefined;
+	npcSteps?: ReadonlySet<number>;
 	interactPony?: (pony: Pony) => boolean;
 	aim?: (at: Point) => boolean;
 	armory?: () => void;
