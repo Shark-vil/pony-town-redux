@@ -32,7 +32,7 @@ On Windows, run `.\server.cmd start` in PowerShell. Open the URL printed by the 
 
 Choose **Enable sound effects & music** in the lobby or during preparation. If one channel is already on, the button offers the other. This saves the game's sound preferences in this browser. The shortcut sets muted music to 40% and leaves a nonzero volume alone. To control the two separately, use **Settings → Music** and the **Sound effects → UI and other sounds** checkboxes in game settings.
 
-The block darkens during each attack. The instrumental track *Nightwatch* loops through **Defend** and the island playlist returns between waves. Pause and volume work during the attack. Previous and Next become available again when the playlist returns. Nearby growls come from the direction of the zombies. A bite sounds different from a strike against boards.
+The block darkens during each attack. The instrumental track *Nightwatch* loops through **Defend** and the island playlist returns between waves. Pause and volume work during the attack. Previous and Next become available again when the playlist returns. Nearby growls come from the direction of the zombies. **Player sounds** controls hoofsteps, including quieter footsteps from nearby zombies. The audience selector applies to other players. **UI and other sounds** controls weapon draws, melee hits, purchases, construction, blows against boards and the final crack.
 
 ## Try the practice signs
 
@@ -47,13 +47,17 @@ Both signs use [the same registration and SDK implementation](/source/src/ts/mod
 ## Defend Night Mart
 
 1. **Form a party or play solo.** Select another player and choose **Player options → Invite to party**. They accept in **Notifications**. Everyone clicks **Ready**. A pending invitation, a missing teammate or a changed roster prevents an old vote from starting a match. Solo players start immediately.
-2. **Prepare.** Each player starts with 100 HP, a pistol, 12 rounds, a bat and 40 credits. Use the crate or **Open supplies** beside it. Eight rounds cost 10 credits. Choose **Barricades**, select a door, inspect the preview and confirm a 20-credit barricade. Occupied or already blocked doors cost nothing.
+2. **Prepare.** Each player starts with 100 HP, a pistol, 12 rounds, a bat and 40 credits. Use the crate or **Open supplies** beside it. Eight rounds cost 10 credits. A [barricade](#cover-the-four-doors) costs 20 credits.
 3. **Aim.** During **Defend**, click or tap an enemy or aim at any open point. The server follows the direction up to the weapon's range or a wall. A miss costs ammunition. **Fire** and **Swing** aim at the closest visible enemy in range. Use **Draw** to switch between your firearm and melee weapon. Switching preserves ammunition and cooldown. Tab and Enter operate the panel. Escape releases focus.
-4. **Survive.** A zombie bite costs 20 HP, a runner bite 12 and a brute bite 28. At zero HP, spectate until the next break. Each of the first three deaths per wave costs every player up to five credits. No balance drops below zero.
+4. **Survive.** A zombie bite costs 20 HP, a runner bite 12 and a brute bite 28. At zero HP your pony falls and stays down until the next break. Fallen zombies disappear after four seconds. Each of the first three deaths per wave costs every player up to five credits. No balance drops below zero.
 5. **Regroup.** Survivors recover up to 25 HP, capped at 100. Spectators return on clear ground with 100 HP. Take 40 extra credits and eight extra rounds into each new preparation, or 16 rounds before the last wave. Gear and surviving defenses carry over. If you're out of ammo, **Draw bat** or **Draw axe** is free.
 6. **Return.** Clear wave seven to win. A wipe or an expired defense timer ends the run in defeat. After five seconds the party returns to the lobby unready. Leaving the server gives up your seat. Credits, weapons, defenses and the private arena expire with the match.
 
 ### Cover the four doors
+
+During **Prepare**, choose **Open supplies → Buy barricade kit · 20**. Follow the blue markers to an entrance. Stand within three tiles and leave the doorway clear. Click or tap **Install west barricade** at the west entrance, or use the matching button at another entrance. A red preview explains why the door is blocked. You keep the kit until installation, even across waves. You can carry one kit at a time.
+
+To stay at the crate, choose **Build from crate…** or **Use kit from crate**, pick a door and confirm **Build**. The crate uses a carried kit first. Without a kit, it charges 20 credits only after both sections are clear.
 
 Stay in the store or on the three-tile strip of pavement around it. The [perimeter](/source/src/ts/modes/survival/shared/district.ts.txt) stops walkers and flyers. Shots and zombies can cross it. The roof of each station conceals arrivals until they walk out. Follow the [streets](/source/src/ts/modes/survival/server/routes.ts.txt) from the northwest arch to the west door, northeast to north, southeast to east and southwest along the tram tracks to south.
 
@@ -98,7 +102,7 @@ export const weapons = {
 2. Register `weaponMessages(mode)` in the [channel contract](/source/src/ts/modes/survival/shared/messages.ts.txt). Use [visibleWeapons and reportAttack](/source/src/ts/server/weapons.ts.txt) for nearby equipment and attack events. Call `Combat.attack` with the actor's current handle, equipped key, aim point and eligible NPC handles. Validate the map, phase and eligibility on the server. Keep each equipment snapshot to eight weapon groups or fewer and within the channel's 1,024-byte limit.
 3. Map the same key in the [client view](/source/src/ts/modes/survival/client/index.ts.txt). Use `club: standardViews.bat` to reuse the art, or add a new left-facing palette sprite in `assets-source/sprites-palette` and run `npm run build-sprites`. The [poses](/source/src/ts/client/weapons/equipment.ts.txt) support melee, pistol and rifle shapes. The [effects](/source/src/ts/client/weapons/effects.ts.txt) and [sound cues](/source/src/ts/client/weapons/sound.ts.txt) live only for that map session.
 
-Rebuild the client and servers together. Version 3 of `survival:fire` replies directly to the shooter. Nearby teammates receive `survival:shot` v3. Both include the endpoint and a bounded list of confirmed impacts, including lethal hits. The equipment snapshot uses version 2. The wave snapshot uses version 3 for up to 32 targets and the personal kit uses version 4 for four door previews. Reload stale clients.
+Rebuild the client and servers together. Version 3 of `survival:fire` replies directly to the shooter. Nearby teammates receive `survival:shot` v3. Both include the endpoint and a bounded list of confirmed impacts, including lethal hits. The equipment snapshot uses version 2. The wave snapshot uses version 3 for up to 32 targets. The personal kit uses version 5 for door previews, a prepaid kit and the closest entrance. Nearby players receive `survival:built` v1 on installation and `survival:strike` v2 distinguishes broken boards from ordinary hits. Reload stale clients.
 
 ## Register combat on a map
 

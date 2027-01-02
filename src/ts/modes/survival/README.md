@@ -4,7 +4,7 @@ Select `"mode": "survival"` on a separate server. Leave town and its save ID alo
 
 ## Play
 
-Choose **Enable sound effects & music** in the lobby for the combat sounds and the *Nightwatch* loop. This updates the [browser's game settings](../../../../docs/guide/survival.md#turn-on-combat-audio). During a wave the district darkens, zombies growl and lunge, and confirmed hits leave brief blood stains. Barricade impacts scatter wood.
+Choose **Enable sound effects & music** in the lobby for the combat sounds and the *Nightwatch* loop. This updates the [browser's game settings](../../../../docs/guide/survival.md#turn-on-combat-audio). During a wave the district darkens, zombies growl and lunge, and confirmed hits leave brief blood stains. Listen for approaching hoofsteps and boards breaking. [Install a barricade](../../../../docs/guide/survival.md#cover-the-four-doors) beside a marked entrance or directly from the crate.
 
 Invite through Player options and accept in Notifications, or play alone. Choose **Ready** when the whole party is in the lobby. The two practice signs are optional. West runs a [Blueprint](server/practiceBlueprint.ts), east runs its [SDK counterpart](server/practice.ts). Either spawns a target, moves it and takes one shot after three seconds. **Cancel** removes the target.
 
