@@ -29,8 +29,10 @@ test('development checks the host without importing or emitting live rules', () 
 test('host manager controls all visible servers with local MongoDB and no Docker on PATH', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pony-server-test-'));
 	const script = path.join(root, 'tools', 'dev-server.cjs');
-	const env = { ...process.env, PATH: '', PONY_DEV_CONFIG: path.join(root, 'config.json') };
+	const env = { ...process.env, PATH: '' };
+	const configFile = path.join(root, 'config.json');
 	delete env.Path;
+	delete env.PONY_DEV_CONFIG;
 	const command = async (...args) => (await exec(process.execPath, [script, ...args], { env, timeout: 10000 })).stdout;
 
 	try {
@@ -48,7 +50,9 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 				{ id: 'hidden', port: 8093, hidden: true },
 			],
 		};
-		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify(config));
+		await fs.writeFile(configFile, JSON.stringify(config));
+		await fs.mkdir(path.join(root, '.pony-dev'));
+		await fs.writeFile(path.join(root, '.pony-dev/config.json'), JSON.stringify({ ...config, servers: [] }));
 		await fs.writeFile(path.join(root, 'node_modules/mongodb/index.js'), `
 			exports.MongoClient = { async connect(uri, options) {
 				if (JSON.stringify(options) !== '{"serverSelectionTimeoutMS":5000}') throw new Error('Unexpected options');
@@ -96,7 +100,7 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		const viewer = spawn(process.execPath, [script, 'console'], { env, timeout: 5000 });
 		try {
 			await once(viewer.stdout, 'data');
-			await fs.appendFile(path.join(root, '.pony-dev/server.log'), 'live message\n');
+			await fs.appendFile(path.join(root, 'logs/server-manager.log'), 'live message\n');
 			let output = '';
 			for await (const chunk of viewer.stdout) {
 				output += chunk;
@@ -134,12 +138,12 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		assert.match(await command('status'), /Server is stopped/);
 		stoppedProcess((await launch(8092)).pid);
 
-		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify({
+		await fs.writeFile(configFile, JSON.stringify({
 			...config, servers: [...config.servers, { id: 'extra', port: 8093 }],
 		}));
 		await assert.rejects(command('start', '--db=local'), /Server startup ended/);
 		assert.match(await command('logs'), /Servers "demo" and "extra" both use port 8093/);
-		await fs.writeFile(env.PONY_DEV_CONFIG, JSON.stringify(config));
+		await fs.writeFile(configFile, JSON.stringify(config));
 
 		// The manager must wait for generation and clean its own temporary snapshots on forced stop.
 		const gulp = 'node_modules/gulp/bin/gulp.js';
@@ -179,6 +183,10 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		assert.match(await command('stop'), /Server stopped/);
 		await stopped;
 		await assert.rejects(fs.access(runtime), { code: 'ENOENT' });
+
+		await fs.rename(configFile, path.join(root, '.pony-dev/config.json'));
+		assert.match(await command('db', '--db=local'), /Copied .*config\.json/);
+		assert.deepEqual(JSON.parse(await fs.readFile(configFile, 'utf8')), config);
 	} finally {
 		await command('stop').catch(() => {});
 		await fs.rm(root, { recursive: true, force: true });

@@ -31,7 +31,7 @@ Use a disposable installation. Keep the original source, config, published map d
 
 ## Start Expedition
 
-Use a game checkout that contains `src/ts/modes/expedition/server`, a disposable database and a working local town. Follow the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites) through `npm run build-sprites`. These commands read `config.json` at the game root. The Docker manager uses a separate `.pony-dev/config.json` whose database address is internal to Docker.
+Use a game checkout that contains `src/ts/modes/expedition/server`, a disposable database and a working local town. Follow the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites) through `npm run build-sprites`. The [local server manager](https://github.com/Shark-vil/pony-town-redux#manage-a-local-test-server) reads `config.json` at the game root and translates the Docker MongoDB address for host processes.
 
 Stop the running town. In the root `config.json`, set `adminLocal` to the town's `local` address. In the `servers` array, put a comma after the town object and add this second object. This example uses `localhost:8090` for town. If port 8092 is busy, use a free port in all three fields below. Match the hostname in `local` and `host` to the one you use to open the site.
 

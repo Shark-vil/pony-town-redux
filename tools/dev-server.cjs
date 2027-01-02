@@ -14,11 +14,10 @@ const root = path.join(__dirname, '..');
 process.chdir(root);
 
 const windows = process.platform === 'win32';
-const state = '.pony-dev';
-const log = path.join(state, 'server.log');
+const log = path.join('logs', 'server-manager.log');
+const controlKey = path.join('logs', 'server-manager.key');
 const project = 'pony-dev-' + createHash('sha256').update(root).digest('hex').slice(0, 12);
 const endpoint = windows ? `\\\\.\\pipe\\${project}` : `\0${project}`;
-const controlKey = path.join(state, 'control-key');
 const children = new Set();
 let stopping = false;
 
@@ -49,13 +48,14 @@ function available(program, ...args) {
 }
 
 async function configureDatabase(mode) {
-	const docker = mode !== 'local' && available('docker', 'info') && available('docker', 'compose', 'version');
-	if (mode === 'docker' && !docker) {
-		throw new Error('Start Docker with Compose, or use --db=local with a running MongoDB instance.');
+	const file = path.resolve(process.env.PONY_DEV_CONFIG || 'config.json');
+	const legacy = path.join('.pony-dev', 'config.json');
+	if (!process.env.PONY_DEV_CONFIG && !fs.existsSync(file) && fs.existsSync(legacy)) {
+		fs.copyFileSync(legacy, file, fs.constants.COPYFILE_EXCL);
+		console.log(`Copied ${legacy} to ${file}.`);
 	}
-
-	const file = path.resolve(process.env.PONY_DEV_CONFIG || (docker ? path.join(state, 'config.json') : 'config.json'));
-	if (!fs.existsSync(file) && docker && !process.env.PONY_DEV_CONFIG) {
+	const dockerAvailable = () => available('docker', 'info') && available('docker', 'compose', 'version');
+	if (!fs.existsSync(file) && mode !== 'local' && !process.env.PONY_DEV_CONFIG && dockerAvailable()) {
 		const host = 'localhost:8092';
 		createConfig(file, {
 			host: `http://${host}/`,
@@ -71,12 +71,17 @@ async function configureDatabase(mode) {
 	}
 
 	const config = require(file);
+	const uri = URL.parse(config.db);
+	const dockerAddress = uri?.hostname === 'mongo';
+	const docker = mode === 'docker' || (mode === 'auto' && dockerAddress);
+	if (docker && !dockerAvailable()) {
+		throw new Error('Start Docker with Compose, or configure a running MongoDB instance and use --db=local.');
+	}
 	process.env.PONY_DEV_CONFIG = file;
 	delete process.env.PONY_DEV_DB;
 
 	if (docker) {
-		const uri = URL.parse(config.db);
-		if (!uri || uri.protocol !== 'mongodb:' || uri.hostname !== 'mongo' || (uri.port && uri.port !== '27017') ||
+		if (!dockerAddress || uri.protocol !== 'mongodb:' || (uri.port && uri.port !== '27017') ||
 			!uri.username || !uri.password || uri.pathname.length < 2) {
 			throw new Error('Docker mode needs a MongoDB URI with credentials, a database name and host mongo:27017.');
 		}
@@ -89,7 +94,7 @@ async function configureDatabase(mode) {
 		uri.hostname = '127.0.0.1';
 		uri.port = port;
 		process.env.PONY_DEV_DB = uri.href;
-	} else if (/^mongodb:\/\/(?:[^/]*@)?mongo(?=[:/?]|$)/i.test(config.db)) {
+	} else if (dockerAddress) {
 		throw new Error('Local mode needs a host-accessible MongoDB URI. Set db in config.json or use --db=docker.');
 	}
 
@@ -111,7 +116,7 @@ async function configureDatabase(mode) {
 }
 
 function ensureState() {
-	fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+	fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
 	try {
 		fs.writeFileSync(controlKey, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
 	} catch (error) {
@@ -120,8 +125,10 @@ function ensureState() {
 }
 
 function request(command) {
-	if (!fs.existsSync(controlKey)) return Promise.resolve('');
-	const key = fs.readFileSync(controlKey, 'utf8');
+	// Allow stopping a manager that was started before the key moved.
+	const file = [controlKey, path.join('.pony-dev', 'control-key')].find(file => fs.existsSync(file));
+	if (!file) return Promise.resolve('');
+	const key = fs.readFileSync(file, 'utf8');
 	return new Promise((resolve, reject) => {
 		let reply = '';
 		const socket = net.createConnection(endpoint, () => socket.write(`${key} ${command}\n`));
@@ -441,12 +448,11 @@ async function execute(command, values) {
 			await launch(mode, values.sprites, values.tests, true);
 			break;
 		case 'db':
-			fs.mkdirSync(state, { recursive: true, mode: 0o700 });
 			await configureDatabase(mode);
 			break;
 		case 'build':
 		case 'test':
-			process.env.PONY_DEV_CONFIG ||= [path.join(state, 'config.json'), 'config.json', 'config-template.json']
+			process.env.PONY_DEV_CONFIG ||= ['config.json', 'config-template.json']
 				.find(file => fs.existsSync(file));
 			await manage(() => command === 'build' ? 'Building' : 'Testing',
 				() => command === 'build' ? build(values.sprites) : npm('test'));

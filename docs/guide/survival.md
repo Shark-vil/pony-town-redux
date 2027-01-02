@@ -23,10 +23,10 @@ Use a disposable database and the [game setup](https://github.com/Shark-vil/pony
 From the game root, use the [local server manager](https://github.com/Shark-vil/pony-town-redux#manage-a-local-test-server) with the root test configuration. The manager builds missing assets and starts all configured entries.
 
 ```sh
-./server.sh start --db=local
+./server.sh start
 ```
 
-On Windows, run `.\server.cmd start --db=local` in PowerShell. Open the root `host`, usually `http://localhost:8090/`. Use the same hostname as the configuration. Sign in, choose a character, select **Zombie Survival** beside **Play** and join. Normal accounts can play on a production build. Use separate browser profiles with disposable accounts to try two players. To remove the demo, remove its server entry and restart the managed servers. Choose town again if the last server is unavailable.
+On Windows, run `.\server.cmd start` in PowerShell. Open the URL printed by the manager. Sign in, choose a character, select **Zombie Survival** beside **Play** and join. Normal accounts can play on a production build. Use separate browser profiles with disposable accounts to try two players. To remove the demo, remove its server entry and restart the managed servers. Choose town again if the last server is unavailable.
 
 ## Try the practice signs
 
