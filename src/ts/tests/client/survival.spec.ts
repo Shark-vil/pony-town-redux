@@ -57,7 +57,7 @@ describe('Survival view', () => {
 		const clock = useFakeTimers();
 		try {
 			net.receive(1, wave.id, JSON.stringify({
-				phase: 'Defend', seconds: 61, players: 2, left: 2, targets: [3, 2], round: 1, rounds: 3, penalty: 0,
+				phase: 'Defend', seconds: 61, players: 2, left: 2, targets: [3, 2], round: 1, rounds: 7, penalty: 0,
 			}));
 			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: false, reply: '', north: '', south: '', west: '', east: '' };
 			net.receive(2, kit.id, JSON.stringify(myself));
@@ -74,7 +74,12 @@ describe('Survival view', () => {
 			const click = JSON.parse(server.modeRequest.thirdCall.args[0])[4];
 			expect(click).include({ x: 7, target: 0 });
 			expect(click.y).closeTo(1 + 23 / 24, .001);
-			net.receive(3, kit.id, JSON.stringify({ ...myself, hp: 0 }));
+			net.receive(3, kit.id, JSON.stringify({ ...myself, ammo: 0 }));
+			expect(net.panel!.actions[0].disabled).true;
+			expect(net.panel!.actions[1].label).equal('Draw bat');
+			net.panel!.actions[1].run();
+			expect(JSON.parse(server.modeCommand.firstCall.args[0])[4]).eql({ item: 'switch', round: 1 });
+			net.receive(4, kit.id, JSON.stringify({ ...myself, hp: 0 }));
 			expect(net.aim!({ x: 7, y: 1 })).false;
 			clock.tick(500);
 			expect(net.panel!.actions).empty;
@@ -215,7 +220,7 @@ describe('Survival view', () => {
 		const clock = useFakeTimers();
 		try {
 			net.receive(1, wave.id, JSON.stringify({
-				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
+				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 7, penalty: 0,
 			}));
 			net.receive(2, kit.id, JSON.stringify({
 				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: '',
@@ -237,7 +242,7 @@ describe('Survival view', () => {
 	it('previews and cancels without spending, then submits a single confirmed placement', () => {
 		const { modes, net, server } = open();
 		net.receive(1, wave.id, JSON.stringify({
-			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
+			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 7, penalty: 0,
 		}));
 		net.receive(2, kit.id, JSON.stringify({
 			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: 'Already barricaded.',

@@ -13,9 +13,9 @@ import { makeArena } from '../../modes/survival/server/layout';
 import { approaches } from '../../modes/survival/server/routes';
 import { cordon, gates, sides } from '../../modes/survival/shared/district';
 import { search } from '../../modes/survival/server/path';
-import { rules } from '../../modes/survival/server/rules';
+import { rules, wavePlan, waves } from '../../modes/survival/server/rules';
 import { startRun } from '../../modes/survival/server/run';
-import { equipment, fire, kit, ready, roster, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
+import { equipment, fire, kit, maxAttackers, ready, roster, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 import { activeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { NotificationService } from '../../server/services/notification';
@@ -218,7 +218,21 @@ describe('Zombie Survival', () => {
 		tick(20000);
 		expect(players[0].read(wave).left).equal(4 + PARTY_LIMIT - 1);
 		for (let i = 0; i < 80; i++) tick();
-		expect(players[0].read(wave).targets.length).at.most(12);
+		expect(players[0].read(wave).targets.length).within(13, maxAttackers);
+	});
+
+	it('increases every wave and party size within the live, time and message limits', () => {
+		expect(waves.map(w => w.count)).eql([4, 6, 9, 12, 15, 21, 29]);
+		for (let round = 1; round <= waves.length; round++) {
+			for (let players = 1; players <= PARTY_LIMIT; players++) {
+				const { count, limit, interval, duration } = wavePlan(round, players);
+				if (players > 1) expect(count).greaterThan(wavePlan(round, players - 1).count);
+				if (round > 1) expect(count).greaterThan(wavePlan(round - 1, players).count);
+				expect(limit).at.most(maxAttackers);
+				expect(count).at.most(255);
+				expect(duration).within(count * (interval + 100) + Math.ceil(count / limit) * 15000, 255000);
+			}
+		}
 	});
 
 	it('keeps the four street routes and their lines of fire clear of scenery', () => {
@@ -317,25 +331,32 @@ describe('Zombie Survival', () => {
 		expect(obstruction(map, outside, inside)).undefined;
 	});
 
-	function defend(a: ReturnType<typeof join>) {
-		let hit;
+	function defend(a: ReturnType<typeof join>, missEvery = 0, reaction = 0) {
+		let hit, fired = 0, misses = 0;
 		for (let i = 0; i < 500 && a.read(wave).phase === 'Defend'; i++) {
 			tick();
 			const { range, cooldownMs } = rules.weapons[a.read(kit).weapon];
-			if (i % Math.ceil(cooldownMs / 100)) continue;
+			if (i % (Math.ceil(cooldownMs / 100) + reaction)) continue;
 			// Match the panel's nearest visible target when several lanes reach the counter together.
 			const target = a.read(wave).targets.map(id => world.getEntityById(id)!)
 				.sort((l, r) => distance(a.c.pony, l) - distance(a.c.pony, r)).find(t =>
 					t && distance(a.c.pony, t) <= range && !obstruction(a.c.map, a.c.pony, t, false));
 			if (target) {
-				const result = a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
-				if ('data' in result) hit = shot.data.read(JSON.parse(result.data));
+				const miss = missEvery && (fired + 1) % missEvery === 0;
+				const result = a.send(fire, { weapon: a.read(kit).weapon, target: miss ? 0 : target.id,
+					x: miss ? 38 : target.x, y: miss ? 19 : target.y });
+				if ('data' in result) {
+					fired++;
+					hit = shot.data.read(JSON.parse(result.data));
+					if (!hit.hits.length) misses++;
+				}
 			}
 		}
+		if (missEvery) expect(misses).at.least(5);
 		return hit;
 	}
 
-	it('wins all three waves, refuses early and stale purchases, and rejects another arena’s target', () => {
+	it('wins all seven waves with misses and reaction time, refuses early and stale purchases, and rejects another arena’s target', () => {
 		const a = join(), b = join();
 		a.vote();
 		b.vote();
@@ -365,34 +386,69 @@ describe('Zombie Survival', () => {
 		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.c.map.state.environment!.pausedAt).lessThan(20);
-		expect(a.read(kit)).include({ credits: 80, ammo: 8 });
+		expect(a.read(kit)).include({ credits: 80, ammo: 12 });
 		expect(b.read(kit).ammo).equal(12);
 		expect(b.values.has(shot.id)).false;
 		a.send(shop, { item: 'open', round: 2 });
 		a.send(shop, { item: 'rifle', round: 1 });
 		expect(a.read(kit).credits).equal(80);
 		a.send(shop, { item: 'ammo', round: 2 });
-		expect(a.read(kit).ammo).equal(16);
+		expect(a.read(kit).ammo).equal(20);
 		a.send(shop, { item: 'rifle', round: 2 });
-		expect(a.read(kit)).include({ credits: 30, weapon: 'rifle', ammo: 20 });
+		expect(a.read(kit)).include({ credits: 30, weapon: 'rifle', ammo: 24 });
 		expect(a.read(equipment).find(g => g.weapon === 'rifle')!.players).eql([a.c.pony.id]);
-		tick(18000);
+		tick(waves[1].prepare);
 		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
 		a.send(shop, { item: 'open', round: 3 });
 		a.send(shop, { item: 'piercer', round: 3 });
-		expect(a.read(kit)).include({ credits: 10, weapon: 'piercer', ammo: 20 });
+		expect(a.read(kit)).include({ credits: 10, weapon: 'piercer', ammo: 30 });
 		a.send(shop, { item: 'ammo', round: 3 });
-		expect(a.read(kit)).include({ credits: 0, ammo: 28 });
-		tick(18000);
-		expect(a.read(wave).left).equal(18);
-		defend(a);
+		expect(a.read(kit)).include({ credits: 0, ammo: 38 });
+		for (let round = 3; round <= waves.length; round++) {
+			expect(a.read(wave)).include({ phase: 'Prepare', round });
+			if (round > 3) {
+				a.send(shop, { item: 'open', round });
+				a.send(shop, { item: 'ammo', round });
+			}
+			tick(waves[round - 1].prepare);
+			expect(a.read(wave).left).equal(waves[round - 1].count);
+			if (round === waves.length) defend(a, 4, 2);
+			else defend(a);
+		}
 		expect(a.read(wave).phase).equal('Victory');
 		expect(a.c.map.state.environment!.pausedAt).lessThan(6);
-		expect(a.read(kit).ammo).within(6, 20);
+		expect(a.read(kit).ammo).greaterThan(0);
 		tick(5100);
 		expect(a.c.map).equal(lobby);
 		expect(a.read(roster).ready).empty;
+	});
+
+	it('keeps a free melee attack after every round in the pistol has been fired', () => {
+		const a = join();
+		a.vote();
+		tick();
+		tick();
+		tick();
+		tick(waves[0].prepare);
+		for (let i = 0; i < 12; i++) {
+			a.send(fire, { weapon: 'pistol', target: 0, x: 38, y: 19 });
+			for (let j = 0; j < 5; j++) tick();
+		}
+		expect(a.read(kit)).include({ hp: 100, ammo: 0, weapon: 'pistol' });
+		a.send(shop, { item: 'switch', round: 1 });
+		expect(a.read(kit)).include({ weapon: 'bat', credits: 40, ammo: 0 });
+		let hit = false;
+		for (let i = 0; i < 150 && !hit; i++) {
+			tick();
+			const enemy = a.read(wave).targets.map(id => world.getEntityById(id)!).find(e => distance(a.c.pony, e) < 1.7);
+			if (enemy) {
+				const result = a.send(fire, { weapon: 'bat', target: enemy.id, x: enemy.x, y: enemy.y });
+				hit = 'data' in result && shot.data.read(JSON.parse(result.data)).hits.length === 1;
+			}
+		}
+		expect(hit).true;
+		expect(a.read(kit)).include({ credits: 40, ammo: 0 });
 	});
 
 	it('shows strikes on a sealed doorway and bites only in the attacking arena', () => {
@@ -447,7 +503,7 @@ describe('Zombie Survival', () => {
 		defend(b);
 		expect(a.values.has(shot.id)).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
-		expect(a.read(kit)).include({ hp: 100, credits: 75, ammo: 16, reply: 'Wave cleared · +40 credits, +4 rounds.' });
+		expect(a.read(kit)).include({ hp: 100, credits: 75, ammo: 20, reply: 'Wave cleared · +40 credits, +8 rounds.' });
 		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).undefined;
 		expect(a.read(equipment).find(g => g.weapon === 'pistol')!.players).members([a.c.pony.id, b.c.pony.id]);
 	});

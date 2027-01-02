@@ -15,7 +15,7 @@ import { arms, equipment, fire, kit, pack, prices, schema, shop, wave } from '..
 import { cordon, sides } from '../shared/district';
 import { Horde } from './horde';
 import { makeArena } from './layout';
-import { rules, seats, waves } from './rules';
+import { rules, seats, wavePlan, waves } from './rules';
 
 interface Defender {
 	character: string;
@@ -36,6 +36,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	let phase = 'Joining';
 	let until = world.now + 30000;
 	let penaltyUntil = 0;
+	let penalties = 0;
 	let horde: Horde | undefined;
 	let round = 1;
 	map.admit = c => phase === 'Joining' && roster.get(c)?.character === c.characterId && c.map === lobby &&
@@ -141,7 +142,8 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 
 	function prepare() {
 		phase = 'Prepare';
-		updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 19.75 } });
+		penalties = penaltyUntil = 0;
+		updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: round === 1 ? 14 : 19.75 } });
 		until = world.now + waves[round - 1].prepare;
 		horde = undefined;
 		for (const [c, p] of roster) {
@@ -154,7 +156,9 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 					p.reply = 'No safe respawn spot · +40 credits.';
 					continue;
 				}
-				p.reply = combat.refill(p.ref, 4) ? 'Wave cleared · +40 credits, +4 rounds.' : 'Wave cleared · +40 credits.';
+				combat.heal(p.ref, 25);
+				const rounds = round === waves.length ? pack * 2 : pack;
+				p.reply = 'Wave cleared · +40 credits' + (combat.refill(p.ref, rounds) ? ', +' + rounds + ' rounds.' : '.');
 			}
 		}
 	}
@@ -171,8 +175,11 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	}
 	const living = () => [...roster.values()].some(p => combat.get(p.ref)?.health);
 	function death() {
-		penaltyUntil = world.now + 5000;
-		for (const p of roster.values()) p.credits = Math.max(0, p.credits - 5);
+		if (penalties < 3) {
+			penalties++;
+			penaltyUntil = world.now + 5000;
+			for (const p of roster.values()) p.credits = Math.max(0, p.credits - 5);
+		}
 		if (!living()) finish('Defeat');
 	}
 
@@ -210,12 +217,9 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 				}
 				phase = 'Defend';
 				updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 20.85 } });
-				until = world.now + 90000;
-				const plan = waves[round - 1];
-				const extra = Math.max(0, roster.size - 1);
-				const count = Math.min(40 + round * 20, plan.count + extra * round);
-				const interval = Math.max(420, plan.interval / (1 + extra * .17));
-				horde = new Horde(map, defenses, combat, count, interval, round);
+				const plan = wavePlan(round, roster.size);
+				until = world.now + plan.duration;
+				horde = new Horde(map, defenses, combat, plan);
 				return;
 			}
 			phase = 'Return';

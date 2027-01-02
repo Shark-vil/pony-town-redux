@@ -6,6 +6,7 @@ import { activeChannel } from '../../../server/modeNetwork';
 import type { ServerEntity, ServerMap } from '../../../server/serverInterfaces';
 import { gates, Side, sides } from '../shared/district';
 import { approaches } from './routes';
+import type { wavePlan } from './rules';
 import { strike } from '../shared/messages';
 import type { Defenses } from './defenses';
 import { obstacle, search } from './path';
@@ -16,6 +17,7 @@ interface Chase {
 	side: Side;
 	step: number;
 	attackAt: number;
+	damage: number;
 	plan?: {
 		goal: Point;
 		revision: number;
@@ -24,16 +26,17 @@ interface Chase {
 	};
 }
 
-const activeLimit = 12;
-
 export class Horde {
 	private zombies = new Map<number, Chase>();
 	private spawnAt = 0;
 	private next = 0;
 	private lane = 0;
 
-	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private remaining: number,
-		private interval: number, private round: number) { }
+	private remaining: number;
+
+	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private plan: ReturnType<typeof wavePlan>) {
+		this.remaining = plan.count;
+	}
 
 	get left() { return this.remaining + this.zombies.size; }
 	get targets() { return [...this.zombies.values()].filter(z => z.step > 1).map(z => z.id); }
@@ -49,20 +52,23 @@ export class Horde {
 	}
 
 	update(now: number, players: string[]) {
-		if (this.remaining && this.zombies.size < activeLimit && now >= this.spawnAt) {
-			const kind = this.round >= 3 && this.next % 5 === 3 ? 'brute' :
-				this.round >= 2 && this.next % 3 === 1 ? 'runner' : 'zombie';
-			const count = this.round === 1 ? 2 : 4;
+		if (this.remaining && this.zombies.size < this.plan.limit && now >= this.spawnAt) {
+			const { round } = this.plan;
+			const slot = this.next % 5;
+			const kind = round >= 5 && slot === 3 ? 'brute' :
+				round >= 3 && (slot === 1 || round >= 6 && slot === 4) ? 'runner' : 'zombie';
+			const count = round === 1 ? 2 : sides.length;
 			for (let i = 0; i < count; i++) {
 				const side = sides[this.lane++ % count];
 				let id = 0;
 				const ref = this.combat.spawnNpc(kind, approaches[side][0], () => this.zombies.delete(id));
 				if (!ref) continue;
 				id = this.combat.get(ref)!.body.id;
-				this.zombies.set(id, { ref, id, attackAt: now, side, step: 1 });
+				const damage = kind === 'brute' ? 28 : kind === 'runner' ? 12 : 20;
+				this.zombies.set(id, { ref, id, attackAt: now, side, step: 1, damage });
 				this.remaining--;
 				this.next++;
-				this.spawnAt = now + this.interval;
+				this.spawnAt = now + this.plan.interval;
 				break;
 			}
 			if (this.spawnAt <= now) this.spawnAt = now + 200;
@@ -137,7 +143,7 @@ export class Horde {
 				move(body);
 				if (now >= zombie.attackAt) {
 					zombie.attackAt = now + 1100;
-					if (this.combat.damage(target, 20)) attack(goal, false);
+					if (this.combat.damage(target, zombie.damage)) attack(goal, false);
 				}
 			}
 			return;
@@ -152,7 +158,7 @@ export class Horde {
 			zombie.plan = { goal: at, revision: this.defenses.revision, search: search(this.map, body, at) };
 		}
 		const plan = zombie.plan!;
-		// At most 12 zombies, each with a resumable search. Pending is distinct from unreachable.
+		// Each zombie gets a bounded slice of its search per tick. Pending is distinct from unreachable.
 		for (let i = 0; i < 24 && plan.path === undefined; i++) {
 			const step = plan.search.next();
 			if (step.done) plan.path = step.value;

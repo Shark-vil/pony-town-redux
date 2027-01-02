@@ -8,8 +8,9 @@ export const roster = message('survival:roster', 1, 'owner', record({
 	revision, ready: list(integer(32), PARTY_LIMIT), members: integer(8), present: integer(8), pending: boolean,
 }));
 export const ready = message('survival:ready', 1, 'command', record({ revision, value: boolean }));
-export const wave = message('survival:wave', 2, 'instance', record({
-	phase: text(24), seconds: integer(8), players: integer(8), left: integer(8), targets: list(integer(32), 12),
+export const maxAttackers = 32;
+export const wave = message('survival:wave', 3, 'instance', record({
+	phase: text(24), seconds: integer(8), players: integer(8), left: integer(8), targets: list(integer(32), maxAttackers),
 	round: integer(8), rounds: integer(8), penalty: integer(8),
 }));
 export const kit = message('survival:kit', 4, 'owner', record({

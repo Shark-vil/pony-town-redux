@@ -44,7 +44,7 @@ export function makeLobby(world: World) {
 		art.bench1(11, 17), art.bench1(21, 17), art.flowerPatch3(12, 18), art.rock2(21, 19),
 		art.woodenFencePole1(14, 19), art.woodenFenceBeamH1(13.5, 19), art.woodenFencePole2(13, 19),
 		art.woodenFencePole1(18, 19), art.woodenFenceBeamH1(18.5, 19), art.woodenFencePole2(19, 19),
-		createSignWithText(16, 14, 'Zombie Survival', 'Try either practice sign. Invite friends or go solo. Ready starts three waves.'),
+		createSignWithText(16, 14, 'Zombie Survival', 'Try either practice sign. Invite friends or go solo. Ready starts seven waves.'),
 	]) world.addEntity(prop, map);
 	return map;
 }

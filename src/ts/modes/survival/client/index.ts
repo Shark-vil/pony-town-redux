@@ -19,6 +19,16 @@ const views = {
 	piercer: { kind: 'rifle', art: siegePiercer_2 },
 } satisfies Record<keyof typeof weapons, WeaponView>;
 
+const waveTips = [
+	'Watch the west and east doors. The bat needs no ammo.',
+	'All four doors are in play. Rifle unlocked.',
+	'Fast runners incoming. The Piercer hits up to three in a line.',
+	'Keep a clear firing lane. Boards also stop bullets.',
+	'Brutes hit hard. Stop them before they reach you.',
+	'More runners. Use the axe against groups up close.',
+	'Last stand. Restock and cover all four doors.',
+];
+
 export const survivalClient = uiClientMode(schema, net => {
 	// Match the channel's four commands per second. Never replay a refused purchase.
 	const presses: number[] = [];
@@ -151,15 +161,15 @@ export const survivalClient = uiClientMode(schema, net => {
 				actions.push({ label: 'Barricades · ' + prices.barricade, run() { preview = 'doors'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
-				text += round === 1 ? '\nWatch both subway exits.' :
-					round === 2 ? '\nRunners incoming. Rifle unlocked.' : '\nBrutes incoming. Stock up on rounds.';
+				text += '\n' + waveTips[round - 1];
 				offer('open', 'Open supplies');
 			}
 		} else if (phase === 'Defend') {
 			text += '\nZombies left · ' + left;
 			if (hp) {
 				const close = weapon === melee;
-				text += '\nAim with a click or tap. Use the button for the nearest zombie.';
+				text += !ammo && !close ? '\nDraw your ' + melee + ' to keep fighting.' :
+					'\nAim with a click or tap. Use the button for the nearest zombie.';
 				actions.push({ label: close ? 'Swing ' + melee : ammo ? 'Fire ' + weapon : 'Out of ammunition',
 					disabled: !close && !ammo, silent: true, run: shoot });
 			} else text += round < rounds ? '\nSpectating · return next wave.' : '\nSpectating · final wave.';

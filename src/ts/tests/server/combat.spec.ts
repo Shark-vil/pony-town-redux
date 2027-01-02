@@ -206,8 +206,16 @@ describe('Map combat', () => {
 		expect(combat.get(a)?.ammo).equal(0);
 		expect(combat.refill(a, 2)).true;
 		expect(combat.refill(a, -2)).false;
+		expect(combat.damage(a, 40)).true;
+		expect(combat.heal(a, -1)).false;
+		expect(combat.heal(c, 25)).false;
+		expect(combat.heal(a, 25)).true;
+		expect(combat.get(a)?.health).equal(85);
+		expect(combat.heal(a, 25)).true;
+		expect(combat.get(a)?.health).equal(100);
 		expect(combat.damage(a, 100)).true;
 		expect(combat.damage(a, 100)).false;
+		expect(combat.heal(a, 25)).false;
 		expect(combat.shoot(a, 'bow', c, [10, 3.5])).false;
 		expect(deaths).eql([b, a]);
 		setTile(map, 3, 5, TileType.None);

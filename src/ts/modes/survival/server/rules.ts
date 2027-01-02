@@ -3,6 +3,7 @@ import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo'
 import type { CombatDefinitions } from '../../../server/sdk';
 import { weapons } from '../shared/weapons';
 import { store } from '../shared/district';
+import { maxAttackers } from '../shared/messages';
 
 function infected(coat: string, mane: string, style: number) {
 	const sick = createDefaultPony();
@@ -26,9 +27,25 @@ for (const row of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
 
 export const waves = [
 	{ count: 4, interval: 1650, prepare: 20000 },
-	{ count: 8, interval: 1050, prepare: 18000 },
-	{ count: 18, interval: 600, prepare: 18000 },
+	{ count: 6, interval: 1450, prepare: 14000 },
+	{ count: 9, interval: 1300, prepare: 14000 },
+	{ count: 12, interval: 1100, prepare: 12000 },
+	{ count: 15, interval: 1000, prepare: 14000 },
+	{ count: 21, interval: 900, prepare: 12000 },
+	{ count: 29, interval: 700, prepare: 16000 },
 ];
+
+export function wavePlan(round: number, players: number) {
+	const base = waves[round - 1];
+	const extra = Math.max(0, players - 1);
+	// Reward coordinated fire without multiplying the entire horde by a 50-player roster.
+	const count = base.count + extra + Math.round((base.count - waves[0].count) * .82 * Math.log2(extra + 1));
+	const interval = Math.max(200, Math.round(base.interval * base.count / count));
+	const limit = Math.min(maxAttackers, 12 + extra * 3 + Math.max(0, round - 4) * 2);
+	// Allow for tick rounding and a full street crossing each time the live limit fills up.
+	const duration = Math.max(90000, 60000 + count * (interval + 100) + Math.ceil(count / limit) * 15000);
+	return { count, interval, limit, duration, round };
+}
 
 export const rules: CombatDefinitions = {
 	health: 100,
@@ -37,6 +54,6 @@ export const rules: CombatDefinitions = {
 	npcs: {
 		zombie: { name: 'Zombie', health: 40, speed: 1.8, appearance: infected('829a66', '3b5352', 7) },
 		runner: { name: 'Runner', health: 30, speed: 2.85, appearance: infected('bab066', '953e32', 11) },
-		brute: { name: 'Brute', health: 85, speed: 1.65, appearance: infected('8e7788', '3c354a', 14) },
+		brute: { name: 'Brute', health: 80, speed: 1.65, appearance: infected('8e7788', '3c354a', 14) },
 	},
 };

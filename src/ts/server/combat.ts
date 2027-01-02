@@ -204,6 +204,13 @@ export class Combat {
 		return true;
 	}
 
+	heal(ref: string | null, value: number) {
+		const f = this.current(ref);
+		if (!f?.health || !f.body.client || !amount(value)) return false;
+		f.health = Math.min(this.definitions.health, f.health + value);
+		return true;
+	}
+
 	equip(ref: string | null, key: string) {
 		const weapon = this.weapons.get(key);
 		const f = this.current(ref);

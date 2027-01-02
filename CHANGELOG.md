@@ -2,7 +2,8 @@
 
 ## Season 3 — Patch 1 | Experimental
 
-- Defend Night Mart with friends in Zombie Survival. Runners and brutes emerge from two subway stations. Buy supplies and board the doors before each attack.
+- Defend Night Mart in the ruins of Manehattan. Board any of four entrances and hold out for seven waves. Larger parties face bigger hordes.
+- Recover up to 25 HP between attacks. Keep a bat or axe ready if you run out of ammunition.
 - Aim with a click or tap, including on open ground. Switch to a bat or fire axe to save ammunition. Unicorns levitate weapons. Other ponies use a mouth grip or saddle mount.
 - Place invisible walls from the map editor's Objects tab. Stripes show the collision tiles while editing.
 
