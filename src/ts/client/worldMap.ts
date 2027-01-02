@@ -11,7 +11,7 @@ import {
 } from '../common/region';
 import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
-import { isMoving, isHidden, isPonyFlying, compareEntities } from '../common/entityUtils';
+import { isMoving, isHidden, isPonyFlying, compareEntities, isPonyFallen } from '../common/entityUtils';
 import { isDrawable, getChatBubbles } from './entityUtils';
 import {
 	releaseEntity, updatePonyEntity, invalidatePalettesForPony, ensurePonyInfoDecoded, isPony, isPonyOnTheGround
@@ -112,7 +112,7 @@ function pick(entity: Entity, point: Point, pickHidden: boolean, pickEditable: b
 function pickEntity(
 	entity: Entity, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable: boolean
 ): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pick(entity, point, pickHidden, pickEditable);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pick(entity, point, pickHidden, pickEditable);
 }
 
 function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean {
@@ -125,7 +125,7 @@ function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean 
 }
 
 function pickEntityByBounds(entity: Entity, rect: Rect, ignorePonies: boolean, pickHidden: boolean): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pickByBounds(entity, rect, pickHidden);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pickByBounds(entity, rect, pickHidden);
 }
 
 export function pickAnyEntities(map: WorldMap, point: Point) {

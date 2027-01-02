@@ -165,6 +165,10 @@ export function isPonyFlying(entity: Entity) {
 	return getPonyState(entity.state) === EntityState.PonyFlying;
 }
 
+export function isPonyFallen(entity: Entity) {
+	return getPonyState(entity.state) === EntityState.PonyFallen;
+}
+
 // entity flags
 
 export function isDecal(entity: Entity) {

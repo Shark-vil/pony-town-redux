@@ -63,7 +63,7 @@ import { roundPositionX, roundPositionY, toScreenX, toScreenY, toWorldX, toWorld
 import { StorageService } from '../components/services/storageService';
 import { SettingsService } from '../components/services/settingsService';
 import {
-	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight, isHidden
+	isPonyLying, isPonySitting, setPonyState, getInteractBounds, entityInRange, isFacingRight, isHidden, isPonyFallen
 } from '../common/entityUtils';
 import { updateEntityVelocity, addChatBubble } from './entityUtils';
 import { vectorToDir, dirToVector, flagsToSpeed, encodeMovement, isMovingRight } from '../common/movementUtils';
@@ -1005,8 +1005,9 @@ export class PonyTownGame implements Game {
 			}
 
 			const shift = input.isPressed(Key.SHIFT);
-			const x = this.fullyLoaded ? input.axisX : 0;
-			const y = this.fullyLoaded ? input.axisY : 0;
+			const movable = this.fullyLoaded && !isPonyFallen(player);
+			const x = movable ? input.axisX : 0;
+			const y = movable ? input.axisY : 0;
 			const dir = vectorToDir(x, y);
 			const vec = (x || y) ? dirToVector(dir) : { x: 0, y: 0 };
 			const walk = input.isMovementFromButtons ? (this.settings.browser.walkByDefault ? !shift : shift) : false;

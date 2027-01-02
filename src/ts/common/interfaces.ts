@@ -133,6 +133,7 @@ export const enum EntityState {
 	PonySitting = 3 << 4,
 	PonyLying = 4 << 4,
 	PonyFlying = 5 << 4,
+	PonyFallen = 6 << 4,
 	PonyStateMask = 0xf << 4,
 
 	// animated entities

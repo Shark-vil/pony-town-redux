@@ -1,6 +1,6 @@
 import { PONY_WIDTH, PONY_HEIGHT, BLINK_FRAMES } from './ponyUtils';
 import { canFly } from '../common/characterRules';
-import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame } from './ponyAnimations';
+import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame, fallenFace } from './ponyAnimations';
 import {
 	EntityState, ExpressionExtra, Rect, EntityFlags, IMap, Muzzle, Expression, getEyeOpenness, Iris, EntityPlayerState
 } from '../common/interfaces';
@@ -21,7 +21,7 @@ import { blushColor, MAGIC_ALPHA, HEARTS_COLOR } from './colors';
 import { encodeExpression, decodeExpression } from '../common/encoders/expressionEncoder';
 import { toScreenX, toWorldX, toWorldY, toScreenYWithZ } from '../common/positionUtils';
 import { getPonyAnimationFrame, getHeadY, drawPony, getPonyHeadPosition, createHeadTransform } from './ponyDraw';
-import { isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isFacingRight } from '../common/entityUtils';
+import { isPonySitting, isPonyFlying, isPonyLying, isPonyStanding, isFacingRight, isPonyFallen } from '../common/entityUtils';
 import { isPonyLandedOrCanLand } from '../common/collision';
 import { isIdle, isIdleAnimation, addOrRemoveFromEntityList } from './entityUtils';
 import {
@@ -30,7 +30,7 @@ import {
 } from './animator';
 import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
-	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,
+	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState, fallen,
 } from './ponyStates';
 import { defaultPonyState, defaultDrawPonyOptions, doPonyAction, isPony, isStateEqual } from './ponyHelpers';
 export { doPonyAction, isPony, setHeadAnimation } from './ponyHelpers';
@@ -172,7 +172,7 @@ export function canPonyStand<T>(pony: Pony, map: IMap<T>) {
 		isPonyLandedOrCanLand(pony, map);
 }
 export function canPonyFlyUp(pony: Pony) {
-	return !isPonyFlying(pony) && canPonyFly(pony) && !isFlyingUpOrDown(pony.animator.state);
+	return !isPonyFallen(pony) && !isPonyFlying(pony) && canPonyFly(pony) && !isFlyingUpOrDown(pony.animator.state);
 }
 
 export function getPonyChatHeight(pony: Pony) {
@@ -415,6 +415,7 @@ export function drawPonyEntityLightSprite(batch: SpriteBatch, pony: Pony, option
 export function flagsToState(state: EntityState, moving: boolean, isSwimming: boolean): AnimatorState<BodyAnimation> {
 	const ponyState = state & EntityState.PonyStateMask;
 
+	if (ponyState === EntityState.PonyFallen) return fallen;
 	if (isSwimming) {
 		return swimming;
 	} else if (moving) {
@@ -442,6 +443,19 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	const state = pony.ponyState;
 	const walking = pony.vx !== 0 || pony.vy !== 0;
 	const animationState = flagsToState(pony.state, walking, pony.swimming);
+	const down = animationState === fallen;
+	if (down !== (pony.animator.state === fallen)) {
+		// Interrupt any action. Ponies already down on region entry start in the resting pose.
+		resetAnimatorState(pony.animator);
+		pony.animator.time = down && !pony.initialized ? 1 : 0;
+		pony.doAction = DoAction.None;
+		pony.headAnimation = undefined;
+		state.headTilt = 0;
+	}
+	if (down) {
+		pony.doAction = DoAction.None;
+		state.equipment = undefined;
+	}
 
 	if (pony.inTheAirDelay > 0) {
 		pony.inTheAirDelay -= delta;
@@ -543,6 +557,15 @@ export function updatePonyEntity(pony: Pony, delta: number, gameTime: number, sa
 	state.headTurned = state.equipment?.facingRight === undefined && (pony.state & EntityState.HeadTurned) !== 0;
 	state.animation = getAnimation(pony.animator) || stand;
 	state.animationFrame = getAnimationFrame(pony.animator);
+	if (down) {
+		const { fps, frames } = state.animation;
+		state.animationFrame = Math.min(frames.length - 1, Math.floor(pony.animator.time * fps));
+		state.headAnimation = fallenFace;
+		state.headAnimationFrame = 0;
+		state.headTurned = false;
+		state.headTurn = 0;
+		state.headTilt = -Math.min(3, Math.floor(state.animationFrame / 2));
+	}
 
 	// randomize animator time at startup
 	if (!pony.initialized) {

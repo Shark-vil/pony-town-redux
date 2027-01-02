@@ -55,6 +55,11 @@ Original pixel art
   assets-source/sprites-palette/weaponBat.png
   assets-source/sprites-palette/weaponBitePistol.png
 
+Original animation
+  The collapse keyframes, timing and fallenFace pose in
+  src/ts/client/ponyAnimations.ts are CC BY 4.0. This covers the original
+  motion data independently of the pony sprites used to display it.
+
 Original sound effects
   Generated with OpenAI Sound and edited for isolated in-game playback.
   The two reports are individual shots. The other clips are two creature

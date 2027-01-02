@@ -12,7 +12,7 @@ import { isChatVisible, dismissSays } from '../graphics/graphicsUtils';
 import { createRegion, worldToRegionX, worldToRegionY, getRegionGlobal, getRegionUnsafe } from '../common/region';
 import { poof, poof2 } from '../common/entities';
 import { createAnEntity } from './entities';
-import { getPonyState, setPonyState, isPonyFlying, isHidden } from '../common/entityUtils';
+import { getPonyState, setPonyState, isPonyFlying, isHidden, isPonyFallen } from '../common/entityUtils';
 import { addChatBubble, updateEntityVelocity, addOrRemoveFromEntityList } from './entityUtils';
 import {
 	isPony, createPony, setPonyExpression, updatePonyInfo, updatePonyHold, doPonyAction, hasHeadAnimation,
@@ -248,7 +248,7 @@ function updateEntityStateInternal(game: PonyTownGame, entity: Entity, state: En
 		}
 
 		if (stateOverride !== undefined) {
-			if (stateOverride !== getPonyState(state)) {
+			if (getPonyState(state) !== EntityState.PonyFallen && stateOverride !== getPonyState(state)) {
 				state = setPonyState(state, stateOverride);
 			}
 
@@ -378,7 +378,7 @@ export function handleRemoveEntity(game: PonyTownGame, id: number) {
 		log(`handleRemoveEntity: Removing player`);
 	}
 
-	if (entity && entity.type === PONY_TYPE) {
+	if (entity && entity.type === PONY_TYPE && !isPonyFallen(entity)) {
 		playEffect(game, entity, poof.type);
 	}
 

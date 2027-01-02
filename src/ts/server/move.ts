@@ -2,7 +2,7 @@ import moment from 'moment';
 import chalk from 'chalk';
 import { IClient } from './serverInterfaces';
 import { decodeMovement, dirToVector, flagsToSpeed, isMovingRight } from '../common/movementUtils';
-import { setPonyState, isSittingState, isLyingState } from '../common/entityUtils';
+import { setPonyState, isSittingState, isLyingState, isPonyFallen } from '../common/entityUtils';
 import { setupCamera } from '../common/camera';
 import { logger } from './logger';
 import { hasFlag, setFlag } from '../common/utils';
@@ -24,7 +24,7 @@ export type Move = ReturnType<typeof createMove>;
 export const createMove =
 	(teleportCounter: CounterService<void>) =>
 		(client: IClient, now: number, a: number, b: number, c: number, d: number, e: number, settings: GameServerSettings) => {
-			if (client.loading || client.fixingPosition || client.isSwitchingMap)
+			if (client.loading || client.fixingPosition || client.isSwitchingMap || isPonyFallen(client.pony))
 				return;
 
 			const connectionDuration = (now - client.connectedTime) >>> 0;

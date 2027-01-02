@@ -210,6 +210,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	map.controllers.push({
 		initialize() { },
 		update() {
+			combat.update();
 			let arrived = 0;
 			for (const [c, p] of roster) {
 				if (c.map === map && modeClientReady(world, c)) {

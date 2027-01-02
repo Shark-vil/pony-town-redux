@@ -1,4 +1,5 @@
 import { refreshEditorAccess } from './mapEditor';
+import { isPonyFallen, setPonyState } from '../common/entityUtils';
 import { restoreEditor } from './editorStorage';
 import { getWriterBuffer } from 'ag-sockets';
 import { remove, compact, isEqual } from 'lodash';
@@ -365,6 +366,7 @@ export class World {
 
 		this.sendMapState(client, map);
 		client.map = map;
+		if (isPonyFallen(client.pony)) client.pony.state = setPonyState(client.pony.state, EntityState.PonyStanding);
 		client.pony.x = x;
 		client.pony.y = y;
 		if (map.usage === MapUsage.Party && isStaticCollision(client.pony, map) && !fixCollision(client.pony, map)) {
@@ -1013,6 +1015,7 @@ timingStart('updateCamera + updateSubscriptions');
 		if (client.map.admit) {
 			// Offline party members outlive transient maps. A later socket close saves a valid lobby position.
 			client.pony.region = undefined;
+			if (isPonyFallen(client.pony)) client.pony.state = setPonyState(client.pony.state, EntityState.PonyStanding);
 			client.selected = undefined;
 			client.map = this.getMainMap();
 			this.resetToSpawn(client);

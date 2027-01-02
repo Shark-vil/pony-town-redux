@@ -50,6 +50,7 @@ export function wavePlan(round: number, players: number) {
 }
 
 export const rules: CombatDefinitions = {
+	showBodies: true,
 	health: 100,
 	spawns: { cabin: seats },
 	weapons,

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { compressPonyString } from '../common/compressPony';
 import { PONY_TYPE } from '../common/constants';
 import { pony } from '../common/entities';
-import type { Point, PonyInfo } from '../common/interfaces';
+import { isPonyFallen, setPonyState } from '../common/entityUtils';
+import { EntityState, Point, PonyInfo } from '../common/interfaces';
 import { isScalar, objectPrefix, playerPrefix, SPAWN_LIMIT, Vector } from '../common/logic';
 import { roundPosition } from '../common/positionUtils';
 import { obstruction } from '../common/trace';
@@ -10,7 +11,7 @@ import { distance } from '../common/utils';
 import type { Shot, Weapon } from '../common/weapons';
 import { isInWaterAt } from '../common/worldMap';
 import { encryptInfo } from './characterUtils';
-import { moveTowards, setEntityName, updateEntity, updateEntityVelocity } from './entityUtils';
+import { moveTowards, setEntityName, updateEntity, updateEntityState, updateEntityVelocity } from './entityUtils';
 import { modeClientReady } from './modeNetwork';
 import { teleportTo } from './playerUtils';
 import { updateRegion } from './regionUtils';
@@ -27,6 +28,8 @@ export interface CombatDefinitions {
 	spawns: Record<string, readonly Vector[]>;
 	weapons: Record<string, Weapon>;
 	npcs: Record<string, Npc>;
+	/** Show fallen ponies until revival and keep defeated NPCs for four seconds. */
+	showBodies?: boolean;
 	/** Runs after damage, including a lethal hit that removed the target from the map. */
 	onShot?(client: IClient, weapon: string, target: Readonly<Point & { id: number }>, lethal: boolean): void;
 }
@@ -38,6 +41,7 @@ interface Fighter {
 	health: number;
 	owner?: CombatOwner;
 	death: (ref: string) => void;
+	removeAt?: number;
 	valid: () => boolean;
 	weapon: string;
 	firearm?: string;
@@ -106,7 +110,7 @@ export class Combat {
 
 	private vacant(at: Point, except?: ServerEntity) {
 		return !obstruction(this.map, at, at) && !findEntitiesInBounds(this.map,
-			{ x: at.x - .8, y: at.y - .4, w: 1.6, h: .8 }).some(e => e !== except && e.type === PONY_TYPE);
+			{ x: at.x - .8, y: at.y - .4, w: 1.6, h: .8 }).some(e => e !== except && e.type === PONY_TYPE && !isPonyFallen(e));
 	}
 
 	spawnPoint(key: string, except?: ServerEntity) {
@@ -125,6 +129,7 @@ export class Combat {
 		const at = this.spawnPoint(key, f.body);
 		if (!at) return false;
 		updateEntityVelocity(f.body, 0, 0, this.world.now / 1000);
+		if (isPonyFallen(f.body)) updateEntityState(f.body, setPonyState(f.body.state, EntityState.PonyStanding));
 		teleportTo(f.body.client, at.x, at.y);
 		// Make this point occupied for the next revival in the same tick.
 		updateRegion(f.body, this.map);
@@ -167,7 +172,7 @@ export class Combat {
 	/** One straight leg. Recheck each swept step because a wall can appear during motion. */
 	moveNpc(ref: string | null, position: Vector) {
 		const f = this.get(ref);
-		if (!f?.speed || !isScalar('vector', position)) return false;
+		if (!f?.speed || !f.health || !isScalar('vector', position)) return false;
 		const { body, speed, swims } = f, to = point(position);
 		if (distance(body, to) > 8 || obstruction(this.map, body, to, !swims)) return false;
 		const stop = () => {
@@ -198,7 +203,13 @@ export class Combat {
 		if (!f?.health || !amount(value)) return false;
 		f.health = Math.max(0, f.health - value);
 		if (!f.health) {
-			if (!f.body.client) this.remove(f.ref);
+			if (this.definitions.showBodies) {
+				const body = f.body;
+				body.advance = undefined;
+				updateEntityVelocity(body, 0, 0, this.world.now / 1000);
+				updateEntityState(body, setPonyState(body.state & EntityState.FacingRight, EntityState.PonyFallen));
+				if (!body.client) f.removeAt = this.world.now + 4000;
+			} else if (!f.body.client) this.remove(f.ref);
 			f.death(f.ref);
 		}
 		return true;
@@ -300,7 +311,9 @@ export class Combat {
 	}
 
 	update() {
-		for (const f of this.fighters.values()) if (!this.get(f.ref)) this.remove(f.ref);
+		for (const f of this.fighters.values()) {
+			if (!this.get(f.ref) || f.removeAt !== undefined && this.world.now >= f.removeAt) this.remove(f.ref);
+		}
 	}
 
 	dispose() {

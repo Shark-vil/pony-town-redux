@@ -67,6 +67,14 @@ describe('move', () => {
 			assert.notCalled(isStaticCollision);
 		});
 
+		it('ignores a movement packet sent before the pony fell', () => {
+			const [a, b, c, d, e] = encodeMovement(12, 34, 2, EntityState.PonyTrotting, 123, camera);
+			client.pony.state = EntityState.PonyFallen | EntityState.FacingRight;
+			move(client, 0, a, b, c, d, e, {});
+			expect(client.pony).include({ x: 0, y: 0, vx: 0, vy: 0 });
+			assert.notCalled(isStaticCollision);
+		});
+
 		it('updates pony coordinates', () => {
 			const [a, b, c, d, e] = encodeMovement(12, 34, 2, EntityState.None, 123, camera);
 

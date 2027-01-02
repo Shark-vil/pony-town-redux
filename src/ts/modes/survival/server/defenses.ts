@@ -1,5 +1,6 @@
 import { ponyColliders } from '../../../common/colliders';
 import { PONY_TYPE } from '../../../common/constants';
+import { isPonyFallen } from '../../../common/entityUtils';
 import { placementFootprint } from '../../../common/elevation';
 import { lanternOnWall, window1, woodenWalls } from '../../../common/entities';
 import { Entity, Point, TileType } from '../../../common/interfaces';
@@ -46,7 +47,7 @@ export class Defenses {
 			if (!this.walls.canEdit(x, y, type) || this.walls.hasWall(x, y, type)) return 'Already barricaded.';
 			const wall = gate.horizontal ? woodenWalls.wallHShort(x + .5, y + .125) : woodenWalls.wallVShort(x, y + .5);
 			const area = liveClearance(placementFootprint(wall));
-			if (findEntitiesInBounds(this.map, area).some(e => e.type === PONY_TYPE)) return 'Move clear of the doorway.';
+			if (findEntitiesInBounds(this.map, area).some(e => e.type === PONY_TYPE && !isPonyFallen(e))) return 'Move clear of the doorway.';
 		}
 		const at = (delta: number) => gate.horizontal ? { x: gate.x + delta, y: gate.y } : { x: gate.x, y: gate.y + delta };
 		return obstruction(this.map, at(-.5), at(.5)) ? 'The entrance is blocked.' : '';

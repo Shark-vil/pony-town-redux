@@ -34,7 +34,7 @@ import {
 import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, entityInRange, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
+	canBoopOrKiss, entityInRange, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect, isPonyFallen
 } from '../common/entityUtils';
 import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
@@ -189,7 +189,7 @@ export function resetClientUpdates(client: IClient) {
 
 export function createCharacterState(entity: ServerEntity, map: ServerMap): CharacterState {
 	const options = entity.options as PonyOptions;
-	const animation = getAnimationFromEntityState(entity.state || 0);
+	const animation = isPonyFallen(entity) ? 0 : getAnimationFromEntityState(entity.state || 0);
 	const flags: CharacterStateFlags =
 		(hasFlag(entity.state, EntityState.FacingRight) ? CharacterStateFlags.Right : 0) |
 		(options.extra ? CharacterStateFlags.Extra : 0) |
@@ -435,7 +435,7 @@ export function canPerformAction(client: IClient, now?: number) {
 	if (!now) {
 		now = Date.now();
 	}
-	return client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
+	return !isPonyFallen(client.pony) && client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
 }
 
 export function updateEntityPlayerState(client: IClient, entity: ServerEntity) {

@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import { isStaticCollision, updatePosition } from '../../common/collision';
 import { PARTY_LIMIT } from '../../common/constants';
 import { barrel } from '../../common/entities';
+import { isPonyFallen } from '../../common/entityUtils';
 import { logicUiMessages } from '../../common/logicUi';
 import { frame, Message } from '../../common/modeNetwork';
 import { EntityFlags, EntityState } from '../../common/interfaces';
@@ -414,7 +415,12 @@ describe('Zombie Survival', () => {
 		expect(a.values.has(shot.id)).false;
 		expect(a.c.map.state.environment!.pausedAt).greaterThan(20);
 		expect(lobby.state.environment).undefined;
-		expect(defend(a)!.hits[0].lethal).true;
+		const last = defend(a)!.hits[0];
+		expect(last.lethal).true;
+		const body = world.getEntityById(last.target)!;
+		expect(isPonyFallen(body)).true;
+		expect(body).include({ vx: 0, vy: 0, advance: undefined });
+		expect(a.read(wave).targets).not.include(last.target);
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.c.map.state.environment!.pausedAt).lessThan(20);
 		expect(a.read(kit)).include({ credits: 80, ammo: 12 });
@@ -428,7 +434,9 @@ describe('Zombie Survival', () => {
 		a.send(shop, { item: 'rifle', round: 2 });
 		expect(a.read(kit)).include({ credits: 30, weapon: 'rifle', ammo: 24 });
 		expect(a.read(equipment).find(g => g.weapon === 'rifle')!.players).eql([a.c.pony.id]);
-		tick(waves[1].prepare);
+		tick(4100);
+		expect(world.getEntityById(last.target)).undefined;
+		tick(waves[1].prepare - 4100);
 		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
 		a.send(shop, { item: 'open', round: 3 });
@@ -522,6 +530,7 @@ describe('Zombie Survival', () => {
 		tick(20000);
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
+		expect(isPonyFallen(a.c.pony)).true;
 		const enemy = b.read(wave).targets.map(id => world.getEntityById(id)!)
 			.sort((left, right) => distance(b.c.pony, left) - distance(b.c.pony, right))[0];
 		const channel = activeChannel(b.c.map)!;
@@ -537,6 +546,7 @@ describe('Zombie Survival', () => {
 		expect(a.values.has(shot.id)).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.read(kit)).include({ hp: 100, credits: 75, ammo: 20, reply: 'Wave cleared · +40 credits, +8 rounds.' });
+		expect(isPonyFallen(a.c.pony)).false;
 		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).undefined;
 		expect(a.read(equipment).find(g => g.weapon === 'pistol')!.players).members([a.c.pony.id, b.c.pony.id]);
 	});
@@ -666,9 +676,11 @@ describe('Zombie Survival', () => {
 		expect(a.read(wave).phase).equal('Defend');
 		for (let i = 0; i < 350 && a.read(wave).phase === 'Defend'; i++) tick();
 		expect(a.read(wave).phase).equal('Defeat');
+		expect(isPonyFallen(a.c.pony)).true;
 		a.c.selected = prop;
 		tick(5100);
 		expect(a.c.map).equal(lobby);
+		expect(isPonyFallen(a.c.pony)).false;
 		expect(a.c.selected).undefined;
 		expect(a.read(roster).ready).empty;
 		world.sparseUpdate(world.now);

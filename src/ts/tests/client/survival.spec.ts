@@ -4,10 +4,12 @@ import { stub, useFakeTimers } from 'sinon';
 import { DoAction, Pony } from '../../client/interfaces';
 import { ClientChannel, ModeConnection } from '../../client/modeNetwork';
 import { defaultPonyState } from '../../client/ponyHelpers';
+import { createPony, updatePonyEntity } from '../../client/pony';
+import { collapse, fallenFace, stand } from '../../client/ponyAnimations';
 import { combatEffects } from '../../client/weapons/effects';
 import { standardViews } from '../../client/weapons/equipment';
 import { PONY_TYPE } from '../../common/constants';
-import { Season } from '../../common/interfaces';
+import { EntityState, Season } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
 import { createPalette } from '../../graphics/paletteManager';
 import type { Palette } from '../../graphics/interfaces';
@@ -16,6 +18,30 @@ import { offerSound } from '../../modes/survival/client/sound';
 import { arms, equipment, fire, kit, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 
 describe('Survival view', () => {
+	it('interrupts a moving pony, settles without looping and restores the standing pose', () => {
+		const pony = createPony(2, EntityState.PonyStanding, undefined, {} as Palette, { addArray: stub() } as any);
+		pony.vx = 2;
+		updatePonyEntity(pony, .1, 100, false);
+		pony.state = EntityState.PonyFallen;
+		pony.doAction = DoAction.Boop;
+		updatePonyEntity(pony, .01, 110, false);
+		expect(pony.ponyState.animation).equal(collapse);
+		expect(pony.ponyState.animationFrame).equal(0);
+		pony.vx = 0;
+		updatePonyEntity(pony, .25, 360, false);
+		expect(pony.ponyState.animationFrame).within(4, 7);
+		for (const delta of [1, 2.5]) {
+			updatePonyEntity(pony, delta, 360, false);
+			expect(pony.ponyState.animationFrame).equal(collapse.frames.length - 1);
+			expect(pony.ponyState.headAnimation).equal(fallenFace);
+		}
+		pony.state = EntityState.PonyStanding;
+		updatePonyEntity(pony, .02, 4000, false);
+		expect(pony.ponyState.animation).equal(stand);
+		expect(pony.ponyState.headAnimation).undefined;
+		expect(pony.ponyState.headTilt).equal(0);
+	});
+
 	it('prepares combat audio on explicit opt-in before the first practice shot', () => {
 		const browser = { soundEffects: false, uiSounds: false, volume: 0 };
 		const audio = { setVolume: stub(), play: stub(), prepareEffects: stub() };
