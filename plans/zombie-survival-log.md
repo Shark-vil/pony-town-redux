@@ -54,3 +54,4 @@ Follow the [demo brief](zombie-survival-prompt.md) and the [plan index](README.m
 ## 5. Local launcher follow-up
 
 - 2027-01-02 · Traced a missing Zombie Survival entry to the manager choosing a second configuration in Docker mode. Made the root configuration authoritative and moved the manager log and key into `logs/`. The existing test checkout started all three game processes. BrowserMCP showed Expedition, Zombie Survival and Test server in the Edge Play dropdown.
+- 2027-01-02 · Split the production and development launchers. Checked the server menu against the original terminal layout. The production login returned its Content-Security-Policy header and Edge listed all three game servers. The development launcher started Gulp and TypeScript watchers and served a webpack development bundle on port 8091. Checked a standalone admin port and HTTPS proxy configuration in the launcher tests.

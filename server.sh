@@ -5,4 +5,4 @@ if ! command -v node >/dev/null 2>&1; then
     exit 127
 fi
 
-PONY_DEV_COMMAND=./server.sh exec node "$(dirname "$0")/tools/dev-server.cjs" "$@"
+exec node "$(dirname "$0")/tools/server-manager.cjs" "$@"

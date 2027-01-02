@@ -4,7 +4,7 @@ Use a working [Expedition configuration](./index.md#start-expedition) with town 
 
 ## Start development
 
-1. From the game root run `server.cmd dev --db=local` on Windows or `./server.sh dev --db=local` on Linux. This starts login and town. Wait for the listener and a successful webpack build.
+1. From the game root run `.\dev.cmd --db=local` on Windows or `./dev.sh --db=local` on Linux. This starts login and town. Wait for the listener and a successful webpack build.
 2. Open a second terminal at the game root. Leave `NODE_ENV` unset or set it to `development`. Run the command below with your Expedition ID. Keep that terminal open.
 3. On the test database, give only the developer the `dev` role with `node cli.js --addrole <account_id> dev`. Replace the placeholder with the developer’s account ID. Admin and owner access alone do not enable diagnostics. Sign in at the configured website URL. In Play choose **Expedition**. Have a second player join the same server. Start near Trailhead. Leave both players connected.
 

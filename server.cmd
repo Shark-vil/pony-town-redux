@@ -6,6 +6,5 @@ if errorlevel 1 (
     exit /b 127
 )
 
-set "PONY_DEV_COMMAND=server.cmd"
-node.exe "%~dp0tools\dev-server.cjs" %*
+node.exe "%~dp0tools\server-manager.cjs" %*
 exit /b %errorlevel%

@@ -4,7 +4,7 @@ Defend an island cabin in a private match while other parties play on the same s
 
 ## Start a local server
 
-Use a disposable database and the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites). Stop the running game. Keep the existing town ID and its default mode. Use the root `config.json` with a loopback host and proxy off. The configuration template already includes the `siege` entry. If you have an older configuration without it, add this object to the `servers` array. Use the same free port in all three fields.
+Use a disposable database and the [game setup](https://github.com/Shark-vil/pony-town-redux#prerequisites). Stop the running game. Keep the existing town ID and its default mode. Use the root `config.json` with a loopback host for local play. The configuration template already includes the `siege` entry. If you have an older configuration without it, add this object to the `servers` array. Use the same free port in all three fields.
 
 ```json
 {

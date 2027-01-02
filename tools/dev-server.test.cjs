@@ -28,18 +28,21 @@ test('development checks the host without importing or emitting live rules', () 
 
 test('host manager controls all visible servers with local MongoDB and no Docker on PATH', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pony-server-test-'));
-	const script = path.join(root, 'tools', 'dev-server.cjs');
+	const script = path.join(root, 'tools', 'server-manager.cjs');
+	const devScript = path.join(root, 'tools', 'development.cjs');
 	const env = { ...process.env, PATH: '' };
 	const configFile = path.join(root, 'config.json');
 	delete env.Path;
 	delete env.PONY_DEV_CONFIG;
+	delete env.PONY_SERVER_BIND;
 	const command = async (...args) => (await exec(process.execPath, [script, ...args], { env, timeout: 10000 })).stdout;
 
 	try {
 		for (const dir of ['tools', 'docker', 'node_modules/mongodb']) {
 			await fs.mkdir(path.join(root, dir), { recursive: true });
 		}
-		await fs.copyFile(path.join(__dirname, 'dev-server.cjs'), script);
+		await fs.copyFile(path.join(__dirname, 'server-manager.cjs'), script);
+		await fs.copyFile(path.join(__dirname, 'development.cjs'), devScript);
 		await fs.copyFile(path.join(__dirname, 'asset-pack.cjs'), path.join(root, 'tools/asset-pack.cjs'));
 		await fs.writeFile(path.join(root, 'docker/init-config.cjs'), "module.exports = () => { throw new Error('Docker selected'); };");
 		const config = {
@@ -80,7 +83,7 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 			const fs = require('node:fs');
 			const args = process.argv.slice(2);
 			const port = args[args.indexOf('--port') + 1];
-			fs.writeFileSync(port + '.args', JSON.stringify({ pid: process.pid, args }));
+			fs.writeFileSync(port + '.args', JSON.stringify({ pid: process.pid, args, bind: process.env.PONY_DEV_BIND }));
 			setTimeout(() => {
 				if (port === '8093' && fs.existsSync('fail-demo')) process.exit(1);
 				process.send('ready');
@@ -95,8 +98,11 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		assert.match(await command('start', '--db=local'), /Server is ready/);
 		const town = await launch(8092);
 		const demo = await launch(8093);
-		assert.deepEqual(town.args, ['--local', '--port', '8092', '--login', '--admin', '--nocleanup', '--game', 'town']);
-		assert.deepEqual(demo.args, ['--local', '--port', '8093', '--game', 'demo']);
+		assert.deepEqual(town.args, ['--port', '8092', '--login', '--admin', '--game', 'town']);
+		assert.deepEqual(demo.args, ['--port', '8093', '--game', 'demo']);
+		assert.equal(town.bind, '127.0.0.1');
+		await assert.rejects(command('dev'), /Start development with .*dev\.(cmd|sh)/);
+		assert.match((await exec(process.execPath, [devScript, '--help'], { env })).stdout, /development watchers with live reload/);
 		const viewer = spawn(process.execPath, [script, 'console'], { env, timeout: 5000 });
 		try {
 			await once(viewer.stdout, 'data');
@@ -121,7 +127,8 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		const menu = exec(process.execPath, ['--require', terminal, script], { env, timeout: 10000 });
 		menu.child.stdin.end('invalid\n1\n3\n5\n0\n');
 		const { stdout } = await menu;
-		assert.match(stdout, /Choose a number from 0 to 5/);
+		assert.match(stdout, /Pony Town Redux[\s\S]*\[2\] Start[\s\S]*\[0\] Close menu/);
+		assert.match(stdout, /Choose an action from 0 to 5/);
 		assert.match(stdout, /Running at.*\n.*\n  demo \(8093\)/);
 		assert.match(stdout, /Server stopped[\s\S]*Server is ready[\s\S]*live message/);
 		stoppedProcess(town.pid);
@@ -131,6 +138,16 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		assert.match(await command('stop'), /Server stopped/);
 		stoppedProcess(restarted.pid);
 		assert.match(await command('status'), /Server is stopped/);
+
+		await fs.writeFile(configFile, JSON.stringify({ ...config, host: 'https://ponies.example/', proxy: 1, adminPort: 8091 }));
+		const publicRun = await exec(process.execPath, [script, 'start', '--db=local'],
+			{ env: { ...env, PONY_SERVER_BIND: '0.0.0.0' }, timeout: 10000 });
+		assert.match(publicRun.stdout, /Server is ready at https:\/\/ponies\.example\//);
+		assert.equal((await launch(8092)).bind, '0.0.0.0');
+		assert.deepEqual((await launch(8091)).args, ['--port', '8091', '--admin', '--standaloneadmin']);
+		assert.deepEqual((await launch(8092)).args, ['--port', '8092', '--login', '--game', 'town']);
+		assert.match(await command('stop'), /Server stopped/);
+		await fs.writeFile(configFile, JSON.stringify(config));
 
 		await fs.writeFile(path.join(root, 'fail-demo'), '');
 		await assert.rejects(command('start', '--db=local'), /Server startup ended/);
@@ -168,7 +185,7 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 				setInterval(() => {}, 1000);
 			`);
 		}
-		const dev = spawn(process.execPath, [script, 'dev', '--db=local', '--tests'], { env, timeout: 15000 });
+		const dev = spawn(process.execPath, [devScript, '--db=local', '--tests'], { env, timeout: 15000 });
 		const stopped = once(dev, 'close');
 		for (let i = 0; i < 100 && dev.exitCode === null; i++) {
 			if (await fs.access(path.join(root, 'tsc.args')).then(() => true, () => false) &&
@@ -180,6 +197,7 @@ test('host manager controls all visible servers with local MongoDB and no Docker
 		const runtime = await fs.readFile(path.join(root, 'generated'), 'utf8');
 		assert.equal(path.dirname(runtime), os.tmpdir());
 		await fs.access(runtime);
+		await assert.rejects(command('restart'), /Development is running/);
 		assert.match(await command('stop'), /Server stopped/);
 		await stopped;
 		await assert.rejects(fs.access(runtime), { code: 'ENOENT' });

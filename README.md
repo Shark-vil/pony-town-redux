@@ -333,9 +333,11 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 
 ## Running
 
-### Manage a local test server
+<a id="manage-a-local-test-server"></a>
 
-Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+### Run the server
+
+Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux to launch the production server. Use [the development launcher](#running-in-development-compiles-faster-and-has-extra-tools) for live reload.
 
 ```powershell
 .\server.cmd start
@@ -351,9 +353,11 @@ Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and
 ./server.sh stop
 ```
 
-`start` reads the root `config.json`, builds missing sprites and bundles, then starts login, admin and all visible entries in `servers`. Each game server needs its own port. The game entry on the top-level `port` shares its process with login and admin. For each additional game, set `local` to its loopback address and port so login can reach it. Open the top-level `host` to choose a server in Play. `status` lists the managed processes and their ports after all listeners are ready. If a process exits, the manager stops the group. Startup and server output go to `logs/server-manager.log`.
+`start` reads the root `config.json`, builds missing sprites and bundles, then starts production login, admin and all visible entries in `servers`. Each game server needs its own port. A game on the top-level `port` shares its process with login. A distinct `adminPort` starts a standalone admin process. Set `adminLocal` to its internal address and open `/admin` on that port. Omit `adminPort` or set it to the login port to run admin in the login process.
 
-Later starts reuse the build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload runtime configuration for the whole group. To open the management menu in a terminal, run `.\server.cmd` on Windows or `./server.sh` on Linux. You can also pass `cli` explicitly. Type a number and press Enter. Choose `0` to exit.
+Set `local` to the address login uses to reach each game server. Set `host` to the URL that players open. With a reverse proxy, forward the login and game routes to their configured ports. The HTTP listeners bind to loopback by default. Set `PONY_SERVER_BIND` to an interface address if the proxy runs on another host. `status` lists the managed processes and their ports after all listeners are ready. If a process exits, the manager stops the group. Startup and server output go to `logs/server-manager.log`.
+
+Later starts reuse the build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload runtime configuration for the whole group. To open the management menu in a terminal, run `.\server.cmd` on Windows or `./server.sh` on Linux. You can also pass `cli` explicitly. The menu shows the current status and offers controls for starting, restarting and stopping the server, viewing status and reading logs. Enter `0` to close it.
 
 With Docker and Compose available, the manager can generate a missing root `config.json` and start a MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for the generated configuration. When upgrading, the manager copies an old `.pony-dev/config.json` only if the root config is missing. If both files exist, edit the root config. Keep the config with the named MongoDB volume because it contains the database credentials. MongoDB stays running when the game stops. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start.
 
@@ -367,7 +371,6 @@ In auto mode, an authenticated `db` URI with host `mongo:27017` selects Docker. 
 | `restart [--db=auto\|docker\|local]` | Restart all managed servers using the current database mode unless overridden. |
 | `cli [--db=auto\|docker\|local]` | Open the management menu. If supplied, use this database mode for Start and Restart. |
 | `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
-| `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |
 | `test` | Run the compiled test suite on the host. Run `build` first on a fresh checkout. |
 | `db [--db=auto\|docker\|local]` | Ensure the selected MongoDB is reachable. |
 | `help` | List commands and options. |
@@ -461,11 +464,11 @@ Use the same build for the site, login, game and admin processes. Each full buil
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run the suite from TypeScript at startup and after source edits, including live rules. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager starts both compilers after generating the revision files and waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other browser TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Stop the production server group first. Run `.\dev.cmd` on Windows or `./dev.sh` on Linux to start live reload. Press Ctrl+C to stop the watchers. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run the suite from TypeScript at startup and after source edits, including live rules. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager starts both compilers after generating the revision files and waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other browser TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
 
 #### Try an Expedition rule
 
-Use a working [two-server configuration](#optional-expedition-server) in `config.json`, town first, with a local test database. Stop the production processes. Run `server.cmd dev --db=local` on Windows or `./server.sh dev --db=local` on Linux. After compilation, run the following from the game root in a second terminal. Substitute your Expedition server ID for `demo`. Leave `NODE_ENV` unset or set it to `development`.
+Use a working [two-server configuration](#optional-expedition-server) in `config.json`, town first, with a local test database. Stop the production processes. Run `.\dev.cmd --db=local` on Windows or `./dev.sh --db=local` on Linux. After compilation, run the following from the game root in a second terminal. Substitute your Expedition server ID for `demo`. Leave `NODE_ENV` unset or set it to `development`.
 
 ```sh
 node src/scripts/server/server.js --game demo --local

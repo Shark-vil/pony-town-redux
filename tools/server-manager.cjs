@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { setTimeout: delay } = require('node:timers/promises');
-const { parseArgs } = require('node:util');
+const { parseArgs, styleText } = require('node:util');
 const createConfig = require('../docker/init-config.cjs');
 const { resolveAssetPack, hasBuild } = require('./asset-pack.cjs');
 
@@ -14,6 +14,8 @@ const root = path.join(__dirname, '..');
 process.chdir(root);
 
 const windows = process.platform === 'win32';
+const serverCommand = windows ? 'server.cmd' : './server.sh';
+const devCommand = windows ? 'dev.cmd' : './dev.sh';
 const log = path.join('logs', 'server-manager.log');
 const controlKey = path.join('logs', 'server-manager.key');
 const project = 'pony-dev-' + createHash('sha256').update(root).digest('hex').slice(0, 12);
@@ -61,6 +63,8 @@ async function configureDatabase(mode) {
 			host: `http://${host}/`,
 			port: 8092,
 			local: host,
+			adminPort: 8092,
+			adminLocal: host,
 			servers: require('../config-template.json').servers.map((server, index) =>
 				index === 0 ? { ...server, port: 8092, local: host } : server),
 		});
@@ -220,12 +224,18 @@ function productionProcesses(config) {
 	}
 	const primary = games.get(config.port);
 	games.delete(config.port);
+	const adminPort = config.adminPort ?? config.port;
+	const separateAdmin = adminPort !== config.port;
+	if (!Number.isInteger(adminPort) || adminPort < 1 || adminPort > 65535 || games.has(adminPort)) {
+		throw new Error('adminPort must be a valid port distinct from the separate game ports.');
+	}
 	return [
 		{
-			label: primary ? `login/admin + ${primary}` : 'login/admin',
+			label: (separateAdmin ? 'login' : 'login/admin') + (primary ? ` + ${primary}` : ''),
 			port: config.port,
-			args: ['--login', '--admin', '--nocleanup', ...(primary ? ['--game', primary] : [])],
+			args: ['--login', ...(separateAdmin ? [] : ['--admin']), ...(primary ? ['--game', primary] : [])],
 		},
+		...(separateAdmin ? [{ label: 'admin', port: adminPort, args: ['--admin', '--standaloneadmin'] }] : []),
 		...[...games].map(([port, id]) => ({ label: id, port, args: ['--game', id] })),
 	];
 }
@@ -235,11 +245,15 @@ async function launch(mode, sprites, tests, dev) {
 	await manage(() => status, async () => {
 		const config = await configureDatabase(mode);
 		const origin = new URL(config.host);
-		if (origin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(origin.hostname) ||
-			config.proxy || Number(origin.port || 80) !== config.port) {
-			throw new Error('Set host to a loopback HTTP URL matching port, and disable proxy in the test configuration.');
+		const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+		if (!['http:', 'https:'].includes(origin.protocol)) {
+			throw new Error('Set host in config.json to the public HTTP or HTTPS URL.');
 		}
-		process.env.PONY_DEV_BIND = '127.0.0.1';
+		if (dev && (origin.protocol !== 'http:' || !loopback || config.proxy || Number(origin.port || 80) !== config.port)) {
+			throw new Error('Development needs a loopback HTTP host matching port and proxy disabled.');
+		}
+		const localBind = origin.hostname === '[::1]' ? '::1' : '127.0.0.1';
+		process.env.PONY_DEV_BIND = dev ? localBind : process.env.PONY_SERVER_BIND || localBind;
 		delete process.env.PONY_DOCKER_LOOPBACK;
 		if (dev && config.port === 8091) throw new Error('Use a different game port. Webpack uses port 8091.');
 		const processes = dev ? [] : productionProcesses(config);
@@ -269,7 +283,7 @@ async function launch(mode, sprites, tests, dev) {
 		const ready = processes.map(() => Promise.withResolvers());
 		const exited = processes.map(({ label, port, args }, index) => {
 			console.log(`Starting ${label} on port ${port}.`);
-			return run(process.execPath, ['pony-town.js', '--local', '--port', String(port), ...args], {
+			return run(process.execPath, ['pony-town.js', '--port', String(port), ...args], {
 				onMessage: ready[index].resolve,
 			}).then(
 				() => { throw new Error(`${label} stopped.`); },
@@ -281,7 +295,7 @@ async function launch(mode, sprites, tests, dev) {
 		status = `Running at ${origin.href}\n${processes.map(({ label, port }) => `  ${label} (${port})`).join('\n')}`;
 		if (process.connected) process.send(origin.href);
 		await failure;
-	}, mode);
+	}, dev ? 'development' : mode);
 }
 
 function showLog(follow, offset) {
@@ -319,7 +333,7 @@ function showLog(follow, offset) {
 async function start(mode, watch) {
 	if (await request('status')) throw new Error('A server manager is already active. Use status or stop.');
 	ensureState();
-	console.log('Starting all configured game servers.' + (watch ? '' : ' Run console for live output.'));
+	console.log('Starting the production server group.' + (watch ? '' : ' Run console for live output.'));
 	const fd = fs.openSync(log, 'a', 0o600);
 	const finish = watch && showLog(true, fs.fstatSync(fd).size);
 	const child = spawn(process.execPath, [__filename, 'start', `--db=${mode}`], {
@@ -358,11 +372,26 @@ async function stop() {
 
 async function menu(db) {
 	const commands = ['', 'status', 'start', 'restart', 'stop', 'logs'];
-	const prompt = '\nLocal server manager\n' +
-		'1 Status     2 Start all     3 Restart all\n' +
-		'4 Stop all   5 Recent logs   0 Exit\n' +
-		'Enter a number: ';
+	const prompt = '  Select an action > ';
+	async function draw() {
+		const status = await request('status');
+		const summary = status ? status.split('\n')[0] : 'Server is stopped.';
+		console.log([
+			'', styleText('bold', '  Pony Town Redux'),
+			'  ──────────────────────────────────',
+			'  ' + styleText(status?.startsWith('Running') ? 'green' : 'yellow', summary),
+			'',
+			'  Server                  Information',
+			'  [2] Start               [1] Status',
+			'  [3] Restart             [5] Recent logs',
+			'  [4] Stop',
+			'',
+			'  [0] Close menu',
+			'',
+		].join('\n'));
+	}
 	// Raw input can expose Win32 key reports when the previous app left terminal mode 9001 enabled.
+	await draw();
 	const input = createInterface({ input: process.stdin, output: process.stdout, prompt, terminal: false });
 	let closed = false;
 	input.once('close', () => { closed = true; });
@@ -373,19 +402,23 @@ async function menu(db) {
 			if (choice === '0') break;
 			try {
 				if (/^[1-5]$/.test(choice)) await execute(commands[Number(choice)], { db });
-				else console.log('Choose a number from 0 to 5.');
+				else console.log('Choose an action from 0 to 5.');
 			} catch (error) {
 				console.error(error.message);
 			}
-			if (!closed) input.prompt();
+			if (!closed) {
+				await draw();
+				if (!closed) input.prompt();
+			}
 		}
 	} finally {
 		input.close();
 	}
 }
 
-async function main() {
-	const defaultCommand = process.argv.length === 2 && process.stdin.isTTY && process.stdout.isTTY ? 'cli' : 'help';
+async function main(development) {
+	const interactive = process.argv.length === 2 && process.stdin.isTTY && process.stdout.isTTY;
+	const defaultCommand = development ? 'start' : interactive ? 'cli' : 'help';
 	const { positionals: [command = defaultCommand, ...extra], values } = parseArgs({
 		allowPositionals: true,
 		options: {
@@ -394,10 +427,28 @@ async function main() {
 		},
 	});
 	const mode = values.db ?? 'auto';
-	if (extra.length || !['auto', 'docker', 'local'].includes(mode) ||
+	if (extra.length || !['auto', 'docker', 'local'].includes(mode)) {
+		throw new Error('Invalid arguments. Run --help for usage.');
+	}
+	if (development) {
+		if (values.watch || !['start', 'help'].includes(command)) {
+			throw new Error(`Usage: ${devCommand} [--db=auto|docker|local] [--sprites] [--tests]`);
+		}
+		if (command === 'help' || values.help) {
+			console.log(`Usage: ${devCommand} [--db=auto|docker|local] [--sprites] [--tests]
+  Start development watchers with live reload. Press Ctrl+C to stop.
+  --sprites   Generate and watch sprite sheets
+  --tests     Run the TypeScript suite on source changes`);
+			return;
+		}
+		await launch(mode, values.sprites, values.tests, true);
+		return;
+	}
+	if (command === 'dev') throw new Error(`Start development with ${devCommand}.`);
+	if (
 		(values.watch && !['start', 'restart', 'logs'].includes(command)) ||
-		(values.db && !['start', 'restart', 'dev', 'db', 'cli'].includes(command)) ||
-		(values.sprites && !['build', 'dev'].includes(command)) || (values.tests && command !== 'dev')) {
+		(values.db && !['start', 'restart', 'db', 'cli'].includes(command)) ||
+		(values.sprites && command !== 'build') || values.tests) {
 		throw new Error('Invalid arguments. Run help for usage.');
 	}
 	await execute(values.help ? 'help' : command, values);
@@ -407,17 +458,18 @@ async function execute(command, values) {
 	const mode = values.db ?? 'auto';
 	switch (command) {
 		case 'help':
-			console.log(`Usage: ${process.env.PONY_DEV_COMMAND || (windows ? 'server.cmd' : './server.sh')} <command> [options]
-  start | restart [-w]     Start all configured game servers. Add --watch for output
+			console.log(`Usage: ${serverCommand} <command> [options]
+  start | restart [-w]     Run the production server group from config.json
   stop | status            Stop or check the managed processes
   cli                      Open the server management menu (default in a terminal)
   console | c | watch      Follow output live. Ctrl+C detaches
   logs [-w]                Recent output, optionally followed live
   build [--sprites]        Build on the host
-  dev [--sprites] [--tests]  Run development watchers in this terminal
   test                     Run the compiled test suite on the host
   db                       Ensure the selected database is ready
-  --db=auto|docker|local   Database mode for start, restart, dev, db and cli`);
+  --db=auto|docker|local   Database mode for start, restart, db and cli
+
+Development with live reload: ${devCommand}`);
 			break;
 		case 'cli':
 			await menu(values.db);
@@ -430,7 +482,9 @@ async function execute(command, values) {
 			await stop();
 			break;
 		case 'restart': {
-			const restartMode = values.db ?? (await request('mode') || 'auto');
+			const runningMode = await request('mode');
+			if (runningMode === 'development') throw new Error(`Development is running. Stop it and rerun ${devCommand} to restart it.`);
+			const restartMode = values.db ?? (runningMode || 'auto');
 			await stop();
 			await start(restartMode, values.watch);
 			break;
@@ -443,9 +497,6 @@ async function execute(command, values) {
 		case 'watch':
 		case 'logs':
 			showLog(command !== 'logs' || values.watch);
-			break;
-		case 'dev':
-			await launch(mode, values.sprites, values.tests, true);
 			break;
 		case 'db':
 			await configureDatabase(mode);
@@ -462,8 +513,13 @@ async function execute(command, values) {
 	}
 }
 
-main().catch(error => {
-	console.error(error.message);
-	process.exitCode = 1;
-	if (process.connected) process.disconnect();
-});
+function runManager(development) {
+	main(development).catch(error => {
+		console.error(error.message);
+		process.exitCode = 1;
+		if (process.connected) process.disconnect();
+	});
+}
+
+if (require.main === module) runManager(false);
+module.exports = runManager;
