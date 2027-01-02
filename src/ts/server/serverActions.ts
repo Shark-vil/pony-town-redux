@@ -200,7 +200,9 @@ export class ServerActions implements GameServer, SocketServer {
 
 		const entity = entityId === 0 ? undefined : (this.world.getEntityById(entityId) || this.getEntityFromClients(entityId));
 		const mod = this.client.isMod;
-		this.client.selected = entity;
+		// Social selections can follow players. A prop must not keep another instance alive.
+		const region = entity?.region;
+		this.client.selected = region && !entity?.client && getRegionUnsafe(this.map, region.x, region.y) !== region ? undefined : entity;
 
 		if (entity && entity.client && entity !== this.client.pony) {
 			if (flags) {

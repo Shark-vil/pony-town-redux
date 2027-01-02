@@ -4,13 +4,16 @@ import { collider } from '../../common/colliders';
 import { barrel } from '../../common/entities';
 import { MapType, TileType } from '../../common/interfaces';
 import { createDefaultPony } from '../../common/ponyInfo';
+import { updateTileIndices } from '../../common/terrain';
+import { obstruction } from '../../common/trace';
+import { isInWaterAt } from '../../common/worldMap';
 import { Combat } from '../../server/combat';
 import { town } from '../../server/maps/town';
 import { cancelInteractions } from '../../server/playerUtils';
 import { CombatDefinitions, compileGraph, LogicContext, LogicGraph, mapLogic } from '../../server/sdk';
 import { createServerMap, setTile } from '../../server/serverMap';
 import type { IClient, ServerMap } from '../../server/serverInterfaces';
-import { obstruction } from '../../common/trace';
+import { loadTerrain } from '../../server/terrain';
 import { World } from '../../server/world';
 import { mockClient } from '../mocks';
 
@@ -66,6 +69,24 @@ describe('Map combat', () => {
 		world.now += 120001;
 		combat.update();
 		expect(world.getEntityById(body.id)).undefined;
+	});
+
+	it('slows a swimming NPC in water and still stops at a solid pixel', () => {
+		loadTerrain();
+		const combat = new Combat(world, map, { ...defs, npcs: { swimmer: { ...defs.npcs.scout, swims: true } } });
+		for (let x = 5; x < 8; x++) for (let y = 2; y < 5; y++) setTile(map, x, y, TileType.Water);
+		map.regions.forEach(region => updateTileIndices(region, map));
+		expect(combat.spawnNpc('swimmer', [6, 3.5], () => {})).null;
+		const npc = combat.spawnNpc('swimmer', [8, 3.5], () => {})!;
+		const { body } = combat.get(npc)!;
+		expect(combat.moveNpc(npc, [4, 3.5])).true;
+		for (let i = 0; i < 6; i++) body.advance!(.2);
+		expect(isInWaterAt(map, body.x, body.y)).true;
+		const x = body.x;
+		body.advance!(.2);
+		expect(body.x).closeTo(x - .2, .001);
+		fence(6);
+		expect(combat.moveNpc(npc, [4, 3.5])).false;
 	});
 
 	it('sweeps both directions across a one-pixel obstacle and debits precisely one round per accepted hit', () => {
@@ -190,5 +211,99 @@ describe('Map combat', () => {
 		logic.remove(ref);
 		expect(b.ctx.health(b.npc)).null;
 		expect(map.regions.flatMap(r => r.entities)).length(2);
+	});
+
+	it('keeps a queued death handler from changing a replacement session', () => {
+		const logic = mapLogic(world, map);
+		logic.registerCombat(defs);
+		let read: () => number | null;
+		const sign = logic.add({ id: 'target', sprite: 'barrel', x: 5, y: 4 }, {
+			use(ctx, { actor }) {
+				if (ctx.health(actor)) {
+					ctx.damage(actor, 100);
+					ctx.leaveCombat(actor);
+				}
+				ctx.enterCombat(actor);
+				read = () => ctx.health(actor);
+			},
+			death(ctx, { actor }) {
+				ctx.damage(actor, 10);
+				ctx.send(ctx.self, 'afterDeath');
+			},
+			message: { afterDeath(ctx, { actor }) { ctx.damage(actor, 20); } },
+		});
+		const e = logic.entity(sign)!;
+		e.interact!(e, client);
+		world.now += 300;
+		e.interact!(e, client);
+		expect(read!()).equal(100);
+	});
+
+	it('keeps combat ownership across a delayed reply through a second object', () => {
+		const logic = mapLogic(world, map);
+		logic.registerCombat(defs);
+		let read: () => number | null;
+		const relay = logic.add({ id: 'relay', sprite: 'barrel', x: 7, y: 4 }, {
+			message: {
+				wait(ctx, { source }) { ctx.after(1, () => ctx.send(source, 'reply')); },
+			},
+		});
+		const sign = logic.add({ id: 'target', sprite: 'barrel', x: 5, y: 4 }, {
+			use(ctx, { actor }) {
+				ctx.leaveCombat(actor);
+				ctx.enterCombat(actor);
+				ctx.damage(ctx.spawnNpc('scout', [8, 3.5]), 40);
+				read = () => ctx.health(actor);
+			},
+			death(ctx) { ctx.send(relay, 'wait'); },
+			message: { reply(ctx, { actor }) { ctx.damage(actor, 10); } },
+		});
+		const e = logic.entity(sign)!;
+		e.interact!(e, client);
+		world.now += 300;
+		e.interact!(e, client);
+		world.now += 750;
+		logic.update(0, world.now / 1000);
+		expect(read!()).equal(100);
+		world.now += 300;
+		logic.update(0, world.now / 1000);
+		expect(read!()).equal(90);
+	});
+
+	it('runs delays after NPC death only while the original combat session is active', () => {
+		const logic = mapLogic(world, map);
+		logic.registerCombat(defs);
+		let calls = 0;
+		const sign = logic.add({ id: 'target', sprite: 'barrel', x: 5, y: 4 }, {
+			use(ctx, { actor }) {
+				ctx.leaveCombat(actor);
+				ctx.enterCombat(actor);
+				ctx.damage(ctx.spawnNpc('scout', [8, 3.5]), 40);
+			},
+			death(ctx, { source }) {
+				if (source) ctx.after(1, () => calls++);
+			},
+		});
+		const e = logic.entity(sign)!;
+		e.interact!(e, client);
+		world.now += 300;
+		e.interact!(e, client);
+		world.now += 750;
+		logic.update(0, world.now / 1000);
+		expect(calls).equal(0);
+		world.now += 300;
+		logic.update(0, world.now / 1000);
+		expect(calls).equal(1);
+	});
+
+	it('reserves a distant respawn position immediately for the next revival in the same tick', () => {
+		world.maps.push(map = createServerMap('large', MapType.None, 4, 2, TileType.Grass));
+		const a = join(27), b = join(28);
+		const combat = new Combat(world, map, defs);
+		const refs = [a, b].map(c => combat.join(c, () => {})!);
+		for (const ref of refs) expect(combat.damage(ref, 100)).true;
+		for (const ref of refs) expect(combat.respawn(ref, 'home')).true;
+		expect([a.pony.x, b.pony.x]).eql([3, 4]);
+		expect(a.pony.region).equal(map.regions[0]);
 	});
 });

@@ -232,6 +232,14 @@ describe('ServerActions', () => {
 	});
 
 	describe('select()', () => {
+		it('does not retain another instance through a rejected prop selection', () => {
+			const other = createServerMap('', 0, 1, 1);
+			world.maps.push(other);
+			const prop = world.addEntity(serverEntity(0, 1, 1, 2), other);
+			serverActions.select(prop.id, SelectFlags.FetchInfo);
+			expect(client.selected).undefined;
+		});
+
 		it('sets selected entity', () => {
 			const entity = serverEntity(1);
 			stub(world, 'getEntityById').withArgs(123).returns(entity);

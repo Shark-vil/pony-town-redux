@@ -155,6 +155,16 @@ export class PartyService {
 		}
 	}
 	clientDisconnected(client: IClient) {
+		// An unanswered invitation can belong to more than one party. Disconnect is not a rejection.
+		for (let i = this.parties.length - 1; i >= 0; i--) {
+			const waiting = this.parties[i];
+			const invite = waiting.pending.find(p => p.client === client);
+			if (!invite) continue;
+			removeItem(waiting.pending, invite);
+			this.notificationService.removeNotification(client, invite.notificationId);
+			this.sendPartyUpdateToAll(waiting);
+			this.cleanupParty(waiting);
+		}
 		const party = client.party;
 
 		if (party) {
@@ -171,13 +181,6 @@ export class PartyService {
 					this.destroyParty(party);
 				}
 			}, LEADER_TIMEOUT);
-		} else {
-			const pendingParty = this.parties.find(p => p.pending.some(x => x.client === client));
-
-			if (pendingParty) {
-				remove(pendingParty.pending, x => x.client === client);
-				this.sendPartyUpdateToAll(pendingParty);
-			}
 		}
 	}
 	remove(leader: IClient, client: IClient) {

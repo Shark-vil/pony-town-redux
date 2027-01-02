@@ -90,6 +90,30 @@ describe('Survival view', () => {
 		expect(palettes.every(p => p.refs === 0)).true;
 	});
 
+	it('bounds repeated supply inputs and keeps refused orders out of the send queue', () => {
+		const { modes, net, server } = open();
+		const clock = useFakeTimers();
+		try {
+			net.receive(1, wave.id, JSON.stringify({
+				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
+			}));
+			net.receive(2, kit.id, JSON.stringify({
+				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', shopping: true, reply: '', west: '', east: '',
+			}));
+			const buy = net.panel!.actions.find(a => a.label.includes('rounds'))!;
+			for (let i = 0; i < 40; i++) buy.run();
+			expect(server.modeCommand.callCount).equal(4);
+			expect(net.panel!.status).contain('Wait');
+			clock.tick(1000);
+			expect(server.modeCommand.callCount).equal(4);
+			buy.run();
+			expect(server.modeCommand.callCount).equal(5);
+		} finally {
+			clock.restore();
+			modes.close();
+		}
+	});
+
 	it('previews and cancels without spending, then submits a single confirmed placement', () => {
 		const { modes, net, server } = open();
 		net.receive(1, wave.id, JSON.stringify({

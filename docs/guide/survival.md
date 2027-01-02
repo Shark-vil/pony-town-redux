@@ -53,7 +53,7 @@ Both signs use [the same registration and SDK implementation](/source/src/ts/mod
 
 Each extra member adds one enemy per wave, up to 12. Change the [wave table](/source/src/ts/modes/survival/server/rules.ts.txt) and [prices](/source/src/ts/modes/survival/shared/messages.ts.txt), run `npm run build` and restart both processes. [The controller](/source/src/ts/modes/survival/server/run.ts.txt) separates the shared phase from each defender's supplies. [The view](/source/src/ts/modes/survival/client/index.ts.txt) uses the channel's local panel for buttons and lets a private Logic prompt take priority. Nearby viewers see the [weapon and flash](/source/src/ts/modes/survival/client/equipment.ts.txt).
 
-[The horde](/source/src/ts/modes/survival/server/horde.ts.txt) walks directly when clear, otherwise it resumes [A*](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per enemy each tick. An exhausted search switches to the first obstacle on the direct approach. Ordinary walls withstand three strikes and barricades five. [Removal](/source/src/ts/modes/survival/server/defenses.ts.txt) changes real collision and invalidates routes.
+[The horde](/source/src/ts/modes/survival/server/horde.ts.txt) walks directly when clear and swims after players who leave the shore. When blocked, each enemy resumes [A*](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick, even as the target moves. An exhausted search switches to the first obstacle on the direct approach. Ordinary walls withstand three strikes and barricades five. [Removal](/source/src/ts/modes/survival/server/defenses.ts.txt) changes real collision and invalidates routes.
 
 ## Register combat on a map
 
@@ -63,7 +63,7 @@ Call `mapLogic(world, map).registerCombat(definitions)` once per live map. The t
 | --- | --- |
 | `health` | Starting and respawn health from 1 to 10,000 |
 | `spawns` | Named groups of 1–128 in-map tile vectors. Each attempt picks the first vacant, walkable point. |
-| `npcs` | Name, pony appearance, health and speed from 0.1 to 6 tiles per second |
+| `npcs` | Name, pony appearance, health and speed from 0.1 to 6 tiles per second. Set `swims: true` to allow movement through water at half speed. Spawning still requires dry ground. |
 | `weapons` | Damage and starting rounds from 1 to 10,000, range above zero through 32 tiles and cooldown from 100 to 60,000 milliseconds |
 
 Each registry holds up to 64 definitions. Keys start with a lowercase ASCII letter and contain up to 32 lowercase letters, digits, hyphens or underscores. Use integers for health, damage, rounds and cooldown. Sessions and NPCs share a 128-entry limit. An object can own 16 live NPCs. A map accepts up to 16 spawns per tick. NPCs expire after two minutes.
@@ -72,7 +72,7 @@ Each registry holds up to 64 definitions. Keys start with a lowercase ASCII lett
 | --- | --- | --- |
 | `enterCombat(actor)`, `leaveCombat(actor)` | `player.enterCombat`, `player.leaveCombat` | Enter from the actor's live Use in range. This spends the same one attempt as a registered operation or Finish Use. Leaving removes that object's session and owned NPCs. |
 | `health(ref)`, `damage(ref, amount)` | `player.health`, `object.health`, `player.damage`, `object.damage` | Read HP or apply 1–10,000 damage. A dead player has zero HP. A dead NPC disappears. |
-| `Behavior.death` | `event.death` | Fires once at zero. Actor is the participating player. Source is the defeated NPC's retired reference, or null for player death. |
+| `Behavior.death` | `event.death` | Fires once at zero. Actor is the participating player. Source is the defeated NPC's retired reference, or null for player death. Queued events and delays for that combat session expire when the player leaves it. |
 | `respawn(actor, key)` | `player.respawn` | Restore a dead player at a safe point in the registered group. Refuses an occupied group. |
 | `spawnNpc(kind, at)`, `moveNpc(ref, at)` | `object.spawnNpc`, `object.moveNpc` | Spawn on vacant ground and use the returned object reference. Start a clear straight leg of up to eight tiles. A later obstruction stops movement. |
 | `equip(actor, key)`, `ammo(actor)`, `refill(actor, rounds)` | `player.equip`, `player.ammo`, `player.refill` | Equip a different registered weapon or refill up to 10,000 rounds. Changing equipment keeps the cooldown. |

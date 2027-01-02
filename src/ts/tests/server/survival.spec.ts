@@ -9,6 +9,7 @@ import { obstruction } from '../../common/trace';
 import { selectMode } from '../../modes/server';
 import { makeArena } from '../../modes/survival/server/layout';
 import { search } from '../../modes/survival/server/path';
+import { rules } from '../../modes/survival/server/rules';
 import { startRun } from '../../modes/survival/server/run';
 import { equipment, fire, kit, ready, roster, schema, shop, shot, wave } from '../../modes/survival/shared/messages';
 import { activeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
@@ -123,6 +124,24 @@ describe('Zombie Survival', () => {
 		});
 	}
 
+	it('unblocks all parties waiting for the same disconnected invitee', () => {
+		const a = join(), b = join(), c = join();
+		parties.invite(a.c, c.c);
+		parties.invite(b.c, c.c);
+		expect(a.read(roster).pending).true;
+		expect(b.read(roster).pending).true;
+		c.c.offline = true;
+		world.leaveClient(c.c);
+		parties.clientDisconnected(c.c);
+		expect(a.read(roster).pending).false;
+		expect(b.read(roster).pending).false;
+		expect(c.c.notifications).empty;
+		expect(parties.parties).empty;
+		a.vote();
+		b.vote();
+		expect(world.maps).length(3);
+	});
+
 	it('invalidates votes even when a party adds and removes a member between two ticks', () => {
 		const a = join(), b = join(), c = join();
 		invite(a.c, b.c);
@@ -188,6 +207,16 @@ describe('Zombie Survival', () => {
 		expect(players[0].read(wave)).include({ phase: 'Prepare', players: PARTY_LIMIT });
 		tick(20000);
 		expect(players[0].read(wave).left).equal(12);
+	});
+
+	it('keeps enough revival positions that no defender can occupy two at once', () => {
+		const { map } = makeArena(world, 'full');
+		const spots = rules.spawns.cabin.map(([x, y]) => ({ x, y })).filter(p => !obstruction(map, p, p));
+		expect(spots.length).at.least(PARTY_LIMIT);
+		for (const at of spots) {
+			const occupied = spots.filter(p => Math.abs(p.x - at.x) <= 1.6 && Math.abs(p.y - at.y) <= .8);
+			expect(occupied).eql([at]);
+		}
 	});
 
 	it('charges the buyer only after both sections are clear and keeps the other instance untouched', () => {
@@ -339,9 +368,55 @@ describe('Zombie Survival', () => {
 		defend(b);
 		expect(a.values.has(shot.id)).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
-		expect(a.read(kit)).include({ hp: 100, credits: 75 });
+		expect(a.read(kit)).include({ hp: 100, credits: 75, ammo: 16, reply: 'Wave cleared · +40 credits, +4 rounds.' });
 		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).undefined;
 		expect(a.read(equipment).pistol).members([a.c.pony.id, b.c.pony.id]);
+	});
+
+	it('can reach the southern edge of the cabin past the rubble when both gates are boarded', () => {
+		const a = join();
+		a.vote();
+		tick();
+		tick();
+		tick();
+		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
+		expect(a.read(kit).credits).equal(0);
+		Object.assign(a.c.pony, { x: 14, y: 20 });
+		tick(20000);
+		for (let i = 0; i < 450 && a.read(kit).hp === 100; i++) tick();
+		expect(a.read(kit).hp).lessThan(100);
+	});
+
+	it('still breaches a sealed cabin when the target paces across a tile boundary', () => {
+		const a = join();
+		a.vote();
+		tick();
+		tick();
+		tick();
+		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
+		const blocked = (x: number) => obstruction(a.c.map, { x: x - 1, y: 16 }, { x: x + 1, y: 16 });
+		expect(blocked(10) && blocked(22)).not.undefined;
+		tick(20000);
+		for (let i = 0; i < 250 && blocked(10) && blocked(22); i++) {
+			a.c.pony.x = i % 2 ? 15.9 : 16.1;
+			tick();
+		}
+		expect(blocked(10) && blocked(22)).undefined;
+	});
+
+	it('can pursue and bite a player swimming off the eastern shore', () => {
+		const a = join();
+		a.vote();
+		tick();
+		tick();
+		tick();
+		Object.assign(a.c.pony, { x: 30.5, y: 16.5 });
+		tick();
+		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).not.undefined;
+		expect(obstruction(a.c.map, a.c.pony, a.c.pony, false)).undefined;
+		tick(20000);
+		for (let i = 0; i < 150 && a.read(kit).hp === 100; i++) tick();
+		expect(a.read(kit).hp).lessThan(100);
 	});
 
 	it('breaches the first reachable barricade and charges the entire party once per death', () => {
@@ -390,13 +465,18 @@ describe('Zombie Survival', () => {
 		world.sparseUpdate(world.now);
 		expect(world.maps).not.include(second);
 		expect(activeChannel(second)).undefined;
+		expect(b.c.map).equal(lobby);
+		expect(b.c.pony.region).undefined;
+		expect(b.c.regions).empty;
 		expect(a.read(wave).phase).equal('Prepare');
 		tick(21000);
 		expect(a.read(wave).phase).equal('Defend');
 		for (let i = 0; i < 350 && a.read(wave).phase === 'Defend'; i++) tick();
 		expect(a.read(wave).phase).equal('Defeat');
+		a.c.selected = prop;
 		tick(5100);
 		expect(a.c.map).equal(lobby);
+		expect(a.c.selected).undefined;
 		expect(a.read(roster).ready).empty;
 		world.sparseUpdate(world.now);
 		expect(world.maps).length(1);

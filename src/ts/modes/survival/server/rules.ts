@@ -14,8 +14,9 @@ for (const part of [sick.mane!, sick.backMane!, sick.tail!]) {
 }
 
 export const seats: Vector[] = [];
-for (const y of [16, 17, 15, 18, 19, 13, 14]) {
-	for (const x of [15.5, 16.5, 14.5, 17.5, 13.5, 18.5, 12.5, 19.5, 11.5, 20.5]) seats.push([x, y]);
+// Space the centres beyond the 1.6 × 0.8 occupancy check so each pony can block only one seat.
+for (const y of [16, 17, 15, 18, 14, 19, 13, 20, 12]) {
+	for (const column of [0, 1, -1, 2, -2, 3, -3]) seats.push([16 + column * 1.625, y]);
 }
 
 // Counts are for a solo run. Each teammate adds one enemy, up to 12 in a wave.
@@ -32,5 +33,5 @@ export const rules: CombatDefinitions = {
 		pistol: { damage: 20, range: 8, cooldownMs: 480, rounds: 12 },
 		rifle: { damage: 40, range: 11, cooldownMs: 640, rounds: 12 },
 	},
-	npcs: { zombie: { name: 'Zombie', health: 40, speed: 1.1, appearance: syncLockedPonyInfo(sick) } },
+	npcs: { zombie: { name: 'Zombie', health: 40, speed: 1.1, swims: true, appearance: syncLockedPonyInfo(sick) } },
 };

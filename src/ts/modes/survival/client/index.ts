@@ -9,6 +9,20 @@ import { barricade, fire, gates, kit, pack, prices, ready, roster, schema, shop,
 import { dress } from './equipment';
 
 export const survivalClient = uiClientMode(schema, net => {
+	// Match the channel's four commands per second. Never replay a refused purchase.
+	const presses: number[] = [];
+	function menuInput() {
+		if (!net.panel) return false;
+		const now = performance.now();
+		while (presses.length && now - presses[0] >= 1000) presses.shift();
+		if (presses.length >= 4) {
+			net.panel.status = 'Wait a moment and try again.';
+			return false;
+		}
+		presses.push(now);
+		return true;
+	}
+
 	net.on(roster, data => {
 		if (!data) return;
 		const mine = data.ready.includes(net.game?.playerId || 0);
@@ -21,7 +35,7 @@ export const survivalClient = uiClientMode(schema, net => {
 			text: status + (names.length ? '\nReady · ' + names.join(', ') : ''),
 			actions: [{
 				label: (mine ? 'Cancel ready' : 'Ready') + ' · ' + names.length + '/' + data.members, disabled: data.pending,
-				run: () => net.send(ready, { revision: data.revision, value: !mine }),
+				run() { if (menuInput()) net.send(ready, { revision: data.revision, value: !mine }); },
 			}],
 		};
 	});
@@ -69,7 +83,9 @@ export const survivalClient = uiClientMode(schema, net => {
 		const { phase, seconds, round, rounds, penalty, left } = state;
 		const { hp, weapon, ammo, credits, shopping, reply } = mine;
 		const actions: ModePanel['actions'] = [];
-		const offer = (item: string, label: string) => actions.push({ label, run: () => net.send(shop, { item, round }) });
+		const offer = (item: string, label: string) => actions.push({
+			label, run() { if (menuInput()) net.send(shop, { item, round }); },
+		});
 		let status = hint || reply;
 		let text = hp + ' HP · ' + ammo + ' rounds · ' + credits + ' credits';
 		if (!shopping || phase !== 'Prepare') preview = undefined;
@@ -91,6 +107,7 @@ export const survivalClient = uiClientMode(schema, net => {
 					}
 				};
 				actions.push({ label: 'Build ' + side + ' · ' + prices.barricade, disabled: !!reason, run() {
+					if (!menuInput()) return;
 					preview = undefined;
 					net.send(shop, { item: side, round });
 					draw();

@@ -1,17 +1,17 @@
 import type { Point } from '../../../common/interfaces';
-import { obstruction } from '../../../common/trace';
 import { distance } from '../../../common/utils';
 import type { Combat } from '../../../server/combat';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { Defenses } from './defenses';
-import { search } from './path';
+import { obstacle, search } from './path';
 
 interface Chase {
 	ref: string;
 	id: number;
 	attackAt: number;
 	plan?: {
-		key: string;
+		goal: Point;
+		revision: number;
 		search: ReturnType<typeof search>;
 		path?: Point[] | null;
 	};
@@ -71,7 +71,7 @@ export class Horde {
 	}
 
 	private chase(zombie: Chase, body: Point, target: string, range: number, now: number) {
-		const goal = this.combat.get(target)!.body, hit = obstruction(this.map, body, goal);
+		const goal = this.combat.get(target)!.body, hit = obstacle(this.map, body, goal);
 		const move = (at: Point) => this.combat.moveNpc(zombie.ref, [at.x, at.y]);
 		const approach = (length: number) => {
 			const scale = Math.min(6, length) / range;
@@ -90,12 +90,15 @@ export class Horde {
 			return;
 		}
 
-		const key = [target, Math.floor(goal.x), Math.floor(goal.y), this.defenses.revision].join('/');
-		if (zombie.plan?.key !== key) {
+		// Finish the search even if a defender is pacing. A clear step from an unreachable goal is still unreachable.
+		const old = zombie.plan;
+		if (!old || old.revision !== this.defenses.revision || old.path !== undefined &&
+			(old.path && distance(old.goal, goal) > 1.5 || obstacle(this.map, old.goal, goal))) {
 			move(body);
-			zombie.plan = { key, search: search(this.map, body, { x: goal.x, y: goal.y }) };
+			const at = { x: goal.x, y: goal.y };
+			zombie.plan = { goal: at, revision: this.defenses.revision, search: search(this.map, body, at) };
 		}
-		const plan = zombie.plan;
+		const plan = zombie.plan!;
 		// At most 12 zombies, each with a resumable search. Pending is distinct from unreachable.
 		for (let i = 0; i < 24 && plan.path === undefined; i++) {
 			const step = plan.search.next();

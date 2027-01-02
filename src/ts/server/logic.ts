@@ -15,7 +15,7 @@ import {
 } from '../common/logic';
 import { placementFootprint } from '../common/elevation';
 import { completeUse, liveClearance, waitForReturn } from './placement';
-import { Combat, CombatDefinitions } from './combat';
+import { Combat, CombatDefinitions, CombatOwner } from './combat';
 import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
 import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
@@ -75,7 +75,7 @@ interface Instance {
 	solid: 'sprite' | 'block';
 	inside: Set<string>;
 	timers: Map<string, number>;
-	delays: { due: number; actor: string | null; source: string | null; run(): void }[];
+	delays: { due: number; actor: string | null; source: string | null; session?: CombatOwner; run(): void }[];
 }
 
 const QUEUE_LIMIT = 256, EVENTS_PER_PUMP = 64, OBJECT_LIMIT = 256;
@@ -118,7 +118,7 @@ export class MapLogic {
 	private disposed = false;
 	private keys = new Map<string, string>();
 	private placed = { claimed: new Map<string, string>(), exchanges: new Map<string, number>() };
-	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: Use }[] = [];
+	private queue: { target: Instance; run: Handler; event: LogicEvent; use?: Use; session?: CombatOwner }[] = [];
 	private memory = new Map<string, Value>();
 	private owners = new Map<string, string>();
 	private pumping = false;
@@ -334,8 +334,9 @@ export class MapLogic {
 		}
 	}
 
-	private pending({ actor, source }: Pick<LogicEvent, 'actor' | 'source'>) {
-		return (!actor || this.client(actor)) && (!source || this.objects.has(source));
+	private pending({ actor, source, session }: Instance['delays'][number]) {
+		return (!actor || this.client(actor)) && (!source || this.objects.has(source)) &&
+			(!session || this.combat?.get(actor)?.owner === session);
 	}
 
 	dispose() {
@@ -542,13 +543,16 @@ export class MapLogic {
 		for (const actor of before) if (!now.has(actor)) this.emit(object, object.behavior.exit, { actor });
 	}
 
-	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: Use): void {
+	private emit(target: Instance, run: Handler | undefined, event: Partial<LogicEvent> = {}, use?: Use, inherited?: CombatOwner): void {
 		if (!run || !target.alive) return;
 		if (this.queue.length >= QUEUE_LIMIT) {
 			logger.warn('Logic event queue is full', this.map.id);
 			return;
 		}
-		this.queue.push({ target, run, use, event: { actor: null, source: null, value: null, ...event } });
+		// Keep the originating session through relays. A reply can outlive a leave and re-entry.
+		const owner = this.combat?.get(event.actor ?? null)?.owner;
+		const session = inherited && inherited.actor === event.actor ? inherited : owner?.object === target.ref ? owner : undefined;
+		this.queue.push({ target, run, use, session, event: { actor: null, source: null, value: null, ...event } });
 	}
 
 	// Events never run inside each other. Mutual messages continue on later ticks instead of recursing.
@@ -557,8 +561,9 @@ export class MapLogic {
 		this.pumping = true;
 		try {
 			for (let i = 0; i < EVENTS_PER_PUMP && this.queue.length; i++) {
-				const { target, run, event, use } = this.queue.shift()!;
-				if (target.alive) this.safely('o:' + target.place.id, () => run(this.context(target, event, use), event));
+				const { target, run, event, use, session } = this.queue.shift()!;
+				if (session && this.combat?.get(event.actor)?.owner !== session) continue;
+				if (target.alive) this.safely('o:' + target.place.id, () => run(this.context(target, event, use, session), event));
 			}
 		} finally {
 			this.pumping = false;
@@ -607,16 +612,19 @@ export class MapLogic {
 		}
 	}
 
-	private context(owner: Instance, event: LogicEvent, use?: Use): LogicContext {
+	private context(owner: Instance, event: LogicEvent, use?: Use, session?: CombatOwner): LogicContext {
 		const self = owner.ref;
 		const { actor } = event, combat = this.combat;
-		let session = combat?.get(actor)?.owner;
 		const participant = () => actor && owner.alive && !owner.removing && this.client(actor);
 		const permitted = (ref: string | null) => {
 			const scope = combat?.get(ref)?.owner;
 			return scope && scope === session && scope.object === self && scope.actor === actor && participant() ? ref : null;
 		};
-		const death = (ref: string) => this.emit(owner, owner.behavior.death, { actor, source: ref === actor ? null : ref });
+		const death = (ref: string) => {
+			// A defeated NPC is event data. Delays depend on the session, not a live message sender.
+			const run = owner.behavior.death;
+			if (run) this.emit(owner, (ctx, e) => run(ctx, { ...e, source: ref === actor ? null : ref }), { actor });
+		};
 		const viewer = (ref?: string | null) => {
 			if (!owner.alive || !ref) return;
 			// A TypeScript Use handler may also supply the current actor's character ID.
@@ -662,7 +670,7 @@ export class MapLogic {
 					const other = declared(listener, name);
 					if (other?.scope !== 'map' || address(listener, other) !== key) continue;
 				}
-				this.emit(listener, handler, { actor, source: self, value });
+				this.emit(listener, handler, { actor, source: self, value }, undefined, session);
 			}
 		};
 		const delayed = (seconds: number) => {
@@ -728,13 +736,13 @@ export class MapLogic {
 				const handlers = target?.behavior.message;
 				const run = handlers && Object.hasOwn(handlers, message) ? handlers[message] : undefined;
 				if (!target || !run || this.queue.length >= QUEUE_LIMIT) return false;
-				this.emit(target, run, { actor: event.actor, source: self, value });
+				this.emit(target, run, { actor, source: self, value }, undefined, session);
 				return true;
 			},
 			after: (seconds, run) => {
 				const due = delayed(seconds);
 				if (owner.delays.length >= PENDING_LIMIT) throw new Error('Too many pending delays');
-				if (owner.alive) owner.delays.push({ due, actor: event.actor, source: event.source, run });
+				if (owner.alive) owner.delays.push({ due, actor, source: event.source, session, run });
 			},
 			startTimer: (name, seconds) => {
 				const due = delayed(seconds);

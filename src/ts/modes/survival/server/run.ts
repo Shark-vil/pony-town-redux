@@ -133,9 +133,11 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 				combat.equip(p.ref, 'pistol');
 			} else {
 				p.credits += 40;
-				combat.respawn(p.ref, 'cabin');
-				combat.refill(p.ref, 4);
-				p.reply = 'Wave cleared · +40 credits, +4 rounds.';
+				if (!combat.get(p.ref)?.health && !combat.respawn(p.ref, 'cabin')) {
+					p.reply = 'No safe respawn spot · +40 credits.';
+					continue;
+				}
+				p.reply = combat.refill(p.ref, 4) ? 'Wave cleared · +40 credits, +4 rounds.' : 'Wave cleared · +40 credits.';
 			}
 		}
 	}

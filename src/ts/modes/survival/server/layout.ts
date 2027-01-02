@@ -78,7 +78,8 @@ export function makeArena(world: World, instance: string) {
 		art.barrel(11, 19.8), art.rock2(11.8, 19.8), art.rock3(12.2, 20.25),
 		art.crate3A(20.5, 19.75), art.lanternOn(21.3, 19.75),
 		art.torchOn(9.4, 14.8), art.torchOn(22.6, 14.8),
-		art.rock(9, 17.8), art.rock2(9.4, 18.1), art.rock(23, 17.9),
+		// Keep the approach to both barricades clear even when defenders hug the south wall.
+		art.rock(9, 19.5), art.rock2(9.4, 19.8), art.rock(23, 19.5),
 	]) world.addEntity(prop, map);
 	return { map, defenses, crate };
 }

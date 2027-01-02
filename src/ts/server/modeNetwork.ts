@@ -242,14 +242,14 @@ export class ModeChannel {
 	}
 }
 
-export function closeChannel(client: IClient) {
+export function closeChannel(client: IClient, disconnecting = false) {
 	const session = sessions.get(client);
 	if (!session) return true;
-	// Revoke immediately. If the close frame fails, the next sync still owes it to this viewer.
+	// Retry a missed close on the next sync, unless this client is leaving the world.
 	session.closing = true;
-	if (client.isConnected && !client.offline && !trySend(() => client.modeMessage(session.ticket, ++session.next, '', ''))) return false;
-	sessions.delete(client);
-	return true;
+	const closed = !client.isConnected || client.offline || trySend(() => client.modeMessage(session.ticket, ++session.next, '', ''));
+	if (closed || disconnecting) sessions.delete(client);
+	return closed;
 }
 
 /** Flush after region updates. Slow state changes coalesce to the latest snapshot. */

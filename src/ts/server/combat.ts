@@ -7,10 +7,12 @@ import { isScalar, objectPrefix, playerPrefix, SPAWN_LIMIT, Vector } from '../co
 import { roundPosition } from '../common/positionUtils';
 import { obstruction } from '../common/trace';
 import { distance } from '../common/utils';
+import { isInWaterAt } from '../common/worldMap';
 import { encryptInfo } from './characterUtils';
 import { moveTowards, setEntityName, updateEntity, updateEntityVelocity } from './entityUtils';
 import { modeClientReady } from './modeNetwork';
 import { teleportTo } from './playerUtils';
+import { updateRegion } from './regionUtils';
 import type { IClient, ServerEntity, ServerMap } from './serverInterfaces';
 import { findEntitiesInBounds } from './serverMap';
 import type { World } from './world';
@@ -18,7 +20,7 @@ import type { World } from './world';
 /** @inline */
 interface Weapon { damage: number; range: number; cooldownMs: number; rounds: number; }
 /** @inline */
-interface Npc { name: string; appearance: PonyInfo; health: number; speed: number; }
+interface Npc { name: string; appearance: PonyInfo; health: number; speed: number; swims?: boolean; }
 
 /** Only a server map builder supplies these definitions. Graphs select entries by key. */
 export interface CombatDefinitions {
@@ -28,18 +30,19 @@ export interface CombatDefinitions {
 	npcs: Record<string, Npc>;
 }
 
-interface Owner { object: string; actor: string; }
+export interface CombatOwner { object: string; actor: string; }
 interface Fighter {
 	ref: string;
 	body: ServerEntity;
 	health: number;
-	owner?: Owner;
+	owner?: CombatOwner;
 	death: (ref: string) => void;
 	valid: () => boolean;
 	weapon: string;
 	ammo: number;
 	nextShot: number;
 	speed: number;
+	swims?: boolean;
 }
 
 const amount = (n: number) => Number.isInteger(n) && n > 0 && n <= 10000;
@@ -69,10 +72,10 @@ export class Combat {
 		this.weapons = entries(definitions.weapons, w => amount(w.damage) && amount(w.rounds) && Number.isFinite(w.range) && w.range > 0 && w.range <= 32 &&
 			Number.isInteger(w.cooldownMs) && w.cooldownMs >= 100 && w.cooldownMs <= 60000);
 		this.npcs = entries(definitions.npcs, n => amount(n.health) && Number.isFinite(n.speed) && n.speed >= .1 && n.speed <= 6 &&
-			isScalar('string', n.name) && !!n.name.trim());
+			(n.swims === undefined || typeof n.swims === 'boolean') && isScalar('string', n.name) && !!n.name.trim());
 	}
 
-	join(client: IClient, death: Fighter['death'], owner?: Owner) {
+	join(client: IClient, death: Fighter['death'], owner?: CombatOwner) {
 		const { pony: body, interactionRevision, characterId } = client;
 		const valid = () => client.map === this.map && modeClientReady(this.world, client) &&
 			client.pony === body && client.characterId === characterId && client.interactionRevision === interactionRevision;
@@ -120,11 +123,13 @@ export class Combat {
 		if (!at) return false;
 		updateEntityVelocity(f.body, 0, 0, this.world.now / 1000);
 		teleportTo(f.body.client, at.x, at.y);
+		// Make this point occupied for the next revival in the same tick.
+		updateRegion(f.body, this.map);
 		f.health = this.definitions.health;
 		return true;
 	}
 
-	spawnNpc(id: string, position: Vector, death: Fighter['death'], owner?: Owner) {
+	spawnNpc(id: string, position: Vector, death: Fighter['death'], owner?: CombatOwner) {
 		const npc = this.npcs.get(id);
 		if (!npc || this.disposed || !this.world.maps.includes(this.map) || this.map.editorInterrupted ||
 			this.fighters.size >= 128 || !isScalar('vector', position)) return null;
@@ -151,7 +156,7 @@ export class Combat {
 		const valid = () => this.world.now < expires && !!body.region && this.world.maps.includes(this.map) &&
 			!this.map.editorInterrupted && (!owner || !!this.get(owner.actor));
 		this.fighters.set(ref, {
-			ref, body, valid, owner, death, health: npc.health, speed: npc.speed, weapon: '', ammo: 0, nextShot: 0,
+			ref, body, valid, owner, death, health: npc.health, speed: npc.speed, swims: npc.swims, weapon: '', ammo: 0, nextShot: 0,
 		});
 		return ref;
 	}
@@ -160,8 +165,8 @@ export class Combat {
 	moveNpc(ref: string | null, position: Vector) {
 		const f = this.get(ref);
 		if (!f?.speed || !isScalar('vector', position)) return false;
-		const { body, speed } = f, to = point(position);
-		if (distance(body, to) > 8 || obstruction(this.map, body, to)) return false;
+		const { body, speed, swims } = f, to = point(position);
+		if (distance(body, to) > 8 || obstruction(this.map, body, to, !swims)) return false;
 		const stop = () => {
 			body.advance = undefined;
 			updateEntityVelocity(body, 0, 0, this.world.now / 1000);
@@ -171,9 +176,11 @@ export class Combat {
 			return true;
 		}
 		body.advance = delta => {
-			const last = distance(body, to) <= Math.min(delta, .2) * speed;
-			const step = last ? to : { x: body.x + body.vx * Math.min(delta, .2), y: body.y + body.vy * Math.min(delta, .2) };
-			if (!this.get(ref) || obstruction(this.map, body, step)) return stop();
+			// Match client prediction in updatePosition at the shoreline.
+			const dt = Math.min(delta, .2) * (swims && isInWaterAt(this.map, body.x, body.y) ? .5 : 1);
+			const last = distance(body, to) <= dt * speed;
+			const step = last ? to : { x: body.x + body.vx * dt, y: body.y + body.vy * dt };
+			if (!this.get(ref) || obstruction(this.map, body, step, !swims)) return stop();
 			body.x = step.x;
 			body.y = step.y;
 			if (last) stop();

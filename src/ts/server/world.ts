@@ -322,7 +322,7 @@ export class World {
 		if (map.usage === MapUsage.Party && !ownsMapInstance(map, client)) {
 			info.flags &= ~(MapFlags.EditableEntities | MapFlags.EditableTiles | MapFlags.EditableWalls);
 		}
-		cancelInteractions(client, publishing);
+		cancelInteractions(client, publishing ? 'publish' : undefined);
 		client.mapState(info, map.state);
 		refreshEditorAccess(this, client, map);
 		this.sendChatCommands(client, map);
@@ -352,6 +352,7 @@ export class World {
 	}
 	actualSwitchToMap(client: IClient, map: ServerMap, x: number, y: number) {
 		unsubscribeFromAllRegions(client, false);
+		if (client.map.admit && !client.selected?.client) client.selected = undefined;
 
 		if (client.pony.region) {
 			removeFromRegion(client.pony, client.pony.region, client.map);
@@ -413,7 +414,7 @@ export class World {
 	cancelMapInteractions(map: ServerMap) {
 		this.forPublishedPlayers(map, client => {
 			client.editorDraft = undefined;
-			cancelInteractions(client, true);
+			cancelInteractions(client, 'publish');
 		});
 	}
 	private resolveSystemSpeakers(client: IClient) {
@@ -984,7 +985,7 @@ timingStart('updateCamera + updateSubscriptions');
 		removeItem(this.joinQueue, client);
 		// A kick leaves immediately. Its later socket close can arrive after the pony ID was reused.
 		if (!removeItem(this.clients, client)) return;
-		cancelInteractions(client);
+		cancelInteractions(client, 'disconnect');
 
 		const friends = findAllOnlineFriends(this, client);
 
@@ -1009,6 +1010,14 @@ timingStart('updateCamera + updateSubscriptions');
 		}
 
 		unsubscribeFromAllRegions(client, true);
+		if (client.map.admit) {
+			// Offline party members outlive transient maps. A later socket close saves a valid lobby position.
+			client.pony.region = undefined;
+			client.selected = undefined;
+			client.map = this.getMainMap();
+			this.resetToSpawn(client);
+			resetClientUpdates(client);
+		}
 		if (this.clientsByAccount.get(client.accountId) === client) this.clientsByAccount.delete(client.accountId);
 		this.offlineClients.push(client);
 
