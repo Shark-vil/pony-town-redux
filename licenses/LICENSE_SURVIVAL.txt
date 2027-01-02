@@ -1,0 +1,77 @@
+Pony Town Redux — weapons, Night Mart and Zombie Survival audio
+
+Pony Town Redux contributors make the original assets listed below available
+under the Creative Commons Attribution 4.0 International license (CC BY 4.0)
+to the extent they hold rights in those assets.
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+You may share and adapt these assets for any purpose, including commercial
+use. Credit Pony Town Redux contributors, link to the license and indicate
+changes. Keep the attribution and license notices with redistributed files.
+Do not imply endorsement. Do not apply additional legal or technological
+restrictions that prevent recipients from exercising the licensed rights.
+
+Suggested credit
+  Night Mart, weapon art and survival audio by Pony Town Redux contributors
+  (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).
+  Audio generated with OpenAI Sound.
+
+Original pixel art
+  The weapons, effects, station entrances and street and store pieces were
+  drawn from original pixel layouts for this project. The license also
+  covers their individual copies in the compiled sprite sheets.
+
+  assets-source/sprites-palette/siegeAsphalt.png
+  assets-source/sprites-palette/siegeAxe.png
+  assets-source/sprites-palette/siegeBarrier.png
+  assets-source/sprites-palette/siegeCurb.png
+  assets-source/sprites-palette/siegeHotel.png
+  assets-source/sprites-palette/siegeLight.png
+  assets-source/sprites-palette/siegeLine.png
+  assets-source/sprites-palette/siegeLitter.png
+  assets-source/sprites-palette/siegeMarketEast.png
+  assets-source/sprites-palette/siegeMarketSign.png
+  assets-source/sprites-palette/siegeMarketWest.png
+  assets-source/sprites-palette/siegePiercer.png
+  assets-source/sprites-palette/siegeRegister.png
+  assets-source/sprites-palette/siegeSedan.png
+  assets-source/sprites-palette/siegeTiles.png
+  assets-source/sprites-palette/siegeTower.png
+  assets-source/sprites-palette/siegeTunnelEast.png
+  assets-source/sprites-palette/siegeTunnelWest.png
+  assets-source/sprites-palette/siegeVan.png
+  assets-source/sprites-palette/survivalAura.png
+  assets-source/sprites-palette/survivalFlare.png
+  assets-source/sprites-palette/survivalHit.png
+  assets-source/sprites-palette/survivalPistol.png
+  assets-source/sprites-palette/survivalRifle.png
+  assets-source/sprites-palette/survivalSaddle.png
+  assets-source/sprites-palette/weaponBat.png
+  assets-source/sprites-palette/weaponBitePistol.png
+
+Original sound effects
+  Generated with OpenAI Sound and edited for isolated in-game playback.
+  The two reports are individual shots. The other clips are two creature
+  calls, a bite, wood breaking and the air rush of a swinging weapon.
+
+  assets/sounds/survival/bite.wav
+  assets/sounds/survival/boards.wav
+  assets/sounds/survival/groan.wav
+  assets/sounds/survival/pistol.wav
+  assets/sounds/survival/rifle.wav
+  assets/sounds/survival/snarl.wav
+  assets/sounds/survival/swing.wav
+
+Nightwatch
+  Original instrumental generated with OpenAI Sound, edited into a 48 s
+  loop with a four-second overlap. Both files encode the same track.
+
+  assets/music/nightwatch.mp3
+  assets/music/nightwatch.webm
+
+No third-party audio recordings or game artwork were imported for these
+files. The license applies only to the material identified above. Existing
+Pony Town characters, terrain, props, other music and third-party assets
+keep their respective licenses, including when used in the same scene or
+packed in the same atlas. See LICENSE_ART.txt and LICENSE_MUSIC.txt.

@@ -16,6 +16,7 @@ Pony Town Redux distributes its code under the [MIT License](LICENSE).
 - The 16 AI-generated Linden furniture and decor sprites use [CC BY 4.0](licenses/LICENSE_LINDEN_SPRITES.txt). Commercial use and modification are allowed with attribution.
 - The imported hoofstep library has [its own credits and license terms](licenses/LICENSE_HOOFSTEPS.txt).
 - The five synthesized interface and building sound effects use [CC BY 4.0](licenses/LICENSE_UI_SFX.txt). Commercial use and modification are allowed with attribution.
+- The [weapon and Night Mart sprites, combat sounds and Nightwatch music](licenses/LICENSE_SURVIVAL.txt) use CC BY 4.0. The file lists each source and credits the AI-generated audio.
 
 To discuss licensing, contact `ponytownhelp@gmail.com`.
 
