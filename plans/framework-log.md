@@ -1689,3 +1689,7 @@ Production build, type check, lint, source and compiled architecture checks and 
 ## 2027-01-02 · Plan removable examples and richer authoring tools
 
 Reviewed the registries, SDK callers, both panel contracts, editor storage, Logic object lifetimes and character rendering at `e96e995d`. Added the [mode authoring roadmap](framework/README.md) and linked seven cards from the [plan index](README.md#mode-authoring-and-verification). Kept the earlier static build and distribution trials as historical evidence. The four build combinations, visual fixture and migration exercises are proposed acceptance checks. This planning pass changed documentation only.
+
+## 2027-01-02 · Clean sprite build for PR 5
+
+Reproduced [the failed Linux job](https://github.com/Shark-vil/pony-town-redux/actions/runs/53267500360/job/164960238007) in a fresh worktree with the CI configuration. The sprite generator reached weapon audio through the client mode registry before Gulp created the asset revision manifest. Moved the browser registrations to [runtime.ts](../src/ts/modes/runtime.ts). The clean sprite pass now generates the catalogue and terrain. Checked clean lint and the architecture fixture for both entry points.

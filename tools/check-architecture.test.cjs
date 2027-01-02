@@ -99,7 +99,11 @@ test('the compiler and each worker have their own checked process entry', t => {
 
 test('both entry points share mode data, with views confined to the browser', t => {
 	const files = {
-		'bootstrap.ts': "import './modes/client';",
+		'bootstrap.ts': "import './modes/client'; import './modes/runtime';",
+		'tools/game-data.ts': "import '../modes/client';",
+		'modes/runtime.ts': "import './sample/client';",
+		'modes/sample/client/index.ts': "import '../../../generated/rev';",
+		'generated/rev.ts': 'export {};',
 		'server/server.ts': "import '../modes/server';",
 		'modes/server.ts': "import './sample/server';",
 		'modes/sample/server/index.ts': "import '../../shared';",
@@ -114,6 +118,9 @@ test('both entry points share mode data, with views confined to the browser', t 
 	assert.deepEqual(result.errors, []);
 	for (const graph of [result.source, result.runtime]) {
 		assert.ok(graph.entries['bootstrap.ts'].includes('modes/sample/shared/entities.ts'));
+		assert.ok(graph.entries['bootstrap.ts'].includes('generated/rev.ts'));
+		assert.ok(graph.entries['tools/game-data.ts'].includes('modes/sample/client/entities.ts'));
+		assert.ok(!graph.entries['tools/game-data.ts'].includes('generated/rev.ts'));
 		assert.ok(graph.entries['server/server.ts'].includes('modes/sample/shared/entities.ts'));
 		assert.ok(!graph.entries['server/server.ts'].includes('modes/client.ts'));
 		assert.ok(!graph.entries['bootstrap.ts'].includes('modes/server.ts'));

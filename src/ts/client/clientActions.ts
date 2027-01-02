@@ -1,7 +1,7 @@
 import { NgZone } from '@angular/core';
 import { SocketClient } from 'ag-sockets/dist/browser';
 import { GameClient } from '../common/clientContracts';
-import { clientModes } from '../modes/client';
+import { clientModes } from '../modes/runtime';
 import { ModeConnection } from './modeNetwork';
 import type { ScriptReport } from '../common/scriptReport';
 import {

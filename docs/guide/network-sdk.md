@@ -118,7 +118,7 @@ export const meadowClient: ClientMode = {
 };
 ```
 
-In [modes/client.ts](/source/src/ts/modes/client.ts.txt), import `meadowClient` from `'./meadow/client'` and append it to the existing list as `export const clientModes: ClientMode[] = [survivalClient, meadowClient];`. Keep the pine view and checks.
+In [modes/runtime.ts](/source/src/ts/modes/runtime.ts.txt), import `meadowClient` from `'./meadow/client'` and append it to the existing list as `export const clientModes: ClientMode[] = [survivalClient, townClient, meadowClient];`. Register sprite views and artwork checks in [modes/client.ts](/source/src/ts/modes/client.ts.txt). Sprite generation loads that catalogue before the asset revision manifest exists.
 
 ## 4. Test, diagnose and remove
 

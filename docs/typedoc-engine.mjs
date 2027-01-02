@@ -4,7 +4,7 @@ import sdk from './typedoc.mjs'
 // Each entry also supplies a local source listing for the same game revision.
 const root = resolve(sdk.basePath, 'src/ts')
 const modules = [
-	'modes/server', 'modes/shared', 'modes/client',
+	'modes/server', 'modes/shared', 'modes/client', 'modes/runtime',
 	'common/modeNetwork', 'server/modeNetwork', 'client/modeNetwork',
 	'common/serverContracts', 'common/clientContracts', 'common/interfaces', 'common/adminInterfaces',
 	'common/mapEditor', 'common/blueprint', 'common/logic', 'common/logicGraph', 'common/trader', 'client/spriteProject', 'common/scriptReport', 'common/encoders/updateEncoder', 'common/encoders/updateDecoder',

@@ -20,6 +20,7 @@ function packageTarget(id) {
 }
 
 function owner(name) {
+	if (name === 'modes/runtime.ts') return 'browser';
 	const mode = /^modes\/(?:(server|shared|client)\.ts|[^/]+\/(server|shared|client)\/.+)$/.exec(name);
 	if (mode) return { server: 'server', shared: 'common', client: 'browser' }[mode[1] || mode[2]];
 	if (/^(client|graphics|components)\//.test(name) || /^bootstrap.*\.ts$/.test(name)) return 'browser';
