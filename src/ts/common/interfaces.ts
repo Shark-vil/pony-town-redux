@@ -322,6 +322,8 @@ export interface Collider {
 	h: number;
 	tall: boolean;
 	exact: boolean;
+	/** Blocks ground and air movement by players, but lets scripted NPCs and traces through. */
+	playersOnly?: boolean;
 }
 
 export const enum InteractAction {

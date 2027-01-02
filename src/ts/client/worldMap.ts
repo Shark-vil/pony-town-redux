@@ -515,7 +515,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 	const map = game.map;
 
 	for (const entity of map.entitiesMoving) {
-		updatePosition(entity, delta, map);
+		updatePosition(entity, delta, map, entity === game.player);
 	}
 
 	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;

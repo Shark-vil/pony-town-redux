@@ -11,7 +11,7 @@ import { liveClearance } from '../../../server/placement';
 import { findEntitiesInBounds } from '../../../server/serverMap';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { World } from '../../../server/world';
-import { barricade, gates } from '../shared/messages';
+import { barricade, doorway, gates, store } from '../shared/messages';
 
 type Edge = { x: number; y: number; type: TileType; };
 interface Block { edges: Edge[]; hits: number; }
@@ -32,7 +32,7 @@ export class Defenses {
 
 	constructor(private world: World, private map: ServerMap) {
 		this.walls = new WallController(world, map, woodenWalls);
-		this.walls.top = 11;
+		this.walls.top = store.top;
 		map.controllers.push(this.walls);
 	}
 
@@ -43,19 +43,19 @@ export class Defenses {
 
 	check(side: 'west' | 'east'): string {
 		const x = gates[side];
-		for (const y of [15, 16]) {
+		for (const y of doorway) {
 			if (!this.walls.canEdit(x, y, TileType.WallV) || this.walls.hasWall(x, y, TileType.WallV)) return 'Already barricaded.';
 			const area = liveClearance(placementFootprint(woodenWalls.wallVShort(x, y + .5)));
 			if (findEntitiesInBounds(this.map, area).some(e => e.type === PONY_TYPE)) return 'Move clear of the doorway.';
 		}
-		return obstruction(this.map, { x, y: 15.3 }, { x, y: 16.7 }) ? 'The entrance is blocked.' : '';
+		return obstruction(this.map, { x, y: store.y - .7 }, { x, y: store.y + .7 }) ? 'The entrance is blocked.' : '';
 	}
 
 	barricade(side: 'west' | 'east'): string | undefined {
 		const refused = this.check(side);
 		if (refused) return refused;
 		const x = gates[side];
-		const edges = [15, 16].map(y => ({ x, y, type: TileType.WallV }));
+		const edges = doorway.map(y => ({ x, y, type: TileType.WallV }));
 		for (const { y, type } of edges) this.walls.setWall(x, y, type, barricade);
 		this.blocks.add({ edges, hits: 5 });
 		this.revision++;

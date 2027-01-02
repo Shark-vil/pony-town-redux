@@ -9,7 +9,7 @@ import { distance } from '../../../common/utils';
 import { attackInput, dress, standardViews, WeaponView } from '../../../client/weapons/equipment';
 import { siegeAxe_2, siegePiercer_2 } from '../../../generated/sprites';
 import { weapons } from '../shared/weapons';
-import { arms, barricade, gates, kit, pack, prices, ready, roster, schema, shop, strike, wave } from '../shared/messages';
+import { arms, barricade, doorway, gates, kit, pack, prices, ready, roster, schema, shop, store, strike, wave } from '../shared/messages';
 import { combatSound, offerSound } from './sound';
 
 const views = {
@@ -112,10 +112,10 @@ export const survivalClient = uiClientMode(schema, net => {
 				status = reason || 'Block this doorway for the whole party?';
 				net.preview = (batch, season) => {
 					batch.globalAlpha = .65;
-					if (reason) batch.drawRect(0xff5454ff, x - 4, 15 * tileHeight, 8, 2 * tileHeight);
+					if (reason) batch.drawRect(0xff5454ff, x - 4, doorway[0] * tileHeight, 8, 2 * tileHeight);
 					else {
-						for (const y of [15, 16]) drawWall(batch, barricade, 17, x, (y + .5) * tileHeight, false, season);
-						for (const y of [15, 16, 17]) drawWall(batch, barricade, 4, x, y * tileHeight + 3, false, season);
+						for (const y of doorway) drawWall(batch, barricade, 17, x, (y + .5) * tileHeight, false, season);
+						for (const y of [...doorway, store.y + 1]) drawWall(batch, barricade, 4, x, y * tileHeight + 3, false, season);
 					}
 				};
 				actions.push({ label: 'Build ' + side + ' · ' + prices.barricade, disabled: !!reason, run() {

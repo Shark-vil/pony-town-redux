@@ -26,5 +26,7 @@ export const schema = contract('survival', uiPanelMessage('survival'), uiEventMe
 
 export const prices = { ammo: 10, barricade: 20, rifle: 40, axe: 30, piercer: 60 };
 export const pack = 8;
-export const gates = { west: 10, east: 22 };
+export const store = { x: 32, y: 24, top: 19, bottom: 29 };
+export const gates = { west: store.x - 6, east: store.x + 6 };
+export const doorway = [store.y - 1, store.y];
 export const barricade = { material: 0, color: 1, height: 0, season: 0 };

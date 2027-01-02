@@ -123,3 +123,7 @@ The 32 × 24 grid and the existing 17 × 11 pistol, 36 × 11 rifle and 19 × 14 
 ### Town armory and Survival loadout
 
 Added left-facing palette sprites for the horizontal bite pistol (26 × 8), bat (27 × 7), fire axe (26 × 13) and Piercer (37 × 13). The pistol with a downward grip is reserved for levitation. A short air swish accompanies the 14-frame swing. The melee pivot is at (31, 43) in head coordinates or (20, 42) in the magic pose. The two Survival additions use the same poses and attack protocol as the standard weapons.
+
+### Night Mart
+
+The 64 × 48 island uses 32 × 24 art pixels per tile. The store facade spans three 128 × 108 panels at y = 19.25, behind the existing supply box. The two 128 × 140 station roofs sort at y = 26 in front of the spawn lanes. Reserve the bright accents for the store name, the metro signs, signal lights and weapons. Compare the entrances at dusk and under attack. Keep the floor, street markings and litter in the decal pass.

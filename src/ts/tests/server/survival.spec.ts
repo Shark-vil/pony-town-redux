@@ -1,10 +1,11 @@
 import '../lib';
 import { expect } from 'chai';
+import { isStaticCollision, updatePosition } from '../../common/collision';
 import { PARTY_LIMIT } from '../../common/constants';
 import { barrel } from '../../common/entities';
 import { logicUiMessages } from '../../common/logicUi';
 import { frame, Message } from '../../common/modeNetwork';
-import { EntityFlags } from '../../common/interfaces';
+import { EntityFlags, EntityState } from '../../common/interfaces';
 import { obstruction } from '../../common/trace';
 import { distance } from '../../common/utils';
 import { selectMode } from '../../modes/server';
@@ -201,7 +202,7 @@ describe('Zombie Survival', () => {
 		expect(world.switchToMap(c.c, first, 16, 16)).false;
 	});
 
-	it('allocates distinct clear positions for a full roster and caps the first wave', () => {
+	it('allocates distinct clear positions for a full roster and bounds concurrent spawns', () => {
 		const players = Array.from({ length: PARTY_LIMIT }, join);
 		startRun(world, lobby, players.map(p => p.c), 'full');
 		const seats = new Set<string>();
@@ -213,7 +214,9 @@ describe('Zombie Survival', () => {
 		for (let i = 0; i <= PARTY_LIMIT; i++) tick();
 		expect(players[0].read(wave)).include({ phase: 'Prepare', players: PARTY_LIMIT });
 		tick(20000);
-		expect(players[0].read(wave).left).equal(12);
+		expect(players[0].read(wave).left).equal(4 + PARTY_LIMIT - 1);
+		for (let i = 0; i < 80; i++) tick();
+		expect(players[0].read(wave).targets.length).at.most(12);
 	});
 
 	it('keeps enough revival positions that no defender can occupy two at once', () => {
@@ -237,15 +240,15 @@ describe('Zombie Survival', () => {
 		expect(b.read(kit).shopping).false;
 		expect(c.read(kit).shopping).false;
 		const buy = (item: string) => a.send(shop, { item, round: 1 });
-		const blocked = (client: IClient) => !!obstruction(client.map, { x: 8, y: 16 }, { x: 12, y: 16 });
+		const blocked = (client: IClient) => !!obstruction(client.map, { x: 24, y: 24 }, { x: 28, y: 24 });
 		buy('open');
 		expect(a.read(kit).shopping).true;
-		b.c.pony.x = 10;
+		b.c.pony.x = 26;
 		buy('west');
 		expect(a.read(kit).credits).equal(40);
 		expect(a.read(kit).reply).contain('clear');
 		expect(blocked(a.c)).false;
-		b.c.pony.x = 16;
+		b.c.pony.x = 32;
 		buy('west');
 		buy('west');
 		expect(a.read(kit).credits).equal(20);
@@ -257,7 +260,7 @@ describe('Zombie Survival', () => {
 		buy('ammo');
 		buy('east');
 		expect(a.read(kit)).include({ credits: 10, ammo: 20, reply: 'Not enough credits.' });
-		a.c.pony.x = 8;
+		a.c.pony.x = 24;
 		buy('ammo');
 		expect(a.read(kit)).include({ credits: 10, ammo: 20, reply: 'Move closer to the supply crate.' });
 		expect(b.read(kit).ammo).equal(12);
@@ -266,7 +269,7 @@ describe('Zombie Survival', () => {
 	it('resumes A* around the cabin, searches to exhaustion, then reopens a passage after a breach', () => {
 		const { map, defenses } = makeArena(world, 'test');
 		world.maps.push(map);
-		const start = { x: 6, y: 16 }, goal = { x: 16, y: 16 };
+		const start = { x: 22.5, y: 24 }, goal = { x: 32, y: 24 };
 		const route = () => {
 			const work = search(map, start, goal);
 			for (let i = 0; i < 1500; i++) {
@@ -277,7 +280,7 @@ describe('Zombie Survival', () => {
 		};
 		expect(defenses.barricade('west')).undefined;
 		const path = route()!;
-		expect(path.some(p => p.x > 22)).true;
+		expect(path.some(p => p.x > 38)).true;
 		path.forEach((p, i) => expect(obstruction(map, i ? path[i - 1] : start, p)).undefined);
 		expect(defenses.barricade('east')).undefined;
 		expect(route()).null;
@@ -286,11 +289,11 @@ describe('Zombie Survival', () => {
 		expect(obstruction(map, start, goal)).undefined;
 		expect(route()).not.empty;
 		expect(defenses.strike(hit)).false;
-		const prop = world.addEntity(barrel(10, 16), map);
+		const prop = world.addEntity(barrel(26, 24), map);
 		expect(defenses.barricade('west')).equal('The entrance is blocked.');
 		expect(defenses.strike(obstruction(map, start, goal)!)).false;
 		world.removeEntity(prop, map);
-		const outside = { x: 14.5, y: 8 }, inside = { x: 14.5, y: 16 };
+		const outside = { x: 30.5, y: 31 }, inside = { x: 30.5, y: 24 };
 		const wall = obstruction(map, outside, inside)!;
 		for (let i = 0; i < 3; i++) expect(defenses.strike(wall)).true;
 		expect(obstruction(map, outside, inside)).undefined;
@@ -300,8 +303,8 @@ describe('Zombie Survival', () => {
 		let hit;
 		for (let i = 0; i < 500 && a.read(wave).phase === 'Defend'; i++) {
 			tick();
-			if (i % 7) continue;
-			const { range } = rules.weapons[a.read(kit).weapon];
+			const { range, cooldownMs } = rules.weapons[a.read(kit).weapon];
+			if (i % Math.ceil(cooldownMs / 100)) continue;
 			const target = a.read(wave).targets.map(id => world.getEntityById(id)).find(t =>
 				t && distance(a.c.pony, t) <= range && !obstruction(a.c.map, a.c.pony, t, false));
 			if (target) {
@@ -325,6 +328,9 @@ describe('Zombie Survival', () => {
 		expect(a.read(kit)).include({ weapon: 'pistol', credits: 40, reply: 'The rifle unlocks in wave 2.' });
 		tick(20000);
 		tick();
+		expect(a.read(wave).targets).empty;
+		expect(a.read(wave).left).equal(4);
+		for (let i = 0; i < 17; i++) tick();
 		const first = a.read(wave).targets[0], second = b.read(wave).targets[0];
 		const shoot = (id: number) => {
 			const target = world.getEntityById(id)!;
@@ -339,7 +345,7 @@ describe('Zombie Survival', () => {
 		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
 		expect(a.c.map.state.environment!.pausedAt).lessThan(20);
-		expect(a.read(kit)).include({ credits: 80, ammo: 10 });
+		expect(a.read(kit)).include({ credits: 80, ammo: 8 });
 		expect(b.read(kit).ammo).equal(12);
 		expect(b.values.has(shot.id)).false;
 		a.send(shop, { item: 'open', round: 2 });
@@ -351,11 +357,15 @@ describe('Zombie Survival', () => {
 		tick(18000);
 		expect(defend(a)!.hits[0].lethal).true;
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
+		a.send(shop, { item: 'open', round: 3 });
+		a.send(shop, { item: 'piercer', round: 3 });
+		expect(a.read(kit)).include({ credits: 20, weapon: 'piercer', ammo: 14 });
 		tick(18000);
+		expect(a.read(wave).left).equal(14);
 		defend(a);
 		expect(a.read(wave).phase).equal('Victory');
 		expect(a.c.map.state.environment!.pausedAt).lessThan(6);
-		expect(a.read(kit).ammo).equal(4);
+		expect(a.read(kit).ammo).lessThan(14);
 		tick(5100);
 		expect(a.c.map).equal(lobby);
 		expect(a.read(roster).ready).empty;
@@ -394,13 +404,15 @@ describe('Zombie Survival', () => {
 		expect(b.read(kit).credits).equal(0);
 		a.c.hides.add(b.c.accountId);
 		expect(b.read(equipment).find(g => g.weapon === 'pistol')!.players).eql([b.c.pony.id]);
+		// The second player covers the first from the back of the shop.
+		Object.assign(b.c.pony, { x: 32, y: 27 });
 		tick(20000);
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
 		const enemy = b.read(wave).targets.map(id => world.getEntityById(id)!)
 			.sort((left, right) => distance(b.c.pony, left) - distance(b.c.pony, right))[0];
 		const channel = activeChannel(b.c.map)!;
-		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 15, y: 16, wall: false });
+		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 31, y: 24, wall: false });
 		expect(b.c.lastPacket).lessThan(world.now);
 		const result = b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
 		expect(b.c.lastPacket).equal(world.now);
@@ -424,7 +436,7 @@ describe('Zombie Survival', () => {
 		tick();
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		expect(a.read(kit).credits).equal(0);
-		Object.assign(a.c.pony, { x: 14, y: 20 });
+		Object.assign(a.c.pony, { x: 30, y: 28 });
 		tick(20000);
 		for (let i = 0; i < 450 && a.read(kit).hp === 100; i++) tick();
 		expect(a.read(kit).hp).lessThan(100);
@@ -437,29 +449,47 @@ describe('Zombie Survival', () => {
 		tick();
 		tick();
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
-		const blocked = (x: number) => obstruction(a.c.map, { x: x - 1, y: 16 }, { x: x + 1, y: 16 });
-		expect(blocked(10) && blocked(22)).not.undefined;
+		const blocked = (x: number) => obstruction(a.c.map, { x: x - 1, y: 24 }, { x: x + 1, y: 24 });
+		expect(blocked(26) && blocked(38)).not.undefined;
 		tick(20000);
-		for (let i = 0; i < 250 && blocked(10) && blocked(22); i++) {
-			a.c.pony.x = i % 2 ? 15.9 : 16.1;
+		for (let i = 0; i < 250 && blocked(26) && blocked(38); i++) {
+			a.c.pony.x = i % 2 ? 31.9 : 32.1;
 			tick();
 		}
-		expect(blocked(10) && blocked(22)).undefined;
+		expect(blocked(26) && blocked(38)).undefined;
 	});
 
-	it('can pursue and bite a player swimming off the eastern shore', () => {
+	it('keeps walkers and flyers near the store, conceals the spawn and recovers an outside teleport', () => {
 		const a = join();
 		a.vote();
 		tick();
 		tick();
 		tick();
-		Object.assign(a.c.pony, { x: 30.5, y: 16.5 });
+		const { map, pony } = a.c;
+		expect(map).include({ width: 64, height: 48 });
+		const platform = { x: 20.75, y: 23.6 };
+		expect(obstruction(map, platform, { x: 25, y: 23.6 })).undefined;
+		for (const state of [0, EntityState.Flying]) {
+			const walker = { ...pony, ...platform, state, flags: EntityFlags.CanCollide };
+			expect(isStaticCollision(walker, map)).true;
+			Object.assign(walker, { x: 24, vx: -6, vy: 0 });
+			updatePosition(walker, .8, map);
+			expect(walker.x).at.least(22);
+			Object.assign(walker, { x: 24, y: 28 });
+			updatePosition(walker, .95, map);
+			expect(walker.x).at.least(20);
+		}
+		Object.assign(pony, { x: 55, y: 24 });
 		tick();
-		expect(obstruction(a.c.map, a.c.pony, a.c.pony)).not.undefined;
-		expect(obstruction(a.c.map, a.c.pony, a.c.pony, false)).undefined;
+		expect(pony).include({ x: 32, y: 24 });
 		tick(20000);
-		for (let i = 0; i < 150 && a.read(kit).hp === 100; i++) tick();
-		expect(a.read(kit).hp).lessThan(100);
+		tick();
+		const zombie = map.regions.flatMap(r => r.entities).find(e => e.name === 'Zombie')!;
+		expect(zombie.x).lessThan(22);
+		expect(a.read(wave).targets).empty;
+		for (let i = 0; i < 20; i++) tick();
+		expect(zombie.x).greaterThan(22);
+		expect(a.read(wave).targets).include(zombie.id);
 	});
 
 	it('breaches the first reachable barricade and charges the entire party once per death', () => {
@@ -473,8 +503,8 @@ describe('Zombie Survival', () => {
 		a.read(kit);
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		expect(a.read(kit).credits).equal(0);
-		b.c.pony.x = 18;
-		b.c.pony.y = 19;
+		b.c.pony.x = 34;
+		b.c.pony.y = 27;
 		tick(20000);
 		expect(a.read(wave).phase).equal('Defend');
 		for (let i = 0; i < 450 && a.read(kit).hp && b.read(kit).hp; i++) tick();

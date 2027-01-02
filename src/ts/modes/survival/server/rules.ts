@@ -2,34 +2,41 @@ import type { Vector } from '../../../common/logic';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
 import type { CombatDefinitions } from '../../../server/sdk';
 import { weapons } from '../shared/weapons';
+import { store } from '../shared/messages';
 
-const sick = createDefaultPony();
-sick.coatFill = '829a66';
-sick.eyeColorRight = 'fc5339';
-sick.eyeWhites = '592f3a';
-sick.fangs = 1;
-sick.mane!.type = 7;
-for (const part of [sick.mane!, sick.backMane!, sick.tail!]) {
-	part.lockFills![0] = false;
-	part.fills![0] = '3b5352';
+function infected(coat: string, mane: string, style: number) {
+	const sick = createDefaultPony();
+	sick.coatFill = coat;
+	sick.eyeColorRight = 'fc5339';
+	sick.eyeWhites = '592f3a';
+	sick.fangs = 1;
+	sick.mane!.type = style;
+	for (const part of [sick.mane!, sick.backMane!, sick.tail!]) {
+		part.lockFills![0] = false;
+		part.fills![0] = mane;
+	}
+	return syncLockedPonyInfo(sick);
 }
 
 export const seats: Vector[] = [];
 // Space the centres beyond the 1.6 × 0.8 occupancy check so each pony can block only one seat.
-for (const y of [16, 17, 15, 18, 14, 19, 13, 20, 12]) {
-	for (const column of [0, 1, -1, 2, -2, 3, -3]) seats.push([16 + column * 1.625, y]);
+for (const row of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+	for (const column of [0, 1, -1, 2, -2, 3, -3]) seats.push([store.x + column * 1.625, store.y + row]);
 }
 
-// Counts are for a solo run. Each teammate adds one enemy, up to 12 in a wave.
 export const waves = [
-	{ count: 3, interval: 1800, prepare: 20000 },
-	{ count: 5, interval: 1450, prepare: 18000 },
-	{ count: 7, interval: 1150, prepare: 18000 },
+	{ count: 4, interval: 1650, prepare: 20000 },
+	{ count: 8, interval: 1250, prepare: 18000 },
+	{ count: 14, interval: 900, prepare: 18000 },
 ];
 
 export const rules: CombatDefinitions = {
 	health: 100,
 	spawns: { cabin: seats },
 	weapons,
-	npcs: { zombie: { name: 'Zombie', health: 40, speed: 1.1, swims: true, appearance: syncLockedPonyInfo(sick) } },
+	npcs: {
+		zombie: { name: 'Zombie', health: 40, speed: 1.1, appearance: infected('829a66', '3b5352', 7) },
+		runner: { name: 'Runner', health: 30, speed: 1.9, appearance: infected('bab066', '953e32', 11) },
+		brute: { name: 'Brute', health: 65, speed: 1, appearance: infected('8e7788', '3c354a', 14) },
+	},
 };

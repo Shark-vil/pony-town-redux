@@ -11,6 +11,7 @@ import { obstacle, search } from './path';
 interface Chase {
 	ref: string;
 	id: number;
+	exit?: number;
 	attackAt: number;
 	plan?: {
 		goal: Point;
@@ -20,7 +21,7 @@ interface Chase {
 	};
 }
 
-const entrances = [[6, 15.5], [26, 16.5], [6.5, 17], [25.5, 14], [6, 14], [26, 17]] as const;
+const entrances = [[20.75, 23.6], [43.25, 24.4], [20.75, 24.6], [43.25, 23.4]] as const;
 const activeLimit = 12;
 
 export class Horde {
@@ -29,11 +30,14 @@ export class Horde {
 	private next = 0;
 
 	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private remaining: number,
-		private interval: number) { }
+		private interval: number, private round: number) { }
 
 	get left() { return this.remaining + this.zombies.size; }
-	get targets() { return [...this.zombies.keys()]; }
-	target(id: number) { return this.zombies.get(id)?.ref || null; }
+	get targets() { return [...this.zombies.values()].filter(z => !z.exit).map(z => z.id); }
+	target(id: number) {
+		const zombie = this.zombies.get(id);
+		return zombie && !zombie.exit ? zombie.ref : null;
+	}
 
 	clear() {
 		for (const zombie of this.zombies.values()) this.combat.remove(zombie.ref);
@@ -43,12 +47,15 @@ export class Horde {
 
 	update(now: number, players: string[]) {
 		if (this.remaining && this.zombies.size < activeLimit && now >= this.spawnAt) {
-			const at = entrances[this.next++ % entrances.length];
+			const at = entrances[this.next % entrances.length];
+			const kind = this.round >= 3 && this.next % 5 === 3 ? 'brute' :
+				this.round >= 2 && this.next % 3 === 1 ? 'runner' : 'zombie';
 			let id = 0;
-			const ref = this.combat.spawnNpc('zombie', at, () => this.zombies.delete(id));
+			const ref = this.combat.spawnNpc(kind, at, () => this.zombies.delete(id));
 			if (ref) {
+				this.next++;
 				id = this.combat.get(ref)!.body.id;
-				this.zombies.set(id, { ref, id, attackAt: now });
+				this.zombies.set(id, { ref, id, attackAt: now, exit: at[0] < 32 ? 22.35 : 41.65 });
 				this.remaining--;
 			}
 			this.spawnAt = now + (ref ? this.interval : 200);
@@ -56,8 +63,17 @@ export class Horde {
 		for (const zombie of this.zombies.values()) {
 			const body = this.combat.get(zombie.ref)?.body;
 			if (!body) {
+				this.combat.remove(zombie.ref);
 				this.zombies.delete(zombie.id);
 				continue;
+			}
+			// Walk out from under the station before acquiring a target or accepting hits.
+			if (zombie.exit) {
+				if (Math.abs(body.x - zombie.exit) > .02) {
+					if (!body.vx) this.combat.moveNpc(zombie.ref, [zombie.exit, body.y]);
+					continue;
+				}
+				zombie.exit = undefined;
 			}
 			let nearest = Infinity, target: string | undefined;
 			for (const ref of players) {

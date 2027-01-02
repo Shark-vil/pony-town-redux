@@ -4,13 +4,14 @@ import { randomPoint } from '../../../common/utils';
 import { Combat } from '../../../server/combat';
 import { canUseObject } from '../../../server/entityUtils';
 import { modeClientReady } from '../../../server/modeNetwork';
+import { teleportTo } from '../../../server/playerUtils';
 import { createChannel } from '../../../server/sdk';
 import type { IClient, ServerMap } from '../../../server/serverInterfaces';
 import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
 import { reportAttack, visibleWeapons } from '../../../server/weapons';
-import { arms, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { arms, equipment, fire, kit, pack, prices, schema, shop, store, wave } from '../shared/messages';
 import { Horde } from './horde';
 import { makeArena } from './layout';
 import { rules, seats, waves } from './rules';
@@ -175,8 +176,12 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 		update() {
 			let arrived = 0;
 			for (const [c, p] of roster) {
-				if (c.map === map && modeClientReady(world, c)) arrived++;
-				else if (!c.isConnected || c.offline || !world.clients.includes(c) || c.map !== map && !c.isSwitchingMap) {
+				if (c.map === map && modeClientReady(world, c)) {
+					arrived++;
+					// A correction or teleport can land beyond the perimeter without crossing a collider.
+					const { x, y } = c.pony;
+					if (x < 20 || x >= 44 || y < 19 || y >= 32) teleportTo(c, store.x, store.y);
+				} else if (!c.isConnected || c.offline || !world.clients.includes(c) || c.map !== map && !c.isSwitchingMap) {
 					if (p.ref) combat.remove(p.ref);
 					roster.delete(c);
 				}
@@ -199,7 +204,10 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 				updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 20.85 } });
 				until = world.now + 90000;
 				const plan = waves[round - 1];
-				horde = new Horde(map, defenses, combat, Math.min(12, plan.count + roster.size - 1), plan.interval);
+				const extra = Math.max(0, roster.size - 1);
+				const count = Math.min(40 + round * 20, plan.count + extra * round);
+				const interval = Math.max(420, plan.interval / (1 + extra * .17));
+				horde = new Horde(map, defenses, combat, count, interval, round);
 				return;
 			}
 			phase = 'Return';

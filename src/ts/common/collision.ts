@@ -2,7 +2,7 @@ import { Entity, IMap, Region, EntityFlags } from './interfaces';
 import { clamp } from './utils';
 import { toWorldX, toWorldY } from './positionUtils';
 import { isInWaterAt } from './worldMap';
-import { getRegionGlobal } from './region';
+import { getRegionGlobal, playerBarrier } from './region';
 import { tileWidth, tileHeight, PONY_TYPE, REGION_SIZE, REGION_WIDTH, REGION_HEIGHT } from './constants';
 import { isInTheAir, isFlying, isPonyFlying, isPonyStanding, isPonySitting, isPonyLying, isMoving } from './entityUtils';
 
@@ -80,7 +80,7 @@ function isPonyColliding<T extends Region | undefined>(x: number, y: number, map
 	const rx = clamp(Math.floor((x - region.x * REGION_SIZE) * tileWidth), 0, REGION_WIDTH);
 	const ry = clamp(Math.floor((y - region.y * REGION_SIZE) * tileHeight), 0, REGION_HEIGHT);
 	const pixel = region.collider[rx + ry * REGION_WIDTH];
-	const mask = flying ? 2 : 1;
+	const mask = (flying ? 2 : 1) | playerBarrier;
 
 	return (pixel & mask) !== 0;
 }
@@ -103,7 +103,7 @@ export function isColliding(x: number, y: number, mask: number, map: IMap<Region
 	}
 }
 
-export function updatePosition(entity: Entity, delta: number, map: IMap<Region | undefined>) {
+export function updatePosition(entity: Entity, delta: number, map: IMap<Region | undefined>, player = true) {
 	const ex = entity.x;
 	const ey = entity.y;
 	const speed = (!isFlying(entity) && isInWaterAt(map, ex, ey)) ? 0.5 : 1.0;
@@ -121,7 +121,7 @@ export function updatePosition(entity: Entity, delta: number, map: IMap<Region |
 	}
 
 	const flying = isInTheAir(entity);
-	const mask = flying ? 2 : 1;
+	const mask = (flying ? 2 : 1) | (player ? playerBarrier : 0);
 
 	const srcX = ex * tileWidth;
 	const srcY = ey * tileHeight;
