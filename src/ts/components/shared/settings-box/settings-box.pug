@@ -89,12 +89,12 @@ ng-template(#ownerPanel)
 								span {{trackCurrentTime}}
 								span {{trackDuration}}
 							.btn-group
-								button.btn.btn-sm.btn-default(type="button", (click)="previousTrack()" title="Previous track" aria-label="Previous track")
+								button.btn.btn-sm.btn-default(type="button", (click)="previousTrack()", [disabled]="!canSkipTrack" title="Previous track" aria-label="Previous track")
 									fa-icon([icon]="backwardIcon", [fixedWidth]="true" style="transform: scaleX(-1);")
 								button.btn.btn-sm.btn-default(
 									type="button", (click)="togglePausePlay()", [title]="isPlaying ? 'Pause' : 'Play'", [attr.aria-label]="isPlaying ? 'Pause' : 'Play'")
 									fa-icon([icon]="isPlaying ? pauseIcon : playIcon", [fixedWidth]="true")
-								button.btn.btn-sm.btn-default(type="button", (click)="nextTrack()" title="Next track" aria-label="Next track")
+								button.btn.btn-sm.btn-default(type="button", (click)="nextTrack()", [disabled]="!canSkipTrack" title="Next track" aria-label="Next track")
 									fa-icon([icon]="forwardIcon", [fixedWidth]="true")
 					.settings-section
 						.dropdown-header Game

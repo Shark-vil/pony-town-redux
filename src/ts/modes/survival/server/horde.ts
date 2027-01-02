@@ -1,7 +1,10 @@
-import type { Point } from '../../../common/interfaces';
-import { distance } from '../../../common/utils';
+import { EntityState, Point } from '../../../common/interfaces';
+import { distance, setFlag } from '../../../common/utils';
 import type { Combat } from '../../../server/combat';
-import type { ServerMap } from '../../../server/serverInterfaces';
+import { updateEntityState } from '../../../server/entityUtils';
+import { activeChannel } from '../../../server/modeNetwork';
+import type { ServerEntity, ServerMap } from '../../../server/serverInterfaces';
+import { strike } from '../shared/messages';
 import type { Defenses } from './defenses';
 import { obstacle, search } from './path';
 
@@ -70,8 +73,15 @@ export class Horde {
 		}
 	}
 
-	private chase(zombie: Chase, body: Point, target: string, range: number, now: number) {
+	private chase(zombie: Chase, body: ServerEntity, target: string, range: number, now: number) {
 		const goal = this.combat.get(target)!.body, hit = obstacle(this.map, body, goal);
+		const attack = (at: Point, wall: boolean) => {
+			const facing = setFlag(body.state, EntityState.FacingRight, at.x > body.x);
+			if (body.region && facing !== body.state) updateEntityState(body, facing);
+			if (goal.client) activeChannel(this.map)?.send(goal.client, 'nearby', strike, {
+				zombie: zombie.id, x: at.x, y: at.y, wall,
+			});
+		};
 		const move = (at: Point) => this.combat.moveNpc(zombie.ref, [at.x, at.y]);
 		const approach = (length: number) => {
 			const scale = Math.min(6, length) / range;
@@ -84,7 +94,7 @@ export class Horde {
 				move(body);
 				if (now >= zombie.attackAt) {
 					zombie.attackAt = now + 1100;
-					this.combat.damage(target, 20);
+					if (this.combat.damage(target, 20)) attack(goal, false);
 				}
 			}
 			return;
@@ -117,7 +127,7 @@ export class Horde {
 			move(body);
 			if (now >= zombie.attackAt) {
 				zombie.attackAt = now + 900;
-				this.defenses.strike(hit);
+				if (this.defenses.strike(hit)) attack(hit, true);
 			}
 		}
 	}

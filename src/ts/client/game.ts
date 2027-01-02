@@ -1421,6 +1421,7 @@ export class PonyTownGame implements Game {
 		const camera = this.camera;
 		const width = camera.w;
 		const height = camera.h;
+		const channel = this.socket?.client?.modes?.channel;
 		const ratio = integerPixelRatio();
 		const actualScale = this.scale * ratio;
 		const bg = this.bg;
@@ -1560,6 +1561,7 @@ export class PonyTownGame implements Game {
 				spriteBatch.begin();
 				if (this.lighting) this.lighting.drawWindows(spriteBatch);
 				this.lightEntitiesDrawn = drawEntityLights(spriteBatch, this.map.entitiesLight, this.camera, drawOptions, this.lighting);
+				channel?.lights?.(spriteBatch, now, this.lighting);
 				spriteBatch.end();
 
 				if (useDepthBuffer) {
@@ -1638,8 +1640,14 @@ export class PonyTownGame implements Game {
 			gl.uniform4fv(paletteShader.uniforms.lighting, white);
 		}
 
+		if (channel?.effects) {
+			paletteBatch.save();
+			paletteBatch.translate(-camera.x, -camera.actualY);
+			channel.effects(paletteBatch, now);
+			paletteBatch.restore();
+		}
 		if (!this.hideText) {
-			const preview = this.socket?.client?.modes?.channel?.preview;
+			const preview = channel?.preview;
 			if (preview) {
 				paletteBatch.save();
 				paletteBatch.translate(-camera.x, -camera.actualY);
@@ -1919,7 +1927,8 @@ export class PonyTownGame implements Game {
 			bindTexture(gl, 1, this.paletteManager.texture);
 			paletteBatch.begin();
 			this.entitiesDrawn = drawMap(
-				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities, this.lighting);
+				paletteBatch, map, this.camera, this.player, options, this.tileSets, this.editor.selectedEntities, this.lighting,
+				this.socket?.client?.modes?.channel?.ground);
 			paletteBatch.end();
 		}
 		TIMING && timeEnd();

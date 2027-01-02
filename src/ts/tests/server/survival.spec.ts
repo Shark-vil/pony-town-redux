@@ -11,7 +11,7 @@ import { makeArena } from '../../modes/survival/server/layout';
 import { search } from '../../modes/survival/server/path';
 import { rules } from '../../modes/survival/server/rules';
 import { startRun } from '../../modes/survival/server/run';
-import { equipment, fire, kit, ready, roster, schema, shop, shot, wave } from '../../modes/survival/shared/messages';
+import { equipment, fire, kit, ready, roster, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 import { activeChannel, receiveMode, syncChannel } from '../../server/modeNetwork';
 import { IClient, ServerMap } from '../../server/serverInterfaces';
 import { NotificationService } from '../../server/services/notification';
@@ -107,8 +107,13 @@ describe('Zombie Survival', () => {
 			for (let i = 0; i < 20; i++) tick();
 			expect(a.read(panel).generation).equal(current);
 			expect(replies).empty;
+			expect(a.values.has(shot.id)).false;
+			const dummy = named('Target')!;
 			for (let i = 0; i < 11; i++) tick();
 			expect(named('Target')).undefined;
+			expect(shot.data.read(JSON.parse(a.values.get(shot.id)!))).eql({
+				player: a.c.pony.id, target: dummy.id, x: dummy.x, y: dummy.y, rifle: false, lethal: true,
+			});
 			expect(replies).eql(['Target down!']);
 			a.read(roster);
 			expect(a.values.get(panel.id)).not.ok;
@@ -290,13 +295,18 @@ describe('Zombie Survival', () => {
 	});
 
 	function defend(a: ReturnType<typeof join>) {
+		let hit;
 		for (let i = 0; i < 500 && a.read(wave).phase === 'Defend'; i++) {
 			tick();
 			if (i % 7) continue;
 			const target = a.read(wave).targets.map(id => world.getEntityById(id)).find(t =>
 				t && !obstruction(a.c.map, a.c.pony, t, false));
-			if (target) a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
+			if (target) {
+				const result = a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
+				if ('data' in result) hit = shot.data.read(JSON.parse(result.data));
+			}
 		}
+		return hit;
 	}
 
 	it('wins all three waves, refuses early and stale purchases, and rejects another arena’s target', () => {
@@ -320,8 +330,12 @@ describe('Zombie Survival', () => {
 		expect(first).not.equal(second);
 		shoot(second);
 		expect(a.read(kit).ammo).equal(12);
-		defend(a);
+		expect(a.values.has(shot.id)).false;
+		expect(a.c.map.state.environment!.pausedAt).greaterThan(20);
+		expect(lobby.state.environment).undefined;
+		expect(defend(a)).include({ rifle: false, lethal: true });
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 2 });
+		expect(a.c.map.state.environment!.pausedAt).lessThan(20);
 		expect(a.read(kit)).include({ credits: 80, ammo: 10 });
 		expect(b.read(kit).ammo).equal(12);
 		expect(b.values.has(shot.id)).false;
@@ -332,15 +346,35 @@ describe('Zombie Survival', () => {
 		expect(a.read(kit)).include({ credits: 40, weapon: 'rifle', ammo: 12 });
 		expect(a.read(equipment).rifle).eql([a.c.pony.id]);
 		tick(18000);
-		defend(a);
+		expect(defend(a)).include({ rifle: true, lethal: true });
 		expect(a.read(wave)).include({ phase: 'Prepare', round: 3 });
 		tick(18000);
 		defend(a);
 		expect(a.read(wave).phase).equal('Victory');
+		expect(a.c.map.state.environment!.pausedAt).lessThan(6);
 		expect(a.read(kit).ammo).equal(4);
 		tick(5100);
 		expect(a.c.map).equal(lobby);
 		expect(a.read(roster).ready).empty;
+	});
+
+	it('shows strikes on a sealed doorway and bites only in the attacking arena', () => {
+		const a = join(), b = join();
+		a.vote();
+		b.read(roster);
+		tick();
+		tick();
+		tick();
+		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
+		tick(20000);
+		for (let i = 0; i < 160 && !a.values.has(strike.id); i++) tick();
+		const wall = strike.data.read(JSON.parse(a.values.get(strike.id)!));
+		expect(wall.wall).true;
+		expect(a.read(wave).targets).include(wall.zombie);
+		for (let i = 0; i < 250 && a.read(kit).hp === 100; i++) tick();
+		expect(a.read(kit).hp).lessThan(100);
+		expect(strike.data.read(JSON.parse(a.values.get(strike.id)!))).include({ wall: false, x: a.c.pony.x, y: a.c.pony.y });
+		expect(b.values.has(strike.id)).false;
 	});
 
 	it('respawns a spectator on clear ground and scopes equipment and flashes to visible teammates', () => {
@@ -361,8 +395,13 @@ describe('Zombie Survival', () => {
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
 		const enemy = world.getEntityById(b.read(wave).targets[0])!;
-		b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
-		expect(b.values.has(shot.id)).true;
+		const channel = activeChannel(b.c.map)!;
+		for (let i = 0; i < 8; i++) channel.send(b.c, b.c, strike, { zombie: enemy.id, x: 15, y: 16, wall: false });
+		expect(b.c.lastPacket).lessThan(world.now);
+		const result = b.send(fire, { weapon: 'pistol', x: enemy.x, y: enemy.y, target: enemy.id });
+		expect(b.c.lastPacket).equal(world.now);
+		expect('data' in result && shot.data.read(JSON.parse(result.data))).include({ player: b.c.pony.id, target: enemy.id });
+		expect(b.values.has(shot.id)).false;
 		expect(a.values.has(shot.id)).false;
 		a.c.hides.clear();
 		defend(b);

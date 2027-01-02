@@ -113,6 +113,9 @@ export class SettingsBox implements OnInit, OnDestroy {
 	get isPlaying() {
 		return this.audio.isPlaying;
 	}
+	get canSkipTrack() {
+		return this.audio.canSkip;
+	}
 	get volumeIcon() {
 		return this.volume === 0 ? this.volumeOffIcon : (this.volume < 50 ? this.volumeDownIcon : this.volumeUpIcon);
 	}
@@ -198,7 +201,7 @@ export class SettingsBox implements OnInit, OnDestroy {
 	}
 	togglePausePlay() {
 		if (this.isPlaying) {
-			this.audio.stop();
+			this.audio.pause();
 		} else {
 			this.audio.play();
 		}

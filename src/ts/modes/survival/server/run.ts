@@ -1,17 +1,18 @@
-import { EntityState } from '../../../common/interfaces';
+import { autoEnvironment } from '../../../common/interfaces';
 import { obstruction } from '../../../common/trace';
-import { randomPoint, setFlag } from '../../../common/utils';
+import { randomPoint } from '../../../common/utils';
 import { Combat } from '../../../server/combat';
-import { canUseObject, updateEntityState } from '../../../server/entityUtils';
+import { canUseObject } from '../../../server/entityUtils';
 import { modeClientReady } from '../../../server/modeNetwork';
 import { createChannel } from '../../../server/sdk';
 import type { IClient, ServerMap } from '../../../server/serverInterfaces';
+import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
-import { equipment, fire, kit, pack, prices, schema, shop, shot, wave } from '../shared/messages';
+import { equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
 import { Horde } from './horde';
 import { makeArena } from './layout';
-import { rules, seats, waves } from './rules';
+import { reportShot, rules, seats, waves } from './rules';
 
 interface Defender {
 	character: string;
@@ -107,11 +108,13 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	net.on(fire, (c, { target, weapon, x, y }) => {
 		const p = roster.get(c);
 		if (!p || phase !== 'Defend' || !horde || !combat.get(p.ref)?.health) return;
-		if (combat.shoot(p.ref, weapon, horde.target(target), [x, y])) {
-			const reversed = weapon === 'pistol' && !!(c.pony.state & EntityState.HeadTurned);
-			const facing = setFlag(c.pony.state, EntityState.FacingRight, (x > c.pony.x) !== reversed);
-			if (facing !== c.pony.state && !c.pony.vx) updateEntityState(c.pony, facing);
-			net.send(c, 'nearby', shot, { player: c.pony.id, target });
+		const enemy = combat.get(horde.target(target));
+		if (enemy && combat.shoot(p.ref, weapon, enemy.ref, [x, y])) {
+			// Requests also serve read-only queries, so only a confirmed shot counts as activity.
+			c.lastPacket = world.now;
+			// The shooter receives the request result even when nearby effects have exhausted the event budget.
+			const viewers = [...roster.keys()].filter(v => v !== c && net.nearby(c, v));
+			const hit = reportShot(c, weapon, enemy.body, !enemy.health, viewers);
 			p.reply = '';
 			if (!horde.left) {
 				if (round === waves.length) finish('Victory');
@@ -120,11 +123,15 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 					prepare();
 				}
 			}
-		} else p.reply = 'Wait for a clear shot in range.';
+			return hit;
+		}
+		p.reply = 'Wait for a clear shot in range.';
+		return;
 	});
 
 	function prepare() {
 		phase = 'Prepare';
+		updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 19.75 } });
 		until = world.now + waves[round - 1].prepare;
 		horde = undefined;
 		for (const [c, p] of roster) {
@@ -144,6 +151,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 
 	function finish(result: 'Victory' | 'Defeat') {
 		phase = result;
+		if (result === 'Victory') updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 5.25 } });
 		until = world.now + 5000;
 		horde?.clear();
 		for (const p of roster.values()) {
@@ -184,6 +192,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 					p.reply = '';
 				}
 				phase = 'Defend';
+				updateMapState(map, { environment: { ...autoEnvironment, time: 5, pausedAt: 20.85 } });
 				until = world.now + 90000;
 				const plan = waves[round - 1];
 				horde = new Horde(map, defenses, combat, Math.min(12, plan.count + roster.size - 1), plan.interval);

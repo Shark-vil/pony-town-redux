@@ -1,8 +1,24 @@
+import { PONY_TYPE } from '../common/constants';
 import { Season } from '../common/interfaces';
-import { DrawOptions, Engine, DrawPonyOptions, NoDraw, PonyState, PonyStateFlags } from './interfaces';
+import { DoAction, DrawOptions, Engine, Entity, DrawPonyOptions, HeadAnimation, NoDraw, Pony, PonyState, PonyStateFlags } from './interfaces';
 import { WHITE } from '../common/colors';
 import { SHADOW_COLOR, blushColor } from './colors';
 import { stand } from './ponyAnimations';
+
+export function isPony(entity: Entity): entity is Pony {
+	return entity.type === PONY_TYPE;
+}
+
+export function doPonyAction(pony: Pony, action: DoAction) {
+	pony.doAction = action;
+}
+
+export function setHeadAnimation(pony: Pony, headAnimation: HeadAnimation | undefined) {
+	if (pony.headAnimation !== headAnimation) {
+		pony.headTime = 0;
+		pony.headAnimation = headAnimation;
+	}
+}
 
 export const defaultDrawOptions: DrawOptions = {
 	gameTime: 0,

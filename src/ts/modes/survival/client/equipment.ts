@@ -7,10 +7,12 @@ import {
 } from '../../../generated/sprites';
 import type { ColorExtra, Palette, PaletteSpriteBatch } from '../../../graphics/interfaces';
 import { releasePalette } from '../../../graphics/paletteManager';
-import { equipment, shot } from '../shared/messages';
+import { equipment } from '../shared/messages';
+import { combatEffects } from './effects';
+import type { combatSound } from './sound';
 
 /** One set of palettes per open channel. Stable pose objects let idle ponies keep their cached batch. */
-export function dress(net: ClientChannel) {
+export function dress(net: ClientChannel, sound?: ReturnType<typeof combatSound>) {
 	const palettes: Palette[] = [];
 	const sprite = (art: ColorExtra) => {
 		const palette = net.game!.paletteManager.addArray(art.palettes![0]);
@@ -42,28 +44,30 @@ export function dress(net: ClientChannel) {
 			},
 		},
 	} satisfies Record<string, PonyEquipment>);
-	const idle = poses(0), firing = poses(1);
+	const idle = poses(0), firing = poses(3);
 	const hit: PonyEquipment = { head: batch => spark(batch, 36, 27) };
-	const guns = new Map<number, string>(), effects = new Map<number, number>();
+	const guns = new Map<number, string>();
+	const effects = new Map<number, { until: number; gun?: string }>();
 	net.on(equipment, state => {
 		guns.clear();
 		for (const id of state?.pistol || []) guns.set(id, 'pistol');
 		for (const id of state?.rifle || []) guns.set(id, 'rifle');
 	});
-	net.on(shot, ({ player, target }) => {
-		const until = performance.now() + 210;
-		effects.set(player, until);
-		effects.set(target, until);
+	const showShot = combatEffects(net, sound, ({ player, target, lethal, rifle }) => {
+		const now = performance.now();
+		for (const [id, effect] of effects) if (now >= effect.until) effects.delete(id);
+		effects.set(player, { until: now + 155, gun: rifle ? 'rifle' : 'pistol' });
+		if (!lethal) effects.set(target, { until: now + 180 });
 	});
 	net.equipment = pony => {
-		const gun = guns.get(pony.id);
-		const until = effects.get(pony.id);
-		const firingNow = until && performance.now() < until;
-		if (until && !firingNow) effects.delete(pony.id);
+		const effect = effects.get(pony.id);
+		const firingNow = effect && performance.now() < effect.until;
+		if (effect && !firingNow) effects.delete(pony.id);
+		const gun = guns.get(pony.id) || (firingNow && effect?.gun);
 		if (!gun) return firingNow ? hit : undefined;
 		const pose = firingNow ? firing : idle;
 		if (gun === 'rifle') return pose.mounted;
 		return pony.palettePonyInfo && canMagic(pony.palettePonyInfo) ? pose.floating : pose.mouth;
 	};
-	return () => palettes.forEach(releasePalette);
+	return { showShot, close: () => palettes.forEach(releasePalette) };
 }

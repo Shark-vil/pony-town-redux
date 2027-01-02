@@ -4,7 +4,7 @@ import { stand, sneeze, defaultHeadAnimation, defaultBodyFrame, defaultHeadFrame
 import {
 	EntityState, ExpressionExtra, Rect, EntityFlags, IMap, Muzzle, Expression, getEyeOpenness, Iris, EntityPlayerState
 } from '../common/interfaces';
-import { Pony, BodyAnimation, HeadAnimation, DrawOptions, Entity, DoAction } from './interfaces';
+import { Pony, BodyAnimation, DrawOptions, Entity, DoAction } from './interfaces';
 import { PaletteSpriteBatch, SpriteBatch, Palette, PaletteManager } from '../graphics/interfaces';
 import { hasFlag, setFlag } from '../common/utils';
 import { PONY_TYPE } from '../common/constants';
@@ -32,7 +32,8 @@ import {
 	trotting, flying, hovering, toBoopState, isFlyingUpOrDown, isFlyingDown, isSittingDown, isSittingUp, swinging,
 	standing, sitting, lying, swimming, isSwimmingState, swimmingToFlying, toKissState, toDanceState, isDanceState,
 } from './ponyStates';
-import { defaultPonyState, defaultDrawPonyOptions, isStateEqual } from './ponyHelpers';
+import { defaultPonyState, defaultDrawPonyOptions, doPonyAction, isPony, isStateEqual } from './ponyHelpers';
+export { doPonyAction, isPony, setHeadAnimation } from './ponyHelpers';
 import {
 	sneezeAnimation, holdPoofAnimation, heartsAnimation, tearsAnimation, cryAnimation, zzzAnimations, magicAnimation
 } from './spriteAnimations';
@@ -124,10 +125,6 @@ export function createPony(
 	pony.ponyState.drawFaceExtra = batch => drawFaceExtra(batch, pony);
 
 	return pony;
-}
-
-export function isPony(entity: Entity): entity is Pony {
-	return entity.type === PONY_TYPE;
 }
 
 export function isPonyOnTheGround(pony: Pony) {
@@ -256,10 +253,6 @@ export function doBoopPonyAction(game: PonyTownGame, pony: Pony) {
 	}
 }
 
-export function doPonyAction(pony: Pony, action: DoAction) {
-	pony.doAction = action;
-}
-
 export function setPonyExpression(pony: Pony, expr: number) {
 	pony.expr = expr;
 }
@@ -270,13 +263,6 @@ export function hasExtendedInfo(pony: Pony) {
 
 export function hasHeadAnimation(pony: Pony) {
 	return pony.headAnimation !== undefined;
-}
-
-export function setHeadAnimation(pony: Pony, headAnimation: HeadAnimation | undefined) {
-	if (pony.headAnimation !== headAnimation) {
-		pony.headTime = 0;
-		pony.headAnimation = headAnimation;
-	}
 }
 
 export function drawPonyEntity(batch: PaletteSpriteBatch, pony: Pony, drawOptions: DrawOptions) {

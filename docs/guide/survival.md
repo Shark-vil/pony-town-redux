@@ -28,6 +28,12 @@ From the game root, use the [local server manager](https://github.com/Shark-vil/
 
 On Windows, run `.\server.cmd start` in PowerShell. Open the URL printed by the manager. Sign in, choose a character, select **Zombie Survival** beside **Play** and join. Normal accounts can play on a production build. Use separate browser profiles with disposable accounts to try two players. To remove the demo, remove its server entry and restart the managed servers. Choose town again if the last server is unavailable.
 
+### Turn on combat audio
+
+Choose **Enable sound effects & music** in the lobby or during preparation. If one channel is already on, the button offers the other. This saves the game's sound preferences in this browser. The shortcut sets muted music to 40% and leaves a nonzero volume alone. To control the two separately, use **Settings → Music** and the **Sound effects → UI and other sounds** checkboxes in game settings.
+
+The cabin darkens during each attack. The instrumental track *Nightwatch* loops through **Defend** and the island playlist returns between waves. Pause and volume work during the attack. Previous and Next become available again when the playlist returns. Nearby growls come from the direction of the zombies. A bite sounds different from a strike against boards.
+
 ## Try the practice signs
 
 Stand near the three lobby signs. The middle one explains the game. Click the **west** sign for **Blueprint practice** or the **east** sign for **SDK practice**. A green target walks one tile. Your private panel offers **Cancel** for three seconds. Stay near the sign for a clear shot. **Target down!** confirms the death event and the lobby controls return. Repeat and cancel to see the target disappear without a hit. Another player occupying the spawn prevents the attempt. The exercise costs no match credits.
@@ -56,6 +62,8 @@ Each extra member adds one enemy per wave, up to 12. Change the [wave table](/so
 
 [The horde](/source/src/ts/modes/survival/server/horde.ts.txt) walks directly when clear and swims after players who leave the shore. When blocked, each enemy resumes [A*](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick, even as the target moves. An exhausted search switches to the first obstacle on the direct approach. Ordinary walls withstand three strikes and barricades five. [Removal](/source/src/ts/modes/survival/server/defenses.ts.txt) changes real collision and invalidates routes.
 
+Rebuild the client and servers together after updating the [Survival channel](/source/src/ts/modes/survival/shared/messages.ts.txt). The arena uses a version 2 `survival:fire` request. Its result confirms a shot to the shooter even when other effects fill the event budget. Nearby teammates receive a version 2 `survival:shot` event. Both carry the actual impact position so a lethal hit still draws after the target disappears. The version 1 `survival:strike` event distinguishes bites from wall damage. The [effects](/source/src/ts/modes/survival/client/effects.ts.txt) and [sounds](/source/src/ts/modes/survival/client/sound.ts.txt) last only in the current map. A stale client must reload.
+
 ## Register combat on a map
 
 Call `mapLogic(world, map).registerCombat(definitions)` once per live map. The trusted builder defines the catalogue. Both SDK behaviors and typed schema 2 nodes use [one implementation](/source/src/ts/server/combat.ts.txt) and the [same collision sweep](/source/src/ts/common/trace.ts.txt). See the [node reference](./sdk-and-blueprint.md#node-reference) for exact pin names. All new operations and the death event use version 1.
@@ -66,6 +74,7 @@ Call `mapLogic(world, map).registerCombat(definitions)` once per live map. The t
 | `spawns` | Named groups of 1–128 in-map tile vectors. Each attempt picks the first vacant, walkable point. |
 | `npcs` | Name, pony appearance, health and speed from 0.1 to 6 tiles per second. Set `swims: true` to allow movement through water at half speed. Spawning still requires dry ground. |
 | `weapons` | Damage and starting rounds from 1 to 10,000, range above zero through 32 tiles and cooldown from 100 to 60,000 milliseconds |
+| `onShot` | Optional server callback after a successful shot. It receives the firing client, weapon key, target ID and position as one object, and the lethal flag. Both practice signs use this hook. |
 
 Each registry holds up to 64 definitions. Keys start with a lowercase ASCII letter and contain up to 32 lowercase letters, digits, hyphens or underscores. Use integers for health, damage, rounds and cooldown. Sessions and NPCs share a 128-entry limit. An object can own 16 live NPCs. A map accepts up to 16 spawns per tick. NPCs expire after two minutes.
 

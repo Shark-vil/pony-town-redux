@@ -22,7 +22,7 @@ export default {
   },
   "excludeInternal": true,
   "externalSymbolLinkMappings": {
-    "pony-town": { "PonyInfo": "/engine/interfaces/common_interfaces.PonyInfo.html" }
+    "pony-town": { "PonyInfo": "/engine/interfaces/common_interfaces.PonyInfo.html", "Point": "/engine/interfaces/common_interfaces.Point.html" }
   },
   // The engine reference owns these types. The guide links both sides of a registered operation.
   "intentionallyNotExported": ["ServerEntity", "CreateEntityMethod", "World", "ServerMap", "IClient", "Rect", "Contract", "Message", "BuildSound", "Offer", "MapObject"],

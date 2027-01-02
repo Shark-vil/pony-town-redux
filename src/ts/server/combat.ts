@@ -28,6 +28,8 @@ export interface CombatDefinitions {
 	spawns: Record<string, readonly Vector[]>;
 	weapons: Record<string, Weapon>;
 	npcs: Record<string, Npc>;
+	/** Runs after damage, including a lethal hit that removed the target from the map. */
+	onShot?(client: IClient, weapon: string, target: Readonly<Point & { id: number }>, lethal: boolean): void;
 }
 
 export interface CombatOwner { object: string; actor: string; }
@@ -227,7 +229,10 @@ export class Combat {
 			obstruction(this.map, from.body, end, false) || obstruction(this.map, from.body, to.body, false)) return false;
 		from.ammo--;
 		from.nextShot = this.world.now + w.cooldownMs;
-		return this.damage(target, w.damage);
+		const client = from.body.client;
+		if (!this.damage(target, w.damage)) return false;
+		this.definitions.onShot?.(client, weapon, to.body, !to.health);
+		return true;
 	}
 
 	remove(ref: string) {

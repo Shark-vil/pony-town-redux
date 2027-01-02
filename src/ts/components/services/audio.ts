@@ -14,6 +14,10 @@ interface Track {
 	howl?: Howl;
 }
 
+function musicTrack(name: string): Track {
+	return { name, src: [getUrl(`music/${name}.webm`), getUrl(`music/${name}.mp3`)] };
+}
+
 function getTracks(season: Season, holiday: Holiday, map: MapType) {
 	switch (map) {
 		case MapType.Island:
@@ -104,7 +108,8 @@ interface Instance {
 export class Audio {
 	readonly hooves = new HoofAudio();
 	private effects?: Map<SoundEffect, Howl>;
-	private tracks: Track[] = [];
+	private scene?: Track;
+	private library = new Map<string, Track>();
 	private volume = 0;
 	private loops = 0;
 	private playing = false;
@@ -113,7 +118,11 @@ export class Audio {
 	private allTracks: Track[] = [];
 
 	get trackName() {
-		return this.instance && this.volume ? this.instance.track.name : '';
+		return this.volume ? (this.instance?.track || this.scene || this.allTracks[0])?.name || '' : '';
+	}
+
+	get canSkip() {
+		return this.playing && !this.scene && this.allTracks.length > 1;
 	}
 
 	get currentTrackIndex() {
@@ -160,12 +169,28 @@ export class Audio {
 		if (sound.state() === 'loaded' && (effect === 'hover' || !sound.playing())) sound.play();
 	}
 
+	private track(name: string) {
+		let track = this.library.get(name);
+		if (!track) {
+			track = musicTrack(name);
+			this.library.set(name, track);
+		}
+		return track;
+	}
 	initTracks(season: Season, holiday: Holiday, map: MapType) {
-		const tracks = getTracks(season, holiday, map);
-
-		this.allTracks = tracks.map(name => ({ name, src: [getUrl(`music/${name}.webm`), getUrl(`music/${name}.mp3`)] }));
-		this.tracks = [...this.allTracks];
+		this.scene = undefined;
+		this.allTracks = getTracks(season, holiday, map).map(name => this.track(name));
 		this.loops = 0;
+	}
+	/** Use a single loop for a temporary scene, preserving the player's volume and pause state. */
+	setSceneTrack(name?: string) {
+		if (name === this.scene?.name) return;
+		this.scene = name ? this.track(name) : undefined;
+		if (this.playing && this.volume) this.playRandomTrack();
+		else {
+			if (this.instance) this.instance.track.howl?.stop(this.instance.id);
+			this.instance = undefined;
+		}
 	}
 	setVolume(volume: number) {
 		this.volume = volume / 100;
@@ -206,20 +231,25 @@ export class Audio {
 			this.play();
 		}
 	}
+	pause() {
+		// A fade-out schedules a stop that can silence a rapid resume of the same Howler ID.
+		this.playing = false;
+		if (this.instance) this.instance.track.howl!.pause(this.instance.id);
+	}
 	stop() {
-		if (this.playing) {
-			this.playing = false;
-			this.stopInstance(this.instance);
-		}
+		this.playing = false;
+		this.stopInstance(this.instance);
+		this.instance = undefined;
 	}
 	forcePlay() {
+		if (!this.playing) return;
 		if (!this.instance || !this.instance.track.howl!.playing(this.instance.id)) {
 			this.playRandomTrack();
 		}
 	}
 	touch() {
 		this.stopInstances();
-		this.setInstanceVolume(this.instance, this.volume);
+		if (this.playing) this.setInstanceVolume(this.instance, this.volume);
 	}
 	private switchToTrack(track: Track) {
 		if (this.instance && this.instance.track === track) {
@@ -231,13 +261,18 @@ export class Audio {
 		}
 	}
 	playRandomTrack() {
-		while (!this.switchToTrack(sample(this.tracks)!))
-			;
-
+		if (this.scene) {
+			this.switchToTrack(this.scene);
+			this.loops = Infinity;
+			return;
+		}
+		const choices = this.allTracks.filter(track => track !== this.instance?.track);
+		if (choices.length) this.switchToTrack(sample(choices)!);
 		this.loops = random(4, 7);
 	}
 
 	playNextTrack() {
+		if (!this.canSkip) return;
 		const currentIndex = this.currentTrackIndex;
 		if (currentIndex >= 0 && currentIndex < this.allTracks.length - 1) {
 			this.switchToTrack(this.allTracks[currentIndex + 1]);
@@ -247,6 +282,7 @@ export class Audio {
 	}
 
 	playPreviousTrack() {
+		if (!this.canSkip) return;
 		const currentIndex = this.currentTrackIndex;
 		if (currentIndex > 0) {
 			this.switchToTrack(this.allTracks[currentIndex - 1]);

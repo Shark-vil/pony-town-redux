@@ -7,6 +7,7 @@ import { obstruction } from '../../../common/trace';
 import { distance } from '../../../common/utils';
 import { barricade, fire, gates, kit, pack, prices, ready, roster, schema, shop, wave } from '../shared/messages';
 import { dress } from './equipment';
+import { combatSound, offerSound } from './sound';
 
 export const survivalClient = uiClientMode(schema, net => {
 	// Match the channel's four commands per second. Never replay a refused purchase.
@@ -38,11 +39,13 @@ export const survivalClient = uiClientMode(schema, net => {
 				run() { if (menuInput()) net.send(ready, { revision: data.revision, value: !mine }); },
 			}],
 		};
+		if (sound) offerSound(net.game!, net.panel, sound.prepare);
 	});
 	let state: Payload<typeof wave.data> | undefined;
 	let mine: Payload<typeof kit.data> | undefined;
 	let preview: keyof typeof gates | undefined;
-	const release = net.game && dress(net);
+	const sound = net.game?.audio && combatSound(net.game);
+	const gear = net.game && dress(net, sound);
 	let hint = '';
 	let nextShot = 0;
 	function shoot(picked?: number) {
@@ -61,9 +64,10 @@ export const survivalClient = uiClientMode(schema, net => {
 			}
 		}
 		if (target) {
-			// Keep repeated clicks and key repeat within the four commands per second budget.
+			// Do not replay a refused or timed-out shot. The server owns ammo and damage.
 			nextShot = performance.now() + 250;
-			net.send(fire, { target: target.id, weapon: mine.weapon, x: target.x, y: target.y });
+			net.call(fire, { target: target.id, weapon: mine.weapon, x: target.x, y: target.y })
+				.then(hit => gear?.showShot(hit), () => { /* The next kit snapshot includes any refusal. */ });
 		} else {
 			hint = 'No clear shot. Watch the stone entrances.';
 			draw();
@@ -130,7 +134,7 @@ export const survivalClient = uiClientMode(schema, net => {
 			text += '\nZombies left · ' + left;
 			if (hp) {
 				text += '\nTap a zombie or fire at the nearest.';
-				actions.push({ label: ammo ? 'Fire ' + weapon : 'Out of ammunition', disabled: !ammo, run: () => shoot() });
+				actions.push({ label: ammo ? 'Fire ' + weapon : 'Out of ammunition', disabled: !ammo, silent: true, run: () => shoot() });
 			} else text += round < rounds ? '\nSpectating · return next wave.' : '\nSpectating · final wave.';
 		}
 		if (penalty) text += '\nDefender down · −' + penalty + ' credits each';
@@ -138,8 +142,14 @@ export const survivalClient = uiClientMode(schema, net => {
 			title: 'Wave ' + round + '/' + rounds + ' · ' + phase + ' ' + seconds + 's',
 			text, actions, progress: phase === 'Joining' ? undefined : hp, status,
 		};
+		if (sound && phase === 'Prepare' && !shopping) offerSound(net.game!, net.panel, sound.prepare);
 	}
-	net.on(wave, data => { state = data; hint = ''; draw(); });
+	net.on(wave, data => {
+		state = data;
+		hint = '';
+		draw();
+		if (data) sound?.wave(data.phase === 'Defend', data.targets);
+	});
 	net.on(kit, data => { mine = data; hint = ''; draw(); });
-	return () => { release?.(); net.panel = undefined; };
+	return () => { gear?.close(); sound?.close(); net.panel = undefined; };
 });

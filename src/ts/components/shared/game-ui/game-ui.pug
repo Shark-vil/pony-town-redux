@@ -9,5 +9,5 @@ section.game-ui(*ngIf="panel || mode as p", [attr.aria-label]="p.title", (keydow
 		button.btn.btn-sm.btn-primary(*ngIf="prompt.button", type="button", [disabled]="prompt.enabled === false", (click)="press()") {{prompt.button}}
 	ng-container(*ngIf="mode as controls")
 		button.btn.btn-sm.btn-primary(*ngFor="let action of controls.actions; trackBy: trackAction", type="button", [disabled]="action.disabled",
-			(mousedown)="$event.preventDefault()", (click)="action.run()") {{action.label}}
+			[attr.data-no-click-sound]="action.silent ? '' : null", (mousedown)="$event.preventDefault()", (click)="action.run()") {{action.label}}
 		output(*ngIf="controls.status") {{controls.status}}

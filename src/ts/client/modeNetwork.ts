@@ -2,8 +2,9 @@ import { boundedFrame, Contract, frame, Message } from '../common/modeNetwork';
 import type { GameServer } from '../common/serverContracts';
 import { uiClientMode } from './logicUiMode';
 import type { PonyTownGame } from './game';
+import type { Lighting } from './lighting';
 import type { Pony, PonyEquipment } from './interfaces';
-import type { PaletteSpriteBatch } from '../graphics/interfaces';
+import type { PaletteSpriteBatch, SpriteBatch } from '../graphics/interfaces';
 import type { Season } from '../common/interfaces';
 
 /** Local buttons for a typed channel. The server still authorizes each request. */
@@ -12,7 +13,7 @@ export interface ModePanel {
 	text: string;
 	progress?: number;
 	status?: string;
-	actions: { label: string; disabled?: boolean; run(): void }[];
+	actions: { label: string; disabled?: boolean; silent?: boolean; run(): void }[];
 }
 
 /** A static mode entry. Return a cleanup function for the view and any DOM listeners. */
@@ -34,6 +35,10 @@ export class ClientChannel {
 	equipment?: (pony: Pony) => PonyEquipment | undefined;
 	interactPony?: (pony: Pony) => boolean;
 	preview?: (batch: PaletteSpriteBatch, season: Season) => void;
+	/** World-space drawing passes. Effects remain visible with the HUD hidden. */
+	ground?: (batch: PaletteSpriteBatch) => void;
+	lights?: (batch: SpriteBatch, now: number, lighting?: Lighting) => void;
+	effects?: (batch: PaletteSpriteBatch, now: number) => void;
 	private listeners = new Map<string, Listener>();
 	private pending = new Set<() => void>();
 	private sent = 0;
@@ -129,6 +134,7 @@ export class ClientChannel {
 		this.received.clear();
 		this.panel = undefined;
 		this.equipment = this.interactPony = this.preview = undefined;
+		this.ground = this.lights = this.effects = undefined;
 	}
 }
 

@@ -1,6 +1,6 @@
 import { Behavior, LogicContext, MapLogic } from '../../../server/sdk';
 import { practiceBlueprint } from './practiceBlueprint';
-import { rules } from './rules';
+import { reportShot, rules } from './rules';
 
 function stop(ctx: LogicContext, actor: string | null) {
 	ctx.hideUi(actor, 'practice');
@@ -39,7 +39,7 @@ const practice: Behavior = {
 export function installPractice(logic: MapLogic) {
 	const pistol = rules.weapons.pistol;
 	logic.registerCombat({
-		health: 100, spawns: {}, weapons: { pistol },
+		health: 100, spawns: {}, weapons: { pistol }, onShot: reportShot,
 		npcs: { target: { ...rules.npcs.zombie, name: 'Target', health: pistol.damage } },
 	});
 	logic.addGraph({ id: 'west', sprite: 'sign', label: 'Blueprint practice', x: 13.5, y: 15.5, range: 5 }, practiceBlueprint);

@@ -133,6 +133,7 @@ export function hasLightSprite(entity: Entity) {
 export function drawMap(
 	batch: PaletteSpriteBatch, map: WorldMap, camera: Camera, player: Pony,
 	options: DrawOptions, tileSets: TileSets, selectedEntities: Entity[], lighting?: Lighting,
+	ground?: (batch: PaletteSpriteBatch) => void,
 ) {
 	TIMING && timeStart('forEachRegion');
 	batch.depth = 1.0;
@@ -145,6 +146,7 @@ export function drawMap(
 	}
 	TIMING && timeEnd();
 
+	ground?.(batch);
 	if (lighting) lighting.shadows(batch, map, camera, options);
 	TIMING && timeStart('sortEntities');
 	sortEntities(map.entitiesDrawable);

@@ -1,15 +1,38 @@
 import '../lib';
 import { expect } from 'chai';
 import { stub, useFakeTimers } from 'sinon';
-import type { Pony } from '../../client/interfaces';
+import { DoAction, Pony } from '../../client/interfaces';
 import { ModeConnection } from '../../client/modeNetwork';
+import { defaultPonyState } from '../../client/ponyHelpers';
+import { PONY_TYPE } from '../../common/constants';
 import { createRegion } from '../../common/region';
 import { createPalette } from '../../graphics/paletteManager';
 import type { Palette } from '../../graphics/interfaces';
 import { survivalClient } from '../../modes/survival/client';
-import { equipment, fire, kit, schema, shop, shot, wave } from '../../modes/survival/shared/messages';
+import { offerSound } from '../../modes/survival/client/sound';
+import { equipment, fire, kit, schema, shop, shot, strike, wave } from '../../modes/survival/shared/messages';
 
 describe('Survival view', () => {
+	it('prepares combat audio on explicit opt-in before the first practice shot', () => {
+		const browser = { soundEffects: false, uiSounds: false, volume: 0 };
+		const audio = { setVolume: stub(), play: stub(), prepareEffects: stub() };
+		const game = { settings: { browser, saveBrowserSettings: stub() }, audio,
+			get uiSoundsEnabled() { return browser.soundEffects && browser.uiSounds; },
+			get volume() { return browser.volume; },
+		};
+		const panel = { title: '', text: '', actions: [{ label: 'Ready', run() {} }] };
+		const prepare = stub();
+		offerSound(game as any, panel, prepare);
+		expect(prepare.called || browser.soundEffects).false;
+		panel.actions[1].run();
+		expect(prepare.calledOnce && audio.play.calledOnce && audio.setVolume.calledWith(40)).true;
+		expect(browser).eql({ soundEffects: true, uiSounds: true, volume: 40 });
+		expect(game.settings.saveBrowserSettings.calledOnce).true;
+		expect(panel.actions.map(a => a.label)).eql(['Ready']);
+		offerSound(game as any, panel, prepare);
+		expect(panel.actions).length(1);
+	});
+
 	function open(game = {}) {
 		const palettes: Palette[] = [];
 		const paletteManager = {
@@ -19,7 +42,7 @@ describe('Survival view', () => {
 				return palette;
 			},
 		};
-		const server: any = { modeCommand: stub() };
+		const server: any = { modeCommand: stub(), modeRequest: stub().resolves({ error: 'refused' }) };
 		const modes = new ModeConnection([survivalClient], { paletteManager, ...game } as any);
 		expect(modes.receive(server, 'run', 0, 'survival', schema.signature)).true;
 		return { modes, net: modes.channel!, server, palettes };
@@ -40,16 +63,16 @@ describe('Survival view', () => {
 			expect(net.interactPony!({ id: 4 } as Pony)).false;
 			expect(net.interactPony!(far)).true;
 			net.panel!.actions[0].run();
-			expect(server.modeCommand.calledOnce).true;
-			expect(JSON.parse(server.modeCommand.firstCall.args[0])).eql(['run', 1, fire.id, 1, { weapon: 'pistol', target: 3, x: 6, y: 4 }]);
+			expect(server.modeRequest.calledOnce).true;
+			expect(JSON.parse(server.modeRequest.firstCall.args[0])).eql(['run', 1, fire.id, 2, { weapon: 'pistol', target: 3, x: 6, y: 4 }]);
 			clock.tick(500);
 			net.panel!.actions[0].run();
-			expect(JSON.parse(server.modeCommand.secondCall.args[0])[4].target).equal(2);
+			expect(JSON.parse(server.modeRequest.secondCall.args[0])[4].target).equal(2);
 			net.receive(3, kit.id, JSON.stringify({ ...myself, hp: 0 }));
 			clock.tick(500);
 			expect(net.panel!.actions).empty;
 			net.interactPony!(near);
-			expect(server.modeCommand.callCount).equal(2);
+			expect(server.modeRequest.callCount).equal(2);
 		} finally {
 			clock.restore();
 			modes.close();
@@ -57,7 +80,7 @@ describe('Survival view', () => {
 	});
 
 	it('attaches gear by race and slot, reacts to nearby hits and releases its palettes on travel', () => {
-		const { modes, net, palettes } = open();
+		const { modes, net, palettes } = open({ map: { entitiesById: new Map() } });
 		const pony = (id: number, horn = 0, wings = 0) => ({
 			id, palettePonyInfo: { horn: { type: horn }, wings: { type: wings } },
 		} as Pony);
@@ -70,7 +93,7 @@ describe('Survival view', () => {
 		expect(net.equipment!(earth)!.mouth).a('function');
 		expect(net.equipment!(pegasus)).equal(net.equipment!(earth));
 		expect(net.equipment!(pony(10))).undefined;
-		net.receive(2, shot.id, JSON.stringify({ player: 4, target: 10 }));
+		net.receive(2, shot.id, JSON.stringify({ player: 4, target: 10, x: 5, y: 8, rifle: false, lethal: false }));
 		const batch = { drawSprite: stub() };
 		net.equipment!(unicorn)!.head!(batch as any, 0xffffffff);
 		expect(batch.drawSprite.callCount).equal(3);
@@ -88,6 +111,57 @@ describe('Survival view', () => {
 		expect(net.equipment).undefined;
 		expect(net.interactPony).undefined;
 		expect(palettes.every(p => p.refs === 0)).true;
+	});
+
+	it('keeps a lethal hit visible after removal, then clears the flash, stain and practice weapon', () => {
+		const player = { id: 1, type: PONY_TYPE, x: 15, y: 16, z: 0, ponyState: defaultPonyState() } as Pony;
+		const { modes, net } = open({ map: { entitiesById: new Map([[1, player]]) } });
+		const clock = useFakeTimers();
+		try {
+			const batch = { drawRect: stub(), drawImage: stub(), save() {}, restore() {}, rotate() {}, translate() {} };
+			net.receive(1, shot.id, JSON.stringify({ player: 1, target: 2, x: 10, y: 16, rifle: false, lethal: true }));
+			expect(net.equipment!(player)!.mouth).a('function');
+			net.lights!(batch as any, performance.now());
+			net.effects!(batch as any, performance.now());
+			expect(batch.drawImage.calledOnce && batch.drawRect.called).true;
+			clock.tick(600);
+			expect(net.equipment!(player)).undefined;
+			batch.drawRect.resetHistory();
+			net.effects!(batch as any, performance.now());
+			expect(batch.drawRect.called).false;
+			net.ground!(batch as any);
+			expect(batch.drawRect.called).true;
+			clock.tick(4100);
+			batch.drawRect.resetHistory();
+			net.ground!(batch as any);
+			expect(batch.drawRect.called).false;
+		} finally {
+			clock.restore();
+			modes.close();
+		}
+		expect(net.ground || net.effects || net.lights).undefined;
+	});
+
+	it('animates a zombie on impact and leaves no blood on a wooden wall', () => {
+		const zombie = { id: 2, type: PONY_TYPE, x: 10, y: 16 } as Pony;
+		const { modes, net } = open({ map: { entitiesById: new Map([[2, zombie]]) } });
+		const clock = useFakeTimers();
+		try {
+			const batch = { drawRect: stub(), save() {}, restore() {} };
+			net.receive(1, strike.id, JSON.stringify({ zombie: 2, x: 10.4, y: 16, wall: true }));
+			expect(zombie.doAction).equal(DoAction.Boop);
+			expect(zombie.headAnimation).include({ name: 'bite', loop: false });
+			clock.tick(700);
+			net.ground!(batch as any);
+			expect(batch.drawRect.called).false;
+			net.receive(2, strike.id, JSON.stringify({ zombie: 2, x: 10.6, y: 16, wall: false }));
+			clock.tick(700);
+			net.ground!(batch as any);
+			expect(batch.drawRect.called).true;
+		} finally {
+			clock.restore();
+			modes.close();
+		}
 	});
 
 	it('bounds repeated supply inputs and keeps refused orders out of the send queue', () => {
