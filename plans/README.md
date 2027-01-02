@@ -8,9 +8,14 @@ The [Redux framework specification](framework.md) tracks a separate platform roa
 
 ## Next work in order
 
-For an interrupted framework session, use the [framework checkpoint](framework-checkpoint.md) to resume verification and prepare the review.
+Start the [mode authoring roadmap](framework/README.md) with the Town-only build and the SDK inventory. Use the [framework checkpoint](framework-checkpoint.md) for the earlier verification and review.
 
 The [two-player exercise](../docs/guide/index.md#two-players-and-one-reward) connects the [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [network comparison](framework-log.md#preserve-callback-order-and-character-lifetimes), [sprite and trader exercise](../docs/guide/studio.md), [locked chest](../docs/guide/blueprint.md) and [recovery cases](framework-log.md#publication-and-pending-actions) in the same game checkout. See the [framework cards](#redux-framework) for acceptance evidence.
+
+1. **FW09–FW11 · Make both examples removable and reproducible.** Follow the [implementation order](framework/README.md#implementation-order) and prove each example can be restored using public interfaces.
+2. **FW12–FW15 · Extend authoring and verification.** Track [the individual cards](#mode-authoring-and-verification) separately from the original framework milestones.
+
+Existing work can continue alongside the new cards.
 
 1. **FW03B · Collect independent assets.** Obtain the [missing replacements and permissions](audits/fw03b-assets.md#source-groups-and-credits). Repeat the [clean distribution and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december) with a complete pack. Existing artwork is available for local authoring trials.
 2. **FW05 · Finish the [Studio comparison](audits/fw053-reference.md#studio-results).** Check physical touch and the remaining artwork and lighting cases. Keep the [existing editor and grants](framework.md#fw05-redux-studio). New catalog entries still need source review and a build.
@@ -113,9 +118,21 @@ Keep the social game as the default. [Expedition](framework.md#expedition) and [
 - [x] **P2** [Zombie Survival demo](zombie-survival-prompt.md) · [Play and SDK setup](../docs/guide/survival.md) · [Implementation log and checks](zombie-survival-log.md)
 - [x] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · [Install, update and restore a reviewed mode](../docs/guide/distribution.md#evaluation) with direct imports
 
+#### Mode authoring and verification
+
+The [roadmap and acceptance matrix](framework/README.md) extend FW02B, FW05, FW06 and FW08. The completed checks above still describe their original scope.
+
+- [ ] **P0** [FW09 · Build Town without either example and preserve content IDs](framework/modes/FW09-removable-modes.md)
+- [ ] **P0** [FW10 · Port Expedition and Survival to public SDK contracts](framework/sdk/FW10-public-contracts.md)
+- [ ] **P0** [FW11 · Build HUDs and interactive windows with SDK and Blueprint](framework/studio/FW11-ui-editor.md)
+- [ ] **P1** [FW12 · Define object removal, temporary absence and respawn](framework/sdk/FW12-object-lifecycle.md)
+- [ ] **P1** [FW13 · Preview map history and restore named revisions](framework/studio/FW13-map-history.md)
+- [ ] **P1** [FW14 · Verify falling and resting poses across manes and tails](framework/verification/FW14-pony-poses.md)
+- [ ] **P2** [FW15 · Manage installed modes, dependencies and recovery](framework/modes/FW15-mode-manager.md)
+
 ## Using the index
 
-- **P1** is the active queue or a release gate. **P2** follows the active work or a linked prerequisite. **P3** waits for a concrete roadmap, content or operational need.
+- **P0** covers the prerequisites for independently authoring and removing the example modes. **P1** is the active queue or a release gate. **P2** follows the active work or a linked prerequisite. **P3** waits for a concrete roadmap, content or operational need.
 - An empty checkbox means open. Add **In progress** next to a link when work starts. Check it after the acceptance checks pass and link the change. Keep status and priority in this index only.
 - Each card cites the local code and, where applicable, the release and line in the supplied changelog. The changelog is an untracked local file. Each card describes the relevant behavior so it can be read without that file.
 - Only add a feature after checking the player entry point and the underlying implementation. For a partial implementation, track just the missing behavior. Recheck the evidence against the current branch before starting work.

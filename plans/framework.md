@@ -1,6 +1,8 @@
 # Redux framework specification
 
-Keep Pony Town Redux as an interactive social space. Offer one optional example, Expedition, to show how to compose game rules. Support both a small TypeScript SDK for common tasks and direct changes to the game source.
+Keep Pony Town Redux as an interactive social space. Use Expedition and Zombie Survival as optional examples of composing game rules. Support both a TypeScript SDK for common tasks and direct changes to the game source.
+
+The [mode authoring roadmap](framework/README.md) adds FW09–FW15. Its acceptance test removes each example from a clean build and restores both through public interfaces. The earlier milestones below document the scope of the original coordinated build.
 
 [Plan and priorities](README.md#redux-framework) · [Illustrated English edition](framework.en.html) · [Русская версия](framework.ru.html)
 
@@ -527,6 +529,8 @@ defineEntity({
 **Acceptance.** Measure before changing the 100 ms server interval. Test fixed physics substeps with bounded catch-up if needed. Compare client prediction, authoritative reconciliation and remote interpolation under latency and packet jitter. Record tick and delivery percentiles, missed deadlines, CPU, memory, traffic and correction frequency under matched workloads. Verify a blocked shot, simultaneous boarding and a driver disconnect from both clients.
 
 ## FW08 Distribution and isolation
+
+The [removable mode build](framework/modes/FW09-removable-modes.md) and [local manager](framework/modes/FW15-mode-manager.md) address the later requirement to omit either bundled example without editing host source. They retain reviewed code and coordinated builds. The runtime trust decision below still applies.
 
 **Decision.** Use direct imports and a coordinated build. The [installation and upgrade trial](../docs/guide/distribution.md#evaluation) covered a duplicate registration, an incompatible source update, restoration, a stale client and a two-player rollback. Meadow needed one import and a static registration. No second project required a shared package. Keep [artwork in packs](#asset-packs) and runtime downloads, a marketplace and untrusted execution disabled.
 
