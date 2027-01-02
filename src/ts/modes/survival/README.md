@@ -4,11 +4,11 @@ Select `"mode": "survival"` on a separate server. Leave town and its save ID alo
 
 ## Play
 
-Choose **Enable sound effects & music** in the lobby for the combat sounds and the *Nightwatch* loop. This updates the [browser's game settings](../../../../docs/guide/survival.md#turn-on-combat-audio). During a wave the island darkens, zombies growl and lunge, and confirmed hits leave brief blood stains. Barricade impacts scatter wood.
+Choose **Enable sound effects & music** in the lobby for the combat sounds and the *Nightwatch* loop. This updates the [browser's game settings](../../../../docs/guide/survival.md#turn-on-combat-audio). During a wave the district darkens, zombies growl and lunge, and confirmed hits leave brief blood stains. Barricade impacts scatter wood.
 
 Invite through Player options and accept in Notifications, or play alone. Choose **Ready** when the whole party is in the lobby. The two practice signs are optional. West runs a [Blueprint](server/practiceBlueprint.ts), east runs its [SDK counterpart](server/practice.ts). Either spawns a target, moves it and takes one shot after three seconds. **Cancel** removes the target.
 
-At Night Mart, use **Open supplies** near the crate during preparation. Buy ammunition, board a door or upgrade a weapon. During **Defend**, aim with a click or tap, including on open ground. **Fire** and **Swing** target the nearest visible zombie in range. Use **Draw** to switch between ranged and melee weapons. Finish three waves to win. A wipe or timeout ends the run. See [the full rules](../../../../docs/guide/survival.md#defend-night-mart).
+At Night Mart, use **Open supplies** near the crate during preparation. Buy ammunition, board a door or upgrade a weapon. During **Defend**, aim with a click or tap, including on open ground. **Fire** and **Swing** target the nearest visible zombie in range. Use **Draw** to switch between ranged and melee weapons. Cover four entrances for seven waves. The horde grows with the size of your party. A bat or its axe upgrade stays available even at zero ammunition. A wipe or timeout ends the run. See [the full rules](../../../../docs/guide/survival.md#defend-night-mart).
 
 ## Change the demo
 
@@ -20,7 +20,7 @@ At Night Mart, use **Open supplies** near the crate during preparation. Buy ammu
 | Tune shot feedback, bites and audio | [Combat effects](../../client/weapons/effects.ts), [sound mix](client/sound.ts) and [samples](../../../../assets/sounds/survival/) |
 | Extend the standard kit | [Weapon catalogue](../../common/weapons.ts), [Survival additions](shared/weapons.ts) and [mode integration guide](../../../../docs/guide/survival.md#add-a-weapon-to-a-mode) |
 | Adjust Night Mart artwork | [Object keys](shared/entities.ts), [views and lights](client/entities.ts) and [license](../../../../licenses/LICENSE_SURVIVAL.txt) |
-| Move the shop or change route finding | [Island layout](server/layout.ts), [wall damage](server/defenses.ts), [chase](server/horde.ts) and [A*](server/path.ts) |
+| Move the shop or change route finding | [District layout](server/layout.ts), [shop and perimeter](shared/district.ts), [approach routes](server/routes.ts), [wall damage](server/defenses.ts), [chase](server/horde.ts) and [A*](server/path.ts) |
 | Use combat from another map | [SDK and Blueprint guide](../../../../docs/guide/survival.md#register-combat-on-a-map), [combat implementation](../../server/combat.ts) and [collision sweep](../../common/trace.ts) |
 | Verify the change | [Run and practice tests](../../tests/server/survival.spec.ts), [SDK tests](../../tests/server/combat.spec.ts) and [rendering tests](../../tests/client/survival.spec.ts) |
 

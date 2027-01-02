@@ -1,6 +1,6 @@
 # Zombie Survival
 
-Defend Night Mart in an abandoned city in a private match while other parties play on the same server. Use the lobby to compare a [Blueprint graph](#try-the-practice-signs) with its TypeScript implementation.
+Defend Night Mart in the ruins of Manehattan. Each party gets a private district on the same server. Use the lobby to compare a [Blueprint graph](#try-the-practice-signs) with its TypeScript implementation.
 
 ## Start a local server
 
@@ -11,7 +11,7 @@ Use a disposable database and the [game setup](https://github.com/Shark-vil/pony
   "id": "siege",
   "mode": "survival",
   "name": "Zombie Survival",
-  "desc": "Defend Night Mart against three waves. Match progress resets on return.",
+  "desc": "Defend Night Mart in Manehattan through seven waves. Match progress resets on return.",
   "port": 8094,
   "host": "localhost:8094",
   "local": "localhost:8094",
@@ -47,24 +47,35 @@ Both signs use [the same registration and SDK implementation](/source/src/ts/mod
 ## Defend Night Mart
 
 1. **Form a party or play solo.** Select another player and choose **Player options → Invite to party**. They accept in **Notifications**. Everyone clicks **Ready**. A pending invitation, a missing teammate or a changed roster prevents an old vote from starting a match. Solo players start immediately.
-2. **Prepare.** Each player starts with 100 HP, a pistol, 12 rounds, a bat and 40 credits. Use the crate or **Open supplies** beside it. Eight rounds cost 10 credits. Choose a door, inspect the preview and confirm a 20-credit barricade. Occupied or already blocked doors cost nothing.
+2. **Prepare.** Each player starts with 100 HP, a pistol, 12 rounds, a bat and 40 credits. Use the crate or **Open supplies** beside it. Eight rounds cost 10 credits. Choose **Barricades**, select a door, inspect the preview and confirm a 20-credit barricade. Occupied or already blocked doors cost nothing.
 3. **Aim.** During **Defend**, click or tap an enemy or aim at any open point. The server follows the direction up to the weapon's range or a wall. A miss costs ammunition. **Fire** and **Swing** aim at the closest visible enemy in range. Use **Draw** to switch between your firearm and melee weapon. Switching preserves ammunition and cooldown. Tab and Enter operate the panel. Escape releases focus.
-4. **Survive.** Each bite costs 20 HP. At zero HP, spectate until the next preparation. Each death costs everyone five credits, down to zero. Survivors keep their health. Spectators return at a clear position with 100 HP. All remaining players get 40 credits and four rounds. Gear and surviving defenses carry over.
-5. **Return.** Clear wave three to win. A wipe or 90 seconds without clearing a wave ends the run in defeat. After five seconds the party returns to the lobby unready. Leaving the server gives up your seat. Credits, weapons, defenses and the private arena expire with the match.
+4. **Survive.** A zombie bite costs 20 HP, a runner bite 12 and a brute bite 28. At zero HP, spectate until the next break. Each of the first three deaths per wave costs every player up to five credits. No balance drops below zero.
+5. **Regroup.** Survivors recover up to 25 HP, capped at 100. Spectators return on clear ground with 100 HP. Take 40 extra credits and eight extra rounds into each new preparation, or 16 rounds before the last wave. Gear and surviving defenses carry over. If you're out of ammo, **Draw bat** or **Draw axe** is free.
+6. **Return.** Clear wave seven to win. A wipe or an expired defense timer ends the run in defeat. After five seconds the party returns to the lobby unready. Leaving the server gives up your seat. Credits, weapons, defenses and the private arena expire with the match.
 
-| Wave | Preparation | Solo enemies | Added per teammate | Solo spawn interval | New threat |
+### Cover the four doors
+
+Stay in the store or on the three-tile strip of pavement around it. The [perimeter](/source/src/ts/modes/survival/shared/district.ts.txt) stops walkers and flyers. Shots and zombies can cross it. The roof of each station conceals arrivals until they walk out. Follow the [streets](/source/src/ts/modes/survival/server/routes.ts.txt) from the northwest arch to the west door, northeast to north, southeast to east and southwest along the tram tracks to south.
+
+Barricades also block bullets. Leave a firing lane open and cover it from the central aisle. An ordinary [wall](/source/src/ts/modes/survival/server/defenses.ts.txt) withstands three strikes and a barricade five. Inside the shop, a blocked zombie resumes [route finding](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick.
+
+| Wave | Preparation | Solo | Two players | Four players | Threat |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 20 s | 4 | 1 | 1.65 s | Zombie, 40 HP |
-| 2 | 18 s | 8 | 2 | 1.05 s | Runner, 30 HP, 2.35 tiles per second |
-| 3 | 18 s | 18 | 3 | 0.6 s | Brute, 85 HP |
+| 1 | 20 s | 4 | 5 | 7 | Zombies with 40 HP approach from west and east |
+| 2 | 14 s | 6 | 9 | 12 | All four doors come under attack |
+| 3 | 14 s | 9 | 14 | 20 | Runners with 30 HP move at 2.85 tiles per second |
+| 4 | 12 s | 12 | 20 | 28 | Less time between arrivals |
+| 5 | 14 s | 15 | 25 | 36 | Brutes with 80 HP join the attack |
+| 6 | 12 s | 21 | 36 | 52 | Twice as many runners per group of five |
+| 7 | 16 s | 29 | 51 | 73 | All four approaches at the fastest pace |
 
-At most 12 enemies are active at once. The [round controller](/source/src/ts/modes/survival/server/run.ts.txt) reduces spawn intervals for larger parties down to 420 ms. The two subway stations conceal arrivals until they walk out. Invisible walls contain the street fight around the store. A blocked zombie resumes [route finding](/source/src/ts/modes/survival/server/path.ts.txt) for up to 24 expansions per tick. An ordinary [wall](/source/src/ts/modes/survival/server/defenses.ts.txt) withstands three strikes and a barricade five.
+The [wave plan](/source/src/ts/modes/survival/server/rules.ts.txt) counts players still in the match at the start of each attack. Larger groups face more enemies with shorter intervals, down to 200 ms. At most 32 enemies are active at once. The [round controller](/source/src/ts/modes/survival/server/run.ts.txt) allows at least 90 seconds to clear the wave and extends the timer to account for reinforcements crossing the district.
 
 | Weapon | Available | Damage | Range in tiles | Cooldown | Targets |
 | --- | --- | --- | --- | --- | --- |
 | Pistol | Start | 20 | 8 | 480 ms | First on the line |
 | Bat | Start | 25 | 1.75 | 520 ms | Nearest in the swing |
-| Rifle | Wave 2, 40 credits, adds 4 rounds | 40 | 11 | 640 ms | First on the line |
+| Rifle | Wave 2, 40 credits, adds 4 rounds | 40 | 11 | 580 ms | First on the line |
 | Fire axe | 30 credits | 45 | 2 | 760 ms | Up to three in the swing |
 | Piercer | Wave 3, 60 credits, adds 4 rounds | 65 | 14 | 820 ms | Up to three on the line |
 
@@ -87,7 +98,7 @@ export const weapons = {
 2. Register `weaponMessages(mode)` in the [channel contract](/source/src/ts/modes/survival/shared/messages.ts.txt). Use [visibleWeapons and reportAttack](/source/src/ts/server/weapons.ts.txt) for nearby equipment and attack events. Call `Combat.attack` with the actor's current handle, equipped key, aim point and eligible NPC handles. Validate the map, phase and eligibility on the server. Keep each equipment snapshot to eight weapon groups or fewer and within the channel's 1,024-byte limit.
 3. Map the same key in the [client view](/source/src/ts/modes/survival/client/index.ts.txt). Use `club: standardViews.bat` to reuse the art, or add a new left-facing palette sprite in `assets-source/sprites-palette` and run `npm run build-sprites`. The [poses](/source/src/ts/client/weapons/equipment.ts.txt) support melee, pistol and rifle shapes. The [effects](/source/src/ts/client/weapons/effects.ts.txt) and [sound cues](/source/src/ts/client/weapons/sound.ts.txt) live only for that map session.
 
-Rebuild the client and servers together. Version 3 of `survival:fire` replies directly to the shooter. Nearby teammates receive `survival:shot` v3. Both include the endpoint and a bounded list of confirmed impacts, including lethal hits. The equipment snapshot is version 2 and the personal kit is version 3. Reload stale clients.
+Rebuild the client and servers together. Version 3 of `survival:fire` replies directly to the shooter. Nearby teammates receive `survival:shot` v3. Both include the endpoint and a bounded list of confirmed impacts, including lethal hits. The equipment snapshot uses version 2. The wave snapshot uses version 3 for up to 32 targets and the personal kit uses version 4 for four door previews. Reload stale clients.
 
 ## Register combat on a map
 

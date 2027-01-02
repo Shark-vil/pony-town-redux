@@ -320,7 +320,9 @@ Character positions use the server ID. An unavailable saved destination falls ba
 
 ### Optional Zombie Survival server
 
-Keep town as the default. Use a separate server ID and `"mode": "survival"` for the cooperative [Zombie Survival demo](src/ts/modes/survival/README.md). Run `npm run build-sprites` once for the new artwork. Follow the [local configuration and Play steps](docs/guide/survival.md#start-a-local-server) to start both processes. Players can practice with either lobby sign and ready up solo or in a party. Each party defends its own Night Mart against three waves. Click or tap to aim and use Draw to swap between a firearm and melee. Leaving forfeits the seat. Match credits, equipment and barricades reset on return.
+Keep town as the default. Use a separate server ID and `"mode": "survival"` for the cooperative [Zombie Survival demo](src/ts/modes/survival/README.md). Run `npm run build-sprites` once for the new artwork. Follow the [local configuration and Play steps](docs/guide/survival.md#start-a-local-server) to start both processes.
+
+Select **Zombie Survival**, click **Play** and choose **Ready** in the lobby. The practice signs are optional. Defend Night Mart in Manehattan for [seven waves](docs/guide/survival.md#defend-night-mart). Each party gets its own district and larger parties face more zombies. Click or tap to aim. **Draw bat** or **Draw axe** works even with an empty firearm. Leaving forfeits your seat. Credits, equipment and barricades reset on return.
 
 On the main Town map, admins and owners can preview the standard kit without player damage in **Settings → Admin · Armory**. See [adding a weapon to a mode](docs/guide/survival.md#add-a-weapon-to-a-mode) for the shared catalogue and the Survival extensions.
 
