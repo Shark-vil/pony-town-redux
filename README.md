@@ -52,7 +52,7 @@ docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
 
 The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
 
-[GitHub Actions](.github/workflows/docker.yml) builds, tests with MongoDB and publishes the image on pushes to `master` that include changes outside workflow files, the README or plans. Each successful build gets the `latest` and `sha-<full-sha>` tags. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB on pushes to `master` that include changes outside workflow files, the README or plans. Successful builds with a stable package version publish the `latest` and `sha-<full-sha>` tags. Pre-releases and snapshots publish a ZIP through GitHub Releases. After the first successful image publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
 ### Build from source
 
@@ -79,9 +79,17 @@ For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS or
 
 Pony Town Redux reads its release version from `package.json`. The server and About display that version, and the About changelog groups changes by season and patch. [Package metadata](package.json)
 
-To publish a Redux release, run `npm version <version> --no-git-tag-version` with a `MAJOR.MINOR.PATCH` version. This updates `package.json` and `package-lock.json` together. Update the public changelog and merge these changes into `master`. The workflow validates the package metadata before building the image. After the smoke test passes, it uses the version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
+| Build | Trigger | After the MongoDB smoke test |
+| --- | --- | --- |
+| Stable, such as `2.0.0` | Push the version to `master` | GitHub Release, source ZIP and GHCR tags |
+| Pre-release, such as `2.0.0-rc.1` | Push the version to `master` | GitHub Pre-release and source ZIP |
+| Development snapshot | Run **Docker image → Run workflow** and select branch **dev** | GitHub Pre-release and source ZIP tagged `snapshot-<full-sha>` |
 
-Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. Use a Git checkout to run tests. The release ZIP and Docker build omit the test suites and disposable gameplay fixtures. Review the [asset inventory](plans/audits/fw03b-assets.md) before distributing a build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
+For a versioned release, run `npm version <version> --no-git-tag-version` to update `package.json` and `package-lock.json` together. Use a SemVer version without a `+` build suffix. Update the public changelog and merge into `master`. The workflow uses the package version as the Git tag. A published tag is skipped on future runs. To publish another candidate, increment the suffix, for example to `2.0.0-rc.2`. [Public changelog](CHANGELOG.md)
+
+The manual snapshot button appears after the workflow with `workflow_dispatch` reaches the default branch. The snapshot uses the selected `dev` commit and leaves the package version as it is. GitHub keeps the existing latest release when publishing a pre-release or snapshot. GHCR receives only stable builds.
+
+Download `pony-town-redux-<tag>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. Use a Git checkout to run tests. The release ZIP and Docker build omit the test suites and disposable gameplay fixtures. Review the [asset inventory](plans/audits/fw03b-assets.md) before distributing a build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 
 ## Prerequisites
 

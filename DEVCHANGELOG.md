@@ -2,6 +2,8 @@
 
 ## Season 3 — Patch 1 | Experimental
 
+- GitHub Actions publishes SemVer pre-releases from master and manually requested dev snapshots as source ZIPs. GitHub Packages receives stable builds.
+
 - Added the standard pistol, rifle and bat catalogue. Town admins can preview the kit on the main map. Survival adds an axe and a piercing rifle and uses directional attacks against a server-owned NPC list.
 - Rebuild sprites, client and server together for Night Mart. Survival uses kit v5, wave v3, fire and shot v3, equipment v3, aim v1, strike v2 and built v1. The original targeted SDK and Blueprint shooting contracts remain available.
 - Town and Survival use `shareWeapons` to send unicorn aim angles with visible equipment. Only a confirmed attack controls the muzzle and tracer during a shot.

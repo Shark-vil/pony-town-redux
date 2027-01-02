@@ -58,6 +58,11 @@ Browser and server modules may import shared TypeScript. Keep browser callbacks 
 - Record suspected defects in `plans/audits/` with reproduction steps and evidence. Open a fix task once the defect reproduces in this fork. Distinguish outdated test expectations from player-visible failures.
 - Update affected setup or usage instructions. Gulp reads [CHANGELOG.md](CHANGELOG.md) for players and [DEVCHANGELOG.md](DEVCHANGELOG.md) for developers. Follow the existing release format when adding entries.
 
+## Release versions
+
+- Use `MAJOR.MINOR.PATCH` for a stable release and a SemVer suffix for pre-releases. Use `-alpha.N` for early previews, `-beta.N` for broader testing and `-rc.N` for release candidates. Run `npm version <version> --no-git-tag-version` to update both package files. The workflow creates the Git tag from the package version on `master`.
+- Use the manual **Docker image** workflow on `dev` for a snapshot. The workflow assigns `snapshot-<full-sha>` as the tag. Keep the existing package version. Pre-releases and snapshots are ZIP releases. Only stable builds go to GitHub Packages. See [Publish a release](README.md#publish-a-release).
+
 ## Tools and Skills Usage
 
 - **BrowserMCP.** Use it to inspect the running game and reproduce browser-side bugs. Visually verify player-facing changes through the normal game UI, including UI/UX, rendering, animations, player interactions and other browser-side behavior. Check console errors and runtime state when available. A successful build or static analysis alone cannot establish correct browser-side behavior.
