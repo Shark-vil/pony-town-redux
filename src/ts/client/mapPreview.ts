@@ -50,6 +50,7 @@ export class MapPreview {
 	readonly reserved = this.fixed.slice();
 	readonly cliffs: Entity[] = [];
 	readonly objects = new Map<string, Entity>();
+	readonly scriptEntities = new Map<string, Entity>();
 	private readonly templates = new Map<string, Scenery[]>();
 	private readonly originals = new Map<string, SceneryObject>();
 	readonly baseScenery = new Map<string, Entity[]>();
@@ -59,7 +60,11 @@ export class MapPreview {
 		fakePaletteManager(() => {
 			for (const entry of scene.scenery) {
 				const [type, x, y, finish, id] = entry;
-				if (id) {
+				if (id && scene.scripts?.[id]) {
+					const entity = createAnEntity(type, 0, x, y, finish || {}, mockPaletteManager, scene);
+					this.scriptEntities.set(id, entity);
+					addEntity(this.map, entity);
+				} else if (id) {
 					if (!this.templates.has(id)) {
 						this.templates.set(id, []);
 						this.originals.set(id, sceneryRoot(id, getEntityKeys()[type], x, y, scene.signs?.[id], !!scene.holly?.[id]));

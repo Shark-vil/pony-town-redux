@@ -29,6 +29,7 @@ export class LogicEditor implements OnInit, AfterViewInit, OnDestroy {
 	@Input() resume?: ObjectLogic;
 	@Input() item!: Pick<MapObject, 'id'> & Partial<MapObject>;
 	@Input() bounds?: EditorBounds;
+	@Input() example = false;
 	preview?: LogicPreview;
 	togglePreview() {
 		if (this.preview) {

@@ -223,6 +223,8 @@ export interface EditorScene {
 	defaultTile: TileType;
 	season: Season;
 	scenery: Scenery[];
+	/** Code-installed Blueprint sources keyed by their fixed scene entity. */
+	scripts?: Record<string, MapObject>;
 	docks?: DockInfo[];
 	/** Public labels of native groups. Callbacks and session state stay on the server. */
 	sites?: Record<string, string[]>;

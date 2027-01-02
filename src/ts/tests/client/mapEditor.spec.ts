@@ -1056,7 +1056,7 @@ describe('Map editor', () => {
 		editor.findObjects();
 		expect(editor.matches).eql([first]);
 		editor.tool = 'Inspect';
-		editor.preview = { objects: new Map(), baseScenery: new Map(editor.inspectable.map(item => [item.id, [
+		editor.preview = { objects: new Map(), scriptEntities: new Map(), baseScenery: new Map(editor.inspectable.map(item => [item.id, [
 			{ ...item, y: item.y + .7, z: 0, order: 0, bounds: { x: -68, y: -160, w: 136, h: 180 } },
 		]])) } as any;
 		editor.view = { nativeElement: {
@@ -1071,13 +1071,40 @@ describe('Map editor', () => {
 		expect(editor.blueprint).undefined;
 	});
 
+	it('selects a built-in Blueprint on the map without binding or moving its local copy', () => {
+		const editor = new Editor({ mapEditorAccess: { value: { bind: true } }, editor: {} } as any, cd);
+		stub(editor, 'draw');
+		const send = stub(editor, 'send');
+		const sign = { id: 'script:west', sprite: 'sign', x: 13.5, y: 15.5, label: 'Blueprint practice',
+			collision: 'pass', range: 5, logic: { graph: emptyGraph() } } as const;
+		editor.tool = 'Inspect';
+		editor.inspectable = [sign];
+		editor.preview = { objects: new Map(), baseScenery: new Map(),
+			scriptEntities: new Map([[sign.id, { ...sign, z: 0, order: 0 }]]) } as any;
+		editor.view = { nativeElement: {
+			focus() {}, width: 640, height: 480, getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }),
+		} } as any;
+		const down = { pointerId: 1, button: 0, clientX: 432, clientY: 372 } as PointerEvent;
+		editor.down(down);
+		editor.up({ ...down, clientX: 456 });
+		expect(editor.selected).eql(sign);
+		expect(editor.locked).true;
+		expect(send.called).false;
+		editor.openBlueprint();
+		expect(editor.blueprint).equal('logic');
+		editor.finishLogic({ graph: { ...emptyGraph(), nodes: [createLogicNode('use', 'event.use')] } });
+		expect(editor.selected).eql(sign);
+		expect(editor.pendingObject).false;
+	});
+
 	it('keeps planting on the selected field behind Bind and can reset the draft', () => {
 		const access = { bind: false };
 		const editor = new Editor({ mapEditorAccess: { value: access }, editor: {} } as any, cd);
 		stub(editor, 'draw');
 		const field = sceneryRoot('base:carrot-field', 'wooden-fence-pole-1', 116, 13);
 		const parts = Array(87).fill(fence3(116, 13));
-		editor.preview = { scene: { crops: { [field.id]: { name: 'carrots', parts: 83 } } }, baseScenery: new Map([[field.id, parts]]) } as any;
+		editor.preview = { scriptEntities: new Map(), scene: { crops: { [field.id]: { name: 'carrots', parts: 83 } } },
+			baseScenery: new Map([[field.id, parts]]) } as any;
 		editor.select(field);
 		expect(editor.crop?.name).equal('carrots');
 		expect(editor.partNames).equal('83 parts · Wooden fence · 4 growing');
@@ -1101,7 +1128,7 @@ describe('Map editor', () => {
 		stub(editor, 'draw');
 		const wall = sceneryRoot('base:wall-graveyard', 'stone-wall-beam-v-1', 142, 98);
 		const parts = [...Array(8).fill(stoneWallPole1(142, 98)), cat(149, 108)];
-		editor.preview = { scene: { holly: { [wall.id]: [] } }, baseScenery: new Map([[wall.id, parts]]) } as any;
+		editor.preview = { scriptEntities: new Map(), scene: { holly: { [wall.id]: [] } }, baseScenery: new Map([[wall.id, parts]]) } as any;
 		editor.select(wall);
 		expect(editor.locked).true;
 		expect(editor.partNames).contain('Cat');
@@ -1132,7 +1159,7 @@ describe('Map editor', () => {
 		const wall = sceneryRoot('base:wall-west', 'stone-wall-pole-1', 6, 32);
 		const copy = { ...wall, id: 'my-copy' };
 		const parts = [...Array(8).fill(stoneWallPole1(6, 32)), lanternOnWall(6, 32)];
-		editor.preview = { scene: {}, baseScenery: new Map([[copy.id, parts]]) } as any;
+		editor.preview = { scriptEntities: new Map(), scene: {}, baseScenery: new Map([[copy.id, parts]]) } as any;
 		editor.inspectable = [wall, copy];
 		editor.find = 'wall-west';
 		editor.findObjects();
@@ -1148,7 +1175,7 @@ describe('Map editor', () => {
 		stub(editor, 'draw');
 		const sign = { name: 'Welcome', kind: 'text' as const };
 		const item = sceneryRoot('base:trail', 'sign', 6, 2, sign);
-		editor.preview = { scene: { signs: { [item.id]: sign } } } as any;
+		editor.preview = { scriptEntities: new Map(), scene: { signs: { [item.id]: sign } } } as any;
 		editor.inspectable = [item];
 		editor.find = 'welcome';
 		editor.findObjects();

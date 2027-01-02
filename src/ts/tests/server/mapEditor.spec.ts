@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { LogicContext } from '../../common/logic';
+import type { LogicGraph } from '../../common/logicGraph';
 import { mapLogic } from '../../server/logic';
 import { restoreEditor, saveEditor } from '../../server/editorStorage';
 import { logger } from '../../server/consoleLogger';
@@ -77,6 +78,24 @@ describe('Map editor', () => {
 		sandbox.stub(db, 'findAccount').resolves(admin.account);
 	});
 	afterEach(() => sandbox.restore());
+
+	it('shows registered Blueprint sources in the scene without making fixed placements editable', async () => {
+		const graph: LogicGraph = {
+			schema: 2, types: 1, nodes: [{ id: 'use', op: 'event.use', version: 1 }],
+			variables: [], execution: [], values: [],
+		};
+		mapLogic(world, map).addGraph({ id: 'example', sprite: 'sign', x: 4.5, y: 4.5, range: 5 }, graph);
+		const { scene, layout, token } = await send({ action: 'open' });
+		const sign = scene?.scripts?.['script:example'];
+		expect(sign).to.include({ sprite: 'sign', x: 4.5, y: 4.5, range: 5 });
+		expect(sign?.logic?.graph).eql(graph);
+		expect(scene?.scenery.filter(entry => entry[4] === 'script:example')).length(1);
+		expect(layout?.objects).empty;
+		for (const action of ['duplicate', 'remove'] as const) {
+			expect((await send({ action, id: 'script:example' }, admin, token)).error).match(/Select an object/);
+		}
+		expect((await send({ action: 'change', object: { ...sign!, x: 6.5 } }, admin, token)).error).match(/Select an object/);
+	});
 
 	it('separates admin rights from developer, moderator, building, party and tools privileges', async () => {
 		expect(editorAccess(world, map, admin)).include({ key, edit: true, bind: true, publish: true, manage: true });

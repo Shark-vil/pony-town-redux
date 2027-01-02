@@ -15,7 +15,7 @@ import { PlantController } from './controllers/plantController';
 import { UpdateController } from './controllers/updateController';
 import { dockObjects, dockPlan, dockSurface } from './editorDocks';
 import { inside, sceneryError, sceneryParts, validLabel, validScenery, visibleScenery } from './editorScenery';
-import { mapLogic } from './logic';
+import { mapLogic, MapLogic } from './logic';
 import { bindObject, resolveBinding, validBinding } from './mapActions';
 import { setEntityName } from './entityUtils';
 import { logger } from './consoleLogger';
@@ -261,13 +261,20 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 			wall || buildColor || buildDirection || buildSeason ? { wall, buildColor, buildDirection, buildSeason } : undefined;
 		scenery.push(id ? [e.type, x, y, finish, id] : finish ? [e.type, x, y, finish] : [e.type, x, y]);
 	};
+	const scripts = MapLogic.editorGraphs(map);
+	const graphs: Record<string, MapObject> = {};
 	for (const region of map.regions) {
 		for (const e of region.entities) {
 			if (e.editorId || e.editorSceneryId || e.client || e.type === PONY_TYPE || (e.flags & EntityFlags.Debug)) continue;
 			if (e.plant) {
 				const { id, x, y } = e.plant;
 				(plants[id] ||= []).push({ type: e.type, offset: { x, y }, x: e.x + dx, y: translateY(e.y, dy) });
-			} else append(e, e.x + dx, translateY(e.y, dy));
+			} else {
+				const x = e.x + dx, y = translateY(e.y, dy);
+				const script = scripts.get(e);
+				if (script) graphs[script.id] = { ...script, x, y };
+				append(e, x, y, script?.id);
+			}
 		}
 	}
 	const holly: EditorScene['holly'] = {};
@@ -287,7 +294,8 @@ export function scene(world: World, map: ServerMap, client: IClient, layout: Edi
 		docks: map.docks && Array.from(map.docks.values(), ({ id, route, attachment }) => ({ id, route, attachment })),
 		reserved: fromByteArray(encodeTiles(fixedGround(map, layout, docks))),
 		width: layout.width, height: layout.height, tiles: fromByteArray(encodeTiles(tiles)), defaultTile: map.defaultTile,
-		type: map.type, season: map.state.environment?.season || world.season, scenery, x: client.pony.x + dx, y: client.pony.y + dy,
+		type: map.type, season: map.state.environment?.season || world.season, scenery,
+		scripts: scripts.size ? graphs : undefined, x: client.pony.x + dx, y: client.pony.y + dy,
 	};
 }
 

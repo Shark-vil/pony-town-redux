@@ -1,4 +1,4 @@
-import { Behavior, compileGraph, LogicContext, MapLogic } from '../../../server/sdk';
+import { Behavior, LogicContext, MapLogic } from '../../../server/sdk';
 import { practiceBlueprint } from './practiceBlueprint';
 import { rules } from './rules';
 
@@ -42,6 +42,6 @@ export function installPractice(logic: MapLogic) {
 		health: 100, spawns: {}, weapons: { pistol },
 		npcs: { target: { ...rules.npcs.zombie, name: 'Target', health: pistol.damage } },
 	});
-	logic.add({ id: 'west', sprite: 'sign', label: 'Blueprint practice', x: 13.5, y: 15.5, range: 5 }, compileGraph(practiceBlueprint));
+	logic.addGraph({ id: 'west', sprite: 'sign', label: 'Blueprint practice', x: 13.5, y: 15.5, range: 5 }, practiceBlueprint);
 	logic.add({ id: 'east', sprite: 'sign', label: 'SDK practice', x: 18.5, y: 15.5, range: 5 }, practice);
 }

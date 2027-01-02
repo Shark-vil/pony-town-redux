@@ -1,7 +1,6 @@
 .toolbar.mb-2
 	strong.me-2
-		span Blueprint ·
-		|  Logic
+		| {{example ? 'Blueprint · ' + item.label : 'Blueprint · Logic'}}
 	button.btn.btn-sm.btn-default(type="button", (click)="panelOpen = !panelOpen", [attr.aria-pressed]="panelOpen", [class.active]="panelOpen") Nodes
 	button.btn.btn-sm.btn-default(type="button", (click)="inspectorOpen = !inspectorOpen", [attr.aria-pressed]="inspectorOpen", [class.active]="inspectorOpen") Inspector
 	button.btn.btn-sm.btn-default(#addNode type="button", (click)="openPicker(undefined, addNode)", [attr.aria-expanded]="!!picker") {{link ? 'Add connected node' : 'Add node'}}
@@ -9,7 +8,7 @@
 	button.btn.btn-sm.btn-default(*ngIf="link as pin" type="button", (click)="breakPin(pin)") Disconnect pin
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index - 1)", [disabled]="index <= 0" title="Undo (Ctrl+Z)") Undo
 	button.btn.btn-sm.btn-default(type="button", (click)="go(index + 1)", [disabled]="index === history.length - 1" title="Redo (Ctrl+Y)") Redo
-	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!issue") Save draft
+	button.btn.btn-sm.btn-default(type="button", (click)="save()", [disabled]="!!issue") {{example ? 'Download copy' : 'Save draft'}}
 	button.btn.btn-sm.btn-default(type="button", (click)="file.click()") Load draft
 	input.d-none(#file type="file" accept=".json", (change)="load(file)")
 	button.btn.btn-sm.btn-default(type="button", (click)="togglePreview()", [class.active]="!!preview", [attr.aria-pressed]="!!preview") Preview
@@ -189,9 +188,10 @@
 			input.form-control.form-control-sm(#name type="text", maxlength="32", placeholder="New variable", aria-label="New variable name")
 			button.btn.btn-sm.btn-default(type="submit") Add variable
 .toolbar.mt-2
-	small.me-auto(role="status") {{error || (link ? pin(link)?.hint + ' · Choose a highlighted pin or Add connected node. Escape cancels.' : 'Connect arrows to run actions and circles to pass data. Select a wire to disconnect it.')}}
+	small.me-auto(*ngIf="example") Local copy. Changes here cannot update the live sign.
+	small.me-auto(role="status", *ngIf="!example || error || link") {{error || (link ? pin(link)?.hint + ' · Choose a highlighted pin or Add connected node. Escape cancels.' : 'Connect arrows to run actions and circles to pass data. Select a wire to disconnect it.')}}
 	button.btn.btn-default((click)="back.emit()") Back
-	button.btn.btn-primary((click)="bind.emit(binding)", [disabled]="!!issue") Use logic
+	button.btn.btn-primary(*ngIf="!example", (click)="bind.emit(binding)", [disabled]="!!issue") Use logic
 
 ng-template(#catalogList let-entries)
 	small(*ngIf="!entries.length") No matching nodes.

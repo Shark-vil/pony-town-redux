@@ -79,7 +79,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.pausedUse = this.pausedLogic = undefined;
 	}
 	backToMap() {
-		const draft = this.board && !isEqual(this.board.binding, this.board.history[0]) ? this.board.binding : undefined;
+		const draft = !this.script && this.board && !isEqual(this.board.binding, this.board.history[0]) ? this.board.binding : undefined;
 		this.finishGraph();
 		if (!draft) return;
 		if ('event' in draft) this.pausedUse = draft;
@@ -220,7 +220,7 @@ export class MapEditor implements OnInit, OnDestroy {
 			this.undo = !!result.undo;
 			this.redo = !!result.redo;
 			this.preview?.update(layout);
-			this.inspectable = [...this.preview?.visibleScenery || [], ...layout.objects];
+			this.inspectable = [...this.preview?.visibleScenery || [], ...layout.objects, ...Object.values(this.preview?.scene.scripts || {})];
 			this.find = '';
 			this.findObjects();
 			const item = this.inspectable.find(o => o.id === (selected || this.selected?.id)) || layout.objects[layout.objects.length - 1];
@@ -331,7 +331,10 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.selected = item && cloneDeep(item);
 	}
 	get locked() {
-		return !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign || this.crop || this.hasCat);
+		return this.script || !this.access.bind && !!(this.selected?.binding || this.selected?.logic || this.dock?.route || this.site || this.sign || this.crop || this.hasCat);
+	}
+	get script() {
+		return !!(this.selected && this.preview?.scriptEntities.has(this.selected.id));
 	}
 	private signInfo(item: MapObject) {
 		return 'source' in item ? this.preview?.scene?.signs?.[(item as SceneryObject).source] : undefined;
@@ -476,7 +479,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		this.draw();
 	}
 	finishLogic(logic?: ObjectLogic) {
-		if (logic && this.selected && this.access.bind) {
+		if (logic && this.selected && !this.script && this.access.bind) {
 			delete this.selected.binding;
 			this.selected.logic = logic;
 		}
@@ -511,7 +514,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		let top: Entity | undefined;
 		let onCell = false;
 		for (const item of this.inspectable) {
-			const copy = this.preview?.objects.get(item.id);
+			const copy = this.preview?.objects.get(item.id) || this.preview?.scriptEntities.get(item.id);
 			const parts = this.preview?.baseScenery.get(item.id) || (copy && [copy]);
 			for (const part of parts || []) {
 				const cell = Math.floor(part.x) === Math.floor(p.x) && Math.floor(part.y) === Math.floor(p.y);
@@ -726,7 +729,7 @@ export class MapEditor implements OnInit, OnDestroy {
 		}
 		for (const item of this.inspectable) {
 			const selected = item.id === this.selected?.id;
-			if ('source' in item && (!selected || this.tool !== 'Inspect')) continue;
+			if (('source' in item || preview.scriptEntities.has(item.id)) && (!selected || this.tool !== 'Inspect')) continue;
 			if (selected && this.tool === 'Inspect' && (!this.scenery || this.sign)) {
 				ctx.beginPath();
 				ctx.ellipse(item.x * tileWidth, item.y * tileHeight, item.range * tileWidth, item.range * tileHeight, 0, 0, 2 * Math.PI);

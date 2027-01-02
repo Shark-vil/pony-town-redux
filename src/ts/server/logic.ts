@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { cloneDeep } from 'lodash';
 import { opaque, readRecord, writeRecord } from './editorRecords';
 import { join } from 'node:path';
 import { rectsIntersect } from '../common/rect';
@@ -18,7 +19,8 @@ import { completeUse, liveClearance, waitForReturn } from './placement';
 import { Combat, CombatDefinitions, CombatOwner } from './combat';
 import { signReader } from './controllerUtils';
 import { executeUse, markClaimed } from './mapActions';
-import { operationArgument, validVariables, valueTypes } from '../common/logicGraph';
+import { compileGraph, operationArgument, validVariables, valueTypes } from '../common/logicGraph';
+import type { LogicGraph } from '../common/logicGraph';
 import { roundPosition } from '../common/positionUtils';
 import { forEachRegionInBounds } from './serverMap';
 import { filterBadWords } from '../common/swears';
@@ -61,6 +63,7 @@ interface Instance {
 	ref: string;
 	place: LogicPlacement;
 	behavior: Behavior;
+	graph?: LogicGraph;
 	variables: Variable[];
 	entity: ServerEntity;
 	/** Set for runtime objects. They are removed with their owner. */
@@ -184,6 +187,28 @@ export class MapLogic {
 		if (existing) this.attach(object, existing);
 		else this.createEntity(object);
 		return ref;
+	}
+
+	/** Install a Blueprint and make its source available as a copy in the map inspector. */
+	addGraph(place: LogicPlacement, graph: LogicGraph): string {
+		const source = cloneDeep(graph);
+		const ref = this.add(place, compileGraph(source, undefined, this.world.mode.operations));
+		this.objects.get(ref)!.graph = source;
+		return ref;
+	}
+
+	/** @internal Separate code-installed graphs from the editable layout. */
+	static editorGraphs(map: ServerMap) {
+		const result = new Map<ServerEntity, MapObject>();
+		for (const { entity, place, graph } of logics.get(map)?.objects.values() || []) {
+			if (!graph || !entity.region) continue;
+			result.set(entity, {
+				id: 'script:' + place.id, sprite: place.sprite, x: entity.x, y: entity.y,
+				label: entity.name || place.label || '', collision: place.collision || 'pass', range: place.range ?? 3,
+				logic: { graph, key: place.key, area: place.area },
+			});
+		}
+		return result;
 	}
 
 	/** Run On Created after every object of a load exists, so references resolve. */

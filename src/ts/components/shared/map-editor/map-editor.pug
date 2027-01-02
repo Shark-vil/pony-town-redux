@@ -12,7 +12,7 @@
 
 .modal-body.p-2((wheel)="scrollField($event)")
 	blueprint-editor(#board [resume]="pausedUse", *ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="backToMap()")
-	logic-editor(#board [bounds]="layout", [objects]="layout.objects", [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
+	logic-editor(#board [bounds]="layout", [objects]="layout.objects", [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", [example]="script", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
 	.controls.mb-2(*ngIf="!blueprint")
 		.btn-group
 			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!confirmation")
@@ -72,9 +72,14 @@
 					select.form-select.form-select-sm(*ngIf="inspectable.length" aria-label="Inspect object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
 						option(value="" disabled) Select scenery or a copy
 						option(*ngFor="let item of matches; trackBy: trackObject", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : item.logic ? ' · Logic' : ''}}
-					small(*ngIf="locked") You need Bind permission to edit this copy.
+					ng-container(*ngIf="script && selected as item")
+						strong {{item.label}}
+						small Built-in Blueprint · {{item.logic?.graph?.nodes?.length}} nodes
+						button.btn.btn-sm.btn-default(#graphOpener, *ngIf="access.bind", type="button", (click)="openBlueprint()") View Blueprint
+						small(*ngIf="!access.bind") You need Bind permission to open Blueprint.
+					small(*ngIf="locked && !script") You need Bind permission to edit this copy.
 					small Fixed map features, players and private building slots stay outside this inspector.
-					fieldset.properties(*ngIf="selected as item", [disabled]="busy || locked")
+					fieldset.properties(*ngIf="!script && selected as item", [disabled]="busy || locked")
 						ng-container(*ngIf="scenery as group")
 							strong {{group.id === group.source ? 'Original' : 'Duplicate'}} · {{group.source.slice(5)}}
 							small {{partNames}}
