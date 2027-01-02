@@ -22,25 +22,30 @@ Original pixel art
   drawn from original pixel layouts for this project. The license also
   covers their individual copies in the compiled sprite sheets.
 
-  assets-source/sprites-palette/siegeAsphalt.png
+  assets-source/objects/maneApothecary.psd
+  assets-source/objects/maneBin.psd
+  assets-source/objects/maneCart.psd
+  assets-source/objects/maneClock.psd
+  assets-source/objects/maneGrocer.psd
+  assets-source/objects/maneMemorial.psd
+  assets-source/objects/maneParapet.psd
+  assets-source/objects/manePoster.psd
+  assets-source/objects/maneRuin.psd
+  assets-source/objects/maneSandbags.psd
+  assets-source/objects/maneShelf.psd
+  assets-source/objects/maneStreetlamp.psd
+  assets-source/objects/maneTill.psd
+  assets-source/objects/maneTram.psd
+  assets-source/sprites-palette/maneCrack.png
+  assets-source/sprites-palette/manePassage.png
+  assets-source/sprites-palette/maneRailBreak.png
+  assets-source/sprites-palette/maneRubble.png
+  assets-source/sprites-palette/maneRug.png
+  assets-source/sprites-palette/maneShopSign.png
+  assets-source/sprites-palette/maneViaductEast.png
+  assets-source/sprites-palette/maneViaductWest.png
   assets-source/sprites-palette/siegeAxe.png
-  assets-source/sprites-palette/siegeBarrier.png
-  assets-source/sprites-palette/siegeCurb.png
-  assets-source/sprites-palette/siegeHotel.png
-  assets-source/sprites-palette/siegeLight.png
-  assets-source/sprites-palette/siegeLine.png
-  assets-source/sprites-palette/siegeLitter.png
-  assets-source/sprites-palette/siegeMarketEast.png
-  assets-source/sprites-palette/siegeMarketSign.png
-  assets-source/sprites-palette/siegeMarketWest.png
   assets-source/sprites-palette/siegePiercer.png
-  assets-source/sprites-palette/siegeRegister.png
-  assets-source/sprites-palette/siegeSedan.png
-  assets-source/sprites-palette/siegeTiles.png
-  assets-source/sprites-palette/siegeTower.png
-  assets-source/sprites-palette/siegeTunnelEast.png
-  assets-source/sprites-palette/siegeTunnelWest.png
-  assets-source/sprites-palette/siegeVan.png
   assets-source/sprites-palette/survivalAura.png
   assets-source/sprites-palette/survivalFlare.png
   assets-source/sprites-palette/survivalHit.png

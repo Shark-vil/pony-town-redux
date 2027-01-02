@@ -5,6 +5,7 @@ import { DoAction, Pony } from '../../client/interfaces';
 import { ModeConnection } from '../../client/modeNetwork';
 import { defaultPonyState } from '../../client/ponyHelpers';
 import { PONY_TYPE } from '../../common/constants';
+import { Season } from '../../common/interfaces';
 import { createRegion } from '../../common/region';
 import { createPalette } from '../../graphics/paletteManager';
 import type { Palette } from '../../graphics/interfaces';
@@ -58,7 +59,7 @@ describe('Survival view', () => {
 			net.receive(1, wave.id, JSON.stringify({
 				phase: 'Defend', seconds: 61, players: 2, left: 2, targets: [3, 2], round: 1, rounds: 3, penalty: 0,
 			}));
-			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: false, reply: '', west: '', east: '' };
+			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: false, reply: '', north: '', south: '', west: '', east: '' };
 			net.receive(2, kit.id, JSON.stringify(myself));
 			expect(net.interactPony!({ id: 4 } as Pony)).false;
 			expect(net.interactPony!(far)).true;
@@ -217,7 +218,7 @@ describe('Survival view', () => {
 				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
 			}));
 			net.receive(2, kit.id, JSON.stringify({
-				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', west: '', east: '',
+				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: '',
 			}));
 			const buy = net.panel!.actions.find(a => a.label.includes('rounds'))!;
 			for (let i = 0; i < 40; i++) buy.run();
@@ -239,16 +240,24 @@ describe('Survival view', () => {
 			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 3, penalty: 0,
 		}));
 		net.receive(2, kit.id, JSON.stringify({
-			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', west: '', east: 'Already barricaded.',
+			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: 'Already barricaded.',
 		}));
 		const action = (label: string) => net.panel!.actions.find(a => a.label.startsWith(label))!;
+		action('Barricades').run();
 		action('East').run();
 		expect(action('Build east').disabled).true;
 		expect(net.preview).a('function');
 		action('Cancel').run();
 		expect(net.preview).undefined;
 		expect(server.modeCommand.called).false;
-		action('West').run();
+		for (const name of ['↑ North', '↓ South']) {
+			action(name).run();
+			const drawRect = stub();
+			net.preview!({ drawRect } as any, Season.Summer);
+			expect(drawRect.args.some(([,,, width]) => width === 32)).true;
+			action('Cancel').run();
+		}
+		action('← West').run();
 		action('Build west').run();
 		expect(server.modeCommand.callCount).equal(1);
 		expect(JSON.parse(server.modeCommand.firstCall.args[0])).eql(['run', 1, shop.id, 1, { item: 'west', round: 2 }]);

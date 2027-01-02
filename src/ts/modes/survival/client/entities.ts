@@ -1,44 +1,52 @@
-import { EntityView, mixDraw, mixLight } from '../../../client/mixins';
+import { EntityView, getRenderableBounds, mixDraw, mixLight } from '../../../client/mixins';
 import { EntityFlags, Rect } from '../../../common/interfaces';
 import * as art from '../../../generated/sprites';
 import type { PaletteRenderable } from '../../../graphics/interfaces';
-import type { registerCity } from '../shared/entities';
+import { cityKeys } from '../shared/entities';
 
 type Fixture = [sprite: PaletteRenderable, dx: number, dy: number, light?: ReturnType<typeof mixLight>];
-const city: Record<keyof ReturnType<typeof registerCity>, Fixture> = {
-	tower: [art.siegeTower_2, 80, 248],
-	hotel: [art.siegeHotel_2, 80, 206],
-	tunnelWest: [art.siegeTunnelWest_2, 64, 140, mixLight(0x42686aff, 0, 112, 145, 125)],
-	tunnelEast: [art.siegeTunnelEast_2, 64, 140, mixLight(0x42686aff, 0, 112, 145, 125)],
-	marketWest: [art.siegeMarketWest_2, 64, 108],
-	marketSign: [art.siegeMarketSign_2, 64, 108, mixLight(0x476d5cff, 0, 88, 247, 158)],
-	marketEast: [art.siegeMarketEast_2, 64, 108],
-	tiles: [art.siegeTiles_2, 64, 24],
-	asphalt: [art.siegeAsphalt_2, 64, 48],
-	curb: [art.siegeCurb_2, 64, 5],
-	line: [art.siegeLine_2, 64, 4],
-	register: [art.siegeRegister_2, 34, 41],
-	sedan: [art.siegeSedan_2, 61, 58],
-	van: [art.siegeVan_2, 61, 73],
-	light: [art.siegeLight_2, 24, 94, mixLight(0x97393cff, 0, 82, 124, 92)],
-	barrier: [art.siegeBarrier_2, 33, 32],
-	litter: [art.siegeLitter_2, 30, 16],
+const city: Record<keyof typeof cityKeys, Fixture> = {
+	grocer: [art.maneGrocer, 81, 132],
+	apothecary: [art.maneApothecary, 76, 137],
+	tunnelWest: [art.maneViaductWest_2, 63, 107, mixLight(0x92644aff, 52, 58, 192, 154)],
+	tunnelEast: [art.maneViaductEast_2, 63, 107, mixLight(0x92644aff, -52, 58, 192, 154)],
+	shelf: [art.maneShelf, 33, 35],
+	shopSign: [art.maneShopSign_2, 39, 57],
+	bin: [art.maneBin, 13, 45],
+	rug: [art.maneRug_2, 42, 25, mixLight(0x71412eff, 36, -22, 456, 360)],
+	crack: [art.maneCrack_2, 28, 12],
+	parapet: [art.maneParapet, 33, 30],
+	railBreak: [art.maneRailBreak_2, 32, 12],
+	till: [art.maneTill, 24, 45],
+	tram: [art.maneTram, 63, 86],
+	cart: [art.maneCart, 44, 52],
+	streetlamp: [art.maneStreetlamp, 10, 72, mixLight(0x94613bff, 0, 48, 384, 300)],
+	sandbags: [art.maneSandbags, 31, 28],
+	rubble: [art.maneRubble_2, 20, 18],
+	passage: [art.manePassage_2, 29, 46],
+	poster: [art.manePoster, 37, 61],
+	clock: [art.maneClock, 80, 157],
+	ruin: [art.maneRuin, 72, 116],
+	memorial: [art.maneMemorial, 37, 86],
 };
 
 const layer: EntityView = e => { e.groundLayer = !!(e.flags & EntityFlags.Decal); };
-export const cityViews = Object.entries(city).map(([name, [sprite, x, y, light]]) => ({
-	key: 'survival:' + name, parts: [mixDraw(sprite, x, y), layer, ...light ? [light] : []],
-}));
+const names = Object.keys(cityKeys) as (keyof typeof cityKeys)[];
+export const cityViews = names.map(name => {
+	const [sprite, x, y, light] = city[name];
+	return { key: cityKeys[name], parts: [mixDraw(sprite, x, y), layer, ...light ? [light] : []] };
+});
 
 export function checkCity(bounds: Record<string, Rect | undefined>) {
-	for (const [name, [sprite, x, y]] of Object.entries(city)) {
-		const rect = bounds['survival:' + name];
-		const { color } = sprite;
-		if (!rect || !color || !sprite.palettes?.[0]?.length || rect.x !== color.ox - x || rect.y !== color.oy - y ||
-			rect.w !== color.w || rect.h !== color.h) throw new Error('Invalid street art or anchor: ' + name);
+	for (const name of names) {
+		const [sprite, x, y] = city[name];
+		const rect = bounds[cityKeys[name]];
+		const expected = getRenderableBounds(sprite, x, y);
+		if (!rect || !sprite.color || !sprite.palettes?.[0]?.length || rect.x !== expected.x || rect.y !== expected.y ||
+			rect.w !== expected.w || rect.h !== expected.h) throw new Error('Invalid street art or anchor: ' + name);
 	}
-	for (const name of ['tunnelWest', 'tunnelEast']) {
-		const rect = bounds['survival:' + name]!;
-		if (rect.x !== -64 || rect.y !== -140 || rect.w !== 128 || rect.h < 138) throw new Error('Station must cover the spawn');
+	for (const name of [cityKeys.tunnelWest, cityKeys.tunnelEast]) {
+		const rect = bounds[name]!;
+		if (rect.x !== -63 || rect.y !== -107 || rect.w !== 126 || rect.h !== 107) throw new Error('Arch must cover the spawn');
 	}
 }

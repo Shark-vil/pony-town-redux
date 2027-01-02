@@ -1,4 +1,3 @@
-import { plainWood } from '../../../common/buildMaterials';
 import { ponyColliders } from '../../../common/colliders';
 import { PONY_TYPE } from '../../../common/constants';
 import { placementFootprint } from '../../../common/elevation';
@@ -11,7 +10,7 @@ import { liveClearance } from '../../../server/placement';
 import { findEntitiesInBounds } from '../../../server/serverMap';
 import type { ServerMap } from '../../../server/serverInterfaces';
 import type { World } from '../../../server/world';
-import { barricade, doorway, gates, store } from '../shared/messages';
+import { barricade, doorway, gates, Side, store } from '../shared/district';
 
 type Edge = { x: number; y: number; type: TileType; };
 interface Block { edges: Edge[]; hits: number; }
@@ -37,26 +36,27 @@ export class Defenses {
 	}
 
 	wall(x: number, y: number, type: TileType) {
-		this.walls.setWall(x, y, type, plainWood);
+		this.walls.setWall(x, y, type, { material: 4, color: 1, height: 0, season: 0 });
 		this.blocks.add({ edges: [{ x, y, type }], hits: 3 });
 	}
 
-	check(side: 'west' | 'east'): string {
-		const x = gates[side];
-		for (const y of doorway) {
-			if (!this.walls.canEdit(x, y, TileType.WallV) || this.walls.hasWall(x, y, TileType.WallV)) return 'Already barricaded.';
-			const area = liveClearance(placementFootprint(woodenWalls.wallVShort(x, y + .5)));
+	check(side: Side): string {
+		const gate = gates[side];
+		for (const { x, y, type } of doorway(side)) {
+			if (!this.walls.canEdit(x, y, type) || this.walls.hasWall(x, y, type)) return 'Already barricaded.';
+			const wall = gate.horizontal ? woodenWalls.wallHShort(x + .5, y + .125) : woodenWalls.wallVShort(x, y + .5);
+			const area = liveClearance(placementFootprint(wall));
 			if (findEntitiesInBounds(this.map, area).some(e => e.type === PONY_TYPE)) return 'Move clear of the doorway.';
 		}
-		return obstruction(this.map, { x, y: store.y - .7 }, { x, y: store.y + .7 }) ? 'The entrance is blocked.' : '';
+		const at = (delta: number) => gate.horizontal ? { x: gate.x + delta, y: gate.y } : { x: gate.x, y: gate.y + delta };
+		return obstruction(this.map, at(-.5), at(.5)) ? 'The entrance is blocked.' : '';
 	}
 
-	barricade(side: 'west' | 'east'): string | undefined {
+	barricade(side: Side): string | undefined {
 		const refused = this.check(side);
 		if (refused) return refused;
-		const x = gates[side];
-		const edges = doorway.map(y => ({ x, y, type: TileType.WallV }));
-		for (const { y, type } of edges) this.walls.setWall(x, y, type, barricade);
+		const edges = doorway(side);
+		for (const { x, y, type } of edges) this.walls.setWall(x, y, type, barricade);
 		this.blocks.add({ edges, hits: 5 });
 		this.revision++;
 		return undefined;

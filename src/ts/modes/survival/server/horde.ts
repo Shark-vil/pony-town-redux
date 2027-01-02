@@ -4,6 +4,8 @@ import type { Combat } from '../../../server/combat';
 import { updateEntityState } from '../../../server/entityUtils';
 import { activeChannel } from '../../../server/modeNetwork';
 import type { ServerEntity, ServerMap } from '../../../server/serverInterfaces';
+import { gates, Side, sides } from '../shared/district';
+import { approaches } from './routes';
 import { strike } from '../shared/messages';
 import type { Defenses } from './defenses';
 import { obstacle, search } from './path';
@@ -11,7 +13,8 @@ import { obstacle, search } from './path';
 interface Chase {
 	ref: string;
 	id: number;
-	exit?: number;
+	side: Side;
+	step: number;
 	attackAt: number;
 	plan?: {
 		goal: Point;
@@ -21,22 +24,22 @@ interface Chase {
 	};
 }
 
-const entrances = [[20.75, 23.6], [43.25, 24.4], [20.75, 24.6], [43.25, 23.4]] as const;
 const activeLimit = 12;
 
 export class Horde {
 	private zombies = new Map<number, Chase>();
 	private spawnAt = 0;
 	private next = 0;
+	private lane = 0;
 
 	constructor(private map: ServerMap, private defenses: Defenses, private combat: Combat, private remaining: number,
 		private interval: number, private round: number) { }
 
 	get left() { return this.remaining + this.zombies.size; }
-	get targets() { return [...this.zombies.values()].filter(z => !z.exit).map(z => z.id); }
+	get targets() { return [...this.zombies.values()].filter(z => z.step > 1).map(z => z.id); }
 	target(id: number) {
 		const zombie = this.zombies.get(id);
-		return zombie && !zombie.exit ? zombie.ref : null;
+		return zombie && zombie.step > 1 ? zombie.ref : null;
 	}
 
 	clear() {
@@ -47,18 +50,22 @@ export class Horde {
 
 	update(now: number, players: string[]) {
 		if (this.remaining && this.zombies.size < activeLimit && now >= this.spawnAt) {
-			const at = entrances[this.next % entrances.length];
 			const kind = this.round >= 3 && this.next % 5 === 3 ? 'brute' :
 				this.round >= 2 && this.next % 3 === 1 ? 'runner' : 'zombie';
-			let id = 0;
-			const ref = this.combat.spawnNpc(kind, at, () => this.zombies.delete(id));
-			if (ref) {
-				this.next++;
+			const count = this.round === 1 ? 2 : 4;
+			for (let i = 0; i < count; i++) {
+				const side = sides[this.lane++ % count];
+				let id = 0;
+				const ref = this.combat.spawnNpc(kind, approaches[side][0], () => this.zombies.delete(id));
+				if (!ref) continue;
 				id = this.combat.get(ref)!.body.id;
-				this.zombies.set(id, { ref, id, attackAt: now, exit: at[0] < 32 ? 22.35 : 41.65 });
+				this.zombies.set(id, { ref, id, attackAt: now, side, step: 1 });
 				this.remaining--;
+				this.next++;
+				this.spawnAt = now + this.interval;
+				break;
 			}
-			this.spawnAt = now + (ref ? this.interval : 200);
+			if (this.spawnAt <= now) this.spawnAt = now + 200;
 		}
 		for (const zombie of this.zombies.values()) {
 			const body = this.combat.get(zombie.ref)?.body;
@@ -67,13 +74,12 @@ export class Horde {
 				this.zombies.delete(zombie.id);
 				continue;
 			}
-			// Walk out from under the station before acquiring a target or accepting hits.
-			if (zombie.exit) {
-				if (Math.abs(body.x - zombie.exit) > .02) {
-					if (!body.vx) this.combat.moveNpc(zombie.ref, [zombie.exit, body.y]);
-					continue;
-				}
-				zombie.exit = undefined;
+			const lane = approaches[zombie.side];
+			const at = lane[zombie.step];
+			if (at && Math.hypot(body.x - at[0], body.y - at[1]) < .02) zombie.step++;
+			if (zombie.step === 1) {
+				if (!body.vx && !body.vy) this.combat.moveNpc(zombie.ref, lane[1]);
+				continue;
 			}
 			let nearest = Infinity, target: string | undefined;
 			for (const ref of players) {
@@ -90,7 +96,7 @@ export class Horde {
 	}
 
 	private chase(zombie: Chase, body: ServerEntity, target: string, range: number, now: number) {
-		const goal = this.combat.get(target)!.body, hit = obstacle(this.map, body, goal);
+		const goal = this.combat.get(target)!.body;
 		const attack = (at: Point, wall: boolean) => {
 			const facing = setFlag(body.state, EntityState.FacingRight, at.x > body.x);
 			if (body.region && facing !== body.state) updateEntityState(body, facing);
@@ -103,6 +109,27 @@ export class Horde {
 			const scale = Math.min(6, length) / range;
 			move({ x: body.x + (goal.x - body.x) * scale, y: body.y + (goal.y - body.y) * scale });
 		};
+		// Follow the assigned street to its door. Stop to bite a defender blocking the lane.
+		const lane = approaches[zombie.side];
+		if (range > .9 || obstacle(this.map, body, goal)) {
+			const next = lane[zombie.step];
+			if (next) {
+				if (!body.vx && !body.vy) this.combat.moveNpc(zombie.ref, next);
+				return;
+			}
+			if (zombie.step === lane.length) {
+				const wall = obstacle(this.map, body, gates[zombie.side]);
+				if (wall) {
+					if (now >= zombie.attackAt) {
+						zombie.attackAt = now + 900;
+						if (this.defenses.strike(wall)) attack(wall, true);
+					}
+					return;
+				}
+				zombie.step++;
+			}
+		}
+		const hit = obstacle(this.map, body, goal);
 		if (!hit) {
 			zombie.plan = undefined;
 			if (range > .9) approach(range);

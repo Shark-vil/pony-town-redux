@@ -7,7 +7,7 @@ import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, 
 import { isBoundsVisible } from '../common/camera';
 import {
 	getRegionTile, setRegionTile, getRegionElevation, setRegionElevation,
-	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider, playerBarrier
+	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider, concealed
 } from '../common/region';
 import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
@@ -133,7 +133,7 @@ export function pickAnyEntities(map: WorldMap, point: Point) {
 }
 
 function behindBarrier(map: WorldMap, e: Entity) {
-	return e.type === PONY_TYPE && isColliding(toScreenX(e.x), toScreenY(e.y), playerBarrier, map);
+	return e.type === PONY_TYPE && isColliding(toScreenX(e.x), toScreenY(e.y), concealed, map);
 }
 
 export function pickEntities(map: WorldMap, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable = false) {

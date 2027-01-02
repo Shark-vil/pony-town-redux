@@ -31,14 +31,15 @@ describe('worldMap', () => {
 		const region = createRegion(0, 0);
 		setRegion(map, 0, 0, region);
 		const roof = attachEntityView(modeEntities.tunnelWest(2, 6));
-		const street = attachEntityView(modeEntities.asphalt(4, 4));
-		const line = attachEntityView(modeEntities.line(4, 3));
+		const street = attachEntityView(modeEntities.crack(4, 4));
+		const line = attachEntityView(modeEntities.railBreak(4, 3));
+		const fence = attachEntityView(modeEntities.cordon(5, 4));
 		const npc = pony(3, 4) as Pony;
 		npc.ponyState = defaultPonyState();
 		npc.flags |= EntityFlags.Interactive;
 		npc.name = 'Zombie';
 		npc.interactBounds = rect(-16, -24, 32, 25);
-		for (const e of [line, roof, street, npc]) addEntity(map, e);
+		for (const e of [line, roof, street, fence, npc]) addEntity(map, e);
 		expect(map.entitiesGround).eql([street, line]);
 		expect(map.entitiesDrawable).to.include(roof).and.not.include(street);
 		generateRegionCollider(region, map);

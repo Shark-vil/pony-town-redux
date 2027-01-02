@@ -11,7 +11,8 @@ import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
 import { reportAttack, visibleWeapons } from '../../../server/weapons';
-import { arms, equipment, fire, kit, pack, prices, schema, shop, store, wave } from '../shared/messages';
+import { arms, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { cordon, sides } from '../shared/district';
 import { Horde } from './horde';
 import { makeArena } from './layout';
 import { rules, seats, waves } from './rules';
@@ -56,6 +57,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			hp: f?.health || 0, ammo: f?.ammo || 0, weapon: f?.weapon || '',
 			credits: p?.credits || 0, shopping: !!p?.shopping, reply: p?.reply || '',
 			west: p?.shopping ? defenses.check('west') : '', east: p?.shopping ? defenses.check('east') : '',
+			north: p?.shopping ? defenses.check('north') : '', south: p?.shopping ? defenses.check('south') : '',
 		};
 	});
 
@@ -99,9 +101,10 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			p.credits -= prices.ammo;
 			return '+' + pack + ' rounds.';
 		}
-		if (item !== 'east' && item !== 'west') return 'Unknown supply.';
+		const side = sides.find(s => item === s);
+		if (!side) return 'Unknown supply.';
 		if (p.credits < prices.barricade) return 'Not enough credits.';
-		const refused = defenses.barricade(item);
+		const refused = defenses.barricade(side);
 		if (refused) return refused;
 		p.credits -= prices.barricade;
 		return 'Built the ' + item + ' barricade.';
@@ -182,7 +185,10 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 					arrived++;
 					// A correction or teleport can land beyond the perimeter without crossing a collider.
 					const { x, y } = c.pony;
-					if (x < 20 || x >= 44 || y < 19 || y >= 32) teleportTo(c, store.x, store.y);
+					if (x < cordon.left || x >= cordon.right || y < cordon.top || y >= cordon.bottom) {
+						const at = combat.spawnPoint('cabin', c.pony);
+						if (at) teleportTo(c, at.x, at.y);
+					}
 				} else if (!c.isConnected || c.offline || !world.clients.includes(c) || c.map !== map && !c.isSwitchingMap) {
 					if (p.ref) combat.remove(p.ref);
 					roster.delete(c);

@@ -324,6 +324,8 @@ export interface Collider {
 	exact: boolean;
 	/** Blocks ground and air movement by players, but lets scripted NPCs and traces through. */
 	playersOnly?: boolean;
+	/** The solid foreground also hides the actors below it from picking and name display. */
+	conceals?: boolean;
 }
 
 export const enum InteractAction {

@@ -9,7 +9,8 @@ import { distance } from '../../../common/utils';
 import { attackInput, dress, standardViews, WeaponView } from '../../../client/weapons/equipment';
 import { siegeAxe_2, siegePiercer_2 } from '../../../generated/sprites';
 import { weapons } from '../shared/weapons';
-import { arms, barricade, doorway, gates, kit, pack, prices, ready, roster, schema, shop, store, strike, wave } from '../shared/messages';
+import { barricade, doorway, gates, Side, sides } from '../shared/district';
+import { arms, kit, pack, prices, ready, roster, schema, shop, strike, wave } from '../shared/messages';
 import { combatSound, offerSound } from './sound';
 
 const views = {
@@ -52,7 +53,7 @@ export const survivalClient = uiClientMode(schema, net => {
 	});
 	let state: Payload<typeof wave.data> | undefined;
 	let mine: Payload<typeof kit.data> | undefined;
-	let preview: keyof typeof gates | undefined;
+	let preview: Side | 'doors' | undefined;
 	const sound = net.game?.audio && combatSound(net.game);
 	const gear = net.game && dress(net, arms, views, sound);
 	if (gear) net.on(strike, gear.showStrike);
@@ -103,20 +104,34 @@ export const survivalClient = uiClientMode(schema, net => {
 		if (!shopping || phase !== 'Prepare') preview = undefined;
 		if (phase === 'Joining') text = 'Waiting for the party…';
 		else if (phase === 'Prepare' && hp) {
-			if (preview) {
-				const side = preview, x = gates[side] * tileWidth;
+			if (preview === 'doors') {
+				text += '\nChoose a doorway to preview.';
+				for (const side of sides) actions.push({
+					label: gates[side].label, run() { preview = side; draw(); },
+				});
+				actions.push({ label: 'Back to supplies', run() { preview = undefined; draw(); } });
+			} else if (preview) {
+				const side = preview, gate = gates[side];
+				const x = gate.x * tileWidth, y = gate.y * tileHeight;
 				const reason = mine[side] || (credits < prices.barricade ? 'Not enough credits.' : '');
 				const camera = net.game?.camera;
-				text += '\n' + (side === 'west' ? '← West entrance' : 'East entrance →');
-				if (camera && (x < camera.x || x > camera.x + camera.w)) text += ' · Zoom out';
+				text += '\n' + gate.label + ' entrance';
+				if (camera && (x < camera.x || x > camera.x + camera.w || y < camera.y || y > camera.y + camera.h)) text += ' · Zoom out';
 				status = reason || 'Block this doorway for the whole party?';
+				const edges = doorway(side);
 				net.preview = (batch, season) => {
 					batch.globalAlpha = .65;
-					if (reason) batch.drawRect(0xff5454ff, x - 4, doorway[0] * tileHeight, 8, 2 * tileHeight);
-					else {
-						for (const y of doorway) drawWall(batch, barricade, 17, x, (y + .5) * tileHeight, false, season);
-						for (const y of [...doorway, store.y + 1]) drawWall(batch, barricade, 4, x, y * tileHeight + 3, false, season);
+					if (reason) {
+						if (gate.horizontal) batch.drawRect(0xff5454ff, x - tileWidth, y - 4, tileWidth * 2, 8);
+						else batch.drawRect(0xff5454ff, x - 4, y - tileHeight, 8, tileHeight * 2);
+						return;
 					}
+					for (const edge of edges) {
+						if (gate.horizontal) drawWall(batch, barricade, 16, (edge.x + .5) * tileWidth, y + 3, false, season);
+						else drawWall(batch, barricade, 17, x, (edge.y + .5) * tileHeight, false, season);
+					}
+					for (const i of [-1, 0, 1]) drawWall(batch, barricade, 4,
+						x + (gate.horizontal ? i * tileWidth : 0), y + (gate.horizontal ? 0 : i * tileHeight) + 3, false, season);
 				};
 				actions.push({ label: 'Build ' + side + ' · ' + prices.barricade, disabled: !!reason, run() {
 					if (!menuInput()) return;
@@ -124,7 +139,7 @@ export const survivalClient = uiClientMode(schema, net => {
 					net.send(shop, { item: side, round });
 					draw();
 				} });
-				actions.push({ label: 'Cancel', run() { preview = undefined; draw(); } });
+				actions.push({ label: 'Cancel', run() { preview = 'doors'; draw(); } });
 			} else if (shopping) {
 				offer('ammo', pack + ' rounds · ' + prices.ammo);
 				if (melee !== 'axe') offer('axe', 'Fire axe · ' + prices.axe);
@@ -133,8 +148,7 @@ export const survivalClient = uiClientMode(schema, net => {
 					if (round > 1) offer('rifle', 'Rifle · ' + prices.rifle);
 					else text += '\nRifle unlocks in wave 2.';
 				}
-				actions.push({ label: 'West barricade · ' + prices.barricade, run() { preview = 'west'; draw(); } });
-				actions.push({ label: 'East barricade · ' + prices.barricade, run() { preview = 'east'; draw(); } });
+				actions.push({ label: 'Barricades · ' + prices.barricade, run() { preview = 'doors'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
 				text += round === 1 ? '\nWatch both subway exits.' :

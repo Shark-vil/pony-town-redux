@@ -10,6 +10,8 @@ import { obstruction } from '../../common/trace';
 import { distance } from '../../common/utils';
 import { selectMode } from '../../modes/server';
 import { makeArena } from '../../modes/survival/server/layout';
+import { approaches } from '../../modes/survival/server/routes';
+import { cordon, gates, sides } from '../../modes/survival/shared/district';
 import { search } from '../../modes/survival/server/path';
 import { rules } from '../../modes/survival/server/rules';
 import { startRun } from '../../modes/survival/server/run';
@@ -219,6 +221,22 @@ describe('Zombie Survival', () => {
 		expect(players[0].read(wave).targets.length).at.most(12);
 	});
 
+	it('keeps the four street routes and their lines of fire clear of scenery', () => {
+		const { map } = makeArena(world, 'lanes');
+		for (const side of sides) {
+			const lane = approaches[side].map(([x, y]) => ({ x, y }));
+			const [start] = lane;
+			expect(Math.hypot(start.x - Math.max(cordon.left, Math.min(start.x, cordon.right)),
+				start.y - Math.max(cordon.top, Math.min(start.y, cordon.bottom)))).at.least(5);
+			let previous = start;
+			for (const point of [...lane, gates[side], { x: 32, y: 24 }]) {
+				expect(distance(previous, point), side).at.most(8);
+				expect(obstruction(map, previous, point), side + ' ' + JSON.stringify(previous)).undefined;
+				previous = point;
+			}
+		}
+	});
+
 	it('keeps enough revival positions that no defender can occupy two at once', () => {
 		const { map } = makeArena(world, 'full');
 		const spots = rules.spawns.cabin.map(([x, y]) => ({ x, y })).filter(p => !obstruction(map, p, p));
@@ -243,7 +261,7 @@ describe('Zombie Survival', () => {
 		const blocked = (client: IClient) => !!obstruction(client.map, { x: 24, y: 24 }, { x: 28, y: 24 });
 		buy('open');
 		expect(a.read(kit).shopping).true;
-		b.c.pony.x = 26;
+		b.c.pony.x = gates.west.x;
 		buy('west');
 		expect(a.read(kit).credits).equal(40);
 		expect(a.read(kit).reply).contain('clear');
@@ -280,20 +298,20 @@ describe('Zombie Survival', () => {
 		};
 		expect(defenses.barricade('west')).undefined;
 		const path = route()!;
-		expect(path.some(p => p.x > 38)).true;
+		expect(path.some(p => p.y < gates.north.y || p.y > gates.south.y || p.x > gates.east.x)).true;
 		path.forEach((p, i) => expect(obstruction(map, i ? path[i - 1] : start, p)).undefined);
-		expect(defenses.barricade('east')).undefined;
+		for (const side of ['east', 'north', 'south'] as const) expect(defenses.barricade(side)).undefined;
 		expect(route()).null;
 		const hit = obstruction(map, start, goal)!;
 		for (let i = 0; i < 5; i++) expect(defenses.strike(hit)).true;
 		expect(obstruction(map, start, goal)).undefined;
 		expect(route()).not.empty;
 		expect(defenses.strike(hit)).false;
-		const prop = world.addEntity(barrel(26, 24), map);
+		const prop = world.addEntity(barrel(24, 24), map);
 		expect(defenses.barricade('west')).equal('The entrance is blocked.');
 		expect(defenses.strike(obstruction(map, start, goal)!)).false;
 		world.removeEntity(prop, map);
-		const outside = { x: 30.5, y: 31 }, inside = { x: 30.5, y: 24 };
+		const outside = { x: 33.5, y: 31 }, inside = { x: 33.5, y: 28.5 };
 		const wall = obstruction(map, outside, inside)!;
 		for (let i = 0; i < 3; i++) expect(defenses.strike(wall)).true;
 		expect(obstruction(map, outside, inside)).undefined;
@@ -305,8 +323,10 @@ describe('Zombie Survival', () => {
 			tick();
 			const { range, cooldownMs } = rules.weapons[a.read(kit).weapon];
 			if (i % Math.ceil(cooldownMs / 100)) continue;
-			const target = a.read(wave).targets.map(id => world.getEntityById(id)).find(t =>
-				t && distance(a.c.pony, t) <= range && !obstruction(a.c.map, a.c.pony, t, false));
+			// Match the panel's nearest visible target when several lanes reach the counter together.
+			const target = a.read(wave).targets.map(id => world.getEntityById(id)!)
+				.sort((l, r) => distance(a.c.pony, l) - distance(a.c.pony, r)).find(t =>
+					t && distance(a.c.pony, t) <= range && !obstruction(a.c.map, a.c.pony, t, false));
 			if (target) {
 				const result = a.send(fire, { weapon: a.read(kit).weapon, target: target.id, x: target.x, y: target.y });
 				if ('data' in result) hit = shot.data.read(JSON.parse(result.data));
@@ -409,7 +429,7 @@ describe('Zombie Survival', () => {
 		a.c.hides.add(b.c.accountId);
 		expect(b.read(equipment).find(g => g.weapon === 'pistol')!.players).eql([b.c.pony.id]);
 		// The second player covers the first from the back of the shop.
-		Object.assign(b.c.pony, { x: 32, y: 27 });
+		Object.assign(b.c.pony, { x: 32, y: 19 });
 		tick(20000);
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
@@ -440,7 +460,7 @@ describe('Zombie Survival', () => {
 		tick();
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		expect(a.read(kit).credits).equal(0);
-		Object.assign(a.c.pony, { x: 30, y: 28 });
+		Object.assign(a.c.pony, { x: 32, y: 28 });
 		tick(20000);
 		for (let i = 0; i < 450 && a.read(kit).hp === 100; i++) tick();
 		expect(a.read(kit).hp).lessThan(100);
@@ -454,13 +474,13 @@ describe('Zombie Survival', () => {
 		tick();
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		const blocked = (x: number) => obstruction(a.c.map, { x: x - 1, y: 24 }, { x: x + 1, y: 24 });
-		expect(blocked(26) && blocked(38)).not.undefined;
+		expect(blocked(gates.west.x) && blocked(gates.east.x)).not.undefined;
 		tick(20000);
-		for (let i = 0; i < 250 && blocked(26) && blocked(38); i++) {
+		for (let i = 0; i < 250 && blocked(gates.west.x) && blocked(gates.east.x); i++) {
 			a.c.pony.x = i % 2 ? 31.9 : 32.1;
 			tick();
 		}
-		expect(blocked(26) && blocked(38)).undefined;
+		expect(blocked(gates.west.x) && blocked(gates.east.x)).undefined;
 	});
 
 	it('keeps walkers and flyers near the store, conceals the spawn and recovers an outside teleport', () => {
@@ -471,17 +491,18 @@ describe('Zombie Survival', () => {
 		tick();
 		const { map, pony } = a.c;
 		expect(map).include({ width: 64, height: 48 });
-		const platform = { x: 20.75, y: 23.6 };
-		expect(obstruction(map, platform, { x: 25, y: 23.6 })).undefined;
 		for (const state of [0, EntityState.Flying]) {
-			const walker = { ...pony, ...platform, state, flags: EntityFlags.CanCollide };
-			expect(isStaticCollision(walker, map)).true;
-			Object.assign(walker, { x: 24, vx: -6, vy: 0 });
-			updatePosition(walker, .8, map);
-			expect(walker.x).at.least(22);
-			Object.assign(walker, { x: 24, y: 28 });
-			updatePosition(walker, .95, map);
-			expect(walker.x).at.least(20);
+			for (const side of sides) {
+				const [x, y] = approaches[side][0];
+				expect(isStaticCollision({ ...pony, x, y, state, flags: EntityFlags.CanCollide }, map)).true;
+				const gate = gates[side];
+				const dx = Math.sign(gate.x - 32), dy = Math.sign(gate.y - 24);
+				const walker = { ...pony, x: gate.x + dx, y: gate.y + dy, state,
+					vx: dx * 6, vy: dy * 6, flags: EntityFlags.CanCollide };
+				updatePosition(walker, .95, map);
+				expect(walker.x).within(cordon.left, cordon.right);
+				expect(walker.y).within(cordon.top, cordon.bottom);
+			}
 		}
 		Object.assign(pony, { x: 55, y: 24 });
 		tick();
@@ -489,10 +510,12 @@ describe('Zombie Survival', () => {
 		tick(20000);
 		tick();
 		const zombie = map.regions.flatMap(r => r.entities).find(e => e.name === 'Zombie')!;
-		expect(zombie.x).lessThan(22);
+		expect([zombie.x, zombie.y]).eql(approaches.west[0]);
 		expect(a.read(wave).targets).empty;
-		for (let i = 0; i < 20; i++) tick();
-		expect(zombie.x).greaterThan(22);
+		a.send(fire, { weapon: 'pistol', target: zombie.id, x: zombie.x, y: zombie.y });
+		expect(a.read(kit).ammo).equal(12);
+		for (let i = 0; i < 25; i++) tick();
+		expect(zombie.y).greaterThan(14);
 		expect(a.read(wave).targets).include(zombie.id);
 	});
 
@@ -507,7 +530,7 @@ describe('Zombie Survival', () => {
 		a.read(kit);
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		expect(a.read(kit).credits).equal(0);
-		b.c.pony.x = 34;
+		b.c.pony.x = 32;
 		b.c.pony.y = 27;
 		tick(20000);
 		expect(a.read(wave).phase).equal('Defend');

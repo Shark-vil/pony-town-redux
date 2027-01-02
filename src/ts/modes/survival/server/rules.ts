@@ -2,7 +2,7 @@ import type { Vector } from '../../../common/logic';
 import { createDefaultPony, syncLockedPonyInfo } from '../../../common/ponyInfo';
 import type { CombatDefinitions } from '../../../server/sdk';
 import { weapons } from '../shared/weapons';
-import { store } from '../shared/messages';
+import { store } from '../shared/district';
 
 function infected(coat: string, mane: string, style: number) {
 	const sick = createDefaultPony();
@@ -21,7 +21,7 @@ function infected(coat: string, mane: string, style: number) {
 export const seats: Vector[] = [];
 // Space the centres beyond the 1.6 × 0.8 occupancy check so each pony can block only one seat.
 for (const row of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
-	for (const column of [0, 1, -1, 2, -2, 3, -3]) seats.push([store.x + column * 1.625, store.y + row]);
+	for (const column of [0, 1, -1, 2, -2, 3, -3, 4, -4]) seats.push([store.x + column * 1.625, store.y + row]);
 }
 
 export const waves = [
@@ -35,8 +35,8 @@ export const rules: CombatDefinitions = {
 	spawns: { cabin: seats },
 	weapons,
 	npcs: {
-		zombie: { name: 'Zombie', health: 40, speed: 1.1, appearance: infected('829a66', '3b5352', 7) },
-		runner: { name: 'Runner', health: 30, speed: 2.35, appearance: infected('bab066', '953e32', 11) },
-		brute: { name: 'Brute', health: 85, speed: 1.45, appearance: infected('8e7788', '3c354a', 14) },
+		zombie: { name: 'Zombie', health: 40, speed: 1.8, appearance: infected('829a66', '3b5352', 7) },
+		runner: { name: 'Runner', health: 30, speed: 2.85, appearance: infected('bab066', '953e32', 11) },
+		brute: { name: 'Brute', health: 85, speed: 1.65, appearance: infected('8e7788', '3c354a', 14) },
 	},
 };
