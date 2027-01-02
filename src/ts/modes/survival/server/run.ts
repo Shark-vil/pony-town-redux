@@ -1,6 +1,6 @@
 import { autoEnvironment } from '../../../common/interfaces';
 import { obstruction } from '../../../common/trace';
-import { randomPoint } from '../../../common/utils';
+import { distance, randomPoint } from '../../../common/utils';
 import { Combat } from '../../../server/combat';
 import { canUseObject } from '../../../server/entityUtils';
 import { modeClientReady } from '../../../server/modeNetwork';
@@ -11,8 +11,8 @@ import { updateMapState } from '../../../server/serverMap';
 import { resetRegionUpdates } from '../../../server/serverRegion';
 import type { World } from '../../../server/world';
 import { reportAttack, visibleWeapons } from '../../../server/weapons';
-import { arms, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
-import { cordon, sides } from '../shared/district';
+import { arms, built, equipment, fire, kit, pack, prices, schema, shop, wave } from '../shared/messages';
+import { cordon, gates, Side, sides } from '../shared/district';
 import { Horde } from './horde';
 import { makeArena } from './layout';
 import { rules, seats, wavePlan, waves } from './rules';
@@ -23,6 +23,7 @@ interface Defender {
 	credits: number;
 	melee: 'bat' | 'axe';
 	shopping: boolean;
+	boards: boolean;
 	reply: string;
 }
 
@@ -30,7 +31,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 	const { map, defenses, crate } = makeArena(world, instance);
 	const combat = new Combat(world, map, rules);
 	const roster = new Map<IClient, Defender>(group.map(c => [c, {
-		character: c.characterId, ref: null, credits: 40, melee: 'bat', shopping: false, reply: '',
+		character: c.characterId, ref: null, credits: 40, melee: 'bat', boards: false, shopping: false, reply: '',
 	}]));
 	const net = createChannel(world, map, schema);
 	let phase = 'Joining';
@@ -50,17 +51,31 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 		const f = combat.get(roster.get(c)!.ref);
 		return f?.health ? f.weapon : undefined;
 	}));
+	const nearbyDoor = (c: IClient) => sides.find(side => distance(c.pony, gates[side]) <= 3);
 	net.viewerState(kit, client => {
 		const p = roster.get(client);
 		const f = p && combat.get(p.ref);
+		const preview = phase === 'Prepare' && (p?.shopping || p?.boards);
 		return {
+			boards: !!p?.boards, near: preview ? nearbyDoor(client) || '' : '',
 			firearm: f?.firearm || '', melee: p?.melee || '',
 			hp: f?.health || 0, ammo: f?.ammo || 0, weapon: f?.weapon || '',
 			credits: p?.credits || 0, shopping: !!p?.shopping, reply: p?.reply || '',
-			west: p?.shopping ? defenses.check('west') : '', east: p?.shopping ? defenses.check('east') : '',
-			north: p?.shopping ? defenses.check('north') : '', south: p?.shopping ? defenses.check('south') : '',
+			west: preview ? defenses.check('west') : '', east: preview ? defenses.check('east') : '',
+			north: preview ? defenses.check('north') : '', south: preview ? defenses.check('south') : '',
 		};
 	});
+
+	function build(c: IClient, p: Defender, side: Side) {
+		const refused = defenses.barricade(side);
+		if (refused) return refused;
+		const { x, y } = gates[side];
+		const buyer = p.boards ? 0 : c.pony.id;
+		if (p.boards) p.boards = false;
+		else p.credits -= prices.barricade;
+		net.send(c, 'nearby', built, { x, y, buyer });
+		return 'Built the ' + side + ' barricade.';
+	}
 
 	function supplies(c: IClient, p: Defender, item: string) {
 		const f = combat.get(p.ref);
@@ -74,12 +89,25 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			p.shopping = false;
 			return '';
 		}
+		const side = sides.find(s => item === s);
+		if (side && p.boards && !p.shopping) {
+			if (nearbyDoor(c) !== side) return 'Move closer to that entrance.';
+			return build(c, p, side);
+		}
 		if (!canUseObject(world, map, c, crate)) return 'Move closer to the supply crate.';
 		if (item === 'open') {
 			p.shopping = true;
 			return '';
 		}
 		if (!p.shopping) return 'Open the crate first.';
+		if (item === 'boards') {
+			if (p.boards) return 'You already have a barricade kit.';
+			if (p.credits < prices.barricade) return 'Not enough credits.';
+			p.credits -= prices.barricade;
+			p.boards = true;
+			p.shopping = false;
+			return '';
+		}
 		if (item === 'rifle' || item === 'piercer' || item === 'axe') {
 			if (item === 'rifle' && round < 2) return 'The rifle unlocks in wave 2.';
 			if (item === 'piercer' && round < 3) return 'The Piercer unlocks in wave 3.';
@@ -102,13 +130,9 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			p.credits -= prices.ammo;
 			return '+' + pack + ' rounds.';
 		}
-		const side = sides.find(s => item === s);
 		if (!side) return 'Unknown supply.';
-		if (p.credits < prices.barricade) return 'Not enough credits.';
-		const refused = defenses.barricade(side);
-		if (refused) return refused;
-		p.credits -= prices.barricade;
-		return 'Built the ' + item + ' barricade.';
+		if (!p.boards && p.credits < prices.barricade) return 'Not enough credits.';
+		return build(c, p, side);
 	}
 	crate.interact = (target, c) => {
 		const p = roster.get(c);
@@ -190,6 +214,7 @@ export function startRun(world: World, lobby: ServerMap, group: IClient[], insta
 			for (const [c, p] of roster) {
 				if (c.map === map && modeClientReady(world, c)) {
 					arrived++;
+					if (p.boards && p.shopping && !canUseObject(world, map, c, crate)) p.shopping = false;
 					// A correction or teleport can land beyond the perimeter without crossing a collider.
 					const { x, y } = c.pony;
 					if (x < cordon.left || x >= cordon.right || y < cordon.top || y >= cordon.bottom) {

@@ -271,6 +271,27 @@ describe('Zombie Survival', () => {
 		expect(obstruction(map, lamp, lamp)).undefined;
 	});
 
+	it('keeps a prepaid kit until the buyer is beside a clear entrance and never charges twice', () => {
+		const a = join();
+		a.vote();
+		for (let i = 0; i < 5; i++) tick();
+		const buy = (item: string) => a.send(shop, { item, round: 1 });
+		buy('open');
+		buy('boards');
+		expect(a.read(kit)).include({ boards: true, near: '', credits: 20, shopping: false });
+		buy('west');
+		expect(a.read(kit).reply).contain('closer');
+		a.c.pony.x = gates.west.x;
+		buy('west');
+		expect(a.read(kit)).include({ boards: true, near: 'west', west: 'Move clear of the doorway.' });
+		tick(1100);
+		a.c.pony.x = gates.west.x + 2;
+		buy('west');
+		expect(a.read(kit)).include({ boards: false, credits: 20, reply: 'Built the west barricade.' });
+		buy('east');
+		expect(a.read(kit).credits).equal(20);
+	});
+
 	it('charges the buyer only after both sections are clear and keeps the other instance untouched', () => {
 		const a = join(), b = join(), c = join();
 		invite(a.c, b.c);

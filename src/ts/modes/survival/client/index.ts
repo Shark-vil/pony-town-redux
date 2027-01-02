@@ -1,6 +1,6 @@
 import { drawWall } from '../../../client/buildPatterns';
 import { uiClientMode } from '../../../client/logicUiMode';
-import type { ModePanel } from '../../../client/modeNetwork';
+import type { ClientChannel, ModePanel } from '../../../client/modeNetwork';
 import { tileHeight, tileWidth } from '../../../common/constants';
 import type { Point } from '../../../common/interfaces';
 import type { Payload } from '../../../common/modeNetwork';
@@ -10,7 +10,7 @@ import { attackInput, dress, standardViews, WeaponView } from '../../../client/w
 import { siegeAxe_2, siegePiercer_2 } from '../../../generated/sprites';
 import { weapons } from '../shared/weapons';
 import { barricade, doorway, gates, Side, sides } from '../shared/district';
-import { arms, kit, pack, prices, ready, roster, schema, shop, strike, wave } from '../shared/messages';
+import { arms, built, kit, pack, prices, ready, roster, schema, shop, strike, wave } from '../shared/messages';
 import { combatSound, offerSound } from './sound';
 
 const views = {
@@ -28,6 +28,34 @@ const waveTips = [
 	'More runners. Use the axe against groups up close.',
 	'Last stand. Restock and cover all four doors.',
 ];
+
+function ghost(side: Side, blocked: boolean, active: boolean): NonNullable<ClientChannel['preview']> {
+	const gate = gates[side], edges = doorway(side);
+	const x = gate.x * tileWidth, y = gate.y * tileHeight;
+	const w = gate.horizontal ? tileWidth + 6 : 10, h = gate.horizontal ? 16 : tileHeight + 16;
+	return (batch, season) => {
+		const color = blocked ? 0xff6767ff : 0x7afff4ff;
+		batch.globalAlpha = active ? .85 : .55;
+		batch.drawRect(color, x - w, y - h - 10, w * 2, h * 2);
+		if (!blocked) {
+			for (const edge of edges) {
+				if (gate.horizontal) drawWall(batch, barricade, 16, (edge.x + .5) * tileWidth, y + 3, false, season);
+				else drawWall(batch, barricade, 17, x, (edge.y + .5) * tileHeight, false, season);
+			}
+			for (const i of [-1, 0, 1]) drawWall(batch, barricade, 4,
+				x + (gate.horizontal ? i * tileWidth : 0), y + (gate.horizontal ? 0 : i * tileHeight) + 3, false, season);
+		}
+		batch.globalAlpha = 1;
+		const top = y - h - 26;
+		batch.drawRect(0x28213eff, x - 4, top, 8, 8);
+		batch.drawRect(color, x - 2, top + 1, 4, 6);
+		for (let i = 0; i < 4; i++) {
+			const width = 8 - i * 2;
+			batch.drawRect(0x28213eff, x - width, top + 6 + i * 2, width * 2, 2);
+			if (width > 2) batch.drawRect(color, x - width + 2, top + 6 + i * 2, width * 2 - 4, 2);
+		}
+	};
+}
 
 export const survivalClient = uiClientMode(schema, net => {
 	// Match the channel's four commands per second. Never replay a refused purchase.
@@ -104,7 +132,7 @@ export const survivalClient = uiClientMode(schema, net => {
 			return;
 		}
 		const { phase, seconds, round, rounds, penalty, left } = state;
-		const { hp, weapon, firearm, melee, ammo, credits, shopping, reply } = mine;
+		const { hp, weapon, firearm, melee, ammo, credits, shopping, reply, boards, near } = mine;
 		const actions: ModePanel['actions'] = [];
 		const offer = (item: string, label: string) => actions.push({
 			label, run() { if (menuInput()) net.send(shop, { item, round }); },
@@ -123,27 +151,13 @@ export const survivalClient = uiClientMode(schema, net => {
 			} else if (preview) {
 				const side = preview, gate = gates[side];
 				const x = gate.x * tileWidth, y = gate.y * tileHeight;
-				const reason = mine[side] || (credits < prices.barricade ? 'Not enough credits.' : '');
+				const reason = mine[side] || (!boards && credits < prices.barricade ? 'Not enough credits.' : '');
 				const camera = net.game?.camera;
 				text += '\n' + gate.label + ' entrance';
 				if (camera && (x < camera.x || x > camera.x + camera.w || y < camera.y || y > camera.y + camera.h)) text += ' · Zoom out';
 				status = reason || 'Block this doorway for the whole party?';
-				const edges = doorway(side);
-				net.preview = (batch, season) => {
-					batch.globalAlpha = .65;
-					if (reason) {
-						if (gate.horizontal) batch.drawRect(0xff5454ff, x - tileWidth, y - 4, tileWidth * 2, 8);
-						else batch.drawRect(0xff5454ff, x - 4, y - tileHeight, 8, tileHeight * 2);
-						return;
-					}
-					for (const edge of edges) {
-						if (gate.horizontal) drawWall(batch, barricade, 16, (edge.x + .5) * tileWidth, y + 3, false, season);
-						else drawWall(batch, barricade, 17, x, (edge.y + .5) * tileHeight, false, season);
-					}
-					for (const i of [-1, 0, 1]) drawWall(batch, barricade, 4,
-						x + (gate.horizontal ? i * tileWidth : 0), y + (gate.horizontal ? 0 : i * tileHeight) + 3, false, season);
-				};
-				actions.push({ label: 'Build ' + side + ' · ' + prices.barricade, disabled: !!reason, run() {
+				net.preview = ghost(side, !!reason, true);
+				actions.push({ label: 'Build ' + side + (boards ? ' · Use kit' : ' · ' + prices.barricade), disabled: !!reason, run() {
 					if (!menuInput()) return;
 					preview = undefined;
 					net.send(shop, { item: side, round });
@@ -158,14 +172,27 @@ export const survivalClient = uiClientMode(schema, net => {
 					if (round > 1) offer('rifle', 'Rifle · ' + prices.rifle);
 					else text += '\nRifle unlocks in wave 2.';
 				}
-				actions.push({ label: 'Barricades · ' + prices.barricade, run() { preview = 'doors'; draw(); } });
+				if (!boards) offer('boards', 'Buy barricade kit · ' + prices.barricade);
+				actions.push({ label: boards ? 'Use kit from crate' : 'Build from crate…', run() { preview = 'doors'; draw(); } });
 				offer('close', 'Close supplies');
 			} else {
-				text += '\n' + waveTips[round - 1];
-				offer('open', 'Open supplies');
+				if (boards) {
+					const door = sides.find(side => side === near);
+					const ghosts = sides.filter(side => door ? door === side : !mine![side]).map(side => ghost(side, !!mine![side], !!door));
+					net.preview = (batch, season) => ghosts.forEach(show => show(batch, season));
+					text += '\nBarricade kit · ' + (door ? gates[door].label : 'Walk to a marked entrance.');
+					if (door) {
+						status = mine[door] || 'Use your kit before the attack.';
+						actions.push({ label: 'Install ' + door + ' barricade', disabled: !!mine[door], run() {
+							if (menuInput()) net.send(shop, { item: door, round });
+						} });
+					} else if (!ghosts.length) status = 'No clear entrance. Your kit carries over.';
+				} else text += '\n' + waveTips[round - 1];
+				if (!near) offer('open', 'Open supplies');
 			}
 		} else if (phase === 'Defend') {
 			text += '\nZombies left · ' + left;
+			if (boards) text += '\nKit saved for the next preparation.';
 			if (hp) {
 				const close = weapon === melee;
 				text += !ammo && !close ? '\nDraw your ' + melee + ' to keep fighting.' :
@@ -191,6 +218,16 @@ export const survivalClient = uiClientMode(schema, net => {
 		draw();
 		if (data) sound?.wave(data.phase === 'Defend', data.targets);
 	});
-	net.on(kit, data => { mine = data; hint = ''; draw(); });
+	net.on(built, at => {
+		if (!at || !sound) return;
+		if (at.buyer === net.game?.playerId && net.game.player) sound.play('purchase', net.game.player);
+		sound.play('build', at);
+	});
+	net.on(kit, data => {
+		if (data?.boards && mine && !mine.boards && net.game?.player) sound?.play('purchase', net.game.player);
+		mine = data;
+		hint = '';
+		draw();
+	});
 	return () => { gear?.close(); sound?.close(); net.panel = undefined; };
 });

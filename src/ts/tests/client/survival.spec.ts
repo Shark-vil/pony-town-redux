@@ -61,7 +61,7 @@ describe('Survival view', () => {
 			net.receive(1, wave.id, JSON.stringify({
 				phase: 'Defend', seconds: 61, players: 2, left: 2, targets: [3, 2], round: 1, rounds: 7, penalty: 0,
 			}));
-			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: false, reply: '', north: '', south: '', west: '', east: '' };
+			const myself = { hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', boards: false, near: '', shopping: false, reply: '', north: '', south: '', west: '', east: '' };
 			net.receive(2, kit.id, JSON.stringify(myself));
 			expect(net.interactPony!({ id: 4 } as Pony)).false;
 			expect(net.interactPony!(far)).true;
@@ -248,7 +248,7 @@ describe('Survival view', () => {
 				phase: 'Prepare', seconds: 14, players: 2, left: 0, targets: [], round: 2, rounds: 7, penalty: 0,
 			}));
 			net.receive(2, kit.id, JSON.stringify({
-				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: '',
+				hp: 100, ammo: 12, credits: 80, weapon: 'pistol', firearm: 'pistol', melee: 'bat', boards: false, near: '', shopping: true, reply: '', north: '', south: '', west: '', east: '',
 			}));
 			const buy = net.panel!.actions.find(a => a.label.includes('rounds'))!;
 			for (let i = 0; i < 40; i++) buy.run();
@@ -264,16 +264,38 @@ describe('Survival view', () => {
 		}
 	});
 
+	it('shows ghost boards after buying and enables installation only at a clear door', () => {
+		const { modes, net, server } = open();
+		net.receive(1, wave.id, JSON.stringify({
+			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 7, penalty: 0,
+		}));
+		const carried = { hp: 100, ammo: 12, credits: 20, weapon: 'pistol', firearm: 'pistol', melee: 'bat',
+			boards: true, near: '', shopping: false, reply: '', north: '', south: '', west: '', east: '' };
+		net.receive(2, kit.id, JSON.stringify(carried));
+		const install = () => net.panel!.actions.find(a => a.label.startsWith('Install'));
+		expect(net.preview).a('function');
+		expect(install()).undefined;
+		net.receive(3, kit.id, JSON.stringify({ ...carried, near: 'west', west: 'Move clear of the doorway.' }));
+		expect(install()!.disabled).true;
+		net.receive(4, kit.id, JSON.stringify({ ...carried, near: 'west' }));
+		expect(install()!.disabled).false;
+		install()!.run();
+		expect(JSON.parse(server.modeCommand.firstCall.args[0])[4]).eql({ item: 'west', round: 2 });
+		net.receive(5, kit.id, JSON.stringify({ ...carried, boards: false }));
+		expect(net.preview).undefined;
+		modes.close();
+	});
+
 	it('previews and cancels without spending, then submits a single confirmed placement', () => {
 		const { modes, net, server } = open();
 		net.receive(1, wave.id, JSON.stringify({
 			phase: 'Prepare', seconds: 12, players: 2, left: 0, targets: [], round: 2, rounds: 7, penalty: 0,
 		}));
 		net.receive(2, kit.id, JSON.stringify({
-			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', shopping: true, reply: '', north: '', south: '', west: '', east: 'Already barricaded.',
+			hp: 100, ammo: 12, credits: 40, weapon: 'pistol', firearm: 'pistol', melee: 'bat', boards: false, near: '', shopping: true, reply: '', north: '', south: '', west: '', east: 'Already barricaded.',
 		}));
 		const action = (label: string) => net.panel!.actions.find(a => a.label.startsWith(label))!;
-		action('Barricades').run();
+		action('Build from crate').run();
 		action('East').run();
 		expect(action('Build east').disabled).true;
 		expect(net.preview).a('function');
