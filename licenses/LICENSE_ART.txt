@@ -41,6 +41,9 @@ To discuss licensing, contact ponytownhelp@gmail.com.
 The Linden sprites created for Pony Town Redux are covered by
 LICENSE_LINDEN_SPRITES.txt.
 
+The original weapon, effect and Night Mart sprites listed in
+LICENSE_SURVIVAL.txt are separately licensed under CC BY 4.0.
+
 Creative Commons Attribution-NonCommercial 4.0 International Public
 License
 

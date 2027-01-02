@@ -145,7 +145,9 @@ export class BuildBox implements OnDestroy {
 	readonly colorCSS = colorToCSS;
 	get maxArea() {
 		const { map } = this.game;
-		return map.type === MapType.Island ? map.width * map.height : MAX_FLOOR_AREA;
+		if (map.type !== MapType.Island) return MAX_FLOOR_AREA;
+		const { floorBounds, protectedFloors } = map;
+		return floorBounds ? floorBounds.w * floorBounds.h - (protectedFloors?.size || 0) : map.width * map.height;
 	}
 	readonly tabs = [
 		{ name: 'Objects', icon: icons.faHammer },

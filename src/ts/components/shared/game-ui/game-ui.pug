@@ -1,0 +1,13 @@
+section.game-ui(*ngIf="panel || mode as p", [attr.aria-label]="p.title", (keydown)="$event.stopPropagation()", (keydown.escape)="onEscape($event)")
+	strong.title {{p.title}}
+	span.text(*ngIf="p.text") {{p.text}}
+	.progress(*ngIf="(p.progress ?? -1) >= 0", role="progressbar", [attr.aria-label]="(p.title || 'Panel') + ' progress'", [attr.aria-valuenow]="p.progress", aria-valuemin="0", aria-valuemax="100")
+		.progress-bar([style.width.%]="p.progress")
+	ng-container(*ngIf="panel as prompt")
+		input.form-control.form-control-sm(*ngIf="prompt.input", type="text" maxlength="96", [attr.placeholder]="prompt.input", [attr.aria-label]="prompt.input || 'Input'",
+			[disabled]="prompt.enabled === false", [ngModel]="value", (ngModelChange)="value = $event", (keydown.enter)="submit()")
+		button.btn.btn-sm.btn-primary(*ngIf="prompt.button", type="button", [disabled]="prompt.enabled === false", (click)="press()") {{prompt.button}}
+	ng-container(*ngIf="mode as controls")
+		button.btn.btn-sm.btn-primary(*ngFor="let action of controls.actions; trackBy: trackAction", type="button", [disabled]="action.disabled",
+			[attr.data-no-click-sound]="action.silent ? '' : null", (mousedown)="$event.preventDefault()", (click)="action.run()") {{action.label}}
+		output(*ngIf="controls.status") {{controls.status}}

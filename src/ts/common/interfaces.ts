@@ -2,6 +2,7 @@ export interface Dict<T> {
 	[key: string]: T;
 }
 
+/** Seasonal artwork selection for the world and map overrides. */
 export const enum Season {
 	Summer = 1,
 	Autumn = 2,
@@ -9,6 +10,7 @@ export const enum Season {
 	Spring = 8,
 }
 
+/** Special event theme applied alongside the current season. */
 export const enum Holiday {
 	None,
 	Christmas,
@@ -17,11 +19,13 @@ export const enum Holiday {
 	Easter,
 }
 
+/** Weather choices used by the shared world model. */
 export const enum Weather {
 	None,
 	Rain,
 }
 
+/** Map category used by terrain and map-specific rules. */
 export const enum MapType {
 	None,
 	Island,
@@ -29,6 +33,7 @@ export const enum MapType {
 	Cave,
 }
 
+/** Map capabilities such as tile and object editing. The server checks access separately. */
 export const enum MapFlags {
 	None = 0,
 	EditableWalls = 1,
@@ -37,6 +42,7 @@ export const enum MapFlags {
 	EdibleGrass = 8,
 }
 
+/** Bit flags that control notification appearance and available responses. */
 export const enum NotificationFlags {
 	None = 0,
 	Ok = 1,
@@ -77,12 +83,14 @@ export interface ChangelogResponse {
 }
 
 export interface ServerFeatureFlags {
+	namedInteractions?: boolean;
 	localDebug?: boolean;
 	test?: boolean; // test server
-	editor?: boolean; // editor
+	editor?: boolean; // legacy rendering preview
 	// more flags here ...
 }
 
+/** Server-side entity flags for tree crowns, save exclusion and seasonal objects. */
 export const enum ServerFlags {
 	None = 0,
 	TreeCrown = 1,
@@ -90,6 +98,7 @@ export const enum ServerFlags {
 	Seasonal = 4,
 }
 
+/** Bit mask of entity capabilities and rendering properties. */
 export const enum EntityFlags {
 	None = 0,
 	Movable = 1,
@@ -107,6 +116,7 @@ export const enum EntityFlags {
 	IgnoreTool = 4096,
 }
 
+/** Packed pose, movement, animation and facing bits for an entity. */
 export const enum EntityState {
 	None = 0,
 
@@ -132,6 +142,7 @@ export const enum EntityState {
 	PonySitting = 3 << 4,
 	PonyLying = 4 << 4,
 	PonyFlying = 5 << 4,
+	PonyFallen = 6 << 4,
 	PonyStateMask = 0xf << 4,
 
 	// animated entities
@@ -140,6 +151,7 @@ export const enum EntityState {
 	// max 0xff
 }
 
+/** Presence choices displayed to other players. */
 export const enum PlayerStatus {
 	Online,
 	Chat,
@@ -148,15 +160,18 @@ export const enum PlayerStatus {
 	Busy,
 }
 
+/** Narrow an unknown value to a supported integer presence code. */
 export function isPlayerStatus(status: unknown): status is PlayerStatus {
 	return typeof status === 'number' && Number.isInteger(status) && status >= PlayerStatus.Online && status <= PlayerStatus.Busy;
 }
 
+/** Decode visible presence. Missing or hidden state yields Online and the AFK bit overrides the selected status. */
 export function playerStatus(state: EntityPlayerState | undefined) {
 	if (!state || (state & EntityPlayerState.Hidden)) return PlayerStatus.Online;
 	return state & EntityPlayerState.Afk ? PlayerStatus.Away : (state >> 4) & 7;
 }
 
+/** Viewer-specific relationship and presence bits. */
 export const enum EntityPlayerState {
 	None = 0,
 	Ignored = 1,
@@ -168,14 +183,17 @@ export const enum EntityPlayerState {
 	// max 0xff
 }
 
+/** Extract the animation index from the packed state. */
 export function getAnimationFromEntityState(state: EntityState) {
 	return (state & EntityState.AnimationMask) >> 4;
 }
 
+/** Return a new state with the supplied animation index. Pass an index that fits the mask. */
 export function setAnimationToEntityState(state: EntityState, animation: number) {
 	return (state & ~EntityState.AnimationMask) | (animation << 4);
 }
 
+/** Delivered chat category. Dismiss shares the Whisper code and uses a dot payload. */
 export const enum MessageType {
 	Chat = 0,
 	System = 1,
@@ -197,6 +215,7 @@ export const enum MessageType {
 	WhisperToAnnouncement = 16,
 }
 
+/** Choose the sender's copy of a whisper or whisper announcement. */
 export function toMessageType(type: MessageType) {
 	if (type === MessageType.WhisperAnnouncement) {
 		return MessageType.WhisperToAnnouncement;
@@ -205,6 +224,7 @@ export function toMessageType(type: MessageType) {
 	}
 }
 
+/** Select the announcement category for a chat channel. */
 export function toAnnouncementMessageType(type: ChatType) {
 	switch (type) {
 		case ChatType.Party: return MessageType.PartyAnnouncement;
@@ -213,32 +233,38 @@ export function toAnnouncementMessageType(type: ChatType) {
 	}
 }
 
+/** Match incoming whispers including announcements. */
 export function isWhisper(type: MessageType) {
 	return type === MessageType.Whisper ||
 		type === MessageType.WhisperAnnouncement;
 }
 
+/** Match the sender's copy of a whisper including announcements. */
 export function isWhisperTo(type: MessageType) {
 	return type === MessageType.WhisperTo ||
 		type === MessageType.WhisperToAnnouncement;
 }
 
+/** Match a public or party thought. */
 export function isThinking(type: MessageType) {
 	return type === MessageType.Thinking ||
 		type === MessageType.PartyThinking;
 }
 
+/** Match moderator and administrator chat. */
 export function isModOrAdminMessage(type: MessageType) {
 	return type === MessageType.Mod ||
 		type === MessageType.Admin;
 }
 
+/** Include ordinary party messages, thoughts and announcements. */
 export function isPartyMessage(type: MessageType) {
 	return type === MessageType.Party ||
 		type === MessageType.PartyThinking ||
 		type === MessageType.PartyAnnouncement;
 }
 
+/** Match public chat, thoughts, staff messages, supporter messages and public announcements. */
 export function isPublicMessage(type: MessageType) {
 	return type === MessageType.Chat ||
 		type === MessageType.Thinking ||
@@ -251,6 +277,7 @@ export function isPublicMessage(type: MessageType) {
 		type === MessageType.Supporter4;
 }
 
+/** Identify staff, party, system and announcement messages that bypass ordinary ignore filtering. */
 export function isNonIgnorableMessage(type: MessageType) {
 	return isModOrAdminMessage(type) ||
 		isPartyMessage(type) ||
@@ -258,6 +285,7 @@ export function isNonIgnorableMessage(type: MessageType) {
 		type === MessageType.Announcement;
 }
 
+/** Outgoing chat choice. Received messages use MessageType. */
 export const enum ChatType {
 	Say = 0,
 	Party = 1,
@@ -272,10 +300,12 @@ export const enum ChatType {
 	Whisper = 10,
 }
 
+/** Match either party input channel. */
 export function isPartyChat(type: ChatType | undefined) {
 	return type === ChatType.Party || type === ChatType.PartyThink;
 }
 
+/** Exclude party chat, dismissals and whispers. */
 export function isPublicChat(type: ChatType) {
 	return type !== ChatType.Party &&
 		type !== ChatType.PartyThink &&
@@ -283,6 +313,7 @@ export function isPublicChat(type: ChatType) {
 		type !== ChatType.Whisper;
 }
 
+/** Two coordinates. Check the caller for tile or pixel units. */
 export interface Point {
 	x: number;
 	y: number;
@@ -293,6 +324,7 @@ export interface Size {
 	height: number;
 }
 
+/** Top-left origin and dimensions in a single coordinate space. */
 export interface Rect {
 	x: number;
 	y: number;
@@ -300,6 +332,7 @@ export interface Rect {
 	h: number;
 }
 
+/** Pixel viewport with vertical shift for the visible play area. */
 export interface Camera extends Rect {
 	offset: number;
 	shift: number;
@@ -310,10 +343,12 @@ export interface Camera extends Rect {
 
 export const typingIndicatorMessage = '...';
 
+/** Recognize the reserved typing marker before displaying chat. */
 export function isTypingIndicatorMessage(message: string) {
 	return message === typingIndicatorMessage;
 }
 
+/** Local collision geometry attached to an entity. */
 export interface Collider {
 	x: number;
 	y: number;
@@ -321,8 +356,13 @@ export interface Collider {
 	h: number;
 	tall: boolean;
 	exact: boolean;
+	/** Blocks ground and air movement by players, but lets scripted NPCs and traces through. */
+	playersOnly?: boolean;
+	/** The solid foreground also hides the actors below it from picking and name display. */
+	conceals?: boolean;
 }
 
+/** Built-in interaction codes for the toolbox and item dispensers. */
 export const enum InteractAction {
 	None,
 	Toolbox,
@@ -332,6 +372,7 @@ export const enum InteractAction {
 	GiveCookie2,
 }
 
+/** Shared state for one object in a map region. Client and server extend this shape separately. */
 export interface Entity {
 	id: number;
 	type: number;
@@ -353,6 +394,7 @@ export interface Entity {
 	serverFlags?: ServerFlags;
 	inTheAirDelay?: number;
 	options?: EntityOrPonyOptions;
+	/** Optional entity simulation callback receiving the step and current game time. */
 	update?(delta: number, gameTime: number): void | boolean;
 
 	// interaction
@@ -374,6 +416,7 @@ export interface Entity {
 	interactAction?: InteractAction;
 }
 
+/** One chunk of terrain, entity membership and cached collisions. */
 export interface Region {
 	x: number; // region number in X axis
 	y: number; // region number in Y axis
@@ -452,6 +495,7 @@ export interface AccountDataExtra {
 	alert?: string;
 }
 
+/** Account metadata for duplicates and past supporter status. */
 export const enum AccountDataFlags {
 	None = 0,
 	Duplicates = 1,
@@ -468,6 +512,7 @@ export interface FriendData {
 	nameBad: boolean;
 }
 
+/** Relationship and presence bits for a friend entry. */
 export const enum FriendStatusFlags {
 	None = 0,
 	Online = 1,
@@ -550,6 +595,7 @@ export interface PonyOptions {
 export type PonyData = [number, PonyOptions | undefined, Uint8Array | undefined, Uint8Array | undefined, number, boolean];
 
 // NOTE: also update in serverActions.ts
+/** Social requests concerning a selected player. The server validates the target. */
 export const enum PlayerAction {
 	None,
 	Ignore,
@@ -563,6 +609,7 @@ export const enum PlayerAction {
 	RemoveFriend,
 }
 
+/** Moderation requests subject to server permission checks. */
 export const enum ModAction {
 	None,
 	Report,
@@ -572,6 +619,7 @@ export const enum ModAction {
 	Ban,
 }
 
+/** Reason code sent when a player leaves or is removed. */
 export const enum LeaveReason {
 	None,
 	Swearing,
@@ -586,6 +634,7 @@ export interface TileUpdate {
 // [id, message, type]
 export type SayData = [number, string, MessageType];
 
+/** Operation carried in a region update. */
 export const enum UpdateType {
 	None = 0,
 	AddEntity = 1,
@@ -594,6 +643,7 @@ export const enum UpdateType {
 	UpdateTile = 4,
 }
 
+/** Decoded entity changes. Optional fields can be absent from a partial update. */
 export interface DecodedUpdate {
 	id: number;
 	type: number | undefined;
@@ -622,11 +672,13 @@ export interface DecodedRegionUpdate {
 	tileData: Uint8Array | null;
 }
 
+/** World properties packed alongside the current time and season. */
 export const enum WorldStateFlags {
 	None = 0,
 	Safe = 1,
 }
 
+/** Environment snapshot sent to connected clients. */
 export interface WorldState {
 	time: number;
 	season: Season;
@@ -660,11 +712,13 @@ export const defaultMapState: MapState = {
 	weather: Weather.None,
 };
 
+/** Wall variants supported by the building tools. */
 export const enum WallType {
 	None = 0,
 	Wood = 1,
 }
 
+/** Numeric terrain IDs stored in region tiles. Preserve values in saved maps. */
 export const enum TileType {
 	None = 0,
 	Dirt = 1,
@@ -706,16 +760,14 @@ export const houseTiles = [
 	{ type: TileType.Carpet, name: 'Carpet' },
 ];
 
+/** Reject only empty terrain. This check alone does not test object collision. */
 export function canWalk(tile: TileType): boolean {
 	return tile !== TileType.None;
 }
 
+/** Accept only Dirt and Grass, a subset of the full terrain catalog. */
 export function isValidTile(tile: TileType): boolean {
 	return tile === TileType.Dirt || tile === TileType.Grass;
-}
-
-export function isValidModTile(tile: TileType): boolean {
-	return tile >= TileType.None && tile < TileType.WallH;
 }
 
 export interface ToolsMapOtherInfo {
@@ -734,6 +786,9 @@ export interface ToolsMapInfo {
 
 export interface MapInfo {
 	lockedTiles?: number[];
+	woodenDecks?: Rect[];
+	floorBounds?: Rect;
+	protectedFloors?: number[];
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
@@ -743,6 +798,7 @@ export interface MapInfo {
 	editableArea?: Rect;
 }
 
+/** Combine these bits to grant individual party management and building rights. */
 export const enum PartyPermission {
 	Invite = 1,
 	Remove = 2,
@@ -770,6 +826,7 @@ export type PartyRequest =
 	| { action: 'notify' | 'invite' | 'revoke'; id: string }
 	| { action: 'join'; code: string };
 
+/** Party member state including leadership, pending invitations and offline status. */
 export const enum PartyFlags {
 	None = 0,
 	Leader = 1,
@@ -777,12 +834,14 @@ export const enum PartyFlags {
 	Offline = 4,
 }
 
+/** Sound cue for a placement, undo or rotation. */
 export const enum BuildSound {
 	Place,
 	Undo,
 	Rotate,
 }
 
+/** Action IDs shared by controls and game handlers. */
 export const enum Action {
 	None = 0,
 	Boop,
@@ -833,6 +892,7 @@ export const enum Action {
 	BlockFriend,
 }
 
+/** Browser capabilities and incognito status reported by the client. */
 export const enum InfoFlags {
 	None = 0,
 	Incognito = 1,
@@ -840,6 +900,7 @@ export const enum InfoFlags {
 	SupportsLetAndConst = 4,
 }
 
+/** Match yawn, laugh, sneeze or excitement. */
 export function isExpressionAction(action: Action) {
 	return action === Action.Yawn || action === Action.Laugh || action === Action.Sneeze || action === Action.Excite;
 }
@@ -885,6 +946,7 @@ export type EditorAction =
 	EditorTileAction |
 	EditorPartyAction;
 
+/** Options controlling entity selection. */
 export const enum SelectFlags {
 	None = 0,
 	FetchEx = 1,
@@ -1093,6 +1155,7 @@ export interface GameStatus {
 
 export interface ServerInfoShort {
 	id: string;
+	incompatible?: boolean;
 	offline: boolean;
 	online: number;
 }
@@ -1113,6 +1176,7 @@ export interface ServerInfo extends ServerInfoShort {
 
 // expression
 
+/** Mouth sprite states used in expressions. */
 export const enum Muzzle {
 	Smile = 0,
 	Frown = 1,
@@ -1143,6 +1207,7 @@ export const enum Muzzle {
 	// max: 31
 }
 
+/** Group muzzle sprites by how far the mouth opens. */
 export function getMuzzleOpenness(muzzle: Muzzle) {
 	switch (muzzle) {
 		case Muzzle.Smile:
@@ -1182,6 +1247,7 @@ export function getMuzzleOpenness(muzzle: Muzzle) {
 	}
 }
 
+/** Eyelid shapes used in expressions. */
 export const enum Eye {
 	None = 0,
 	Neutral = 1,
@@ -1211,6 +1277,7 @@ export const enum Eye {
 	// max: 31
 }
 
+/** Group eye sprites by eyelid opening. */
 export function getEyeOpenness(eye: Eye) {
 	switch (eye) {
 		case Eye.None:
@@ -1250,6 +1317,7 @@ export function getEyeOpenness(eye: Eye) {
 	}
 }
 
+/** Pupil and iris appearance choices. */
 export const enum Iris {
 	Forward = 0,
 	Up = 1,
@@ -1278,6 +1346,7 @@ export const enum Iris {
 	// max: 31
 	COUNT,
 }
+/** Additional face details combined with eye and mouth choices. */
 export const enum ExpressionExtra {
 	None = 0,
 	Blush = 1,
@@ -1305,6 +1374,7 @@ export interface SupporterInvite {
 }
 
 export interface Subscription {
+	/** Stop receiving notifications from this subscription. */
 	unsubscribe(): void;
 }
 
@@ -1356,6 +1426,9 @@ export interface WallStyle {
 }
 
 export type EntityOptions = (PonyEntityOptions | SpiderEntityOptions | SignEntityOptions | {}) & {
+	editor?: { collision: 'sprite' | 'block' | 'pass'; range: number; use?: boolean };
+	/** A shorter reach for a native interaction. Keep its original pick bounds. */
+	nativeRange?: number;
 	buildSeason?: Season;
 	buildColor?: number;
 	buildDirection?: number;
@@ -1375,12 +1448,15 @@ export const defaultWorldState = {
 export type CreateEntity = (base: Entity, options: EntityOptions, worldState: EntityWorldState) => Entity;
 export type MixinEntity = (base: Entity, options: EntityOptions, worldState: EntityWorldState) => void;
 
+/** Factory carrying the catalog type ID and permanent name for an entity. */
 export interface CreateEntityMethod {
 	type: number;
 	typeName: string;
+	/** Construct the entity at a tile position without placing it on a map. */
 	(x: number, y: number, options?: EntityOptions): Entity;
 }
 
+/** Grid of regions with map dimensions in tiles. */
 export interface IMap<TRegion> {
 	width: number;
 	height: number;
@@ -1389,6 +1465,7 @@ export interface IMap<TRegion> {
 	regions: TRegion[];
 }
 
+/** Bit mask identifying fields present in an entity update. */
 export const enum UpdateFlags {
 	None = 0,
 	Position = 1,

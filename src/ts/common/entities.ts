@@ -1,4 +1,5 @@
 import { compact, clamp } from 'lodash';
+import { registerModeObjects } from '../modes/shared';
 import {
 	Entity, ServerFlags, EntityDescriptor, EntityOptions, CreateEntityMethod, EntityFlags, MixinEntity,
 	EntityWorldState, defaultWorldState, InteractAction, Season, SignEntityOptions
@@ -12,6 +13,7 @@ import {
 } from './colliders';
 import { times, hasFlag } from './utils';
 import { rect } from './rect';
+import { setNativeRange } from './entityUtils';
 import { entityBounds } from '../generated/gameplay';
 import { fabric, cabinet, seating, storageBox, upholstery } from './furniture';
 
@@ -20,6 +22,8 @@ const entities: EntityDescriptor[] = [];
 export function createBaseEntity(type: number, id: number, x: number, y: number): Entity {
 	return { id, type, x, y, z: 0, vx: 0, vy: 0, order: 0, state: 0, playerState: 0, flags: 0, timestamp: 0 };
 }
+
+const tileCollider = mixColliderRect(-tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
 
 export function createEntity(
 	type: number, id: number, x: number, y: number, options: EntityOptions, worldState: EntityWorldState
@@ -30,22 +34,40 @@ export function createEntity(
 		throw new Error(`Invalid entity type ${type}`);
 	}
 
-	return descriptor.create(createBaseEntity(type, id, x, y), options, worldState);
+	const base = descriptor.create(createBaseEntity(type, id, x, y), options, worldState);
+	if (options?.editor) {
+		// Only the copy's Use binding determines whether it can be picked.
+		base.options = { ...base.options, editor: options.editor };
+		if (options.editor.use) base.flags |= EntityFlags.Interactive;
+		else base.flags &= ~EntityFlags.Interactive;
+		base.interactAction = undefined;
+		base.interactBounds = undefined;
+		base.interactRange = options.editor.range;
+		if (options.editor.collision === 'block') tileCollider(base, options, worldState);
+		if (options.editor.collision === 'pass') {
+			base.flags &= ~EntityFlags.CanCollideWith;
+			base.colliders = base.collidersBounds = undefined;
+		}
+	} else if (options?.nativeRange !== undefined) {
+		setNativeRange(base, options.nativeRange);
+	}
+	return base;
 }
 
 // Registration order is part of the wire and save formats.
 const keys: string[] = [];
+const typesByKey = new Map<string, number>();
 
 export function getEntityKeys(): readonly string[] {
 	return keys;
 }
 
 function register(name: string, ...mixins: MixinEntity[]): CreateEntityMethod {
-	if (DEVELOPMENT && entities.length >= ENTITY_TYPE_LIMIT) {
+	if (entities.length >= ENTITY_TYPE_LIMIT) {
 		throw new Error(`Exceeded entity limit of ${ENTITY_TYPE_LIMIT} with (${name})`);
 	}
 
-	if (DEVELOPMENT && entities.some(e => e.typeName === name)) {
+	if (typesByKey.has(name)) {
 		throw new Error(`Entity name already registered (${name})`);
 	}
 	const type = entities.length;
@@ -53,6 +75,7 @@ function register(name: string, ...mixins: MixinEntity[]): CreateEntityMethod {
 	// The production client historically exposes only the leaf-pile variant suffix.
 	const typeName = DEVELOPMENT || SERVER ? name : name.startsWith('leafpile-') ? name.slice(-2) : '';
 	keys.push(name);
+	typesByKey.set(name, type);
 	entities.push({
 		type, typeName,
 		create(base, options, world) {
@@ -71,13 +94,7 @@ export function getEntityTypeName(type: number): string {
 }
 
 export function getEntityType(typeName: string): number {
-	for (let i = 1; i < entities.length; i++) {
-		if (entities[i].typeName === typeName) {
-			return i;
-		}
-	}
-
-	return 0;
+	return typesByKey.get(typeName) || 0;
 }
 
 export function getEntityTypesAndNames() {
@@ -1408,7 +1425,7 @@ interface TreeParams {
 	crownCollider?: MixinEntity;
 }
 
-type CreateTreeMethod = (x: number, y: number, v: number, hasWeb?: boolean, hasSpider?: boolean) => Entity[];
+type CreateTreeMethod = (x: number, y: number, v: number, hasWeb?: boolean, hasSpider?: boolean, spiderTime?: number) => Entity[];
 
 const webs = [
 	{ webX: 0, webY: 0, spiderHeight: 19 },
@@ -1427,7 +1444,7 @@ function createTree(
 	const crowns = times(count, i => register(name + '-crown-' + i, seasonal(true),
 		...(crownCollider ? [crownCollider] : []), mixServerFlags(ServerFlags.TreeCrown), mixMinimap(0x386c4fff, rect(-1, -1, 3, 3), 2)));
 
-	function tree(x: number, y: number, variant: number, hasWeb?: boolean, hasSpider?: boolean): Entity[] {
+	function tree(x: number, y: number, variant: number, hasWeb?: boolean, hasSpider?: boolean, spiderTime?: number): Entity[] {
 		const v = variant || 0;
 		const trunk = trunks[v];
 		const { webX, webY, spiderHeight } = webs[v % webs.length];
@@ -1436,7 +1453,7 @@ function createTree(
 			trunk && trunk(x, y),
 			crowns[v](x, y + (crownOffset / tileHeight)),
 			hasWeb ? web(x + (webX / tileWidth), y + (webY / tileHeight)) : undefined,
-			hasSpider ? spider(x - 1, y + 0.3, { height: spiderHeight, time: Math.random() * 100 }) : undefined,
+			hasSpider ? spider(x - 1, y + 0.3, { height: spiderHeight, time: spiderTime ?? Math.random() * 100 }) : undefined,
 		]);
 	}
 
@@ -1632,6 +1649,33 @@ placeableEntities.push(
 	softFurniture('Large armless sofa', 'large-armless', 66, 13, 23, 50),
 	softFurniture('Corner sofa', 'corner-sofa', 34, 25, 34, 25),
 );
+
+// The map editor can layer cliffs over terrain; the house and island furniture tools cannot.
+export const editorCliffs = [
+	{ type: cliffS1.type, name: 'Cliff face (left end)' },
+	{ type: cliffS2.type, name: 'Cliff face (middle)' },
+	{ type: cliffS3.type, name: 'Cliff face (right end)' },
+	{ type: cliffSb.type, name: 'Cliff face (straight)' },
+	{ type: cliffSW.type, name: 'Cliff face (southwest corner)' },
+	{ type: cliffSE.type, name: 'Cliff face (southeast corner)' },
+	{ type: cliffTopN.type, name: 'Cliff top (north edge)' },
+	{ type: cliffTopNW.type, name: 'Cliff top (northwest corner)' },
+	{ type: cliffTopNE.type, name: 'Cliff top (northeast corner)' },
+	{ type: cliffTopW.type, name: 'Cliff top (west edge)' },
+	{ type: cliffTopE.type, name: 'Cliff top (east edge)' },
+	{ type: cliffTopTrimLeft.type, name: 'Cliff top trim (left)' },
+	{ type: cliffTopTrimRight.type, name: 'Cliff top trim (right)' },
+	{ type: cliffMidTrimLeft.type, name: 'Cliff middle trim (left)' },
+	{ type: cliffMidTrimRight.type, name: 'Cliff middle trim (right)' },
+	{ type: cliffBotTrimLeft.type, name: 'Cliff bottom trim (left)' },
+	{ type: cliffBotTrimRight.type, name: 'Cliff bottom trim (right)' },
+];
+// The base catalog occupies slots 0–712. Append new types in modes/shared.ts to keep later IDs stable.
+export const modeEntities = registerModeObjects(register);
+export const editorEntities: PlaceableEntity[] = [
+	...placeableEntities, ...editorCliffs, { type: sign.type, name: 'Sign' },
+	{ type: modeEntities.invisibleWall.type, name: 'Invisible wall' },
+];
 
 export const fruits = [
 	apple, apple2, appleGreen, appleGreen2, orange, pear, banana,

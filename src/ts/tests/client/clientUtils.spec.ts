@@ -99,11 +99,12 @@ describe('clientUtils', () => {
 		const originalWindow = (global as any).window;
 		const worker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
 		const reload = stub();
+		const replace = stub();
 		const unregister = stub().returns(new Promise(() => {}));
 		const getRegistration = stub().resolves({ unregister });
 		try {
 			(global as any).window = global;
-			(global as any).location = { reload };
+			(global as any).location = { pathname: '/', reload, replace };
 			Object.defineProperty(navigator, 'serviceWorker', {
 				configurable: true, value: { controller: {}, getRegistration },
 			});
@@ -114,7 +115,9 @@ describe('clientUtils', () => {
 			clock.tick(2000);
 			await request;
 			clock.tick(10000);
-			assert.calledOnce(reload);
+			assert.notCalled(reload);
+			assert.calledOnce(replace);
+			expect(replace.firstCall.args[0]).to.match(/^\/reload\?update=\d+$/);
 		} finally {
 			clock.restore();
 			if (originalWindow) (global as any).window = originalWindow;

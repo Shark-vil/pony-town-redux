@@ -8,6 +8,9 @@ const gulpif = require('gulp-if');
 const rev = require('gulp-rev').default;
 const sass = require('gulp-sass')(require('sass'));
 const postcss = require('gulp-postcss');
+const {
+	resolveAssetPack, writePackInfo, hasSprites, baseFiles, spriteStamp, buildReport, clickKey, catalogSources, modeCatalogGlobs,
+} = require('./tools/asset-pack.cjs');
 const { optimizeImages, parseChangelog } = require('./tools/build-assets.cjs');
 const { sassOptions, postcssPlugins } = require('./tools/styles.cjs');
 const sizereport = require('gulp-sizereport');
@@ -92,14 +95,38 @@ const manifest = cb => {
 	fs.writeFile('src/ts/generated/changelog.ts', JSON.stringify(json, null, 2), 'utf8', cb);
 };
 
-const sprites = async () => {
+let pack;
+// In --fast builds gulp-if creates a through2 stream that can leave pipeline() pending on Node 24.
+const imageOptimizers = () => argv.fast ? [] : [optimizeImages()];
+
+const generateSprites = async () => {
+	fs.mkdirSync('tools/output/images', { recursive: true });
+	fs.rmSync(spriteStamp, { force: true });
 	await runAsync(process.execPath, [
-		'-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts',
+		'-r', 'ts-node/register/transpile-only', 'src/ts/tools/create-sprites.ts', pack.sourcePath, pack.tree || '',
 	]);
 	await pipeline(
 		gulp.src('tools/output/images/*', { encoding: false }),
-		gulpif(!argv.fast, optimizeImages()),
+		...imageOptimizers(),
 		gulp.dest('assets/images'));
+	fs.writeFileSync(spriteStamp, pack.report.fingerprint);
+};
+
+const sprites = async () => {
+	pack = resolveAssetPack(config);
+	await generateSprites();
+	writePackInfo(pack);
+};
+
+const prepareAssets = async () => {
+	pack = resolveAssetPack(config);
+	if (!hasSprites(pack)) await generateSprites();
+	writePackInfo(pack);
+};
+
+const recordAssets = async () => {
+	const report = { ...pack.report, baseFiles: baseFiles(pack) };
+	fs.writeFileSync(buildReport, JSON.stringify(report, null, 2) + '\n');
 };
 
 const changelog = cb => {
@@ -147,7 +174,13 @@ const assetsRev = cb => {
 
 const assetsCopy = () => pipeline(
 	gulp.src('assets/**/*', { encoding: false }),
-	gulpif(!argv.fast, optimizeImages()),
+	async function* (files) {
+		for await (const file of files) {
+			if (pack.click && file.relative.split(path.sep).join('/') === clickKey) file.contents = pack.click;
+			yield file;
+		}
+	},
+	...imageOptimizers(),
 	rev(),
 	gulp.dest('build/assets'),
 	rev.manifest(),
@@ -212,7 +245,7 @@ const serverDev = cb => {
 
 	let server;
 	function start() {
-		// The manager starts tsc --watch alongside Gulp. Its first emit may still use the previous build.
+		// The first matching emit must belong to this run, even with an existing production build.
 		const hashFile = 'src/scripts/generated/hash.js';
 		if (argv.waitForCompile && (!fs.existsSync(hashFile) || !readFile(hashFile).includes(HASH))) return;
 		const child = spawn(process.execPath, args, {
@@ -232,6 +265,11 @@ const serverDev = cb => {
 		'src/scripts/generated/**/*.js',
 		'src/scripts/graphics/**/*.js',
 		'src/scripts/server/**/*.js',
+		'src/scripts/modes/{shared,server}.js',
+		'src/scripts/modes/*/{shared,server}/**/*.js',
+		// In development the game's script compiler owns these inputs and emits outside src/scripts.
+		'!src/scripts/modes/*/server/rules/**/*.js',
+		'!src/scripts/modes/*/server/ruleWorker.js',
 		'views/index.pug',
 	], { delay: 1000 }, async () => {
 		if (server) {
@@ -243,6 +281,8 @@ const serverDev = cb => {
 		}
 		start();
 	}).once('ready', () => {
+		// Generate revision files before the manager starts either compiler.
+		if (argv.waitForCompile) process.send?.('generated');
 		if (!server) start();
 	});
 	cb();
@@ -291,13 +331,12 @@ const watch = cb => {
 };
 
 const watchTools = cb => {
+	const inputs = [...catalogSources, ...modeCatalogGlobs];
 	if (argv.sprites) {
-		// gulp.watch(['src/scripts/tools/**/*.js'], { debounceDelay: 1000 }, sprites);
-		gulp.watch(['src/ts/tools/trigger.txt'], sprites);
+		inputs.push('src/ts/tools/trigger.txt');
 		gulp.watch(['assets/**/*'], { debounceDelay: 1000, readDelay: 1000 }, assets);
-		// gulp.watch([path.join(config.assetsPath, 'assets/**/*')], { debounceDelay: 1000, readDelay: 1000 }, sprites);
 	}
-
+	gulp.watch(inputs, sprites);
 	cb();
 };
 
@@ -306,12 +345,13 @@ const setProd = cb => {
 	cb();
 };
 
-const empty = cb => cb();
-const spritesTask = argv.sprites ? sprites : empty;
+const spritesTask = argv.sprites ? sprites : prepareAssets;
 
-const build = gulp.series(clean, setProd, common, ts, webpackProd, sw, size);
+// tsc leaves renamed and removed mode modules in the output directory.
+const cleanModes = () => deleteAsync(['src/scripts/server/modes', 'src/scripts/modes']);
+const build = gulp.series(prepareAssets, clean, setProd, common, cleanModes, ts, webpackProd, sw, size, recordAssets);
 const admin = gulp.series(clearnAdmin, setProd, sassAdmin, ts, webpackAdmin);
-const dev = gulp.series(clean, spritesTask, common, gulp.parallel(serverDev, watch, watchTools));
+const dev = gulp.series(spritesTask, clean, common, recordAssets, gulp.parallel(serverDev, watch, watchTools));
 
 module.exports = {
 	music,

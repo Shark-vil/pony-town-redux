@@ -11,13 +11,14 @@ import { toWorldX, toWorldY } from '../common/positionUtils';
 import { isRectVisible } from '../common/camera';
 import { timingStart, timingEnd } from './timing';
 import { getRegion } from '../common/region';
-import { logger } from './logger';
+import { logger } from './consoleLogger';
 import { EntityFlags } from '../common/interfaces';
 import { REGION_SIZE } from '../common/constants';
 
 let updatesBuffer = new ArrayBuffer(4096);
 let updatesBufferOffset = 0;
 
+/** Rewind the shared update buffer before the next batch. */
 export function resetEncodeUpdate() {
 	updatesBufferOffset = 0;
 }
@@ -85,6 +86,7 @@ function encodeRegion(region: ServerRegion, client: IClient): Uint8Array {
 	return result;
 }
 
+/** Subscribe to regions around the camera and queue a viewer-specific snapshot for each new subscription. */
 export function subscribeToRegionsInRange(client: IClient) {
 	timingStart('subscribeToRegionsInRange()');
 
@@ -113,6 +115,7 @@ export function subscribeToRegionsInRange(client: IClient) {
 	timingEnd();
 }
 
+/** Drop region subscriptions outside the client's current view range. */
 export function unsubscribeFromOutOfRangeRegions(client: IClient) {
 	timingStart('unsubscribeFromOutOfRangeRegions()');
 
@@ -136,6 +139,7 @@ export function unsubscribeFromOutOfRangeRegions(client: IClient) {
 	timingEnd();
 }
 
+/** Release the client's region subscriptions. Silent cleanup skips removal notifications. */
 export function unsubscribeFromAllRegions(client: IClient, silent: boolean) {
 	for (const region of client.regions) {
 		removeItem(region.clients, client);
@@ -148,6 +152,7 @@ export function unsubscribeFromAllRegions(client: IClient, silent: boolean) {
 	client.regions = [];
 }
 
+/** Resolve the region an entity should occupy given its position and flags. */
 export function getExpectedRegion({ x, y, flags, region }: ServerEntity, map: ServerMap) {
 	if (region !== undefined && (flags & EntityFlags.Movable) !== 0 && pointInRect(x, y, region.boundsWithBorder)) {
 		return region;
@@ -158,6 +163,7 @@ export function getExpectedRegion({ x, y, flags, region }: ServerEntity, map: Se
 	}
 }
 
+/** Reconcile one entity's region with its current position. */
 export function updateRegion(entity: ServerEntity, map: ServerMap) {
 	const expectedRegion = getExpectedRegion(entity, map);
 
@@ -168,6 +174,7 @@ export function updateRegion(entity: ServerEntity, map: ServerMap) {
 
 const moves: { entity: ServerEntity, region: ServerRegion; map: ServerMap; }[] = [];
 
+/** Process region changes across the supplied maps. */
 export function updateRegions(maps: ServerMap[]) {
 	timingStart('updateRegions()');
 
@@ -199,6 +206,7 @@ export function updateRegions(maps: ServerMap[]) {
 	timingEnd();
 }
 
+/** Encode each changed region once for all subscribers, then clear its pending changes. Keep private fields in per-client updates. */
 export function commitRegionUpdates(regions: ServerRegion[]) {
 	timingStart('commitRegionUpdates()');
 
@@ -219,6 +227,7 @@ export function commitRegionUpdates(regions: ServerRegion[]) {
 	timingEnd();
 }
 
+/** Move an entity between regions and update affected subscribers. */
 export function transferToRegion(entity: ServerEntity, region: ServerRegion, map: ServerMap) {
 	const oldRegion = entity.region;
 
@@ -239,6 +248,7 @@ export function transferToRegion(entity: ServerEntity, region: ServerRegion, map
 	}
 }
 
+/** Attach the entity to a region and make it available to subscribers. */
 export function addToRegion(entity: ServerEntity, region: ServerRegion, map: ServerMap) {
 	entity.region = region;
 	addEntityToRegion(region, entity, map);
@@ -252,16 +262,19 @@ export function addToRegion(entity: ServerEntity, region: ServerRegion, map: Ser
 	}
 }
 
+/** Remove the entity and propagate its departure to subscribers. */
 export function removeFromRegion(entity: ServerEntity, region: ServerRegion, map: ServerMap) {
 	const removed = removeEntityFromRegion(region, entity, map);
 	pushRemoveEntityToRegion(region, entity);
 	return removed;
 }
 
+/** Test whether this client receives updates for the specified region. */
 export function isSubscribedToRegion(client: IClient, region: ServerRegion) {
 	return includes(client.regions, region);
 }
 
+/** Run occasional region maintenance, optionally restoring terrain. */
 export function sparseRegionUpdate(map: ServerMap, region: ServerRegion, options: { restoreTerrain: boolean; }) {
 	if (options.restoreTerrain) {
 		tickTilesRestoration(map, region);
@@ -286,6 +299,7 @@ function doneTiming() {
 function noop() {
 }
 
+/** Install packet writing and sending timing callbacks when the socket exposes hooks. */
 export function setupTiming(client: any) {
 	if (client.__internalHooks) {
 		client.__internalHooks.writing = writingTiming;
@@ -294,6 +308,7 @@ export function setupTiming(client: any) {
 	}
 }
 
+/** Replace packet timing callbacks with no-ops. */
 export function clearTiming(client: any) {
 	if (client.__internalHooks) {
 		client.__internalHooks.writing = noop;

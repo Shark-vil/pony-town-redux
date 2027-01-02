@@ -4,7 +4,7 @@ import {
 	trot, boop, boopSit, swim, sitToTrot, lieToTrot, boopLie, trotToFly, trotToFlyBug, boopFly, boopFlyBug,
 	flyToTrot, flyToTrotBug, swing, swimToTrot, trotToSwim, swimToFly, flyToSwim, boopSwim, swimToFlyBug, flyToSwimBug,
 	kissBody, kissLiftHoofBody, kissFlyBody, kissFlyBugBody, kissLieBody, kissSitBody, kissSwimBody, kissToTrot,
-	dance1
+	dance1, collapse
 } from './ponyAnimations';
 import { BodyAnimation } from './interfaces';
 
@@ -13,6 +13,7 @@ function n(value: string) {
 }
 
 export const standing = state(n('standing'), stand);
+export const fallen = state(n('fallen'), collapse);
 export const trotting = state(n('trotting'), trot);
 
 export const swimming = state(n('swimming'), swim);

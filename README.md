@@ -16,6 +16,7 @@ Pony Town Redux distributes its code under the [MIT License](LICENSE).
 - The 16 AI-generated Linden furniture and decor sprites use [CC BY 4.0](licenses/LICENSE_LINDEN_SPRITES.txt). Commercial use and modification are allowed with attribution.
 - The imported hoofstep library has [its own credits and license terms](licenses/LICENSE_HOOFSTEPS.txt).
 - The five synthesized interface and building sound effects use [CC BY 4.0](licenses/LICENSE_UI_SFX.txt). Commercial use and modification are allowed with attribution.
+- The [weapon and Night Mart sprites, combat sounds and Nightwatch music](licenses/LICENSE_SURVIVAL.txt) use CC BY 4.0. The file lists each source and credits the AI-generated audio.
 
 To discuss licensing, contact `ponytownhelp@gmail.com`.
 
@@ -51,7 +52,7 @@ docker compose -f compose.yaml -f compose.ghcr.yaml up -d --pull always
 
 The image defaults to `ghcr.io/shark-vil/pony-town-redux:latest`. Set `PONY_IMAGE` in the shell or in Compose's `.env` to select another tag or pin a digest. Keep the same Compose file flags for commands such as `logs`, `exec` and `down`.
 
-[GitHub Actions](.github/workflows/docker.yml) builds, tests with MongoDB and publishes the image on pushes to `master` that include changes outside workflow files, the README or plans. Each successful build gets the `latest` and `sha-<full-sha>` tags. After the first successful publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+[GitHub Actions](.github/workflows/docker.yml) builds and tests the image with MongoDB on pushes to `master` that include changes outside workflow files, the README or plans. Successful builds with a stable package version publish the `latest` and `sha-<full-sha>` tags. Pre-releases and snapshots publish a ZIP through GitHub Releases. After the first successful image publication, the package owner must select **Package settings → Change visibility → Public** to enable anonymous pulls. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
 ### Build from source
 
@@ -78,9 +79,17 @@ For public access, use an HTTPS reverse proxy, set `host` to the public HTTPS or
 
 Pony Town Redux reads its release version from `package.json`. The server and About display that version, and the About changelog groups changes by season and patch. [Package metadata](package.json)
 
-To publish a Redux release, run `npm version <version> --no-git-tag-version` with a `MAJOR.MINOR.PATCH` version. This updates `package.json` and `package-lock.json` together. Update the public changelog and merge these changes into `master`. The workflow validates the package metadata before building the image. After the smoke test passes, it uses the version for the Git tag, GitHub Release, GHCR image tag and ZIP filename. Subsequent pushes with the same published version skip the release step. [Public changelog](CHANGELOG.md)
+| Build | Trigger | After the MongoDB smoke test |
+| --- | --- | --- |
+| Stable, such as `2.0.0` | Push the version to `master` | GitHub Release, source ZIP and GHCR tags |
+| Pre-release, such as `2.0.0-rc.1` | Push the version to `master` | GitHub Pre-release and source ZIP |
+| Development snapshot | Run **Docker image → Run workflow** and select branch **dev** | GitHub Pre-release and source ZIP tagged `snapshot-<full-sha>` |
 
-Download `pony-town-redux-<version>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
+For a versioned release, run `npm version <version> --no-git-tag-version` to update `package.json` and `package-lock.json` together. Use a SemVer version without a `+` build suffix. Update the public changelog and merge into `master`. The workflow uses the package version as the Git tag. A published tag is skipped on future runs. To publish another candidate, increment the suffix, for example to `2.0.0-rc.2`. [Public changelog](CHANGELOG.md)
+
+The manual snapshot button appears after the workflow with `workflow_dispatch` reaches the default branch. The snapshot uses the selected `dev` commit and leaves the package version as it is. GitHub keeps the existing latest release when publishing a pre-release or snapshot. GHCR receives only stable builds.
+
+Download `pony-town-redux-<tag>-source.zip` from GitHub Releases. Extract it and follow the Docker Compose instructions to generate a config and build from source. The ZIP includes the Git LFS assets, licenses and both changelogs used by the build. Use a Git checkout to run tests. The release ZIP and Docker build omit the test suites and disposable gameplay fixtures. Review the [asset inventory](plans/audits/fw03b-assets.md) before distributing a build. [GitHub Releases](https://github.com/Shark-vil/pony-town-redux/releases) · [Run with Docker Compose](#run-with-docker-compose)
 
 ## Prerequisites
 
@@ -101,7 +110,7 @@ Once you have the project cloned, open your terminal of choice (Command Prompt, 
 npm ci
 ```
 
-Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake and restores text frame handling for ag-sockets 4.7.0 with ws 8. If install scripts are disabled, run `npm run postinstall` before building.
+Run `npm ci` on existing checkouts before rebuilding as well. Its [postinstall script](tools/patch-ag-sockets.cjs) fixes cancellation during the WebSocket handshake, restores text frame handling and keeps queued map updates intact for ag-sockets 4.7.0 with ws 8. If install scripts are disabled, run `npm run postinstall` before building.
 
 ## Setting up Database
 
@@ -272,6 +281,7 @@ Add `config.json` file in root directory with following content. You can use `co
   },
   "facebookAppId": "<facebook_id>", // optional facebook app link
   "assetsPath": "<path_to_graphics_assets>", // optional, for asset generation
+  "assetPack": "assets-source/packs/orchard/pack.json", // optional build setting, omit for the existing assets
   "season": "spring", // optional, defaults to spring; season for all servers, seasons are "spring", "summer", "autumn" and "winter"
   "holiday": "none", // optional, defaults to none; holiday for all servers, holidays are "none", "halloween", "christmas", "stpatricks" and "easter"
   "oauth": {
@@ -294,7 +304,7 @@ Add `config.json` file in root directory with following content. You can use `co
       "flag": "test", // optional flag ("test", "star" or space separated list of country flags)
       "flags": { // optional feature flags
         "test": true, // test server
-        "editor": true, // in-game editor
+        "editor": true, // optional moderator lighting and rendering preview
       },
       "alert": "18+", // optional 18+ alert (also blocks underage players)
     },
@@ -302,7 +312,27 @@ Add `config.json` file in root directory with following content. You can use `co
 }
 ```
 
+The [configuration template](config-template.json) includes Town, Expedition on port 8093 and Zombie Survival on port 8094. The [local manager](#manage-a-local-test-server) starts every configured entry. The default Docker Compose setup starts Town.
+
+### Optional Expedition server
+
+Leave `servers[].mode` unset or set it to `town` for the existing town. To offer [Expedition](src/ts/modes/expedition/README.md), keep the template’s `demo` entry. If it is missing, keep the town ID and add a server with a fresh ID (start with a letter or underscore, then use letters, digits, hyphens or underscores, excluding `login` and `admin`), `"mode": "expedition"`, its own socket path and port. Use the [local manager](#manage-a-local-test-server) to start both entries and restart after editing the configuration. Play lists both entries. An unknown mode stops startup.
+
+Set the demo's `desc` to warn players before Play that progress resets when the map closes or the server restarts. The leafy tree west of spawn gives two wood per harvest. Change `woodPerHarvest` in the [reward rule](src/ts/modes/expedition/server/rules/index.ts). [Try a live edit](#try-an-expedition-rule) in development. For production, rebuild and restart.
+
+The [small pine](src/ts/modes/expedition/server/gathering.ts) two tiles right and three down from spawn has two shared branches. Each gives one wood. After the last branch, the pine returns in eight seconds when the spot is clear. The box east of spawn deposits one wood and the sign below it withdraws one. Bags are private to each character. Reconnecting before a reset preserves counts.
+
+Character positions use the server ID. An unavailable saved destination falls back to spawn. Expedition cannot open private town maps. To withdraw the demo, remove its entry and restart the managed servers. If a browser last selected Expedition and shows **select server to play**, choose town from the dropdown once. See the [local guides](docs/guide/index.md) for setup and SDK examples.
+
 `telegramLink` is an optional Telegram channel URL. The About page hides the Telegram section when the field is omitted or empty. Restart the server after changing `config.json`.
+
+### Optional Zombie Survival server
+
+Keep town as the default. Use a separate server ID and `"mode": "survival"` for the cooperative [Zombie Survival demo](src/ts/modes/survival/README.md). Run `npm run build-sprites` once for the new artwork. Follow the [local configuration and Play steps](docs/guide/survival.md#start-a-local-server) to start both processes.
+
+Select **Zombie Survival**, click **Play** and choose **Ready** in the lobby. The practice signs are optional. Defend Night Mart in Manehattan for [seven waves](docs/guide/survival.md#defend-night-mart). Each party gets its own district and larger parties face more zombies. Click or tap to aim. **Draw bat** or **Draw axe** works even with an empty firearm. Leaving forfeits your seat. Credits, equipment and barricades reset on return.
+
+On the main Town map, admins and owners can preview the standard kit without player damage in **Settings → Admin · Armory**. See [adding a weapon to a mode](docs/guide/survival.md#add-a-weapon-to-a-mode) for the shared catalogue and the Survival extensions.
 
 ### NOTE!
 
@@ -316,9 +346,11 @@ node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"
 
 ## Running
 
-### Manage a local test server
+<a id="manage-a-local-test-server"></a>
 
-Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux.
+### Run the server
+
+Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and run `npm ci`. From the repository root, use `server.cmd` on Windows and `./server.sh` on Linux to launch the production server. Use [the development launcher](#running-in-development-compiles-faster-and-has-extra-tools) for live reload.
 
 ```powershell
 .\server.cmd start
@@ -334,20 +366,24 @@ Install Node.js 24.15.0 or newer in the 24.x series, pull the Git LFS assets and
 ./server.sh stop
 ```
 
-`start` builds missing sprites and bundles on the host, then starts the server in the background. Later starts reuse that build. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload a background server's runtime configuration. Startup and server output go to `.pony-dev/server.log`.
+`start` reads the root `config.json`, builds missing sprites and bundles, then starts production login, admin and all visible entries in `servers`. Each game server needs its own port. A game on the top-level `port` shares its process with login. A distinct `adminPort` starts a standalone admin process. Set `adminLocal` to its internal address and open `/admin` on that port. Omit `adminPort` or set it to the login port to run admin in the login process.
 
-By default, the manager uses Docker when both the daemon and Compose are available. It creates `.pony-dev/config.json` on first use and starts or reuses a dedicated MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for this configuration. MongoDB keeps its data in a named volume and stays running when the game stops. Keep the generated config with that volume because it contains the database credentials. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start. Compose reuses the container's original port on subsequent starts.
+Set `local` to the address login uses to reach each game server. Set `host` to the URL that players open. With a reverse proxy, forward the login and game routes to their configured ports. The HTTP listeners bind to loopback by default. Set `PONY_SERVER_BIND` to an interface address if the proxy runs on another host. `status` lists the managed processes and their ports after all listeners are ready. If a process exits, the manager stops the group. Startup and server output go to `logs/server-manager.log`.
 
-When Docker or Compose is unavailable, the manager uses a running MongoDB instance from the root `config.json`. Follow [Setting up Database](#setting-up-database) and [Configuration](#configuration), then use `start --db=local` to select this path even when Docker is available. Use a database dedicated to testing. `PONY_DEV_CONFIG` selects another config file in either mode. The config must use a loopback HTTP origin whose port matches `port`, with proxying disabled. A custom Docker-mode config needs an authenticated `db` URI with host `mongo:27017`.
+Later starts reuse the build while its asset pack still matches. Use `stop`, `build`, then `start` to apply source changes. Use `restart` to reload runtime configuration for the whole group. To open the management menu in a terminal, run `.\server.cmd` on Windows or `./server.sh` on Linux. You can also pass `cli` explicitly. The menu shows the current status and offers controls for starting, restarting and stopping the server, viewing status and reading logs. Enter `0` to close it.
+
+With Docker and Compose available, the manager can generate a missing root `config.json` and start a MongoDB container bound to `127.0.0.1:27018`. Open `http://localhost:8092/` for the generated configuration. When upgrading, the manager copies an old `.pony-dev/config.json` only if the root config is missing. If both files exist, edit the root config. Keep the config with the named MongoDB volume because it contains the database credentials. MongoDB stays running when the game stops. If the database port is already in use, set `PONY_DEV_MONGO_PORT` before the first container start.
+
+In auto mode, an authenticated `db` URI with host `mongo:27017` selects Docker. A host-accessible URI uses an already running MongoDB instance. See [Setting up Database](#setting-up-database) for a local instance. `PONY_DEV_CONFIG` selects another config file in either mode. The game config must use a loopback HTTP origin whose port matches `port`, with proxying disabled.
 
 | Command | Effect |
 | --- | --- |
 | `start --watch` or `restart -w` | Stream output from startup. Press Ctrl+C to detach and leave the server running. |
 | `console`, `c` or `watch` | Show recent background output and follow new messages across restarts. The console is read-only. |
 | `logs` | Print the last 60 lines within the most recent 64 KiB. Add `-w` to follow live. |
-| `restart [--db=auto\|docker\|local]` | Restart the game using the current database mode unless overridden. |
+| `restart [--db=auto\|docker\|local]` | Restart all managed servers using the current database mode unless overridden. |
+| `cli [--db=auto\|docker\|local]` | Open the management menu. If supplied, use this database mode for Start and Restart. |
 | `build [--sprites]` | Build on the host. Add `--sprites` to regenerate existing spritesheets. Use `PONY_DEV_CONFIG` to select build settings. |
-| `dev [--sprites] [--tests]` | Run the TypeScript, webpack and Gulp watchers together. Press Ctrl+C or run `stop` from another terminal. |
 | `test` | Run the compiled test suite on the host. Run `build` first on a fresh checkout. |
 | `db [--db=auto\|docker\|local]` | Ensure the selected MongoDB is reachable. |
 | `help` | List commands and options. |
@@ -369,7 +405,17 @@ npx gulp sprites
 
 The build detects PNG, JPEG and GIF assets by their contents and optimizes them before adding file hashes. Pass `--fast` to Gulp to skip optimization during development. The optional `gulp music` task requires FFmpeg on the system path.
 
-The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [view declarations](src/ts/client/entityViews.ts) that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+The sprite task also generates `src/ts/generated/gameplay.ts` and `src/ts/generated/terrain.bin`. Run `npm run build-sprites` or `server.cmd build --sprites` when upgrading from a checkout without generated entity bounds or with a sprite module that still imports `Sprite` from `common/interfaces`. The current template uses [graphics interfaces](src/ts/graphics/interfaces.ts). Repeat this after changing sprite anchors or the [base](src/ts/client/entityViews.ts) or [mode](src/ts/modes/client.ts) views that supply default bounds. Keep `terrain.bin` with the matching build. The game server checks its size, format and checksum before accepting players.
+
+If a catalog or view check fails during sprite generation, keep the previous compiled build with its `terrain.bin`. The generator may already have written TypeScript for the rejected inputs. Fix or revert the change and run `npm run build-sprites` again before compiling or publishing new output.
+
+### Select an asset pack
+
+Stop the servers. To try [Orchard](assets-source/packs/orchard/pack.json), add `"assetPack": "assets-source/packs/orchard/pack.json"` to the top level of the build configuration. Run `npm run build` from the repository root, restart and reload the browsers. The [local manager](#manage-a-local-test-server) also checks the pack on build and start. Use the same configuration for both. Changing a running container's settings alone cannot update its bundled files.
+
+Every server sharing this client gets the orange tree and the longer button sound. Enable **Sound effects** and **UI and other sounds** in Settings to hear it. The [Expedition](#optional-expedition-server) leafy tree still gives two wood. The branch pine keeps its original artwork. To revert, remove `assetPack` and repeat the build and restart. With no selection, the generator uses `assetsPath` and the usual static files.
+
+The [resolver](tools/asset-pack.cjs) accepts schema 1 manifests with a lowercase ID, version, explicit `legacy` base and credited overrides for `tree_3` and `sounds/click.wav`. This base uses the repository's `assets-source` and `assets` directories. Keep each pack in its own folder under `assets-source/packs/`. Use a repository-relative manifest path and pack-relative file paths with forward slashes. Use regular files and directories without symbolic links. If validation fails, fix the named file or remove the selection before rebuilding. Check `build/asset-pack.json` for the selection, checksums, credits and inherited files. Orchard includes original tree art and an unchanged copy of [rotate.wav](licenses/LICENSE_UI_SFX.txt). It still relies on the original shadow, characters, terrain and music. [Existing licenses](#licensing) apply.
 
 ### Production environment
 
@@ -380,7 +426,7 @@ npm run build
 npm start
 ```
 
-**This will not update spritesheets**; for that, you must use `npm run build-sprites` as discussed previously, or run the [server manager](#manage-a-local-test-server) with `build --sprites`.
+This reuses existing sprite sheets unless the pack selection, manifest or an override changed, or generated files are missing. After editing the underlying art or generator, run `npm run build-sprites` or use the [server manager](#manage-a-local-test-server) with `build --sprites`.
 
 Run `npm run lint` after a full `npm ci`. [ESLint](eslint.config.mjs) checks the tracked TypeScript sources before or after generation, including the gamepad template. The [style baseline](eslint-suppressions.json) records existing counts per file and rule. Additional violations fail lint. After reducing a count, run `npm run lint -- --prune-suppressions` and review the changes. The Docker build omits the lint packages.
 
@@ -427,11 +473,23 @@ node --max_old_space_size=8192 pony-town.js --game main
 
 You do not need to shut down the server to build.
 
-Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. If players keep seeing **Reload to update**, check that all running processes and the files served by the proxy come from that build. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
+Use the same build for the site, login, game and admin processes. Each full build generates fresh identifiers, even when the package version stays the same. For an outdated tab, choose **Reload to update** on Play. This loads the current home page without clearing cookies. If a world shows **update required**, players can choose another world while the operator checks the running processes and the files served by the proxy. Restart separately launched worlds such as Expedition too. Play checks their status automatically. Restore the matching files and restart affected processes before asking players to reload. Existing saves need no conversion. [Session and version checks](plans/client-server.md#session-and-version-checks)
 
 ### Running in development (compiles faster and has extra tools)
 
-Run `server.cmd dev` on Windows or `./server.sh dev` on Linux. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run tests when compiled files change. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+Stop the production server group first. Run `.\dev.cmd` on Windows or `./dev.sh` on Linux to start live reload. Press Ctrl+C to stop the watchers. Add `--sprites` to regenerate sprite sheets at startup and watch `src/ts/tools/trigger.txt` for later edits. Add `--tests` to run the suite from TypeScript at startup and after source edits, including live rules. The game uses the configured port and webpack serves development bundles on loopback port 8091. Open the exact URL in `host` since webpack only accepts that application origin. Wait for the game server to start and webpack to finish compiling. The manager starts both compilers after generating the revision files and waits for TypeScript to emit the current build identifier. Webpack applies accepted module updates from port 8091 in place. Other browser TypeScript, Pug or component Sass changes reload the page after compilation. Gulp rebuilds the four global stylesheets together. Webpack reloads the page after the last one. Development pages load the startup CSS as a separate file. Production pages embed it. Separate Angular bindings in Pug with commas. When running the tools separately, wait for the Gulp generation step to finish before compiling the server. Compiling earlier can leave the server and page with different version identifiers.
+
+#### Try an Expedition rule
+
+Use a working [two-server configuration](#optional-expedition-server) in `config.json`, town first, with a local test database. Stop the production processes. Run `.\dev.cmd --db=local` on Windows or `./dev.sh --db=local` on Linux. After compilation, run the following from the game root in a second terminal. Substitute your Expedition server ID for `demo`. Leave `NODE_ENV` unset or set it to `development`.
+
+```sh
+node src/scripts/server/server.js --game demo --local
+```
+
+Give only the test developer [the `dev` role](#addingremoving-roles). Rejoin and select Expedition in Play. Change `woodPerHarvest` from 2 to 3 in [rules/index.ts](src/ts/modes/expedition/server/rules/index.ts). Watch the notification bell change from **Compiling** to **Success**, then gather at the leafy tree. Filter the browser console by `[scripts]` for source locations. The demo terminal also shows the result. Your private total should rise by three. Restore 2 and save again. Follow the [rule walkthrough](src/ts/modes/expedition/README.md#live-rules) to test the pine and recover from errors.
+
+Only trusted rules and their local TypeScript helpers reload. Other server edits can restart the managed game. Restart a separately launched game yourself after those edits. Keep all processes on the same build when changing registration, the protocol or artwork. Stop the extra terminal with Ctrl+C when done.
 
 ### Adding/removing roles
 
@@ -456,14 +514,34 @@ With Compose, run the command inside the server container using `docker compose 
 | --- | --- |
 | `owner` | Owner commands plus admin and moderator privileges |
 | `admin` | Admin site, admin commands and moderator privileges |
-| `mod` | Moderator commands and actions. The editor also requires the server editor flag. Editor data and some painting actions require a beta build. |
-| `dev` | Separate developer checks. Roles do not enable beta or development builds. |
+| `mod` | Moderator commands and actions. The optional rendering preview uses the `editor` flag. |
+| `dev` | Receives rule diagnostics while playing the affected map in development. Owner and admin roles alone do not grant this access. |
+
+### Map editor
+
+Join the intended server through **Play**. As an `admin` or `owner`, open **Settings → Map editor** on any map. This works in development and production without `--tools`, `--beta`, `dev` or a feature flag. In **Access**, grant another player **Edit** on this instance. Choose **Bind** and **Publish** separately. Island building permissions remain independent. Follow the [draft and playtest walkthrough](docs/README.md#edit-a-map).
+
+[Raise a terrace](docs/guide/editor.md#raise-a-terrace) or edit a registered group such as a dock, a sign or the Expedition chest. Test movement in the private draft. [Restore one object or the map](docs/guide/editor.md#restore-one-object-or-the-map) before publishing if you want to return to the mode defaults.
+
+Use **Resize** to preview a change in eight-tile steps. **Publish** replaces the live layout for everyone on that instance. **Resize → Roll back last publication** restores the previous version. Keep `settings/map-editor` with your private server data. The Compose settings volume preserves it between starts. See [publication and recovery](docs/README.md#resize-and-publish).
+
+### Bind Use to one object
+
+Try a private sign on [two copies of a barrel](docs/README.md#bind-use-to-one-object). In **Inspect**, set **Event** to **Use**, select **Read sign** and enter a message. **Apply** updates the draft. Publish to let nearby players use that copy. Choose **Decorative** and publish again to remove the action. Both shipped modes offer Read sign. The [one-use coin](docs/README.md#try-the-one-use-coin) is a disposable test fixture.
+
+### Redux Studio and Blueprint
+
+For local authoring, start the login process with `--tools`, sign in on that origin and choose **Redux Studio** at `/tools/`. [Prepare a bench and reusable trader](docs/guide/studio.md). Projects and drafts stay in your browser or downloaded files. Import a trader through **Inspect → Load trader** on a map that offers the trade. The selected pack must match. Rebuild both applications to add a catalog object or operation in source.
+
+**Inspect → Blueprint** opens [Logic](docs/guide/logic.md) on a decorative copy. Direct Use actions and earlier graphs open the [Use v1 canvas](docs/guide/blueprint.md). On [Expedition](#optional-expedition-server), try the locked chest in either editor. Set a local breakpoint, apply and publish, then race another player. Keys, claims, remaining stock and wood last for one map load. Published copy IDs and bindings survive restart. Back up `settings/map-editor` with the matching build before changing a registration or its version.
+
+Follow [Two players and one reward](docs/guide/index.md#two-players-and-one-reward) to build a temporary mode, export artwork, race for stock, and compare a visual rule with the same direct action.
 
 ### Additional tools
 
 The [local owner guide](plans/local-tools-guide.md) covers the Settings panel, Player preview, console calls, errors and recovery.
 
-The [graphics guide](plans/graphics-guide.md) explains the optional Enhanced lighting setting, seasonal surfaces and how to inspect rendering costs. Both modes use the same server settings and map format.
+The [graphics guide](plans/graphics-guide.md) explains the optional Enhanced lighting setting, seasonal surfaces and how to inspect rendering costs. The bundled modes use the same server settings and map format.
 
 For local testing only, set `servers[].flags.localDebug` to `true` on the intended server in `config.json` and restart it. The default is off. The server requires a loopback host, no proxy and an owner account. Keep the Compose loopback binding. Rebuild the client and server together for the appended `localDebug` socket method.
 
@@ -471,6 +549,13 @@ Admin panel is accessible at `<base_url>/admin/` (requires admin or owner role t
 Tools are accessible at `<base_url>/tools/` (only available in dev mode or when started with --tools flag)
 
 ## Customization
+
+- **First mode** · [Start a local game](docs/guide/setup.md) → [Create Meadow](docs/guide/mode.md) → [Share a token](docs/guide/network-sdk.md)
+- **Interface** · [Show a counter](docs/guide/panel.md) → [Handle a button](docs/guide/button.md)
+- **API** · [Find a symbol](docs/README.md#find-an-api) or [trace a request and its recipients](docs/README.md#network-messages)
+- **Maintenance** · [Install or restore a mode](docs/guide/distribution.md) and [check framework support](plans/framework.md)
+
+After the first game build, run `npm ci --prefix docs` once and `npm run docs:dev` from the game root to [preview the guides and API](docs/README.md#build-the-documentation).
 
 - `package.json` - settings for title and description of the website
 - `changelog.md` - your public updates
@@ -480,17 +565,21 @@ Tools are accessible at `<base_url>/tools/` (only available in dev mode or when 
 - `favicons` - icons
 - `src/ts/common/constants.ts` - global settings
 - `src/ts/server/maps/*` - maps configuration and setup
-- `src/ts/server/start.ts` - world setup
+- [Server modes](src/ts/modes/server.ts) - static registration and configuration checks
+- [Add a server-only mode](docs/guide/mode.md) - make a map with a spawn and a private sign reply
+- [Expedition](src/ts/modes/expedition/README.md) - sample map, spawn and gathering rules
+- [World startup](src/ts/server/start.ts) - terrain, initialization and the game loop
 - `src/ts/components/services/audio.ts` - adding/removing sound tracks
 - `src/ts/client/credits` - credits and contributors
 - `src/style/partials/_variables.scss` - page style configuration
 
 ### Custom map introduction
 
+- [Expedition](src/ts/modes/expedition/README.md) for a mode with its own map, rules, shared objects and seasonal views
 - [Shared catalog](src/ts/common/entities.ts) for entity IDs, interactions and gameplay bounds
 - [Entity views](src/ts/client/entityViews.ts) for sprites, lighting and animation
-- `src/ts/server/start.ts:35` - adding custom map to the world
-- `src/ts/server/map/customMap.ts` - commented introduction to customizing maps
+- [Town setup](src/ts/server/maps/town.ts) registers the sample map and its entrance under `DEVELOPMENT`.
+- [Sample map](src/ts/server/maps/customMap.ts) shows tile loading, spawn placement, signs and pickups.
 
 ## Adding assets
 

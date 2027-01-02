@@ -5,7 +5,7 @@ import { ServerInfo, GameStatus, AccountData, LeaveReason } from '../../common/i
 import { GameServer } from '../../common/serverContracts';
 import { findById, includes } from '../../common/utils';
 import { RequestError } from './httpUtils';
-import { OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, VERSION_ERROR } from '../../common/errors';
+import { OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR, SERVER_VERSION_ERROR, VERSION_ERROR } from '../../common/errors';
 import { BROWSER_NOT_SUPPORTED_ERROR } from '../../client/constants';
 import { startGameLoop, GameLoop } from '../../client/gameLoop';
 import { ClientActions } from '../../client/clientActions';
@@ -95,7 +95,7 @@ export class GameService {
 		this.errorReporter.captureEvent({ name: 'Join' });
 		const server = this.server;
 
-		if (this.playing || this.joining || this.versionError || !server) {
+		if (this.playing || this.joining || this.versionError || !server || server.offline) {
 			return;
 		}
 
@@ -143,6 +143,10 @@ export class GameService {
 		} catch (e) {
 			this.errorReporter.captureEvent({ name: 'Failed to join game', error: e.message });
 			if (e.message === VERSION_ERROR) this.versionError = true;
+			if (e.message === SERVER_VERSION_ERROR) {
+				server.offline = true;
+				server.incompatible = true;
+			}
 			if (!this.safelyLeft) this.left('join.catch');
 			throw e;
 		}

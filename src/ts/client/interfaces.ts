@@ -2,7 +2,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { Animator } from './animator';
 import {
 	Action, Entity as SharedEntity, Expression, Eye, IMap, Iris, MapFlags, MapState, MapType, MessageType, ModInfo,
-	Muzzle, NotificationFlags, PartyDetails, Point, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
+	Muzzle, NotificationFlags, PartyDetails, PonyInfoBase, Rect, Region as SharedRegion, Season, SocialSite, SpriteSetBase,
 	TileType
 } from '../common/interfaces';
 import { Batch, ColorExtra, Palette, PaletteManager, PaletteSpriteBatch, Sprite, SpriteBatch } from '../graphics/interfaces';
@@ -18,6 +18,7 @@ export interface Notification {
 	entityId: number;
 }
 
+/** Stage of an animation from entry to playback and exit. */
 export const enum AnimationPhase {
 	Starting,
 	Playing,
@@ -35,6 +36,7 @@ export interface SpriteAnimation {
 	flipFrames?: Sprite[];
 }
 
+/** Playback state for a sprite sequence. */
 export interface AnimationPlayer {
 	nextAnimation: SpriteAnimation | undefined;
 	currentAnimation: SpriteAnimation | undefined;
@@ -54,6 +56,7 @@ export interface Says {
 }
 
 // Rendering attaches optional state to the same object created by the shared catalog.
+/** Client drawing and animation state layered on the shared entity. */
 export interface Entity extends SharedEntity {
 	triggerOn?: boolean;
 	tag?: string;
@@ -88,10 +91,14 @@ export interface Entity extends SharedEntity {
 
 	// draw
 	depth?: number;
+	groundLayer?: boolean;
 	ox?: number;
 	oy?: number;
 	oz?: number;
+	/** Render the entity into the current sprite batch. */
 	draw?(batch: PaletteSpriteBatch, options: DrawOptions): void;
+	/** Seek the sprite timeline in milliseconds and report frame rate and frame count. */
+	seekAnimation?(ms: number): { fps: number; frames: number };
 
 	// light
 	lightOn?: boolean;
@@ -100,6 +107,7 @@ export interface Entity extends SharedEntity {
 	lightColor?: number;
 	lightScaleAdjust?: number;
 	lightBounds?: Rect;
+	/** Draw the entity's light contribution. */
 	drawLight?(batch: SpriteBatch, options: DrawOptions): void;
 
 	// light sprite
@@ -108,6 +116,7 @@ export interface Entity extends SharedEntity {
 	lightSpriteY?: number;
 	lightSpriteColor?: number;
 	lightSpriteBounds?: Rect;
+	/** Draw the visible sprite associated with a light. */
 	drawLightSprite?(batch: SpriteBatch, options: DrawOptions): void;
 
 	// bobbing
@@ -119,7 +128,6 @@ export interface Entity extends SharedEntity {
 
 	// editor / debug
 	movedOnFrame?: number;
-	draggingStart?: Point;
 }
 
 export interface FakeEntity {
@@ -130,6 +138,7 @@ export interface FakeEntity {
 	crc?: number;
 }
 
+/** Client animation requests such as booping or swinging. */
 export const enum DoAction {
 	None,
 	Boop,
@@ -139,6 +148,7 @@ export const enum DoAction {
 	Dance1,
 }
 
+/** Client-side pony with animation, appearance and equipment state. */
 export interface Pony extends Entity {
 	info: string | Uint8Array | undefined;
 	expr: number;
@@ -209,6 +219,7 @@ export interface SocialSiteInfo {
 	color?: string;
 }
 
+/** Rendering quality choices available to the client. */
 export const enum GraphicsQuality {
 	Low,
 	Medium,
@@ -251,14 +262,19 @@ export interface Region extends SharedRegion {
 	lastTileUpdate?: number;
 }
 
+/** Client map whose regions may be absent until the server sends them. */
 export interface WorldMap extends IMap<Region | undefined> {
 	lockedTiles?: Set<number>;
+	floorBounds?: Rect;
+	woodenDecks?: Rect[];
+	protectedFloors?: Set<number>;
 	useOwnMap?: boolean;
 	type: MapType;
 	flags: MapFlags;
 	tileTime: number;
 	entities: Entity[];
 	entitiesDrawable: Entity[];
+	entitiesGround: Entity[];
 	geometryRevision?: number;
 	entitiesWithNames: Entity[];
 	entitiesWithChat: Entity[];
@@ -297,6 +313,7 @@ export interface PartyInfo {
 	members: PartyMember[];
 }
 
+/** A message prepared for display in the chat log. */
 export interface ChatMessage {
 	id: number;
 	crc: number | undefined;
@@ -418,6 +435,7 @@ export interface HeadAnimationFrame {
 	leftIris?: Iris;
 }
 
+/** Constraints on how a head animation changes eyes and mouth. */
 export const enum HeadAnimationProperties {
 	None = 0,
 	DontIncreaseEyeOpenness = 1,
@@ -432,13 +450,31 @@ export interface HeadAnimation {
 	frames: HeadAnimationFrame[];
 }
 
+/** Local pose modifiers such as a curled tail or forward-facing head. */
 export const enum PonyStateFlags {
 	None = 0,
 	CurlTail = 1,
 	FaceForward = 2,
 }
 
+/** Local pose attachments. Draw within the current animation and facing transforms. */
+export interface PonyEquipment {
+	magic?: boolean;
+	/** Draw floating equipment for the supplied pony. */
+	float?(batch: PaletteSpriteBatch, pony: Pony): void;
+	facingRight?: boolean;
+	/** Draw the held item at the mouth anchor. */
+	mouth?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	/** Draw head equipment using the supplied magic color. */
+	head?(batch: PaletteSpriteBatch, magicColor: number): void;
+	/** Draw equipment at the back anchor. */
+	back?(batch: PaletteSpriteBatch, x: number, y: number): void;
+	/** Draw equipment at the side anchor. */
+	side?(batch: PaletteSpriteBatch, x: number, y: number): void;
+}
+
 export interface PonyState {
+	equipment?: PonyEquipment;
 	animation: BodyAnimation;
 	animationFrame: number;
 	headAnimation: HeadAnimation | undefined;
@@ -454,6 +490,7 @@ export interface PonyState {
 	flags: PonyStateFlags;
 }
 
+/** Bit mask suppressing individual drawing layers. */
 export const enum NoDraw {
 	None = 0x0,
 	Front = 0x1,
@@ -506,6 +543,7 @@ export interface DrawPonyOptions {
 	useAllHooves: boolean;
 }
 
+/** Client rendering engine choices. */
 export enum Engine {
 	Default,
 	LayeredTiles,

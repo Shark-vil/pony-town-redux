@@ -1,4 +1,5 @@
 import * as sprites from '../generated/sprites';
+import { modeViews } from '../modes/client';
 import { Rect } from '../common/interfaces';
 import { PaletteRenderable, ColorShadow, ColorExtra } from '../graphics/interfaces';
 import { WATER_FPS, WATER_HEIGHT } from '../common/constants';
@@ -1088,12 +1089,14 @@ view('pine1',
 		autumn: { ...pine1Options, palette: 1 },
 		winter: { ...pine1Options, palette: 2 },
 	}));
-view('pine2',
-	mixDrawSeasonal({
-		summer: { ...pine2Options, palette: 0 },
-		autumn: { ...pine2Options, palette: 1 },
-		winter: { ...pine2Options, palette: 2 },
-	}));
+const smallPine = mixDrawSeasonal({
+	summer: { ...pine2Options, palette: 0 },
+	autumn: { ...pine2Options, palette: 1 },
+	winter: { ...pine2Options, palette: 2 },
+});
+view('pine2', smallPine);
+// Keep the generated bounds in their original order.
+for (const { key, parts } of modeViews) view(key, ...parts);
 tree('pine3', 25, 68, 2, rect(-17, -41, 35, 40), [
 	{ stump: sprites.pine_3Stump0, crown: sprites.pine_3Crown0_0, palette: 0, paletteAutumn: 1, paletteWinter: 2 },
 ]);

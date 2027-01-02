@@ -7,7 +7,7 @@ import { supporterLevel } from '../common/adminUtils';
 import { isShadowed, isMuted } from './adminUtils';
 import { handlePromiseDefault } from './serverUtils';
 import {
-	removeItem, hasFlag, distance, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
+	removeItem, hasFlag, toInt, includes, array, flatten, containsPointWitBorder, distanceXY, setFlag, invalidEnum
 } from '../common/utils';
 import { CharacterState, AccountState, CharacterStateFlags, GameServerSettings } from '../common/adminInterfaces';
 import { ServerConfig } from './adminInterfaces';
@@ -34,27 +34,32 @@ import {
 import { replaceEmojis } from '../common/emoji';
 import { expression, parseExpression } from '../common/expressionUtils';
 import {
-	canBoopOrKiss, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect
+	canBoopOrKiss, entityInRange, isPonySitting, isPonyStanding, getBoopRect, isPonyFlying, setPonyState, getKissRect, getSneezeRect, isPonyFallen
 } from '../common/entityUtils';
 import { canStand, canSit, canLie } from '../common/collision';
 import { withBorder } from '../common/rect';
 import { isIgnored, getPlayerState } from './playerVisibility';
 import { grapePurple, grapeGreen, tools } from '../common/entities';
 import { saySystem, sayToOthers } from './chat';
+import { closeChannel } from './modeNetwork';
 
+/** Test whether either chat moderation restriction applies to this client. */
 export function isMutedOrShadowed(client: IClient) {
 	return client.shadowed || isMuted(client.account);
 }
 
+/** Record the reason and disconnect the socket immediately. */
 export function kickClient(client: IClient, reason = 'kicked') {
 	client.leaveReason = reason;
 	client.disconnect(true, true);
 }
 
+/** Read a numeric counter from the account state as an integer. */
 export function getCounter(client: IClient, key: keyof AccountState) {
 	return toInt(client.account.state && client.account.state[key]);
 }
 
+/** Prepare a joining client's pony, saved location and social state for this server. */
 export function createClientAndPony(
 	client: IClient, friends: string[], hides: string[], server: ServerConfig, world: World, states: CounterService<CharacterState>
 ) {
@@ -69,7 +74,18 @@ export function createClientAndPony(
 	centerCameraOn(client.camera, pony);
 }
 
+// A round trip can finish before a deferred operation resumes, even with the same pony, map and IDs.
+/** Advance the session revision and invalidate pending work before travel, publication or departure. */
+export function cancelInteractions(client: IClient, reason?: 'publish' | 'disconnect') {
+	client.interactionRevision = (client.interactionRevision || 0) + 1;
+	client.pendingMapAction = undefined;
+	// Publication drops a failed recipient. Normal travel and removal must still finish cleanup.
+	if (!closeChannel(client, reason === 'disconnect') && reason === 'publish') throw new Error('Cannot close the previous mode channel');
+}
+
+/** Replace the current character and invalidate actions belonging to the previous one. */
 export function updateClientCharacter(client: IClient, character: ICharacter) {
+	if (client.character) cancelInteractions(client);
 	client.character = character;
 	client.characterId = client.character._id.toString();
 	client.characterName = replaceEmojis(client.character.name);
@@ -86,6 +102,7 @@ function isMobileUserAgent(userAgent?: string) {
 		userAgent.includes('Windows Phone');
 }
 
+/** Initialize the connection's account, player entity, map and relationship data. */
 export function createClient(
 	client: IClient, account: IAccount, friends: string[], hides: string[], character: ICharacter, pony: ServerEntity,
 	defaultMap: ServerMap, reporter: Reporter, origin: IOriginInfo | undefined
@@ -169,6 +186,7 @@ export function createClient(
 	return client;
 }
 
+/** Clear pending packet data and region updates for this client. */
 export function resetClientUpdates(client: IClient) {
 	resetWriter(client.updateQueue);
 	client.regionUpdates.length = 0;
@@ -177,14 +195,19 @@ export function resetClientUpdates(client: IClient) {
 	client.subscribes.length = 0;
 }
 
+/** Capture map, position and pose for a character save. */
 export function createCharacterState(entity: ServerEntity, map: ServerMap): CharacterState {
 	const options = entity.options as PonyOptions;
-	const animation = getAnimationFromEntityState(entity.state || 0);
+	const animation = isPonyFallen(entity) ? 0 : getAnimationFromEntityState(entity.state || 0);
 	const flags: CharacterStateFlags =
 		(hasFlag(entity.state, EntityState.FacingRight) ? CharacterStateFlags.Right : 0) |
 		(options.extra ? CharacterStateFlags.Extra : 0) |
 		((animation & 0b111) << CharacterStateFlags.AnimationShift);
 	const state: CharacterState = { x: entity.x, y: entity.y };
+	if (map.editor) {
+		state.offsetX = map.editor.layout.offsetX;
+		state.offsetY = map.editor.layout.offsetY;
+	}
 
 	if (flags) {
 		state.flags = flags;
@@ -205,6 +228,7 @@ export function createCharacterState(entity: ServerEntity, map: ServerMap): Char
 	return state;
 }
 
+/** Save the current character state under the active server ID. */
 export async function createAndUpdateCharacterState(client: IClient, server: ServerConfig) {
 	const state = createCharacterState(client.pony, client.map);
 	await updateCharacterState(client.characterId, server.id, state);
@@ -212,12 +236,14 @@ export async function createAndUpdateCharacterState(client: IClient, server: Ser
 
 // utils
 
+/** Add a target to the player's ignore state. */
 export function addIgnore(target: IClient, accountId: string) {
 	target.account.ignores = target.account.ignores || [];
 	target.account.ignores.push(accountId);
 	target.ignores.add(accountId);
 }
 
+/** Clear an existing ignore relationship. */
 export function removeIgnore(target: IClient, accountId: string) {
 	if (target.account.ignores) {
 		removeItem(target.account.ignores, accountId);
@@ -226,6 +252,7 @@ export function removeIgnore(target: IClient, accountId: string) {
 	target.ignores.delete(accountId);
 }
 
+/** Build the handler that persists an ignore change and refreshes the viewer's relationship flags. */
 export const createIgnorePlayer =
 	(updateAccount: UpdateAccount, handlePromise = handlePromiseDefault) =>
 		(client: IClient, target: IClient, ignored: boolean) => {
@@ -253,6 +280,7 @@ export const createIgnorePlayer =
 				}), client.reporter.error);
 		};
 
+/** Resolve a pony entity to a client for this player. Missing targets return undefined. */
 export function findClientByEntityId(self: IClient, entityId: number): IClient | undefined {
 	const selected = self.selected;
 
@@ -286,12 +314,14 @@ export function findClientByEntityId(self: IClient, entityId: number): IClient |
 	return undefined;
 }
 
+/** Clear the current expression only when marked cancellable. */
 export function cancelEntityExpression(entity: ServerEntity) {
 	if (entity.exprCancellable) {
 		setEntityExpression(entity, undefined);
 	}
 }
 
+/** Change the expression on the live entity. */
 export function setEntityExpression(
 	entity: ServerEntity, expression: Expression | undefined, timeout = EXPRESSION_TIMEOUT, cancellable = false
 ) {
@@ -312,17 +342,20 @@ export function setEntityExpression(
 	updateEntityExpression(entity);
 }
 
+/** Add blush to the requested or current expression. */
 export function playerBlush(pony: ServerEntity, args = '') {
 	const expr = parseOrCurrentExpression(pony, args) || expression(Eye.Neutral, Eye.Neutral, Muzzle.Neutral);
 	expr.extra |= ExpressionExtra.Blush;
 	setEntityExpression(pony, expr, DAY, !!pony.exprCancellable);
 }
 
+/** Parse an expression from text, falling back to the pony's current face. */
 export function parseOrCurrentExpression(pony: ServerEntity, message: string) {
 	return parseExpression(message)
 		|| decodeExpression((!pony.options || pony.options.expr == null) ? EMPTY_EXPRESSION : pony.options.expr);
 }
 
+/** Apply a sleeping expression while stationary. */
 export function playerSleep(pony: ServerEntity, args = '') {
 	if (pony.vx === 0 && pony.vy === 0) {
 		const base = parseOrCurrentExpression(pony, args) || expression(Eye.Closed, Eye.Closed, Muzzle.Neutral);
@@ -332,12 +365,14 @@ export function playerSleep(pony: ServerEntity, args = '') {
 	}
 }
 
+/** Add hearts to the requested or current expression. */
 export function playerLove(pony: ServerEntity, args = '') {
 	const expr = parseOrCurrentExpression(pony, args) || expression(Eye.Neutral, Eye.Neutral, Muzzle.Smile);
 	expr.extra |= ExpressionExtra.Hearts;
 	setEntityExpression(pony, expr, DAY, !!pony.exprCancellable);
 }
 
+/** Apply a crying expression, defaulting to a sad face. */
 export function playerCry(pony: ServerEntity, args = '') {
 	const expr = parseExpression(args) || expression(Eye.Sad, Eye.Sad, Muzzle.Frown);
 	expr.extra = expr.extra | ExpressionExtra.Cry;
@@ -346,11 +381,14 @@ export function playerCry(pony: ServerEntity, args = '') {
 
 const fruitTypes = entities.fruits.map(f => f.type);
 
+/** Check the target and interaction distance before invoking the object's action. */
 export function interactWith(client: IClient, target: ServerEntity | undefined) {
 	if (target) {
 		const pony = client.pony;
 
-		if (target.interact && (!target.interactRange || distance(pony, target) < target.interactRange)) {
+		// Native item boxes can have both a callback and a built-in fallback.
+		if (!entityInRange(target, pony)) return;
+		if (target.interact) {
 			target.interact(target, client);
 		} else if (target.triggerBounds && target.trigger) {
 			if (containsPointWitBorder(target.x, target.y, target.triggerBounds, pony.x, pony.y, 3)) {
@@ -407,6 +445,7 @@ export function interactWith(client: IClient, target: ServerEntity | undefined) 
 	}
 }
 
+/** Dispatch the use action for the player's held item. */
 export function useHeldItem(client: IClient) {
 	const hold = client.pony.options!.hold || 0;
 
@@ -415,13 +454,15 @@ export function useHeldItem(client: IClient) {
 	}
 }
 
+/** Reject fallen ponies and players still on an expression or boop cooldown. */
 export function canPerformAction(client: IClient, now?: number) {
 	if (!now) {
 		now = Date.now();
 	}
-	return client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
+	return !isPonyFallen(client.pony) && client.lastExpressionAction < now && client.lastBoopOrKissAction < now;
 }
 
+/** Refresh relationship and presence flags for a single viewer. */
 export function updateEntityPlayerState(client: IClient, entity: ServerEntity) {
 	const playerState = getPlayerState(client, entity);
 	pushUpdateEntityToClient(client, { entity, flags: UpdateFlags.PlayerState, playerState });
@@ -429,6 +470,7 @@ export function updateEntityPlayerState(client: IClient, entity: ServerEntity) {
 
 // actions
 
+/** Change the pony's head direction. */
 export function turnHead(client: IClient) {
 	updateEntityState(client.pony, client.pony.state ^ EntityState.HeadTurned);
 }
@@ -478,6 +520,7 @@ function boopEntity(client: IClient, rect: Rect, isOnlyBooping: boolean) {
 	}
 }
 
+/** Perform a boop and check nearby targets. */
 export function boop(client: IClient, now: number) {
 	if (canPerformAction(client, now) && canBoopOrKiss(client.pony)) {
 		cancelEntityExpression(client.pony);
@@ -487,6 +530,7 @@ export function boop(client: IClient, now: number) {
 	}
 }
 
+/** Perform a kiss and check nearby targets. */
 export function kiss(client: IClient, now: number) {
 	if (canPerformAction(client, now) && canBoopOrKiss(client.pony)) {
 		cancelEntityExpression(client.pony);
@@ -496,6 +540,7 @@ export function kiss(client: IClient, now: number) {
 	}
 }
 
+/** Play the first dance action for this pony. */
 export function dance1(client: IClient, now: number) {
 	if (canPerformAction(client, now) && canBoopOrKiss(client.pony)) {
 		cancelEntityExpression(client.pony);
@@ -504,6 +549,7 @@ export function dance1(client: IClient, now: number) {
 	}
 }
 
+/** Apply the sneeze action and its nearby effects. */
 export function sneeze(client: IClient) {
 	const now = Date.now();
 	if (canPerformAction(client, now)) {
@@ -514,6 +560,7 @@ export function sneeze(client: IClient) {
 	}
 }
 
+/** Request a standing pose subject to landing constraints. */
 export function stand(client: IClient) {
 	if (canPerformAction(client) && canStand(client.pony, client.map)) {
 		if (!isPonyFlying(client.pony)) {
@@ -549,6 +596,7 @@ function checkSuspiciousSitting(client: IClient) {
 	client.lastSitTime = now;
 }
 
+/** Try to sit at the current position. */
 export function sit(client: IClient, settings: GameServerSettings) {
 	if (canPerformAction(client) && canSit(client.pony, client.map)) {
 		updateEntityState(client.pony, setPonyState(client.pony.state, EntityState.PonySitting));
@@ -559,12 +607,14 @@ export function sit(client: IClient, settings: GameServerSettings) {
 	}
 }
 
+/** Try to lie down at the current position. */
 export function lie(client: IClient) {
 	if (canPerformAction(client) && canLie(client.pony, client.map)) {
 		updateEntityState(client.pony, setPonyState(client.pony.state, EntityState.PonyLying));
 	}
 }
 
+/** Enter the flying pose for an eligible pony and start the takeoff delay. */
 export function fly(client: IClient) {
 	if (canPerformAction(client) && client.pony.canFly && !isPonyFlying(client.pony)) {
 		cancelEntityExpression(client.pony);
@@ -573,6 +623,7 @@ export function fly(client: IClient) {
 	}
 }
 
+/** Apply the requested facial animation. */
 export function expressionAction(client: IClient, action: Action) {
 	const now = Date.now();
 	if (canPerformAction(client, now) && isExpressionAction(action)) {
@@ -584,12 +635,14 @@ export function expressionAction(client: IClient, action: Action) {
 
 // hold
 
+/** Put an item into the pony's held slot. */
 export function holdItem(entity: ServerEntity, hold: number) {
 	if (entity.options && entity.options.hold !== hold) {
 		updateEntityOptions(entity, { hold });
 	}
 }
 
+/** Clear the held item slot. */
 export function unholdItem(entity: ServerEntity) {
 	if (entity.options && entity.options.hold) {
 		updateEntityOptions(entity, { hold: 0 });
@@ -599,12 +652,14 @@ export function unholdItem(entity: ServerEntity) {
 
 // toy
 
+/** Show a collected toy on the pony. */
 export function holdToy(entity: ServerEntity, toy: number) {
 	if (entity.options && entity.options.toy !== toy) {
 		updateEntityOptions(entity, { toy });
 	}
 }
 
+/** Clear the displayed toy. */
 export function unholdToy(entity: ServerEntity) {
 	if (entity.options && entity.options.toy) {
 		updateEntityOptions(entity, { toy: 0 });
@@ -675,6 +730,7 @@ function unlockToy(type: number, collectedToys: number) {
 	return collectedToys | (1 << index);
 }
 
+/** Count unlocked toys for this account. */
 export function getCollectedToysCount(client: IClient) {
 	const stateToys = toInt((client.account.state || {}).toys);
 	const total = toys.length;
@@ -689,6 +745,7 @@ export function getCollectedToysCount(client: IClient) {
 	return { collected, total };
 }
 
+/** Convert the saved collection bits to toy type IDs. */
 export function getCollectedToysList(client: IClient): number[] {
 	const stateToys = toInt((client.account.state || {}).toys);
 	const result: number[] = [];
@@ -702,6 +759,7 @@ export function getCollectedToysList(client: IClient): number[] {
 	return result;
 }
 
+/** Cycle through the player's collected toys and extra appearance choice. */
 export function useToyStash(client: IClient) {
 	const opt = getNextToyOrExtra(client);
 	updateEntityOptions(client.pony, opt);
@@ -713,6 +771,7 @@ export function useToyStash(client: IClient) {
 	}
 }
 
+/** Compute the next display choice from the current toy and collection. */
 export function getNextToyOrExtra(client: IClient) {
 	const collectedToys = toInt((client.account.state || {}).toys);
 	const options = client.pony.options || {};
@@ -734,6 +793,7 @@ export function getNextToyOrExtra(client: IClient) {
 	}
 }
 
+/** Process the gift and update the player's collection. */
 export function openGift(client: IClient) {
 	const options = client.pony.options || {};
 
@@ -785,10 +845,12 @@ export function openGift(client: IClient) {
 	}
 }
 
+/** Recognize a gift item by its type. */
 export function isGift(type: number | undefined) {
 	return type !== undefined && includes(giftTypes, type);
 }
 
+/** Replace this connection's friend set with current account IDs from storage. */
 export async function reloadFriends(client: IClient) {
 	const friends = await findFriendIds(client.accountId);
 	client.friends = new Set(friends);
@@ -796,6 +858,7 @@ export async function reloadFriends(client: IClient) {
 	client.actionParam(0, Action.FriendsCRC, undefined);
 }
 
+/** Dispatch a player action under the current game server settings. */
 export function execAction(client: IClient, action: Action, settings: GameServerSettings) {
 	switch (action) {
 		case Action.Boop:
@@ -872,6 +935,7 @@ export function execAction(client: IClient, action: Action, settings: GameServer
 	}
 }
 
+/** Cycle building tools on maps with editable entities. Reverse changes the cycling direction. */
 export function switchTool(client: IClient, reverse: boolean) {
 	if (!hasFlag(client.map.flags, MapFlags.EditableEntities)) return;
 	const hold = client.pony.options!.hold || 0;
@@ -889,11 +953,13 @@ export function switchTool(client: IClient, reverse: boolean) {
 	}
 }
 
+/** Set the speed multiplier on the session and pony and queue an options update. */
 export function setPlayerSpeed(client: IClient, speedMultiplier: number) {
 	client.pony.speedMultiplier = client.speedMultiplier = speedMultiplier;
 	updateEntityOptions(client.pony, { speedMultiplier });
 }
 
+/** Relocate the player on the current map and update the safe coordinates. */
 export function teleportTo(client: IClient, x: number, y: number) {
 	fixPosition(client.pony, client.map, x, y, true);
 	client.safeX = client.pony.x;

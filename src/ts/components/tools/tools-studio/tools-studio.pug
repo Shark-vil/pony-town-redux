@@ -1,0 +1,189 @@
+.container-fluid.p-2
+	.bar.mb-2
+		a.btn.btn-default(routerLink="/", [title]="t('Back to Tools', 'Назад к инструментам')", [attr.aria-label]="t('Back to Tools', 'Назад к инструментам')")
+			fa-icon([icon]="homeIcon")
+		h4.m-0.me-auto Redux Studio
+		button.btn.btn-default((click)="step(false)", [disabled]="!draft.undo.length", title="Ctrl+Z") {{t('Undo','Отменить')}}
+		button.btn.btn-default((click)="step(true)", [disabled]="!draft.redo.length", title="Ctrl+Y") {{t('Redo','Повторить')}}
+		input.d-none(#file type="file" accept=".json,application/json", (change)="load(file)")
+		button.btn.btn-default((click)="file.click()") {{isTrader ? t('Open trader','Открыть торговца') : t('Open project','Открыть проект')}}
+		button.btn.btn-primary((click)="download('project')") {{isTrader ? t('Save trader','Сохранить торговца') : t('Save project','Сохранить проект')}}
+		button.btn.btn-default(*ngIf="!isTrader", (click)="download('catalog')") {{t('Catalog TS','Каталог TS')}}
+		button.btn.btn-default(*ngIf="!isTrader", (click)="download('view')") {{t('View TS','Вид TS')}}
+		button.btn.btn-default((click)="ru = !ru") {{ru ? 'EN' : 'РУ'}}
+	.bar.mb-2.small
+		details.me-auto
+			summary {{t('Pack','Набор')}} · {{pack.id}} {{pack.version}} · {{pack.fingerprint.slice(0,12)}}
+			div {{pack.fingerprint}}
+			div(*ngFor="let item of pack.credits") {{item.key}} · {{item.credit}}
+			div {{t('Inherited files need separate permission. Check the pack license before sharing.', 'Для унаследованных файлов нужно отдельное разрешение. Проверьте лицензию набора.')}}
+		span(role="status") {{notice || (saved ? t('Saved in this browser','Сохранено в браузере') : t('Local draft','Локальный черновик'))}}
+	.alert.alert-danger.py-1.mb-2(*ngIf="error" role="alert") {{error}}
+	.workspace
+		section.library
+			.bar
+				h5.mb-0 {{t('Library','Библиотека')}}
+				small.ms-auto {{results.length}}
+			.bar(*ngIf="!isTrader")
+				button.btn.btn-sm.btn-default.flex-fill(*ngFor="let key of libraryLists; let i=index", [class.active]="list === key", [attr.aria-pressed]="list === key", (click)="list=key; filter()")
+					| {{i === 0 ? t('Sprites','Спрайты') : t('Objects','Объекты')}}
+			input.form-control(type="search", [(ngModel)]="search", (ngModelChange)="filter()", [placeholder]="t('Find by key','Найти по ключу')", [attr.aria-label]="t('Search library','Поиск в библиотеке')")
+			select.form-control(size=16, [attr.aria-label]="t('Results','Результаты')", [ngModel]="isTrader ? trader.sprite : list === 'sprites' ? layer.spriteKey : object", (ngModelChange)="select($event)")
+				option(*ngFor="let key of results", [value]="key") {{key}}
+			.small(*ngIf="isTrader") {{t('Only objects allowed in the map editor.','Только объекты из редактора карт.')}}
+			.small(*ngIf="!isTrader && list === 'objects'") {{t('Search apple_1 to compare variants.','Ищите apple_1 для сравнения вариантов.')}}
+			.small(*ngIf="source as art") {{art.spriteKey}} · {{art.ox}}, {{art.oy}} · {{t('Palette','Палитра')}} {{atlas.palette(art, season)}}
+			.small(*ngIf="object && !source") {{t('Preview only. No matching atlas layer.','Только просмотр. Нет подходящего слоя в атласе.')}}
+			.small(*ngIf="object && source && atlas.seasonal.has(object)") {{t('Copies the selected season only.','Копируется только выбранный сезон.')}}
+			button.btn.btn-default(*ngIf="object && source", (click)="replaceLayer(source)") {{t('Copy art to layer','Копировать на слой')}}
+			button.btn.btn-default(*ngIf="object && preview?.areas?.length", (click)="copyAreas()") {{t('Copy areas','Копировать области')}} ({{preview?.areas?.length}})
+			button.btn.btn-default(*ngIf="object", (click)="object=''; refresh()") {{t('Back to draft','К черновику')}}
+		section.stage
+			.bar
+				h5.m-0.me-auto {{target || project.name}}
+				select.form-control.scale([(ngModel)]="scale", [attr.aria-label]="t('Scale','Масштаб')")
+					option(*ngFor="let n of [1,2,3,4]", [ngValue]="n") ×{{n}}
+				custom-checkbox([(checked)]="guides", (checkedChange)="draw()") {{t('Guides','Разметка')}}
+			.viewport
+				canvas(#canvas width=256 height=192 tabindex=0, [style.width.px]="scale*256", [attr.aria-label]="t('Preview. Arrow keys move. Space plays animation.', 'Просмотр. Стрелки для движения. Пробел для анимации.')",
+					(pointerdown)="begin($event)", (pointermove)="move($event)", (pointerup)="end($event)", (lostpointercapture)="end($event, true)", (pointercancel)="end($event, true)")
+			.bar
+				button.btn.btn-default.btn-sm(*ngFor="let key of tests; let i=index", [class.active]="test === key", [attr.aria-pressed]="test === key", (click)="start(key)") {{testLabels[i]}}
+				button.btn.btn-sm.btn-danger(*ngIf="test !== 'edit'", (click)="start('edit')") {{t('Stop','Стоп')}}
+			.bar(*ngIf="preview && (test === 'pony' || test === 'bat')")
+				select.form-control(*ngIf="test === 'pony'", [(ngModel)]="preview.pose", (ngModelChange)="draw()", [attr.aria-label]="t('Pose','Поза')")
+					option(*ngFor="let key of ['stand','trot','sit','lie','fly']; let i=index", [value]="key") {{(ru ? ['Стоять','Рысь','Сидеть','Лежать','Лететь'] : ['Stand','Trot','Sit','Lie','Fly'])[i]}}
+				custom-checkbox([(checked)]="preview.faceRight", (checkedChange)="draw()") {{t('Face right','Вправо')}}
+				custom-checkbox(*ngIf="test === 'pony'", [(checked)]="preview.headTurned", (checkedChange)="draw()") {{t('Turn head','Повернуть голову')}}
+			.small(*ngIf="test === 'edit'") {{drawing ? t('Drag a rectangle in the preview.','Проведите прямоугольник в окне.') : t('Drag or focus the canvas and use arrows. Shift moves 8 px.','Тяните или нажмите стрелки на холсте. Shift для шага в 8 пикселей.')}}
+			.small(*ngIf="testing && preview" role="status")
+				| {{t('Click a destination or use arrows.','Щёлкните цель или нажмите стрелки.')}} {{preview.location.x}}, {{preview.location.y}}
+				|  · {{preview.blocked ? t('Blocked','Преграда') : preview.water ? t('Water','Вода') : t('Ground','Земля')}}
+				span(*ngIf="!preview.landing")  · {{t('Cannot land','Нельзя приземлиться')}}
+				span(*ngIf="preview.inRange")  · {{t('In Use range','В радиусе действия')}}
+				span(*ngIf="preview.triggered")  · {{t('Trigger active','Триггер активен')}}
+			.bar
+				select.form-control([(ngModel)]="season", (ngModelChange)="refresh()", [attr.aria-label]="t('Season','Сезон')")
+					option(*ngFor="let value of seasons; let i=index", [ngValue]="value") {{(ru ? ['Весна','Лето','Осень','Зима'] : ['Spring','Summer','Autumn','Winter'])[i]}}
+				select.form-control([(ngModel)]="terrain", (ngModelChange)="refresh()", [attr.aria-label]="t('Terrain','Поверхность')")
+					option(*ngFor="let value of terrains; let i=index", [ngValue]="value") {{(ru ? ['Трава','Песок','Вода','Лёд','Дерево'] : ['Grass','Sand','Water','Ice','Wood'])[i]}}
+				label.bar.mb-0 {{hour}} h
+					input(type="range" min=0 max=23 step=1, [(ngModel)]="hour", (ngModelChange)="draw()", [attr.aria-label]="t('Hour','Час')")
+			.bar
+				button.btn.btn-default.btn-sm((click)="next(-1)", [attr.aria-label]="t('Previous frame','Предыдущий кадр')") ◀
+				button.btn.btn-default.btn-sm((click)="toggle()") {{playing ? t('Pause','Пауза') : t('Animate','Анимация')}}
+				button.btn.btn-default.btn-sm((click)="next(1)", [attr.aria-label]="t('Next frame','Следующий кадр')") ▶
+				select.form-control(*ngIf="!target && hasActive", [ngModel]="activeClip", [disabled]="!!project.autoLight", (ngModelChange)="active=$event;time=0;refresh()", [attr.aria-label]="t('Animation state','Состояние анимации')")
+					option([ngValue]="false") {{t('Default · 0','Основное · 0')}}
+					option([ngValue]="true") {{t('Active · 1','Активное · 1')}}
+				small(*ngIf="(!target || preview?.timing) && !playing") {{t('Frame','Кадр')}} {{frame}} · {{frames}} {{t('total','всего')}} · {{frameRate}} FPS
+			small {{t('Local preview. Lighting is approximate. Check the built view in Play.', 'Локальный просмотр. Свет приближённый. Проверьте вид в игре.')}}
+		section.inspector
+			.bar
+				button.btn.btn-sm.btn-default(*ngFor="let key of tabs; let i=index", [class.active]="tab === key", [attr.aria-pressed]="tab === key", (click)="selectTab(key)") {{tabLabels[i]}}
+			.small(*ngIf="object") {{t('Library preview. Changes apply to your draft.', 'Просмотр библиотеки. Правки применяются к черновику.')}}
+			ng-container(*ngIf="tab === 'layers'")
+				label {{t('Object key','Ключ объекта')}}
+					input.form-control([value]="project.name", (change)="field(project,'name',$event)" maxlength=80)
+				small {{project.provenance}}
+				.bar
+					select.form-control([(ngModel)]="layerIndex", (ngModelChange)="object='';time=0;refresh()", [attr.aria-label]="t('Layer','Слой')")
+						option(*ngFor="let item of layers; let i=index", [ngValue]="i") {{i+1}} · {{item.spriteKey || t('Areas only','Без спрайта')}}
+					button.btn.btn-default((click)="addLayer()", [disabled]="layers.length>=8") {{t('Add','Добавить')}}
+				.bar
+					button.btn.btn-sm.btn-default((click)="reorder(-1)", [disabled]="!layerIndex") {{t('Back','Назад')}}
+					button.btn.btn-sm.btn-default((click)="reorder(1)", [disabled]="layerIndex>=layers.length-1") {{t('Front','Вперёд')}}
+					button.btn.btn-sm.btn-default((click)="removeLayer()", [disabled]="!layerIndex") {{t('Remove','Удалить')}}
+					custom-checkbox(*ngIf="layer.spriteKey", [checked]="!!layer.hidden", (checkedChange)="check(layer,'hidden',$event)") {{t('Hide','Скрыть')}}
+				.fields
+					label(*ngFor="let k of origins") {{t('Origin','Опора')}} {{k[1]}}
+						input.form-control(type="number", [value]="layer[k]", (change)="field(layer,k,$event)")
+					label {{t('Order','Порядок')}}
+						input.form-control(type="number" min="-128" max=127, [value]="project.order || 0", (change)="field(project,'order',$event)")
+				.fields(*ngIf="layer.spriteKey")
+					label {{t('Palette','Палитра')}}
+						input.form-control(type="number" min=0, [max]="entry.paletteCount-1", [value]="layer.palette", (change)="field(layer,'palette',$event)")
+					small {{entry.paletteCount}} {{t('available','доступно')}}
+					label FPS
+						input.form-control(type="number" min=1 max=60 step="0.5", [value]="layer.fps", (change)="field(layer,'fps',$event)")
+				.fields(*ngIf="entry.paletteCount > 1")
+					label(*ngFor="let k of palettes; let i=index") {{ru ? ['Весна','Осень','Зима'][i] : k}}
+						input.form-control(type="number" min=0, [max]="entry.paletteCount-1", [placeholder]="layer.palette", [value]="layer[k] ?? ''", (change)="field(layer,k,$event,true)")
+				ng-container(*ngIf="entry.frames")
+					custom-checkbox([checked]="layer.first !== undefined", (checkedChange)="framesToggle($event)") {{t('Limit frames','Задать кадры')}} (0–{{entry.frames-1}})
+					.fields(*ngIf="layer.first !== undefined")
+						label {{t('First','Первый')}}
+							input.form-control(type="number" min=0, [max]="layer.last", [value]="layer.first", (change)="field(layer,'first',$event)")
+						label {{t('Last','Последний')}}
+							input.form-control(type="number", [min]="layer.first", [max]="entry.frames-1", [value]="layer.last", (change)="field(layer,'last',$event)")
+					custom-checkbox([checked]="!!layer.active", (checkedChange)="activeToggle($event)") {{t('Active frames','Активные кадры')}}
+					.fields(*ngIf="layer.active as clip")
+						label {{t('First','Первый')}}
+							input.form-control(type="number" min=0, [max]="clip.last", [value]="clip.first", (change)="field(clip,'first',$event)")
+						label {{t('Last','Последний')}}
+							input.form-control(type="number", [min]="clip.first", [max]="entry.frames-1", [value]="clip.last", (change)="field(clip,'last',$event)")
+			ng-container(*ngIf="tab === 'regions'")
+				.bar
+					select.form-control([(ngModel)]="kind", [attr.aria-label]="t('Area type','Тип области')")
+						option(*ngFor="let key of kinds", [ngValue]="key") {{regionLabel(key)}}
+					button.btn.btn-default((click)="addBox()", [disabled]="project.boxes.length>=64") {{t('Add','Добавить')}}
+					button.btn.btn-default((click)="start('edit'); drawing=true", [class.active]="drawing", [attr.aria-pressed]="drawing", [disabled]="project.boxes.length>=64 || !!target") {{t('Draw','Рисовать')}}
+				button.btn.btn-default((click)="suggest()", [disabled]="!!target || !preview || project.boxes.length>=64") {{t('Suggest collision','Предложить преграду')}}
+				select.form-control(size=5, [(ngModel)]="boxId", (ngModelChange)="draw()", [attr.aria-label]="t('Regions','Области')")
+					option(*ngFor="let area of project.boxes", [value]="area.id") {{area.id}} · {{regionLabel(area.type)}} · {{area.w}}×{{area.h}}
+				ng-container(*ngIf="box as b")
+					.bar
+						span.swatch([style.background]="regions[b.type][0]")
+						custom-checkbox([checked]="b.visible", (checkedChange)="check(b,'visible',$event)") {{t('Show','Показать')}}
+						custom-checkbox([checked]="b.locked", (checkedChange)="check(b,'locked',$event)") {{t('Lock','Закрепить')}}
+						button.btn.btn-sm.btn-default((click)="removeBox()", [disabled]="b.locked") {{t('Remove','Удалить')}}
+					.fields
+						label(*ngFor="let k of regionFields; let i=index") {{(ru ? ['x','y','Ширина','Высота'] : ['x','y','Width','Height'])[i]}}
+							input.form-control(type="number", [value]="b[k]", [disabled]="b.locked", (change)="field(b,k,$event)")
+						label(*ngIf="b.type === 'colliderRound'") {{t('Steps','Шаги')}}
+							input.form-control(type="number" min=0 max=7, [value]="b.stepsCount", [disabled]="b.locked", (change)="field(b,'stepsCount',$event)")
+						label(*ngIf="b.type === 'interact'") {{t('Range','Радиус')}}
+							input.form-control(type="number" min="0.25" max=64 step="0.25", [value]="b.interactRange", [disabled]="b.locked", (change)="field(b,'interactRange',$event)")
+					custom-checkbox(*ngIf="b.tall !== undefined", [checked]="b.tall", [disabled]="b.locked", (checkedChange)="check(b,'tall',$event)") {{b.type==='zone' ? t('Trigger in flight','Срабатывает в полёте') : t('Block flight','Преграда в полёте')}}
+					custom-checkbox(*ngIf="b.exact !== undefined", [checked]="b.exact", [disabled]="b.locked", (checkedChange)="check(b,'exact',$event)") {{t('Exact collision','Точная преграда')}}
+					small(*ngIf="b.type === 'walkable'") {{t('Includes water or ice tiles whose centers are inside.','Включает воду или лёд с центром клетки внутри.')}}
+				small {{t('Drag the white corner to resize in pixels. Use range is in tiles. Hidden areas still work.', 'Тяните белый угол для изменения размера в пикселях. Радиус в клетках. Скрытые области тоже работают.')}}
+			ng-container(*ngIf="tab === 'effects'")
+				custom-checkbox([checked]="!!project.bobbing", (checkedChange)="toggleEffect('bobbing',$event)") {{t('Bobbing','Покачивание')}}
+				ng-container(*ngIf="project.bobbing as motion")
+					label {{t('Heights in pixels','Высота в пикселях')}}
+						input.form-control(type="text" maxlength=158, [value]="motion.values.join(', ')", (change)="heights($event)")
+					label FPS
+						input.form-control(type="number" min=1 max=60 step="0.5", [value]="motion.fps", (change)="field(motion,'fps',$event)")
+					small {{t('1–32 heights from −16 to 16, separated by commas. Step with the frame arrows.','От 1 до 32 высот от −16 до 16 через запятую. Переключайте кадры стрелками.')}}
+				custom-checkbox([checked]="!!project.grip", (checkedChange)="toggleEffect('grip',$event)") {{t('Grip offsets','Смещение захвата')}}
+				.fields(*ngIf="project.grip as grip")
+					label(*ngFor="let k of grips; let i=index") {{(ru ? ['Пони x','Пони y','Летучая мышь x','Летучая мышь y'] : ['Pony x','Pony y','Bat x','Bat y'])[i]}}
+						input.form-control(type="number", [value]="grip[k]", (change)="field(grip,k,$event)")
+				small {{t('Bat offsets are preview guides only.', 'Смещение для летучей мыши только для просмотра.')}}
+				custom-checkbox([checked]="!!project.light", (checkedChange)="toggleEffect('light',$event)") {{t('Light','Свет')}}
+				ng-container(*ngIf="project.light as light")
+					.fields
+						label(*ngFor="let k of lightFields") {{k === 'radius' ? t('Radius','Радиус') : k}}
+							input.form-control(type="number", [value]="light[k]", (change)="field(light,k,$event)")
+					.bar
+						label.bar {{t('Color','Цвет')}}
+							input(type="color", [value]="light.color", (change)="field(light,'color',$event)")
+						custom-checkbox([checked]="light.glow", (checkedChange)="check(light,'glow',$event)") {{t('Glow','Свечение')}}
+					custom-checkbox([checked]="!!project.autoLight", (checkedChange)="check(project,'autoLight',$event)") {{t('Night only','Только ночью')}}
+					.small(*ngIf="project.autoLight") {{t('The clock selects Active at night. Add TorchController to the map for Play.', 'Ночью включается активная анимация. Для игры добавьте TorchController на карту.')}}
+			ng-container(*ngIf="isTrader")
+				small {{trader.operation}} · v{{trader.operationVersion}}
+				label ID
+					input.form-control([value]="trader.id", (change)="field(trader,'id',$event)" maxlength=48)
+				label {{t('Label','Название')}}
+					input.form-control([value]="trader.label", (change)="field(trader,'label',$event)" maxlength=48)
+				label {{t('Dialogue','Реплика')}}
+					input.form-control([value]="trader.offer.dialogue", (change)="field(trader.offer,'dialogue',$event)" maxlength=64)
+				.fields
+					label {{t('Stock','Запас')}}
+						input.form-control(type="number" min=1 max=99, [value]="trader.offer.stock", (change)="field(trader.offer,'stock',$event)")
+					label {{t('Use range','Радиус')}}
+						input.form-control(type="number" min=1 max=5, [value]="trader.range", (change)="field(trader,'range',$event)")
+				small {{t('Stock belongs to each placement. Use range is in tiles.', 'У каждой копии свой запас. Радиус в клетках.')}}
+				small {{t('Save the file. In Expedition open Map editor, inspect a placed object and choose Load trader.', 'Сохраните файл. В Expedition выберите объект в редакторе карт и нажмите Load trader.')}}

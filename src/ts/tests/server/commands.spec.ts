@@ -6,6 +6,7 @@ import { mockClient } from '../mocks';
 import { ChatType, MessageType, Action, ExpressionExtra, Eye, Muzzle } from '../../common/interfaces';
 import * as entities from '../../common/entities';
 import * as mapUtils from '../../server/mapUtils';
+import * as db from '../../server/db';
 import { IClient, MapUsage } from '../../server/serverInterfaces';
 import { UserError } from '../../server/userError';
 import {
@@ -214,9 +215,12 @@ describe('commands', () => {
 		let context: CommandContext;
 		let runCommand: RunCommand;
 		let execAction: SinonStub;
+		let updateAccount: SinonStub;
 
 		beforeEach(() => {
 			execAction = stub(playerUtils, 'execAction');
+			// Collection commands update their mock account without queuing real MongoDB writes.
+			updateAccount = stub(db, 'updateAccount').resolves();
 			client = mockClient();
 			client.map = createServerMap('', 0, 3, 3);
 			client.pony.region = client.map.regions[0];
@@ -248,6 +252,7 @@ describe('commands', () => {
 
 		afterEach(() => {
 			execAction.restore();
+			updateAccount.restore();
 		});
 
 		it('offers only registered commands for the current role, player view and supporter level', () => {
@@ -449,6 +454,7 @@ describe('commands', () => {
 			it('modifies counters and notifies admin', () => {
 				runCommand(client, 'collect', 'gifts 100', ChatType.Say, undefined, {});
 				expect((client.account.state as any).gifts).equal(100);
+				assert.calledWith(updateAccount, client.account._id, { state: client.account.state });
 				expect(client.saysQueue.some(s => s[1].startsWith('Given 100 gifts') && s[2] === MessageType.System)).true;
 			});
 

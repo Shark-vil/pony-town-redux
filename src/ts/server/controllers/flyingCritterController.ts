@@ -76,9 +76,10 @@ export function updateTreehidingEntities(
 		for (let i = entities.length - 1; i >= 0; i--) {
 			const e = entities[i];
 
-			e.targetTree = e.targetTree || findClosest(e.x, e.y, trees);
+			if (!e.targetTree || world.getEntityById(e.targetTree.id) !== e.targetTree)
+				e.targetTree = findClosest(e.x, e.y, trees);
 
-			if (distanceXY(e.x, e.y, e.targetTree.x, e.targetTree.y + offsetY) < 0.1) {
+			if (!e.targetTree || distanceXY(e.x, e.y, e.targetTree.x, e.targetTree.y + offsetY) < 0.1) {
 				entities.splice(i, 1);
 				world.removeEntity(e, map);
 			} else {

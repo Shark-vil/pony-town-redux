@@ -13,11 +13,16 @@
 	overflow-y: auto;
 }
 
-notification-item {
+.script-report {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.script-report, notification-item {
 	display: block;
 	padding: 8px 12px;
 }
 
-notification-item + notification-item {
+.script-report + notification-item, notification-item + notification-item {
 	border-top: 1px solid var(--ui-divider, #ddd);
 }

@@ -54,6 +54,7 @@ export class CollectableController implements Controller {
 			x > 0 && y > 0 && x < map.width && y < map.height && canPlaceItem(map, entity) && !canBePickedByPlayer(map, entity)
 		) {
 			entity.interact = this.interact;
+			entity.onCrop = () => remove(this.items, e => e === entity);
 			this.items.push(world.addEntity(entity, map));
 		}
 	}

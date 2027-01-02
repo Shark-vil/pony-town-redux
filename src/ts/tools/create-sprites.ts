@@ -2,6 +2,7 @@ require('source-map-support').install();
 
 (global as any).BETA = false;
 (global as any).DEVELOPMENT = false;
+(global as any).SERVER = false;
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -19,7 +20,7 @@ import {
 	TEETH_COLOR, TEETH_SHADE_COLOR, LIGHT_SHADE_COLOR, compareLayers, addImage,
 	addSpriteWithColors, createPixelSprites, nameMatches, getPatternCanvases, clipPattern
 } from './common';
-import { createSpriteSheet, imageToSprite, saveSpriteSheet, saveCanvasAsRaw } from './sprite-sheet';
+import { createSpriteSheet, getSpriteRect, imageToSprite, saveSpriteSheet, saveCanvasAsRaw } from './sprite-sheet';
 import { tilesToSprites } from './convert-tiles';
 import { createFont, FontSprite, createEmojis } from './create-font';
 import {
@@ -38,8 +39,8 @@ const head1Indices = [0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 15, 17, 18, 19]; // clipp
 
 const MAX_PALETTE_SIZE = 128;
 const rootPath = path.join(__dirname, '..', '..', '..');
-const configPath = path.resolve(rootPath, process.env.PONY_DEV_CONFIG || 'config.json');
-const sourcePath = path.join(JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '')).assetsPath);
+// Gulp resolves and validates the pack before replacing any build output.
+const [, , sourcePath, treeOverride] = process.argv;
 const generatedPath = path.join(rootPath, 'src', 'ts', 'generated');
 const outputPath = path.join(rootPath, 'tools', 'output');
 const destPath = path.join(rootPath, 'tools', 'output', 'images');
@@ -472,7 +473,17 @@ function getTreesFromPsd({ sprites, objects2 }: Result, psd: Psd, name: string, 
 }
 
 function getTreesOrObjectFromPsd(result: Result, psd: Psd, name: string, palettes: number[][]) {
-	if (findLayer('color', psd)) {
+	if (name === 'tree_3' && treeOverride) {
+		const tree = openPng(treeOverride);
+		const bounds = (canvas: ExtCanvas) => getSpriteRect(canvas, 0, 0, canvas.width, canvas.height);
+		if (!isEqual(bounds(tree), bounds(getLayerCanvasSafe('color', psd)))) {
+			throw new Error('tree_3 must keep the base color layer bounds');
+		}
+		// The seasonal views index the same five slots even with a single replacement palette.
+		if (palettes.length !== 5) throw new Error('tree_3 requires five base palette slots');
+		const palette = createPalette(tree);
+		addColorShadow(result, name, tree, getLayerCanvasSafe('shadow', psd), palettes.map(() => palette));
+	} else if (findLayer('color', psd)) {
 		const color = getLayerCanvas('color', psd);
 		const shadow = getLayerCanvas('shadow', psd);
 		addColorShadow(result, name, color, shadow, palettes);

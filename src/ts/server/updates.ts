@@ -10,6 +10,7 @@ function getOptionsOrUndefined(entity: ServerEntity) {
 	return (entity.options !== undefined && Object.keys(entity.options).length > 0) ? entity.options : undefined;
 }
 
+/** Encode the entity snapshot for a specific viewer. */
 export function writeOneEntity(writer: BinaryWriter, entity: ServerEntity, client: IClient) {
 	const { x, y, vx, vy } = entity;
 	const options = getOptionsOrUndefined(entity);
@@ -36,6 +37,7 @@ export function writeOneEntity(writer: BinaryWriter, entity: ServerEntity, clien
 	writeOneUpdate(writer, entity, flags, x, y, vx, vy, options, Action.None, playerState);
 }
 
+/** Encode only the fields selected by the update flags. */
 export function writeEntityUpdate(writer: BinaryWriter, update: EntityUpdateBase) {
 	const { entity, flags, x = 0, y = 0, vx = 0, vy = 0, options, action = 0, playerState = 0 } = update;
 
@@ -46,12 +48,14 @@ export function writeEntityUpdate(writer: BinaryWriter, update: EntityUpdateBase
 	writeOneUpdate(writer, entity, flags, x, y, vx, vy, options, action, playerState);
 }
 
+/** Write one region delta including removals and changed tiles. */
 export function writeUpdate(writer: BinaryWriter, region: ServerRegion) {
 	writeRegionHeader(writer, region.x, region.y);
 	for (const update of region.entityUpdates) writeEntityUpdate(writer, update);
 	writeRegionEnd(writer, null, region);
 }
 
+/** Write an initial region snapshot for a newly subscribed client. */
 export function writeRegion(writer: BinaryWriter, region: ServerRegion, client: IClient) {
 	writeRegionHeader(writer, region.x, region.y);
 

@@ -4,9 +4,24 @@ The review at commit `3ede9b3` (2026-12-27) identified 39 feature gaps. The [liv
 
 The [December 28 verification report](audits/priority-work-report.html) records A01, A05, PERF01, PERF02 and C02. See the [social features report](audits/social-implementation.md) for S01–S05 and P04–P06.
 
+The [Redux framework specification](framework.md) tracks a separate platform roadmap. Read the illustrated editions in [English](framework.en.html) or [Russian](framework.ru.html). Open either HTML file locally for the diagrams and interactive example.
+
 ## Next work in order
 
-1. Follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
+Start the [mode authoring roadmap](framework/README.md) with the Town-only build and the SDK inventory. Use the [framework checkpoint](framework-checkpoint.md) for the earlier verification and review.
+
+The [two-player exercise](../docs/guide/index.md#two-players-and-one-reward) connects the [mode walkthrough](framework-log.md#fw02b3-author-walkthrough), [network comparison](framework-log.md#preserve-callback-order-and-character-lifetimes), [sprite and trader exercise](../docs/guide/studio.md), [locked chest](../docs/guide/blueprint.md) and [recovery cases](framework-log.md#publication-and-pending-actions) in the same game checkout. See the [framework cards](#redux-framework) for acceptance evidence.
+
+1. **FW09–FW11 · Make both examples removable and reproducible.** Follow the [implementation order](framework/README.md#implementation-order) and prove each example can be restored using public interfaces.
+2. **FW12–FW15 · Extend authoring and verification.** Track [the individual cards](#mode-authoring-and-verification) separately from the original framework milestones.
+
+Existing work can continue alongside the new cards.
+
+1. **FW03B · Collect independent assets.** Obtain the [missing replacements and permissions](audits/fw03b-assets.md#source-groups-and-credits). Repeat the [clean distribution and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december) with a complete pack. Existing artwork is available for local authoring trials.
+2. **FW05 · Finish the [Studio comparison](audits/fw053-reference.md#studio-results).** Check physical touch and the remaining artwork and lighting cases. Keep the [existing editor and grants](framework.md#fw05-redux-studio). New catalog entries still need source review and a build.
+3. **Map and Blueprint authoring.** Check [the supported families](../docs/guide/editor.md#remove-base-scenery) before extending a map. Add a dedicated adapter for each remaining owner. Keep [SDK and node coverage](../docs/guide/sdk-and-blueprint.md#what-has-a-counterpart), the generated reference and acceptance tests in step. Verify the [workspace](framework-log.md#one-window-for-map-and-blueprint) on a physical touch device.
+
+For the existing game's chat backlog, follow the [verified whisper conversations](tasks/C02-whisper-tabs.md#local-verification) and [unread tab title](tasks/C01-unread-title.md) with [C03](tasks/C03-chat-channels.md).
 
 For a public password-auth rollout, verify the [sign-in and cookie changes](password-sign-in-and-cookies.md) with the actual deployment configuration before release. Check the selected CAPTCHA provider if enabled, proxy handling and any configured OAuth flow.
 
@@ -70,9 +85,54 @@ ARCH01–ARCH03 separated browser and server code through `src/ts/common/`. The 
 - [ ] **P2** [PERF04 · Reduce allocations and verify memory recovery](client-server.md#perf04-reduce-memory-pressure)
 - [ ] **P3** [DB01 · Migrate persistence from MongoDB to PostgreSQL](postgresql-migration.md) · [Current models](../src/ts/server/db.ts) · [Character saves](audits/A01-character-saves.md) · [House saves](audits/A02-house-saves.md)
 
+### Redux framework
+
+Keep the social game as the default. [Expedition](framework.md#expedition) and [Zombie Survival](zombie-survival-prompt.md) are opt-in examples. The [architecture](framework.md#architecture) supports both SDK recipes and direct engine changes in a fork. [Asset selection](framework.md#asset-packs) applies to the whole build. Town maps stay behind [their default entry](../src/ts/server/maps/town.ts). Full town extraction remains future work. Framework cards do not count toward the upstream gaps. Card IDs stay stable when priorities change.
+
+[FW02B implementation and verification instructions](https://github.com/Shark-vil/pony-town-redux/blob/7ac5e9a0adcf8c39bdb1032aed9cff1d85e4e81d/plans/framework-mode-isolation-prompt.md)
+
+[Remaining framework implementation and verification instructions](framework-completion-prompt.md) · [Final integration checks](framework-log.md#final-integration)
+
+- [x] **P1** [FW01 · Document the engine and expose the first SDK operations](framework.md#fw01-engine-and-sdk) · [Sign and source checks](framework-log.md#enter-expedition) · [Independent first run](framework-log.md#first-sign-walkthrough)
+- [x] **P1** [FW02 · Opt into Expedition on a separate game server](framework.md#fw02-modes-and-lifecycle) · [Session fixes](framework-log.md#travel-and-reconnect) · [Travel, restart and saves in Chrome](framework-log.md#town-and-expedition)
+- [x] **P1** [FW04 · Compose gathering, inventory and a shared chest](framework.md#fw04-gameplay-modules) · [Two sessions, transfers and teardown](framework-log.md#gather-and-share)
+- [x] **P1** [FW03A · Select assets at build time and validate a small replacement](framework.md#fw03a-pack-selection) · [Orchard builds, two clients and revert](framework-log.md#select-an-asset-pack)
+- [x] **P1** [FW03 · Add new object types without changing existing IDs](framework.md#fw03-content-and-compatibility) · [Branch pine and catalog](framework-log.md#branch-pine) · [Two browsers, guide edits and save recovery](framework-log.md#guide-edits-and-recovery)
+- [x] **P1** [FW02B · Isolate modes by folder](framework.md#fw02b-mode-isolation) · [Comparison baseline](framework-log.md#baseline-checks)
+	- [x] [FW02B.1 · Select a mode and run its server rules](framework.md#fw02b1-server-and-lifecycle) · [Two servers and the town upgrade](framework-log.md#fw02b1-server-selection)
+	- [x] [FW02B.2 · Move shared content and client views without changing IDs](framework.md#fw02b2-content-and-views) · [Catalog, save recovery and artwork](framework-log.md#fw02b2-content-and-views)
+	- [x] [FW02B.3 · Add and remove a second mode without engine edits](framework.md#fw02b3-author-walkthrough) · [Temporary mode and teardown](framework-log.md#fw02b3-author-walkthrough)
+- [x] **P1** [FW04A · Mode network API](framework.md#fw04a-mode-network-api) · [Combined author session](framework-log.md#studio-motion-and-combined-author-session) · [Cost comparison](framework-log.md#matched-channel-costs)
+	- [x] [FW04A.1 · Portable contracts, events and recipients](framework.md#fw04a1-contracts-and-events) · [Contracts and reviewers](framework-log.md#network-candidate-and-independent-review) · [Delivery](framework-log.md#development-comparison-with-the-new-contracts)
+	- [x] [FW04A.2 · Typed RPC and replicated values](framework.md#fw04a2-requests-and-state) · [Travel, late replies and version checks](framework-log.md#travel-stale-calls-and-two-servers)
+	- [x] [FW04A.3 · Verify SDK and Native tutorials in Play](framework.md#fw04a3-author-walkthrough-and-acceptance) · [SDK and Native replays](framework-log.md#copy-seasonal-artwork) · [Two walkthroughs](framework-log.md#preserve-callback-order-and-character-lifetimes)
+- [ ] **P2** [FW03B · Verify a complete release without Pony Town assets](framework.md#fw03b-independent-release) · **In progress** · [Inventory and comparisons](audits/fw03b-assets.md) · [Open replacement and upgrade checks](audits/fw03b-assets.md#authoring-builds-on-30-december)
+- [x] **P2** [FW02C · Hot reload mode scripts with in-game notifications and browser diagnostics](framework.md#fw02c-script-hot-reload-in-development) · Development only · [Play and restart baseline](framework-log.md#before-script-reload-and-map-editing) · [Compiler and lifecycle](framework-log.md#fw02c-compiler-and-lifecycle) · [Developer feedback](framework-log.md#fw02c-developer-feedback) · [Import resolution and recovery](framework-log.md#fw02c-import-resolution-and-recovery) · [Standalone shutdown](framework-log.md#fw02c-standalone-shutdown)
+- [ ] **P2** [FW05 · Extend the existing tools into Studio](framework.md#fw05-redux-studio) · **In progress** · [Prepare a reusable trader](../docs/guide/studio.md#use-a-trader-twice) · [Two instances and access](framework-log.md#studio-trader-and-grant-replay) · [Registered scene coverage](framework.md#edit-existing-scenes)
+	- [x] [FW05.1 · Edit and resize maps in game with server-checked permissions](framework.md#fw051-in-game-map-editor) · [Drafts and access](framework-log.md#fw051-drafts-and-access) · [Resize and publication](framework-log.md#fw051-resize-and-publication) · [Rejoin and queued updates](framework-log.md#fw051-rejoin-and-queued-updates) · [Binding rights](framework-log.md#fw052-object-actions)
+	- [x] [FW05.2 · Bind events to typed actions on individual objects](framework.md#fw052-object-actions) · [Walkthrough](framework-log.md#fw052-object-actions) · [Operation contract for FW06](framework.md#operation-contract-for-use)
+	- [ ] [FW05.3 · Integrate sprite authoring, preview and export](framework.md#sprite-editor-integration) · **In progress** · [Comparison and gaps](audits/fw053-reference.md#studio-results) · [Clean author build](framework-log.md#studio-author-walkthrough-and-composite-replay) · [Invisible gate](framework-log.md#gate-through-play)
+- [x] **P2** [FW06 · Execute and edit typed Blueprint graphs](framework.md#fw06-blueprint) · [Two traders, direct and visual claims, restart and rollback](framework-log.md#two-traders-and-two-claims) · [Interpreter first](framework-log.md#blueprint-and-reward-trials) · [Editor and two-player races](framework-log.md#blueprint-and-direct-use-in-play) · [Recovery](framework-log.md#publication-and-pending-actions)
+	- [ ] **P2** Extend [Logic and SDK coverage](framework.md#logic-and-sdk-coverage) · **In progress** · [Inventory](../docs/guide/sdk-and-blueprint.md) · [Review and reproductions](audits/verify-later-logic.md) · [Four reward paths](framework-log.md#race-with-the-same-registered-reward)
+- [x] **P2** [FW07 · Extend movement, combat and transport](framework.md#fw07-physics-combat-and-vehicles) · [Disposable range and cart](audits/fw07-range.md#moving-obstacle-and-map-transfer) · [Matched timing runs](audits/fw07-range.md#matched-replay-with-separated-seats)
+- [x] **P2** [Zombie Survival demo](zombie-survival-prompt.md) · [Play and SDK setup](../docs/guide/survival.md) · [Implementation log and checks](zombie-survival-log.md)
+- [x] **P3** [FW08 · Assess independent add-ons and script isolation](framework.md#fw08-distribution-and-isolation) · [Install, update and restore a reviewed mode](../docs/guide/distribution.md#evaluation) with direct imports
+
+#### Mode authoring and verification
+
+The [roadmap and acceptance matrix](framework/README.md) extend FW02B, FW05, FW06 and FW08. The completed checks above still describe their original scope.
+
+- [ ] **P0** [FW09 · Build Town without either example and preserve content IDs](framework/modes/FW09-removable-modes.md)
+- [ ] **P0** [FW10 · Port Expedition and Survival to public SDK contracts](framework/sdk/FW10-public-contracts.md)
+- [ ] **P0** [FW11 · Build HUDs and interactive windows with SDK and Blueprint](framework/studio/FW11-ui-editor.md)
+- [ ] **P1** [FW12 · Define object removal, temporary absence and respawn](framework/sdk/FW12-object-lifecycle.md)
+- [ ] **P1** [FW13 · Preview map history and restore named revisions](framework/studio/FW13-map-history.md)
+- [ ] **P1** [FW14 · Verify falling and resting poses across manes and tails](framework/verification/FW14-pony-poses.md)
+- [ ] **P2** [FW15 · Manage installed modes, dependencies and recovery](framework/modes/FW15-mode-manager.md)
+
 ## Using the index
 
-- **P1** is the active queue or a release gate. **P2** follows the active work or a linked prerequisite. **P3** waits for a concrete roadmap, content or operational need.
+- **P0** covers the prerequisites for independently authoring and removing the example modes. **P1** is the active queue or a release gate. **P2** follows the active work or a linked prerequisite. **P3** waits for a concrete roadmap, content or operational need.
 - An empty checkbox means open. Add **In progress** next to a link when work starts. Check it after the acceptance checks pass and link the change. Keep status and priority in this index only.
 - Each card cites the local code and, where applicable, the release and line in the supplied changelog. The changelog is an untracked local file. Each card describes the relevant behavior so it can be read without that file.
 - Only add a feature after checking the player entry point and the underlying implementation. For a partial implementation, track just the missing behavior. Recheck the evidence against the current branch before starting work.
@@ -182,8 +242,12 @@ Record the tested commit, environment, minimal steps, expected result and actual
 - [x] **P1** [A08 · Reproduce the flickering harbor boat](audits/A08-harbor-boat.md) · Reproduced
 - [x] **P1** [A12 · Check public test house editing](audits/A12-public-house.md) · Reproduced
 - [x] **P1** [A14 · Investigate intermittent Undo failures after closing HUD menus](audits/A14-builder-focus.md) · Reproduced
+- [x] **P1** [A16 · Check queued frames during map publication](audits/queued-map-updates.md) · Reproduced
+- [x] **P1** [A17 · Review VERIFY-LATER authoring and object logic changes](audits/verify-later-logic.md) · Wiring and compatibility defects reproduced and fixed; reported Use-creation exit not reproduced
 
 ## Confirmed defects
+
+- [x] **P1** [F18 · Preserve queued map updates for each player](tasks/F18-queued-map-updates.md) · [Reproduction](audits/queued-map-updates.md) · [Verification](framework-log.md#fw051-rejoin-and-queued-updates)
 
 - [x] **P2** [F17 · Request admin notifications from the Events button](tasks/F17-admin-notifications.md) · [Reproduction](audits/dependency-migration.md#f16) · [Verification](audits/dependency-migration.md#f17)
 

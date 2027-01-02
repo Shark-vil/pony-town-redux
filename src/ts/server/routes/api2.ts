@@ -5,6 +5,7 @@ import { InternalGameServerState, ServerLiveSettings } from '../adminInterfaces'
 import { createLoginServerStatus } from '../api/internal-login';
 import { hash, offline } from '../requestUtils';
 import { servers } from '../internal';
+import { STAMP } from '../../generated/hash';
 import { version } from '../config';
 import { isServerOffline } from '../serverUtils';
 import { StatsTracker } from '../stats';
@@ -16,10 +17,10 @@ function isServerSafe(server: InternalGameServerState) {
 }
 
 function toServerState(server: InternalGameServerState): ServerInfo {
-	const { name, path, desc, flag, alert, online, settings, require, host } = server.state;
+	const { name, path, desc, flag, alert, settings, require, host } = server.state;
 
 	return {
-		id: server.id,
+		...toServerStateShort(server),
 		name,
 		path,
 		desc,
@@ -27,18 +28,19 @@ function toServerState(server: InternalGameServerState): ServerInfo {
 		flag,
 		alert,
 		dead: false,
-		online,
-		offline: isServerOffline(server),
 		filter: !!settings.filterSwears,
 		require,
 	};
 }
 
-function toServerStateShort(server: InternalGameServerState): ServerInfoShort {
+export function toServerStateShort(server: InternalGameServerState): ServerInfoShort {
+	const offline = isServerOffline(server);
+	const incompatible = !offline && server.state.stamp !== STAMP;
 	return {
 		id: server.id,
 		online: server.state.online,
-		offline: isServerOffline(server),
+		offline: offline || incompatible,
+		incompatible,
 	};
 }
 

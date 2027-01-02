@@ -1,0 +1,31 @@
+name: Build SDK documentation
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+      - name: Generate game sources
+        run: |
+          npm ci
+          cp .github/ci-config.json config.json
+          npm run build-sprites
+      - name: Build guides and API
+        run: |
+          npm ci --prefix docs
+          npm run docs:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redux-docs
+          path: docs/guide/.vitepress/dist
+          if-no-files-found: error

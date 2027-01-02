@@ -40,6 +40,28 @@
 				"test": true,
 				"localDebug": false
 			}
+		},
+		{
+			"id": "demo",
+			"mode": "expedition",
+			"name": "Expedition",
+			"desc": "Demo progress resets when the map closes or the server restarts.",
+			"port": 8093,
+			"host": "localhost:8093",
+			"local": "localhost:8093",
+			"path": "/demo/ws",
+			"flags": {}
+		},
+		{
+			"id": "siege",
+			"mode": "survival",
+			"name": "Zombie Survival",
+			"desc": "Defend Night Mart in Manehattan through seven waves. Match progress resets on return.",
+			"port": 8094,
+			"host": "localhost:8094",
+			"local": "localhost:8094",
+			"path": "/siege/ws",
+			"flags": {}
 		}
 	]
 }

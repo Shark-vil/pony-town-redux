@@ -3,7 +3,7 @@ import { ServerInfo, AccountDataFlags } from '../../../common/interfaces';
 import { delay, includes, hasFlag } from '../../../common/utils';
 import { RequestError } from '../../services/httpUtils';
 import {
-	ACCESS_ERROR, ACCOUNT_ERROR, NAME_ERROR, VERSION_ERROR, OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR,
+	ACCESS_ERROR, ACCOUNT_ERROR, NAME_ERROR, VERSION_ERROR, SERVER_VERSION_ERROR, OFFLINE_ERROR, CONNECTION_ERROR, PROTECTION_ERROR,
 	NOT_AUTHENTICATED_ERROR, CHARACTER_LIMIT_ERROR
 } from '../../../common/errors';
 import { WEBGL_CREATION_ERROR, BROWSER_NOT_SUPPORTED_ERROR, REQUEST_DATE_OF_BIRTH } from '../../../client/constants';
@@ -37,6 +37,7 @@ const ignoredErrors = [
 	styleUrls: ['play-box.scss'],
 })
 export class PlayBox implements OnInit {
+	readonly serverVersionError = SERVER_VERSION_ERROR;
 	readonly spinnerIcon = faSpinner;
 	readonly warningIcon = faExclamationCircle;
 	readonly infoIcon = faInfoCircle;
@@ -138,7 +139,7 @@ export class PlayBox implements OnInit {
 			delay(delayTime) // delay joing if user reloaded the game instead of leaving cleanly
 				.then(() => this.joining ? this.gameService.join() : undefined)
 				.catch((e: RequestError) => {
-					if (!/^Cancelled/.test(e.message)) {
+					if (e.message !== SERVER_VERSION_ERROR && !/^Cancelled/.test(e.message)) {
 						this.error = e.message;
 
 						if (!includes(ignoredErrors, e.message) && !/shader/.test(e.message)) {

@@ -1,4 +1,5 @@
 import '../lib';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, spy } from 'sinon';
 import { flatMap } from 'lodash';
@@ -16,8 +17,9 @@ import { REGION_SIZE, tileWidth, tileHeight } from '../../common/constants';
 import { createIslandMap } from '../../server/maps/islandMap';
 import { createHouseMap } from '../../server/maps/houseMap';
 import { generateTileIndicesAndColliders } from '../../server/mapUtils';
-import { createServerMap, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
+import { createServerMap, getMapInfo, saveMap, loadMap, parseSavedMap } from '../../server/serverMap';
 import { commitRegionUpdates } from '../../server/regionUtils';
+import { prepareLayout, published, resize } from '../../server/editorLayout';
 import { createCommands } from '../../server/commands';
 import { Account } from '../../server/db';
 import { ServerActions } from '../../server/serverActions';
@@ -42,7 +44,7 @@ describe('Player building', () => {
 	beforeEach(() => {
 		client = mockClient();
 		const unused = {} as any;
-		world = new World({ flags: {} } as any, { partyChanged: { subscribe(fn: typeof partyChanged) { partyChanged = fn; } } } as any,
+		world = new World({ flags: {} } as any, town, { partyChanged: { subscribe(fn: typeof partyChanged) { partyChanged = fn; } } } as any,
 			unused, unused, unused, () => ({}), unused, unused);
 		world.maps.push(createServerMap('', 0, 1, 1));
 		serverActions = actionsFor(client);
@@ -171,6 +173,50 @@ describe('Player building', () => {
 		world.toggleWall(map, 36, 22, TileType.WallH);
 		world.setTile(map, 34, 22, 255 as TileType);
 		expect(read()).undefined;
+	});
+
+	it('reports only the original floor grid and editor tiles within it after an island expansion', () => {
+		const map = client.map = createIslandMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		serverActions.paintArea({ x: 44, y: 22, w: 1, h: 1, type: TileType.Wood });
+		expect(getTile(map, 44, 22)).equal(TileType.Wood);
+		const west = resize(map, published(map), 'west', 1)!.next;
+		west.tiles.push([2, 8, TileType.Ice], [8, 8, TileType.Ice], [9, 9, TileType.Ice], [10, 0, TileType.Ice], [63, 55, TileType.Ice]);
+		const apply = prepareLayout(world, map, west, 1);
+		if (typeof apply === 'string') throw new Error(apply);
+		apply();
+		const info = getMapInfo(map);
+		expect(info.floorBounds).deep.equal({ x: 8, y: 0, w: 56, h: 56 });
+		expect(getTile(map, 52, 22)).equal(TileType.Wood);
+		serverActions.paintArea({ x: 52, y: 22, w: 1, h: 1, type: TileType.Ice });
+		expect(getTile(map, 52, 22)).equal(TileType.Ice);
+		expect(info.protectedFloors).deep.equal([8 + 8 * 64, 9 + 9 * 64, 10, 63 + 55 * 64]);
+	});
+
+	it('drops pre-publication strokes and house commands until the client has loaded the new origin', () => {
+		const map = client.map = createHouseMap(world, true);
+		map.instance = client.accountId;
+		client.pony.options!.hold = shovel.type;
+		world.maps.push(map);
+		world.clients.push(client);
+		const west = resize(map, published(map), 'west', 1)!.next;
+		const apply = prepareLayout(world, map, west, 1);
+		if (typeof apply === 'string') throw new Error(apply);
+		apply();
+		world.refreshPublishedMap(map);
+		const paint = (x: number) => serverActions.paintArea({ x, y: 7, w: 1, h: 1, type: TileType.Ice });
+		const lock = createCommands(world).find(c => c.names.includes('lockmap'))!;
+		const run = () => lock.handler({ world } as any, client, '', ChatType.Say, undefined, {});
+		paint(12);
+		run();
+		expect(getTile(map, 12, 7)).equal(TileType.Wood);
+		expect(map.editingLocked).not.equal(true);
+		serverActions.loaded();
+		paint(20);
+		run();
+		expect(getTile(map, 20, 7)).equal(TileType.Ice);
+		expect(map.editingLocked).true;
 	});
 
 	it('keeps each floor variant distinct through painting, history and the byte codec', () => {
@@ -592,6 +638,23 @@ describe('Player building', () => {
 		world.setTile(shared, 6, 6, TileType.Dirt);
 		expect(house()).equal(shared);
 		expect(getTile(house(), 6, 6)).equal(TileType.Dirt);
+	});
+
+	it('leaves the live house layout intact when a saved object is missing', async () => {
+		const house = client.map = createHouseMap(world, true);
+		house.instance = client.accountId;
+		const data = saveMap(house, { saveTiles: true, saveEntities: true, saveOnlyEditableEntities: true, saveWalls: true });
+		data.entities!.push({ type: 'expedition:missing', x: 6, y: 6 });
+		const original = client.account.savedMap = JSON.stringify(data);
+		world.setTile(house, 6, 6, TileType.Stone);
+		const furniture = objects();
+		const load = createCommands(world).find(c => c.names.includes('loadmap'))!;
+		await load.handler({ world } as any, client, '', ChatType.Say, undefined, {});
+		expect(client.saysQueue[0][1]).contain('expedition:missing');
+		expect(client.account.savedMap).equal(original);
+		expect(() => loadMap(world, house, data, { loadEntities: true, loadEntitiesAsEditable: true })).to.throw('expedition:missing');
+		expect(getTile(house, 6, 6)).equal(TileType.Stone);
+		expect(objects()).deep.equal(furniture);
 	});
 
 	it('round trips editable house objects, floor and walls through the original save format', () => {

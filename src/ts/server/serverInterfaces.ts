@@ -1,8 +1,9 @@
 import { ClientExtensions, BinaryWriter } from 'ag-sockets';
 import { GameClient } from '../common/clientContracts';
+import type { CropInfo, DockInfo, EditorGrant, EditorLayout, SignInfo } from '../common/mapEditor';
 import {
 	Entity, AccountSettings, NotificationFlags, Expression, Camera, SayData, Region, TileUpdate,
-	Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
+	Point, Rect, IMap, MapType, TileType, MapState, UpdateFlags, Action, EntityOrPonyOptions, EntityPlayerState, MapFlags, Season
 } from '../common/interfaces';
 import { IAccount, ICharacter, UpdateAccount } from './db';
 import { AccountUpdate, CharacterState, GameServerSettings } from '../common/adminInterfaces';
@@ -27,17 +28,27 @@ export interface EntityUpdate {
 
 export type EntityUpdateBase = Partial<EntityUpdate> & { entity: ServerEntity; flags: UpdateFlags; };
 
+/** Record events associated with a connected player. */
 export interface Reporter {
+	/** Report an informational event with optional detail. */
 	info(message: string, desc?: string): void;
+	/** Report a warning associated with this session. */
 	warn(message: string, desc?: string): void;
+	/** Write a warning to the log. */
 	warnLog(message: string): void;
+	/** Flag a high-severity event for review. */
 	danger(message: string, desc?: string): void;
+	/** Record an exception with optional context. */
 	error(error: Error, desc?: string): void;
+	/** Record a system message with optional event logging. */
 	system(message: string, desc?: string, logEvent?: boolean): void;
+	/** Write a system message to the log. */
 	systemLog(message: string): void;
+	/** Associate subsequent reports with this pony. */
 	setPony(pony: any): void;
 }
 
+/** Server-side notification with optional response handlers. */
 export interface ServerNotification {
 	targetAccountId?: string;
 	id: number;
@@ -46,12 +57,17 @@ export interface ServerNotification {
 	note?: string;
 	flags?: NotificationFlags;
 	entityId?: number;
+	/** Handle a positive response to this notification. */
 	accept?(): void;
+	/** Handle a refusal or cancellation. */
 	reject?(): void;
 	sender?: IClient;
 }
 
 export interface ServerParty {
+	/** Changes when an accepted member joins, leaves or replaces a session. */
+	rosterRevision?: number;
+	editorLayouts?: Map<string, string>;
 	name?: string;
 	invite?: { code: string; expires: number };
 	lastNotification?: number;
@@ -69,9 +85,13 @@ export interface TokenData {
 	character: ICharacter;
 }
 
+/** Issue game connection tokens and invalidate pending tokens. */
 export interface TokenService {
+	/** Invalidate outstanding tokens for one account. */
 	clearTokensForAccount(accountId: string): void;
+	/** Invalidate outstanding tokens across accounts. */
 	clearTokensAll(): void;
+	/** Issue a token bound to the supplied connection data. */
 	createToken(token: TokenData): string;
 }
 
@@ -87,6 +107,7 @@ export interface QueuedSay {
 	message: string;
 }
 
+/** Region with connected subscribers and pending entity and terrain changes. */
 export interface ServerRegion extends Region {
 	tiles: Uint8Array;
 	entities: ServerEntity[];
@@ -107,11 +128,31 @@ export interface ServerRegion extends Region {
 	encodedTiles: Uint8Array | undefined;
 }
 
+/** Distinguish public maps from party or account instances. */
 export const enum MapUsage {
 	Public,
 	Party,
 }
 
+export interface PlacementState {
+	source: string;
+	value?: object;
+	returns: (number | undefined)[];
+}
+
+export type PlacementBinding = (entity: ServerEntity, state: PlacementState, range: number) => Controller;
+
+export interface ServerDock extends DockInfo {
+	/** Template cells where a fixed obstruction would intrude into a walking row. */
+	bridgeObstacles?: ReadonlySet<number>;
+	area: Rect;
+	decks: Rect[];
+	tiles: EditorLayout['tiles'];
+	/** An empty key denotes the primary spawn. */
+	arrival?: { key: string; area: Rect };
+}
+
+/** Live terrain, occupants and controllers for one server map instance. */
 export interface ServerMap extends IMap<ServerRegion> {
 	id: string;
 	usage: MapUsage;
@@ -122,12 +163,60 @@ export interface ServerMap extends IMap<ServerRegion> {
 	readonly regionsX: number;
 	readonly regionsY: number;
 	instance: string | undefined;
+	/** A temporary instance with a fixed admission policy. Never editable or retained while empty. */
+	admit?: (client: IClient) => boolean;
+	editor?: {
+		revision: number;
+		layout: EditorLayout;
+		previous?: EditorLayout;
+		baseWidth: number;
+		baseHeight: number;
+		baseTiles: Uint8Array;
+		paint: Set<number>;
+		dockTiles?: Map<number, TileType>;
+		decks?: Rect[];
+		/** Copy ID to the operation that committed the claim. */
+		claimed: Map<string, string>;
+		exchanges: Map<string, number>;
+	};
+	editorIssue?: string;
+	// Invalid files leave the base scene usable. A partially activated layout cannot safely serve new interactions.
+	editorInterrupted?: boolean;
+	editorStamp?: string;
+	partyLayouts?: Map<string, string>;
+	editorGrants?: EditorGrant[];
+	/** Template cells used by default furnishings or seasonal objects and their locks. */
+	templateGround?: Set<number>;
+	/** Original templates. The first member anchors all attachments. */
+	docks?: Map<string, ServerDock>;
+	/** Fixed shore and water before island owners load or paint their floors. */
+	dockGround?: Uint8Array;
+	editorSigns?: Map<string, SignInfo>;
+	editorScenery?: Map<string, {
+		parts: ServerEntity[];
+		dormant: ServerEntity[];
+		bindings?: PlacementBinding[];
+		holly?: { active: boolean; parts: ServerEntity[] };
+		crop?: CropInfo;
+	}>;
+	/** Session state of registered native sites, including a removed copy still eligible for rollback. */
+	placementStates?: Map<string, PlacementState>;
+	/** What the mode places before loading the editor record. Only projected coordinates change on resize. */
+	logicTemplate?: {
+		placements: { id: string; key?: string; body: ServerEntity; use: boolean }[];
+		owners: Map<string, string>;
+	};
+	/** Dormant code placements without a visible entity to reserve their return spot. */
+	logicReturns?: Set<ServerEntity>;
+	editorGrantRevision?: number;
 	defaultTile: TileType;
 	state: MapState;
 	regions: ServerRegion[];
 	spawnArea: Rect;
 	spawns: Map<string, Rect>;
 	lockedTiles: Set<number>;
+	/** Wooden platforms in base-map tile coordinates, independent of water and ice depth. */
+	woodenDecks?: Rect[];
 	lastUsed: number;
 	controllers: Controller[];
 	dontUpdateTilesAndColliders: boolean;
@@ -142,7 +231,21 @@ export interface ServerMap extends IMap<ServerRegion> {
 	buildHistory?: { owner: string; edits: ((forward: boolean) => void)[]; cursor: number; };
 }
 
+/** Authenticated connection state and callbacks for one player on the server. */
 export interface IClient extends GameClient, ClientExtensions {
+	editorDraft?: {
+		map: ServerMap;
+		token: string;
+		cursor: number;
+		initial: EditorLayout;
+		history: EditorLayout[];
+		grantRevision?: number;
+		preview?: { edge: string; regions: number };
+	};
+	editorPending?: boolean;
+	interactionRevision?: number;
+	nextMapAction?: number;
+	pendingMapAction?: { due: number; run(): void };
 	// origin info
 	ip: string;
 	country: string;
@@ -238,6 +341,7 @@ export interface IClient extends GameClient, ClientExtensions {
 	updateQueue: BinaryWriter;
 	regionUpdates: Uint8Array[];
 	saysQueue: SayData[];
+	houseLoadWarning?: string;
 	unsubscribes: number[];
 	subscribes: Uint8Array[];
 
@@ -251,7 +355,16 @@ export interface IClient extends GameClient, ClientExtensions {
 
 export type Interact = (target: ServerEntity, client: IClient) => void;
 
+/** Live object with server-side interaction hooks and region membership. */
 export interface ServerEntity extends Entity {
+	editorId?: string;
+	editorSceneryId?: string;
+	/** A live crop's offset from its own plot. A duplicate starts empty. */
+	plant?: Point & { id: string };
+	onCrop?: () => void;
+	waypoints?: Point[];
+	/** Server-controlled motion with a specific stopping point. Velocity still drives client prediction. */
+	advance?: (seconds: number) => void;
 	islandSceneryKey?: string;
 	// flags
 	canFly?: boolean;
@@ -269,6 +382,7 @@ export interface ServerEntity extends Entity {
 	trigger?: Interact;
 
 	// boop
+	/** Run the object's response to a nearby boop. */
 	boop?(client: IClient): void;
 	boopX?: number;
 	boopY?: number;
@@ -299,23 +413,37 @@ export interface ServerEntityWithClient extends ServerEntity {
 	client: IClient;
 }
 
+/** Server lifecycle hooks for world or map simulation. */
 export interface Controller {
+	placement?: Point & { footprint: Rect; site?: string; readonly pending?: ServerEntity };
+	/** Initialize the controller with current time in seconds. */
 	initialize(now: number): void;
+	/** Run one server step. Both delta and current time are in seconds. */
 	update(delta: number, now: number): void;
+	/** Release controller resources when the owner is removed. */
+	dispose?(): void;
+	/** Perform work scheduled less frequently than the main simulation. */
 	sparseUpdate?(): void;
+	/** Apply a wall change at tile coordinates. */
 	toggleWall?(x: number, y: number, type: TileType): void;
+	/** Clear walls owned by this controller. */
 	removeWalls?(): void;
 }
 
 export interface AccountService {
+	/** Apply account changes to the record identified by ID. */
 	update(accountId: string, update: AccountUpdate): Promise<void>;
+	/** Save revised settings for the account. */
 	updateSettings(account: IAccount, settings: AccountSettings): Promise<void>;
+	/** Refresh settings for the selected account. */
 	refreshSettings(account: IAccount): Promise<void>;
 	updateAccount: UpdateAccount;
+	/** Store a character's position and pose. */
 	updateCharacterState(characterId: string, state: CharacterState): Promise<void>;
 }
 
 export interface SocketStats {
+	/** Return sent and received byte and packet counters. */
 	stats(): { sent: number; sentPackets: number; received: number; receivedPackets: number; };
 }
 

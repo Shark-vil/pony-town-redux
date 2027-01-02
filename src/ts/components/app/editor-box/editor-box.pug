@@ -1,5 +1,5 @@
 .d-flex
-	button.game-button.px-2((click)="toggleEditor()")
+	button.game-button.px-2((click)="toggleEditor()" title="Preview lighting and rendering")
 		fa-icon([icon]="editIcon")
 
 	.d-flex.align-items-start.ps-2.pt-1(*ngIf="hasEditor")
@@ -12,23 +12,7 @@
 							.float-end
 								button.btn.btn-xs.btn-dark.ms-1((click)="showEntitiesInfo()" title="Show info")
 									| info
-								button.btn.btn-xs.btn-danger.ms-1((click)="deleteEntities()" title="Delete entities")
-									fa-icon([icon]="deleteIcon")
 							| {{entityName}}
-
-				//- position
-				div(*ngIf="singleEntity")
-					.row.form-group.mb-2
-						label.col-4.col-form-label
-							| position
-						label.col-1.col-form-label
-							| x
-						.col-3
-							input.form-control([(ngModel)]="entityX" type="number")
-						label.col-1.col-form-label
-							| y
-						.col-3
-							input.form-control([(ngModel)]="entityY" type="number")
 
 				//- light
 				div(*ngIf="isLightEntity")
@@ -62,24 +46,12 @@
 						.col-3
 							input.form-control([(ngModel)]="entityLightSpriteY" type="number")
 	
-		.input-group.input-group-sm
-			input.form-control([(ngModel)]="editorEntity" placeholder="entity")
-			.input-group-append(dropdown)
-				button.btn.btn-default.dropdown-toggle(dropdownToggle)
-				.dropdown-menu(*dropdownMenu style="max-height: 90vh; column-width: 100px; font-size: 10px;")
-					a.dropdown-item(*ngFor="let e of editorEntities", (click)="editorEntity = e")
-						| {{e}}
-
 		.dropdown.ms-1(dropdown)
 			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
 				fa-icon([icon]="cogIcon")
 			.dropdown-menu(*dropdownMenu)
 				a.dropdown-item((click)="clearLocalStorage()")
 					| Clear local storage
-				a.dropdown-item((click)="editorClear()" title="Remove all placed entities")
-					| Clear all entities
-				a.dropdown-item((click)="listEntities()" title="List all placed entities in console")
-					| List entities
 				div(*ngIf="dev")
 					h6.dropdown-header Show (numpad 4)
 					a.dropdown-item(*ngFor="let field of showFields", (click)="toggleShow(field); $event.stopPropagation()")
@@ -89,24 +61,6 @@
 		button.btn.btn-sm.btn-default.ms-1(
 			[btnHighlight]="selectingEntities", (click)="toggleSelecting()" title="Select entities")
 			fa-icon([icon]="selectIcon")
-
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| tile: {{tiles[editorTile + 1]}}
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item(*ngFor="let t of tiles; let i = index", (click)="editorTile = i - 1")
-					| {{t}}
-
-		.dropdown.ms-1(dropdown)
-			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)
-				| brush: {{editor.brushSize}}
-			.dropdown-menu(*dropdownMenu)
-				a.dropdown-item((click)="editor.brushSize = 1") 1
-				a.dropdown-item((click)="editor.brushSize = 2") 2
-				a.dropdown-item((click)="editor.brushSize = 3") 3
-				a.dropdown-item((click)="editor.brushSize = 4") 4
-				a.dropdown-item((click)="editor.brushSize = 5") 5
-				a.dropdown-item((click)="editor.brushSize = 6") 6
 
 		.dropdown.ms-1(dropdown [autoClose]="false")
 			button.btn.btn-sm.btn-default.dropdown-toggle(dropdownToggle)

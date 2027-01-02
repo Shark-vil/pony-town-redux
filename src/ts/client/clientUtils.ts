@@ -312,7 +312,12 @@ export async function hardReload() {
 	} finally {
 		if (timeout !== undefined) window.clearTimeout(timeout);
 	}
-	location.reload();
+	// Workbox excludes /reload from the cached app shell even if unregister timed out.
+	if (location.pathname === '/' && !location.search && !location.hash) {
+		location.replace('/reload?update=' + Date.now());
+	} else {
+		location.reload();
+	}
 }
 
 const LOGGING = false;

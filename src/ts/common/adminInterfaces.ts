@@ -1,5 +1,6 @@
 import { AccountSettings, AccountCounters, ServerFeatureFlags, Dict } from './interfaces';
 
+/** Character-specific options and restrictions including respawning at the spawn point. */
 export const enum CharacterFlags {
 	None = 0,
 	BadCM = 1,
@@ -195,6 +196,7 @@ export interface ChatMessageBase {
 	message: string;
 }
 
+/** Stored account settings and moderation state. */
 export const enum AccountFlags {
 	None = 0,
 	BlockPartyInvites = 1,
@@ -204,6 +206,7 @@ export const enum AccountFlags {
 	BlockFriendRequests = 256,
 }
 
+/** Patreon tier codes attached to an account. */
 export const enum PatreonFlags {
 	None = 0,
 	Supporter1 = 1,
@@ -212,6 +215,7 @@ export const enum PatreonFlags {
 	Supporter4 = 4,
 }
 
+/** Supporter level codes used in account data. */
 export const enum SupporterFlags {
 	None = 0,
 	Supporter1 = 1,
@@ -288,6 +292,7 @@ export interface AuthBase<ID> extends TimestampsBase {
 export interface OriginBase extends TimestampsBase, OriginInfoBase, BannedMuted {
 }
 
+/** Saved facing, pose and additional character state bits. */
 export const enum CharacterStateFlags {
 	None = 0,
 	Right = 1,
@@ -298,6 +303,8 @@ export const enum CharacterStateFlags {
 }
 
 export interface CharacterState {
+	offsetX?: number;
+	offsetY?: number;
 	x: number;
 	y: number;
 	map?: string;
@@ -505,6 +512,7 @@ export interface AroundEntry {
 	party: boolean;
 }
 
+/** Administrative statistics grouped by country, support or map. */
 export const enum Stats {
 	Country,
 	Support,
@@ -603,6 +611,7 @@ export interface HidingStats {
 	permaHiddenBy: string[];
 }
 
+/** Mark the beginning or end of a measured interval. */
 export const enum TimingEntryType {
 	Start,
 	End,
@@ -636,6 +645,7 @@ export interface WorldPerfStats {
 	receivedPackets: number;
 }
 
+/** Create the initial counters for world performance reporting. */
 export function defaultWorldPerfStats() {
 	return { lastUpdateTime: 0, maxUpdateTime: 0, minUpdateTime: 0, avgUpdateTime: 0, isSamplingEnabled: false,
 		clients: 0, movingEntities: 0, regionsCount: 0, mapsCount: 0, clientQueue: 0, controllersCount: 0,

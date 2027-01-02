@@ -19,6 +19,12 @@ test('only production embeds the loading styles in the cached page', () => {
 	assert.match(page(false), /href="\/assets\/styles\/style-inline\.css"/);
 });
 
+test('the personal panel keeps key presses local but lets the game release a held movement key', () => {
+	const panel = require('pug').renderFile(path.resolve(__dirname, '../src/ts/components/shared/game-ui/game-ui.pug'));
+	assert.match(panel, /\(keydown\)="\$event\.stopPropagation\(\)"/);
+	assert.doesNotMatch(panel, /\(keyup[^)]*\)="[^"]*stopPropagation/);
+});
+
 test('Angular resource entries return the rendered template and track included Pug files', async t => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pony-template-'));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

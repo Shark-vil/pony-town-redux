@@ -17,13 +17,24 @@ import { writeOneEntity, writeEntityUpdate } from './updates';
 import { isEntityShadowed } from './playerVisibility';
 import { PONY_TYPE } from '../common/constants';
 import { grapesPurple, grapesGreen } from '../common/entities';
+import type { World } from './world';
 
+/** Check that the session and target still belong to this world and map and satisfy interaction range. */
+export function canUseObject(world: World, map: ServerMap, client: IClient, entity: ServerEntity) {
+	return !map.editorInterrupted && client.isConnected && !client.loading && !client.offline && !client.isSwitchingMap && !client.shadowed &&
+		world.clientsByAccount.get(client.accountId) === client && client.pony.client === client &&
+		client.map === map && world.maps.includes(map) && world.getEntityById(entity.id) === entity &&
+		entity.region === getRegionGlobal(map, entity.x, entity.y) && entityInRange(entity, client.pony);
+}
+
+/** Cache the display name, its encoded form and whether filtering is needed. */
 export function setEntityName(entity: ServerEntity, name: string) {
 	entity.name = name;
 	entity.nameBad = name !== filterName(name);
 	entity.encodedName = encodeString(name)!;
 }
 
+/** Return the name filtered according to this viewer's settings. */
 export function getEntityName(entity: ServerEntity, client: IClient) {
 	if (entity.name && entity.nameBad && client.accountSettings.filterSwearWords) {
 		return filterName(entity.name);
@@ -34,11 +45,13 @@ export function getEntityName(entity: ServerEntity, client: IClient) {
 
 const grapeTypes = [...grapesPurple.map(x => x.type), ...grapesGreen.map(x => x.type)];
 
+/** Check the entity's held item for grapes. */
 export function isHoldingGrapes(e: ServerEntity) {
 	const hold = e.options!.hold || 0;
 	return hold !== 0 && grapeTypes.indexOf(hold) !== -1;
 }
 
+/** For ponies check for held grapes. Other targets need a boop handler and a contact point inside the rectangle. */
 export function canBoopEntity(e: ServerEntity, boopRect: Rect) {
 	if (e.type === PONY_TYPE) {
 		return isHoldingGrapes(e);
@@ -53,6 +66,7 @@ function distSq(ax: number, ay: number, bx: number, by: number) {
 	return dx * dx + dy * dy;
 }
 
+/** Return the nearest entity by squared distance to the supplied tile coordinates. */
 export function findClosest(x: number, y: number, entities: Entity[]) {
 	let closest = entities[0];
 	let distance = closest ? distSq(x, y, closest.x, closest.y) : 0;
@@ -70,6 +84,7 @@ export function findClosest(x: number, y: number, entities: Entity[]) {
 	return closest;
 }
 
+/** Occasionally choose a new velocity at the requested speed. */
 export function moveRandomly(
 	map: ServerMap, e: ServerEntity, speed: number, randomness: number, timestamp: number
 ) {
@@ -94,6 +109,7 @@ export function moveRandomly(
 	}
 }
 
+/** Set velocity along the normalized direction to a tile position. */
 export function moveTowards(e: ServerEntity, x: number, y: number, speed: number, timestamp: number) {
 	const v = normalize(x - e.x, y - e.y);
 	updateEntityVelocity(e, v.x * speed, v.y * speed, timestamp);
@@ -101,6 +117,7 @@ export function moveTowards(e: ServerEntity, x: number, y: number, speed: number
 
 // update entity functions
 
+/** Update the animation bits of the server entity. */
 export function setEntityAnimation(entity: ServerEntity, animation: number, faceRight?: boolean) {
 	let state = entity.state;
 
@@ -112,6 +129,7 @@ export function setEntityAnimation(entity: ServerEntity, animation: number, face
 	updateEntityState(entity, state);
 }
 
+/** Apply a velocity change with the supplied timestamp. */
 export function updateEntityVelocity(entity: ServerEntity, vx: number, vy: number, timestamp: number) {
 	if (vx !== entity.vx || vy !== entity.vy) {
 		entity.vx = vx;
@@ -122,34 +140,41 @@ export function updateEntityVelocity(entity: ServerEntity, vx: number, vy: numbe
 	}
 }
 
+/** Queue position and state, marking a region switch when requested. */
 export function updateEntity(entity: ServerEntity, switchRegion: boolean) {
 	const flags = UpdateFlags.Position | UpdateFlags.State | (switchRegion ? UpdateFlags.SwitchRegion : 0);
 	const { x, y, vx, vy } = entity;
 	pushUpdateEntity({ entity, flags, x, y, vx, vy });
 }
 
+/** Replace the packed state and queue its update. */
 export function updateEntityState(entity: ServerEntity, state: EntityState) {
 	entity.state = state;
 	pushUpdateEntity({ entity, flags: UpdateFlags.State });
 }
 
+/** Apply a partial options change and queue it for clients. */
 export function updateEntityOptions(entity: ServerEntity, options: Partial<EntityOrPonyOptions>) {
 	entity.options = Object.assign(entity.options || {}, options) as any;
 	pushUpdateEntity({ entity, flags: UpdateFlags.Options, options });
 }
 
+/** Queue a refresh of the entity's displayed name and information. */
 export function updateEntityNameInfo(entity: ServerEntity) {
 	pushUpdateEntity({ entity, flags: UpdateFlags.Name | UpdateFlags.Info });
 }
 
+/** Queue the current expression for replication. */
 export function updateEntityExpression(entity: ServerEntity) {
 	pushUpdateEntity({ entity, flags: UpdateFlags.Expression });
 }
 
+/** Queue an animation or action for the entity. */
 export function sendAction(entity: ServerEntity, action: Action) {
 	pushUpdateEntity({ entity, flags: UpdateFlags.Action, action });
 }
 
+/** Queue the specified fields through the entity's region update path. */
 export function pushUpdateEntity(update: EntityUpdateBase) {
 	const entity = update.entity;
 
@@ -160,6 +185,7 @@ export function pushUpdateEntity(update: EntityUpdateBase) {
 	}
 }
 
+/** Recognize range or DataView failures while encoding updates. */
 export function isOverflowError(e: Error) {
 	return e instanceof RangeError || /DataView/.test(e.message);
 }
@@ -176,6 +202,7 @@ function resizePreserveWriter(error: Error, writer: BinaryWriter, offset: number
 	}
 }
 
+/** Queue an entity addition for a single recipient. */
 export function pushAddEntityToClient(client: IClient, entity: ServerEntity) {
 	const writer = client.updateQueue;
 	const offset = writer.offset;
@@ -191,6 +218,7 @@ export function pushAddEntityToClient(client: IClient, entity: ServerEntity) {
 	}
 }
 
+/** Queue a partial entity update for one client. */
 export function pushUpdateEntityToClient(client: IClient, update: EntityUpdateBase) {
 	const writer = client.updateQueue;
 	const offset = writer.offset;
@@ -206,6 +234,7 @@ export function pushUpdateEntityToClient(client: IClient, update: EntityUpdateBa
 	}
 }
 
+/** Queue removal from one client's view. */
 export function pushRemoveEntityToClient(client: IClient, entity: ServerEntity) {
 	const writer = client.updateQueue;
 	const offset = writer.offset;
@@ -221,6 +250,7 @@ export function pushRemoveEntityToClient(client: IClient, entity: ServerEntity) 
 	}
 }
 
+/** Queue a terrain change for one client. */
 export function pushUpdateTileToClient(client: IClient, x: number, y: number, type: TileType) {
 	const writer = client.updateQueue;
 	const offset = writer.offset;
@@ -240,6 +270,7 @@ export function pushUpdateTileToClient(client: IClient, x: number, y: number, ty
 
 // other helpers
 
+/** Look for an entity overlapping the candidate's bounds. */
 export function findIntersectingEntityByBounds(map: ServerMap, entity: ServerEntity) {
 	const { x, y } = getRegionGlobal(map, entity.x, entity.y);
 	const minX = Math.max(x - 1, 0);
@@ -262,6 +293,7 @@ export function findIntersectingEntityByBounds(map: ServerMap, entity: ServerEnt
 	return undefined;
 }
 
+/** Search neighboring regions for a player who can pick up the entity. */
 export function findPlayerThatCanPickEntity(map: ServerMap, entity: ServerEntity) {
 	const { x, y } = getRegionGlobal(map, entity.x, entity.y);
 	const minX = Math.max(x - 1, 0);
@@ -284,6 +316,7 @@ export function findPlayerThatCanPickEntity(map: ServerMap, entity: ServerEntity
 	return undefined;
 }
 
+/** Find nearby players eligible to be sat on. */
 export function findPlayersThetCanBeSitOn(map: ServerMap, entity: ServerEntity) {
 	const { x, y } = getRegionGlobal(map, entity.x, entity.y);
 	const minX = Math.max(x - 1, 0);
@@ -321,16 +354,19 @@ function canBeSitOn(entity: ServerEntity, by: ServerEntity) {
 	return pointInXYWH(entity.x, entity.y, x, y, w, h);
 }
 
+/** Require walkable terrain other than water or boat and no overlapping entity. */
 export function canPlaceItem(map: ServerMap, entity: ServerEntity) {
 	const tile = getTile(map, entity.x, entity.y);
 	return canWalk(tile) && tile !== TileType.Water && tile !== TileType.Boat &&
 		!findIntersectingEntityByBounds(map, entity);
 }
 
+/** Test pickup eligibility on this map. */
 export function canBePickedByPlayer(map: ServerMap, entity: ServerEntity) {
 	return !!findPlayerThatCanPickEntity(map, entity);
 }
 
+/** Clamp the entity to map bounds and queue a position update. */
 export function fixPosition(entity: ServerEntity, map: ServerMap, x: number, y: number, safe: boolean) {
 	entity.x = clamp(x, 0, map.width);
 	entity.y = clamp(y, 0, map.height);

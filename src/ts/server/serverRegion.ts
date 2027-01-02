@@ -15,6 +15,7 @@ const subscribeBoundsBottomPad = 3;
 
 const randoms = new Uint8Array(REGION_SIZE * REGION_SIZE);
 
+/** Allocate a region with server-side subscribers and update queues. */
 export function createServerRegion(x: number, y: number, defaultTile = TileType.Dirt): ServerRegion {
 	const bounds = rect(x * REGION_SIZE, y * REGION_SIZE, REGION_SIZE, REGION_SIZE);
 	const tiles = new Uint8Array(REGION_SIZE * REGION_SIZE);
@@ -57,6 +58,7 @@ export function createServerRegion(x: number, y: number, defaultTile = TileType.
 	};
 }
 
+/** Create a separate region from an existing region template. */
 export function cloneServerRegion(region: ServerRegion): ServerRegion {
 	const tiles = new Uint8Array(REGION_SIZE * REGION_SIZE);
 	tiles.set(region.tiles);
@@ -88,6 +90,7 @@ export function cloneServerRegion(region: ServerRegion): ServerRegion {
 	};
 }
 
+/** Estimate memory used by the region. */
 export function getSizeOfRegion(region: ServerRegion) {
 	let size = region.tiles.byteLength;
 	size += region.tileIndices.byteLength;
@@ -98,6 +101,7 @@ export function getSizeOfRegion(region: ServerRegion) {
 	return size;
 }
 
+/** Add an entity to region tracking for the supplied map. */
 export function addEntityToRegion(region: ServerRegion, entity: ServerEntity, map: ServerMap) {
 	region.entities.push(entity);
 
@@ -111,6 +115,7 @@ export function addEntityToRegion(region: ServerRegion, entity: ServerEntity, ma
 	}
 }
 
+/** Remove an entity from region tracking and report whether it was found. */
 export function removeEntityFromRegion(region: ServerRegion, entity: ServerEntity, map: ServerMap) {
 	const removed = removeItem(region.entities, entity);
 
@@ -123,6 +128,7 @@ export function removeEntityFromRegion(region: ServerRegion, entity: ServerEntit
 	return removed;
 }
 
+/** Queue an entity change for subscribers to this region. */
 export function pushUpdateEntityToRegion(region: ServerRegion, update: EntityUpdateBase) {
 	const index = findUpdate(region, update.entity);
 
@@ -155,10 +161,12 @@ export function pushUpdateEntityToRegion(region: ServerRegion, update: EntityUpd
 	}
 }
 
+/** Queue an entity removal for the next region update. */
 export function pushRemoveEntityToRegion(region: ServerRegion, entity: ServerEntity) {
 	region.entityRemoves.push(entity.id);
 }
 
+/** Change a region-local tile and schedule restoration unless skipped. */
 export function setRegionTile(map: ServerMap, region: ServerRegion, x: number, y: number, type: TileType, skipRestore = false) {
 	const old = getRegionTile(region, x, y);
 
@@ -180,6 +188,7 @@ export function setRegionTile(map: ServerMap, region: ServerRegion, x: number, y
 	}
 }
 
+/** Clear the region's pending changes after delivery or initialization. */
 export function resetRegionUpdates(region: ServerRegion) {
 	region.entityUpdates.length = 0;
 	region.entityRemoves.length = 0;
@@ -187,11 +196,13 @@ export function resetRegionUpdates(region: ServerRegion) {
 	region.reusedUpdates = 0;
 }
 
+/** Remember the terrain baseline used to undo temporary tile changes. */
 export function snapshotRegionTiles(region: ServerRegion) {
 	region.tilesSnapshot = region.tiles.slice();
 	region.tilesTimeouts = new Uint8Array(region.tiles.length);
 }
 
+/** Return the compressed terrain, caching it until tiles change. */
 export function getRegionTiles(region: ServerRegion) {
 	if (region.encodedTiles === undefined) {
 		region.encodedTiles = compressTiles(region.tiles);
@@ -200,6 +211,7 @@ export function getRegionTiles(region: ServerRegion) {
 	return region.encodedTiles;
 }
 
+/** Restore the region's baseline terrain. */
 export function resetTiles(map: ServerMap, region: ServerRegion) {
 	if (region.tilesSnapshot && region.tilesTimeouts) {
 		for (let i = 0; i < region.tilesTimeouts.length; i++) {
@@ -214,6 +226,7 @@ export function resetTiles(map: ServerMap, region: ServerRegion) {
 	}
 }
 
+/** Advance scheduled terrain restoration for one region. */
 export function tickTilesRestoration(map: ServerMap, region: ServerRegion) {
 	if (region.tilesSnapshot && region.tilesTimeouts) {
 		for (let i = 0; i < region.tilesTimeouts.length; i++) {

@@ -1,0 +1,26 @@
+@use './graph-layout';
+
+label { margin: 0; }
+small { font-size: 13px; }
+.catalog-entry {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	span { flex: 1; line-height: 1.15; }
+	small { font-size: 11px; }
+}
+output { overflow-wrap: anywhere; }
+
+.use .header { background: #991111; }
+.wait .header { background: #66666a; }
+.input .header { background: #2d7d3b; }
+.fields {
+	grid-column: 1 / -1;
+	padding: 0 8px;
+	input { margin-bottom: 2px; }
+	&.inline { grid-column: 1; grid-row: 2; align-self: center; }
+}

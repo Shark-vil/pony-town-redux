@@ -39,7 +39,8 @@ export class ContextSpriteBatch extends BaseStateBatch implements PaletteSpriteB
 	start(sheet: SpriteSheet, clearColor: number) {
 		if (!this.data || this.data.width !== this.canvas.width || this.data.height !== this.canvas.height) {
 			if (this.canvas && this.canvas.width && this.canvas.height) {
-				this.data = this.canvas.getContext('2d')!.getImageData(0, 0, this.canvas.width, this.canvas.height);
+				// The clear below replaces every pixel, including on repeated map preview draws.
+				this.data = this.canvas.getContext('2d')!.createImageData(this.canvas.width, this.canvas.height);
 			}
 		}
 

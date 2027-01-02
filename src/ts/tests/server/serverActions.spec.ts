@@ -1,4 +1,6 @@
 import { stubClass, stubFromInstance, resetStubMethods } from '../lib';
+import { createIslandMap } from '../../server/maps/islandMap';
+import { town } from '../../server/maps/town';
 import { expect } from 'chai';
 import { stub, assert, spy, SinonSpy, SinonFakeTimers, useFakeTimers, SinonStub } from 'sinon';
 import { range } from 'lodash';
@@ -8,7 +10,8 @@ import {
 	ChatType, TileType, Action, FriendStatusFlags, PlayerAction, ModAction, Eye, Muzzle, SelectFlags, InfoFlags,
 	typingIndicatorMessage, MessageType, MapFlags, EntityState
 } from '../../common/interfaces';
-import { hammer, placeableEntities } from '../../common/entities';
+import { createBoxOfLanterns } from '../../server/controllerUtils';
+import { boxFruits, hammer, lanternOn, placeableEntities, triggerBoat } from '../../common/entities';
 import { CharacterState, GameServerSettings } from '../../common/adminInterfaces';
 import { ServerConfig } from '../../server/adminInterfaces';
 import { IClient, AccountService, MapUsage } from '../../server/serverInterfaces';
@@ -66,7 +69,7 @@ describe('ServerActions', () => {
 		execAction = stub(playerUtils, 'execAction');
 		client = mockClient();
 		world = new World(
-			{ flags: { friends: true } } as any, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any,
+			{ flags: { friends: true } } as any, town, { partyChanged: { subscribe() { } } } as any, {} as any, {} as any,
 			{} as any, () => ({}), {} as any, {} as any);
 		const map = createServerMap('', 0, 1, 1);
 		client.map = map;
@@ -94,14 +97,39 @@ describe('ServerActions', () => {
 
 	describe('disconnected()', () => {
 		let clock: SinonFakeTimers;
+		let playtime: SinonStub;
 
 		beforeEach(() => {
-			resetStubMethods(accountService, 'updateAccount');
+			resetStubMethods(accountService, 'updateAccount', 'updateCharacterState');
+			resetStubMethods(states, 'add');
+			resetStubMethods(partyService, 'clientDisconnected');
+			resetStubMethods(friends, 'clientDisconnected');
+			playtime = stub(db, 'updateAccount').resolves();
 			clock = useFakeTimers();
 		});
 
 		afterEach(() => {
+			playtime.restore();
 			clock.restore();
+		});
+
+		it('preserves a saved island and active account when a queued connection closes', async () => {
+			client.pony.id = 0;
+			client.characterState = { map: 'island', x: 5, y: 6 };
+			client.map = createServerMap('main', 0, 1, 1);
+			serverActions.connected();
+			expect(world.joinQueue).to.include(client);
+			await serverActions.disconnected();
+			expect(world.joinQueue).empty;
+			expect(client.offline).true;
+			assert.notCalled(states.add);
+			assert.notCalled(accountService.updateCharacterState);
+			assert.notCalled(accountService.updateAccount);
+			assert.notCalled(playtime);
+			assert.notCalled(partyService.clientDisconnected);
+			assert.notCalled(friends.clientDisconnected);
+			world.joinClientToQueue(client);
+			expect(world.joinQueue).empty;
 		});
 
 		it('sets client offline flag to true', () => {
@@ -204,6 +232,14 @@ describe('ServerActions', () => {
 	});
 
 	describe('select()', () => {
+		it('does not retain another instance through a rejected prop selection', () => {
+			const other = createServerMap('', 0, 1, 1);
+			world.maps.push(other);
+			const prop = world.addEntity(serverEntity(0, 1, 1, 2), other);
+			serverActions.select(prop.id, SelectFlags.FetchInfo);
+			expect(client.selected).undefined;
+		});
+
 		it('sets selected entity', () => {
 			const entity = serverEntity(1);
 			stub(world, 'getEntityById').withArgs(123).returns(entity);
@@ -269,14 +305,76 @@ describe('ServerActions', () => {
 	});
 
 	describe('interact()', () => {
-		it('calls interaction with client and entity', () => {
-			const entity = serverEntity(1);
+		beforeEach(() => {
+			client.isConnected = true;
+			world.clientsByAccount.set(client.accountId, client);
+		});
+
+		it('ignores a stale click after travel between two instances of the same map', () => {
+			const first = createServerMap('island', 0, 1, 1);
+			const second = createServerMap('island', 0, 1, 1);
+			world.maps.push(first, second);
+			client.map = first;
 			const interact = stub();
-			entity.interact = interact;
-			stub(world, 'getEntityById').withArgs(123).returns(entity);
+			const target = world.addEntity(serverEntity(0, 1, 1, 2, { interact, interactRange: 4 }), first);
+			serverActions.interact(target.id);
+			client.map = second;
+			serverActions.interact(target.id);
+			assert.calledOnce(interact);
+		});
 
-			serverActions.interact(123);
+		it('checks range before native item callbacks and built-in actions', () => {
+			client.map = createServerMap('main', 0, 3, 1);
+			world.maps.push(client.map);
+			Object.assign(client.pony, { x: 1, y: 1, options: {} });
+			const fruits = world.addEntity(boxFruits(16, 1), client.map);
+			const box = world.addEntity(createBoxOfLanterns(18, 1), client.map);
+			serverActions.interact(fruits.id);
+			const fruit = client.pony.options!.hold;
+			serverActions.interact(box.id);
+			expect([fruit, client.pony.options!.hold]).eql([undefined, undefined]);
+			client.pony.x = 14;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).undefined;
+			client.pony.x = 14.03125;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).equal(lanternOn.type);
+			client.pony.x = 1;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).equal(lanternOn.type);
+			client.pony.x = 17;
+			serverActions.interact(box.id);
+			expect(client.pony.options!.hold).undefined;
+			serverActions.interact(fruits.id);
+			expect(client.pony.options!.hold).a('number');
+		});
 
+		it('uses the island return trigger only from the boat, even with its current entity ID', () => {
+			const mainland = createServerMap('main', 0, 2, 1);
+			client.map = createIslandMap(world, false);
+			world.maps.push(mainland, client.map);
+			const trigger = client.map.regions.flatMap(r => r.entities).find(e => e.type === triggerBoat.type)!;
+			const travel = stub(world, 'switchToMap');
+			Object.assign(client.pony, { x: 27, y: 25 });
+			serverActions.interact(trigger.id);
+			assert.notCalled(travel);
+			Object.assign(client.pony, { x: trigger.x, y: trigger.y });
+			serverActions.interact(trigger.id);
+			assert.calledOnce(travel);
+			expect(travel.firstCall.args[1]).equal(mainland);
+		});
+
+		it('only routes a click from the active session after the map loads', () => {
+			const interact = stub();
+			const entity = world.addEntity(serverEntity(0, 1, 1, 2, { interact }), client.map);
+			client.loading = true;
+			serverActions.interact(entity.id);
+			client.loading = false;
+			serverActions.interact(entity.id);
+			assert.calledOnceWithExactly(interact, entity, client);
+
+			world.clientsByAccount.set(client.accountId, mockClient({ accountId: client.accountId }));
+			serverActions.interact(entity.id);
 			assert.calledOnce(interact);
 		});
 
@@ -1031,6 +1129,24 @@ describe('ServerActions', () => {
 	});
 
 	describe('changeTile()', () => {
+		beforeEach(() => client.map.flags = MapFlags.EdibleGrass);
+
+		it('discards grass changes while the next map is loading', () => {
+			setTile(client.map, 1, 2, TileType.Dirt);
+			const change = stub(world, 'setTile');
+			client.loading = true;
+			serverActions.changeTile(1, 2, TileType.Grass);
+			assert.notCalled(change);
+		});
+
+		it('does not expose grass painting on a map without the gameplay action', () => {
+			client.map.flags = MapFlags.None;
+			setTile(client.map, 1, 2, TileType.Dirt);
+			const change = stub(world, 'setTile');
+			serverActions.changeTile(1, 2, TileType.Grass);
+			assert.notCalled(change);
+		});
+
 		it('sets tile', () => {
 			setTile(client.map, 1, 2, TileType.Dirt);
 			const setTileStub = stub(world, 'setTile');
@@ -1040,13 +1156,13 @@ describe('ServerActions', () => {
 			assert.calledWith(setTileStub, client.map, 1, 2, TileType.Dirt);
 		});
 
-		it.skip('sets tile for mod', () => {
+		it('does not grant arbitrary terrain changes to moderators', () => {
 			const setTile = stub(world, 'setTile');
 			client.isMod = true;
 
 			serverActions.changeTile(1, 2, TileType.Wood);
 
-			assert.calledWith(setTile, client.map, 1, 2, TileType.Wood);
+			assert.notCalled(setTile);
 		});
 
 		it('does not set tile if shadowed', () => {
@@ -1078,7 +1194,7 @@ describe('ServerActions', () => {
 			expect(getWriterBuffer(client.updateQueue)).eql(new Uint8Array([]));
 		});
 
-		it.skip('toggles wall', () => {
+		it('rejects the unrestricted moderator wall shortcut', () => {
 			setTile(client.map, 1, 2, TileType.Dirt);
 			client.account.roles = ['mod'];
 			client.isMod = true;
@@ -1087,8 +1203,7 @@ describe('ServerActions', () => {
 			serverActions.changeTile(1, 2, TileType.WallH);
 			serverActions.changeTile(3, 4, TileType.WallV);
 
-			assert.calledWith(toggleWall, client.map, 1, 2, TileType.WallH);
-			assert.calledWith(toggleWall, client.map, 3, 4, TileType.WallV);
+			assert.notCalled(toggleWall);
 		});
 
 		it('does not toggle wall for non moderators', () => {
@@ -1131,33 +1246,18 @@ describe('ServerActions', () => {
 		});
 	});
 
-	describe('editorAction()', () => {
-		it('places', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'place', x: 0, y: 0, entity: 'foo' });
-		});
-
-		it('undos', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'undo' });
-		});
-
-		it('clears', () => {
-			client.isMod = true;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'clear' });
-		});
-
-		it('does nothing for non-mod client', () => {
-			client.isMod = false;
-			server.flags.editor = true;
-
-			serverActions.editorAction({ type: 'undo' });
-		});
+	it('reserves the legacy editor slot without addressing live entities', () => {
+		client.isMod = true;
+		server.flags.editor = true;
+		const add = stub(world, 'addEntity');
+		const get = stub(world, 'getEntityById');
+		const paint = stub(world, 'setTile');
+		serverActions.editorAction({ type: 'place', x: 0, y: 0, entity: 'apple' });
+		serverActions.editorAction({ type: 'move', entities: [{ id: 23, x: 0, y: 0 }] });
+		serverActions.editorAction({ type: 'remove', entities: [23] });
+		serverActions.editorAction({ type: 'tile', x: 0, y: 0, tile: TileType.Wood, size: 3 });
+		assert.notCalled(add);
+		assert.notCalled(get);
+		assert.notCalled(paint);
 	});
 });

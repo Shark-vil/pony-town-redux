@@ -6,7 +6,10 @@ import { ponyColliders, ponyCollidersBounds } from './colliders';
 import { decompressTiles } from './compress';
 
 const { min, max, floor } = Math;
+export const playerBarrier = 4;
+export const concealed = 8;
 
+/** Allocate terrain and collision buffers for one region. Without compressed tile data it starts as dirt. */
 export function createRegion(x: number, y: number, tileData?: Uint8Array): Region {
 	const size = REGION_SIZE;
 	const tiles = tileData ? decompressTiles(tileData) : new Uint8Array(size * size);
@@ -37,45 +40,55 @@ export function createRegion(x: number, y: number, tileData?: Uint8Array): Regio
 	};
 }
 
+/** Read the terrain ID at integer region-local coordinates from 0 to 7. */
 export function getRegionTile(region: Region, x: number, y: number): TileType {
 	return region.tiles[x | (y << 3)];
 }
 
+/** Write only the local tile buffer. Use the server map setter for live edits. */
 export function setRegionTile(region: Region, x: number, y: number, type: TileType) {
 	region.tiles[x | (y << 3)] = type;
 }
 
+/** Read the cached tile variant. A value of -1 marks an invalidated entry. */
 export function getRegionTileIndex(region: Region, x: number, y: number) {
 	return region.tileIndices[x | (y << 3)];
 }
 
+/** Invalidate one cached variant and mark the region for a tile refresh. */
 export function setRegionTileDirty(region: Region, x: number, y: number) {
 	region.tileIndices[x | (y << 3)] = -1;
 	region.tilesDirty = true;
 }
 
+/** Legacy placeholder. Always returns zero. */
 export function getRegionElevation(_region: Region, _x: number, _y: number) {
 	return 0; // region.elevation[x | (y << 3)];
 }
 
+/** Legacy placeholder. Writes have no effect. */
 export function setRegionElevation(_region: Region, _x: number, _y: number, _value: number) {
 	// region.elevation[x | (y << 3)] = value;
 }
 
+/** Convert a tile X coordinate to a region column clamped to the map. */
 export function worldToRegionX<T>(x: number, map: IMap<T>) {
 	return clamp(floor(x / REGION_SIZE), 0, map.regionsX - 1);
 }
 
+/** Convert a tile Y coordinate to a region row clamped to the map. */
 export function worldToRegionY<T>(y: number, map: IMap<T>) {
 	return clamp(floor(y / REGION_SIZE), 0, map.regionsY - 1);
 }
 
+/** Look up the region containing a world point in tiles. Outlying coordinates clamp to the edge. */
 export function getRegionGlobal<T>(map: IMap<T>, x: number, y: number): T {
 	const rx = worldToRegionX(x, map);
 	const ry = worldToRegionY(y, map);
 	return getRegion(map, rx, ry);
 }
 
+/** Look up a region by column and row. Throws outside the grid. */
 export function getRegion<T>(map: IMap<T>, x: number, y: number): T {
 	if (x < 0 || y < 0 || x >= map.regionsX || y >= map.regionsY) {
 		throw new Error(`Invalid region coords (${x}, ${y})`);
@@ -84,6 +97,7 @@ export function getRegion<T>(map: IMap<T>, x: number, y: number): T {
 	}
 }
 
+/** Return undefined outside the region grid. Inputs are region indices. */
 export function getRegionUnsafe<T>(map: IMap<T>, x: number, y: number): T | undefined {
 	if (x < 0 || y < 0 || x >= map.regionsX || y >= map.regionsY) {
 		return undefined;
@@ -92,6 +106,7 @@ export function getRegionUnsafe<T>(map: IMap<T>, x: number, y: number): T | unde
 	}
 }
 
+/** Mark this region and up to eight neighbors for collision rebuilding. */
 export function invalidateRegionsCollider<T extends Region | undefined>(region: Region, map: IMap<T>) {
 	const minY = max(0, region.y - 1);
 	const maxY = min(map.regionsY - 1, region.y + 1);
@@ -109,6 +124,7 @@ export function invalidateRegionsCollider<T extends Region | undefined>(region: 
 	}
 }
 
+/** Rebuild the region's collision buffer and clear its dirty flag. */
 export function generateRegionCollider<T extends Region | undefined>(region: Region, map: IMap<T>) {
 	const regionCollider = region.collider;
 	const tileTypes = region.tiles;
@@ -172,7 +188,7 @@ export function generateRegionCollider<T extends Region | undefined>(region: Reg
 				}
 
 				for (const c of entity.colliders!) {
-					const value = (c.tall ? 3 : 1) | 0;
+					const value = (c.playersOnly ? playerBarrier : c.tall ? 3 : 1) | (c.conceals ? concealed : 0);
 					const baseX0 = (entityX + c.x) | 0;
 					const baseY0 = (entityY + c.y) | 0;
 					const baseX1 = (baseX0 + c.w) | 0;

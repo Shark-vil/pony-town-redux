@@ -24,7 +24,8 @@ function createConfig(file, overrides) {
 }
 
 if (require.main === module) {
-	const created = createConfig(resolve(__dirname, '../config.json'));
+	// The default Compose service starts and exposes only the first game.
+	const created = createConfig(resolve(__dirname, '../config.json'), { servers: template.servers.slice(0, 1) });
 	console.log(created ? 'Created config.json' : 'Found config.json');
 }
 

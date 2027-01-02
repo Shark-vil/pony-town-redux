@@ -2,6 +2,7 @@ import '../server/boot';
 import { performance } from 'perf_hooks';
 import { World } from '../server/world';
 import { ServerConfig } from '../server/adminInterfaces';
+import { town } from '../server/maps/town';
 import { MapType, TileType, EntityFlags, Entity } from '../common/interfaces';
 import { SERVER_FPS, PONY_SPEED_TROT, REGION_SIZE } from '../common/constants';
 import { pony } from '../common/entities';
@@ -30,7 +31,7 @@ const party = new PartyService(notifications, noop);
 const friends = new FriendsService(notifications, noop);
 const hiding = new HidingService(0, notifications, () => undefined, noop);
 const server: ServerConfig = { id: 'simulation', port: 0, local: '', name: 'Simulation', desc: '', flag: '', path: '', flags: {} };
-const world = new World(server, party, friends, hiding, notifications, () => ({}), { updating: false, shutdown: false }, {
+const world = new World(server, town, party, friends, hiding, notifications, () => ({}), { updating: false, shutdown: false }, {
 	stats: () => ({ sent: 0, received: 0, sentPackets: 0, receivedPackets: 0 }),
 });
 const map = createServerMap('', MapType.None, 8, 8, TileType.Grass);

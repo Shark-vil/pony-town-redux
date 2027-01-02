@@ -1,0 +1,216 @@
+.modal-header.py-2(*ngIf="access")
+	div
+		h4.modal-title(labelledBy=".modal")
+			| Map editor
+			small.ms-2
+				| Edit
+				span(*ngIf="access.bind")  · Bind
+				span(*ngIf="access.publish")  · Publish
+		small {{access.server}} · {{access.map}} · {{access.instance}} · Revision {{access.revision}}
+	button.btn.btn-sm.btn-default(type="button" aria-label="Close map editor" title="Close map editor", (click)="cancel()")
+		fa-icon([icon]="icons.faTimes")
+
+.modal-body.p-2((wheel)="scrollField($event)")
+	blueprint-editor(#board [resume]="pausedUse", *ngIf="blueprint === 'use' && selected as copy", [item]="copy", [operations]="operations", (bind)="finishGraph($event)", (back)="backToMap()")
+	logic-editor(#board [bounds]="layout", [objects]="layout.objects", [resume]="pausedLogic", *ngIf="blueprint === 'logic' && selected as copy", [item]="copy", [operations]="operations", [example]="script", (legacy)="blueprint = 'use'", (bind)="finishLogic($event)", (back)="backToMap()")
+	.controls.mb-2(*ngIf="!blueprint")
+		.btn-group
+			button.btn.btn-sm.btn-default(title="Undo (Ctrl+Z)" aria-label="Undo", (click)="send({action:'undo'})", [disabled]="!undo || busy || pendingObject || playing || confirmClose || !!confirmation")
+				fa-icon([icon]="icons.faUndo")
+			button.btn.btn-sm.btn-default(title="Redo (Ctrl+Y)" aria-label="Redo", (click)="send({action:'redo'})", [disabled]="!redo || busy || pendingObject || playing || confirmClose || !!confirmation")
+				fa-icon([icon]="icons.faRedo")
+		.btn-group
+			button.btn.btn-sm.btn-default(title="Zoom out" aria-label="Zoom out", (click)="changeZoom(-1)", [disabled]="zoom <= .5")
+				fa-icon([icon]="icons.faMinus")
+			button.btn.btn-sm.btn-default(title="Zoom in" aria-label="Zoom in", (click)="changeZoom(1)", [disabled]="zoom >= 4")
+				fa-icon([icon]="icons.faPlus")
+		.btn-group(*ngIf="!playing")
+			button.btn.btn-sm.btn-default((click)="lost(); pan = !pan", [attr.aria-pressed]="pan", [class.active]="pan" title="Drag to pan or hold Shift") Pan
+			button.btn.btn-sm.btn-default((click)="grid = !grid; draw()", [attr.aria-pressed]="grid", [class.active]="grid") Grid
+		button.btn.btn-sm.btn-default(*ngIf="!playing", (click)="panelOpen = !panelOpen", [attr.aria-expanded]="panelOpen", [class.active]="panelOpen") Tools
+		small.ms-auto(*ngIf="preview as p") {{p.map.width}} × {{p.map.height}} · ({{center.x | number:'1.0-1'}}, {{center.y | number:'1.0-1'}})
+	.workspace([class.wide]="playing || !panelOpen", [class.d-none]="blueprint")
+		canvas(#view tabindex="0" aria-label="Map grid. Arrow keys move, Shift jumps eight tiles, Enter edits.",
+			[class.pan]="pan || tool === 'Access' || tool === 'Resize'", (pointerdown)="down($event)", (pointermove)="move($event)",
+			(pointerup)="up($event)", (pointercancel)="lost($event)", (lostpointercapture)="lost($event)", (contextmenu)="$event.preventDefault()",
+			(wheel)="wheel($event)")
+		fieldset.panel(*ngIf="!playing && preview as p", [class.d-none]="!panelOpen", [disabled]="confirmClose || !!confirmation")
+			nav(aria-label="Editing tools")
+				button.btn.btn-sm.btn-default(*ngFor="let t of tools", (click)="setTool(t)", [class.active]="tool === t", [attr.aria-pressed]="tool === t", [disabled]="busy || pendingObject") {{t}}
+			ng-container(*ngIf="tool === 'Objects'")
+				input.form-control.form-control-sm(type="search" placeholder="Search objects" aria-label="Search objects", [(ngModel)]="search", (ngModelChange)="filter()")
+				.catalog
+					button(*ngFor="let item of items", [title]="item.name", [attr.aria-pressed]="sprite === item.key", (click)="sprite = item.key; pan = false")
+						.wall-marker(*ngIf="item.key === wallKey" aria-hidden="true")
+						canvas(*ngIf="item.key !== wallKey", [furniturePreview]="item.type", [mapSeason]="p.scene.season")
+						span {{item.name}}
+					p(*ngIf="!items.length") No objects found.
+			ng-container(*ngIf="tool === 'Terrain'")
+				.btn-group(role="group" aria-label="Terrain tool")
+					button.btn.btn-sm.btn-default(*ngFor="let t of terrainTools", (click)="setTerrain(t)", [class.active]="terrain === t", [attr.aria-pressed]="terrain === t") {{t | titlecase}}
+				small(*ngIf="terrain === 'paint'") Drag to paint or clear up to 144 tiles at once.
+				.fields(*ngIf="terrain !== 'paint'")
+					strong Elevation · {{layout.raised?.length || 0}} raised tiles · {{p.cliffs.length}} cliff pieces
+					span(*ngIf="terrain === 'raise'") Drag up to 144 tiles. South faces need up to three more rows. Shading shows the footprint and dark edges block walking.
+					span(*ngIf="terrain === 'lower'") Drag to remove raised tiles and restore the surface underneath. Edges join automatically.
+					span(*ngIf="terrain === 'step'") Tap a raised north edge to open or close a walking path. Leave room above it.
+					small(role="status", [class.text-danger]="stroke?.error") {{stroke?.label || 'One level · 0.5 high. Esc cancels a drag.'}}
+				.catalog(*ngIf="terrain === 'paint'")
+					button([attr.aria-pressed]="tile === undefined", (click)="tile = undefined; pan = false")
+						fa-icon([icon]="icons.faEraser" size="2x")
+						span Clear paint
+					button(*ngFor="let item of tiles", [attr.aria-pressed]="tile === item.type", (click)="tile = item.type; pan = false")
+						canvas([furniturePreview]="undefined", [floorPreview]="item.type", [mapSeason]="p.scene.season")
+						span {{item.name}}
+			ng-container(*ngIf="tool === 'Inspect'")
+				.fields
+					small(*ngIf="!inspectable.length") Place a sprite in Objects to inspect it.
+					details(*ngIf="layout.removedScenery?.length")
+						summary Removed scenery ({{layout.removedScenery?.length}})
+						button.btn.btn-sm.btn-default.d-block.mt-1(*ngFor="let id of layout.removedScenery", (click)="ask('restore', id)", [disabled]="busy || pendingObject") Restore {{id.slice(5)}}
+					input.form-control.form-control-sm(*ngIf="inspectable.length > 12" type="search" placeholder="Find by name, sprite, site or key" aria-label="Find on map", [(ngModel)]="find", (ngModelChange)="findObjects()", [disabled]="busy || pendingObject")
+					small(*ngIf="find && !matches.length") No matching objects.
+					select.form-select.form-select-sm(*ngIf="inspectable.length" aria-label="Inspect object", [disabled]="busy || pendingObject", [ngModel]="selected?.id || ''", (ngModelChange)="selectById($event)")
+						option(value="" disabled) Select scenery or a copy
+						option(*ngFor="let item of matches; trackBy: trackObject", [value]="item.id") {{item.label || item.sprite}} · {{item.id.startsWith('base:') ? item.id.slice(5) : item.id.slice(0, 6)}}{{item.binding ? ' · Use' : item.logic ? ' · Logic' : ''}}
+					ng-container(*ngIf="script && selected as item")
+						strong {{item.label}}
+						small Built-in Blueprint · {{item.logic?.graph?.nodes?.length}} nodes
+						button.btn.btn-sm.btn-default(#graphOpener, *ngIf="access.bind", type="button", (click)="openBlueprint()") View Blueprint
+						small(*ngIf="!access.bind") You need Bind permission to open Blueprint.
+					small(*ngIf="locked && !script") You need Bind permission to edit this copy.
+					small Fixed map features, players and private building slots stay outside this inspector.
+					fieldset.properties(*ngIf="!script && selected as item", [disabled]="busy || locked")
+						ng-container(*ngIf="scenery as group")
+							strong {{group.id === group.source ? 'Original' : 'Duplicate'}} · {{group.source.slice(5)}}
+							small {{partNames}}
+							small(*ngIf="site") The first part uses the label. Each copy keeps its own contents and return times until the map restarts.
+							label(*ngIf="sign?.kind === 'text'") Message
+								input.form-control.form-control-sm(type="text" maxlength="96", [ngModel]="group.signText || ''", (ngModelChange)="signText($event)" placeholder="Use the original message")
+							ng-container(*ngIf="crop as field")
+								custom-checkbox([checked]="!group.fallow", (checkedChange)="grow($event)", [disabled]="busy || locked") Grow {{field.name}}
+								small Turning growth off clears the crop on publish. Only plants moved onto Dirt survive. Copies start empty and share the limit.
+							custom-checkbox(*ngIf="canDecorate", [checked]="!!group.holly", (checkedChange)="decorate($event)", [disabled]="busy || locked") Christmas holly
+							custom-checkbox(*ngIf="dock?.route", [checked]="!group.disabled", (checkedChange)="travel($event)", [disabled]="busy || locked") Travel to {{dock?.route}}
+						small(*ngIf="item.logic?.key") A duplicate starts without this key. Find by key keeps its targets.
+						.pair
+							button.btn.btn-sm.btn-default(type="button", (click)="send({action:'duplicate', id:item.id})", [disabled]="pendingObject") Duplicate
+							button.btn.btn-sm.btn-default(*ngIf="changedScenery", type="button", (click)="ask('restore', item.id)", [disabled]="pendingObject") Restore original
+						.pair(*ngIf="trade")
+							button.btn.btn-sm.btn-default((click)="traderFile.click()", [disabled]="pendingObject") Load trader
+							input.d-none(#traderFile type="file" accept=".json", (change)="loadTrader(traderFile)")
+							button.btn.btn-sm.btn-default(*ngIf="trader", (click)="applyTrader()", [disabled]="pendingObject") Use {{trader.id}}
+						label(*ngIf="!scenery") Sprite
+							select.form-select.form-select-sm([(ngModel)]="item.sprite")
+								option(*ngFor="let entry of palette", [value]="entry.key") {{entry.name}}
+						small(*ngIf="item.sprite === wallKey") One tile. Stripes only appear in the editor. Sprite collision blocks walking, flying and shots.
+						label Label
+							input.form-control.form-control-sm(type="text" maxlength="48", [(ngModel)]="item.label" placeholder="Optional hover text")
+						.pair
+							label X
+								input.form-control.form-control-sm(type="number", [attr.step]="dock ? 'any' : '.5'", [(ngModel)]="item.x")
+							label Y
+								input.form-control.form-control-sm(type="number", [attr.step]="dock ? 'any' : '.5'", [(ngModel)]="item.y")
+						.pair
+							label(*ngIf="!dock && !site && !sign") Collision
+								select.form-select.form-select-sm([(ngModel)]="item.collision")
+									option(value="sprite") Sprite
+									option(value="pass") Walk through
+									option(*ngIf="allowSolidTile", value="block") Solid tile
+							label(*ngIf="!scenery || site || sign") Use range (tiles)
+								input.form-control.form-control-sm(type="number" min="1", [attr.max]="site ? 4 : (sign?.maxRange ?? 5)", [(ngModel)]="item.range")
+						.pair.binding(*ngIf="!scenery && !paused && access.bind && operations.length && !item.binding?.graph && !item.logic")
+							label Event
+								select.form-select.form-select-sm([ngModel]="item.binding?.event || ''", (ngModelChange)="setOperation($event ? operations[0].id : '')")
+									option(value="") Decorative
+									option(value="entity.interact") Use
+							label(*ngIf="item.binding as use") Operation
+								select.form-select.form-select-sm([ngModel]="use.operation", (ngModelChange)="setOperation($event)")
+									option(*ngFor="let op of operations", [value]="op.id") {{op.name}}
+						.pair(*ngIf="!scenery && access.bind")
+							button.btn.btn-sm.btn-default(#graphOpener type="button", (click)="openBlueprint()") Blueprint
+							button.btn.btn-sm.btn-default(*ngIf="paused", (click)="dropPaused()") Discard Blueprint edits
+							button.btn.btn-sm.btn-default(*ngIf="!paused && item.binding?.graph", (click)="setOperation('')") Unbind graph
+							button.btn.btn-sm.btn-default(*ngIf="!paused && item.logic", (click)="removeLogic()") Remove logic
+						small(*ngIf="paused") Blueprint edits are on this device until you return and accept them, discard them or close this editor.
+						small(*ngIf="item.binding && !paused") {{item.binding.graph ? 'Use v1 graph' : 'Direct Use'}} · Open Blueprint for Use v1 recipes and stepping.
+						small(*ngIf="item.logic as logic") Logic: {{logic.graph.nodes.length}} nodes, {{logic.graph.variables.length}} variables.
+						ng-container(*ngIf="!paused && operation as op")
+							label(*ngIf="!offer && item.binding as use") {{op.field | titlecase}}
+								input.form-control.form-control-sm(*ngIf="op.type === 'integer'" type="number" step="1", [min]="op.min", [max]="op.max", [(ngModel)]="use.args[op.field]")
+								input.form-control.form-control-sm(*ngIf="op.type === 'text'" type="text", [maxlength]="op.maxLength", [(ngModel)]="use.args[op.field]")
+							ng-container(*ngIf="offer as sale")
+								label Dialogue
+									input.form-control.form-control-sm(type="text" maxlength="64", [(ngModel)]="sale.dialogue")
+								label Stock per map load
+									input.form-control.form-control-sm(type="number" min="1" max="99" step="1", [(ngModel)]="sale.stock")
+							small(*ngIf="op.help") {{op.help}}
+							small The player who uses this copy is the actor.{{op.once ? ' One use per map load.' : ''}}
+						.pair
+							button.btn.btn-sm.btn-primary((click)="send({action:'change', object:item})", [disabled]="busy || paused") Apply
+							button.btn.btn-sm.btn-default(*ngIf="pendingObject && !paused", (click)="resetFields()") Reset fields
+							button.btn.btn-sm.btn-danger(*ngIf="!pendingObject", (click)="send({action:'remove', id:item.id})", [disabled]="busy") {{scenery && scenery.id === scenery.source ? 'Remove base scenery' : 'Remove'}}
+			ng-container(*ngIf="tool === 'Resize'")
+				.fields
+					.pair
+						label Edge
+							select.form-select.form-select-sm([(ngModel)]="edge", [disabled]="busy", (ngModelChange)="cancelResize()")
+								option(value="north") North
+								option(value="east") East
+								option(value="south") South
+								option(value="west") West
+						label Regions
+							input.form-control.form-control-sm(type="number" min="1" step="1", [(ngModel)]="regions", [disabled]="busy", (ngModelChange)="cancelResize()")
+					.pair
+						button.btn.btn-sm.btn-default((click)="shrink = false; cancelResize()", [class.active]="!shrink", [attr.aria-pressed]="!shrink", [disabled]="busy") Expand
+						button.btn.btn-sm.btn-default((click)="shrink = true; cancelResize()", [class.active]="shrink", [attr.aria-pressed]="shrink", [disabled]="busy") Shrink
+					small Each region adds or removes 8 tiles. North and west shift coordinates.
+					button.btn.btn-sm.btn-primary(*ngIf="!impact", (click)="resizeDraft('previewResize')", [disabled]="busy || !regions || regions < 1") Preview resize
+					ng-container(*ngIf="impact as i")
+						strong(role="status") {{layout.width}} × {{layout.height}} → {{i.bounds.width}} × {{i.bounds.height}}
+						small(*ngIf="i.removedTiles") Remove {{i.removedTiles}} tiles ({{i.removedPaint}} painted) and {{i.removedObjects.length}} {{i.removedObjects.length === 1 ? 'object' : 'objects'}}.
+						small(*ngFor="let item of i.removedObjects") {{item}}
+						strong.text-warning(*ngIf="i.blocked.length") Move players or choose another edge to keep these in bounds.
+						small(*ngFor="let item of i.blocked") {{item}}
+						.pair
+							button.btn.btn-sm.btn-default((click)="cancelResize()", [disabled]="busy") Cancel resize
+							button.btn.btn-sm([class.btn-danger]="i.removedTiles", [class.btn-primary]="!i.removedTiles", (click)="resizeDraft('resize')", [disabled]="busy || i.blocked.length") {{i.removedTiles ? 'Confirm crop' : 'Apply resize'}}
+					strong.mt-auto Map defaults · {{p.scene.baseWidth}} × {{p.scene.baseHeight}}
+					small Reset this draft to its publication or restore the original size, terrain and scenery for this instance. Review before publishing.
+					.pair
+						button.btn.btn-sm.btn-default((click)="ask('revert')", [disabled]="busy || !dirty || !!impact") Reset draft
+						button.btn.btn-sm.btn-default((click)="ask('defaults')", [disabled]="busy || !!impact || !!access.issue") Restore map defaults
+					button.btn.btn-sm.btn-default(*ngIf="access.publish && access.rollback", (click)="ask('rollback')", [disabled]="busy || dirty || pendingObject || !!impact || !!access.issue") Roll back last publication
+			ng-container(*ngIf="tool === 'Access'")
+				.fields
+					button.btn.btn-sm.btn-default((click)="send({action:'people'})", [disabled]="busy") Refresh players
+					small Grant access to this instance. Clear Edit to revoke. Saving closes that player's draft.
+					small(*ngIf="!people.length && !busy") No other players or grants here.
+					.person(*ngFor="let person of people")
+						strong {{person.name}} · {{person.id.slice(0, 6)}}
+						.controls
+							custom-checkbox([(checked)]="person.edit") Edit
+							custom-checkbox([(checked)]="person.bind", [disabled]="!person.edit") Bind
+							custom-checkbox([(checked)]="person.publish", [disabled]="!person.edit") Publish
+						button.btn.btn-sm.btn-default((click)="grant(person)", [disabled]="busy") Save access
+
+.modal-footer.py-2(*ngIf="!blueprint")
+	ng-container(*ngIf="confirmation as prompt; else closing")
+		span.me-auto(role="alert") {{prompt.question}}
+		button.btn.btn-default(#keepEditing (click)="cancel()", [disabled]="busy") Keep editing
+		button.btn.btn-primary((click)="send(prompt.command)", [disabled]="busy") {{prompt.label}}
+	ng-template(#closing)
+		ng-container(*ngIf="confirmClose; else actions")
+			span.me-auto(role="alert") {{error || 'Discard the unpublished draft?'}}
+			button.btn.btn-default(#keepEditing (click)="cancel()", [disabled]="busy") Keep editing
+			button.btn.btn-danger((click)="discard()", [disabled]="busy") Discard
+	ng-template(#actions)
+		small.me-auto(role="status", [class.text-danger]="error")
+			| {{error || access.issue || (busy ? 'Updating…' : paused ? 'Reopen Blueprint or discard its edits.' : pendingObject ? 'Apply or reset the fields in Inspect.' : message) || (playing ? 'Playtest · Tap to walk or use the arrow keys.' : pan ? 'Drag to pan.' : tool === 'Inspect' ? 'Drag an object or tap empty ground to move it.' : tool === 'Terrain' ? 'Drag a rectangle on the grid.' : tool === 'Resize' ? 'Drag to pan. Preview the new edge before applying.' : tool === 'Access' ? 'Only admins can change access.' : 'Pick a sprite, then tap the grid.')}}
+		button.btn.btn-primary(*ngIf="playing", (click)="cancel()") End playtest
+		ng-container(*ngIf="!playing")
+			button.btn.btn-default((click)="cancel()", [disabled]="busy") Cancel
+			button.btn.btn-default((click)="send({action:'playtest'})", [disabled]="busy || !preview || pendingObject || !!impact")
+				fa-icon.me-1([icon]="icons.faPlay")
+				| Playtest
+			button.btn.btn-primary(*ngIf="access.publish", (click)="ask('publish')", [disabled]="busy || !dirty || pendingObject || !!impact || !!access.issue") Publish

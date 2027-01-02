@@ -7,11 +7,11 @@ import { contains, removeItem, boundsIntersect, array, pushUniq, containsPoint, 
 import { isBoundsVisible } from '../common/camera';
 import {
 	getRegionTile, setRegionTile, getRegionElevation, setRegionElevation,
-	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider
+	getRegion, getRegionGlobal, worldToRegionX, worldToRegionY, generateRegionCollider, invalidateRegionsCollider, concealed
 } from '../common/region';
 import { attachEntityView } from './entities';
 import { weatherRain, splash } from '../common/entities';
-import { isMoving, isHidden, isPonyFlying, compareEntities } from '../common/entityUtils';
+import { isMoving, isHidden, isPonyFlying, compareEntities, isPonyFallen } from '../common/entityUtils';
 import { isDrawable, getChatBubbles } from './entityUtils';
 import {
 	releaseEntity, updatePonyEntity, invalidatePalettesForPony, ensurePonyInfoDecoded, isPony, isPonyOnTheGround
@@ -22,7 +22,7 @@ import { toScreenX, toScreenY, toScreenYWithZ, rectToScreen, toWorldZ } from '..
 import { hasDrawLight, hasLightSprite } from './draw';
 import { PonyTownGame } from './game';
 import { WATER_FPS, PONY_TYPE, REGION_SIZE } from '../common/constants';
-import { updatePosition, canCollideWith } from '../common/collision';
+import { updatePosition, canCollideWith, isColliding } from '../common/collision';
 import { PaletteManager } from '../graphics/paletteManager';
 import { timeEnd, timeStart } from './timing';
 import { playEffect } from './handlers';
@@ -38,6 +38,7 @@ const defaultMapInfo: MapInfo = {
 	defaultTile: TileType.None,
 };
 
+/** Initialize a client map from server metadata before regions arrive. */
 export function createWorldMap(info = defaultMapInfo, state: MapState = { ...defaultMapState }): WorldMap {
 	const { type, flags, regionsX, regionsY, defaultTile, editableArea } = info;
 	const map: WorldMap = {
@@ -46,6 +47,7 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 		tileTime: 0,
 		entities: [],
 		entitiesDrawable: [],
+		entitiesGround: [],
 		entitiesWithNames: [],
 		entitiesWithChat: [],
 		entitiesMoving: [],
@@ -72,6 +74,9 @@ export function createWorldMap(info = defaultMapInfo, state: MapState = { ...def
 
 	if (info.useOwnMap) map.useOwnMap = true;
 	if (info.lockedTiles) map.lockedTiles = new Set(info.lockedTiles);
+	if (info.floorBounds) map.floorBounds = info.floorBounds;
+	if (info.woodenDecks) map.woodenDecks = info.woodenDecks;
+	if (info.protectedFloors) map.protectedFloors = new Set(info.protectedFloors);
 	return map;
 }
 
@@ -80,6 +85,7 @@ function pickAny(entity: Entity, point: Point): boolean {
 	return !!bounds && contains(entity.x, entity.y, bounds, point);
 }
 
+/** Collect the entity's available drawing and light bounds. */
 export function getAnyBounds(entity: Entity) {
 	return [
 		entity.interactBounds,
@@ -108,7 +114,7 @@ function pick(entity: Entity, point: Point, pickHidden: boolean, pickEditable: b
 function pickEntity(
 	entity: Entity, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable: boolean
 ): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pick(entity, point, pickHidden, pickEditable);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pick(entity, point, pickHidden, pickEditable);
 }
 
 function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean {
@@ -121,21 +127,29 @@ function pickByBounds(entity: Entity, rect: Rect, pickHidden: boolean): boolean 
 }
 
 function pickEntityByBounds(entity: Entity, rect: Rect, ignorePonies: boolean, pickHidden: boolean): boolean {
-	return (!ignorePonies || entity.type !== PONY_TYPE) && pickByBounds(entity, rect, pickHidden);
+	return (entity.type !== PONY_TYPE || !ignorePonies && !isPonyFallen(entity)) && pickByBounds(entity, rect, pickHidden);
 }
 
+/** Pick objects including lights under a point in reverse drawing order. */
 export function pickAnyEntities(map: WorldMap, point: Point) {
 	return map.entities.filter(e => pickAnyEvenLights(e, point)).reverse();
 }
 
-export function pickEntities(map: WorldMap, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable = false) {
-	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable)).reverse();
+function behindBarrier(map: WorldMap, e: Entity) {
+	return e.type === PONY_TYPE && isColliding(toScreenX(e.x), toScreenY(e.y), concealed, map);
 }
 
+/** Return selectable objects under the cursor after visibility and barrier checks. */
+export function pickEntities(map: WorldMap, point: Point, ignorePonies: boolean, pickHidden: boolean, pickEditable = false) {
+	return map.entities.filter(e => pickEntity(e, point, ignorePonies, pickHidden, pickEditable) && !behindBarrier(map, e)).reverse();
+}
+
+/** Collect hits inside a pixel rectangle in reverse drawing order. */
 export function pickEntitiesByRect(map: WorldMap, rect: Rect, ignorePonies: boolean, pickHidden: boolean) {
 	return map.entities.filter(e => pickEntityByBounds(e, rect, ignorePonies, pickHidden)).reverse();
 }
 
+/** Drop the specified regions from the local map. */
 export function removeRegions(map: WorldMap, coords: number[]) {
 	if (coords.length === 0)
 		return;
@@ -165,6 +179,7 @@ export function removeRegions(map: WorldMap, coords: number[]) {
 	updateMinMaxRegion(map);
 }
 
+/** Install a received region at its grid position if within the map. */
 export function setRegion(map: WorldMap, x: number, y: number, region: Region) {
 	if (x >= 0 && y >= 0 && x < map.regionsX && y < map.regionsY) {
 		const index = x + y * map.regionsX;
@@ -188,10 +203,12 @@ export function setRegion(map: WorldMap, x: number, y: number, region: Region) {
 	}
 }
 
+/** Find a locally loaded entity by its server ID. */
 export function findEntityById(map: WorldMap, id: number) {
 	return map.entitiesById.get(id);
 }
 
+/** Register a new entity in the client's map. */
 export function addEntity(map: WorldMap, entity: Entity) {
 	const region = getRegionGlobal(map, entity.x, entity.y);
 
@@ -202,6 +219,7 @@ export function addEntity(map: WorldMap, entity: Entity) {
 	}
 }
 
+/** Detach the entity from its region and release local resources. */
 export function removeEntity(map: WorldMap, entity: Entity) {
 	removeEntityFromMapRegion(map, entity);
 	releaseAndRemoveEntityFromMap(map, entity);
@@ -212,6 +230,7 @@ function releaseAndRemoveEntityFromMap(map: WorldMap, entity: Entity) {
 	removeEntityFromEntities(map, entity);
 }
 
+/** Search loaded regions to remove an entity without relying on its current position. */
 export function removeEntityDirectly(map: WorldMap, entity: Entity) {
 	forEachRegion(map, region => {
 		const removed = removeEntityFromRegion(region, entity, map);
@@ -226,6 +245,7 @@ export function removeEntityDirectly(map: WorldMap, entity: Entity) {
 	});
 }
 
+/** Apply a terrain change at world tile coordinates to the local map. */
 export function setTile(map: WorldMap, worldX: number, worldY: number, type: TileType) {
 	const region = getRegionGlobal(map, worldX, worldY);
 
@@ -245,19 +265,23 @@ export function setTile(map: WorldMap, worldX: number, worldY: number, type: Til
 	}
 }
 
+/** Convert a region-local tile update to world coordinates and apply it. */
 export function setTileAtRegion(map: WorldMap, regionX: number, regionY: number, x: number, y: number, type: TileType) {
 	setTile(map, regionX * REGION_SIZE + x, regionY * REGION_SIZE + y, type);
 }
 
+/** Legacy region lookup. The current reader always returns zero. */
 export function getElevation(map: WorldMap, x: number, y: number) {
 	const region = getRegionGlobal(map, x, y);
 	return region ? getRegionElevation(region, x - region.x * REGION_SIZE, y - region.y * REGION_SIZE) : 0;
 }
 
+/** Forward to the legacy region setter, which currently has no effect. */
 export function setElevation(map: WorldMap, x: number, y: number, value: number) {
 	doRelativeToRegion(map, x, y, (region, x, y) => setRegionElevation(region, x, y, value));
 }
 
+/** Visit loaded regions of the client map. */
 export function forEachRegion(map: WorldMap, callback: (region: Region) => boolean | void) {
 	for (let y = map.minRegionY; y <= map.maxRegionY; y++) {
 		for (let x = map.minRegionX; x <= map.maxRegionX; x++) {
@@ -317,6 +341,7 @@ function removeEntityFromRegion(region: Region, entity: Entity, map: WorldMap) {
 	return removed;
 }
 
+/** Attach an entity to its client region. */
 export function addEntityToMapRegion(map: WorldMap, region: Region, entity: Entity) {
 	if (entity.id !== 0) {
 		const existing = map.entitiesById.get(entity.id);
@@ -340,7 +365,11 @@ export function addEntityToMapRegion(map: WorldMap, region: Region, entity: Enti
 
 	map.entities.push(entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		const at = map.entitiesGround.findIndex(e => e.order > entity.order);
+		if (at === -1) map.entitiesGround.push(entity);
+		else map.entitiesGround.splice(at, 0, entity);
+	} else if (isDrawable(entity)) {
 		map.entitiesDrawable.push(entity);
 	}
 
@@ -367,7 +396,9 @@ function removeEntityFromEntities(map: WorldMap, entity: Entity) {
 	removeItem(map.entitiesWithChat, entity);
 	removeItem(map.entitiesWithNames, entity);
 
-	if (isDrawable(entity)) {
+	if (entity.groundLayer) {
+		removeItem(map.entitiesGround, entity);
+	} else if (isDrawable(entity)) {
 		removeItem(map.entitiesDrawable, entity);
 	}
 
@@ -397,6 +428,7 @@ function removeEntitiesFromEntities(map: WorldMap, set: Set<Entity>) {
 		const filter = (entity: Entity) => !set.has(entity);
 		map.entities = map.entities.filter(filter);
 		map.entitiesDrawable = map.entitiesDrawable.filter(filter);
+		map.entitiesGround = map.entitiesGround.filter(filter);
 		map.entitiesWithChat = map.entitiesWithChat.filter(filter);
 		map.entitiesWithNames = map.entitiesWithNames.filter(filter);
 		map.entitiesMoving = map.entitiesMoving.filter(filter);
@@ -411,11 +443,12 @@ function removeEntityFromMapRegion(map: WorldMap, entity: Entity) {
 	forEachRegion(map, region => !removeEntityFromRegion(region, entity, map));
 }
 
+/** Refresh name visibility for the current cursor and player. */
 export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Entity) {
 	for (let i = map.entitiesWithNames.length - 1; i >= 0; i--) {
 		const entity = map.entitiesWithNames[i];
 
-		if (!pickAny(entity, hover)) {
+		if (!pickAny(entity, hover) || behindBarrier(map, entity)) {
 			map.entitiesWithNames.splice(i, 1);
 		}
 	}
@@ -434,7 +467,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 
 			if (region !== undefined) {
 				for (const e of region.entities) {
-					if (e.name !== undefined && e !== player && pickAny(e, hover)) {
+					if (e.name !== undefined && e !== player && pickAny(e, hover) && !behindBarrier(map, e)) {
 						pushUniq(map.entitiesWithNames, e);
 					}
 				}
@@ -443,6 +476,7 @@ export function updateEntitiesWithNames(map: WorldMap, hover: Point, player: Ent
 	}
 }
 
+/** Update how objects covering the player are drawn. */
 export function updateEntitiesCoverLifted(map: WorldMap, player: Entity, hideObjects: boolean, delta: number) {
 	const playerX = toScreenX(player.x);
 	const playerY = toScreenYWithZ(player.y, player.z);
@@ -475,6 +509,7 @@ export function updateEntitiesCoverLifted(map: WorldMap, player: Entity, hideObj
 	}
 }
 
+/** Check the player against local trigger areas. */
 export function updateEntitiesTriggers(map: WorldMap, player: Pony, game: PonyTownGame) {
 	for (const e of map.entitiesTriggers) {
 		const on = (e.triggerTall || isPonyOnTheGround(player)) &&
@@ -490,6 +525,7 @@ export function updateEntitiesTriggers(map: WorldMap, player: Pony, game: PonyTo
 	}
 }
 
+/** Advance client map state for the current frame. */
 export function updateMap(map: WorldMap, delta: number) {
 	map.tileTime += delta * WATER_FPS;
 
@@ -506,17 +542,19 @@ export function updateMap(map: WorldMap, delta: number) {
 	});
 }
 
+/** Update locally loaded entities for the current game time. */
 export function updateEntities(game: PonyTownGame, gameTime: number, delta: number, safe: boolean) {
 	TIMING && timeStart('updateEntities');
 
 	const map = game.map;
 
 	for (const entity of map.entitiesMoving) {
-		updatePosition(entity, delta, map);
+		updatePosition(entity, delta, map, entity === game.player);
 	}
 
 	const sounds = game.playerSoundsEnabled && delta < .25 && !document.hidden;
 	const nearby = sounds && (game.settings.browser.playerSoundAudience ?? 'self') !== 'self';
+	const { equipment, npcSteps } = game.socket?.client?.modes?.channel || {};
 	for (const entity of map.entities) {
 		const flags = entity.flags;
 
@@ -530,9 +568,11 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 
 		if (entity.type === PONY_TYPE) {
 			const pony = entity as Pony;
+			pony.ponyState.equipment = equipment?.(pony);
 			const previousState = pony.animator.state;
 			// Startup randomizes the animator after publishing the first visible frame.
-			const audible = nearby || (sounds && pony === game.player);
+			const npc = !!npcSteps?.has(pony.id);
+			const audible = nearby || (sounds && (pony === game.player || npc));
 			const previousFrame = audible ? getAnimationFrame(pony.animator) : 0;
 			updatePonyEntity(pony, delta, gameTime, safe);
 
@@ -540,7 +580,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 			pony.swimming = !isPonyFlying(pony) && isInWaterAt(map, pony.x, pony.y);
 			if (audible) {
 				const contact = hoofContact(pony, previousState, previousFrame);
-				if (contact) playHoofContact(game, pony, contact);
+				if (contact) playHoofContact(game, pony, contact, npc);
 			}
 
 			if (wasSwimming !== pony.swimming) {
@@ -616,6 +656,7 @@ export function updateEntities(game: PonyTownGame, gameTime: number, delta: numb
 	TIMING && timeEnd();
 }
 
+/** Invalidate cached palettes for the supplied entities. */
 export function invalidatePalettes(entities: Entity[]) {
 	for (const entity of entities) {
 		if (isPony(entity)) {
@@ -624,6 +665,7 @@ export function invalidatePalettes(entities: Entity[]) {
 	}
 }
 
+/** Decode pending pony appearances needed by the current camera. */
 export function ensureAllVisiblePoniesAreDecoded(map: WorldMap, camera: Camera, paletteManager: PaletteManager) {
 	const poniesToDecode = map.poniesToDecode;
 
@@ -663,6 +705,7 @@ export function ensureAllVisiblePoniesAreDecoded(map: WorldMap, camera: Camera, 
 	}
 }
 
+/** Move a local entity between client regions. */
 export function switchEntityRegion(map: WorldMap, entity: Entity, x: number, y: number) {
 	removeEntityFromMapRegion(map, entity);
 
@@ -675,6 +718,7 @@ export function switchEntityRegion(map: WorldMap, entity: Entity, x: number, y: 
 	}
 }
 
+/** Apply local effects of a map state change, including weather. */
 export function updateMapState(map: WorldMap, prevState: MapState, newState: MapState) {
 	if (prevState.weather !== newState.weather) {
 		switch (newState.weather) {

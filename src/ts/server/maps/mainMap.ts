@@ -5,9 +5,13 @@ import { World, goToMap } from '../world';
 import { setRegionTile } from '../serverRegion';
 import { getRegionGlobal } from '../../common/region';
 import { createServerMap, deserializeMap, snapshotTiles, lockTile, lockTiles } from '../serverMap';
-import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags } from '../../common/interfaces';
+import { TileType, Season, MapType, Holiday, MessageType, ServerFlags, MapFlags, EntityFlags } from '../../common/interfaces';
 import { rect } from '../../common/rect';
 import * as entities from '../../common/entities';
+import { cover, footprint, placementFootprint } from '../../common/elevation';
+import { dockBuilder, dockSurface } from '../editorDocks';
+import { addEditorLanternBox, addEditorScenery, addEditorSign, sceneryParts, visibleScenery } from '../editorScenery';
+import { published } from '../editorLayout';
 import {
 	addSpawnPointIndicators, createDirectionSign, pickEntity, checkNotCollecting, pickGift, checkLantern,
 	pickCandy, checkBasket, pickEgg, pickClover, positionClover, createBunny
@@ -26,7 +30,7 @@ import { saySystem, sayToAll, sayTo } from '../chat';
 import { Account } from '../db';
 import { tileHeight, tileWidth } from '../../common/constants';
 import { setEntityAnimation } from '../entityUtils';
-import { toWorldX } from '../../common/positionUtils';
+import { roundPosition, toWorldX } from '../../common/positionUtils';
 import { deserializeTiles } from '../../common/compress';
 import * as ctrl from '../controllers';
 import { isNightTime, isDayTime } from '../../common/timeUtils';
@@ -176,7 +180,7 @@ function removeSeasonalObjects(world: World, map: ServerMap) {
 	}
 }
 
-function addSeasonalObjects(world: World, map: ServerMap, season: Season, holiday: Holiday) {
+function seasonalObjects(season: Season, holiday: Holiday, add: (e: ServerEntity) => ServerEntity, lock: (x: number, y: number) => void) {
 	const isWinter = season === Season.Winter;
 	const isAutumn = season === Season.Autumn;
 	const isSpring = season === Season.Spring;
@@ -185,31 +189,9 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 	const isChristmas = holiday === Holiday.Christmas;
 	const isEaster = holiday === Holiday.Easter;
 
-	function add(entity: ServerEntity) {
-		entity.serverFlags! |= ServerFlags.Seasonal;
-		return world.addEntity(entity, map);
-	}
-
 	function addEntities(entities: ServerEntity[]) {
 		return entities.map(add);
 	}
-
-	function addHolly(x: number, y: number) {
-		add(entities.holly(x, y + (1 / tileHeight)));
-	}
-
-	function addHollyDecoration(x: number, y: number, a = true, b = true, c = true, d = true) {
-		if (isChristmas) {
-			a && addHolly(x - 2.8, y);
-			b && addHolly(x - 1, y);
-			c && addHolly(x + 1, y);
-			d && addHolly(x + 2.8, y);
-		}
-	}
-
-	addHollyDecoration(65.00, 71.00, true, false, true, false);
-	addHollyDecoration(64.00, 76.00);
-	addHollyDecoration(55.00, 76.50, true, false);
 
 	if (isSpring || isSummer) {
 		add(entities.flowerPatch1(70.00, 55.00));
@@ -803,38 +785,38 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 	function addSnowpony(x: number, y: number, type: number) {
 		const snowpony = entities.snowponies[type - 1];
 		const entity = add(snowpony(x, y + 0.5));
-		lockTile(map, entity.x - 0.5, entity.y);
-		lockTile(map, entity.x + 0.5, entity.y);
+		lock(entity.x - 0.5, entity.y);
+		lock(entity.x + 0.5, entity.y);
 	}
 
 	function addSnowPile(entity: ServerEntity) {
 		add(entity);
-		lockTile(map, entity.x - 0.5, entity.y);
-		lockTile(map, entity.x + 0.5, entity.y);
+		lock(entity.x - 0.5, entity.y);
+		lock(entity.x + 0.5, entity.y);
 
 		if (
 			entity.type === entities.snowPileSmall.type ||
 			entity.type === entities.snowPileMedium.type ||
 			entity.type === entities.snowPileBig.type
 		) {
-			lockTile(map, entity.x - 0.5, entity.y - 1);
-			lockTile(map, entity.x + 0.5, entity.y - 1);
+			lock(entity.x - 0.5, entity.y - 1);
+			lock(entity.x + 0.5, entity.y - 1);
 		}
 
 		if (
 			entity.type === entities.snowPileMedium.type ||
 			entity.type === entities.snowPileBig.type
 		) {
-			lockTile(map, entity.x - 1, entity.y);
-			lockTile(map, entity.x - 0.5, entity.y + 1);
-			lockTile(map, entity.x + 0.5, entity.y + 1);
+			lock(entity.x - 1, entity.y);
+			lock(entity.x - 0.5, entity.y + 1);
+			lock(entity.x + 0.5, entity.y + 1);
 		}
 
 		if (entity.type === entities.snowPileBig.type) {
-			lockTile(map, entity.x + 1, entity.y);
-			lockTile(map, entity.x - 1.5, entity.y);
-			lockTile(map, entity.x - 1, entity.y + 1);
-			lockTile(map, entity.x + 1, entity.y + 1);
+			lock(entity.x + 1, entity.y);
+			lock(entity.x - 1.5, entity.y);
+			lock(entity.x - 1, entity.y + 1);
+			lock(entity.x + 1, entity.y + 1);
 		}
 	}
 
@@ -1098,6 +1080,8 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 
 	const addGhost = (x: number, y: number, tombType: number, anims?: number[]) => {
 		const { ghost, hooves, tomb } = addGraveWithGhost(x, y, tombType);
+		// The seasonal footprint pass must not draw from the live map generator.
+		if (!ghost.region) return;
 		const randomDelay = () => random(1 * 60, 5 * 60, true);
 		let delay = randomDelay();
 		let resetDelay = 0;
@@ -1469,51 +1453,6 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 		add(entities.giftPile1(33.19, 133.13));
 		add(entities.giftPile6(41.56, 122.17));
 
-		add(entities.holly(121.00, 145.17));
-		add(entities.holly(122.03, 145.17));
-		add(entities.holly(123.00, 145.13));
-		add(entities.holly(125.00, 145.13));
-		add(entities.holly(118.00, 140.17));
-		add(entities.holly(121.03, 140.13));
-		add(entities.holly(119.03, 140.21));
-		add(entities.holly(135.00, 144.17));
-		add(entities.holly(137.03, 144.17));
-		add(entities.holly(138.03, 144.17));
-		add(entities.holly(137.00, 140.13));
-		add(entities.holly(139.00, 140.13));
-		add(entities.holly(140.00, 140.04));
-		add(entities.holly(142.00, 140.13));
-		add(entities.holly(143.00, 144.58));
-		add(entities.holly(144.97, 144.63));
-		add(entities.holly(121.00, 100.13));
-		add(entities.holly(124.00, 100.13));
-		add(entities.holly(119.03, 100.13));
-		add(entities.holly(117.97, 100.13));
-		add(entities.holly(118.03, 105.21));
-		add(entities.holly(120.00, 105.17));
-		add(entities.holly(79.00, 147.21));
-		add(entities.holly(82.03, 147.17));
-		add(entities.holly(76.97, 147.21));
-		add(entities.holly(84.00, 147.17));
-		add(entities.holly(85.03, 147.17));
-		add(entities.holly(86.00, 147.08));
-		add(entities.holly(77.03, 136.17));
-		add(entities.holly(80.03, 136.13));
-		add(entities.holly(81.00, 136.17));
-		add(entities.holly(83.00, 137.17));
-		add(entities.holly(86.00, 137.17));
-		add(entities.holly(87.00, 137.08));
-		add(entities.holly(88.00, 137.17));
-		add(entities.holly(73.03, 100.88));
-		add(entities.holly(76.81, 100.88));
-		add(entities.holly(81.03, 97.04));
-		add(entities.holly(83.63, 100.67));
-		add(entities.holly(87.44, 100.71));
-		add(entities.holly(92.22, 96.08));
-		add(entities.holly(96.72, 100.58));
-		add(entities.holly(45.50, 53.13));
-		add(entities.holly(49.31, 53.13));
-
 		add(entities.giftPile3(120.69, 145.46));
 		add(entities.mistletoe(130.81, 149.46));
 		add(entities.mistletoe(125.56, 139.38));
@@ -1557,14 +1496,38 @@ function addSeasonalObjects(world: World, map: ServerMap, season: Season, holida
 
 export function updateMainMapSeason(world: World, map: ServerMap, season: Season, holiday: Holiday) {
 	removeSeasonalObjects(world, map);
-	addSeasonalObjects(world, map, season, holiday);
+	function add(entity: ServerEntity) {
+		entity.x += map.editor?.layout.offsetX || 0;
+		entity.y += map.editor?.layout.offsetY || 0;
+		if (map.editor && (entity.x < 0 || entity.y < 0 || entity.x >= map.width || entity.y >= map.height)) return entity;
+		entity.serverFlags! |= ServerFlags.Seasonal;
+		return world.addEntity(entity, map);
+	}
+	seasonalObjects(season, holiday, add, (x, y) => lockTile(map, x, y));
+	// Add only the seasonal overlay. The fence and its cat keep their identities.
+	for (const site of map.editorScenery?.values() || []) if (site.holly) site.holly.active = holiday === Holiday.Christmas;
+	if (holiday === Holiday.Christmas) {
+		for (const item of visibleScenery(map, published(map)).values()) {
+			if (!item.holly) continue;
+			for (const part of sceneryParts(world, map, item)) if (part.type === entities.holly.type) world.addEntity(part, map);
+		}
+	}
 
 	for (const { index, cold, warm } of seasonalTiles) {
-		const x = index % map.width, y = Math.floor(index / map.width);
+		const tx = index % mainMapData.width, ty = Math.floor(index / mainMapData.width);
+		let tile = season !== Season.Winter ? warm : tx > 18 ? cold : mainMapTiles[index];
+		const x = tx + (map.editor?.layout.offsetX || 0), y = ty + (map.editor?.layout.offsetY || 0);
+		if (map.editor) {
+			map.editor.baseTiles[index] = tile;
+			if (x < 0 || x >= map.width || y < 0 || y >= map.height) continue;
+			const n = x + y * map.width;
+			const dock = map.editor.dockTiles?.get(n);
+			if (dock !== undefined) tile = dockSurface(dock, tile);
+			else if (map.editor.paint.has(n)) continue;
+		}
 		const region = getRegionGlobal(map, x, y);
 		const i = (x & 7) | ((y & 7) << 3);
 		// Keep temporary edits alive. Their existing timer will restore the new season.
-		const tile = season !== Season.Winter ? warm : x > 18 ? cold : mainMapTiles[index];
 		if (region.tilesSnapshot) region.tilesSnapshot[i] = tile;
 		if (!region.tilesTimeouts || !region.tilesTimeouts[i]) setRegionTile(map, region, x & 7, y & 7, tile, true);
 	}
@@ -1579,6 +1542,16 @@ export function createMainMap(world: World): ServerMap {
 	const map = createServerMap('main', MapType.None, mapSize, mapSize, TileType.Grass);
 
 	map.flags |= MapFlags.EdibleGrass;
+
+	// Each independent season and holiday contributes once. No live entities, timers or locks are installed here.
+	const ground = map.templateGround = new Set<number>();
+	for (const [season, holiday] of [[Season.Summer, Holiday.None], [Season.Autumn, Holiday.Halloween],
+		[Season.Winter, Holiday.Christmas], [Season.Spring, Holiday.Easter]] as const) {
+		seasonalObjects(season, holiday, entity => {
+			footprint(map, entity, n => ground.add(n));
+			return entity;
+		}, (x, y) => ground.add(Math.floor(x) + Math.floor(y) * map.width));
+	}
 
 	// spawns
 
@@ -1610,12 +1583,14 @@ export function createMainMap(world: World): ServerMap {
 	}
 
 	const giveLantern = give(entities.lanternOn.type);
+	function lanternBox(key: string, x: number, y: number) {
+		const box = entities.boxLanterns(x, y) as ServerEntity;
+		box.interact = giveLantern;
+		addEditorLanternBox(world, map, key + '-lanterns', box);
+	}
 
 	const isWinter = world.season === Season.Winter;
 	const isHalloween = world.holiday === Holiday.Halloween;
-
-	const addWoodenFence = createWoodenFenceMaker(world, map);
-	const addStoneWall = createStoneWallFenceMaker(world, map);
 
 	function add(entity: ServerEntity) {
 		if (entity.x < 0 || entity.x > map.width || entity.y < 0 || entity.y > map.height) {
@@ -1633,8 +1608,38 @@ export function createMainMap(world: World): ServerMap {
 		return entities.map(add);
 	}
 
-	function addTree(x: number, y: number, variant: number, web = false, spider = false) {
-		addEntities(entities.tree(x, y, variant, web, spider && !isWinter));
+	// The site keys are permanent, including when a tree or a prop moves in the template.
+	function scenery(name: string, parts: ServerEntity | ServerEntity[], ...trim: [number, number][]) {
+		const site = addEditorScenery(world, map, name, parts);
+		if (trim.length) {
+			const holly = trim.map(([x, y]) => entities.holly(x, y));
+			holly.forEach(roundPosition);
+			site.holly = { active: false, parts: holly };
+		}
+	}
+
+	function sections(make: typeof createWoodenFenceMaker) {
+		return (...runs: Parameters<ReturnType<typeof make>>[]) => {
+			const parts: ServerEntity[] = [];
+			const build = make(world, map, entity => {
+				parts.push(entity);
+				return entity;
+			});
+			for (const run of runs) build(...run);
+			return parts;
+		};
+	}
+	const wood = sections(createWoodenFenceMaker);
+	const stone = sections(createStoneWallFenceMaker);
+
+	type Attachment = boolean | 'halloween';
+	function addTree(name: string, x: number, y: number, variant: number, web: Attachment = false, spider: Attachment = false) {
+		const active = (value: Attachment) => value === 'halloween' ? isHalloween : value;
+		const parts = entities.tree(x, y, variant, active(web), active(spider) && !isWinter);
+		// Reserve the full seasonal group for bounds, cliffs and quotas without rolling a second spider animation.
+		const dormant = web || spider ? entities.tree(x, y, variant, !!web, !!spider, 0)
+			.filter(p => !parts.some(e => e.type === p.type)) : [];
+		addEditorScenery(world, map, name, parts, dormant);
 	}
 
 	function cliffNE(x: number, y: number) {
@@ -1895,32 +1900,34 @@ export function createMainMap(world: World): ServerMap {
 	const shortPlank = () => sample(entities.planksShort)!;
 
 	// barrel storage
-	addWoodenFence(100, 24, 6);
-	addWoodenFence(100, 24, 2, false, true, false);
-	addWoodenFence(100, 29, 3, false, false, true);
-	addWoodenFence(106, 24, 8, false, true, true);
-	addWoodenFence(100, 32, 6);
-	add(entities.barrel(104.56, 24.70));
-	add(entities.barrel(105.34, 25.08));
-	add(entities.barrel(104.90, 25.70));
-	add(entities.barrel(100.84, 24.50));
-	add(entities.barrel(101.75, 24.50));
-	add(entities.barrel(100.72, 31.25));
-	add(entities.barrel(101.44, 31.54));
-	add(entities.barrel(101.75, 30.75));
-	add(entities.barrel(105.25, 29.79));
-	add(entities.barrel(105.50, 30.71));
-	add(entities.barrel(105.25, 31.67));
-	add(entities.barrel(103.91, 31.04));
-	add(entities.barrel(106.94, 24.08));
-	add(entities.barrel(107.75, 24.88));
-	add(entities.barrel(105.59, 32.83));
-	add(entities.barrel(99.34, 24.13));
-	add(entities.barrel(99.41, 25.21));
-	add(entities.barrel(98.31, 24.88));
-	add(entities.lanternOn(100.50, 25.63));
-	add(entities.lanternOn(100.50, 28.96));
-	add(entities.lanternOn(105.53, 25.88));
+	scenery('fence-barrels', wood(
+		[100, 24, 6],
+		[100, 24, 2, false, true],
+		[100, 29, 3, false, false, true],
+		[106, 24, 8, false, true, true],
+		[100, 32, 6]
+	));
+	scenery('barrel-r8b', entities.barrel(104.56, 24.70));
+	scenery('barrel-r7k', entities.barrel(105.34, 25.08));
+	scenery('barrel-d4x', entities.barrel(104.90, 25.70));
+	scenery('barrel-g2n', entities.barrel(100.84, 24.50));
+	scenery('barrel-y8z', entities.barrel(101.75, 24.50));
+	scenery('barrel-g8b', entities.barrel(100.72, 31.25));
+	scenery('barrel-c9q', entities.barrel(101.44, 31.54));
+	scenery('barrel-p7z', entities.barrel(101.75, 30.75));
+	scenery('barrel-s4z', entities.barrel(105.25, 29.79));
+	scenery('barrel-d9x', entities.barrel(105.50, 30.71));
+	scenery('barrel-v7m', entities.barrel(105.25, 31.67));
+	scenery('barrel-c5g', entities.barrel(103.91, 31.04));
+	scenery('barrel-x8h', entities.barrel(106.94, 24.08));
+	scenery('barrel-z6j', entities.barrel(107.75, 24.88));
+	scenery('barrel-t7p', entities.barrel(105.59, 32.83));
+	scenery('barrel-g2d', entities.barrel(99.34, 24.13));
+	scenery('barrel-p8p', entities.barrel(99.41, 25.21));
+	scenery('barrel-j3v', entities.barrel(98.31, 24.88));
+	scenery('lantern-p2k', entities.lanternOn(100.50, 25.63));
+	scenery('lantern-j2b', entities.lanternOn(100.50, 28.96));
+	scenery('lantern-k7t', entities.lanternOn(105.53, 25.88));
 
 	// orchard / mine entrance
 	const mineEntrance = add(entities.mineEntrance(76.5, 23.08));
@@ -1940,78 +1947,82 @@ export function createMainMap(world: World): ServerMap {
 		add(entities.mineRailsH(74.5, 28));
 		add(entities.mineRailsH(73.5, 28));
 		add(entities.mineRailsEndLeft(72.5, 28.5));
-		add(entities.mineCart(74, 28));
+		scenery('mine-cart', entities.mineCart(74, 28));
 	}
 
-	add(entities.rock(79.09, 27.33));
+	scenery('rock-b7f', entities.rock(79.09, 27.33));
 	add(entities.rock2(79.47, 27.71));
 	add(entities.rock3(73.53, 27.21));
 	add(entities.rock2(73.88, 27.42));
-	add(entities.lanternOn(74.59, 29.20));
-	add(entities.lanternOn(78.88, 27.67));
-	add(createBoxOfLanterns(79.84, 29.00));
+	scenery('lantern-p4r', entities.lanternOn(74.59, 29.20));
+	scenery('lantern-c4n', entities.lanternOn(78.88, 27.67));
+	addEditorLanternBox(world, map, 'market-lanterns', createBoxOfLanterns(79.84, 29.00));
 
 	// addEntities(entities.tree5(74.25, 30.00, 0));
 	// addEntities(entities.tree5(78.53, 30.04, 0));
 	// addEntities(entities.tree5(76.34, 33.00, 1));
-	add(entities.tree5Stump(74.25, 30.00));
-	add(entities.tree5Stump(78.53, 30.04));
+	scenery('stump-north', entities.tree5Stump(74.25, 30.00));
+	scenery('stump-b2h', entities.tree5Stump(78.53, 30.04));
 
-	addEntities(entities.tree5(78.59, 36.63, 2));
-	addEntities(entities.tree4(80.97, 33.29, 1));
-	addEntities(entities.tree5(83.50, 36.54, 2));
-	addEntities(entities.tree5(83.16, 29.63, 0));
-	addEntities(entities.tree5(86.00, 33.00, 1));
-	addEntities(entities.tree5(87.75, 36.54, 2));
-	addEntities(entities.tree5(87.66, 29.54, 0));
-	addEntities(entities.tree5(73.91, 36.17, 1));
-	addEntities(entities.tree5(72.00, 32.83, 2));
-	addEntities(entities.tree5(69.59, 36.04, 0));
-	addWoodenFence(62, 38, 9);
-	addWoodenFence(71, 38, 1, false, true, true);
-	addWoodenFence(71, 39, 3);
-	addWoodenFence(78, 39, 3);
-	addWoodenFence(81, 39, 1, false, true, true);
-	addWoodenFence(81, 40, 9);
-	addWoodenFence(69, 43, 8);
-	addWoodenFence(90, 28, 12, false, false, true);
-	add(entities.lanternOn(77.97, 36.42));
-	add(entities.lanternOn(73.81, 39.21));
-	add(entities.box(81.91, 39.13));
-	add(entities.box(83.03, 39.50));
+	scenery('tree-q4k', entities.tree5(78.59, 36.63, 2));
+	scenery('tree-n2y', entities.tree4(80.97, 33.29, 1));
+	scenery('tree-k2n', entities.tree5(83.50, 36.54, 2));
+	scenery('tree-q6c', entities.tree5(83.16, 29.63, 0));
+	scenery('tree-n8x', entities.tree5(86.00, 33.00, 1));
+	scenery('tree-z6m', entities.tree5(87.75, 36.54, 2));
+	scenery('tree-m4q', entities.tree5(87.66, 29.54, 0));
+	scenery('tree-w2s', entities.tree5(73.91, 36.17, 1));
+	scenery('tree-w3x', entities.tree5(72.00, 32.83, 2));
+	scenery('tree-w6j', entities.tree5(69.59, 36.04, 0));
+	scenery('fence-market-west', wood([62, 38, 9], [71, 38, 1, false, true, true], [71, 39, 3]));
+	// The southern run draws random variants before the eastern return.
+	const eastMarket = wood([78, 39, 3], [81, 39, 1, false, true, true], [81, 40, 9]);
+	scenery('fence-market-south', wood([69, 43, 8]));
+	scenery('fence-market-east', [...eastMarket, ...wood([90, 28, 12, false, false, true])]);
+	scenery('lantern-d4s', entities.lanternOn(77.97, 36.42));
+	scenery('lantern-n5q', entities.lanternOn(73.81, 39.21));
+	addEditorScenery(world, map, 'market-box-west', entities.box(81.91, 39.13));
+	addEditorScenery(world, map, 'market-box-east', entities.box(83.03, 39.50));
 
 	// bridge
-	add(plank()(110.7, 36.60));
-	add(shortPlank()(112.56, 36.60));
-	add(shortPlank()(110.18, 37.08));
-	add(plank()(112.06, 37.08));
-	add(plank()(110.71, 37.58));
-	add(shortPlank()(112.59, 37.58));
-	add(shortPlank()(110.21, 38.08));
-	add(plank()(112.09, 38.08));
-	add(plank()(110.63, 38.58));
-	add(shortPlank()(112.50, 38.58));
-	add(entities.plankShadow(111.46, 38.50));
-	add(entities.pierLeg(111.46, 38.50));
+	map.woodenDecks = [rect(110, 37, 3, 3)];
+	const bridge = dockBuilder(add);
+	bridge.place(plank()(110.7, 36.60));
+	bridge.place(shortPlank()(112.56, 36.60));
+	bridge.place(shortPlank()(110.18, 37.08));
+	bridge.place(plank()(112.06, 37.08));
+	bridge.place(plank()(110.71, 37.58));
+	bridge.place(shortPlank()(112.59, 37.58));
+	bridge.place(shortPlank()(110.21, 38.08));
+	bridge.place(plank()(112.09, 38.08));
+	bridge.place(plank()(110.63, 38.58));
+	bridge.place(shortPlank()(112.50, 38.58));
+	bridge.place(entities.plankShadow(111.46, 38.50));
+	bridge.place(entities.pierLeg(111.46, 38.50));
 
-	add(entities.collider3x1(110, 36));
-	add(entities.collider3x1(110, 39));
+	bridge.place(entities.collider3x1(110, 36));
+	bridge.place(entities.collider3x1(110, 39));
+	const bridgeObstacles = new Set(ground);
+	bridge.register(map, 'river-bridge', rect(110, 36, 3, 4), map.woodenDecks.slice(), { bridgeObstacles });
 
 	// pier
+	// The deck overlaps the walkable water tiles; stairs, shore and the boat keep their own surface.
+	map.woodenDecks.push(rect(4, 71, 9, 3), rect(4, 74, 6, 1), rect(4, 75, 5, 1), rect(9, 70, 1, 1));
 	const pierX = 0;
 	const pierY = 8 / tileHeight;
 
-	add(createSignWithText(pierX + 8.5, pierY + 71.1, 'Party Island',
+	const pier = dockBuilder(add);
+	pier.place(createSignWithText(pierX + 8.5, pierY + 71.1, 'Party Island',
 		`Hop on the boat to travel to an island, that is unique to your party`));
 
-	add(entities.triggerBoat(7.5, 70)).trigger = (_, client) => goToMap(world, client, 'island');
+	pier.place(entities.triggerBoat(7.5, 70)).trigger = (_, client) => goToMap(world, client, 'island');
 
-	addEntities(entities.fullBoat(7, 69.66));
-	add(entities.pierLeg(pierX + 10, pierY + 72.6));
-	add(entities.pierLeg(pierX + 11.9, pierY + 72.6));
-	add(entities.pierLeg(pierX + 5, pierY + 74.6));
-	add(entities.pierLeg(pierX + 6.9, pierY + 74.6));
-	add(entities.pierLeg(pierX + 8.8, pierY + 74.6));
+	entities.fullBoat(7, 69.66).forEach(pier.place);
+	pier.place(entities.pierLeg(pierX + 10, pierY + 72.6));
+	pier.place(entities.pierLeg(pierX + 11.9, pierY + 72.6));
+	pier.place(entities.pierLeg(pierX + 5, pierY + 74.6));
+	pier.place(entities.pierLeg(pierX + 6.9, pierY + 74.6));
+	pier.place(entities.pierLeg(pierX + 8.8, pierY + 74.6));
 	const plankOffsets = [0, -1, 0, -2, -1, -1, 0, -2, -1].map(x => x / tileWidth);
 
 	for (let y = 0; y < 9; y++) {
@@ -2022,61 +2033,63 @@ export function createMainMap(world: World): ServerMap {
 		for (let x = 0; x < maxX; x++) {
 			if ((x === 0 && (y % 2)) || (x === (maxX - 1) && (y % 2))) {
 				const ox = x === 0 ? (18 / tileWidth) : (-18 / tileWidth);
-				add(shortPlank()(baseX + ox + x * plankWidth, baseY + y * plankHeight));
+				pier.place(shortPlank()(baseX + ox + x * plankWidth, baseY + y * plankHeight));
 			} else {
-				add(plank()(baseX + x * plankWidth, baseY + y * plankHeight));
+				pier.place(plank()(baseX + x * plankWidth, baseY + y * plankHeight));
 			}
 		}
 	}
 
-	add(entities.collider1x3(3.5, 69));
-	add(entities.collider1x3(3.5, 72));
-	add(entities.collider1x1(3.5, 75));
+	pier.place(entities.collider1x3(3.5, 69));
+	pier.place(entities.collider1x3(3.5, 72));
+	pier.place(entities.collider1x1(3.5, 75));
 
-	add(entities.collider3x1(4, 69));
-	add(entities.collider3x1(7, 69));
-	add(entities.collider1x1(9, 70));
-	add(entities.collider1x2(9.6, 69));
-	add(entities.collider3x1(10, 70.3));
-	add(entities.collider2x1(4, 70));
-	add(entities.collider1x3(4, 71));
-	add(entities.collider1x2(4, 73));
-	add(entities.collider1x2(4, 73));
-	add(entities.collider3x1(4, 75));
-	add(entities.collider3x1(7, 75));
-	add(entities.collider1x2(9, 73));
-	add(entities.collider3x1(10, 73));
+	pier.place(entities.collider3x1(4, 69));
+	pier.place(entities.collider3x1(7, 69));
+	pier.place(entities.collider1x1(9, 70));
+	pier.place(entities.collider1x2(9.6, 69));
+	pier.place(entities.collider3x1(10, 70.3));
+	pier.place(entities.collider2x1(4, 70));
+	pier.place(entities.collider1x3(4, 71));
+	pier.place(entities.collider1x2(4, 73));
+	pier.place(entities.collider1x2(4, 73));
+	pier.place(entities.collider3x1(4, 75));
+	pier.place(entities.collider3x1(7, 75));
+	pier.place(entities.collider1x2(9, 73));
+	pier.place(entities.collider3x1(10, 73));
 
-	add(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 6));
-	add(entities.plankShadowShort(pierX + 5.06, pierY + 74.08 - plankHeight * 4));
-	add(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 2));
-	add(entities.plankShadowShort(pierX + 5.06, pierY + 74.08));
+	pier.place(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 6));
+	pier.place(entities.plankShadowShort(pierX + 5.06, pierY + 74.08 - plankHeight * 4));
+	pier.place(entities.plankShadowShort(pierX + 5.09, pierY + 74.08 - plankHeight * 2));
+	pier.place(entities.plankShadowShort(pierX + 5.06, pierY + 74.08));
 
-	add(entities.plankShadowShort(pierX + 8.84, pierY + 74.12 - plankHeight * 2));
-	add(entities.plankShadowShort(pierX + 8.78, pierY + 74.12 - plankHeight));
-	add(entities.plankShadowShort(pierX + 8.81, pierY + 74.12));
+	pier.place(entities.plankShadowShort(pierX + 8.84, pierY + 74.12 - plankHeight * 2));
+	pier.place(entities.plankShadowShort(pierX + 8.78, pierY + 74.12 - plankHeight));
+	pier.place(entities.plankShadowShort(pierX + 8.81, pierY + 74.12));
 
-	add(entities.plankShadow(pierX + 11.68, pierY + 72.62));
-	add(entities.plankShadow2(pierX + 11.68 - plankWidth, pierY + 72.62));
-	add(entities.plankShadowShort(pierX + 13.5, pierY + 72.45));
+	pier.place(entities.plankShadow(pierX + 11.68, pierY + 72.62));
+	pier.place(entities.plankShadow2(pierX + 11.68 - plankWidth, pierY + 72.62));
+	pier.place(entities.plankShadowShort(pierX + 13.5, pierY + 72.45));
 
-	add(entities.plankShadow2(pierX + 5.75, pierY + 74.62));
-	add(entities.plankShadow(pierX + 5.75 + plankWidth, pierY + 74.62));
+	pier.place(entities.plankShadow2(pierX + 5.75, pierY + 74.62));
+	pier.place(entities.plankShadow(pierX + 5.75 + plankWidth, pierY + 74.62));
 
-	add(entities.lanternOn(pierX + 13.25, pierY + 70.83));
-	add(entities.lanternOn(pierX + 13.31, pierY + 73.04));
-	add(entities.lanternOn(pierX + 9.31, pierY + 73.10));
-	add(entities.lanternOn(pierX + 9.63, pierY + 70.88));
-	add(entities.lanternOn(pierX + 4.72, pierY + 70.96));
-	add(entities.lanternOn(pierX + 4.69, pierY + 74.96));
+	pier.place(entities.lanternOn(pierX + 13.25, pierY + 70.83));
+	pier.place(entities.lanternOn(pierX + 13.31, pierY + 73.04));
+	pier.place(entities.lanternOn(pierX + 9.31, pierY + 73.10));
+	pier.place(entities.lanternOn(pierX + 9.63, pierY + 70.88));
+	pier.place(entities.lanternOn(pierX + 4.72, pierY + 70.96));
+	pier.place(entities.lanternOn(pierX + 4.69, pierY + 74.96));
 
-	add(entities.barrel(pierX + 13.75, pierY + 73.71));
-	add(entities.barrel(pierX + 13.56, pierY + 74.46));
-	add(entities.barrel(pierX + 14.34, pierY + 74.17));
-	add(entities.barrel(pierX + 16.56, pierY + 76.62));
-	add(entities.barrel(pierX + 5.41, pierY + 71.21));
-	add(entities.barrel(pierX + 13.96, pierY + 67.67));
-	add(entities.barrel(pierX + 14.75, pierY + 67.96));
+	addEditorScenery(world, map, 'harbor-barrel-dock-north', entities.barrel(pierX + 13.75, pierY + 73.71));
+	addEditorScenery(world, map, 'harbor-barrel-dock-west', entities.barrel(pierX + 13.56, pierY + 74.46));
+	addEditorScenery(world, map, 'harbor-barrel-dock-east', entities.barrel(pierX + 14.34, pierY + 74.17));
+	addEditorScenery(world, map, 'harbor-barrel-southeast', entities.barrel(pierX + 16.56, pierY + 76.62));
+	addEditorScenery(world, map, 'harbor-barrel-boat', entities.barrel(pierX + 5.41, pierY + 71.21));
+	pier.register(map, 'harbor-pier', rect(3, 69, 11, 7), map.woodenDecks.slice(1),
+		{ route: 'Party Island', spawn: 'harbor', barrel: 'harbor-barrel-boat' });
+	addEditorScenery(world, map, 'harbor-barrel-road-west', entities.barrel(pierX + 13.96, pierY + 67.67));
+	addEditorScenery(world, map, 'harbor-barrel-road-east', entities.barrel(pierX + 14.75, pierY + 67.96));
 
 	// plants
 	add(entities.largeLeafedBush1(13.59, 64.79));
@@ -2324,115 +2337,114 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.largeLeafedBush3(109.38, 35.46));
 
 	// north-west hill
-	addEntities(entities.pine(37.91, 88.33, 0));
-	addEntities(entities.pine(39.91, 91.29, 0));
-	addEntities(entities.pine(15.53, 83.54, 0));
-	addEntities(entities.pine(17.91, 82.17, 0));
-	addEntities(entities.pine(21.59, 86.71, 0));
-	addEntities(entities.pine(27.56, 81.38, 0));
-	addEntities(entities.pine(2.88, 36.17, 0));
-	addEntities(entities.pine(4.34, 40.79, 0));
-	addEntities(entities.pine(2.59, 56.46, 0));
-	addEntities(entities.pine(0.72, 53.33, 0));
-	addEntities(entities.pine(8.72, 26.92, 0));
-	addEntities(entities.pine(10.19, 29.46, 0));
-	addEntities(entities.pine(3.38, 20.33, 0));
-	add(entities.lanternOn(7.06, 17.92));
-	add(entities.lanternOn(7.78, 22.96));
-	add(entities.lanternOn(11.72, 19.04));
-	add(entities.boxLanterns(5.66, 21.88)).interact = giveLantern;
-	addStoneWall(6, 32, 3);
-	addStoneWall(6, 32, 4, false, true, true);
-	addStoneWall(12, 32, 1, false, true);
-	addStoneWall(12, 38, 1, false, false, true);
-	addStoneWall(6, 40, 3);
-	add(entities.barrel(11.34, 33.08));
-	add(entities.barrel(10.31, 33.46));
-	add(entities.barrel(11.22, 33.96));
-	add(entities.barrel(6.63, 39.08));
-	add(entities.barrel(7.75, 39.21));
-	add(entities.lanternOnWall(7.97, 32.29));
-	add(entities.lanternOnWall(10.00, 40.33));
-	add(entities.lanternOnWall(6.00, 36.33));
-	add(entities.lanternOnWall(12.00, 34.33));
+	scenery('pine-p8j', entities.pine(37.91, 88.33, 0));
+	scenery('pine-w3s', entities.pine(39.91, 91.29, 0));
+	scenery('pine-j8z', entities.pine(15.53, 83.54, 0));
+	scenery('pine-f5v', entities.pine(17.91, 82.17, 0));
+	scenery('pine-g8f', entities.pine(21.59, 86.71, 0));
+	scenery('pine-d3m', entities.pine(27.56, 81.38, 0));
+	scenery('pine-d3p', entities.pine(2.88, 36.17, 0));
+	scenery('pine-c5b', entities.pine(4.34, 40.79, 0));
+	scenery('pine-r4x', entities.pine(2.59, 56.46, 0));
+	scenery('pine-x7x', entities.pine(0.72, 53.33, 0));
+	scenery('pine-p6c', entities.pine(8.72, 26.92, 0));
+	scenery('pine-b2f', entities.pine(10.19, 29.46, 0));
+	scenery('pine-w3f', entities.pine(3.38, 20.33, 0));
+	scenery('lantern-m6z', entities.lanternOn(7.06, 17.92));
+	scenery('lantern-z8d', entities.lanternOn(7.78, 22.96));
+	scenery('lantern-j9k', entities.lanternOn(11.72, 19.04));
+	lanternBox('west-road', 5.66, 21.88);
+	scenery('wall-north-west', [
+		...stone(
+			[6, 32, 3],
+			[6, 32, 4, false, true, true],
+			[12, 32, 1, false, true],
+			[12, 38, 1, false, false, true],
+			[6, 40, 3]
+		),
+		entities.lanternOnWall(7.97, 32.29),
+		entities.lanternOnWall(10.00, 40.33),
+		entities.lanternOnWall(6.00, 36.33),
+		entities.lanternOnWall(12.00, 34.33),
+	]);
+	scenery('barrel-k2s', entities.barrel(11.34, 33.08));
+	scenery('barrel-c5r', entities.barrel(10.31, 33.46));
+	scenery('barrel-v9v', entities.barrel(11.22, 33.96));
+	scenery('barrel-w8h', entities.barrel(6.63, 39.08));
+	scenery('barrel-v2g', entities.barrel(7.75, 39.21));
 
 	// north hill
-	addWoodenFence(52, 12.5, 11);
-	addWoodenFence(104.25, 9.25, 2, false, false, true);
-	addWoodenFence(101.25, 11.25, 3);
+	scenery('fence-hill-west', wood([52, 12.5, 11]));
+	scenery('fence-hill-east', wood([104.25, 9.25, 2, false, false, true], [101.25, 11.25, 3]));
 
 	// bridge
-	addWoodenFence(104, 36, 5);
-	addWoodenFence(105, 41, 3);
+	scenery('fence-bridge-north', wood([104, 36, 5]));
+	scenery('fence-bridge-south', wood([105, 41, 3]));
 
 	// north-east fields
-	addWoodenFence(116, 13, 9);
-	addWoodenFence(116, 13, 11, false, true, true);
-	addWoodenFence(116, 24, 2);
-	addWoodenFence(118, 24, 2, false, true, true);
-	addWoodenFence(118, 26, 7);
-	addWoodenFence(125, 13, 6, false, true);
-	addWoodenFence(125, 22, 4, false, false, true);
-	addWoodenFence(140, 25, 12);
-	addWoodenFence(140, 25, 9, false, true, true);
-	addWoodenFence(152, 25, 9, false, true, true);
-	addWoodenFence(140, 34, 5);
-	addWoodenFence(148, 34, 4);
+	scenery('carrot-field', wood(
+		[116, 13, 9],
+		[116, 13, 11, false, true, true],
+		[116, 24, 2],
+		[118, 24, 2, false, true, true],
+		[118, 26, 7],
+		[125, 13, 6, false, true],
+		[125, 22, 4, false, false, true]
+	));
+	scenery('fence-east-field', wood([140, 25, 12], [140, 25, 9, false, true, true], [152, 25, 9, false, true, true], [140, 34, 5], [148, 34, 4]));
 
 	// harbor
-	addStoneWall(13.2, 67, 1);
-	addStoneWall(15.2, 61, 3, false, false, true);
-	addStoneWall(20, 64, 3, false, false, true);
-	addStoneWall(20, 70, 4);
-	addStoneWall(16, 76, 3);
+	scenery('wall-harbor-west', stone([13.2, 67, 1], [15.2, 61, 3, false, false, true]));
+	scenery('wall-harbor-east', stone([20, 64, 3, false, false, true], [20, 70, 4]));
+	scenery('wall-harbor-south', stone([16, 76, 3]));
 
 	// north hills
-	addEntities(entities.tree(15.06, 48.38, 0));
-	addEntities(entities.tree(12.25, 44.21, 1 + 8));
-	addEntities(entities.tree(29.50, 41.29, 2));
-	addEntities(entities.tree(24.88, 37.67, 0 + 4));
-	addEntities(entities.tree(45.91, 28.38, 1));
-	addEntities(entities.tree(42.94, 24.33, 2));
-	addEntities(entities.tree(31.78, 24.71, 0));
-	addEntities(entities.tree(29.53, 22.29, 1 + 4));
-	addEntities(entities.tree(26.69, 26.50, 2));
-	addEntities(entities.tree(41.69, 13.25, 0));
-	addEntities(entities.tree(65.13, 23.38, 1 + 8));
-	addEntities(entities.tree(69.81, 19.75, 2 + 8));
-	addEntities(entities.tree(70.91, 22.00, 0 + 4));
-	addEntities(entities.tree(67.63, 28.33, 1));
-	addEntities(entities.tree(62.84, 31.67, 2 + 4));
-	addEntities(entities.tree(108.62, 8.71, 0));
-	addEntities(entities.tree(105.09, 16.96, 1));
-	addEntities(entities.tree(103.03, 19.25, 2 + 8));
-	addEntities(entities.tree(107.81, 23.50, 0 + 4));
-	addEntities(entities.tree(97.81, 38.63, 1));
-	addEntities(entities.tree(108.63, 35.13, 2));
-	addEntities(entities.tree(61.13, 43.67, 0));
-	addEntities(entities.tree(24.44, 7.92, 0 + 4));
-	addEntities(entities.tree(23.06, 16.54, 1 + 8));
-	addEntities(entities.tree(24.66, 19.46, 2));
-	addEntities(entities.tree(38.97, 6.96, 0));
-	addEntities(entities.tree(41.19, 4.54, 1));
-	addEntities(entities.tree(62.44, 2.96, 2 + 4));
-	addEntities(entities.tree(58.50, 6.38, 0 + 4));
-	addEntities(entities.tree(75.19, 5.04, 1 + 8));
-	addEntities(entities.tree(89.91, 4.00, 2));
-	addEntities(entities.tree(104.47, 6.58, 0));
-	addEntities(entities.tree(102.53, 3.42, 1));
-	addEntities(entities.tree(21.72, 6.04, 2 + 4));
-	addEntities(entities.tree(12.06, 10.75, 0 + 8));
-	addEntities(entities.tree(9.66, 6.46, 1));
-	addEntities(entities.tree5(13.50, 7.63, 0));
-	addEntities(entities.tree5(21.22, 20.17, 1));
-	addEntities(entities.tree5(43.88, 6.79, 2));
-	addEntities(entities.tree5(62.53, 5.88, 0));
-	addEntities(entities.tree5(72.44, 7.29, 1));
-	addEntities(entities.tree5(100.38, 5.63, 2));
-	addEntities(entities.pine(1.66, 6.29, 0));
-	addEntities(entities.pine(3.91, 9.67, 0));
-	addEntities(entities.pine(1.59, 24.67, 0));
-	addEntities(entities.pine(26.75, 4.13, 0));
+	scenery('tree-z6z', entities.tree(15.06, 48.38, 0));
+	scenery('tree-s9q', entities.tree(12.25, 44.21, 1 + 8));
+	scenery('tree-v9b', entities.tree(29.50, 41.29, 2));
+	scenery('tree-v4b', entities.tree(24.88, 37.67, 0 + 4));
+	scenery('tree-p5m', entities.tree(45.91, 28.38, 1));
+	scenery('tree-h4v', entities.tree(42.94, 24.33, 2));
+	scenery('tree-h9b', entities.tree(31.78, 24.71, 0));
+	scenery('tree-g8b', entities.tree(29.53, 22.29, 1 + 4));
+	scenery('tree-w9s', entities.tree(26.69, 26.50, 2));
+	scenery('tree-y6m', entities.tree(41.69, 13.25, 0));
+	scenery('tree-d9h', entities.tree(65.13, 23.38, 1 + 8));
+	scenery('tree-q2b', entities.tree(69.81, 19.75, 2 + 8));
+	scenery('tree-y8x', entities.tree(70.91, 22.00, 0 + 4));
+	scenery('tree-j2b', entities.tree(67.63, 28.33, 1));
+	scenery('tree-y8k', entities.tree(62.84, 31.67, 2 + 4));
+	scenery('tree-m3h', entities.tree(108.62, 8.71, 0));
+	scenery('tree-d3v', entities.tree(105.09, 16.96, 1));
+	scenery('tree-n8t', entities.tree(103.03, 19.25, 2 + 8));
+	scenery('tree-d6j', entities.tree(107.81, 23.50, 0 + 4));
+	scenery('tree-s6r', entities.tree(97.81, 38.63, 1));
+	scenery('tree-h7g', entities.tree(108.63, 35.13, 2));
+	scenery('tree-m7g', entities.tree(61.13, 43.67, 0));
+	scenery('tree-k4n', entities.tree(24.44, 7.92, 0 + 4));
+	scenery('tree-q8j', entities.tree(23.06, 16.54, 1 + 8));
+	scenery('tree-s8p', entities.tree(24.66, 19.46, 2));
+	scenery('tree-w7g', entities.tree(38.97, 6.96, 0));
+	scenery('tree-r9p', entities.tree(41.19, 4.54, 1));
+	scenery('tree-v9h', entities.tree(62.44, 2.96, 2 + 4));
+	scenery('tree-g9g', entities.tree(58.50, 6.38, 0 + 4));
+	scenery('tree-k4f', entities.tree(75.19, 5.04, 1 + 8));
+	scenery('tree-b8h', entities.tree(89.91, 4.00, 2));
+	scenery('tree-h9h', entities.tree(104.47, 6.58, 0));
+	scenery('tree-r6j', entities.tree(102.53, 3.42, 1));
+	scenery('tree-y3z', entities.tree(21.72, 6.04, 2 + 4));
+	scenery('tree-n9d', entities.tree(12.06, 10.75, 0 + 8));
+	scenery('tree-y5q', entities.tree(9.66, 6.46, 1));
+	scenery('tree-b6z', entities.tree5(13.50, 7.63, 0));
+	scenery('tree-d6d', entities.tree5(21.22, 20.17, 1));
+	scenery('tree-g4g', entities.tree5(43.88, 6.79, 2));
+	scenery('tree-b3j', entities.tree5(62.53, 5.88, 0));
+	scenery('tree-r5q', entities.tree5(72.44, 7.29, 1));
+	scenery('tree-y5m', entities.tree5(100.38, 5.63, 2));
+	scenery('pine-w7r', entities.pine(1.66, 6.29, 0));
+	scenery('pine-y2w', entities.pine(3.91, 9.67, 0));
+	scenery('pine-c9k', entities.pine(1.59, 24.67, 0));
+	scenery('pine-m9k', entities.pine(26.75, 4.13, 0));
 
 	// north-east fields
 	add(entities.pumpkin(142.84, 27.29));
@@ -2448,234 +2460,234 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.pumpkin(149.91, 32.29));
 	add(entities.pumpkin(150.38, 31.54));
 	add(entities.pumpkin(144.44, 30.29));
-	addEntities(entities.tree(153.59, 24.96, 0));
-	addEntities(entities.tree(153.28, 5.58, 1 + 4));
-	addEntities(entities.tree(155.03, 8.08, 2 + 8));
-	addEntities(entities.tree(149.78, 11.13, 0));
-	addEntities(entities.tree(124.56, 11.67, 1));
-	addEntities(entities.tree(121.00, 7.25, 2 + 4));
-	addEntities(entities.tree(114.47, 21.38, 0 + 8));
-	addEntities(entities.tree(136.50, 5.79, 1 + 4));
-	addEntities(entities.tree(138.53, 4.04, 2));
-	addEntities(entities.tree(140.72, 9.58, 0));
-	addEntities(entities.tree(138.22, 25.13, 1 + 4));
-	addEntities(entities.tree(140.09, 23.54, 2 + 8));
-	addEntities(entities.tree(125.72, 36.83, 0));
-	addEntities(entities.tree(116.44, 35.00, 1));
-	addEntities(entities.tree(117.53, 33.17, 2 + 4));
-	addEntities(entities.pine(141.28, 37.29, 0));
-	addEntities(entities.pine(155.88, 34.67, 0));
-	addEntities(entities.pine(135.19, 34.88, 0));
-	addEntities(entities.pine(155.16, 11.54, 0));
-	addEntities(entities.pine(149.75, 17.25, 0));
-	addEntities(entities.pine(151.88, 19.79, 0));
+	scenery('tree-y9q', entities.tree(153.59, 24.96, 0));
+	scenery('tree-x9c', entities.tree(153.28, 5.58, 1 + 4));
+	scenery('tree-n7c', entities.tree(155.03, 8.08, 2 + 8));
+	scenery('tree-q9k', entities.tree(149.78, 11.13, 0));
+	scenery('tree-f8k', entities.tree(124.56, 11.67, 1));
+	scenery('tree-m9f', entities.tree(121.00, 7.25, 2 + 4));
+	scenery('tree-h9y', entities.tree(114.47, 21.38, 0 + 8));
+	scenery('tree-p3g', entities.tree(136.50, 5.79, 1 + 4));
+	scenery('tree-t9f', entities.tree(138.53, 4.04, 2));
+	scenery('tree-j4w', entities.tree(140.72, 9.58, 0));
+	scenery('tree-s2w', entities.tree(138.22, 25.13, 1 + 4));
+	scenery('tree-m2q', entities.tree(140.09, 23.54, 2 + 8));
+	scenery('tree-m5j', entities.tree(125.72, 36.83, 0));
+	scenery('tree-s5j', entities.tree(116.44, 35.00, 1));
+	scenery('tree-y9b', entities.tree(117.53, 33.17, 2 + 4));
+	scenery('pine-g2n', entities.pine(141.28, 37.29, 0));
+	scenery('pine-h7k', entities.pine(155.88, 34.67, 0));
+	scenery('pine-j9x', entities.pine(135.19, 34.88, 0));
+	scenery('pine-d6t', entities.pine(155.16, 11.54, 0));
+	scenery('pine-t8n', entities.pine(149.75, 17.25, 0));
+	scenery('pine-y9z', entities.pine(151.88, 19.79, 0));
 
 	// harbor road
-	addEntities(entities.tree(12.91, 64.13, 0));
-	addEntities(entities.tree(30.03, 77.58, 1));
-	addEntities(entities.tree(21.22, 69.17, 2));
-	addEntities(entities.tree(30.69, 53.00, 0));
-	addEntities(entities.tree(33.72, 69.96, 1));
-	addEntities(entities.tree(30.94, 64.96, 2));
-	addEntities(entities.tree(39.72, 82.25, 0));
-	addEntities(entities.tree(10.81, 59.25, 1));
-	addEntities(entities.pine(37.78, 58.79, 0));
+	scenery('tree-b6k', entities.tree(12.91, 64.13, 0));
+	scenery('tree-b7c', entities.tree(30.03, 77.58, 1));
+	scenery('tree-z2t', entities.tree(21.22, 69.17, 2));
+	scenery('tree-m8f', entities.tree(30.69, 53.00, 0));
+	scenery('tree-t9b', entities.tree(33.72, 69.96, 1));
+	scenery('tree-s5f', entities.tree(30.94, 64.96, 2));
+	scenery('tree-q2f', entities.tree(39.72, 82.25, 0));
+	scenery('tree-z5j', entities.tree(10.81, 59.25, 1));
+	scenery('pine-q7x', entities.pine(37.78, 58.79, 0));
 
 	// south-west forest
-	addEntities(entities.pine(28.22, 132.04, 0));
-	addEntities(entities.pine(30.91, 130.67, 0));
-	addEntities(entities.pine(32.03, 145.79, 0));
-	addEntities(entities.pine(27.75, 152.04, 0));
-	addEntities(entities.pine(28.59, 113.42, 0));
-	addEntities(entities.pine(40.34, 119.54, 0));
-	addEntities(entities.pine(18.75, 114.63, 0));
-	addEntities(entities.pine(16.69, 117.79, 0));
-	addEntities(entities.pine(20.91, 122.38, 0));
-	addEntities(entities.pine(23.31, 121.71, 0));
-	addEntities(entities.pine(23.69, 126.58, 0));
-	addEntities(entities.pine(6.25, 141.58, 0));
-	addEntities(entities.pine(4.66, 147.21, 0));
-	addEntities(entities.pine(8.06, 144.71, 0));
-	addEntities(entities.pine(3.47, 123.46, 0));
-	addEntities(entities.pine(35.00, 105.04, 0));
-	addEntities(entities.pine(32.00, 101.96, 0));
-	addEntities(entities.pine(16.69, 96.46, 0));
-	addEntities(entities.pine(17.75, 100.00, 0));
-	addEntities(entities.pine(21.03, 95.13, 0));
-	addEntities(entities.pine(36.94, 134.46, 0));
-	addEntities(entities.pine(37.75, 136.83, 0));
-	add(entities.rock(20.84, 98.25));
-	add(entities.rock(29.09, 119.00));
-	add(entities.rock(36.81, 141.83));
-	add(entities.rock(10.00, 149.58));
-	add(entities.rock(5.53, 121.88));
-	add(entities.rock(3.28, 103.38));
-	add(entities.rock(36.84, 122.42));
-	add(entities.lanternOn(33.19, 135.83));
-	add(entities.lanternOn(28.16, 135.38));
-	add(entities.lanternOn(26.41, 137.92));
-	add(entities.lanternOn(26.91, 143.96));
-	add(entities.lanternOn(34.25, 140.50));
-	add(entities.lanternOn(30.88, 143.71));
-	add(entities.lanternOn(20.63, 146.96));
-	add(entities.lanternOn(15.06, 147.46));
-	add(entities.lanternOn(14.94, 152.50));
-	add(entities.lanternOn(19.13, 154.92));
-	add(entities.lanternOn(21.00, 152.71));
-	add(entities.lanternOn(29.84, 105.04));
-	add(entities.lanternOn(24.34, 108.92));
-	add(entities.lanternOn(29.59, 109.92));
-	add(entities.boxLanterns(15.66, 154.88)).interact = giveLantern;
-	add(entities.boxLanterns(31.72, 134.50)).interact = giveLantern;
-	add(entities.boxLanterns(138.97, 27.33)).interact = giveLantern;
-	add(entities.boxLanterns(139.47, 10.83)).interact = giveLantern;
-	add(entities.treeStump1(23.09, 145.67));
-	add(entities.treeStump2(30.78, 132.92));
-	add(entities.treeStump1(35.31, 143.04));
-	add(entities.treeStump2(18.31, 124.13));
-	add(entities.treeStump1(7.50, 147.38));
-	add(entities.treeStump2(5.22, 128.71));
-	add(entities.treeStump1(22.22, 147.25));
-	add(entities.treeStump2(24.91, 149.33));
-	add(entities.treeStump1(9.63, 139.50));
-	add(entities.treeStump2(11.59, 141.79));
-	add(entities.treeStump1(12.16, 139.67));
-	add(entities.treeStump2(17.09, 125.88));
-	addEntities(entities.pine(12.81, 133.33, 0));
-	addEntities(entities.pine(9.38, 115.92, 0));
-	addEntities(entities.pine(11.63, 112.17, 0));
-	addEntities(entities.pine(20.56, 134.58, 0));
-	addEntities(entities.pine(21.81, 156.33, 0));
-	addEntities(entities.pine5(10.94, 136.04, 0));
-	addEntities(entities.pine5(24.44, 158.46, 0));
-	addEntities(entities.pine5(22.47, 133.29, 0));
-	addEntities(entities.pine5(10.47, 110.38, 0));
-	addEntities(entities.pine4(9.72, 133.50, 0));
-	addEntities(entities.pine4(23.88, 136.75, 0));
-	addEntities(entities.pine4(19.63, 158.33, 0));
-	add(entities.treeStump1(13.66, 104.42));
-	add(entities.treeStump1(29.03, 100.88));
-	add(entities.treeStump1(3.19, 110.88));
-	add(entities.treeStump1(35.56, 92.04));
-	add(entities.treeStump1(13.13, 88.33));
-	add(entities.treeStump1(34.81, 90.54));
-	add(entities.treeStump1(38.59, 115.58));
-	addWoodenFence(9, 95.5, 5);
-	addWoodenFence(13.5, 90, 1, false, false, true);
-	addWoodenFence(13.5, 91, 3);
-	add(entities.lanternOn(12.69, 90.08));
-	add(entities.lanternOn(8.88, 94.42));
-	add(entities.lanternOn(8.97, 90.75));
-	add(entities.boxLanterns(12.38, 87.96)).interact = giveLantern;
-	addEntities(entities.pine(72.63, 153.08, 0));
-	addEntities(entities.pine(70.41, 157.92, 0));
+	scenery('pine-z5w', entities.pine(28.22, 132.04, 0));
+	scenery('pine-n3s', entities.pine(30.91, 130.67, 0));
+	scenery('pine-f2g', entities.pine(32.03, 145.79, 0));
+	scenery('pine-n2c', entities.pine(27.75, 152.04, 0));
+	scenery('pine-t2z', entities.pine(28.59, 113.42, 0));
+	scenery('pine-v4w', entities.pine(40.34, 119.54, 0));
+	scenery('pine-f9m', entities.pine(18.75, 114.63, 0));
+	scenery('pine-p9z', entities.pine(16.69, 117.79, 0));
+	scenery('pine-q6x', entities.pine(20.91, 122.38, 0));
+	scenery('pine-t2m', entities.pine(23.31, 121.71, 0));
+	scenery('pine-y2j', entities.pine(23.69, 126.58, 0));
+	scenery('pine-f4v', entities.pine(6.25, 141.58, 0));
+	scenery('pine-r4g', entities.pine(4.66, 147.21, 0));
+	scenery('pine-z8v', entities.pine(8.06, 144.71, 0));
+	scenery('pine-y2k', entities.pine(3.47, 123.46, 0));
+	scenery('pine-b5v', entities.pine(35.00, 105.04, 0));
+	scenery('pine-t8j', entities.pine(32.00, 101.96, 0));
+	scenery('pine-h5b', entities.pine(16.69, 96.46, 0));
+	scenery('pine-r8z', entities.pine(17.75, 100.00, 0));
+	scenery('pine-b8h', entities.pine(21.03, 95.13, 0));
+	scenery('pine-d6p', entities.pine(36.94, 134.46, 0));
+	scenery('pine-z9d', entities.pine(37.75, 136.83, 0));
+	scenery('rock-h2c', entities.rock(20.84, 98.25));
+	scenery('rock-s4c', entities.rock(29.09, 119.00));
+	scenery('rock-k2q', entities.rock(36.81, 141.83));
+	scenery('rock-n2h', entities.rock(10.00, 149.58));
+	scenery('rock-d9s', entities.rock(5.53, 121.88));
+	scenery('rock-w9r', entities.rock(3.28, 103.38));
+	scenery('rock-d3h', entities.rock(36.84, 122.42));
+	scenery('lantern-v6m', entities.lanternOn(33.19, 135.83));
+	scenery('lantern-m2b', entities.lanternOn(28.16, 135.38));
+	scenery('lantern-v7r', entities.lanternOn(26.41, 137.92));
+	scenery('lantern-z7k', entities.lanternOn(26.91, 143.96));
+	scenery('lantern-k8z', entities.lanternOn(34.25, 140.50));
+	scenery('lantern-f2k', entities.lanternOn(30.88, 143.71));
+	scenery('lantern-w9r', entities.lanternOn(20.63, 146.96));
+	scenery('lantern-q6r', entities.lanternOn(15.06, 147.46));
+	scenery('lantern-g3f', entities.lanternOn(14.94, 152.50));
+	scenery('lantern-g5c', entities.lanternOn(19.13, 154.92));
+	scenery('lantern-d8m', entities.lanternOn(21.00, 152.71));
+	scenery('lantern-x7h', entities.lanternOn(29.84, 105.04));
+	scenery('lantern-f2q', entities.lanternOn(24.34, 108.92));
+	scenery('lantern-f9c', entities.lanternOn(29.59, 109.92));
+	lanternBox('south-west', 15.66, 154.88);
+	lanternBox('west-grove', 31.72, 134.50);
+	lanternBox('east-farm', 138.97, 27.33);
+	lanternBox('north-east', 139.47, 10.83);
+	scenery('stump-y7g', entities.treeStump1(23.09, 145.67));
+	scenery('stump-j9h', entities.treeStump2(30.78, 132.92));
+	scenery('stump-y2r', entities.treeStump1(35.31, 143.04));
+	scenery('stump-k4k', entities.treeStump2(18.31, 124.13));
+	scenery('stump-r7j', entities.treeStump1(7.50, 147.38));
+	scenery('stump-t1r', entities.treeStump2(5.22, 128.71));
+	scenery('stump-c9z', entities.treeStump1(22.22, 147.25));
+	scenery('stump-w8r', entities.treeStump2(24.91, 149.33));
+	scenery('stump-q7x', entities.treeStump1(9.63, 139.50));
+	scenery('stump-h5z', entities.treeStump2(11.59, 141.79));
+	scenery('stump-g9v', entities.treeStump1(12.16, 139.67));
+	scenery('stump-k7d', entities.treeStump2(17.09, 125.88));
+	scenery('pine-k4g', entities.pine(12.81, 133.33, 0));
+	scenery('pine-q2w', entities.pine(9.38, 115.92, 0));
+	scenery('pine-y9j', entities.pine(11.63, 112.17, 0));
+	scenery('pine-d5h', entities.pine(20.56, 134.58, 0));
+	scenery('pine-n4p', entities.pine(21.81, 156.33, 0));
+	scenery('pine-k8y', entities.pine5(10.94, 136.04, 0));
+	scenery('pine-p5c', entities.pine5(24.44, 158.46, 0));
+	scenery('pine-n9s', entities.pine5(22.47, 133.29, 0));
+	scenery('pine-x3w', entities.pine5(10.47, 110.38, 0));
+	scenery('pine-g3v', entities.pine4(9.72, 133.50, 0));
+	scenery('pine-s2n', entities.pine4(23.88, 136.75, 0));
+	scenery('pine-r5c', entities.pine4(19.63, 158.33, 0));
+	scenery('stump-q6b', entities.treeStump1(13.66, 104.42));
+	scenery('stump-v8t', entities.treeStump1(29.03, 100.88));
+	scenery('stump-k5c', entities.treeStump1(3.19, 110.88));
+	scenery('stump-x7w', entities.treeStump1(35.56, 92.04));
+	scenery('stump-h8k', entities.treeStump1(13.13, 88.33));
+	scenery('stump-f9g', entities.treeStump1(34.81, 90.54));
+	scenery('stump-v3c', entities.treeStump1(38.59, 115.58));
+	scenery('fence-west-bank', wood([9, 95.5, 5]));
+	scenery('fence-west-turn', wood([13.5, 90, 1, false, false, true], [13.5, 91, 3]));
+	scenery('lantern-h6j', entities.lanternOn(12.69, 90.08));
+	scenery('lantern-t3w', entities.lanternOn(8.88, 94.42));
+	scenery('lantern-f3c', entities.lanternOn(8.97, 90.75));
+	lanternBox('pier-road', 12.38, 87.96);
+	scenery('pine-q9q', entities.pine(72.63, 153.08, 0));
+	scenery('pine-f7s', entities.pine(70.41, 157.92, 0));
 
-	addEntities(entities.pine5(4.84, 125.75, 0));
-	addEntities(entities.pine5(30.91, 154.46, 0));
-	addEntities(entities.pine5(42.56, 155.46, 0));
-	addEntities(entities.pine5(31.88, 106.21, 0));
-	addEntities(entities.pine5(1.28, 128.04, 0));
-	addEntities(entities.pine5(15.59, 87.58, 0));
-	addEntities(entities.pine5(37.41, 94.33, 0));
-	addEntities(entities.pine5(29.63, 84.88, 0));
-	addEntities(entities.pine5(13.41, 101.63, 0));
-	addEntities(entities.pine5(4.25, 108.21, 0));
-	addEntities(entities.pine5(27.28, 115.88, 0));
-	addEntities(entities.pine5(36.00, 139.08, 0));
-	addEntities(entities.pine5(36.41, 61.08, 0));
-	addEntities(entities.pine5(26.69, 57.04, 0));
-	addEntities(entities.pine5(6.28, 54.46, 0));
-	addEntities(entities.pine5(7.22, 43.50, 0));
-	addEntities(entities.pine5(6.41, 30.54, 0));
-	addEntities(entities.pine5(7.88, 14.13, 0));
-	addEntities(entities.pine5(132.75, 38.08, 0));
-	addEntities(entities.pine5(148.16, 21.42, 0));
-	addEntities(entities.pine5(157.44, 14.13, 0));
-	addEntities(entities.pine5(154.25, 32.38, 0));
+	scenery('pine-t9z', entities.pine5(4.84, 125.75, 0));
+	scenery('pine-y6s', entities.pine5(30.91, 154.46, 0));
+	scenery('pine-p7n', entities.pine5(42.56, 155.46, 0));
+	scenery('pine-h8g', entities.pine5(31.88, 106.21, 0));
+	scenery('pine-n7n', entities.pine5(1.28, 128.04, 0));
+	scenery('pine-f3w', entities.pine5(15.59, 87.58, 0));
+	scenery('pine-f4f', entities.pine5(37.41, 94.33, 0));
+	scenery('pine-t8f', entities.pine5(29.63, 84.88, 0));
+	scenery('pine-b8c', entities.pine5(13.41, 101.63, 0));
+	scenery('pine-v2x', entities.pine5(4.25, 108.21, 0));
+	scenery('pine-z2z', entities.pine5(27.28, 115.88, 0));
+	scenery('pine-m7p', entities.pine5(36.00, 139.08, 0));
+	scenery('pine-h9j', entities.pine5(36.41, 61.08, 0));
+	scenery('pine-z8f', entities.pine5(26.69, 57.04, 0));
+	scenery('pine-b4m', entities.pine5(6.28, 54.46, 0));
+	scenery('pine-q7v', entities.pine5(7.22, 43.50, 0));
+	scenery('pine-t4r', entities.pine5(6.41, 30.54, 0));
+	scenery('pine-z6c', entities.pine5(7.88, 14.13, 0));
+	scenery('pine-v7k', entities.pine5(132.75, 38.08, 0));
+	scenery('pine-k9y', entities.pine5(148.16, 21.42, 0));
+	scenery('pine-t6x', entities.pine5(157.44, 14.13, 0));
+	scenery('pine-h5k', entities.pine5(154.25, 32.38, 0));
 
-	addEntities(entities.tree5(41.69, 85.00, 0));
-	addEntities(entities.tree5(24.91, 79.29, 1));
-	addEntities(entities.tree5(24.06, 68.17, 2));
-	addEntities(entities.tree5(10.00, 62.00, 0));
-	addEntities(entities.tree5(8.94, 47.38, 1));
-	addEntities(entities.tree5(33.06, 56.04, 2));
-	addEntities(entities.tree5(32.94, 35.21, 0));
-	addEntities(entities.tree5(39.88, 15.58, 1));
-	addEntities(entities.tree5(42.38, 29.96, 2));
-	addEntities(entities.tree5(69.53, 30.46, 0));
-	addEntities(entities.tree5(85.94, 21.08, 1));
-	addEntities(entities.tree5(84.38, 23.33, 2));
-	addEntities(entities.tree5(103.91, 22.46, 0));
-	addEntities(entities.tree5(110.50, 33.71, 1));
-	addEntities(entities.tree5(103.63, 46.04, 2));
-	addEntities(entities.tree5(62.81, 46.25, 0));
+	scenery('tree-c3p', entities.tree5(41.69, 85.00, 0));
+	scenery('tree-g9b', entities.tree5(24.91, 79.29, 1));
+	scenery('tree-z4g', entities.tree5(24.06, 68.17, 2));
+	scenery('tree-j7c', entities.tree5(10.00, 62.00, 0));
+	scenery('tree-z3b', entities.tree5(8.94, 47.38, 1));
+	scenery('tree-c5j', entities.tree5(33.06, 56.04, 2));
+	scenery('tree-s6c', entities.tree5(32.94, 35.21, 0));
+	scenery('tree-v7s', entities.tree5(39.88, 15.58, 1));
+	scenery('tree-g4z', entities.tree5(42.38, 29.96, 2));
+	scenery('tree-t2z', entities.tree5(69.53, 30.46, 0));
+	scenery('tree-k8j', entities.tree5(85.94, 21.08, 1));
+	scenery('tree-m5k', entities.tree5(84.38, 23.33, 2));
+	scenery('tree-j8c', entities.tree5(103.91, 22.46, 0));
+	scenery('tree-m6c', entities.tree5(110.50, 33.71, 1));
+	scenery('tree-s8k', entities.tree5(103.63, 46.04, 2));
+	scenery('tree-w6s', entities.tree5(62.81, 46.25, 0));
 
-	addEntities(entities.tree4(136.78, 8.79, 0));
-	addEntities(entities.tree4(155.53, 26.58, 1));
-	addEntities(entities.tree4(127.63, 38.21, 2));
-	addEntities(entities.tree4(117.03, 8.42, 0));
-	addEntities(entities.tree4(109.47, 25.83, 1));
-	addEntities(entities.tree4(100.47, 20.96, 2));
-	addEntities(entities.tree4(108.94, 1.83, 0));
-	addEntities(entities.tree4(76.25, 15.42, 1));
-	addEntities(entities.tree4(77.81, 5.88, 2));
-	addEntities(entities.tree4(42.78, 15.25, 0));
-	addEntities(entities.tree4(27.84, 28.21, 1));
-	addEntities(entities.tree4(28.25, 43.75, 2));
-	addEntities(entities.tree4(10.66, 46.75, 0));
-	addEntities(entities.tree4(29.34, 66.25, 1));
-	addEntities(entities.tree4(25.59, 84.79, 2));
-	addEntities(entities.pine4(4.81, 59.46, 0));
-	addEntities(entities.pine4(12.88, 85.58, 0));
-	addEntities(entities.pine4(10.81, 99.63, 0));
-	addEntities(entities.pine4(19.47, 127.13, 0));
-	addEntities(entities.pine4(3.19, 130.63, 0));
-	addEntities(entities.pine4(11.91, 148.50, 0));
-	addEntities(entities.pine4(28.06, 155.58, 0));
-	addEntities(entities.pine4(39.81, 147.38, 0));
-	addEntities(entities.pine4(40.75, 132.83, 0));
-	addEntities(entities.pine4(25.63, 113.83, 0));
-	addEntities(entities.pine4(36.47, 102.96, 0));
-	addEntities(entities.pine4(5.75, 109.96, 0));
-	addEntities(entities.pine(5.66, 156.04, 0));
-	addEntities(entities.pine(8.25, 158.83, 0));
-	addEntities(entities.pine(37.38, 158.75, 0));
-	addEntities(entities.pine(0.75, 139.38, 0));
-	addEntities(entities.pine5(2.00, 137.63, 0));
-	addEntities(entities.pine4(10.16, 156.88, 0));
-	addEntities(entities.pine4(35.28, 157.71, 0));
-	addEntities(entities.pine5(34.09, 148.13, 0));
-	addEntities(entities.pine3(22.28, 143.50, 0));
-	addEntities(entities.pine3(2.09, 141.83, 0));
-	addEntities(entities.pine3(42.22, 121.67, 0));
-	addEntities(entities.pine3(29.94, 121.00, 0));
-	addEntities(entities.pine3(16.47, 120.25, 0));
-	addEntities(entities.pine3(38.50, 105.08, 0));
-	addEntities(entities.pine3(15.38, 103.58, 0));
-	addEntities(entities.pine3(41.34, 94.21, 0));
-	addEntities(entities.pine3(27.84, 87.21, 0));
-	addEntities(entities.pine3(25.63, 58.58, 0));
-	addEntities(entities.pine3(6.66, 15.96, 0));
-	addEntities(entities.pine3(1.47, 39.46, 0));
-	addEntities(entities.pine3(28.63, 6.08, 0));
-	add(entities.rock(15.78, 34.00));
-	add(entities.rock(32.63, 25.42));
-	add(entities.rock(8.91, 7.29));
-	add(entities.rock(51.63, 13.17));
-	add(entities.rock(86.00, 22.29));
-	add(entities.rock(104.91, 7.92));
-	add(entities.rock(108.53, 24.21));
-	add(entities.rock(98.63, 38.04));
-	add(entities.rock(117.22, 24.63));
+	scenery('tree-y6n', entities.tree4(136.78, 8.79, 0));
+	scenery('tree-d6k', entities.tree4(155.53, 26.58, 1));
+	scenery('tree-f4c', entities.tree4(127.63, 38.21, 2));
+	scenery('tree-r9k', entities.tree4(117.03, 8.42, 0));
+	scenery('tree-q8t', entities.tree4(109.47, 25.83, 1));
+	scenery('tree-g9w', entities.tree4(100.47, 20.96, 2));
+	scenery('tree-z3n', entities.tree4(108.94, 1.83, 0));
+	scenery('tree-d4c', entities.tree4(76.25, 15.42, 1));
+	scenery('tree-b8t', entities.tree4(77.81, 5.88, 2));
+	scenery('tree-b5f', entities.tree4(42.78, 15.25, 0));
+	scenery('tree-z5h', entities.tree4(27.84, 28.21, 1));
+	scenery('tree-z6b', entities.tree4(28.25, 43.75, 2));
+	scenery('tree-p9d', entities.tree4(10.66, 46.75, 0));
+	scenery('tree-m8d', entities.tree4(29.34, 66.25, 1));
+	scenery('tree-s4x', entities.tree4(25.59, 84.79, 2));
+	scenery('pine-d2x', entities.pine4(4.81, 59.46, 0));
+	scenery('pine-m7x', entities.pine4(12.88, 85.58, 0));
+	scenery('pine-y4j', entities.pine4(10.81, 99.63, 0));
+	scenery('pine-f8n', entities.pine4(19.47, 127.13, 0));
+	scenery('pine-g8v', entities.pine4(3.19, 130.63, 0));
+	scenery('pine-f2v', entities.pine4(11.91, 148.50, 0));
+	scenery('pine-n9f', entities.pine4(28.06, 155.58, 0));
+	scenery('pine-h2d', entities.pine4(39.81, 147.38, 0));
+	scenery('pine-p5y', entities.pine4(40.75, 132.83, 0));
+	scenery('pine-n6c', entities.pine4(25.63, 113.83, 0));
+	scenery('pine-r5w', entities.pine4(36.47, 102.96, 0));
+	scenery('pine-p3w', entities.pine4(5.75, 109.96, 0));
+	scenery('pine-h7j', entities.pine(5.66, 156.04, 0));
+	scenery('pine-k3h', entities.pine(8.25, 158.83, 0));
+	scenery('pine-s3s', entities.pine(37.38, 158.75, 0));
+	scenery('pine-t3w', entities.pine(0.75, 139.38, 0));
+	scenery('pine-g8j', entities.pine5(2.00, 137.63, 0));
+	scenery('pine-g2z', entities.pine4(10.16, 156.88, 0));
+	scenery('pine-p2y', entities.pine4(35.28, 157.71, 0));
+	scenery('pine-y9b', entities.pine5(34.09, 148.13, 0));
+	scenery('pine-v9p', entities.pine3(22.28, 143.50, 0));
+	scenery('pine-p6z', entities.pine3(2.09, 141.83, 0));
+	scenery('pine-s3r', entities.pine3(42.22, 121.67, 0));
+	scenery('pine-g5y', entities.pine3(29.94, 121.00, 0));
+	scenery('pine-r8y', entities.pine3(16.47, 120.25, 0));
+	scenery('pine-j8t', entities.pine3(38.50, 105.08, 0));
+	scenery('pine-h4m', entities.pine3(15.38, 103.58, 0));
+	scenery('pine-x7w', entities.pine3(41.34, 94.21, 0));
+	scenery('pine-q9j', entities.pine3(27.84, 87.21, 0));
+	scenery('pine-r9n', entities.pine3(25.63, 58.58, 0));
+	scenery('pine-m7d', entities.pine3(6.66, 15.96, 0));
+	scenery('pine-g7m', entities.pine3(1.47, 39.46, 0));
+	scenery('pine-j5m', entities.pine3(28.63, 6.08, 0));
+	scenery('rock-w3y', entities.rock(15.78, 34.00));
+	scenery('rock-d6t', entities.rock(32.63, 25.42));
+	scenery('rock-z5t', entities.rock(8.91, 7.29));
+	scenery('rock-g2r', entities.rock(51.63, 13.17));
+	scenery('rock-r9t', entities.rock(86.00, 22.29));
+	scenery('rock-w7h', entities.rock(104.91, 7.92));
+	scenery('rock-c3b', entities.rock(108.53, 24.21));
+	scenery('rock-t9p', entities.rock(98.63, 38.04));
+	scenery('rock-c2d', entities.rock(117.22, 24.63));
 
-	add(createSignWithText(70.5, 70.5, 'The 🍏 Server', formatAppleServerMessage(), entities.sign));
+	addEditorSign(world, map, 'town-info', createSignWithText(70.5, 70.5, 'The 🍏 Server', formatAppleServerMessage(), entities.sign), 'text');
 
 	addEntities(createToyStash(47.00, 55.00));
 
-	addEntities(entities.pine3(72.78, 64.13, 0));
+	scenery('pine-f3f', entities.pine3(72.78, 64.13, 0));
 
-	const addCat = (x: number, y: number) => {
-		const entity = add(entities.cat(x, y));
+	const bindCat = (entity: ServerEntity) => {
+		if (entity.type !== entities.cat.type) return;
+		let reaction = 0;
 		let delay = 5;
 		let boopDelay = 5;
 		let hideDelay = 5;
@@ -2684,7 +2696,7 @@ export function createMainMap(world: World): ServerMap {
 		entity.boopY = -0.1;
 		entity.boop = () => {
 			if (!hidden && boopDelay < 0) {
-				setTimeout(() => sayToAll(entity, '😠', '😠', MessageType.Thinking, {}), 500);
+				reaction = 0.5;
 				boopDelay = random(5, 10, true);
 			}
 		};
@@ -2693,6 +2705,10 @@ export function createMainMap(world: World): ServerMap {
 			delay -= delta;
 			boopDelay -= delta;
 			hideDelay -= delta;
+			if (reaction > 0) {
+				reaction -= delta;
+				if (reaction <= 0) sayToAll(entity, '😠', '😠', MessageType.Thinking, {});
+			}
 
 			if (hideDelay < 0 && delay < 0) {
 				if (hidden) {
@@ -2722,337 +2738,346 @@ export function createMainMap(world: World): ServerMap {
 		};
 	};
 
-	add(createSign(70, 61.5, 'Letter Sign', give(entities.letter.type, `Here's your letter!`), entities.sign));
+	addEditorSign(world, map, 'letter-sign', createSign(70, 61.5, 'Letter Sign', give(entities.letter.type, `Here's your letter!`), entities.sign), 'item');
 
 	add(entities.mistletoe(43.00, 48.00));
 	add(entities.mistletoe(78.00, 85.70));
-	add(entities.fence3(46.50, 53.00));
-	add(entities.fence3(65.00, 71.00));
-	add(entities.fence3(64.00, 76.00));
-	add(entities.fence3(55.00, 76.50));
-	add(entities.fence2(92.00, 96.00));
-	add(entities.fence2(85.00, 97.00));
-	add(entities.fence1(48.00, 75.00));
+	scenery('fence-path-north', entities.fence3(46.50, 53.00), [45.50, 53.13], [49.31, 53.13]);
+	scenery('fence-cat', [entities.fence3(65.00, 71.00), entities.cat(67.06, 71)], [62.2, 71 + 1 / tileHeight], [66, 71 + 1 / tileHeight]);
+	scenery('fence-center-west', entities.fence3(64.00, 76.00),
+		[61.2, 76 + 1 / tileHeight], [63, 76 + 1 / tileHeight], [65, 76 + 1 / tileHeight], [66.8, 76 + 1 / tileHeight]);
+	scenery('fence-center-far', entities.fence3(55.00, 76.50),
+		[52.2, 76.5 + 1 / tileHeight], [56, 76.5 + 1 / tileHeight], [57.8, 76.5 + 1 / tileHeight]);
+	scenery('fence-brook-east', entities.fence2(92.00, 96.00), [92.22, 96.08]);
+	scenery('fence-brook-west', entities.fence2(85.00, 97.00));
+	scenery('fence-orchard', entities.fence1(48.00, 75.00));
 
 	// pine trees
-	add(entities.pine1(48.50, 65.50));
-	add(entities.pine2(51.00, 65.00));
+	scenery('sapling-west', entities.pine1(48.50, 65.50));
+	scenery('sapling-d7d', entities.pine2(51.00, 65.00));
 
-	addEntities(entities.pine3(52.00, 63.00, 0));
-	addEntities(entities.pine4(53.00, 67.00, 0));
-	addEntities(entities.pine5(43.00, 62.00, 0));
-	addEntities(entities.pine(48.50, 63.00, 0));
-	addEntities(entities.pine(46.00, 67.00, 0));
-	addEntities(entities.pine(42.00, 69.00, 0));
-	addEntities(entities.pine3(113.00, 104.00, 0));
+	scenery('pine-j5b', entities.pine3(52.00, 63.00, 0));
+	scenery('pine-v8p', entities.pine4(53.00, 67.00, 0));
+	scenery('pine-f8b', entities.pine5(43.00, 62.00, 0));
+	scenery('pine-y5v', entities.pine(48.50, 63.00, 0));
+	scenery('pine-d3g', entities.pine(46.00, 67.00, 0));
+	scenery('pine-f7t', entities.pine(42.00, 69.00, 0));
+	scenery('pine-p3y', entities.pine3(113.00, 104.00, 0));
 	add(createCookieTable2(74.00, 66.00));
 
-	addEntities(entities.pine(93.00, 53.00, 0));
-	addEntities(entities.pine(97.00, 57.00, 0));
-	addEntities(entities.pine(94.00, 62.00, 0));
-	addEntities(entities.pine(64.00, 91.00, 0));
-	addEntities(entities.pine(59.00, 95.00, 0));
-	addEntities(entities.pine(63.00, 98.00, 0));
+	scenery('pine-r4b', entities.pine(93.00, 53.00, 0));
+	scenery('pine-p8m', entities.pine(97.00, 57.00, 0));
+	scenery('pine-z7j', entities.pine(94.00, 62.00, 0));
+	scenery('pine-x2r', entities.pine(64.00, 91.00, 0));
+	scenery('pine-p2w', entities.pine(59.00, 95.00, 0));
+	scenery('pine-c7h', entities.pine(63.00, 98.00, 0));
 
 	// small trees
-	add(entities.trees1[0](51.50, 69.00));
-	add(entities.trees1[1](75.30, 72.20));
-	add(entities.trees1[2](93.00, 67.00));
-	add(entities.trees1[0](87.60, 47.00));
-	add(entities.trees2[0](71.70, 78.70));
-	add(entities.trees2[1](94.80, 94.60));
-	add(entities.trees2[2](87.00, 52.70));
-	add(entities.trees3[2](87.50, 45.50));
-	add(entities.trees3[0](88.30, 82.50));
-	add(entities.trees3[2](95.50, 94.00));
-	add(entities.trees3[0](84.50, 97.50));
-	add(entities.trees3[1](74.00, 83.80));
-	add(entities.trees3[2](46.00, 77.50));
+	scenery('sapling-q4n', entities.trees1[0](51.50, 69.00));
+	scenery('sapling-f1t', entities.trees1[1](75.30, 72.20));
+	scenery('sapling-w4w', entities.trees1[2](93.00, 67.00));
+	scenery('sapling-h6w', entities.trees1[0](87.60, 47.00));
+	scenery('sapling-p4c', entities.trees2[0](71.70, 78.70));
+	scenery('sapling-y4w', entities.trees2[1](94.80, 94.60));
+	scenery('sapling-x5n', entities.trees2[2](87.00, 52.70));
+	scenery('sapling-t7z', entities.trees3[2](87.50, 45.50));
+	scenery('sapling-b5b', entities.trees3[0](88.30, 82.50));
+	scenery('sapling-k6k', entities.trees3[2](95.50, 94.00));
+	scenery('sapling-g5w', entities.trees3[0](84.50, 97.50));
+	scenery('sapling-d3f', entities.trees3[1](74.00, 83.80));
+	scenery('sapling-d3r', entities.trees3[2](46.00, 77.50));
 
-	addEntities(entities.tree4(61.70, 70.50, 0));
-	addEntities(entities.tree4(47.50, 74.50, 1));
-	addEntities(entities.tree4(69.00, 53.50, 2));
-	addEntities(entities.tree4(88.50, 57.70, 0));
-	addEntities(entities.tree4(83.50, 64.50, 1));
-	addEntities(entities.tree4(76.00, 82.00, 2));
-	addEntities(entities.tree4(90.00, 82.70, 1));
-	addEntities(entities.tree4(95.00, 80.00, 2));
-	addEntities(entities.tree4(97.00, 88.00, 0));
-	addEntities(entities.tree4(83.50, 96.50, 0));
-	addEntities(entities.tree4(84.00, 91.00, 1));
-	addEntities(entities.tree5(86.00, 46.50, 0));
-	addEntities(entities.tree5(84.00, 55.00, 1));
-	addEntities(entities.tree5(63.00, 71.60, 1));
-	addEntities(entities.tree5(45.00, 76.00, 0));
-	addEntities(entities.tree5(82.00, 80.50, 0));
-	addEntities(entities.tree5(89.00, 81.50, 2));
-	addEntities(entities.tree5(98.00, 85.50, 2));
-	addEntities(entities.tree5(90.00, 95.00, 0));
-	addEntities(entities.tree5(78.00, 90.50, 0));
+	scenery('tree-h7m', entities.tree4(61.70, 70.50, 0));
+	scenery('tree-f8r', entities.tree4(47.50, 74.50, 1));
+	scenery('tree-d9y', entities.tree4(69.00, 53.50, 2));
+	scenery('tree-k9m', entities.tree4(88.50, 57.70, 0));
+	scenery('tree-j6h', entities.tree4(83.50, 64.50, 1));
+	scenery('tree-r3y', entities.tree4(76.00, 82.00, 2));
+	scenery('tree-t6n', entities.tree4(90.00, 82.70, 1));
+	scenery('tree-b9b', entities.tree4(95.00, 80.00, 2));
+	scenery('tree-p8z', entities.tree4(97.00, 88.00, 0));
+	scenery('tree-k8t', entities.tree4(83.50, 96.50, 0));
+	scenery('tree-p5r', entities.tree4(84.00, 91.00, 1));
+	scenery('tree-m3r', entities.tree5(86.00, 46.50, 0));
+	scenery('tree-t5h', entities.tree5(84.00, 55.00, 1));
+	scenery('tree-m5x', entities.tree5(63.00, 71.60, 1));
+	scenery('tree-h4x', entities.tree5(45.00, 76.00, 0));
+	scenery('tree-z9n', entities.tree5(82.00, 80.50, 0));
+	scenery('tree-w6f', entities.tree5(89.00, 81.50, 2));
+	scenery('tree-n6g', entities.tree5(98.00, 85.50, 2));
+	scenery('tree-s7g', entities.tree5(90.00, 95.00, 0));
+	scenery('tree-k9t', entities.tree5(78.00, 90.50, 0));
 
 	// trees - top
-	addTree(45.00, 45.00, 1);
-	addTree(42.00, 47.00, 2 + 4, false, isHalloween);
-	addTree(48.00, 50.00, 0 + 8, true, true);
-	addTree(82.00, 53.00, 1);
+	addTree('tree-c9c', 45.00, 45.00, 1);
+	addTree('tree-j6v', 42.00, 47.00, 2 + 4, false, 'halloween');
+	addTree('tree-q4w', 48.00, 50.00, 0 + 8, true, true);
+	addTree('tree-r2y', 82.00, 53.00, 1);
 
-	addEntities(entities.tree4(71.50, 47.00, 0));
-	addEntities(entities.tree5(70.00, 46.00, 1));
-	add(entities.trees2[2](68.50, 48.00));
+	scenery('tree-z5v', entities.tree4(71.50, 47.00, 0));
+	scenery('tree-w4p', entities.tree5(70.00, 46.00, 1));
+	scenery('sapling-x2v', entities.trees2[2](68.50, 48.00));
 
 	// trees - bottom right
-	addTree(83.00, 87.00, 1);
-	addTree(85.00, 82.00, 0 + 8, isHalloween);
-	addTree(87.00, 90.00, 1 + 4);
-	addTree(92.00, 85.00, 2, true, true);
-	addTree(79.00, 85.00, 3 + 4);
-	addTree(81.00, 92.00, 0 + 8, isHalloween, isHalloween);
-	addTree(90.00, 79.00, 1 + 4);
-	addTree(94.00, 76.00, 2);
-	addTree(96.00, 87.00, 3 + 4);
-	addTree(93.00, 92.00, 0 + 8, isHalloween);
-	addTree(97.00, 82.00, 1 + 4, false, isHalloween);
+	addTree('tree-b2s', 83.00, 87.00, 1);
+	addTree('tree-h7f', 85.00, 82.00, 0 + 8, 'halloween');
+	addTree('tree-q4z', 87.00, 90.00, 1 + 4);
+	addTree('tree-d7s', 92.00, 85.00, 2, true, true);
+	addTree('tree-p2h', 79.00, 85.00, 3 + 4);
+	addTree('tree-y4k', 81.00, 92.00, 0 + 8, 'halloween', 'halloween');
+	addTree('tree-m5z', 90.00, 79.00, 1 + 4);
+	addTree('tree-c3s', 94.00, 76.00, 2);
+	addTree('tree-r5f', 96.00, 87.00, 3 + 4);
+	addTree('tree-t5j', 93.00, 92.00, 0 + 8, 'halloween');
+	addTree('tree-p2t', 97.00, 82.00, 1 + 4, false, 'halloween');
 
 	// tree stumps - right
-	add(entities.treeStump2(91.50, 68.50));
-	add(entities.treeStump1(92.50, 66.50));
-	add(entities.treeStump2(88.50, 64.50));
+	scenery('stump-r5f', entities.treeStump2(91.50, 68.50));
+	scenery('stump-g3x', entities.treeStump1(92.50, 66.50));
+	scenery('stump-h6b', entities.treeStump2(88.50, 64.50));
 
 	// trees - 80x80
-	addTree(102.71, 82.41, 0);
-	addTree(102.09, 89.41, 1 + 4);
-	addTree(108.71, 82.37, 2 + 8);
-	addTree(111.37, 86.58, 0);
-	addTree(116.65, 95.12, 1 + 8);
-	addTree(118.43, 98.41, 2);
-	addTree(104.59, 106.54, 0 + 4);
-	addTree(101.12, 110.79, 1 + 8);
-	addTree(107.28, 114.20, 2, isHalloween);
-	addTree(119.62, 114.91, 0);
-	addTree(96.53, 94.95, 1 + 4);
-	addTree(94.75, 102.37, 2 + 4);
-	addTree(81.81, 112.12, 0 + 8, isHalloween);
-	addTree(88.03, 115.83, 1);
-	addTree(111.84, 118.62, 2 + 4);
-	addTree(118.78, 47.50, 2 + 8);
+	addTree('tree-y7n', 102.71, 82.41, 0);
+	addTree('tree-n8v', 102.09, 89.41, 1 + 4);
+	addTree('tree-b5y', 108.71, 82.37, 2 + 8);
+	addTree('tree-t7b', 111.37, 86.58, 0);
+	addTree('tree-b8p', 116.65, 95.12, 1 + 8);
+	addTree('tree-q3y', 118.43, 98.41, 2);
+	addTree('tree-j5f', 104.59, 106.54, 0 + 4);
+	addTree('tree-q3x', 101.12, 110.79, 1 + 8);
+	addTree('tree-y8y', 107.28, 114.20, 2, 'halloween');
+	addTree('tree-s3y', 119.62, 114.91, 0);
+	addTree('tree-t2d', 96.53, 94.95, 1 + 4);
+	addTree('tree-b9r', 94.75, 102.37, 2 + 4);
+	addTree('tree-j5p', 81.81, 112.12, 0 + 8, 'halloween');
+	addTree('tree-k2v', 88.03, 115.83, 1);
+	addTree('tree-q7j', 111.84, 118.62, 2 + 4);
+	addTree('tree-v4y', 118.78, 47.50, 2 + 8);
 
 	// top right
-	addTree(135.00, 66.90, 1);
-	addTree(156.38, 75.17, 0);
-	addTree(149.38, 78.33, 1 + 4, isHalloween);
-	addTree(151.13, 81.33, 2);
-	addTree(156.88, 86.58, 0 + 4);
-	addTree(152.31, 88.83, 1 + 8, isHalloween, isHalloween);
-	addTree(155.50, 90.17, 2);
-	addTree(140.88, 83.92, 0);
-	addTree(147.56, 95.00, 1 + 8);
+	addTree('tree-n7q', 135.00, 66.90, 1);
+	addTree('tree-s7k', 156.38, 75.17, 0);
+	addTree('tree-n9b', 149.38, 78.33, 1 + 4, 'halloween');
+	addTree('tree-g8s', 151.13, 81.33, 2);
+	addTree('tree-b2z', 156.88, 86.58, 0 + 4);
+	addTree('tree-b6x', 152.31, 88.83, 1 + 8, 'halloween', 'halloween');
+	addTree('tree-j4r', 155.50, 90.17, 2);
+	addTree('tree-d7p', 140.88, 83.92, 0);
+	addTree('tree-r8p', 147.56, 95.00, 1 + 8);
 
-	addEntities(entities.pine(141.13, 45.67, 0));
-	addEntities(entities.pine(138.31, 52.33, 0));
-	addEntities(entities.pine(148.25, 49.00, 0));
-	addEntities(entities.pine(155.06, 46.17, 0));
-	addEntities(entities.pine(157.38, 49.17, 0));
-	addEntities(entities.pine(150.56, 60.42, 0));
-	addEntities(entities.tree5(147.88, 80.42, 2));
-	addEntities(entities.tree5(154.31, 93.33, 0));
-	addEntities(entities.pine5(155.72, 52.13, 0));
-	addEntities(entities.pine5(139.66, 54.50, 0));
-	addEntities(entities.pine4(149.72, 51.04, 0));
-	addEntities(entities.pine4(142.09, 57.75, 0));
-	addEntities(entities.pine4(153.34, 48.21, 0));
-	addEntities(entities.pine3(147.63, 53.96, 0));
-	addEntities(entities.pine3(143.47, 44.25, 0));
-	addEntities(entities.pine3(136.06, 53.88, 0));
-	add(entities.treeStump1(136.91, 45.67));
-	add(entities.treeStump2(132.69, 51.63));
-	add(entities.treeStump1(131.41, 48.08));
-	add(entities.lanternOn(136.09, 67.29));
-	add(entities.lanternOn(132.38, 68.38));
-	add(entities.lanternOn(138.53, 67.75));
-	add(entities.rock(151.16, 63.21));
-	add(entities.rock(148.66, 79.38));
-	add(entities.treeStump1(154.72, 54.83));
-	add(entities.treeStump2(152.22, 63.29));
-	add(entities.treeStump1(149.84, 67.58));
-	add(entities.treeStump2(152.81, 70.54));
-	add(entities.treeStump1(154.06, 64.63));
-	add(entities.treeStump2(156.50, 67.38));
-	add(entities.treeStump1(156.56, 61.29));
-	add(entities.treeStump2(155.44, 60.38));
-	add(entities.treeStump1(157.41, 56.67));
+	scenery('pine-n3j', entities.pine(141.13, 45.67, 0));
+	scenery('pine-c8n', entities.pine(138.31, 52.33, 0));
+	scenery('pine-f6k', entities.pine(148.25, 49.00, 0));
+	scenery('pine-h9w', entities.pine(155.06, 46.17, 0));
+	scenery('pine-c2h', entities.pine(157.38, 49.17, 0));
+	scenery('pine-h7w', entities.pine(150.56, 60.42, 0));
+	scenery('tree-v5s', entities.tree5(147.88, 80.42, 2));
+	scenery('tree-w7j', entities.tree5(154.31, 93.33, 0));
+	scenery('pine-f3d', entities.pine5(155.72, 52.13, 0));
+	scenery('pine-d3f', entities.pine5(139.66, 54.50, 0));
+	scenery('pine-k4p', entities.pine4(149.72, 51.04, 0));
+	scenery('pine-g9r', entities.pine4(142.09, 57.75, 0));
+	scenery('pine-s7c', entities.pine4(153.34, 48.21, 0));
+	scenery('pine-f5s', entities.pine3(147.63, 53.96, 0));
+	scenery('pine-n6s', entities.pine3(143.47, 44.25, 0));
+	scenery('pine-v8g', entities.pine3(136.06, 53.88, 0));
+	scenery('stump-q3y', entities.treeStump1(136.91, 45.67));
+	scenery('stump-k2k', entities.treeStump2(132.69, 51.63));
+	scenery('stump-d6z', entities.treeStump1(131.41, 48.08));
+	scenery('lantern-c3d', entities.lanternOn(136.09, 67.29));
+	scenery('lantern-d4j', entities.lanternOn(132.38, 68.38));
+	scenery('lantern-j2y', entities.lanternOn(138.53, 67.75));
+	scenery('rock-v6j', entities.rock(151.16, 63.21));
+	scenery('rock-b5z', entities.rock(148.66, 79.38));
+	scenery('stump-k6w', entities.treeStump1(154.72, 54.83));
+	scenery('stump-r3r', entities.treeStump2(152.22, 63.29));
+	scenery('stump-r5c', entities.treeStump1(149.84, 67.58));
+	scenery('stump-p2y', entities.treeStump2(152.81, 70.54));
+	scenery('stump-p2h', entities.treeStump1(154.06, 64.63));
+	scenery('stump-m3c', entities.treeStump2(156.50, 67.38));
+	scenery('stump-j6m', entities.treeStump1(156.56, 61.29));
+	scenery('stump-y4r', entities.treeStump2(155.44, 60.38));
+	scenery('stump-j6j', entities.treeStump1(157.41, 56.67));
 
 	// forest
-	addTree(122.69, 106.50, 0);
-	addTree(131.69, 105.58, 1);
-	addTree(130.94, 122.33, 2 + 4, isHalloween);
-	addTree(132.69, 118.08, 0 + 8);
-	addTree(124.38, 138.25, 1 + 8);
-	addTree(134.94, 137.42, 2, isHalloween, isHalloween);
-	addTree(131.94, 134.25, 0);
-	addTree(138.25, 130.92, 1 + 8);
-	addTree(121.69, 121.00, 2 + 4);
-	addTree(111.94, 126.83, 0 + 4, isHalloween);
-	addTree(115.06, 125.25, 1 + 8);
-	addTree(114.44, 129.58, 2);
-	addTree(120.69, 136.25, 0);
-	addTree(125.00, 98.92, 1 + 8);
-	addTree(128.56, 93.92, 2);
-	addTree(140.88, 111.33, 0);
-	addTree(137.94, 114.83, 1);
-	addTree(147.19, 113.58, 2, isHalloween);
-	addTree(143.94, 118.17, 0 + 4);
-	addTree(149.94, 122.92, 1 + 8);
-	addTree(148.13, 125.67, 2, isHalloween, isHalloween);
-	addTree(144.19, 136.08, 0);
-	addTree(152.13, 130.33, 1 + 4);
-	addTree(155.88, 107.25, 2 + 8);
-	addTree(132.31, 148.75, 0, isHalloween);
-	addEntities(entities.tree5(125.81, 109.00, 0));
-	addEntities(entities.tree5(119.31, 122.75, 1));
-	addEntities(entities.tree5(141.88, 114.58, 2));
-	addEntities(entities.tree5(139.13, 138.50, 0));
-	addEntities(entities.tree5(150.25, 115.92, 1));
-	addEntities(entities.tree5(118.69, 138.50, 2));
-	addEntities(entities.tree5(133.56, 121.67, 0));
-	addEntities(entities.tree4(130.50, 97.17, 0));
-	addEntities(entities.tree4(116.00, 116.08, 1));
-	addEntities(entities.tree4(133.44, 108.00, 2));
-	addEntities(entities.tree4(110.50, 130.33, 0));
-	addEntities(entities.tree4(145.31, 120.25, 1));
-	addEntities(entities.tree4(149.40, 129.33, 2));
-	addEntities(entities.tree4(141.81, 85.67, 0));
-	addEntities(entities.tree4(158.19, 108.67, 1));
-	add(entities.tree3(123.50, 122.50));
-	add(entities.tree3(139.63, 116.25));
-	add(entities.tree3(112.75, 130.83));
-	add(entities.tree3(156.63, 92.42));
-	add(entities.tree3(137.00, 138.08));
-	add(entities.rock(133.81, 137.54));
-	add(entities.rock(122.97, 139.54));
-	add(entities.rock(130.22, 121.79));
-	add(entities.rock(126.25, 109.54));
-	add(entities.rock(151.00, 129.83));
-	add(entities.treeStump1(141.53, 117.29));
-	add(entities.treeStump2(139.31, 132.38));
-	add(entities.treeStump1(117.78, 125.63));
-	add(entities.treeStump2(125.66, 111.50));
-	add(entities.treeStump1(123.06, 113.79));
-	add(entities.treeStump2(124.13, 117.71));
-	add(entities.treeStump1(129.25, 99.88));
-	add(entities.lanternOn(52.97, 134.75));
-	add(entities.lanternOn(49.19, 138.25));
-	add(entities.lanternOn(49.25, 142.08));
-	add(entities.lanternOn(54.97, 142.96));
-	add(entities.lanternOn(45.53, 146.04));
+	addTree('tree-g2g', 122.69, 106.50, 0);
+	addTree('tree-h7w', 131.69, 105.58, 1);
+	addTree('tree-q7t', 130.94, 122.33, 2 + 4, 'halloween');
+	addTree('tree-n7g', 132.69, 118.08, 0 + 8);
+	addTree('tree-t5c', 124.38, 138.25, 1 + 8);
+	addTree('tree-d6r', 134.94, 137.42, 2, 'halloween', 'halloween');
+	addTree('tree-d3y', 131.94, 134.25, 0);
+	addTree('tree-p5g', 138.25, 130.92, 1 + 8);
+	addTree('tree-m5d', 121.69, 121.00, 2 + 4);
+	addTree('tree-b3s', 111.94, 126.83, 0 + 4, 'halloween');
+	addTree('tree-p2m', 115.06, 125.25, 1 + 8);
+	addTree('tree-g7h', 114.44, 129.58, 2);
+	addTree('tree-y8t', 120.69, 136.25, 0);
+	addTree('tree-c6x', 125.00, 98.92, 1 + 8);
+	addTree('tree-z5b', 128.56, 93.92, 2);
+	addTree('tree-w8z', 140.88, 111.33, 0);
+	addTree('tree-q4f', 137.94, 114.83, 1);
+	addTree('tree-k2x', 147.19, 113.58, 2, 'halloween');
+	addTree('tree-v2v', 143.94, 118.17, 0 + 4);
+	addTree('tree-s4j', 149.94, 122.92, 1 + 8);
+	addTree('tree-r6f', 148.13, 125.67, 2, 'halloween', 'halloween');
+	addTree('tree-m3z', 144.19, 136.08, 0);
+	addTree('tree-p7c', 152.13, 130.33, 1 + 4);
+	addTree('tree-s7x', 155.88, 107.25, 2 + 8);
+	addTree('tree-m8s', 132.31, 148.75, 0, 'halloween');
+	scenery('tree-d5z', entities.tree5(125.81, 109.00, 0));
+	scenery('tree-t3r', entities.tree5(119.31, 122.75, 1));
+	scenery('tree-m3k', entities.tree5(141.88, 114.58, 2));
+	scenery('tree-r7w', entities.tree5(139.13, 138.50, 0));
+	scenery('tree-f4h', entities.tree5(150.25, 115.92, 1));
+	scenery('tree-c6n', entities.tree5(118.69, 138.50, 2));
+	scenery('tree-d6n', entities.tree5(133.56, 121.67, 0));
+	scenery('tree-x8r', entities.tree4(130.50, 97.17, 0));
+	scenery('tree-c8b', entities.tree4(116.00, 116.08, 1));
+	scenery('tree-x2f', entities.tree4(133.44, 108.00, 2));
+	scenery('tree-y6w', entities.tree4(110.50, 130.33, 0));
+	scenery('tree-k4v', entities.tree4(145.31, 120.25, 1));
+	scenery('tree-t5x', entities.tree4(149.40, 129.33, 2));
+	scenery('tree-m7b', entities.tree4(141.81, 85.67, 0));
+	scenery('tree-t6p', entities.tree4(158.19, 108.67, 1));
+	scenery('sapling-t8w', entities.tree3(123.50, 122.50));
+	scenery('sapling-n5f', entities.tree3(139.63, 116.25));
+	scenery('sapling-f5p', entities.tree3(112.75, 130.83));
+	scenery('sapling-t7d', entities.tree3(156.63, 92.42));
+	scenery('sapling-f6z', entities.tree3(137.00, 138.08));
+	scenery('rock-z5j', entities.rock(133.81, 137.54));
+	scenery('rock-c3m', entities.rock(122.97, 139.54));
+	scenery('rock-y5f', entities.rock(130.22, 121.79));
+	scenery('rock-j7c', entities.rock(126.25, 109.54));
+	scenery('rock-z2n', entities.rock(151.00, 129.83));
+	scenery('stump-n9c', entities.treeStump1(141.53, 117.29));
+	scenery('stump-y3k', entities.treeStump2(139.31, 132.38));
+	scenery('stump-m1z', entities.treeStump1(117.78, 125.63));
+	scenery('stump-v3p', entities.treeStump2(125.66, 111.50));
+	scenery('stump-r1h', entities.treeStump1(123.06, 113.79));
+	scenery('stump-q3b', entities.treeStump2(124.13, 117.71));
+	scenery('stump-q9v', entities.treeStump1(129.25, 99.88));
+	scenery('lantern-v2c', entities.lanternOn(52.97, 134.75));
+	scenery('lantern-b4n', entities.lanternOn(49.19, 138.25));
+	scenery('lantern-z4y', entities.lanternOn(49.25, 142.08));
+	scenery('lantern-q3f', entities.lanternOn(54.97, 142.96));
+	scenery('lantern-p8m', entities.lanternOn(45.53, 146.04));
 
 	// graveyard
-	addStoneWall(142, 98, 2, false, true); // left (1)
-	addStoneWall(142, 104, 2, false, false, true); // left (2)
-	addStoneWall(142, 98, 5); // top
-	addStoneWall(152, 98, 5, false, true, true); // right
-	addStoneWall(142, 108, 5); // bottom
-
-	add(entities.lanternOnWall(148.00, 98.20));
-	add(entities.lanternOnWall(144.00, 108.20));
-	add(entities.lanternOnWall(152.00, 108.20));
-	addCat(149, 108.19);
+	scenery('wall-graveyard', [
+		...stone(
+			[142, 98, 2, false, true],
+			[142, 104, 2, false, false, true],
+			[142, 98, 5],
+			[152, 98, 5, false, true, true],
+			[142, 108, 5]
+		),
+		entities.lanternOnWall(148.00, 98.20),
+		entities.lanternOnWall(144.00, 108.20),
+		entities.lanternOnWall(152.00, 108.20),
+		entities.cat(149, 108.19),
+	]);
 
 	// forest path
-	add(entities.boxLanterns(52.50, 133.96)).interact = giveLantern;
-	add(entities.boxLanterns(124.53, 112.67)).interact = giveLantern;
-	add(entities.boxLanterns(142.59, 118.54)).interact = giveLantern;
+	lanternBox('south-road', 52.50, 133.96);
+	lanternBox('east-woods', 124.53, 112.67);
+	lanternBox('east-road', 142.59, 118.54);
 
-	addWoodenFence(132, 108, 6, false);
-	addWoodenFence(125, 121, 4, false);
-	addWoodenFence(131, 130, 3, false);
-	addWoodenFence(125, 132, 4, false);
-	addWoodenFence(118, 100, 6);
-	addWoodenFence(117, 105, 3);
+	scenery('fence-forest-east', wood([132, 108, 6, false]));
+	scenery('fence-forest-path', wood([125, 121, 4, false]));
+	scenery('fence-forest-bend', wood([131, 130, 3, false]));
+	scenery('fence-forest-grove', wood([125, 132, 4, false]));
+	scenery('fence-forest-north', wood([118, 100, 6]), [121.00, 100.13], [124.00, 100.13], [119.03, 100.13], [117.97, 100.13]);
+	scenery('fence-forest-west', wood([117, 105, 3]), [118.03, 105.21], [120.00, 105.17]);
 
-	add(entities.lanternOn(123.59, 112.67));
-	add(entities.lanternOn(124.03, 116.42));
-	add(entities.lanternOn(141.50, 118.25));
-	add(entities.lanternOn(138.25, 116.63));
-	add(entities.lanternOn(145.63, 121.33));
-	add(entities.lanternOn(135.78, 122.00));
-	add(entities.lanternOn(137.78, 124.17));
-	add(entities.lanternOn(138.53, 120.54));
-	add(entities.lanternOn(143.44, 119.04));
-	add(entities.lanternOn(94.41, 132.92));
-	add(entities.lanternOn(95.53, 136.17));
-	add(entities.lanternOn(91.31, 133.71));
-	add(entities.lanternOn(90.56, 136.58));
-	add(entities.lanternOn(93.34, 138.17));
+	scenery('lantern-r4q', entities.lanternOn(123.59, 112.67));
+	scenery('lantern-k4m', entities.lanternOn(124.03, 116.42));
+	scenery('lantern-j9v', entities.lanternOn(141.50, 118.25));
+	scenery('lantern-b7q', entities.lanternOn(138.25, 116.63));
+	scenery('lantern-p3z', entities.lanternOn(145.63, 121.33));
+	scenery('lantern-v5b', entities.lanternOn(135.78, 122.00));
+	scenery('lantern-b3w', entities.lanternOn(137.78, 124.17));
+	scenery('lantern-v2m', entities.lanternOn(138.53, 120.54));
+	scenery('lantern-v8p', entities.lanternOn(143.44, 119.04));
+	scenery('lantern-y6k', entities.lanternOn(94.41, 132.92));
+	scenery('lantern-g6z', entities.lanternOn(95.53, 136.17));
+	scenery('lantern-f5r', entities.lanternOn(91.31, 133.71));
+	scenery('lantern-q6h', entities.lanternOn(90.56, 136.58));
+	scenery('lantern-t9d', entities.lanternOn(93.34, 138.17));
 
 	// bottom left
-	addEntities(entities.pine(45.00, 126.33, 0));
-	addEntities(entities.pine(52.69, 130.42, 0));
-	addEntities(entities.pine(49.81, 133.58, 0));
-	addEntities(entities.pine(46.75, 140.92, 0));
-	addEntities(entities.pine(57.56, 143.92, 0));
-	addEntities(entities.pine(52.38, 150.42, 0));
-	addEntities(entities.pine(41.50, 144.83, 0));
-	addEntities(entities.pine(44.06, 151.17, 0));
-	addEntities(entities.pine(95.56, 122.83, 0));
-	addEntities(entities.pine(105.81, 120.92, 0));
-	addEntities(entities.pine(103.19, 131.00, 0));
-	addEntities(entities.pine(100.81, 129.67, 0));
-	addEntities(entities.pine(97.88, 133.33, 0));
-	addEntities(entities.pine(108.13, 137.92, 0));
-	addEntities(entities.pine(105.13, 139.50, 0));
-	addEntities(entities.pine5(45.31, 143.75, 0));
-	addEntities(entities.pine5(53.94, 153.50, 0));
-	addEntities(entities.pine5(41.56, 130.83, 0));
-	addEntities(entities.pine5(58.63, 132.58, 0));
-	addEntities(entities.pine5(60.06, 147.17, 0));
-	addEntities(entities.pine5(43.69, 133.25, 0));
-	addEntities(entities.pine4(55.63, 133.92, 0));
-	addEntities(entities.pine4(50.31, 152.83, 0));
-	addEntities(entities.pine4(62.31, 143.92, 0));
-	addEntities(entities.pine4(98.50, 139.08, 0));
-	addEntities(entities.pine4(107.38, 123.75, 0));
-	addEntities(entities.pine4(89.63, 125.33, 0));
-	addEntities(entities.pine4(64.19, 149.00, 0));
-	addEntities(entities.pine3(57.00, 127.75, 0));
-	addEntities(entities.pine3(62.31, 151.17, 0));
-	addEntities(entities.pine3(51.00, 155.58, 0));
-	addEntities(entities.pine3(110.25, 140.25, 0));
-	addEntities(entities.pine3(90.06, 130.33, 0));
-	addEntities(entities.pine3(105.75, 124.75, 0));
+	scenery('pine-v3d', entities.pine(45.00, 126.33, 0));
+	scenery('pine-h4j', entities.pine(52.69, 130.42, 0));
+	scenery('pine-t4v', entities.pine(49.81, 133.58, 0));
+	scenery('pine-c6n', entities.pine(46.75, 140.92, 0));
+	scenery('pine-h3n', entities.pine(57.56, 143.92, 0));
+	scenery('pine-p2m', entities.pine(52.38, 150.42, 0));
+	scenery('pine-g2d', entities.pine(41.50, 144.83, 0));
+	scenery('pine-d7f', entities.pine(44.06, 151.17, 0));
+	scenery('pine-c8h', entities.pine(95.56, 122.83, 0));
+	scenery('pine-v7t', entities.pine(105.81, 120.92, 0));
+	scenery('pine-k3z', entities.pine(103.19, 131.00, 0));
+	scenery('pine-r4z', entities.pine(100.81, 129.67, 0));
+	scenery('pine-z6f', entities.pine(97.88, 133.33, 0));
+	scenery('pine-k6h', entities.pine(108.13, 137.92, 0));
+	scenery('pine-g7t', entities.pine(105.13, 139.50, 0));
+	scenery('pine-j7b', entities.pine5(45.31, 143.75, 0));
+	scenery('pine-x7y', entities.pine5(53.94, 153.50, 0));
+	scenery('pine-k3r', entities.pine5(41.56, 130.83, 0));
+	scenery('pine-k9f', entities.pine5(58.63, 132.58, 0));
+	scenery('pine-r8n', entities.pine5(60.06, 147.17, 0));
+	scenery('pine-y8g', entities.pine5(43.69, 133.25, 0));
+	scenery('pine-t8t', entities.pine4(55.63, 133.92, 0));
+	scenery('pine-j6d', entities.pine4(50.31, 152.83, 0));
+	scenery('pine-m3h', entities.pine4(62.31, 143.92, 0));
+	scenery('pine-g4t', entities.pine4(98.50, 139.08, 0));
+	scenery('pine-r9m', entities.pine4(107.38, 123.75, 0));
+	scenery('pine-w7v', entities.pine4(89.63, 125.33, 0));
+	scenery('pine-n9d', entities.pine4(64.19, 149.00, 0));
+	scenery('pine-q4d', entities.pine3(57.00, 127.75, 0));
+	scenery('pine-n7p', entities.pine3(62.31, 151.17, 0));
+	scenery('pine-c7p', entities.pine3(51.00, 155.58, 0));
+	scenery('pine-n5t', entities.pine3(110.25, 140.25, 0));
+	scenery('pine-x3r', entities.pine3(90.06, 130.33, 0));
+	scenery('pine-t4s', entities.pine3(105.75, 124.75, 0));
 
 	// bottom center
-	addStoneWall(93, 141.5, 3);
-	addStoneWall(101, 141.5, 3);
-	addStoneWall(90, 146, 3);
-	addStoneWall(103, 146.5, 3);
+	scenery('wall-south-north-west', stone([93, 141.5, 3]));
+	scenery('wall-south-north-east', stone([101, 141.5, 3]));
+	scenery('wall-south-west', stone([90, 146, 3]));
+	scenery('wall-south-east', stone([103, 146.5, 3]));
 
 	// bottom right
-	addWoodenFence(118, 140, 4);
-	addWoodenFence(121, 145, 4);
-	addWoodenFence(136, 140, 6);
-	addWoodenFence(134, 144, 6);
-	addWoodenFence(143, 144.5, 2);
+	scenery('fence-south-west', wood([118, 140, 4]), [118.00, 140.17], [121.03, 140.13], [119.03, 140.21]);
+	scenery('fence-south-lane', wood([121, 145, 4]), [121.00, 145.17], [122.03, 145.17], [123.00, 145.13], [125.00, 145.13]);
+	scenery('fence-south-east', wood([136, 140, 6]), [137.00, 140.13], [139.00, 140.13], [140.00, 140.04], [142.00, 140.13]);
+	scenery('fence-south-path', wood([134, 144, 6]), [135.00, 144.17], [137.03, 144.17], [138.03, 144.17]);
+	scenery('fence-south-corner', wood([143, 144.5, 2]), [143.00, 144.58], [144.97, 144.63]);
 
 	// pumpkin field
-	addEntities(entities.pine5(100.38, 120.58, 0));
-	addEntities(entities.pine5(93.31, 128.58, 0));
-	addEntities(entities.pine5(100.00, 137.75, 0));
+	scenery('pine-g6d', entities.pine5(100.38, 120.58, 0));
+	scenery('pine-p7k', entities.pine5(93.31, 128.58, 0));
+	scenery('pine-s6r', entities.pine5(100.00, 137.75, 0));
 
-	addWoodenFence(76, 120, 12); // top
-	addWoodenFence(76, 120, 5, false, true); // left 1
-	addWoodenFence(76, 129, 7, false, false); // left 2
-	addWoodenFence(88, 120, 10, false, true); // right 1
-	addWoodenFence(88, 130, 1, true, true, true); // right 2
-	addWoodenFence(89, 130, 7, false, false, true); // right 3
-	addWoodenFence(76, 136, 6); // bottom 1
-	addWoodenFence(82, 136, 1, false, true, true); // bottom 2
-	addWoodenFence(82, 137, 7); // bottom 3
+	scenery('fence-pumpkins', wood(
+		[76, 120, 12],
+		[76, 120, 5, false, true],
+		[76, 129, 7, false],
+		[88, 120, 10, false, true],
+		[88, 130, 1, true, true, true],
+		[89, 130, 7, false, false, true],
+		[76, 136, 6],
+		[82, 136, 1, false, true, true],
+		[82, 137, 7]
+	), [77.03, 136.17], [80.03, 136.13], [81.00, 136.17], [83.00, 137.17], [86.00, 137.17], [87.00, 137.08], [88.00, 137.17]);
 
-	addWoodenFence(82, 147, 6); // top
-	addWoodenFence(75, 147, 4); // top
-	addWoodenFence(88, 147, 10, false, true); // right
-	addWoodenFence(75, 157, 13, true, false, true); // bottom
-	addWoodenFence(75, 147, 10, false, true, true); // left
+	scenery('fence-pumpkins-south', wood(
+		[82, 147, 6],
+		[75, 147, 4],
+		[88, 147, 10, false, true],
+		[75, 157, 13, true, false, true],
+		[75, 147, 10, false, true, true]
+	), [79.00, 147.21], [82.03, 147.17], [76.97, 147.21], [84.00, 147.17], [85.03, 147.17], [86.00, 147.08]);
 
 	if (true) {
 		add(entities.pumpkin(77.44, 124.67));
@@ -3079,118 +3104,118 @@ export function createMainMap(world: World): ServerMap {
 		add(entities.pumpkin(82.25, 122.17));
 	}
 
-	add(entities.treeStump1(91.25, 123.67));
-	add(entities.treeStump1(94.94, 126.33));
-	add(entities.treeStump1(92.56, 131.42));
+	scenery('stump-v8n', entities.treeStump1(91.25, 123.67));
+	scenery('stump-h2x', entities.treeStump1(94.94, 126.33));
+	scenery('stump-q5d', entities.treeStump1(92.56, 131.42));
 
 	// rock circle 2
-	add(entities.rock(111.63, 152.33));
-	add(entities.rock(107.63, 147.92));
-	add(entities.rock(105.31, 152.33));
-	add(entities.rock(108.50, 156.33));
-	add(entities.rock(115.44, 155.67));
-	add(entities.rock(115.38, 149.67));
-	add(entities.rock(113.69, 147.33));
-	add(entities.rock(105.63, 150.50));
-	add(entities.rock(112.88, 157.25));
-	add(entities.rock(117.38, 152.83));
-	addEntities(entities.pine3(106.38, 148.58, 0));
-	addEntities(entities.pine4(115.94, 148.25, 0));
-	addEntities(entities.pine4(114.13, 157.92, 0));
-	addEntities(entities.pine5(104.25, 150.50, 0));
+	scenery('rock-k3g', entities.rock(111.63, 152.33));
+	scenery('rock-x8b', entities.rock(107.63, 147.92));
+	scenery('rock-g5f', entities.rock(105.31, 152.33));
+	scenery('rock-s8v', entities.rock(108.50, 156.33));
+	scenery('rock-j8m', entities.rock(115.44, 155.67));
+	scenery('rock-m8x', entities.rock(115.38, 149.67));
+	scenery('rock-k7b', entities.rock(113.69, 147.33));
+	scenery('rock-w8j', entities.rock(105.63, 150.50));
+	scenery('rock-v3r', entities.rock(112.88, 157.25));
+	scenery('rock-s5r', entities.rock(117.38, 152.83));
+	scenery('pine-x3f', entities.pine3(106.38, 148.58, 0));
+	scenery('pine-n2g', entities.pine4(115.94, 148.25, 0));
+	scenery('pine-g3c', entities.pine4(114.13, 157.92, 0));
+	scenery('pine-s3g', entities.pine5(104.25, 150.50, 0));
 
-	addEntities(entities.tree5(85.28, 116.79, 1));
-	addEntities(entities.tree5(91.03, 118.33, 2));
-	addEntities(entities.tree5(104.46, 115.70, 0));
-	addEntities(entities.tree5(112.96, 107.33, 1));
-	addEntities(entities.tree5(100.84, 92.20, 2));
-	addEntities(entities.tree5(107.62, 84.29, 0));
-	addEntities(entities.tree5(97.43, 64.04, 1));
-	addEntities(entities.tree5(116.28, 44.75, 2));
-	addEntities(entities.tree5(118.68, 70.62, 0));
-	addEntities(entities.tree4(89.81, 103.54, 0));
-	addEntities(entities.tree4(110.78, 92.29, 1));
-	addEntities(entities.tree4(117.09, 69.66, 2));
+	scenery('tree-v4g', entities.tree5(85.28, 116.79, 1));
+	scenery('tree-c2x', entities.tree5(91.03, 118.33, 2));
+	scenery('tree-s8d', entities.tree5(104.46, 115.70, 0));
+	scenery('tree-s7v', entities.tree5(112.96, 107.33, 1));
+	scenery('tree-n9n', entities.tree5(100.84, 92.20, 2));
+	scenery('tree-f4p', entities.tree5(107.62, 84.29, 0));
+	scenery('tree-k7y', entities.tree5(97.43, 64.04, 1));
+	scenery('tree-g5w', entities.tree5(116.28, 44.75, 2));
+	scenery('tree-b9g', entities.tree5(118.68, 70.62, 0));
+	scenery('tree-d2r', entities.tree4(89.81, 103.54, 0));
+	scenery('tree-z7p', entities.tree4(110.78, 92.29, 1));
+	scenery('tree-q6n', entities.tree4(117.09, 69.66, 2));
 
-	add(entities.trees3[0](76.37, 118.08));
+	scenery('sapling-q4f', entities.trees3[0](76.37, 118.08));
 
-	addEntities(entities.pine(92.28, 104.58, 0));
-	addEntities(entities.pine(116.15, 105.75, 0));
-	addEntities(entities.pine(112.12, 103.45, 0));
-	addEntities(entities.pine(118.93, 88.95, 0));
-	addEntities(entities.pine(111.34, 77.33, 0));
-	addEntities(entities.pine(114.62, 75.66, 0));
-	addEntities(entities.pine(98.43, 117.79, 0));
-	addEntities(entities.pine(42.59, 115.91, 0));
-	addEntities(entities.pine(47.09, 117.70, 0));
-	addEntities(entities.pine5(44.59, 104.50, 0));
-	addEntities(entities.pine4(95.34, 106.58, 0));
-	addEntities(entities.pine3(47.78, 104.75, 0));
-	addEntities(entities.pine3(58.78, 110.04, 0));
+	scenery('pine-r8g', entities.pine(92.28, 104.58, 0));
+	scenery('pine-c6b', entities.pine(116.15, 105.75, 0));
+	scenery('pine-d7w', entities.pine(112.12, 103.45, 0));
+	scenery('pine-m6y', entities.pine(118.93, 88.95, 0));
+	scenery('pine-h3p', entities.pine(111.34, 77.33, 0));
+	scenery('pine-y9g', entities.pine(114.62, 75.66, 0));
+	scenery('pine-j7d', entities.pine(98.43, 117.79, 0));
+	scenery('pine-r6v', entities.pine(42.59, 115.91, 0));
+	scenery('pine-b4k', entities.pine(47.09, 117.70, 0));
+	scenery('pine-p6y', entities.pine5(44.59, 104.50, 0));
+	scenery('pine-q3h', entities.pine4(95.34, 106.58, 0));
+	scenery('pine-w5s', entities.pine3(47.78, 104.75, 0));
+	scenery('pine-r7c', entities.pine3(58.78, 110.04, 0));
 
-	add(entities.pine2(57.50, 109.00));
-	add(entities.fence3(86.43, 100.58));
-	add(entities.fence3(93.96, 100.50));
+	scenery('sapling-k2q', entities.pine2(57.50, 109.00));
+	scenery('fence-bend-west', entities.fence3(86.43, 100.58), [83.63, 100.67], [87.44, 100.71]);
+	scenery('fence-bend-east', entities.fence3(93.96, 100.50), [96.72, 100.58]);
 
-	add(entities.treeStump1(105.31, 89.12));
-	add(entities.treeStump2(108.25, 88.16));
-	add(entities.treeStump1(113.37, 91.54));
-	add(entities.treeStump2(114.12, 95.45));
-	add(entities.treeStump1(109.53, 100.58));
-	add(entities.treeStump2(107.46, 100.62));
-	add(entities.treeStump1(99.34, 101.04));
-	add(entities.treeStump2(101.12, 95.12));
-	add(entities.treeStump1(102.43, 91.79));
-	add(entities.treeStump2(80.18, 113.66));
-	add(entities.treeStump1(81.81, 114.95));
-	add(entities.treeStump2(77.62, 118.58));
-	add(entities.treeStump1(46.93, 106.70));
-	add(entities.treeStump2(51.81, 117.41));
-	add(entities.treeStump1(53.50, 115.58));
-	add(entities.treeStump2(117.03, 48.66));
+	scenery('stump-b7c', entities.treeStump1(105.31, 89.12));
+	scenery('stump-k2f', entities.treeStump2(108.25, 88.16));
+	scenery('stump-q2w', entities.treeStump1(113.37, 91.54));
+	scenery('stump-q7h', entities.treeStump2(114.12, 95.45));
+	scenery('stump-m2y', entities.treeStump1(109.53, 100.58));
+	scenery('stump-j3q', entities.treeStump2(107.46, 100.62));
+	scenery('stump-y1y', entities.treeStump1(99.34, 101.04));
+	scenery('stump-w4f', entities.treeStump2(101.12, 95.12));
+	scenery('stump-q9p', entities.treeStump1(102.43, 91.79));
+	scenery('stump-k5k', entities.treeStump2(80.18, 113.66));
+	scenery('stump-f5j', entities.treeStump1(81.81, 114.95));
+	scenery('stump-t6n', entities.treeStump2(77.62, 118.58));
+	scenery('stump-g6p', entities.treeStump1(46.93, 106.70));
+	scenery('stump-p6t', entities.treeStump2(51.81, 117.41));
+	scenery('stump-m9c', entities.treeStump1(53.50, 115.58));
+	scenery('stump-x7h', entities.treeStump2(117.03, 48.66));
 
-	add(entities.rock(104.81, 88.83));
-	add(entities.rock(114.53, 95.25));
-	add(entities.rock(103.96, 106.25));
-	add(entities.rock(84.50, 116.21));
-	add(entities.rock(54.25, 116.58));
-	add(entities.rock(118.06, 49.20));
-	add(entities.rock(104.56, 47.65));
+	scenery('rock-b8c', entities.rock(104.81, 88.83));
+	scenery('rock-d2t', entities.rock(114.53, 95.25));
+	scenery('rock-z4v', entities.rock(103.96, 106.25));
+	scenery('rock-p9n', entities.rock(84.50, 116.21));
+	scenery('rock-y3w', entities.rock(54.25, 116.58));
+	scenery('rock-m9w', entities.rock(118.06, 49.20));
+	scenery('rock-s3y', entities.rock(104.56, 47.65));
 
-	add(entities.boxLanterns(113.45, 95.16)).interact = giveLantern;
+	lanternBox('east-camp', 113.45, 95.16);
 	add(entities.box(105.90, 88.81));
-	add(entities.lanternOn(113.31, 95.48));
-	add(entities.lanternOn(112.64, 94.42));
-	add(entities.lanternOn(105.98, 89.17));
-	add(entities.lanternOn(106.81, 100.67));
-	add(entities.lanternOn(102.94, 92.25));
+	scenery('lantern-c2k', entities.lanternOn(113.31, 95.48));
+	scenery('lantern-x8v', entities.lanternOn(112.64, 94.42));
+	scenery('lantern-c5g', entities.lanternOn(105.98, 89.17));
+	scenery('lantern-v3v', entities.lanternOn(106.81, 100.67));
+	scenery('lantern-f7r', entities.lanternOn(102.94, 92.25));
 
-	add(entities.fence1(80.03, 97.00));
-	add(entities.fence2(74.81, 100.79));
+	scenery('fence-crossing', entities.fence1(80.03, 97.00), [81.03, 97.04]);
+	scenery('fence-lane', entities.fence2(74.81, 100.79), [73.03, 100.88], [76.81, 100.88]);
 
 	// rocks
-	add(entities.rock(46.00, 50.00));
-	add(entities.rock(48.50, 81.50));
-	add(entities.rock(45.50, 84.50));
-	add(entities.rock(44.50, 88.50));
-	add(entities.rock(46.50, 93.50));
-	add(entities.rock(50.50, 94.50));
-	add(entities.rock(55.50, 93.50));
-	add(entities.rock(56.50, 91.50));
-	add(entities.rock(56.50, 86.50));
-	add(entities.rock(55.50, 83.50));
-	add(entities.rock(52.50, 81.50));
-	add(entities.rock(50.50, 87.50));
-	add(entities.rock(70.50, 62.30));
-	add(entities.rock(74.50, 67.50));
-	add(entities.rock(86.50, 52.50));
-	add(entities.rock(91.50, 55.50));
-	add(entities.rock(88.50, 58.50));
-	add(entities.rock(52.00, 68.50));
-	add(entities.rock(52.50, 69.50));
-	add(entities.rock(61.50, 71.50));
-	add(entities.rock(83.50, 91.50));
-	add(entities.rock(90.50, 83.50));
+	scenery('rock-b6h', entities.rock(46.00, 50.00));
+	scenery('rock-k3q', entities.rock(48.50, 81.50));
+	scenery('rock-p7w', entities.rock(45.50, 84.50));
+	scenery('rock-k5s', entities.rock(44.50, 88.50));
+	scenery('rock-r8j', entities.rock(46.50, 93.50));
+	scenery('rock-m7v', entities.rock(50.50, 94.50));
+	scenery('rock-k2y', entities.rock(55.50, 93.50));
+	scenery('rock-y9z', entities.rock(56.50, 91.50));
+	scenery('rock-y2n', entities.rock(56.50, 86.50));
+	scenery('rock-h5v', entities.rock(55.50, 83.50));
+	scenery('rock-s2w', entities.rock(52.50, 81.50));
+	scenery('rock-m8g', entities.rock(50.50, 87.50));
+	scenery('rock-c8h', entities.rock(70.50, 62.30));
+	scenery('rock-j8h', entities.rock(74.50, 67.50));
+	scenery('rock-p7r', entities.rock(86.50, 52.50));
+	scenery('rock-q7f', entities.rock(91.50, 55.50));
+	scenery('rock-v4g', entities.rock(88.50, 58.50));
+	scenery('rock-w6p', entities.rock(52.00, 68.50));
+	scenery('rock-v5q', entities.rock(52.50, 69.50));
+	scenery('rock-r6c', entities.rock(61.50, 71.50));
+	scenery('rock-p8f', entities.rock(83.50, 91.50));
+	scenery('rock-j6f', entities.rock(90.50, 83.50));
 
 	// pumpkins
 	add(entities.pumpkin(74.50, 88.50));
@@ -3199,8 +3224,6 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.pumpkin(69.00, 93.00));
 	add(entities.pumpkin(68.00, 95.00));
 	add(entities.pumpkin(69.70, 61.80));
-
-	addCat(67.06, 71);
 
 	// lights
 
@@ -3211,13 +3234,13 @@ export function createMainMap(world: World): ServerMap {
 	// top left
 	addJacko(45, 48);
 
-	add(entities.lanternOn(66.75, 62));
-	add(entities.lanternOn(67.7, 62.8));
-	add(entities.lanternOn(69.5, 62.2));
-	add(entities.boxLanterns(67.6, 62.6)).interact = giveLantern;
-	add(entities.boxLanterns(66.5, 63.3)).interact = giveLantern;
+	scenery('lantern-b3x', entities.lanternOn(66.75, 62));
+	scenery('lantern-p3p', entities.lanternOn(67.7, 62.8));
+	scenery('lantern-y7t', entities.lanternOn(69.5, 62.2));
+	lanternBox('plaza-east', 67.6, 62.6);
+	lanternBox('plaza-west', 66.5, 63.3);
 
-	add(entities.treeStump1(70, 62.5));
+	scenery('stump-m1t', entities.treeStump1(70, 62.5));
 
 	// top left
 	addTorch(50.00, 54.00);
@@ -3537,7 +3560,7 @@ export function createMainMap(world: World): ServerMap {
 	addTorch(17.16, 90.21);
 	addTorch(22.25, 92.71);
 
-	add(createSign(77.06, 60.16, 'Rose sign', give(entities.rose.type, `Here's your rose!`), entities.sign));
+	addEditorSign(world, map, 'rose-sign', createSign(77.06, 60.16, 'Rose sign', give(entities.rose.type, `Here's your rose!`), entities.sign), 'item');
 
 	if (world.featureFlags.test) {
 		add(createSign(14.5, 70, 'Public Island', (_, client) => goToMap(world, client, 'public-island'), entities.signDebug));
@@ -3561,13 +3584,13 @@ export function createMainMap(world: World): ServerMap {
 	}
 
 	// new added on Halloween
-	addEntities(entities.tree4(155.18, 100.04, 1));
-	addEntities(entities.tree4(144.97, 96.25, 0));
-	addEntities(entities.tree(153.60, 99.54, 2));
-	addEntities(entities.pine(157.50, 96.79, 0));
-	add(entities.treeStump1(158.03, 110.12));
-	add(entities.treeStump1(158.75, 112.91));
-	add(entities.treeStump2(157.00, 111.50));
+	scenery('tree-b7p', entities.tree4(155.18, 100.04, 1));
+	scenery('tree-y8m', entities.tree4(144.97, 96.25, 0));
+	scenery('tree-d4s', entities.tree(153.60, 99.54, 2));
+	scenery('pine-r3w', entities.pine(157.50, 96.79, 0));
+	scenery('stump-t8h', entities.treeStump1(158.03, 110.12));
+	scenery('stump-x4k', entities.treeStump1(158.75, 112.91));
+	scenery('stump-n6z', entities.treeStump2(157.00, 111.50));
 
 	// center lakes
 	add(entities.waterRock1(77.66, 61.67));
@@ -3767,44 +3790,44 @@ export function createMainMap(world: World): ServerMap {
 	add(entities.waterRock5(140.44, 122.71));
 	add(entities.waterRock4(140.13, 122.67));
 
-	add(entities.bench1(18.69, 88.50));
-	add(entities.bench1(27.94, 104.21));
-	add(entities.bench1(22.56, 70.50));
-	add(entities.bench1(25.28, 70.46));
-	add(entities.bench1(44.16, 31.46));
-	add(entities.bench1(46.84, 31.50));
-	add(entities.bench1(30.03, 29.46));
-	add(entities.bench1(87.00, 3.33));
-	add(entities.bench1(101.91, 8.25));
-	add(entities.bench1(142.13, 11.54));
-	add(entities.bench1(144.84, 11.58));
-	add(entities.benchSeat(142.00, 15.88));
-	add(entities.benchSeat(144.78, 15.83));
-	add(entities.benchBack(142.00, 16.7917));
-	add(entities.benchBack(144.78, 16.71));
-	add(entities.benchSeat(45.78, 36.42));
-	add(entities.benchBack(45.78, 37.33));
-	add(entities.bench1(93.59, 146.33));
-	add(entities.bench1(144.13, 138.75));
-	add(entities.bench1(146.66, 138.83));
-	add(entities.bench1(133.22, 150.71));
-	add(entities.benchSeat(133.13, 153.71));
-	add(entities.benchBack(133.13, 154.63));
-	add(entities.bench1(117.28, 62.13));
-	add(entities.benchSeat(117.25, 65.13));
-	add(entities.benchBack(117.25, 66.04));
-	add(entities.bench1(123.81, 53.08));
-	add(entities.bench1(127.09, 53.04));
-	add(entities.lanternOn(117.09, 64.08));
-	add(entities.lanternOn(20.34, 89.04));
-	add(entities.benchSeatH(147.14, 13.02));
-	add(entities.benchBackH2(147.66, 15.70));
-	add(entities.benchSeatH(27.44, 117.21));
-	add(entities.benchBackH(26.97, 119.92));
-	add(entities.benchSeatH(136.63, 151.29));
-	add(entities.benchSeatH(129.34, 151.25));
-	add(entities.benchBackH(128.85, 153.96));
-	add(entities.benchBackH2(137.16, 153.96));
+	scenery('bench-x5y', entities.bench1(18.69, 88.50));
+	scenery('bench-t6h', entities.bench1(27.94, 104.21));
+	scenery('bench-v2q', entities.bench1(22.56, 70.50));
+	scenery('bench-g4x', entities.bench1(25.28, 70.46));
+	scenery('bench-g5x', entities.bench1(44.16, 31.46));
+	scenery('bench-z8b', entities.bench1(46.84, 31.50));
+	scenery('bench-x1f', entities.bench1(30.03, 29.46));
+	scenery('bench-h8c', entities.bench1(87.00, 3.33));
+	scenery('bench-r8v', entities.bench1(101.91, 8.25));
+	scenery('bench-q1y', entities.bench1(142.13, 11.54));
+	scenery('bench-k1f', entities.bench1(144.84, 11.58));
+	scenery('bench-north-west', [entities.benchBack(142.00, 16.7917), entities.benchSeat(142.00, 15.88)]);
+	scenery('bench-north-east', [entities.benchBack(144.78, 16.71), entities.benchSeat(144.78, 15.83)]);
+	scenery('bench-hill', [entities.benchBack(45.78, 37.33), entities.benchSeat(45.78, 36.42)]);
+	scenery('bench-z4k', entities.bench1(93.59, 146.33));
+	scenery('bench-m3x', entities.bench1(144.13, 138.75));
+	scenery('bench-j1h', entities.bench1(146.66, 138.83));
+	scenery('bench-w5y', entities.bench1(133.22, 150.71));
+	scenery('bench-south', [entities.benchBack(133.13, 154.63), entities.benchSeat(133.13, 153.71)]);
+	scenery('bench-c8d', entities.bench1(117.28, 62.13));
+	scenery('bench-east', [entities.benchBack(117.25, 66.04), entities.benchSeat(117.25, 65.13)]);
+	scenery('bench-b9v', entities.bench1(123.81, 53.08));
+	scenery('bench-b1y', entities.bench1(127.09, 53.04));
+	scenery('lantern-m9s', entities.lanternOn(117.09, 64.08));
+	scenery('lantern-k9n', entities.lanternOn(20.34, 89.04));
+	scenery('bench-north-side', [entities.benchBackH2(147.66, 15.70), entities.benchSeatH(147.14, 13.02)]);
+	scenery('bench-west', [entities.benchBackH(26.97, 119.92), entities.benchSeatH(27.44, 117.21)]);
+	scenery('bench-south-east', [entities.benchBackH2(137.16, 153.96), entities.benchSeatH(136.63, 151.29)]);
+	scenery('bench-south-west', [entities.benchBackH(128.85, 153.96), entities.benchSeatH(129.34, 151.25)]);
+
+	// Reserve pony clearance around rocks for bridges without enlarging the saved elevation mask.
+	for (const region of map.regions) {
+		for (const e of region.colliders) {
+			if (!e.editorSceneryId && !(e.flags & (EntityFlags.Movable | EntityFlags.Debug))) {
+				cover(map, placementFootprint(e), n => bridgeObstacles.add(n));
+			}
+		}
+	}
 
 	updateMainMapSeason(world, map, world.season, world.holiday);
 
@@ -4671,7 +4694,7 @@ export function createMainMap(world: World): ServerMap {
 
 	const ctrls = map.controllers;
 
-	ctrls.push(new ctrl.UpdateController(map));
+	ctrls.push(new ctrl.UpdateController(map, bindCat));
 	ctrls.push(new ctrl.TorchController(world, map));
 	ctrls.push(new ctrl.CloudController(world, map, 5));
 	ctrls.push(new ctrl.CollectableController(world, map, apples, 8, pickEntity, checkNotCollecting));
@@ -4694,6 +4717,7 @@ export function createMainMap(world: World): ServerMap {
 		() => world.season === Season.Spring || world.season === Season.Summer));
 
 	ctrls.push(new ctrl.PlantController(world, map, {
+		site: { id: 'base:carrot-field', name: 'carrots' },
 		area: rect(116.2, 14.2, 7.8, 9.6),
 		count: 100,
 		stages: [

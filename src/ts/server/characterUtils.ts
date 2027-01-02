@@ -47,11 +47,15 @@ export function createPony(account: IAccount, character: ICharacter, state: Char
 	return pony;
 }
 
+function spawnState(map: ServerMap) {
+	const { offsetX, offsetY } = map.editor?.layout || {};
+	return { map: map.id, ...randomPoint(map.spawnArea), ...(map.editor && { offsetX, offsetY }) };
+}
+
 function createDefaultCharacterState(map: ServerMap): CharacterState {
 	return {
 		...defaultCharacterState,
-		...randomPoint(map.spawnArea),
-		map: map.id,
+		...spawnState(map),
 	};
 }
 
@@ -71,7 +75,9 @@ export function getAndFixCharacterState(
 	const state = { ...defaultCharacterState, ...savedState };
 
 	if (hasFlag(character.flags, CharacterFlags.RespawnAtSpawn)) {
-		Object.assign(state, { map: map.id, ...randomPoint(map.spawnArea) });
+		delete state.offsetX;
+		delete state.offsetY;
+		Object.assign(state, spawnState(map));
 	}
 
 	return state;
@@ -197,6 +203,9 @@ export async function swapCharacter(client: IClient, world: World, query: MongoQ
 	}
 
 	const character = await queryCharacter(query);
+
+	if (client.isSwitchingMap || client.map.admit)
+		return saySystem(client, 'Change characters after leaving this instance.');
 
 	if (!character) {
 		return saySystem(client, `Can't find character`);

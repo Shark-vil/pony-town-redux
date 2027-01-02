@@ -2,11 +2,11 @@ import { floorFinishes } from '../common/buildMaterials';
 import { PONY_SPEED_WALK } from '../common/constants';
 import { isFriend, isHidden, isIgnored, isMoving, isPonyFlying } from '../common/entityUtils';
 import { MapType, Season, TileType } from '../common/interfaces';
-import { distance } from '../common/utils';
+import { containsPoint, distance } from '../common/utils';
 import { getTile } from '../common/worldMap';
 import { DEFAULT_PLAYER_SOUND_VOLUME } from './constants';
 import type { PonyTownGame } from './game';
-import type { BrowserSettings, PartyInfo, Pony } from './interfaces';
+import type { BrowserSettings, PartyInfo, Pony, WorldMap } from './interfaces';
 import { isPonyInParty } from './partyUtils';
 import {
 	flyingDown, flyingToSwimming, flyingToTrotting, standing, swimming, swimmingToTrotting, trotting, trottingToSwimming,
@@ -15,12 +15,12 @@ import {
 export type Contact = 'step' | 'land' | 'splash' | 'swim';
 const radius = 8;
 
-export function hoofMix(player: Pony, pony: Pony, audience: BrowserSettings['playerSoundAudience'], party?: PartyInfo) {
+export function hoofMix(player: Pony, pony: Pony, audience: BrowserSettings['playerSoundAudience'], party?: PartyInfo, npc = false) {
 	if (pony === player) return { gain: 1, pan: 0, remote: false };
 	if (pony.fake || isHidden(pony) || isIgnored(pony)) return undefined;
 	const range = distance(player, pony);
 	if (range >= radius) return undefined;
-	if (audience !== 'everyone' && !(audience === 'friends' && (isFriend(pony) || isPonyInParty(party, pony, false)))) {
+	if (!npc && audience !== 'everyone' && !(audience === 'friends' && (isFriend(pony) || isPonyInParty(party, pony, false)))) {
 		return undefined;
 	}
 	return { gain: .55 * (1 - range / radius) ** 2, pan: (pony.x - player.x) / radius, remote: true };
@@ -64,12 +64,20 @@ export function hoofSurface(tile: TileType, map: MapType, season: Season) {
 	}
 }
 
-export function playHoofContact(game: PonyTownGame, pony: Pony, contact: Contact) {
+export function hoofContactTile(map: WorldMap, x: number, y: number, contact: Contact) {
+	if (contact === 'splash' || contact === 'swim') return TileType.Water;
+	const tile = getTile(map, x, y);
+	if ((tile === TileType.WalkableWater || tile === TileType.WalkableIce) &&
+		map.woodenDecks?.some(deck => containsPoint(0, 0, deck, Math.floor(x) + .5, Math.floor(y) + .5))) return TileType.Wood;
+	return tile;
+}
+
+export function playHoofContact(game: PonyTownGame, pony: Pony, contact: Contact, npc = false) {
 	if (!game.player) return;
-	const mix = hoofMix(game.player, pony, game.settings.browser.playerSoundAudience, game.party);
+	const mix = hoofMix(game.player, pony, game.settings.browser.playerSoundAudience, game.party, npc);
 	if (!mix) return;
 	const { map, surfaceSeason } = game;
-	const tile = contact === 'splash' || contact === 'swim' ? TileType.Water : getTile(map, pony.x, pony.y);
+	const tile = hoofContactTile(map, pony.x, pony.y, contact);
 	const surface = hoofSurface(tile, map.type, surfaceSeason);
 	if (!surface) return;
 	const volume = game.settings.browser.playerSoundVolume ?? DEFAULT_PLAYER_SOUND_VOLUME;

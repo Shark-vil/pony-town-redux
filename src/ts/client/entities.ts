@@ -21,6 +21,7 @@ function checkEntity(entity: Entity) {
 	}
 }
 
+/** Apply registered client view functions to an existing entity. Development builds also check draw bounds. */
 export function attachEntityView(entity: Entity, options: EntityOptions = entity.options || {}, world: EntityWorldState = defaultWorldState) {
 	entity.depth = 0;
 	if (entity.triggerBounds) entity.triggerOn = false;
@@ -34,6 +35,7 @@ export function attachEntityView(entity: Entity, options: EntityOptions = entity
 	return entity;
 }
 
+/** Set the palette manager, construct the shared entity and attach its client view. */
 export function createAnEntity(
 	type: number, id: number, x: number, y: number, options: EntityOptions, paletteManager: PaletteManager,
 	worldState: EntityWorldState

@@ -23,6 +23,7 @@ Keep documentation-only work scoped to documentation. Record discrepancies that 
 | Player | [In-game Help](src/ts/components/app/help/help.pug) and the relevant control | Where to start, what happens, restrictions and how to cancel or recover |
 | Server operator | [README](README.md) and [configuration template](config-template.json) | Prerequisites, environment, defaults, restart or rebuild requirements and persistence |
 | Contributor | [AGENTS.md](AGENTS.md), the relevant specification and source | Ownership, entry points, contracts and verification |
+| Mode author | [Developer guide](docs/README.md), [site guides](docs/guide/index.md) and TSDoc alongside the game code | Keep examples and code in the same checkout. [Build the references](docs/README.md#build-the-documentation) from that revision. |
 | Maintainer planning work | [Plan index](plans/README.md) and linked cards | Evidence, remaining work, priority, status and acceptance checks |
 | Reader reviewing a release | [Public changelog](CHANGELOG.md) or [developer changelog](DEVCHANGELOG.md) | Changes in that release and any action the reader must take |
 

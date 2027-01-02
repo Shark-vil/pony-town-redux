@@ -2,38 +2,46 @@ import { Entity, IMap, Region, EntityFlags } from './interfaces';
 import { clamp } from './utils';
 import { toWorldX, toWorldY } from './positionUtils';
 import { isInWaterAt } from './worldMap';
-import { getRegionGlobal } from './region';
+import { getRegionGlobal, playerBarrier } from './region';
 import { tileWidth, tileHeight, PONY_TYPE, REGION_SIZE, REGION_WIDTH, REGION_HEIGHT } from './constants';
 import { isInTheAir, isFlying, isPonyFlying, isPonyStanding, isPonySitting, isPonyLying, isMoving } from './entityUtils';
 
+/** Test tile coordinates against the map. The right and bottom edges are exclusive. */
 export function isOutsideMap<T>(x: number, y: number, map: IMap<T>): boolean {
 	return x < 0 || y < 0 || x >= map.width || y >= map.height;
 }
 
+/** Check the entity flag that enables collision. */
 export function canCollideWith(entity: Entity): boolean {
 	return (entity.flags & EntityFlags.CanCollideWith) !== 0;
 }
 
+/** Test the pony's current position with ground collision enabled. */
 export function canLand<T>(entity: Entity, map: IMap<T>) {
 	return !isStaticCollision(entity, map, true);
 }
 
+/** Require a pose change and either a grounded pony or room to land. */
 export function canStand<T>(entity: Entity, map: IMap<T>) {
 	return !isPonyStanding(entity) && isPonyLandedOrCanLand(entity, map);
 }
 
+/** Require a stationary pony that can land and is not already sitting. */
 export function canSit<T>(entity: Entity, map: IMap<T>) {
 	return !isPonySitting(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
 }
 
+/** Require a stationary pony that can land and is not already lying down. */
 export function canLie<T>(entity: Entity, map: IMap<T>) {
 	return !isPonyLying(entity) && isPonyLandedOrCanLand(entity, map) && !isMoving(entity);
 }
 
+/** Skip the landing check for a pony outside the flying pose. */
 export function isPonyLandedOrCanLand<T>(entity: Entity, map: IMap<T>) {
 	return !isPonyFlying(entity) || canLand(entity, map);
 }
 
+/** Test a pony against map collision at its current position. Force ground checks to test landing. */
 export function isStaticCollision<T>(entity: Entity, map: IMap<T>, forceOnGround = false) {
 	if (DEVELOPMENT && entity.type !== PONY_TYPE) {
 		console.error(`isStaticCollision: non-pony entity`);
@@ -43,6 +51,7 @@ export function isStaticCollision<T>(entity: Entity, map: IMap<T>, forceOnGround
 	return isPonyColliding(entity.x, entity.y, map as any, flying);
 }
 
+/** Move the pony to the first free offset in a three-by-three search. Returns false if none is free. */
 export function fixCollision<T>(entity: Entity, map: IMap<T>) {
 	if (DEVELOPMENT && entity.type !== PONY_TYPE) {
 		console.error(`fixCollision: non-pony entity`);
@@ -80,12 +89,13 @@ function isPonyColliding<T extends Region | undefined>(x: number, y: number, map
 	const rx = clamp(Math.floor((x - region.x * REGION_SIZE) * tileWidth), 0, REGION_WIDTH);
 	const ry = clamp(Math.floor((y - region.y * REGION_SIZE) * tileHeight), 0, REGION_HEIGHT);
 	const pixel = region.collider[rx + ry * REGION_WIDTH];
-	const mask = flying ? 2 : 1;
+	const mask = (flying ? 2 : 1) | playerBarrier;
 
 	return (pixel & mask) !== 0;
 }
 
-function isColliding(x: number, y: number, mask: number, map: IMap<Region | undefined>) {
+/** Test a pixel against the collision mask. Coordinates outside the map count as blocked. */
+export function isColliding(x: number, y: number, mask: number, map: IMap<Region | undefined>) {
 	if (x < 0 || x >= (map.width * tileWidth) || y < 0 || y >= (map.height * tileHeight)) {
 		return true;
 	} else {
@@ -103,7 +113,8 @@ function isColliding(x: number, y: number, mask: number, map: IMap<Region | unde
 	}
 }
 
-export function updatePosition(entity: Entity, delta: number, map: IMap<Region | undefined>) {
+/** Apply velocity and collision checks to the entity in place for one movement step. */
+export function updatePosition(entity: Entity, delta: number, map: IMap<Region | undefined>, player = true) {
 	const ex = entity.x;
 	const ey = entity.y;
 	const speed = (!isFlying(entity) && isInWaterAt(map, ex, ey)) ? 0.5 : 1.0;
@@ -121,7 +132,7 @@ export function updatePosition(entity: Entity, delta: number, map: IMap<Region |
 	}
 
 	const flying = isInTheAir(entity);
-	const mask = flying ? 2 : 1;
+	const mask = (flying ? 2 : 1) | (player ? playerBarrier : 0);
 
 	const srcX = ex * tileWidth;
 	const srcY = ey * tileHeight;

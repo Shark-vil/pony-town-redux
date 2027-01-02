@@ -39,6 +39,7 @@ function replaceLink(value: string) {
 	return urlExceptionRegex.test(value) ? value : '[LINK]';
 }
 
+/** Apply the server's IP and link replacement rules to chat text. */
 export function filterUrls(message: string): string {
 	message = message.replace(ipRegex, replaceIP);
 
@@ -89,6 +90,7 @@ export type IsSuspiciousMessage = ReturnType<typeof createIsSuspiciousMessage>;
 
 export type Say = ReturnType<typeof createSay>;
 
+/** Bind command handling, filtering, logging and moderation checks to one world's chat handler. */
 export const createSay =
 	(
 		world: World, runCommand: RunCommand, log: LogChat, checkSpam: OnMessageSettings, reportSwears: OnMessageSettings,
@@ -193,10 +195,23 @@ export const createSay =
 			}
 		};
 
+/**
+ * Queue one line for one connection, using the supplied entity as speaker.
+ * The caller selects the audience and supplies display-ready text. Player chat
+ * goes through channel, moderation and visibility checks before reaching this queue.
+ */
 export function sayTo(client: IClient, { id }: ServerEntity, message: string, type: MessageType) {
 	client.saysQueue.push([id, message, type]);
 }
 
+/**
+ * Queue a private system line for this player using their current pony as speaker.
+ * The world delivers it with the next client update. A new session gets a new queue.
+ * @example
+ * ```ts
+ * saySystem(client, 'Your bag is full.');
+ * ```
+ */
 export function saySystem(client: IClient, message: string) {
 	sayTo(client, client.pony, message, MessageType.System);
 }
@@ -307,6 +322,7 @@ function sayToParty(client: IClient, message: string, type: MessageType, silent 
 	}
 }
 
+/** Send to eligible subscribers of the speaker's region. An entity outside a region has no audience here. */
 export function sayToAll(
 	entity: ServerEntity, message: string, censoredMessage: string, type: MessageType, settings: GameServerSettings
 ) {
@@ -317,6 +333,7 @@ export function sayToAll(
 	}
 }
 
+/** Route local speech through sayToAll. A muted, shadowed or public-chat-disabled sender sees only their own copy. */
 export function sayToEveryone(
 	client: IClient, message: string, censoredMessage: string, type: MessageType, settings: GameServerSettings
 ) {
@@ -330,6 +347,7 @@ export function sayToEveryone(
 	}
 }
 
+/** Route a line by message type to whisper, party or local chat. The caller supplies the same text for both filter variants. */
 export function sayToOthers(
 	client: IClient, message: string, type: MessageType, target: IClient | undefined,
 	settings: GameServerSettings, silent = false

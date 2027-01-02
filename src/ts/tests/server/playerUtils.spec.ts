@@ -6,6 +6,7 @@ import {
 	sit, lie, fly, expressionAction, resetClientUpdates, holdItem, unholdItem, holdToy, unholdToy
 } from '../../server/playerUtils';
 import { isIgnored } from '../../server/playerVisibility';
+import { createSignWithText } from '../../server/sdk';
 import { mockClient, clientPony, serverEntity, genObjectId, setupCollider } from '../mocks';
 import { IClient } from '../../server/serverInterfaces';
 import { createFunctionWithPromiseHandler } from '../lib';
@@ -13,7 +14,7 @@ import { parseExpression } from '../../common/expressionUtils';
 import { encodeExpression, decodeExpression, EMPTY_EXPRESSION } from '../../common/encoders/expressionEncoder';
 import { EXPRESSION_TIMEOUT } from '../../server/constants';
 import { CharacterState } from '../../common/adminInterfaces';
-import { Action, PonyOptions, EntityState, UpdateFlags } from '../../common/interfaces';
+import { Action, PonyOptions, EntityState, MessageType, UpdateFlags } from '../../common/interfaces';
 import { createServerRegion } from '../../server/serverRegion';
 import { rect } from '../../common/rect';
 import { CounterService } from '../../server/services/counter';
@@ -476,6 +477,19 @@ describe('playerUtils', () => {
 	});
 
 	describe('interactWith()', () => {
+		it('shows the SDK tutorial message above Orchard only inside the sign radius', () => {
+			const orchard = createSignWithText(16, 20, 'Orchard', 'Welcome to the orchard!');
+			orchard.id = 42;
+			expect(orchard.name).equal('Orchard');
+			client.pony.x = 16;
+			client.pony.y = 15;
+			interactWith(client, orchard);
+			expect(client.saysQueue).empty;
+			client.pony.y = 17;
+			interactWith(client, orchard);
+			expect(client.saysQueue).deep.equal([[42, 'Welcome to the orchard!', MessageType.System]]);
+		});
+
 		it('calls interact method on target', () => {
 			const client = mockClient();
 			const interact = stub();

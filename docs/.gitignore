@@ -1,0 +1,6 @@
+node_modules/
+guide/.vitepress/cache/
+guide/.vitepress/dist/
+guide/public/api/
+guide/public/engine/
+guide/public/source/

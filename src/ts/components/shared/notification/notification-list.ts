@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, HostListener, ElementRef } from '@angular/core';
 import { Notification } from '../../../client/interfaces';
 import { faBell } from '../../../client/icons';
+import type { ScriptReport } from '../../../common/scriptReport';
 
 @Component({
 	standalone: false,
@@ -11,12 +12,25 @@ import { faBell } from '../../../client/icons';
 })
 export class NotificationList {
 	readonly bellIcon = faBell;
+	private requests = 0;
+	script?: ScriptReport;
 	@Input() notifications!: Notification[];
 	@Input() set notificationsLength(count: number) {
-		if (!count || count > this.count) this.open = count > 0;
-		this.count = count;
+		if (count > this.requests) this.open = true;
+		this.requests = count;
+		if (!this.count) this.open = false;
 	}
-	count = 0;
+	@Input() set scriptReport(report: ScriptReport | undefined) {
+		this.script = report;
+		if (report || !this.count) this.open = !!report;
+	}
+	get count() {
+		return this.requests + (this.script ? 1 : 0);
+	}
+	dismissReport() {
+		this.scriptReport = undefined;
+		this.element.nativeElement.querySelector('button').focus();
+	}
 	open = false;
 	constructor(private element: ElementRef) {
 	}
@@ -29,7 +43,7 @@ export class NotificationList {
 		if (this.open) {
 			event.stopPropagation();
 			this.open = false;
-			this.element.nativeElement.querySelector('button').focus();
+			if (event.composedPath().includes(this.element.nativeElement)) this.element.nativeElement.querySelector('button').focus();
 		}
 	}
 

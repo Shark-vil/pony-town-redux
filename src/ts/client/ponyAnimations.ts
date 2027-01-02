@@ -1,5 +1,6 @@
 import { BodyAnimation, BodyAnimationFrame, HeadAnimation, HeadAnimationFrame, BodyShadow, HeadAnimationProperties } from './interfaces';
 import { repeat, flatten } from '../common/utils';
+import { Eye, Muzzle } from '../common/interfaces';
 
 // body animations
 
@@ -275,6 +276,25 @@ export const sitToTrot = createBodyAnimation('sit-to-trot', 24, false, [
 export const lie = createBodyAnimation('lie', 24, true, [
 	[15, 1, 0, 2, 38, 38, 26, 26],
 ], [[3, 3]]);
+
+// Original collapse keyframes, CC BY 4.0 (licenses/LICENSE_SURVIVAL.txt).
+// The front knees buckle first. The head overshoots, then settles between the hooves.
+export const collapse = createBodyAnimation('collapse', 22, false, [
+	[1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, -1],
+	[2, 1, 0, 0, 29, 1, 1, 1, 1, 0, 1, 0],
+	[3, 1, 0, 0, 30, 29, 21, 21, 0, 0, -1, 2],
+	[4, 1, 0, 0, 31, 30, 22, 21, -1, 0, -3, 4],
+	[5, 1, 0, 1, 32, 31, 23, 22, -2, 0, -5, 5],
+	[7, 1, 2, 2, 34, 33, 25, 24, -4, 0, -6, 6],
+	[11, 1, 1, 2, 36, 35, 26, 26, -4, 0, -6, 10],
+	[13, 1, 0, 2, 38, 37, 26, 26, -4, 0, -6, 12],
+	[15, 1, 0, 2, 38, 38, 26, 26, -4, 1, -7, 14],
+	[14, 1, 0, 2, 38, 38, 26, 26, -4, 0, -7, 12],
+	[15, 1, 0, 2, 38, 38, 26, 26, -4, 0, -7, 11],
+	[15, 1, 0, 2, 38, 38, 26, 26, -4, 0, -7, 12],
+	[15, 1, 0, 2, 38, 38, 26, 26, -4, 0, -7, 13],
+], [[0, 0], [0, 1], [0, 0], [0, 0], [0, 0], [1, 0], [2, 0], ...repeat(6, [3, -1])]);
+export const fallenFace = createHeadAnimation('fallen', 1, false, [[0, 0, Eye.Closed, Eye.Closed, Muzzle.Flat]]);
 
 const lieShadow = [[0, 6], [0, 6], [1, 5], [2, 4], [3, 3], [3, 3], [3, 3]];
 

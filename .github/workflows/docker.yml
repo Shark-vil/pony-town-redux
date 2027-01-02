@@ -7,18 +7,28 @@ on:
       - '.github/workflows/**'
       - 'README.md'
       - 'plans/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   image:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
-      version: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     concurrency:
-      group: docker-${{ github.ref }}
+      group: docker-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
@@ -28,29 +38,20 @@ jobs:
 
       - name: Validate release version
         id: version
-        run: |
-          node <<'NODE'
-          const { appendFileSync } = require('node:fs');
-          const { version } = require('./package.json');
-          const lock = require('./package-lock.json');
-          if (typeof version !== 'string' || !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
-            throw new Error('package.json version must be in MAJOR.MINOR.PATCH format, such as 1.0.0');
-          }
-          if (lock.version !== version || lock.packages[''].version !== version) {
-            throw new Error('package.json and package-lock.json must agree. Run npm version <version> --no-git-tag-version --allow-same-version.');
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, `tag=${version}\n`);
-          NODE
+        env:
+          SNAPSHOT_SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
+        run: node .github/release-version.cjs
 
       - uses: docker/setup-buildx-action@v3
 
       - name: Image metadata
+        if: steps.version.outputs.prerelease == 'false'
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
+            type=raw,value=latest
             type=sha,format=long,prefix=sha-
 
       - name: Build
@@ -81,7 +82,7 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://localhost:8090/
 
       - name: Log in to GitHub Container Registry
-        if: github.ref == 'refs/heads/master'
+        if: steps.version.outputs.prerelease == 'false'
         id: login
         uses: docker/login-action@v3
         with:
@@ -96,10 +97,9 @@ jobs:
         run: docker image push --all-tags "${IMAGE,,}"
 
   release:
-    if: github.ref == 'refs/heads/master'
     needs: image
     runs-on: ubuntu-latest
-    concurrency: stable-release
+    concurrency: ${{ needs.image.outputs.prerelease == 'false' && 'stable-release' || format('preview-release-{0}', needs.image.outputs.tag) }}
     permissions:
       contents: write
       packages: write
@@ -114,7 +114,8 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.image.outputs.version }}
+          TAG: ${{ needs.image.outputs.tag }}
+          PRERELEASE: ${{ needs.image.outputs.prerelease }}
         run: |
           tag="$TAG"
           draft=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
@@ -124,8 +125,12 @@ jobs:
             exit 0
           fi
 
-          # Reuse the commit of an existing tag when retrying a release.
+          # A test release can only archive the commit built by this run.
           commit=$(git ls-remote --sort=refname origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f 1)
+          if [[ "$PRERELEASE" == true && -n "$commit" && "$commit" != "$GITHUB_SHA" ]]; then
+            echo "$tag already points to $commit. Retry that commit or choose a new version."
+            exit 1
+          fi
           {
             echo "tag=$tag"
             echo "commit=${commit:-$GITHUB_SHA}"
@@ -147,18 +152,28 @@ jobs:
         if: steps.version.outputs.tag != ''
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ needs.image.outputs.version }}
         run: |
-          [[ "$(node -p "require('./release-source/package.json').version")" == "$TAG" ]]
+          [[ "$(node -p "require('./release-source/package.json').version")" == "$VERSION" ]]
           python3 .github/release-archive.py release-source "${RUNNER_TEMP}/pony-town-redux-${TAG}-source.zip"
 
       - uses: docker/login-action@v3
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.tag != '' && needs.image.outputs.prerelease == 'false'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish versioned image and GitHub Release
+      - name: Publish versioned image
+        if: steps.version.outputs.tag != '' && needs.image.outputs.prerelease == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          image="ghcr.io/${GH_REPO,,}"
+          docker buildx imagetools create --tag "$image:$TAG" "$image:sha-$COMMIT"
+
+      - name: Publish GitHub Release
         if: steps.version.outputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -166,16 +181,19 @@ jobs:
           COMMIT: ${{ steps.version.outputs.commit }}
           DRAFT: ${{ steps.version.outputs.draft }}
           CREATE_TAG: ${{ steps.version.outputs.create_tag }}
+          PRERELEASE: ${{ needs.image.outputs.prerelease }}
         run: |
           archive="${RUNNER_TEMP}/pony-town-redux-${TAG}-source.zip"
-          image="ghcr.io/${GH_REPO,,}"
+          flags=(--verify-tag "--prerelease=$PRERELEASE")
+          if [[ "$PRERELEASE" == true ]]; then
+            flags+=(--latest=false)
+          fi
           if [[ "$CREATE_TAG" == true ]]; then
             gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" > /dev/null
           fi
-          docker buildx imagetools create --tag "$image:$TAG" "$image:sha-$COMMIT"
           if [[ "$DRAFT" == true ]]; then
             gh release upload "$TAG" "$archive" --clobber
-            gh release edit "$TAG" --draft=false --verify-tag
+            gh release edit "$TAG" --draft=false "${flags[@]}"
           else
-            gh release create "$TAG" "$archive" --verify-tag --title "$TAG" --generate-notes
+            gh release create "$TAG" "$archive" "${flags[@]}" --title "$TAG" --generate-notes
           fi
