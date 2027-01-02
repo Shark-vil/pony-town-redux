@@ -108,6 +108,12 @@ describe('Survival view', () => {
 		expect(net.equipment!(pony(10))!.head).a('function');
 		net.receive(3, equipment.id, JSON.stringify([{ weapon: 'rifle', players: [2, 4, 8] }]));
 		expect(net.equipment!(unicorn)!.magic).true;
+		batch.drawSprite.resetHistory();
+		net.equipment!(unicorn)!.head!(batch as any, 0x72ffbcff);
+		const [, tint, glow] = batch.drawSprite.firstCall.args;
+		expect(tint).equal(0x72ffbcff);
+		expect(new Set(glow.colors)).eql(new Set([0, 0xffffffff]));
+		expect(batch.drawSprite.lastCall.args[2]).not.equal(glow);
 		for (const p of [earth, pegasus]) {
 			const gun = net.equipment!(p)!;
 			expect(gun.back).a('function');

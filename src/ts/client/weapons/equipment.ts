@@ -42,8 +42,8 @@ export function attackInput(net: ClientChannel, messages: WeaponMessages, show: 
 export function dress(net: ClientChannel, messages: WeaponMessages, views: Record<string, WeaponView>,
 	sound?: Pick<ReturnType<typeof weaponSound>, 'play' | 'prepare'>) {
 	const palettes: Palette[] = [];
-	const sprite = (art: ColorExtra) => {
-		const palette = net.game!.paletteManager.addArray(art.palettes![0]);
+	const sprite = (art: ColorExtra, colors = art.palettes![0]) => {
+		const palette = net.game!.paletteManager.addArray(colors);
 		palettes.push(palette);
 		return (batch: PaletteSpriteBatch, x: number, y: number, color = WHITE) => batch.drawSprite(art.color, color, palette, x, y);
 	};
@@ -52,15 +52,17 @@ export function dress(net: ClientChannel, messages: WeaponMessages, views: Recor
 	function poses({ kind, art }: WeaponView) {
 		const draw = sprite(art);
 		const pistol = kind === 'pistol', melee = kind === 'melee';
+		// Tint a white silhouette so dark outlines do not absorb the horn colour.
+		const glow = pistol ? aura : sprite(art, art.palettes![0].map(c => c ? WHITE : 0));
 		function pose(frame: number, magic: boolean): PonyEquipment {
 			const recoil = frame ? 3 : 0;
 			function float(batch: PaletteSpriteBatch, x: number, y: number, color: number) {
-				if (pistol) aura(batch, x - 1, y - 1, color);
+				if (pistol) glow(batch, x - 1, y - 1, color);
 				else {
-					draw(batch, x - 1, y, color);
-					draw(batch, x + 1, y, color);
-					draw(batch, x, y - 1, color);
-					draw(batch, x, y + 1, color);
+					glow(batch, x - 1, y, color);
+					glow(batch, x + 1, y, color);
+					glow(batch, x, y - 1, color);
+					glow(batch, x, y + 1, color);
 				}
 				draw(batch, x, y);
 			}
