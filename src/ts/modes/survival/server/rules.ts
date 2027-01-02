@@ -26,13 +26,13 @@ for (const row of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
 }
 
 export const waves = [
-	{ count: 4, interval: 1650, prepare: 20000 },
-	{ count: 6, interval: 1450, prepare: 14000 },
-	{ count: 9, interval: 1300, prepare: 14000 },
-	{ count: 12, interval: 1100, prepare: 12000 },
-	{ count: 15, interval: 1000, prepare: 14000 },
-	{ count: 21, interval: 900, prepare: 12000 },
-	{ count: 29, interval: 700, prepare: 16000 },
+	{ count: 4, interval: 1650, prepare: 40000 },
+	{ count: 6, interval: 1450, prepare: 30000 },
+	{ count: 9, interval: 1300, prepare: 30000 },
+	{ count: 12, interval: 1100, prepare: 30000 },
+	{ count: 15, interval: 1000, prepare: 30000 },
+	{ count: 21, interval: 900, prepare: 30000 },
+	{ count: 29, interval: 700, prepare: 40000 },
 ];
 
 export function wavePlan(round: number, players: number) {

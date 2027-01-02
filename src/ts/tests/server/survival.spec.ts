@@ -216,13 +216,14 @@ describe('Zombie Survival', () => {
 		expect(seats.size).equal(PARTY_LIMIT);
 		for (let i = 0; i <= PARTY_LIMIT; i++) tick();
 		expect(players[0].read(wave)).include({ phase: 'Prepare', players: PARTY_LIMIT });
-		tick(20000);
+		tick(waves[0].prepare);
 		expect(players[0].read(wave).left).equal(4 + PARTY_LIMIT - 1);
 		for (let i = 0; i < 80; i++) tick();
 		expect(players[0].read(wave).targets.length).within(13, maxAttackers);
 	});
 
 	it('increases every wave and party size within the live, time and message limits', () => {
+		expect(waves.map(w => w.prepare / 1000)).eql([40, 30, 30, 30, 30, 30, 40]);
 		expect(waves.map(w => w.count)).eql([4, 6, 9, 12, 15, 21, 29]);
 		for (let round = 1; round <= waves.length; round++) {
 			for (let players = 1; players <= PARTY_LIMIT; players++) {
@@ -399,7 +400,9 @@ describe('Zombie Survival', () => {
 		a.send(shop, { item: 'open', round: 1 });
 		a.send(shop, { item: 'rifle', round: 1 });
 		expect(a.read(kit)).include({ weapon: 'pistol', credits: 40, reply: 'The rifle unlocks in wave 2.' });
-		tick(20000);
+		tick(waves[0].prepare - 1000);
+		expect(a.read(wave)).include({ phase: 'Prepare', seconds: 1 });
+		tick(1000);
 		tick();
 		expect(a.read(wave).targets).empty;
 		expect(a.read(wave).left).equal(4);
@@ -498,7 +501,7 @@ describe('Zombie Survival', () => {
 		tick();
 		tick();
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
-		tick(20000);
+		tick(waves[0].prepare);
 		for (let i = 0; i < 160 && !a.values.has(strike.id); i++) tick();
 		const wall = strike.data.read(JSON.parse(a.values.get(strike.id)!));
 		expect(wall).include({ wall: true, broken: false });
@@ -527,7 +530,7 @@ describe('Zombie Survival', () => {
 		expect(b.read(equipment).find(g => g.weapon === 'pistol')!.players).eql([b.c.pony.id]);
 		// The second player covers the first from the back of the shop.
 		Object.assign(b.c.pony, { x: 32, y: 19 });
-		tick(20000);
+		tick(waves[0].prepare);
 		for (let i = 0; i < 220 && a.read(kit).hp; i++) tick();
 		expect(a.read(kit).hp).equal(0);
 		expect(isPonyFallen(a.c.pony)).true;
@@ -560,7 +563,7 @@ describe('Zombie Survival', () => {
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		expect(a.read(kit).credits).equal(0);
 		Object.assign(a.c.pony, { x: 32, y: 28 });
-		tick(20000);
+		tick(waves[0].prepare);
 		for (let i = 0; i < 450 && a.read(kit).hp === 100; i++) tick();
 		expect(a.read(kit).hp).lessThan(100);
 	});
@@ -574,7 +577,7 @@ describe('Zombie Survival', () => {
 		for (const item of ['open', 'west', 'east']) a.send(shop, { item, round: 1 });
 		const blocked = (x: number) => obstruction(a.c.map, { x: x - 1, y: 24 }, { x: x + 1, y: 24 });
 		expect(blocked(gates.west.x) && blocked(gates.east.x)).not.undefined;
-		tick(20000);
+		tick(waves[0].prepare);
 		for (let i = 0; i < 250 && blocked(gates.west.x) && blocked(gates.east.x); i++) {
 			a.c.pony.x = i % 2 ? 31.9 : 32.1;
 			tick();
@@ -606,7 +609,7 @@ describe('Zombie Survival', () => {
 		Object.assign(pony, { x: 55, y: 24 });
 		tick();
 		expect(pony).include({ x: 32, y: 24 });
-		tick(20000);
+		tick(waves[0].prepare);
 		tick();
 		const zombie = map.regions.flatMap(r => r.entities).find(e => e.name === 'Zombie')!;
 		expect([zombie.x, zombie.y]).eql(approaches.west[0]);
@@ -635,7 +638,7 @@ describe('Zombie Survival', () => {
 		expect(a.read(kit).credits).equal(0);
 		b.c.pony.x = 32;
 		b.c.pony.y = 27;
-		tick(20000);
+		tick(waves[0].prepare);
 		expect(a.read(wave).phase).equal('Defend');
 		for (let i = 0; i < 450 && a.read(kit).hp && b.read(kit).hp; i++) tick();
 		const [dead, alive] = a.read(kit).hp ? [b, a] : [a, b];
@@ -672,7 +675,7 @@ describe('Zombie Survival', () => {
 		expect(b.c.pony.region).undefined;
 		expect(b.c.regions).empty;
 		expect(a.read(wave).phase).equal('Prepare');
-		tick(21000);
+		tick(waves[0].prepare + 1000);
 		expect(a.read(wave).phase).equal('Defend');
 		for (let i = 0; i < 350 && a.read(wave).phase === 'Defend'; i++) tick();
 		expect(a.read(wave).phase).equal('Defeat');

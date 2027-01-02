@@ -65,13 +65,13 @@ Barricades also block bullets. Leave a firing lane open and cover it from the ce
 
 | Wave | Preparation | Solo | Two players | Four players | Threat |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 20 s | 4 | 5 | 7 | Zombies with 40 HP approach from west and east |
-| 2 | 14 s | 6 | 9 | 12 | All four doors come under attack |
-| 3 | 14 s | 9 | 14 | 20 | Runners with 30 HP move at 2.85 tiles per second |
-| 4 | 12 s | 12 | 20 | 28 | Less time between arrivals |
-| 5 | 14 s | 15 | 25 | 36 | Brutes with 80 HP join the attack |
-| 6 | 12 s | 21 | 36 | 52 | Twice as many runners per group of five |
-| 7 | 16 s | 29 | 51 | 73 | All four approaches at the fastest pace |
+| 1 | 40 s | 4 | 5 | 7 | Zombies with 40 HP approach from west and east |
+| 2 | 30 s | 6 | 9 | 12 | All four doors come under attack |
+| 3 | 30 s | 9 | 14 | 20 | Runners with 30 HP move at 2.85 tiles per second |
+| 4 | 30 s | 12 | 20 | 28 | Less time between arrivals |
+| 5 | 30 s | 15 | 25 | 36 | Brutes with 80 HP join the attack |
+| 6 | 30 s | 21 | 36 | 52 | Twice as many runners per group of five |
+| 7 | 40 s | 29 | 51 | 73 | All four approaches at the fastest pace |
 
 The [wave plan](/source/src/ts/modes/survival/server/rules.ts.txt) counts players still in the match at the start of each attack. Larger groups face more enemies with shorter intervals, down to 200 ms. At most 32 enemies are active at once. The [round controller](/source/src/ts/modes/survival/server/run.ts.txt) allows at least 90 seconds to clear the wave and extends the timer to account for reinforcements crossing the district.
 
